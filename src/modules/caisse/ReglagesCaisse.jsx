@@ -252,6 +252,8 @@ export default function ReglagesCaisse({
               etablissementId={etablissementId}
               plats={platsDetaillables}
               tous={tousPlats}
+              boutons={boutons}
+              onChange={onChange}
               reglages={reglages}
               regler={regler}
               onPlatsChange={onPlatsChange}
@@ -700,8 +702,9 @@ function SectionCartes({ cartes, reglages, regler }) {
 // plat par recette (cette seule recette, sur aucune carte, sans prix : le prix
 // du plat entier ne se répartit pas tout seul), puis la caisse montre ces plats à la place du plat entier. La
 // carte ne change pas. Décocher remet le plat entier en vente ; les plats de
-// recette restent en base et sont repris si on coche à nouveau.
-function SectionDetail({ etablissementId, plats, tous, reglages, regler, onPlatsChange }) {
+// recette restent en base et sont repris si on coche à nouveau. Les plats créés
+// prennent la catégorie de caisse du plat entier.
+function SectionDetail({ etablissementId, plats, tous, boutons, reglages, regler, onChange, onPlatsChange }) {
   const [noms, setNoms] = React.useState(null); // Map recette -> nom, null en lecture
   const [lecture, setLecture] = React.useState('lecture');
   const [enCours, setEnCours] = React.useState(null);
@@ -730,6 +733,7 @@ function SectionDetail({ etablissementId, plats, tous, reglages, regler, onPlats
     setEnCours(plat.id);
     const recettes = { ...(regle[plat.id] || {}) };
     const ids = new Set((tous || []).map((p) => p.id));
+    const crees = [];
     let echec = false;
     try {
       for (const rid of recettesDuPlat(plat)) {
@@ -745,6 +749,7 @@ function SectionDetail({ etablissementId, plats, tous, reglages, regler, onPlats
           });
           await db.linkRecetteToPlat(cree.id, rid, 'composant', 0);
           recettes[rid] = cree.id;
+          crees.push(cree.id);
         } catch (e) {
           console.warn('[réglages caisse] plat de recette', e);
           echec = true;
@@ -753,6 +758,14 @@ function SectionDetail({ etablissementId, plats, tous, reglages, regler, onPlats
       }
       // Ce qui a été créé est gardé, même après un échec : rien ne se recrée.
       if (Object.keys(recettes).length) await regler({ plats_detailles: { ...regle, [plat.id]: recettes } });
+      // Les produits créés se rangent dans la catégorie de caisse du plat entier
+      // (sinon ils tomberaient dans celle de plats.categorie, ailleurs dans la grille).
+      const categorie = boutons?.[plat.id]?.categorie_id;
+      if (crees.length && categorie) {
+        const { error } = await caisse.rangerProduits(etablissementId, crees, categorie);
+        if (error) notify(error, 'error');
+        await onChange?.();
+      }
       await onPlatsChange?.();
       if (echec) notify("Une partie des produits n'a pas pu être créée. Réessayez avec « Compléter ».", 'error');
     } finally {
