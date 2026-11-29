@@ -34,6 +34,7 @@ import { heureCourte, minutesDe, nomsParTable, reservationsAttachables } from '.
 import BandeauService from './BandeauService.jsx';
 import { reservationsDuService } from './accueilCaisse.js';
 import { articlesDeCaisse, cartesEtArticlesEnVente, fusionnerReglages, manquesLegaux } from './reglages.js';
+import { detaillerArticles } from './platsDetailles.js';
 import ListeManques from './ListeManques.jsx';
 import { isModuleActiveForEtab } from '../moduleConfig.js';
 import { listFormats } from '../../services/formatsService.js';
@@ -246,12 +247,13 @@ export default function Caisse({ user, etablissement, legacyVersion }) {
   // Cartes en vente et articles vendables : fermé par défaut (une carte
   // archivée ou cachée ne vend jamais), sans réglage tout vend comme avant.
   // Chaque article porte ses formats et dit s'il vient d'une carte de boissons.
-  const { cartesEnVente, articles } = React.useMemo(
-    () => cartesEtArticlesEnVente({
-      plats: articlesDeCaisse({ plats, cartes: cartesLues, formats }), cartes: cartesLues, cartesIds: reglages.cartes_ids,
-    }),
-    [plats, cartesLues, formats, reglages.cartes_ids],
-  );
+  // Un plat vendu en détail (platsDetailles.js) cède sa place au plat de
+  // chacune de ses recettes.
+  const { cartesEnVente, articles } = React.useMemo(() => {
+    const tous = articlesDeCaisse({ plats, cartes: cartesLues, formats });
+    const vente = cartesEtArticlesEnVente({ plats: tous, cartes: cartesLues, cartesIds: reglages.cartes_ids });
+    return { ...vente, articles: detaillerArticles(vente.articles, tous, reglages.plats_detailles) };
+  }, [plats, cartesLues, formats, reglages.cartes_ids, reglages.plats_detailles]);
   // Formules à prix fixe (lot 09) : lues avec les réglages. Une lecture en
   // échec n'empêche pas la caisse de s'ouvrir : les formules ne s'affichent
   // pas et un message le dit une fois.

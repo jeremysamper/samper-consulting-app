@@ -1,6 +1,7 @@
 import { CUISSONS } from './options.js';
 import { lireSupplements } from './supplements.js';
 import { lireReglePourboires } from './pourboires.js';
+import { lirePlatsDetailles } from './platsDetailles.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Réglages de la caisse (caisse_reglages.config, migration v4).
@@ -88,6 +89,8 @@ export const REGLAGES_DEFAUT = {
   supplements: [],
   // Règle de partage des pourboires (pourboires.js) : aucune par défaut.
   pourboires: null,
+  // Plats vendus recette par recette (platsDetailles.js) : aucun par défaut.
+  plats_detailles: {},
 };
 
 export const HEURES_FIN_JOURNEE = ['02:00', '03:00', '04:00', '05:00', '06:00'];
@@ -200,6 +203,7 @@ export function fusionnerReglages(config) {
     },
     supplements: lireSupplements(c.supplements),
     pourboires: lireReglePourboires(c.pourboires),
+    plats_detailles: lirePlatsDetailles(c.plats_detailles),
     perso: {
       cuissons: Boolean(cuissons && cuissons.length),
       moyens_paiement: Boolean(moyens && moyens.length),
