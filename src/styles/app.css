@@ -2491,7 +2491,8 @@ html[data-mouvement="reduit"] .ui-card--clickable:active,
   /* Le survol d'une entrée se pose sur --selection : --nav-active est
      l'aplat sombre de l'entrée choisie, il ne sert pas au survol. */
   .sc-nav-item:not([aria-current="page"]):hover,
-  .sc-nav-categorie:not([data-actif-replie]):hover,
+  .sc-nav-categorie:not(.sc-nav-categorie-rail):not([data-actif-replie]):hover,
+  .sc-nav-categorie-rail:not([data-actif-replie]):hover .sc-nav-categorie-cercle,
   .sc-nav-account:hover {
     background: var(--selection) !important;
     color: var(--text) !important;
@@ -2511,7 +2512,8 @@ html[data-mouvement="reduit"] .ui-card--clickable:active,
 /* Catégories du menu (MenuCategories, 01.12.2026) : une catégorie repliée
    qui contient le module ouvert porte l'aplat de l'entrée choisie, et la
    pilule s'y pose comme sur une entrée. */
-[data-pilule] .sc-nav-categorie[data-actif-replie] { background: transparent !important; }
+[data-pilule] .sc-nav-categorie[data-actif-replie],
+[data-pilule] .sc-nav-categorie-rail[data-actif-replie] .sc-nav-categorie-cercle { background: transparent !important; }
 .sc-nav-rail .sc-nav-categorie[data-actif-replie] { z-index: 2; }
 /* Dépli d'une catégorie (02.12.2026) : ses modules sortent du cercle de la
    catégorie, juste au-dessus d'eux, l'un après l'autre (--rang, posé par
@@ -2564,6 +2566,7 @@ html[data-mouvement="reduit"] .ui-card--clickable:active,
 /* Anneau hors de la pilule : posé dedans, il se perdrait sur l'aplat sombre
    de l'entrée choisie. */
 .sc-nav-item:focus-visible,
+.sc-nav-categorie-rail:focus-visible { border-radius: var(--r); }
 .sc-nav-categorie:focus-visible,
 .sc-nav-account:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 /* Ligne d'une catégorie sur l'accueil tactile (AccueilTactile). */

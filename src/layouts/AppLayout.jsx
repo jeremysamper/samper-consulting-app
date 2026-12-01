@@ -491,7 +491,7 @@ export default function AppLayout({
   const navPiluleRef = React.useRef(null);
   usePiluleGlissante(navRef, navPiluleRef, {
     // Le module ouvert, ou la catégorie repliée qui le contient.
-    selecteur: '.sc-nav-item[aria-current="page"], .sc-nav-categorie[data-actif-replie]',
+    selecteur: '.sc-nav-item[aria-current="page"], .sc-nav-categorie:not(.sc-nav-categorie-rail)[data-actif-replie], .sc-nav-categorie-rail[data-actif-replie] .sc-nav-categorie-cercle',
     cle: currentPage,
     forme: `${sidebarOpen}|${organizing}|${visibleNav.length}|${tactile}|${categorieOuverte}`,
   });
