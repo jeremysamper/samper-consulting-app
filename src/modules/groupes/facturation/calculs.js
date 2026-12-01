@@ -69,7 +69,27 @@ const entier = (x, decimales) => {
 // Centimes depuis des francs (montant déjà au centime).
 export const centimes = (chf) => entier(chf, 2);
 export const francs = (cts) => Math.round(cts) / 100;
-const arrondiLoinDeZero = (x) => Math.sign(x) * Math.round(Math.abs(x));
+export const arrondiLoinDeZero = (x) => Math.sign(x) * Math.round(Math.abs(x));
+
+// TVA incluse dans une base TTC en centimes, arrondie au centime.
+export const tvaIncluse = (baseCts, taux) => (taux ? arrondiLoinDeZero((baseCts * taux) / (100 + taux)) : 0);
+
+// Répartit `cible` centimes au prorata de poids entiers positifs, sans perdre
+// un centime (plus forts restes, l'ordre départage les égalités). Rend un
+// tableau de centimes dans l'ordre des poids, ou null sans poids positif.
+export function repartirPlusFortsRestes(cible, poids) {
+  const total = poids.reduce((s, p) => s + p, 0);
+  if (!poids.length || total <= 0) return null;
+  const parts = poids.map((p) => {
+    const exact = (cible * p) / total;
+    return { cts: Math.floor(exact), reste: exact - Math.floor(exact) };
+  });
+  let manque = cible - parts.reduce((s, p) => s + p.cts, 0);
+  [...parts].sort((a, b) => b.reste - a.reste).forEach((p) => {
+    if (manque > 0) { p.cts += 1; manque -= 1; }
+  });
+  return parts.map((p) => p.cts);
+}
 
 // Saisie : quantité à trois décimales, prix à deux, nombres (jamais de chaîne :
 // la base ignore une valeur qui n'est pas un nombre JSON).
@@ -158,7 +178,7 @@ export function totaux(lignes) {
     .map(([taux, base]) => ({
       taux,
       base: francs(base),
-      tva: taux ? francs(arrondiLoinDeZero((base * taux) / (100 + taux))) : 0,
+      tva: taux ? francs(tvaIncluse(base, taux)) : 0,
     }));
   const tva = francs(parTaux.reduce((s, g) => s + centimes(g.tva), 0));
   return { total: francs(total), tva, parTaux };
@@ -248,14 +268,8 @@ export function lignesAcompte(lignesDevis, montant, libelle = 'Acompte', referen
   if (!bases.length || totalBases <= 0) {
     return [nouvelleLigne({ libelle: `${libelle}${suffixe}`, quantite: 1, prixUnitaire: francs(cible), tvaTaux: TAUX_DEFAUT })];
   }
-  const parts = bases.map((g) => {
-    const exact = (cible * centimes(g.base)) / totalBases;
-    return { taux: g.taux, cts: Math.floor(exact), reste: exact - Math.floor(exact) };
-  });
-  let manque = cible - parts.reduce((s, p) => s + p.cts, 0);
-  [...parts].sort((a, b) => b.reste - a.reste).forEach((p) => {
-    if (manque > 0) { p.cts += 1; manque -= 1; }
-  });
+  const montants = repartirPlusFortsRestes(cible, bases.map((g) => centimes(g.base)));
+  const parts = bases.map((g, i) => ({ taux: g.taux, cts: montants[i] }));
   const plusieurs = parts.length > 1;
   return parts.filter((p) => p.cts !== 0).map((p) => nouvelleLigne({
     libelle: `${libelle}${suffixe}${plusieurs ? (p.taux ? `, part à ${libelleTaux(p.taux)}` : ', part hors TVA') : ''}`,
