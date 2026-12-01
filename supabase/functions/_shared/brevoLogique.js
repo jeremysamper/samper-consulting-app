@@ -80,6 +80,15 @@ export function numeroBrevo(mobile) {
   return /^\+\d{8,15}$/.test(s) ? s.slice(1) : null;
 }
 
+// Où un SMS Brevo peut partir : portables suisses et du Liechtenstein
+// seulement. La réservation en ligne est publique et un SMS coûte des crédits
+// à la maison : un numéro étranger ouvrirait la porte aux envois en série vers
+// des numéros surtaxés. Les clients étrangers gardent leur e-mail.
+export function mobileAdmisBrevo(numero) {
+  const s = String(numero ?? '');
+  return /^\+417[5-9]\d{7}$/.test(s) || /^\+423[67]\d{6}$/.test(s);
+}
+
 // Crédits SMS restants, lus dans le plan du compte (null quand le compte n'en
 // a jamais eu).
 export function creditsSms(plan) {

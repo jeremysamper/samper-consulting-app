@@ -108,7 +108,7 @@ import {
   ErreurSms, SERVEUR_SMS_DEFAUT, envoyerSms, listerAppareils, messageSms, normaliserMobile, texteSms,
 } from '../_shared/sms.ts';
 import { appliquerCors } from '../_shared/cors.ts';
-import { ErreurBrevo, envoyerEmail as envoyerEmailBrevo, envoyerSms as envoyerSmsBrevo } from '../_shared/brevo.ts';
+import { ErreurBrevo, envoyerEmail as envoyerEmailBrevo, envoyerSmsGarde } from '../_shared/brevo.ts';
 import { nomPropre } from '../_shared/brevoLogique.js';
 
 const corsHeaders = {
@@ -1324,7 +1324,16 @@ async function smsReservation(sb: Admin, etabId: string, telephone: string | nul
     const numero = normaliserMobile(telephone);
     if (!numero) return { envoye: false, raison: 'sans_mobile' };
     try {
-      await envoyerSmsBrevo(brevo.secret, { expediteur: brevo.smsExpediteur, numero, texte: texteSms(texte), etiquette: 'reservations' });
+      // Hors de Suisse et du Liechtenstein, ou plafond du jour atteint : le SMS
+      // ne part pas (la réservation en ligne est publique, un SMS coûte des
+      // crédits à la maison). L'écran le dit comme un SMS pas parti.
+      const r = await envoyerSmsGarde(sb, etabId, brevo.secret, {
+        expediteur: brevo.smsExpediteur, numero, texte: texteSms(texte), etiquette: 'reservations',
+      });
+      if (!r.envoye) {
+        console.warn('[spa-mailer] brevo_sms_retenu', JSON.stringify({ etabId, raison: r.raison }));
+        return { envoye: false, raison: 'echec' };
+      }
       await noterBrevo(sb, etabId, brevo, true);
       return { envoye: true, raison: null };
     } catch (e) {

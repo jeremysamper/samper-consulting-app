@@ -22,10 +22,13 @@
 --     connexion_brevo_retirer     : delier (la cle quitte le coffre)
 --     connexion_brevo_pour_envoi  : la connexion et sa cle, pour envoyer
 --     connexion_brevo_noter       : etat du dernier envoi
+--     connexion_brevo_sms_reserver: plafond des SMS (par numero et par maison)
+--
+--   connexions_brevo_sms : SMS partis, numero hache, pour le plafond.
 --
 -- Migration additive : aucune table existante ne change. Rejouable.
 -- Retour arriere : drop des fonctions connexion_brevo_*, connexions_acces,
--- du declencheur et de la table, puis
+-- du declencheur et des tables connexions_brevo et connexions_brevo_sms, puis
 -- delete from vault.secrets where name like 'brevo:%'.
 -- ============================================================================
 
@@ -361,3 +364,65 @@ $$;
 
 revoke all on function public.connexion_brevo_noter(text, boolean, text) from public, anon, authenticated;
 grant execute on function public.connexion_brevo_noter(text, boolean, text) to service_role;
+
+-- 10. Plafond des SMS ------------------------------------------------------------
+-- Un SMS Brevo coute des credits a la maison, et la reservation en ligne est
+-- publique : sans plafond, un inconnu pourrait faire partir des SMS en serie.
+-- Chaque SMS reserve d'abord sa place : 3 par numero et 300 par maison sur
+-- 24 heures glissantes. Le numero n'est garde que haché (SHA-256), deux jours.
+
+create table if not exists public.connexions_brevo_sms (
+  id               bigint      generated always as identity primary key,
+  etablissement_id text        not null references public.etablissements(id) on delete cascade,
+  numero_hache     text        not null check (numero_hache ~ '^[0-9a-f]{64}$'),
+  created_at       timestamptz not null default now()
+);
+
+create index if not exists idx_connexions_brevo_sms_etab
+  on public.connexions_brevo_sms(etablissement_id, created_at);
+create index if not exists idx_connexions_brevo_sms_numero
+  on public.connexions_brevo_sms(numero_hache, created_at);
+
+comment on table public.connexions_brevo_sms is
+  'Connexions : SMS Brevo partis, pour le plafond (numero hache, deux jours). Aucun acces par l''API ; ecrite par connexion_brevo_sms_reserver seulement.';
+
+alter table public.connexions_brevo_sms enable row level security;
+revoke all on public.connexions_brevo_sms from public, anon, authenticated, service_role;
+
+create or replace function public.connexion_brevo_sms_reserver(
+  p_etablissement_id text,
+  p_numero_hache     text,
+  p_plafond_numero   int default 3,
+  p_plafond_maison   int default 300
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_numero int;
+  v_maison int;
+begin
+  if p_etablissement_id is null or p_numero_hache is null or p_numero_hache !~ '^[0-9a-f]{64}$' then
+    return false;
+  end if;
+  -- Un appel a la fois par maison : deux SMS simultanes ne passent pas tous
+  -- les deux sous le plafond.
+  perform pg_advisory_xact_lock(hashtext('connexions_brevo_sms:' || p_etablissement_id));
+  delete from public.connexions_brevo_sms s where s.created_at < now() - interval '2 days';
+  select count(*) filter (where s.numero_hache = p_numero_hache), count(*)
+    into v_numero, v_maison
+    from public.connexions_brevo_sms s
+   where s.etablissement_id = p_etablissement_id and s.created_at > now() - interval '24 hours';
+  if v_numero >= greatest(coalesce(p_plafond_numero, 3), 0)
+     or v_maison >= greatest(coalesce(p_plafond_maison, 300), 0) then
+    return false;
+  end if;
+  insert into public.connexions_brevo_sms (etablissement_id, numero_hache) values (p_etablissement_id, p_numero_hache);
+  return true;
+end;
+$$;
+
+revoke all on function public.connexion_brevo_sms_reserver(text, text, int, int) from public, anon, authenticated;
+grant execute on function public.connexion_brevo_sms_reserver(text, text, int, int) to service_role;

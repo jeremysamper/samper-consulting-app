@@ -6,7 +6,7 @@
 // la clé ni une adresse) ; huit secondes au plus par appel.
 
 import {
-  creditsSms, expediteursActifs, messageBrevo, numeroBrevo,
+  creditsSms, expediteursActifs, messageBrevo, mobileAdmisBrevo, numeroBrevo,
 } from './brevoLogique.js';
 
 export const BREVO_API = 'https://api.brevo.com/v3';
@@ -92,7 +92,16 @@ export async function envoyerEmail(cle: string, m: CourrielBrevo): Promise<{ mes
   return { messageId: typeof j.messageId === 'string' ? j.messageId : null };
 }
 
-// SMS transactionnel. numero : format international (+41791234567).
+// Empreinte d'un numéro (SHA-256 en hexadécimal), pour le plafond des SMS :
+// le numéro lui-même n'est jamais gardé.
+export async function empreinteNumero(numero: string): Promise<string> {
+  const octets = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(numero));
+  return Array.from(new Uint8Array(octets), (o) => o.toString(16).padStart(2, '0')).join('');
+}
+
+// SMS transactionnel. numero : format international (+41791234567). Avant
+// l'appel : mobileAdmisBrevo et la réservation de la place au plafond
+// (connexion_brevo_sms_reserver), faites par l'appelant.
 export async function envoyerSms(
   cle: string,
   s: { expediteur: string; numero: string; texte: string; etiquette?: string },
@@ -108,4 +117,28 @@ export async function envoyerSms(
   });
   const id = j.messageId ?? j.reference ?? null;
   return { messageId: id === null ? null : String(id) };
+}
+
+type ClientRpc = {
+  rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>;
+};
+
+// Le seul chemin d'un SMS Brevo : portable suisse ou du Liechtenstein, place
+// réservée au plafond (3 par numéro, 300 par maison sur 24 heures), puis
+// envoi. Une base qui ne répond pas vaut un plafond atteint : rien ne part.
+// Un refus de Brevo lève ErreurBrevo.
+export async function envoyerSmsGarde(
+  sb: ClientRpc,
+  etablissementId: string,
+  cle: string,
+  s: { expediteur: string; numero: string; texte: string; etiquette?: string },
+): Promise<{ envoye: true; messageId: string | null } | { envoye: false; raison: 'hors_zone' | 'plafond' }> {
+  if (!mobileAdmisBrevo(s.numero)) return { envoye: false, raison: 'hors_zone' };
+  const { data, error } = await sb.rpc('connexion_brevo_sms_reserver', {
+    p_etablissement_id: etablissementId,
+    p_numero_hache: await empreinteNumero(s.numero),
+  });
+  if (error || data !== true) return { envoye: false, raison: 'plafond' };
+  const r = await envoyerSms(cle, s);
+  return { envoye: true, messageId: r.messageId };
 }

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  choisirExpediteur, cleFin, creditsSms, expediteursActifs, messageBrevo, nomPropre, numeroBrevo,
+  choisirExpediteur, cleFin, creditsSms, expediteursActifs, messageBrevo, mobileAdmisBrevo, nomPropre, numeroBrevo,
   verifierCle, verifierReglages,
 } from './brevoLogique.js';
 
@@ -61,6 +61,16 @@ test('numeroBrevo : indicatif et numéro, chiffres seulement', () => {
   assert.equal(numeroBrevo('+41791234567'), '41791234567');
   assert.equal(numeroBrevo('0791234567'), null);
   assert.equal(numeroBrevo(null), null);
+});
+
+test('mobileAdmisBrevo : portables suisses et du Liechtenstein seulement', () => {
+  assert.equal(mobileAdmisBrevo('+41791234567'), true);
+  assert.equal(mobileAdmisBrevo('+41751234567'), true);
+  assert.equal(mobileAdmisBrevo('+41221234567'), false);
+  assert.equal(mobileAdmisBrevo('+4237912345'), true);
+  assert.equal(mobileAdmisBrevo('+33612345678'), false);
+  assert.equal(mobileAdmisBrevo('+882123456789'), false);
+  assert.equal(mobileAdmisBrevo(null), false);
 });
 
 test('creditsSms : somme des lignes sms du plan', () => {

@@ -3,7 +3,7 @@
 //
 // Actions (POST { action, etablissementId, ... }, session obligatoire,
 // consultant ou patron actif de la maison) :
-//   etat              : Brevo, Lightspeed et terminaux de la maison
+//   etat              : Brevo et terminaux reliés de la maison
 //   brevo_relier      : { cle } essayée sur le compte Brevo, puis rangée au
 //                       coffre de la base ; rend les expéditeurs actifs
 //   brevo_expediteurs : expéditeurs actifs et crédits SMS du compte relié
@@ -20,7 +20,7 @@
 
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { enTetesCors } from '../_shared/cors.ts';
-import { ErreurBrevo, envoyerEmail, envoyerSms, lireCompte, lireExpediteurs } from '../_shared/brevo.ts';
+import { ErreurBrevo, envoyerEmail, envoyerSmsGarde, lireCompte, lireExpediteurs } from '../_shared/brevo.ts';
 import { choisirExpediteur, cleFin, nomPropre, verifierCle, verifierReglages } from '../_shared/brevoLogique.js';
 import { normaliserMobile, texteSms } from '../_shared/sms.ts';
 
@@ -109,20 +109,18 @@ function refusBrevo(action: string, etablissementId: string, e: unknown): Refus 
 }
 
 async function etat(etablissementId: string) {
-  const [brevo, pos, terminaux] = await Promise.all([
+  // Lightspeed garde sa propre source (pos-oauth, action status), lue par
+  // l'écran : elle seule connaît le choix du restaurant en attente.
+  const [brevo, terminaux] = await Promise.all([
     lireBrevo(etablissementId),
-    admin.from('pos_connections').select('status, last_sync_at, last_error, updated_at')
-      .eq('etablissement_id', etablissementId).order('updated_at', { ascending: false }).limit(1),
     admin.from('caisse_tpe_terminaux').select('prestataire').eq('etablissement_id', etablissementId).eq('actif', true),
   ]);
-  const ls = pos.error ? null : (pos.data?.[0] ?? null);
   const compte: Record<string, number> = {};
   for (const t of (terminaux.error ? [] : terminaux.data ?? [])) {
     compte[t.prestataire] = (compte[t.prestataire] || 0) + 1;
   }
   return {
     brevo: vueBrevo(brevo),
-    lightspeed: ls ? { statut: ls.status, derniereSynchro: ls.last_sync_at, derniereErreur: ls.last_error } : null,
     terminaux: Object.entries(compte).map(([prestataire, nombre]) => ({ prestataire, nombre })),
   };
 }
@@ -222,13 +220,18 @@ async function brevoEssai(personne: Personne, etablissementId: string, corps: Re
 
   if (telephone) {
     try {
-      await envoyerSms(secret, {
+      const r = await envoyerSmsGarde(admin, etablissementId, secret, {
         expediteur: String(connexion.sms_expediteur),
         numero: telephone,
         texte: texteSms(`Essai : les SMS de ${maison} partent bien par Brevo.`),
         etiquette: 'app-connexions-essai',
       });
-      resultat.sms = { envoye: true };
+      resultat.sms = r.envoye ? { envoye: true } : {
+        envoye: false,
+        erreur: r.raison === 'hors_zone'
+          ? 'Les SMS partent seulement vers un portable suisse ou du Liechtenstein.'
+          : 'Plafond des SMS atteint pour aujourd\'hui (3 par numéro, 300 par maison).',
+      };
     } catch (e) {
       if (!(e instanceof ErreurBrevo)) throw e;
       journal('brevo_refus', { action: 'essai_sms', etablissementId, statut: e.statut, code: e.code, motif: e.motif });
