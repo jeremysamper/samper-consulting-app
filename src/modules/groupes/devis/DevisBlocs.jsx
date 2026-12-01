@@ -1,0 +1,415 @@
+import { useRef, useState } from 'react';
+import { GripVertical, MoreHorizontal } from 'lucide-react';
+import { BoutonActions, Choix, Fenetre, st } from '../../../components/ui/Fenetres.jsx';
+import { apresDepart, jouer } from '../../../utils/mouvement.js';
+import { chf, libelleTaux, normaliserPrix, normaliserQuantite } from '../facturation/calculs.js';
+import { sf } from '../facturation/ui.jsx';
+import { FAMILLES, LIENS_QUANTITE, UNITES, libelleFamille } from './referentiel.js';
+import * as G from './gestes.js';
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Le tableau du devis : des blocs (titre, famille, sous-total), leurs lignes
+// éditées en place, et en bas les trois ajouts toujours visibles. Chaque geste
+// passe par une fonction pure de gestes.js (onGeste) ; les montants viennent
+// du moteur (calcul.lignesCalculees, calcul.blocs), jamais d'un calcul ici.
+//
+// Une ligne se déplace par sa poignée (Pointer Events, posés au pointerdown,
+// touch-action: none, elle ne s'enfonce pas), par les flèches du clavier sur
+// la poignée, ou par Monter et Descendre de son « Gérer ».
+// ─────────────────────────────────────────────────────────────────────────────
+
+const srOnly = { position: 'absolute', width: 1, height: 1, padding: 0, margin: -1, overflow: 'hidden', clip: 'rect(0,0,0,0)', whiteSpace: 'nowrap', borderWidth: 0 };
+
+const champ = { ...sf.petit, minHeight: 36, padding: '6px 8px', fontSize: 'var(--t2)' };
+const nombre = { ...sf.nombre, minHeight: 36, padding: '6px 8px', fontSize: 'var(--t2)' };
+const s = {
+  champ,
+  nombre,
+  lib: { ...champ, fontWeight: 'var(--g2)' },
+  det: { ...champ, minHeight: 32, fontSize: 'var(--t1)', color: 'var(--text2)', borderColor: 'transparent', background: 'transparent', padding: '4px 8px' },
+  tvaAChoisir: { ...champ, borderColor: 'var(--warning-bd)', background: 'var(--warning-bg)', color: 'var(--warning-text)' },
+  montant: { ...sf.chiffre, fontSize: 'var(--t2)', color: 'var(--text)', textAlign: 'right' },
+  cercle: {
+    width: 40, height: 40, borderRadius: '50%', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)',
+    background: 'var(--btn-fond)', color: 'var(--btn-texte)', cursor: 'pointer', display: 'inline-flex',
+    alignItems: 'center', justifyContent: 'center', padding: 0, transition: 'scale var(--mvt-1) var(--courbe-ressort)',
+  },
+  poignee: {
+    width: 28, height: 40, borderWidth: 0, borderRadius: 'var(--r-sm)', background: 'transparent', color: 'var(--text3)',
+    cursor: 'grab', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0, touchAction: 'none',
+  },
+  sous: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, fontSize: 'var(--t1)', color: 'var(--text2)' },
+  sousChamp: { ...sf.nombre, minHeight: 32, width: 72, padding: '4px 8px', fontSize: 'var(--t1)' },
+  sousChoix: { ...sf.petit, minHeight: 32, width: 72, padding: '4px 6px', fontSize: 'var(--t1)' },
+  croix: { ...sf.suppr, width: 32, height: 32, fontSize: 'var(--t2)' },
+  titreBloc: {
+    ...champ, minHeight: 40, fontSize: 'var(--t3)', fontWeight: 'var(--g3)', borderColor: 'transparent',
+    background: 'transparent', padding: '4px 6px', width: '100%', minWidth: 0,
+  },
+  famille: { ...sf.pastille, background: 'var(--piste)', color: 'var(--text2)' },
+  totalBloc: { ...sf.chiffre, fontSize: 'var(--t2)', fontWeight: 'var(--g2)', color: 'var(--text)' },
+  gererBloc: { ...st.secondaire, minHeight: 40, padding: '6px 14px', fontSize: 'var(--t1)' },
+  ajout: { ...st.secondaire, minHeight: 40, padding: '8px 14px', fontSize: 'var(--t2)' },
+};
+
+const remiseLue = (r) => (r?.type === 'montant' ? 'montant' : 'pct');
+
+export default function DevisBlocs({
+  contenu, calcul, codes, contexteTaux, lectureSeule = false, assujetti = true, nes, onGeste, onAjouterLigne, onAjouterBloc,
+  onRemplirMenu, onDupliquerLigne, onDupliquerBloc,
+}) {
+  const racine = useRef(null);
+  const [glisse, setGlisse] = useState(null); // { id, cible: { blocId, avantId } | null }
+  const [deplacement, setDeplacement] = useState(null); // id de la ligne à passer dans un autre bloc
+  const parLigne = new Map((calcul?.lignesCalculees || []).map((x) => [x.ligneId, x]));
+  const parBloc = new Map((calcul?.blocs || []).map((b) => [b.id, b.total]));
+  const blocs = contenu.blocs || [];
+
+  const trouver = (sel) => racine.current?.querySelector(sel);
+  const focaliser = (sel, choisir = false) => requestAnimationFrame(() => {
+    const el = trouver(sel);
+    if (!el) return;
+    el.focus();
+    if (choisir && el.select) el.select();
+  });
+
+  const retirerLigne = (id) => {
+    const el = trouver(`[data-ligne="${id}"]`);
+    const suite = () => onGeste((c) => G.retirerLigne(c, id));
+    if (el) apresDepart(el, suite); else suite();
+  };
+  const retirerBloc = (b) => {
+    if ((b.lignes || []).length > 0 && !window.confirm(`Supprimer le bloc « ${b.titre || 'sans titre'} » et ses lignes ?`)) return;
+    const el = trouver(`[data-bloc="${b.id}"]`);
+    const suite = () => onGeste((c) => G.retirerBloc(c, b.id));
+    if (el) apresDepart(el, suite); else suite();
+  };
+  const deplacerAuClavier = (e, id) => {
+    const sens = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
+    if (!sens) return;
+    e.preventDefault();
+    onGeste((c) => G.deplacerLigne(c, id, sens));
+    focaliser(`[data-poignee="${id}"]`);
+  };
+
+  // ── Glisser une ligne par sa poignée ──
+  const surPoignee = (e, id) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    e.preventDefault();
+    const pointerId = e.pointerId;
+    let cible = null;
+    let dernierY = e.clientY;
+    let raf = null;
+    const defileur = (() => {
+      let n = racine.current?.parentElement;
+      while (n && n !== document.body) {
+        const oy = getComputedStyle(n).overflowY;
+        if ((oy === 'auto' || oy === 'scroll') && n.scrollHeight > n.clientHeight) return n;
+        n = n.parentElement;
+      }
+      return document.scrollingElement;
+    })();
+    const defiler = () => {
+      const r = defileur === document.scrollingElement ? { top: 0, bottom: window.innerHeight } : defileur.getBoundingClientRect();
+      if (dernierY < r.top + 48) defileur.scrollTop -= 10;
+      else if (dernierY > r.bottom - 48) defileur.scrollTop += 10;
+      raf = requestAnimationFrame(defiler);
+    };
+    raf = requestAnimationFrame(defiler);
+    setGlisse({ id, cible: null });
+    const bouger = (ev) => {
+      if (ev.pointerId !== pointerId) return;
+      dernierY = ev.clientY;
+      const sous = document.elementFromPoint(ev.clientX, ev.clientY);
+      let nouvelle = null;
+      const ligne = sous?.closest?.('[data-ligne]');
+      const fin = sous?.closest?.('[data-bloc-fin]');
+      if (ligne && racine.current?.contains(ligne)) {
+        const r = ligne.getBoundingClientRect();
+        const blocId = ligne.dataset.blocLigne;
+        if (ev.clientY < r.top + r.height / 2) nouvelle = { blocId, avantId: ligne.dataset.ligne };
+        else {
+          const suivante = ligne.nextElementSibling?.closest?.('[data-ligne]');
+          nouvelle = { blocId, avantId: suivante && suivante.dataset.blocLigne === blocId ? suivante.dataset.ligne : null };
+        }
+      } else if (fin && racine.current?.contains(fin)) {
+        nouvelle = { blocId: fin.dataset.blocFin, avantId: null };
+      }
+      if (nouvelle && nouvelle.avantId === id) nouvelle = null;
+      if (JSON.stringify(nouvelle) !== JSON.stringify(cible)) { cible = nouvelle; setGlisse({ id, cible }); }
+    };
+    const lacher = (ev) => {
+      if (ev.pointerId !== pointerId) return;
+      window.removeEventListener('pointermove', bouger);
+      window.removeEventListener('pointerup', lacher);
+      window.removeEventListener('pointercancel', lacher);
+      if (raf) cancelAnimationFrame(raf);
+      if (cible && ev.type === 'pointerup') {
+        const { blocId, avantId } = cible;
+        onGeste((c) => G.deplacerLigneAvant(c, id, blocId, avantId));
+        focaliser(`[data-poignee="${id}"]`);
+      }
+      setGlisse(null);
+    };
+    window.addEventListener('pointermove', bouger);
+    window.addEventListener('pointerup', lacher);
+    window.addEventListener('pointercancel', lacher);
+  };
+
+  const optionsTaux = (l) => {
+    const v = G.valeurTaux(l);
+    const enListe = codes.some((c) => `code:${c.code}` === v);
+    return (
+      <>
+        <option value="">TVA à choisir</option>
+        {v === 'fige' && <option value="fige">{libelleTaux(l.tvaTaux)}</option>}
+        {v.startsWith('code:') && !enListe && <option value={v}>{libelleTaux(l.tvaTaux)}</option>}
+        {codes.map((c) => <option key={c.code} value={`code:${c.code}`}>{c.label}</option>)}
+        <option value="genre:taxe">Taxe, sans TVA</option>
+        <option value="genre:debours">Débours, sans TVA</option>
+      </>
+    );
+  };
+
+  const ligneLecture = (l, calc) => {
+    const morceaux = [
+      `${String(calc?.quantite ?? l.quantite).replace('.', ',')} x ${chf(calc?.prixUnitaire ?? l.prixUnitaire)}`,
+      l.unite ? UNITES.find((u) => u.id === l.unite)?.label : '',
+      assujetti && l.genre === 'prestation' ? libelleTaux(calc?.tvaTaux ?? l.tvaTaux) : '',
+    ].filter(Boolean);
+    return (
+      <div key={l.id} className="dv-ligne-lecture" data-ligne-lecture={l.id}>
+        <span style={{ flex: '1 1 auto', minWidth: 0 }}>
+          <span style={{ display: 'block', fontSize: 'var(--t2)', color: 'var(--text)' }}>{l.libelle}</span>
+          {l.detail && <span style={{ display: 'block', fontSize: 'var(--t1)', color: 'var(--text3)' }}>{l.detail}</span>}
+          <span style={{ display: 'block', fontSize: 'var(--t1)', color: 'var(--text2)' }}>
+            <span data-no-translate>{morceaux[0]}</span>{morceaux.slice(1).map((m) => `, ${m}`).join('')}
+            {l.genre === 'taxe' ? ', taxe' : l.genre === 'debours' ? ', débours' : ''}
+          </span>
+          {calc?.remise ? <span style={{ display: 'block', fontSize: 'var(--t1)', color: 'var(--text2)' }}>Remise : moins <span data-no-translate>{chf(-calc.remise)}</span></span> : null}
+          {calc?.offert ? <span style={{ display: 'block', fontSize: 'var(--t1)', color: 'var(--text2)' }}>Offert : moins <span data-no-translate>{chf(-calc.offert)}</span></span> : null}
+        </span>
+        <span style={s.montant} data-no-translate>{calc ? chf(calc.net) : ''}</span>
+      </div>
+    );
+  };
+
+  const ligneEditable = (l, bloc, bi, li) => {
+    const calc = parLigne.get(l.id);
+    const liee = Boolean(l.quantiteLien);
+    const qte = liee ? G.quantiteEffective(contenu, l) : l.quantite;
+    const valTaux = G.valeurTaux(l);
+    const aChoisir = valTaux === '' && !G.ligneVide(l);
+    const premier = bi === 0 && li === 0;
+    const dernier = bi === blocs.length - 1 && li === bloc.lignes.length - 1;
+    const classes = ['dv-ligne', nes?.has(l.id) ? 'mvt-naissance' : '', glisse?.id === l.id ? 'est-souleve' : '',
+      glisse?.cible?.avantId === l.id ? 'est-cible' : ''].filter(Boolean).join(' ');
+    const autres = blocs.filter((b) => b.id !== bloc.id && b.type === 'lignes');
+    return (
+      <div key={l.id} className={classes} data-ligne={l.id} data-bloc-ligne={bloc.id}>
+        <button
+          type="button" data-zone="poi" data-poignee={l.id} style={s.poignee}
+          aria-labelledby={`dv-dep-${l.id} dv-lib-${l.id}`} title="Glisser pour déplacer, ou flèches haut et bas"
+          onPointerDown={(e) => surPoignee(e, l.id)} onKeyDown={(e) => deplacerAuClavier(e, l.id)}
+        >
+          <GripVertical size={18} strokeWidth={1.8} aria-hidden="true" />
+          <span id={`dv-dep-${l.id}`} style={srOnly}>Déplacer</span>
+        </button>
+        <input
+          data-zone="lib" style={s.lib} value={l.libelle} placeholder="Désignation" aria-label="Désignation" id={`dv-lib-${l.id}`}
+          data-champ-lib={l.id} onChange={(e) => onGeste((c) => G.majLigne(c, l.id, { libelle: e.target.value }))}
+        />
+        <input
+          data-zone="det" className="dv-det" style={s.det} value={l.detail || ''} placeholder="Détail, facultatif" aria-label="Détail"
+          onChange={(e) => onGeste((c) => G.majLigne(c, l.id, { detail: e.target.value }))}
+        />
+        <div data-zone="qte" style={{ display: 'flex', gap: 4, minWidth: 0 }}>
+          <input
+            style={{ ...s.nombre, flex: '0 0 64px', width: 64, ...(liee ? { background: 'var(--piste)' } : null) }}
+            inputMode="decimal" value={qte} aria-label="Quantité"
+            onChange={(e) => {
+              const avant = liee;
+              onGeste((c) => G.saisirQuantite(c, l.id, e.target.value));
+              if (avant) jouer(trouver(`[data-lien="${l.id}"]`), 'battement');
+            }}
+            onBlur={(e) => { if (!liee) onGeste((c) => G.majLigne(c, l.id, { quantite: normaliserQuantite(e.target.value) })); }}
+          />
+          <select
+            style={{ ...s.champ, flex: '1 1 auto', minWidth: 0, width: 'auto', fontSize: 'var(--t1)' }} value={l.quantiteLien || ''}
+            data-lien={l.id} aria-label="Quantité liée aux convives" title={liee ? 'La quantité suit les convives' : 'Quantité saisie à la main'}
+            onChange={(e) => onGeste((c) => G.lierQuantite(c, l.id, e.target.value || null))}
+          >
+            <option value="">Aucun lien</option>
+            {LIENS_QUANTITE.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
+          </select>
+        </div>
+        <select
+          data-zone="uni" style={{ ...s.champ, fontSize: 'var(--t1)' }} value={l.unite || ''} aria-label="Unité"
+          onChange={(e) => onGeste((c) => G.majLigne(c, l.id, { unite: e.target.value || null }))}
+        >
+          <option value="">Unité</option>
+          {UNITES.map((u) => <option key={u.id} value={u.id}>{u.label}</option>)}
+        </select>
+        <input
+          data-zone="prix" style={s.nombre} inputMode="decimal" value={l.prixUnitaire} aria-label="Prix unitaire TTC"
+          onChange={(e) => onGeste((c) => G.majLigne(c, l.id, { prixUnitaire: e.target.value }))}
+          onBlur={(e) => onGeste((c) => G.majLigne(c, l.id, { prixUnitaire: normaliserPrix(e.target.value) }))}
+        />
+        <select
+          data-zone="tva" style={aChoisir ? s.tvaAChoisir : { ...s.champ, fontSize: 'var(--t1)' }} value={valTaux}
+          aria-label="Taux de TVA" data-tva-a-choisir={aChoisir ? '' : undefined}
+          onChange={(e) => onGeste((c) => G.choisirTaux(c, l.id, e.target.value, contexteTaux))}
+          data-ligne-tva={l.id}
+        >
+          {optionsTaux(l)}
+        </select>
+        <span data-zone="mont" style={s.montant} data-no-translate>{calc ? chf(calc.brut) : ''}</span>
+        <span data-zone="gerer">
+          <BoutonActions
+            id={`dv-gerer-${l.id}`} label={<MoreHorizontal size={18} strokeWidth={1.8} aria-hidden="true" />}
+            ariaLabel="Gérer la ligne" style={s.cercle} titre={l.libelle || 'Ligne sans désignation'}
+            sections={[
+              { items: [
+                { titre: 'Dupliquer', onClick: () => onDupliquerLigne(l.id) },
+                !premier ? { titre: 'Monter', onClick: () => onGeste((c) => G.deplacerLigne(c, l.id, -1)) } : null,
+                !dernier ? { titre: 'Descendre', onClick: () => onGeste((c) => G.deplacerLigne(c, l.id, 1)) } : null,
+                l.remise
+                  ? { titre: 'Retirer la remise', onClick: () => onGeste((c) => G.poserRemise(c, l.id, null)) }
+                  : { titre: 'Poser une remise', detail: 'En pourcentage ou en montant, sous la ligne', onClick: () => { onGeste((c) => G.poserRemise(c, l.id, { type: 'pct', valeur: '' })); focaliser(`[data-remise="${l.id}"] input`); } },
+                l.offert
+                  ? { titre: 'Ne plus offrir', onClick: () => onGeste((c) => G.basculerOffert(c, l.id)) }
+                  : { titre: 'Offrir', detail: 'La ligne reste sur le devis et ne compte pas dans le total', onClick: () => onGeste((c) => G.basculerOffert(c, l.id)) },
+                autres.length ? { titre: 'Passer dans un autre bloc', onClick: () => setDeplacement(l.id) } : null,
+              ] },
+              { items: [{ titre: 'Supprimer la ligne', danger: true, onClick: () => retirerLigne(l.id) }] },
+            ]}
+          />
+        </span>
+        {(l.remise || l.offert) && (
+          <div data-zone="sous" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            {l.remise && (
+              <div style={s.sous} data-remise={l.id}>
+                <span>Remise</span>
+                <input
+                  style={s.sousChamp} inputMode="decimal" value={l.remise.valeur ?? ''} aria-label="Valeur de la remise"
+                  onChange={(e) => onGeste((c) => G.poserRemise(c, l.id, { ...l.remise, valeur: e.target.value }))}
+                />
+                <select
+                  style={s.sousChoix} value={remiseLue(l.remise)} aria-label="Type de remise"
+                  onChange={(e) => onGeste((c) => G.poserRemise(c, l.id, { ...l.remise, type: e.target.value }))}
+                >
+                  <option value="pct">%</option>
+                  <option value="montant">CHF</option>
+                </select>
+                <span>: moins <span data-no-translate style={sf.chiffre}>{chf(-(calc?.remise || 0))}</span></span>
+                <button type="button" style={s.croix} onClick={() => onGeste((c) => G.poserRemise(c, l.id, null))} aria-label="Retirer la remise" title="Retirer la remise">×</button>
+              </div>
+            )}
+            {l.offert && (
+              <div style={s.sous}>
+                <span>Offert : moins <span data-no-translate style={sf.chiffre}>{chf(-(calc?.offert || 0))}</span></span>
+                <button type="button" style={s.croix} onClick={() => onGeste((c) => G.basculerOffert(c, l.id))} aria-label="Ne plus offrir" title="Ne plus offrir">×</button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const ligneADeplacer = deplacement ? G.trouverLigne(contenu, deplacement) : null;
+
+  return (
+    <div ref={racine} className="dv-blocs" data-glisse={glisse ? '' : undefined}>
+      {blocs.map((b, bi) => {
+        const lignes = Array.isArray(b.lignes) ? b.lignes : [];
+        const total = parBloc.get(b.id);
+        return (
+          <section key={b.id} className={`dv-bloc${nes?.has(b.id) ? ' mvt-naissance' : ''}`} data-bloc={b.id}>
+            <div className="dv-bloc-tete">
+              {lectureSeule ? (
+                <span data-zone="titre" style={{ ...s.titreBloc, padding: '4px 0' }}>{b.titre || 'Bloc sans titre'}</span>
+              ) : (
+                <input
+                  data-zone="titre" style={s.titreBloc} value={b.titre || ''} placeholder="Titre du bloc" aria-label="Titre du bloc"
+                  data-titre-bloc={b.id} onChange={(e) => onGeste((c) => G.renommerBloc(c, b.id, e.target.value))}
+                />
+              )}
+              <span data-zone="meta" className="dv-bloc-meta">
+                <span style={s.famille}>{libelleFamille(b.categorieId)}</span>
+                <span style={s.totalBloc} data-no-translate>{total !== undefined ? chf(total) : ''}</span>
+              </span>
+              {!lectureSeule && b.type === 'lignes' && (
+                <span data-zone="gerer">
+                <BoutonActions
+                  id={`dv-bloc-${b.id}`} label="Gérer" style={s.gererBloc} titre={b.titre || 'Bloc sans titre'}
+                  sections={[
+                    { items: [
+                      { titre: 'Renommer', onClick: () => focaliser(`[data-titre-bloc="${b.id}"]`, true) },
+                      { titre: 'Ajouter une ligne dans ce bloc', onClick: () => onAjouterLigne(b.id) },
+                      bi > 0 ? { titre: 'Monter le bloc', onClick: () => onGeste((c) => G.deplacerBloc(c, b.id, -1)) } : null,
+                      bi < blocs.length - 1 ? { titre: 'Descendre le bloc', onClick: () => onGeste((c) => G.deplacerBloc(c, b.id, 1)) } : null,
+                      { titre: 'Dupliquer le bloc', onClick: () => onDupliquerBloc(b.id) },
+                    ] },
+                    { titre: 'Famille', items: FAMILLES.map((f) => ({
+                      titre: f.label, actif: f.id === b.categorieId,
+                      onClick: () => onGeste((c) => G.changerFamille(c, b.id, f.id)),
+                    })) },
+                    { items: [{ titre: 'Supprimer le bloc', danger: true, onClick: () => retirerBloc(b) }] },
+                  ]}
+                />
+                </span>
+              )}
+            </div>
+            {!lectureSeule && lignes.length > 0 && (
+              <div className="dv-entete" aria-hidden="true">
+                <span />
+                <span style={st.label}>Désignation</span>
+                <span style={st.label}>Quantité</span>
+                <span style={st.label}>Unité</span>
+                <span style={{ ...st.label, textAlign: 'right' }}>Prix TTC</span>
+                <span style={st.label}>TVA</span>
+                <span style={{ ...st.label, textAlign: 'right' }}>Montant</span>
+                <span />
+              </div>
+            )}
+            {b.type !== 'lignes' ? (
+              <p style={{ ...sf.remarque, margin: '6px 0' }}>Ce bloc se modifie dans une version plus récente de l&apos;app.</p>
+            ) : lignes.map((l, li) => (lectureSeule
+              ? ligneLecture(l, parLigne.get(l.id))
+              : ligneEditable(l, b, bi, li)))}
+            {!lectureSeule && (
+              <div
+                className={`dv-bloc-fin${glisse?.cible && !glisse.cible.avantId && glisse.cible.blocId === b.id ? ' est-cible' : ''}`}
+                data-bloc-fin={b.id}
+              >
+                {lignes.length === 0 ? 'Aucune ligne dans ce bloc.' : ''}
+              </div>
+            )}
+          </section>
+        );
+      })}
+
+      {!lectureSeule && (
+        <div className="dv-ajouts">
+          <button type="button" style={s.ajout} onClick={() => onAjouterLigne(null)}>Ajouter une ligne</button>
+          <button type="button" style={s.ajout} onClick={onAjouterBloc}>Ajouter un bloc</button>
+          <button type="button" style={s.ajout} onClick={onRemplirMenu}>Remplir depuis le menu</button>
+        </div>
+      )}
+
+      {ligneADeplacer && (
+        <Fenetre id="dv-passer-bloc" titre="Passer dans un autre bloc" sousTitre={ligneADeplacer.ligne.libelle || undefined} onClose={() => setDeplacement(null)}>
+          <div style={st.section}>
+            {blocs.filter((b) => b.id !== ligneADeplacer.bloc.id && b.type === 'lignes').map((b) => (
+              <Choix
+                key={b.id} titre={b.titre || 'Bloc sans titre'} detail={libelleFamille(b.categorieId)}
+                onClick={() => { const id = deplacement; setDeplacement(null); onGeste((c) => G.passerDansBloc(c, id, b.id)); }}
+              />
+            ))}
+          </div>
+        </Fenetre>
+      )}
+    </div>
+  );
+}

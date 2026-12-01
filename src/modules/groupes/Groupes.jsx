@@ -36,6 +36,7 @@ import { ouvrirCompte } from '../../services/navigationService.js';
 import FacturationGroupes, { telechargerCsv } from './facturation/FacturationGroupes.jsx';
 import FacturationDuGroupe from './facturation/FacturationDuGroupe.jsx';
 import FenetresFacturation, { useFenetresFacturation } from './facturation/FenetresFacturation.jsx';
+import DevisEcran from './devis/DevisEcran.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // GROUPES - calendrier des événements de groupe.
@@ -201,6 +202,7 @@ export default function Groupes({ user, etablissement }) {
   const peutCreer = canEdit && enLigne;
   const facturation = useFacturationGroupes(etabId, { actif: voirFacturation });
   const fenetresFacturation = useFenetresFacturation();
+  const memoireFacturation = useRef({});
   const [refCalendrier, largeurCalendrier] = useLargeur();
   const compact = largeurCalendrier > 0 && largeurCalendrier < LARGEUR_COMPACTE;
   const densite = compact ? 'compacte'
@@ -362,6 +364,27 @@ export default function Groupes({ user, etablissement }) {
         <div style={st.encartAttention}>
           Aucun établissement sélectionné. Sélectionnez un établissement pour voir ses groupes.
         </div>
+      </section>
+    );
+  }
+
+  // Un devis s'ouvre en écran plein, à la place du module (lot 2 des devis).
+  // La fiche du groupe qui l'a ouvert reste ouverte derrière : Retour, le
+  // geste retour et Échap y ramènent.
+  const devisOuvert = voirFacturation && fenetresFacturation.ouvert?.type === 'devis' ? fenetresFacturation.ouvert.doc : null;
+  if (devisOuvert) {
+    return (
+      <section style={st.page}>
+        <DevisEcran
+          key={devisOuvert.id || 'nouveau'}
+          devis={devisOuvert}
+          ctx={ctxFacturation}
+          onFermer={fenetresFacturation.fermer}
+          onRouvrir={fenetresFacturation.ouvrirDevis}
+          onFacturer={fenetresFacturation.ouvrirPlan}
+          onOuvrirFacture={fenetresFacturation.ouvrirFacture}
+        />
+        <FenetresFacturation fenetres={fenetresFacturation} ctx={ctxFacturation} />
       </section>
     );
   }
@@ -533,7 +556,7 @@ export default function Groupes({ user, etablissement }) {
         <div style={st.encartAttention}>Disponible avec le réseau.</div>
       )}
       {onglet === 'facturation' && voirFacturation && !horsLigne && (
-        <FacturationGroupes ctx={ctxFacturation} fenetres={fenetresFacturation} />
+        <FacturationGroupes ctx={ctxFacturation} fenetres={fenetresFacturation} memoire={memoireFacturation} />
       )}
 
       {/* ── Jour portant plusieurs groupes : on choisit lequel ouvrir ── */}
@@ -586,7 +609,13 @@ export default function Groupes({ user, etablissement }) {
           ongletSupplementaire={voirFacturation ? {
             id: 'facturation',
             label: 'Devis et factures',
-            rendu: () => <FacturationDuGroupe groupe={fiche} ctx={ctxFacturation} fenetres={fenetresFacturation} />,
+            // Un devis ouvert depuis la fiche y revient sur cet onglet.
+            rendu: () => (
+              <FacturationDuGroupe
+                groupe={fiche} ctx={ctxFacturation}
+                fenetres={{ ...fenetresFacturation, ouvrirDevis: (d) => { setOngletFiche('facturation'); fenetresFacturation.ouvrirDevis(d); } }}
+              />
+            ),
           } : null}
         />
       )}

@@ -1,5 +1,6 @@
 import { st } from '../../../components/ui/Fenetres.jsx';
 import { NUMERO_COMPLEMENTS } from '../typesGroupe.js';
+import { convives } from '../choixMenu.js';
 import {
   ETATS_FACTURE, STATUTS_DEVIS, chf, dateFr, etatDevis, etatFacture, lignesDepuisGroupe,
 } from './calculs.js';
@@ -7,14 +8,15 @@ import { Pastille, TON_DEVIS, TON_FACTURE, sf } from './ui.jsx';
 import './facturation.css';
 
 // Onglet « Devis et factures » de la fiche d'un groupe : ce qui est relié à ce
-// groupe, et un devis neuf prérempli (client, événement, lignes du menu et des
-// choix du client).
+// groupe, et un devis neuf prérempli (client, événement, convives, lignes du
+// menu et des choix du client, versées dans un premier bloc par l'éditeur).
 
 export function devisDepuisGroupe(groupe, ctx) {
   const contact = String(groupe.contact || '');
   const email = (contact.match(/[^\s,;]+@[^\s,;]+/) || [''])[0];
   const telephone = email ? contact.replace(email, '').replace(/[,;]\s*$/, '').trim() : contact;
   const menu = groupe.menuNumero ? ctx.menuDe(groupe.typeGroupe, groupe.menuNumero) : null;
+  const c = convives(groupe);
   return {
     groupeEvenementId: groupe.id,
     clientNom: groupe.nom,
@@ -24,6 +26,7 @@ export function devisDepuisGroupe(groupe, ctx) {
     dateEvenement: groupe.dateEvenement,
     heure: groupe.heure || '',
     nbPax: groupe.nbPax,
+    convives: { adultes: c.adultes, enfants: c.enfants, vegetariens: c.vegetariens },
     menuNumero: groupe.menuNumero || null,
     lignes: lignesDepuisGroupe({ groupe, menu, complements: ctx.menuDe(groupe.typeGroupe, NUMERO_COMPLEMENTS), menus: ctx.menus }),
   };
