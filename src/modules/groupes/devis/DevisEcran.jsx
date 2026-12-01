@@ -41,9 +41,19 @@ import './devis.css';
 // et ses gestes (Facturer, relier, rouvrir) ne changent pas.
 // ─────────────────────────────────────────────────────────────────────────────
 
-// Largeur du conteneur de l'écran à partir de laquelle le récapitulatif passe
-// en colonne : le tableau garde au moins 520 px à côté d'une colonne de 300.
-const LARGEUR_DEUX_COLONNES = 840;
+// Deux colonnes seulement si le tableau garde sa rangée unique (700 px, le
+// palier de devis.css) à côté d'un récapitulatif d'au moins 280 px ; sinon le
+// récapitulatif passe dans la barre du bas. Le seuil se déduit de cette règle :
+// tableau + retrait de sa carte (marge intérieure et filets) + gouttière +
+// récapitulatif. Aucune largeur de fenêtre n'est écrite.
+const TABLEAU_UNE_RANGEE = 700;
+const RECAP_MIN = 280;
+const RECAP_MAX = 320;
+const GOUTTIERE = 24;
+const RETRAIT_SECTION = 18; // marge intérieure d'une section (--dv-retrait)
+const FILET_CARTE = 1; // filet du Panneau, de chaque côté
+const RETRAIT_TABLEAU = 2 * (RETRAIT_SECTION + FILET_CARTE);
+const LARGEUR_DEUX_COLONNES = TABLEAU_UNE_RANGEE + RETRAIT_TABLEAU + GOUTTIERE + RECAP_MIN;
 const ATTENTE_BROUILLON_MS = 500;
 
 const CHAMPS_FORM = [
@@ -146,6 +156,9 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
     return () => ro.disconnect();
   }, [page]);
   const deuxColonnes = largeur >= LARGEUR_DEUX_COLONNES;
+  // Le récapitulatif prend jusqu'à 320 px, sans jamais rendre au tableau
+  // moins que sa rangée unique.
+  const largeurRecap = Math.min(RECAP_MAX, largeur - GOUTTIERE - RETRAIT_TABLEAU - TABLEAU_UNE_RANGEE);
   // La barre du bas colle au bord de la zone qui défile ; une position
   // collante s'arrête à la marge intérieure de cette zone : on la compense.
   const [retraitBas, setRetraitBas] = useState(0);
@@ -426,7 +439,7 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
 
   return (
     <EcranTache titre={titre} etat={etat} onRetour={demanderFermeture} actions={actions}>
-      <div ref={setPage} className="dv-page">
+      <div ref={setPage} className="dv-page" style={{ '--dv-retrait': `${RETRAIT_SECTION}px` }}>
         {brouillon && (
           <div className="dv-bandeau" style={sf.encart('info')}>
             <span style={{ flex: '1 1 240px' }}>Des changements de ce devis n&apos;ont pas été enregistrés sur cet appareil.</span>
@@ -437,7 +450,10 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
           </div>
         )}
 
-        <div className={`dv-grille${deuxColonnes ? ' dv-grille--deux' : ''}`}>
+        <div
+          className={`dv-grille${deuxColonnes ? ' dv-grille--deux' : ''}`}
+          style={deuxColonnes ? { gridTemplateColumns: `minmax(0, 1fr) ${largeurRecap}px`, gap: GOUTTIERE } : undefined}
+        >
           <fieldset className="dv-principal" disabled={enCours}>
             <Section
               id="client" titre="Client et événement" ouverte={ouvertes.client} onBascule={() => basculer('client')}

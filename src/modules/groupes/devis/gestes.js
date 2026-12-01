@@ -1,6 +1,6 @@
 import { centimes, nouvelId, normaliserPrix, normaliserQuantite } from '../facturation/calculs.js';
 import { calculerDevis, contenuDepuisLignes } from './moteur.js';
-import { tauxEnVigueur } from './tauxTva.js';
+import { natureDuCode, tauxEnVigueur } from './tauxTva.js';
 import { FAMILLE_DEFAUT } from './referentiel.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -253,6 +253,28 @@ export function valeurTaux(ligne) {
   if (ligne?.tvaCode) return `code:${ligne.tvaCode}`;
   if (ligne?.tvaTaux !== null && ligne?.tvaTaux !== undefined && ligne?.tvaTaux !== '') return 'fige';
   return '';
+}
+
+// Libellé court du choix de TVA, montré dans le champ fermé (« 8,1 % »,
+// « Exclu », « Taxe », « À choisir ») ; la liste ouverte garde les libellés
+// longs de codesALaDate.
+export function libelleCourtTaux(ligne, { taux = [], date = null } = {}) {
+  const v = valeurTaux(ligne);
+  if (v === 'genre:taxe') return 'Taxe';
+  if (v === 'genre:debours') return 'Débours';
+  if (v === '') return 'À choisir';
+  if (v.startsWith('code:')) {
+    const nature = natureDuCode(taux, ligne.tvaCode);
+    if (nature === 'exclu') return 'Exclu';
+    if (nature === 'exonere') return 'Exonéré';
+  }
+  let t = Number(ligne.tvaTaux);
+  if (ligne.tvaTaux === null || ligne.tvaTaux === undefined || ligne.tvaTaux === '') {
+    const enVigueur = tauxEnVigueur(taux, ligne.tvaCode, date);
+    if (!enVigueur) return 'À choisir';
+    t = Number(enVigueur.taux);
+  }
+  return Number.isFinite(t) && t > 0 ? `${pourcent(t)} %` : 'Hors TVA';
 }
 
 // Applique un choix de la liste : un code fige le taux en vigueur à la date ;

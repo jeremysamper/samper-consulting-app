@@ -7310,4 +7310,16 @@ export const UI_GLOSSARY_PT = {
   "débours": "despesa adiantada",
   "Taux appliqué à une ligne.": "Taxa aplicada a uma linha.",
   "Une ligne mise à jour.": "Uma linha atualizada.",
+  // Groupes, éditeur de devis v2, retouche une rangée (lot 2, 02.12.2026).
+  "Ajouter un détail": "Adicionar um detalhe",
+  "Lier la quantité à": "Ligar a quantidade a",
+  "La quantité se saisit à la main": "A quantidade introduz-se à mão",
+  "Exclu": "Excluído",
+  "Taxe": "Taxa",
+  "Quantité liée aux adultes": "Quantidade ligada aos adultos",
+  "Quantité liée aux enfants": "Quantidade ligada às crianças",
+  "Quantité liée au total": "Quantidade ligada ao total",
+  "Quantité liée aux végétariens": "Quantidade ligada aos vegetarianos",
+  "Quantité liée aux prestataires": "Quantidade ligada aos prestadores",
+  "Quantité liée aux hébergés": "Quantidade ligada aos hospedados",
 };

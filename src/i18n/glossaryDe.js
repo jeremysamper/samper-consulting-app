@@ -7516,4 +7516,16 @@ export const UI_GLOSSARY_DE = {
   "débours": "Auslage",
   "Taux appliqué à une ligne.": "Satz auf eine Zeile angewendet.",
   "Une ligne mise à jour.": "Eine Zeile aktualisiert.",
+  // Groupes, éditeur de devis v2, retouche une rangée (lot 2, 02.12.2026).
+  "Ajouter un détail": "Detail hinzufügen",
+  "Lier la quantité à": "Menge koppeln an",
+  "La quantité se saisit à la main": "Die Menge wird von Hand erfasst",
+  "Exclu": "Ausgenommen",
+  "Taxe": "Abgabe",
+  "Quantité liée aux adultes": "Menge an die Erwachsenen gekoppelt",
+  "Quantité liée aux enfants": "Menge an die Kinder gekoppelt",
+  "Quantité liée au total": "Menge an das Total gekoppelt",
+  "Quantité liée aux végétariens": "Menge an die Vegetarier gekoppelt",
+  "Quantité liée aux prestataires": "Menge an die Dienstleister gekoppelt",
+  "Quantité liée aux hébergés": "Menge an die Übernachtenden gekoppelt",
 };

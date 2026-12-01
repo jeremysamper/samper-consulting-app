@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { GripVertical, MoreHorizontal } from 'lucide-react';
+import { ChevronDown, GripVertical, Link2, MoreHorizontal } from 'lucide-react';
 import { BoutonActions, Choix, Fenetre, st } from '../../../components/ui/Fenetres.jsx';
 import { apresDepart, jouer } from '../../../utils/mouvement.js';
 import { chf, libelleTaux, normaliserPrix, normaliserQuantite } from '../facturation/calculs.js';
@@ -16,6 +16,11 @@ import * as G from './gestes.js';
 // Une ligne se déplace par sa poignée (Pointer Events, posés au pointerdown,
 // touch-action: none, elle ne s'enfonce pas), par les flèches du clavier sur
 // la poignée, ou par Monter et Descendre de son « Gérer ».
+//
+// Dès que le tableau mesure 700 px, une ligne tient sur une rangée (devis.css,
+// requête de conteneur) : le détail ne prend sa rangée que s'il est rempli ou
+// qu'on l'écrit, le lien de la quantité passe par « Gérer », la TVA montre son
+// libellé court dans le champ fermé.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const srOnly = { position: 'absolute', width: 1, height: 1, padding: 0, margin: -1, overflow: 'hidden', clip: 'rect(0,0,0,0)', whiteSpace: 'nowrap', borderWidth: 0 };
@@ -27,7 +32,10 @@ const s = {
   nombre,
   lib: { ...champ, fontWeight: 'var(--g2)' },
   det: { ...champ, minHeight: 32, fontSize: 'var(--t1)', color: 'var(--text2)', borderColor: 'transparent', background: 'transparent', padding: '4px 8px' },
-  tvaAChoisir: { ...champ, borderColor: 'var(--warning-bd)', background: 'var(--warning-bg)', color: 'var(--warning-text)' },
+  tva: { ...champ, position: 'relative', display: 'flex', alignItems: 'center', gap: 4, padding: '6px 6px 6px 8px', fontSize: 'var(--t1)', overflow: 'hidden' },
+  tvaAChoisir: { borderColor: 'var(--warning-bd)', background: 'var(--warning-bg)', color: 'var(--warning-text)' },
+  tvaChoix: { position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, cursor: 'pointer', fontSize: 'var(--t2)' },
+  lienPicto: { position: 'absolute', left: 6, top: '50%', marginTop: -7, color: 'var(--text2)', pointerEvents: 'none' },
   montant: { ...sf.chiffre, fontSize: 'var(--t2)', color: 'var(--text)', textAlign: 'right' },
   cercle: {
     width: 40, height: 40, borderRadius: '50%', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)',
@@ -50,6 +58,9 @@ const s = {
   totalBloc: { ...sf.chiffre, fontSize: 'var(--t2)', fontWeight: 'var(--g2)', color: 'var(--text)' },
   gererBloc: { ...st.secondaire, minHeight: 40, padding: '6px 14px', fontSize: 'var(--t1)' },
   ajout: { ...st.secondaire, minHeight: 40, padding: '8px 14px', fontSize: 'var(--t2)' },
+  // Intitulés de colonnes alignés sur le texte des champs (marge de 8 px).
+  intitule: { ...st.label, paddingLeft: 8 },
+  intituleDroite: { ...st.label, textAlign: 'right', paddingRight: 8 },
 };
 
 const remiseLue = (r) => (r?.type === 'montant' ? 'montant' : 'pct');
@@ -61,6 +72,8 @@ export default function DevisBlocs({
   const racine = useRef(null);
   const [glisse, setGlisse] = useState(null); // { id, cible: { blocId, avantId } | null }
   const [deplacement, setDeplacement] = useState(null); // id de la ligne à passer dans un autre bloc
+  // Lignes dont le détail est ouvert sans être rempli (« Ajouter un détail »).
+  const [detailsOuverts, setDetailsOuverts] = useState(() => new Set());
   const parLigne = new Map((calcul?.lignesCalculees || []).map((x) => [x.ligneId, x]));
   const parBloc = new Map((calcul?.blocs || []).map((b) => [b.id, b.total]));
   const blocs = contenu.blocs || [];
@@ -72,6 +85,15 @@ export default function DevisBlocs({
     el.focus();
     if (choisir && el.select) el.select();
   });
+
+  const ouvrirDetail = (id) => {
+    setDetailsOuverts((p) => new Set(p).add(id));
+    focaliser(`[data-champ-det="${id}"]`);
+  };
+  const fermerDetailVide = (id, valeur) => {
+    if (String(valeur || '').trim()) return;
+    setDetailsOuverts((p) => { const n = new Set(p); n.delete(id); return n; });
+  };
 
   const retirerLigne = (id) => {
     const el = trouver(`[data-ligne="${id}"]`);
@@ -200,13 +222,15 @@ export default function DevisBlocs({
     const qte = liee ? G.quantiteEffective(contenu, l) : l.quantite;
     const valTaux = G.valeurTaux(l);
     const aChoisir = valTaux === '' && !G.ligneVide(l);
+    const lien = LIENS_QUANTITE.find((x) => x.id === l.quantiteLien) || null;
+    const detailOuvert = Boolean(String(l.detail || '').trim()) || detailsOuverts.has(l.id);
     const premier = bi === 0 && li === 0;
     const dernier = bi === blocs.length - 1 && li === bloc.lignes.length - 1;
     const classes = ['dv-ligne', nes?.has(l.id) ? 'mvt-naissance' : '', glisse?.id === l.id ? 'est-souleve' : '',
       glisse?.cible?.avantId === l.id ? 'est-cible' : ''].filter(Boolean).join(' ');
     const autres = blocs.filter((b) => b.id !== bloc.id && b.type === 'lignes');
     return (
-      <div key={l.id} className={classes} data-ligne={l.id} data-bloc-ligne={bloc.id}>
+      <div key={l.id} className={classes} data-ligne={l.id} data-bloc-ligne={bloc.id} data-detail={detailOuvert ? 'ouvert' : 'ferme'}>
         <button
           type="button" data-zone="poi" data-poignee={l.id} style={s.poignee}
           aria-labelledby={`dv-dep-${l.id} dv-lib-${l.id}`} title="Glisser pour déplacer, ou flèches haut et bas"
@@ -221,28 +245,22 @@ export default function DevisBlocs({
         />
         <input
           data-zone="det" className="dv-det" style={s.det} value={l.detail || ''} placeholder="Détail, facultatif" aria-label="Détail"
-          onChange={(e) => onGeste((c) => G.majLigne(c, l.id, { detail: e.target.value }))}
+          data-champ-det={l.id} onChange={(e) => onGeste((c) => G.majLigne(c, l.id, { detail: e.target.value }))}
+          onBlur={(e) => fermerDetailVide(l.id, e.target.value)}
         />
-        <div data-zone="qte" style={{ display: 'flex', gap: 4, minWidth: 0 }}>
+        <span data-zone="qte" style={{ position: 'relative', display: 'block', minWidth: 0 }}>
+          {lien && <Link2 size={14} strokeWidth={2} aria-hidden="true" style={s.lienPicto} />}
           <input
-            style={{ ...s.nombre, flex: '0 0 64px', width: 64, ...(liee ? { background: 'var(--piste)' } : null) }}
-            inputMode="decimal" value={qte} aria-label="Quantité"
+            style={{ ...s.nombre, width: '100%', paddingLeft: lien ? 22 : 8, ...(lien ? { background: 'var(--piste)' } : null) }}
+            inputMode="decimal" value={qte} data-qte={l.id}
+            aria-label={lien ? lien.nom : 'Quantité'} title={lien ? lien.nom : undefined}
             onChange={(e) => {
-              const avant = liee;
               onGeste((c) => G.saisirQuantite(c, l.id, e.target.value));
-              if (avant) jouer(trouver(`[data-lien="${l.id}"]`), 'battement');
+              if (lien) jouer(e.target, 'battement');
             }}
             onBlur={(e) => { if (!liee) onGeste((c) => G.majLigne(c, l.id, { quantite: normaliserQuantite(e.target.value) })); }}
           />
-          <select
-            style={{ ...s.champ, flex: '1 1 auto', minWidth: 0, width: 'auto', fontSize: 'var(--t1)' }} value={l.quantiteLien || ''}
-            data-lien={l.id} aria-label="Quantité liée aux convives" title={liee ? 'La quantité suit les convives' : 'Quantité saisie à la main'}
-            onChange={(e) => onGeste((c) => G.lierQuantite(c, l.id, e.target.value || null))}
-          >
-            <option value="">Aucun lien</option>
-            {LIENS_QUANTITE.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
-          </select>
-        </div>
+        </span>
         <select
           data-zone="uni" style={{ ...s.champ, fontSize: 'var(--t1)' }} value={l.unite || ''} aria-label="Unité"
           onChange={(e) => onGeste((c) => G.majLigne(c, l.id, { unite: e.target.value || null }))}
@@ -255,14 +273,21 @@ export default function DevisBlocs({
           onChange={(e) => onGeste((c) => G.majLigne(c, l.id, { prixUnitaire: e.target.value }))}
           onBlur={(e) => onGeste((c) => G.majLigne(c, l.id, { prixUnitaire: normaliserPrix(e.target.value) }))}
         />
-        <select
-          data-zone="tva" style={aChoisir ? s.tvaAChoisir : { ...s.champ, fontSize: 'var(--t1)' }} value={valTaux}
-          aria-label="Taux de TVA" data-tva-a-choisir={aChoisir ? '' : undefined}
-          onChange={(e) => onGeste((c) => G.choisirTaux(c, l.id, e.target.value, contexteTaux))}
-          data-ligne-tva={l.id}
+        <span
+          data-zone="tva" className="dv-tva" style={aChoisir ? { ...s.tva, ...s.tvaAChoisir } : s.tva}
+          data-tva-a-choisir={aChoisir ? '' : undefined}
         >
-          {optionsTaux(l)}
-        </select>
+          <span style={{ flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {G.libelleCourtTaux(l, contexteTaux)}
+          </span>
+          <ChevronDown size={12} strokeWidth={2} aria-hidden="true" style={{ flex: '0 0 auto' }} />
+          <select
+            style={s.tvaChoix} value={valTaux} aria-label="Taux de TVA" data-ligne-tva={l.id}
+            onChange={(e) => onGeste((c) => G.choisirTaux(c, l.id, e.target.value, contexteTaux))}
+          >
+            {optionsTaux(l)}
+          </select>
+        </span>
         <span data-zone="mont" style={s.montant} data-no-translate>{calc ? chf(calc.brut) : ''}</span>
         <span data-zone="gerer">
           <BoutonActions
@@ -279,7 +304,18 @@ export default function DevisBlocs({
                 l.offert
                   ? { titre: 'Ne plus offrir', onClick: () => onGeste((c) => G.basculerOffert(c, l.id)) }
                   : { titre: 'Offrir', detail: 'La ligne reste sur le devis et ne compte pas dans le total', onClick: () => onGeste((c) => G.basculerOffert(c, l.id)) },
+                !detailOuvert ? { titre: 'Ajouter un détail', onClick: () => ouvrirDetail(l.id) } : null,
                 autres.length ? { titre: 'Passer dans un autre bloc', onClick: () => setDeplacement(l.id) } : null,
+              ] },
+              { titre: 'Lier la quantité à', items: [
+                { titre: 'Aucun lien', detail: 'La quantité se saisit à la main', actif: !lien, onClick: () => onGeste((c) => G.lierQuantite(c, l.id, null)) },
+                ...LIENS_QUANTITE.map((x) => {
+                  const v = G.valeurConvives(contenu.convives, x.id);
+                  return {
+                    titre: x.label, actif: l.quantiteLien === x.id, detail: v !== null ? String(v) : undefined,
+                    onClick: () => onGeste((c) => G.lierQuantite(c, l.id, x.id)),
+                  };
+                }),
               ] },
               { items: [{ titre: 'Supprimer la ligne', danger: true, onClick: () => retirerLigne(l.id) }] },
             ]}
@@ -321,6 +357,18 @@ export default function DevisBlocs({
 
   return (
     <div ref={racine} className="dv-blocs" data-glisse={glisse ? '' : undefined}>
+      {!lectureSeule && blocs.some((b) => (b.lignes || []).length > 0) && (
+        <div className="dv-entete" aria-hidden="true">
+          <span />
+          <span style={s.intitule}>Désignation</span>
+          <span style={s.intituleDroite}>Quantité</span>
+          <span style={s.intitule}>Unité</span>
+          <span style={s.intituleDroite}>Prix TTC</span>
+          <span style={s.intitule}>TVA</span>
+          <span style={{ ...s.intituleDroite, paddingRight: 0 }}>Montant</span>
+          <span />
+        </div>
+      )}
       {blocs.map((b, bi) => {
         const lignes = Array.isArray(b.lignes) ? b.lignes : [];
         const total = parBloc.get(b.id);
@@ -361,18 +409,6 @@ export default function DevisBlocs({
                 </span>
               )}
             </div>
-            {!lectureSeule && lignes.length > 0 && (
-              <div className="dv-entete" aria-hidden="true">
-                <span />
-                <span style={st.label}>Désignation</span>
-                <span style={st.label}>Quantité</span>
-                <span style={st.label}>Unité</span>
-                <span style={{ ...st.label, textAlign: 'right' }}>Prix TTC</span>
-                <span style={st.label}>TVA</span>
-                <span style={{ ...st.label, textAlign: 'right' }}>Montant</span>
-                <span />
-              </div>
-            )}
             {b.type !== 'lignes' ? (
               <p style={{ ...sf.remarque, margin: '6px 0' }}>Ce bloc se modifie dans une version plus récente de l&apos;app.</p>
             ) : lignes.map((l, li) => (lectureSeule

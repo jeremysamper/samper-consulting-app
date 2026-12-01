@@ -7586,6 +7586,18 @@ export const UI_GLOSSARY = {
   "débours": "disbursement",
   "Taux appliqué à une ligne.": "Rate applied to one line.",
   "Une ligne mise à jour.": "One line updated.",
+  // Groupes, éditeur de devis v2, retouche une rangée (lot 2, 02.12.2026).
+  "Ajouter un détail": "Add a detail",
+  "Lier la quantité à": "Link the quantity to",
+  "La quantité se saisit à la main": "The quantity is entered by hand",
+  "Exclu": "Outside scope",
+  "Taxe": "Tax",
+  "Quantité liée aux adultes": "Quantity linked to adults",
+  "Quantité liée aux enfants": "Quantity linked to children",
+  "Quantité liée au total": "Quantity linked to the total",
+  "Quantité liée aux végétariens": "Quantity linked to vegetarians",
+  "Quantité liée aux prestataires": "Quantity linked to suppliers",
+  "Quantité liée aux hébergés": "Quantity linked to overnight guests",
 };
 
 // Chaînes à ne JAMAIS traduire : marques, sigles métier, unités.

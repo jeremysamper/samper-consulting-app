@@ -7315,4 +7315,16 @@ export const UI_GLOSSARY_IT = {
   "débours": "spesa anticipata",
   "Taux appliqué à une ligne.": "Aliquota applicata a una riga.",
   "Une ligne mise à jour.": "Una riga aggiornata.",
+  // Groupes, éditeur de devis v2, retouche une rangée (lot 2, 02.12.2026).
+  "Ajouter un détail": "Aggiungi un dettaglio",
+  "Lier la quantité à": "Collega la quantità a",
+  "La quantité se saisit à la main": "La quantità si inserisce a mano",
+  "Exclu": "Escluso",
+  "Taxe": "Tassa",
+  "Quantité liée aux adultes": "Quantità legata agli adulti",
+  "Quantité liée aux enfants": "Quantità legata ai bambini",
+  "Quantité liée au total": "Quantità legata al totale",
+  "Quantité liée aux végétariens": "Quantità legata ai vegetariani",
+  "Quantité liée aux prestataires": "Quantità legata ai fornitori",
+  "Quantité liée aux hébergés": "Quantità legata agli ospiti in camera",
 };

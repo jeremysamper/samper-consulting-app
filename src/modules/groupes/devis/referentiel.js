@@ -36,11 +36,13 @@ export const CONVIVES = [
   { id: 'heberges', label: 'Hébergés' },
 ];
 
+// label : l'entrée de « Gérer » ; nom : la fin du nom accessible du champ
+// (« Quantité liée aux adultes »), écrite en entier pour le glossaire.
 export const LIENS_QUANTITE = [
-  { id: 'adultes', label: 'adultes' },
-  { id: 'enfants', label: 'enfants' },
-  { id: 'total', label: 'total' },
-  { id: 'vegetariens', label: 'végétariens' },
-  { id: 'prestataires', label: 'prestataires' },
-  { id: 'heberges', label: 'hébergés' },
+  { id: 'adultes', label: 'Adultes', nom: 'Quantité liée aux adultes' },
+  { id: 'enfants', label: 'Enfants', nom: 'Quantité liée aux enfants' },
+  { id: 'total', label: 'Total', nom: 'Quantité liée au total' },
+  { id: 'vegetariens', label: 'Végétariens', nom: 'Quantité liée aux végétariens' },
+  { id: 'prestataires', label: 'Prestataires', nom: 'Quantité liée aux prestataires' },
+  { id: 'heberges', label: 'Hébergés', nom: 'Quantité liée aux hébergés' },
 ];

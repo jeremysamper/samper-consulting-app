@@ -8,7 +8,7 @@ import {
   calculer, changerFamille, choisirTaux, cleBrouillon, codesALaDate, contenuALOuverture, deplacerBloc, deplacerLigne,
   deplacerLigneAvant, dupliquerBloc, dupliquerLigne, lierQuantite, lignesSansTaux, majConvives, majLigne, memeTotal,
   mettreAJourTaux, nettoyer, normaliser, passerDansBloc, poserRemise, poserRemiseGlobale, preparerEnregistrement,
-  retirerBloc, retirerLigne, saisirQuantite, trouverLigne, valeurTaux,
+  retirerBloc, retirerLigne, saisirQuantite, trouverLigne, valeurTaux, libelleCourtTaux,
 } from './gestes.js';
 
 // Gestes de l'éditeur des devis v2 (lot 2) : purs, sur le contenu riche.
@@ -324,4 +324,22 @@ test('brouillon local : clé par établissement et devis, proposé s’il est pl
   assert.equal(brouillonAProposer(b, {}), true);
   assert.equal(brouillonAProposer(null, {}), false);
   assert.equal(brouillonAProposer({ ts: 1 }, {}), false);
+});
+
+test('libellé court du choix de TVA : celui du champ fermé', () => {
+  const l = (extra) => ({ genre: 'prestation', tvaCode: null, tvaTaux: null, ...extra });
+  assert.equal(libelleCourtTaux(l({ tvaCode: 'CH-NORMAL', tvaTaux: 8.1 }), ctx), '8,1 %');
+  assert.equal(libelleCourtTaux(l({ tvaCode: 'CH-HEBERGEMENT', tvaTaux: 3.8 }), ctx), '3,8 %');
+  assert.equal(libelleCourtTaux(l({ tvaCode: 'CH-REDUIT', tvaTaux: 2.6 }), ctx), '2,6 %');
+  assert.equal(libelleCourtTaux(l({ tvaCode: 'CH-EXCLU', tvaTaux: 0 }), ctx), 'Exclu');
+  assert.equal(libelleCourtTaux(l({ tvaCode: 'CH-EXONERE', tvaTaux: 0 }), ctx), 'Exonéré');
+  assert.equal(libelleCourtTaux(l({ genre: 'taxe', tvaTaux: 0 }), ctx), 'Taxe');
+  assert.equal(libelleCourtTaux(l({ genre: 'debours', tvaTaux: 0 }), ctx), 'Débours');
+  assert.equal(libelleCourtTaux(l({}), ctx), 'À choisir');
+  // Ligne v1 : taux figé sans code.
+  assert.equal(libelleCourtTaux(l({ tvaTaux: 8.1 }), ctx), '8,1 %');
+  assert.equal(libelleCourtTaux(l({ tvaTaux: 0 }), ctx), 'Hors TVA');
+  // Code sans taux figé : celui de la date, sinon à choisir.
+  assert.equal(libelleCourtTaux(l({ tvaCode: 'CH-NORMAL' }), ctx), '8,1 %');
+  assert.equal(libelleCourtTaux(l({ tvaCode: 'CH-NORMAL' }), { taux: TAUX, date: '2010-01-01' }), 'À choisir');
 });

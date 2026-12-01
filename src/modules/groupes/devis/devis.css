@@ -17,12 +17,10 @@
   margin-bottom: 16px;
 }
 .dv-grille { min-width: 0; }
-/* La colonne du récapitulatif cède jusqu'à 280 px pour que le tableau garde
-   ses deux rangées par ligne sur une tablette en paysage. */
+/* Colonnes et gouttière posées par DevisEcran : le récapitulatif cède
+   jusqu'à 280 px, jamais la rangée unique du tableau. */
 .dv-grille--deux {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(280px, 32%, 320px);
-  gap: 24px;
   align-items: start;
 }
 .dv-principal {
@@ -50,7 +48,7 @@
   gap: 12px;
   width: 100%;
   min-height: 56px;
-  padding: 10px 18px;
+  padding: 10px var(--dv-retrait, 18px);
   background: transparent;
   border-width: 0;
   border-radius: var(--r-lg);
@@ -80,7 +78,7 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding: 0 18px 18px;
+  padding: 0 var(--dv-retrait, 18px) var(--dv-retrait, 18px);
   min-width: 0;
 }
 .dv-champs {
@@ -136,7 +134,8 @@
 .dv-entete { display: none; }
 
 /* Une ligne au téléphone : désignation et « Gérer », le détail, puis
-   quantité et unité, puis prix, TVA et montant ; remise et offert dessous. */
+   quantité et unité, puis prix, TVA et montant ; remise et offert dessous.
+   Le lien de la quantité est dans « Gérer », la TVA montre son libellé court. */
 .dv-ligne {
   position: relative;
   display: grid;
@@ -144,7 +143,7 @@
   grid-template-areas:
     "poi lib  lib  gerer"
     ".   det  det  det"
-    ".   qte  qte  uni"
+    ".   qte  uni  uni"
     ".   prix tva  mont"
     ".   sous sous sous";
   gap: 6px;
@@ -164,6 +163,9 @@
 .dv-ligne > [data-zone="gerer"] { grid-area: gerer; justify-self: end; align-self: start; }
 .dv-ligne > [data-zone="sous"] { grid-area: sous; }
 .dv-ligne select, .dv-ligne input { min-width: 0; width: 100%; }
+/* Champ de TVA : le libellé court est affiché, la liste native (invisible,
+   par-dessus) garde les libellés longs et le clavier. */
+.dv-tva:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
 .dv-det:focus, .dv-det:hover {
   border-color: var(--champ-bord) !important;
   background: var(--surface) !important;
@@ -203,9 +205,8 @@
   padding-top: 14px;
 }
 
-/* Tablette, ou colonne de gauche à l'ordinateur : deux rangées par ligne,
-   la désignation avec la quantité et le montant, le détail avec l'unité, le
-   prix et la TVA. */
+/* Tablette en portrait : deux rangées par ligne, la désignation avec la
+   quantité et le montant, le détail avec l'unité, le prix et la TVA. */
 @container dvblocs (min-width: 520px) {
   .dv-bloc-tete {
     grid-template-columns: minmax(0, 1fr) auto auto;
@@ -215,32 +216,47 @@
   .dv-ligne {
     grid-template-columns: 28px minmax(0, 1.7fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr) 44px;
     grid-template-areas:
-      "poi lib  qte  qte  mont gerer"
+      "poi lib  lib  qte  mont gerer"
       ".   det  uni  prix tva  tva"
       ".   sous sous sous sous sous";
   }
 }
 
-/* Grand écran : une rangée par ligne, sous des intitulés de colonnes. */
-@container dvblocs (min-width: 900px) {
+/* Une rangée par ligne dès que le tableau mesure 700 px (décision du
+   02.12.2026, « une rangée d'abord ») : poignée, désignation, quantité,
+   unité, prix, TVA, montant, « Gérer », 56 px de haut, 692 px au plus juste
+   (champs de 16 px au doigt compris). Le détail prend une
+   rangée dessous s'il est rempli ou qu'on l'écrit ; intitulés en tête du
+   tableau, dans ce mode seulement. */
+@container dvblocs (min-width: 700px) {
   .dv-ligne,
   .dv-entete {
-    grid-template-columns: 28px minmax(160px, 1fr) 176px 100px 96px 140px 96px 44px;
-    gap: 8px;
+    grid-template-columns: 28px minmax(160px, 1fr) 66px 106px 72px 94px 80px 44px;
+    column-gap: 6px;
   }
   .dv-ligne {
     grid-template-areas:
       "poi lib qte uni prix tva mont gerer"
       ".   det det det det det .    ."
       ".   sous sous sous sous sous sous sous";
-    row-gap: 2px;
+    row-gap: 0;
+    padding: 7px 0 8px;
   }
-  .dv-ligne > [data-zone="mont"] { align-self: center; }
+  .dv-ligne > [data-zone="poi"],
+  .dv-ligne > [data-zone="gerer"] { align-self: center; }
+  .dv-ligne > [data-zone="det"],
+  .dv-ligne > [data-zone="sous"] { margin-top: 4px; }
+  .dv-ligne[data-detail="ferme"] > [data-zone="det"] { display: none; }
   .dv-entete {
     display: grid;
     align-items: end;
     padding-bottom: 4px;
     border-bottom: 1px solid var(--rule-soft);
+  }
+  /* Au doigt, champs et boutons montent à 44 px (app.css) : la ligne garde
+     ses 56 px en serrant sa marge. */
+  @media (pointer: coarse) {
+    .dv-ligne { padding: 5px 0 6px; }
   }
 }
 
@@ -302,3 +318,9 @@
   .dv-barre-action { display: none; }
 }
 .dv-barre:not([data-ouvert]) .dv-section-chevron { transform: rotate(180deg); }
+
+/* Au doigt, les listes passent à 16 px (app.css, contre le zoom d'iOS) : le
+   libellé court de la TVA suit, pour rester de la taille de ses voisins. */
+@media (pointer: coarse) {
+  .dv-tva { font-size: 16px !important; }
+}

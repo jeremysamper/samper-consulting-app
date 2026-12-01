@@ -7566,4 +7566,16 @@ export const UI_GLOSSARY_ES = {
   "débours": "desembolso",
   "Taux appliqué à une ligne.": "Tipo aplicado a una línea.",
   "Une ligne mise à jour.": "Una línea actualizada.",
+  // Groupes, éditeur de devis v2, retouche une rangée (lot 2, 02.12.2026).
+  "Ajouter un détail": "Añadir un detalle",
+  "Lier la quantité à": "Vincular la cantidad a",
+  "La quantité se saisit à la main": "La cantidad se introduce a mano",
+  "Exclu": "Excluido",
+  "Taxe": "Tasa",
+  "Quantité liée aux adultes": "Cantidad vinculada a los adultos",
+  "Quantité liée aux enfants": "Cantidad vinculada a los niños",
+  "Quantité liée au total": "Cantidad vinculada al total",
+  "Quantité liée aux végétariens": "Cantidad vinculada a los vegetarianos",
+  "Quantité liée aux prestataires": "Cantidad vinculada a los proveedores",
+  "Quantité liée aux hébergés": "Cantidad vinculada a los alojados",
 };
