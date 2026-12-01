@@ -144,7 +144,10 @@ export function nouvelleLigne(partiel = {}) {
 }
 
 // Ligne propre à l'enregistrement : nombres normalisés, champs inconnus
-// retirés sauf la marque de déduction d'un acompte.
+// retirés sauf la marque de déduction d'un acompte et, quand ils sont là, le
+// genre, le code de TVA et la catégorie que porte une ligne projetée d'un
+// devis v2 (rapport du lot 0, 4.5). Une ligne v1 sort inchangée.
+const CHAMPS_V2 = ['genre', 'tvaCode', 'categorieId'];
 export function ligneEnregistrable(l) {
   const sortie = {
     id: l?.id || nouvelId(),
@@ -155,6 +158,7 @@ export function ligneEnregistrable(l) {
     tvaTaux: Number.isFinite(Number(l?.tvaTaux)) ? Number(l.tvaTaux) : TAUX_DEFAUT,
   };
   if (l?.deduction) sortie.deduction = String(l.deduction);
+  CHAMPS_V2.forEach((k) => { if (l && l[k] !== undefined) sortie[k] = l[k]; });
   return sortie;
 }
 
@@ -187,7 +191,9 @@ export function totaux(lignes) {
 // ── Devis depuis un groupe ─────────────────────────────────────────────────
 // Lignes de départ d'un devis fait pour un groupe : le menu pour les adultes,
 // une ligne enfant à chiffrer, les suppléments et formules par personne, les
-// stations au montant. Tout reste modifiable dans le devis.
+// stations au montant. Tout reste modifiable dans le devis. `quantiteLien`
+// dit quels convives une ligne suit : lu par l'éditeur v2, retiré à
+// l'enregistrement d'une ligne v1 (ligneEnregistrable).
 export function lignesDepuisGroupe({ groupe, menu, complements, menus }) {
   const ctx = convives(groupe || {});
   const lignes = [];
@@ -201,16 +207,18 @@ export function lignesDepuisGroupe({ groupe, menu, complements, menus }) {
   });
   const t = tarif({ menu, rubriques, choix: groupe?.choix, menus });
   const parPersonne = ctx.enfants > 0 ? ctx.adultes : ctx.total;
+  const lien = parPersonne ? (ctx.enfants > 0 ? 'adultes' : 'total') : null;
   t.lignes.forEach((l, i) => {
     lignes.push(nouvelleLigne({
       libelle: l.label,
       detail: i === 0 ? titreMenu : '',
       quantite: parPersonne || 1,
+      quantiteLien: lien,
       prixUnitaire: normaliserPrix(l.prix),
     }));
   });
-  if (!t.lignes.length) lignes.push(nouvelleLigne({ libelle: titreMenu, quantite: parPersonne || 1 }));
-  if (ctx.enfants > 0) lignes.push(nouvelleLigne({ libelle: 'Menu enfant', quantite: ctx.enfants, prixUnitaire: 0 }));
+  if (!t.lignes.length) lignes.push(nouvelleLigne({ libelle: titreMenu, quantite: parPersonne || 1, quantiteLien: lien }));
+  if (ctx.enfants > 0) lignes.push(nouvelleLigne({ libelle: 'Menu enfant', quantite: ctx.enfants, quantiteLien: 'enfants', prixUnitaire: 0 }));
   if (t.stations > 0) lignes.push(nouvelleLigne({ libelle: 'Stations et animations', quantite: 1, prixUnitaire: normaliserPrix(t.stations) }));
   return lignes;
 }

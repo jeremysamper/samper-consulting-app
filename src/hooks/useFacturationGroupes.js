@@ -68,6 +68,8 @@ export function mapDevisFromDB(r) {
     nbPax: r.nb_pax ?? null,
     menuNumero: r.menu_numero ?? null,
     lignes: Array.isArray(r.lignes) ? r.lignes : [],
+    // Contenu riche d'un devis v2 (lot 2 des devis) ; nul pour un devis v1.
+    contenu: r.contenu && typeof r.contenu === 'object' ? r.contenu : null,
     total: Number(r.total) || 0,
     dateDevis: r.date_devis || '',
     valideJusqu: r.valide_jusqu || '',
@@ -77,11 +79,14 @@ export function mapDevisFromDB(r) {
     accepteLe: r.accepte_le || null,
     refuseLe: r.refuse_le || null,
     createdAt: r.created_at || null,
+    updatedAt: r.updated_at || null,
   };
 }
 
+// `contenu` n'est envoyé que s'il est donné : l'éditeur v2 écrit le contenu
+// et les lignes projetées dans la même écriture (garde groupe_devis_garde).
 export function devisVersDB(d) {
-  return {
+  const sortie = {
     titre: texte(d.titre),
     client_nom: String(d.clientNom || '').trim(),
     client_contact: texte(d.clientContact),
@@ -99,6 +104,8 @@ export function devisVersDB(d) {
     conditions: texte(d.conditions),
     notes: texte(d.notes),
   };
+  if (d.contenu !== undefined) sortie.contenu = d.contenu;
+  return sortie;
 }
 
 export function mapFactureFromDB(r) {

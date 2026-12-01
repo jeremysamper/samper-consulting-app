@@ -1,0 +1,433 @@
+import { centimes, nouvelId, normaliserPrix, normaliserQuantite } from '../facturation/calculs.js';
+import { calculerDevis, contenuDepuisLignes } from './moteur.js';
+import { tauxEnVigueur } from './tauxTva.js';
+import { FAMILLE_DEFAUT } from './referentiel.js';
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Gestes de l'éditeur des devis v2 (lot 2) : fonctions pures sur le contenu
+// riche (plan du 01.12.2026, 2.2), sans React, sans DOM, sans réseau. Chaque
+// geste rend un nouveau contenu ; l'écran (DevisEcran.jsx) ne fait que les
+// appeler et afficher ce que le moteur calcule.
+//
+// Le lot 2 édite des blocs de lignes. Les variantes sont le lot 5 : le contenu
+// garde une variante unique, miroir des blocs, refaite à chaque geste.
+// ═══════════════════════════════════════════════════════════════════════════
+
+const nouvelIdBloc = () => nouvelId().replace(/^l-/, 'b-');
+
+export function nouvelleLigne(partiel = {}) {
+  return {
+    id: nouvelId(),
+    genre: 'prestation',
+    libelle: '',
+    detail: '',
+    quantite: 1,
+    quantiteLien: null,
+    unite: null,
+    prixUnitaire: 0,
+    remise: null,
+    offert: false,
+    option: null,
+    // Aucun taux par défaut : une ligne neuve part en « TVA à choisir ».
+    tvaCode: null,
+    tvaTaux: null,
+    // La ligne hérite de la famille de son bloc (lue par le moteur).
+    categorieId: null,
+    ...partiel,
+  };
+}
+
+export function nouveauBloc(partiel = {}) {
+  return { id: nouvelIdBloc(), type: 'lignes', titre: '', categorieId: FAMILLE_DEFAUT, lignes: [], ...partiel };
+}
+
+// Contenu v2 propre : blocs lisibles, une variante qui suit leur ordre.
+export function normaliser(contenu) {
+  const blocs = (Array.isArray(contenu?.blocs) ? contenu.blocs : []).filter((b) => b && typeof b === 'object');
+  const premiere = Array.isArray(contenu?.variantes) ? contenu.variantes.find((v) => v && v.id) : null;
+  return {
+    ...(contenu || {}),
+    v: 2,
+    prixMode: contenu?.prixMode || 'ttc',
+    convives: contenu?.convives && typeof contenu.convives === 'object' ? contenu.convives : {},
+    blocs,
+    variantes: [{ id: premiere?.id || 'v1', nom: premiere?.nom || 'Proposition', blocs: blocs.map((b) => b.id) }],
+    varianteRetenue: null,
+    remiseGlobale: contenu?.remiseGlobale ?? null,
+  };
+}
+
+const avecBlocs = (contenu, f) => normaliser({ ...contenu, blocs: f(contenu.blocs || []) });
+const lignesDe = (bloc) => (Array.isArray(bloc?.lignes) ? bloc.lignes : []);
+
+function position(contenu, ligneId) {
+  const blocs = contenu.blocs || [];
+  for (let bi = 0; bi < blocs.length; bi += 1) {
+    const li = lignesDe(blocs[bi]).findIndex((l) => l.id === ligneId);
+    if (li >= 0) return { bi, li };
+  }
+  return null;
+}
+
+export function trouverLigne(contenu, ligneId) {
+  const p = position(contenu, ligneId);
+  return p ? { ...p, bloc: contenu.blocs[p.bi], ligne: contenu.blocs[p.bi].lignes[p.li] } : null;
+}
+
+const mapLigne = (contenu, ligneId, f) => avecBlocs(contenu, (blocs) => blocs.map((b) => (
+  lignesDe(b).some((l) => l.id === ligneId) ? { ...b, lignes: b.lignes.map((l) => (l.id === ligneId ? f(l) : l)) } : b
+)));
+const mapBloc = (contenu, blocId, f) => avecBlocs(contenu, (blocs) => blocs.map((b) => (b.id === blocId ? f(b) : b)));
+
+// ── Convives et quantités liées ────────────────────────────────────────────
+// Même règle que le moteur : « total » = adultes + enfants quand il n'est pas
+// donné ; sans valeur lisible chez les convives, null (la saisie reste).
+export function valeurConvives(convives, lien) {
+  const c = convives || {};
+  const lu = (cle) => (c[cle] === null || c[cle] === undefined || c[cle] === '' || !Number.isFinite(Number(c[cle])) ? null : Number(c[cle]));
+  if (!lien) return null;
+  let v = lu(lien);
+  if (lien === 'total' && v === null && (lu('adultes') !== null || lu('enfants') !== null)) v = (lu('adultes') || 0) + (lu('enfants') || 0);
+  return v;
+}
+
+export const quantiteEffective = (contenu, ligne) => normaliserQuantite(valeurConvives(contenu?.convives, ligne?.quantiteLien) ?? ligne?.quantite);
+
+export function majConvives(contenu, champs) {
+  const convives = { ...(contenu.convives || {}) };
+  Object.entries(champs).forEach(([cle, v]) => {
+    const n = v === '' || v === null || v === undefined ? null : Math.max(0, Math.round(Number(String(v).replace(/\D/g, '')) || 0));
+    if (n === null) delete convives[cle]; else convives[cle] = n;
+  });
+  return normaliser({ ...contenu, convives });
+}
+
+// ── Lignes ─────────────────────────────────────────────────────────────────
+export const majLigne = (contenu, ligneId, champs) => mapLigne(contenu, ligneId, (l) => ({ ...l, ...champs }));
+
+// Saisir une quantité à la main détache la ligne de ses convives.
+export const saisirQuantite = (contenu, ligneId, valeur) => mapLigne(contenu, ligneId, (l) => ({ ...l, quantite: valeur, quantiteLien: null }));
+
+// Lier : la quantité suit les convives (et garde leur valeur, qui reste si la
+// ligne est détachée plus tard). Délier : la ligne garde la quantité qu'elle
+// affichait.
+export function lierQuantite(contenu, ligneId, lien) {
+  return mapLigne(contenu, ligneId, (l) => {
+    if (!lien) return { ...l, quantite: quantiteEffective(contenu, l), quantiteLien: null };
+    const v = valeurConvives(contenu.convives, lien);
+    return { ...l, quantiteLien: lien, quantite: v ?? normaliserQuantite(l.quantite) };
+  });
+}
+
+// Ajoute une ligne au bloc (au dernier bloc sans bloc donné ; un bloc naît
+// s'il n'y en a aucun). Rend { contenu, id }.
+export function ajouterLigne(contenu, blocId = null, partiel = {}) {
+  const ligne = nouvelleLigne(partiel);
+  let base = contenu;
+  if (!(base.blocs || []).length) base = ajouterBloc(base, { titre: 'Prestations' }).contenu;
+  const cible = blocId && base.blocs.some((b) => b.id === blocId) ? blocId : base.blocs[base.blocs.length - 1].id;
+  return { contenu: mapBloc(base, cible, (b) => ({ ...b, lignes: [...lignesDe(b), ligne] })), id: ligne.id };
+}
+
+export function dupliquerLigne(contenu, ligneId) {
+  const t = trouverLigne(contenu, ligneId);
+  if (!t) return { contenu, id: null };
+  const copie = { ...JSON.parse(JSON.stringify(t.ligne)), id: nouvelId() };
+  return {
+    contenu: mapBloc(contenu, t.bloc.id, (b) => {
+      const lignes = [...b.lignes];
+      lignes.splice(t.li + 1, 0, copie);
+      return { ...b, lignes };
+    }),
+    id: copie.id,
+  };
+}
+
+export function retirerLigne(contenu, ligneId) {
+  return avecBlocs(contenu, (blocs) => blocs.map((b) => ({ ...b, lignes: lignesDe(b).filter((l) => l.id !== ligneId) })));
+}
+
+// Pose la ligne dans le bloc donné, avant la ligne `avantId` (à la fin sans
+// elle). La ligne retirée d'abord, l'ordre des autres ne bouge pas.
+export function deplacerLigneAvant(contenu, ligneId, blocId, avantId = null) {
+  const t = trouverLigne(contenu, ligneId);
+  if (!t || !(contenu.blocs || []).some((b) => b.id === blocId) || avantId === ligneId) return contenu;
+  const sans = retirerLigne(contenu, ligneId);
+  return mapBloc(sans, blocId, (b) => {
+    const lignes = [...lignesDe(b)];
+    const i = avantId ? lignes.findIndex((l) => l.id === avantId) : -1;
+    lignes.splice(i >= 0 ? i : lignes.length, 0, t.ligne);
+    return { ...b, lignes };
+  });
+}
+
+export const passerDansBloc = (contenu, ligneId, blocId) => deplacerLigneAvant(contenu, ligneId, blocId, null);
+
+// Monter (-1) ou descendre (+1) d'un rang ; au bord d'un bloc, la ligne passe
+// à la fin du bloc précédent ou en tête du suivant.
+export function deplacerLigne(contenu, ligneId, sens) {
+  const t = trouverLigne(contenu, ligneId);
+  if (!t || !sens) return contenu;
+  const blocs = contenu.blocs;
+  const lignes = t.bloc.lignes;
+  const j = t.li + (sens < 0 ? -1 : 1);
+  if (j >= 0 && j < lignes.length) {
+    return mapBloc(contenu, t.bloc.id, (b) => {
+      const l = [...b.lignes];
+      [l[t.li], l[j]] = [l[j], l[t.li]];
+      return { ...b, lignes: l };
+    });
+  }
+  const voisin = blocs[t.bi + (sens < 0 ? -1 : 1)];
+  if (!voisin) return contenu;
+  if (sens < 0) return deplacerLigneAvant(contenu, ligneId, voisin.id, null);
+  return deplacerLigneAvant(contenu, ligneId, voisin.id, lignesDe(voisin)[0]?.id || null);
+}
+
+// Remise de ligne : { type: 'pct' | 'montant', valeur }, ou null pour la retirer.
+export const poserRemise = (contenu, ligneId, remise) => majLigne(contenu, ligneId, { remise: remise || null });
+export const basculerOffert = (contenu, ligneId) => mapLigne(contenu, ligneId, (l) => ({ ...l, offert: !l.offert }));
+
+// ── Blocs ──────────────────────────────────────────────────────────────────
+export function ajouterBloc(contenu, partiel = {}) {
+  const bloc = nouveauBloc(partiel);
+  return { contenu: avecBlocs(contenu, (blocs) => [...blocs, bloc]), id: bloc.id };
+}
+
+export const renommerBloc = (contenu, blocId, titre) => mapBloc(contenu, blocId, (b) => ({ ...b, titre }));
+export const changerFamille = (contenu, blocId, categorieId) => mapBloc(contenu, blocId, (b) => ({ ...b, categorieId }));
+
+export function deplacerBloc(contenu, blocId, sens) {
+  return avecBlocs(contenu, (blocs) => {
+    const i = blocs.findIndex((b) => b.id === blocId);
+    const j = i + (sens < 0 ? -1 : 1);
+    if (i < 0 || j < 0 || j >= blocs.length) return blocs;
+    const l = [...blocs];
+    [l[i], l[j]] = [l[j], l[i]];
+    return l;
+  });
+}
+
+export function dupliquerBloc(contenu, blocId) {
+  const i = (contenu.blocs || []).findIndex((b) => b.id === blocId);
+  if (i < 0) return { contenu, id: null };
+  const source = JSON.parse(JSON.stringify(contenu.blocs[i]));
+  const copie = { ...source, id: nouvelIdBloc(), lignes: lignesDe(source).map((l) => ({ ...l, id: nouvelId() })) };
+  return {
+    contenu: avecBlocs(contenu, (blocs) => { const l = [...blocs]; l.splice(i + 1, 0, copie); return l; }),
+    id: copie.id,
+  };
+}
+
+export const retirerBloc = (contenu, blocId) => avecBlocs(contenu, (blocs) => blocs.filter((b) => b.id !== blocId));
+
+// Remise globale : { type, valeur, libelle }, ou null.
+export const poserRemiseGlobale = (contenu, remise) => normaliser({ ...contenu, remiseGlobale: remise || null });
+
+// ── Taux de TVA ────────────────────────────────────────────────────────────
+const pourcent = (t) => String(Number(t)).replace('.', ',');
+
+// « 8,1 %, taux normal » ; un taux à 0 % garde son libellé (« Exonéré »).
+export function libelleCode(t) {
+  if (!t) return '';
+  if (t.nature !== 'imposable') return t.libelle;
+  const lib = String(t.libelle || '');
+  return `${pourcent(t.taux)} %, ${lib.charAt(0).toLowerCase()}${lib.slice(1)}`;
+}
+
+const RANG_NATURE = { imposable: 0, exonere: 1, exclu: 2 };
+
+// Les codes en vigueur à la date, chacun avec son taux de ce jour-là.
+export function codesALaDate(taux, date) {
+  const codes = [...new Set((Array.isArray(taux) ? taux : []).map((t) => t && t.code).filter(Boolean))];
+  return codes
+    .map((code) => tauxEnVigueur(taux, code, date))
+    .filter(Boolean)
+    .sort((a, b) => (RANG_NATURE[a.nature] ?? 3) - (RANG_NATURE[b.nature] ?? 3) || Number(b.taux) - Number(a.taux))
+    .map((t) => ({ code: t.code, taux: Number(t.taux), nature: t.nature, libelle: t.libelle, label: libelleCode(t) }));
+}
+
+// Valeur du choix de TVA d'une ligne, telle que la liste de l'écran la lit.
+export function valeurTaux(ligne) {
+  if (ligne?.genre === 'taxe' || ligne?.genre === 'debours') return `genre:${ligne.genre}`;
+  if (ligne?.tvaCode) return `code:${ligne.tvaCode}`;
+  if (ligne?.tvaTaux !== null && ligne?.tvaTaux !== undefined && ligne?.tvaTaux !== '') return 'fige';
+  return '';
+}
+
+// Applique un choix de la liste : un code fige le taux en vigueur à la date ;
+// taxe et débours ne portent jamais de TVA ; '' remet « TVA à choisir ».
+export function choisirTaux(contenu, ligneId, valeur, { taux, date }) {
+  if (valeur === 'fige') return contenu;
+  if (valeur === 'genre:taxe' || valeur === 'genre:debours') {
+    return majLigne(contenu, ligneId, { genre: valeur.slice(6), tvaCode: null, tvaTaux: 0 });
+  }
+  if (valeur.startsWith('code:')) {
+    const code = valeur.slice(5);
+    const t = tauxEnVigueur(taux, code, date);
+    return majLigne(contenu, ligneId, { genre: 'prestation', tvaCode: code, tvaTaux: t ? Number(t.taux) : null });
+  }
+  return majLigne(contenu, ligneId, { genre: 'prestation', tvaCode: null, tvaTaux: null });
+}
+
+// Une ligne vide (ni désignation, ni détail, ni prix) n'est pas une ligne du
+// devis : elle ne compte pas, ne bloque rien et part à l'enregistrement.
+export const ligneVide = (l) => !String(l?.libelle || '').trim() && !String(l?.detail || '').trim() && normaliserPrix(l?.prixUnitaire) === 0;
+
+const sansTaux = (l) => (l.genre ?? 'prestation') === 'prestation' && !l.tvaCode
+  && (l.tvaTaux === null || l.tvaTaux === undefined || l.tvaTaux === '') && !ligneVide(l);
+
+export function lignesSansTaux(contenu) {
+  return (contenu.blocs || []).flatMap((b) => lignesDe(b).filter(sansTaux).map((l) => l.id));
+}
+
+// Un choix, un toucher : le taux pour toutes les lignes qui n'en ont pas.
+export function appliquerTauxSansTaux(contenu, code, { taux, date }) {
+  const t = tauxEnVigueur(taux, code, date);
+  if (!t) return { contenu, n: 0 };
+  const ids = new Set(lignesSansTaux(contenu));
+  if (!ids.size) return { contenu, n: 0 };
+  const suivant = avecBlocs(contenu, (blocs) => blocs.map((b) => ({
+    ...b,
+    lignes: lignesDe(b).map((l) => (ids.has(l.id) ? { ...l, tvaCode: code, tvaTaux: Number(t.taux) } : l)),
+  })));
+  return { contenu: suivant, n: ids.size };
+}
+
+// Taux figés qui ne sont plus ceux du code à la date : on les remet à jour.
+export function mettreAJourTaux(contenu, { taux, date }) {
+  let n = 0;
+  const suivant = avecBlocs(contenu, (blocs) => blocs.map((b) => ({
+    ...b,
+    lignes: lignesDe(b).map((l) => {
+      if (!l.tvaCode || (l.genre ?? 'prestation') !== 'prestation') return l;
+      const t = tauxEnVigueur(taux, l.tvaCode, date);
+      if (!t || (l.tvaTaux !== null && l.tvaTaux !== undefined && centimes(l.tvaTaux) === centimes(t.taux))) return l;
+      n += 1;
+      return { ...l, tvaTaux: Number(t.taux) };
+    }),
+  })));
+  return { contenu: suivant, n };
+}
+
+// ── Ouverture ──────────────────────────────────────────────────────────────
+// Lignes rendues par lignesDepuisGroupe (« Remplir depuis le menu ») : un
+// bloc neuf, jamais à la place des lignes saisies. Elles partent en « TVA à
+// choisir », comme toute ligne neuve ; leur lien aux convives est gardé.
+export function blocDepuisLignesMenu(lignes, { titre = 'Menu', categorieId = 'restauration' } = {}) {
+  return nouveauBloc({
+    titre,
+    categorieId,
+    lignes: (Array.isArray(lignes) ? lignes : []).filter(Boolean).map((l) => nouvelleLigne({
+      libelle: String(l.libelle || ''),
+      detail: String(l.detail || ''),
+      quantite: normaliserQuantite(l.quantite),
+      quantiteLien: l.quantiteLien || null,
+      unite: l.quantiteLien ? 'personne' : null,
+      prixUnitaire: normaliserPrix(l.prixUnitaire),
+    })),
+  });
+}
+
+// Le contenu que l'écran édite, pour un devis enregistré (v2 tel quel, v1 par
+// contenuDepuisLignes) ou un devis neuf (lignes du menu en bloc, convives du
+// groupe).
+export function contenuALOuverture(devis) {
+  if (devis?.contenu && devis.contenu.v === 2) return normaliser(devis.contenu);
+  const pax = Number(devis?.nbPax) > 0 ? Math.round(Number(devis.nbPax)) : null;
+  if (devis?.id) {
+    const c = contenuDepuisLignes(devis.lignes);
+    return normaliser({
+      ...c,
+      convives: pax ? { adultes: pax } : {},
+      blocs: c.blocs.map((b) => ({ ...b, categorieId: b.categorieId || FAMILLE_DEFAUT })),
+    });
+  }
+  const convives = devis?.convives && typeof devis.convives === 'object'
+    ? Object.fromEntries(Object.entries(devis.convives).filter(([, v]) => Number(v) > 0))
+    : (pax ? { adultes: pax } : {});
+  const blocs = Array.isArray(devis?.lignes) && devis.lignes.length
+    ? [blocDepuisLignesMenu(devis.lignes, { titre: 'Menu' })]
+    : [nouveauBloc({ titre: 'Restauration', categorieId: 'restauration' })];
+  return normaliser({ convives, blocs, remiseGlobale: null });
+}
+
+// ── Enregistrement ─────────────────────────────────────────────────────────
+// Contenu tel qu'il s'enregistre : nombres normalisés, quantités liées à
+// jour, lignes vides retirées, remise vide effacée.
+export function nettoyer(contenu) {
+  const remiseLue = (r) => {
+    if (!r || (r.type !== 'pct' && r.type !== 'montant')) return null;
+    const valeur = r.type === 'pct' ? normaliserQuantite(r.valeur) : normaliserPrix(r.valeur);
+    return valeur ? { ...r, valeur } : null;
+  };
+  const base = normaliser(contenu);
+  const remiseGlobale = remiseLue(base.remiseGlobale);
+  return normaliser({
+    ...base,
+    blocs: base.blocs.map((b) => (b.type !== 'lignes' ? b : {
+      ...b,
+      titre: String(b.titre || '').trim(),
+      lignes: lignesDe(b).filter((l) => !ligneVide(l)).map((l) => ({
+        ...l,
+        libelle: String(l.libelle || '').trim(),
+        detail: String(l.detail || '').trim(),
+        quantite: quantiteEffective(base, l),
+        prixUnitaire: normaliserPrix(l.prixUnitaire),
+        remise: remiseLue(l.remise),
+        offert: Boolean(l.offert),
+      })),
+    })),
+    remiseGlobale: remiseGlobale ? { ...remiseGlobale, libelle: String(base.remiseGlobale.libelle || '').trim() } : null,
+  });
+}
+
+// Date de résolution des taux : celle de l'événement, sinon celle du devis.
+export const dateDesTaux = (form, aujourdhui = null) => form?.dateEvenement || form?.dateDevis || aujourdhui;
+
+// Calcul affiché par l'écran et calcul enregistré : le même, sur le contenu
+// nettoyé. Sans liste de taux, aucun calcul (jamais de taux supposé).
+export function calculer(contenu, { taux, date }) {
+  if (!Array.isArray(taux) || !taux.length) return null;
+  return calculerDevis(nettoyer(contenu), { taux, date });
+}
+
+export function raisonErreurs(erreurs) {
+  const liste = Array.isArray(erreurs) ? erreurs : [];
+  const n = liste.filter((e) => e.motif === 'tva_a_choisir').length;
+  if (n) return n > 1 ? `${n} lignes sans taux de TVA : choisissez un taux pour chacune.` : 'Une ligne est sans taux de TVA : choisissez son taux.';
+  if (liste.some((e) => e.motif === 'remise_illisible')) return 'Une remise de ligne est illisible.';
+  if (liste.some((e) => /^remise_globale/.test(e.motif))) return 'La remise globale est illisible ou dépasse le montant du devis.';
+  if (liste.length) return "Le devis contient un élément que cette version de l'app ne sait pas calculer.";
+  return '';
+}
+
+// Ce que l'écran envoie à la base : les champs du devis, le contenu v2 et les
+// lignes projetées par le moteur, en une écriture ; nb_pax = adultes +
+// enfants. Rend { erreur } ou { donnees, total }.
+export function preparerEnregistrement({ form, contenu, taux, date }) {
+  if (!String(form?.clientNom || '').trim()) return { erreur: 'Le nom du client est obligatoire.' };
+  const calcul = calculer(contenu, { taux, date });
+  if (!calcul) return { erreur: 'Les taux de TVA ne sont pas lus : le devis ne peut pas être calculé.' };
+  if (calcul.erreurs.length) return { erreur: raisonErreurs(calcul.erreurs) };
+  const propre = nettoyer(contenu);
+  const pax = (Number(propre.convives.adultes) || 0) + (Number(propre.convives.enfants) || 0);
+  return {
+    donnees: { ...form, contenu: propre, lignes: calcul.lignes, nbPax: pax > 0 ? pax : null },
+    total: calcul.total,
+  };
+}
+
+// Le total rendu par la base (groupe_lignes_total) doit être celui du moteur.
+export const memeTotal = (totalBase, totalMoteur) => centimes(totalBase) === centimes(totalMoteur);
+
+// ── Brouillon local ────────────────────────────────────────────────────────
+export const cleBrouillon = (etablissementId, devisId) => `sc_devis_brouillon:${etablissementId || 'sans-etab'}:${devisId || 'nouveau'}`;
+
+// Un brouillon se propose s'il est plus récent que la version enregistrée.
+export function brouillonAProposer(brouillon, devis) {
+  if (!brouillon || !Number(brouillon.ts) || !brouillon.contenu || !brouillon.form) return false;
+  if (!devis?.id) return true;
+  const ref = Date.parse(devis.updatedAt || devis.createdAt || '') || 0;
+  return Number(brouillon.ts) > ref;
+}
