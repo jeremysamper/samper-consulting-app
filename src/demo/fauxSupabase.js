@@ -19,6 +19,7 @@ import { STOCKAGE, PREFIXE } from './isolation.js';
 import { defaultPermissions } from '../modules/moduleConfig.js';
 import { totaux } from '../modules/groupes/facturation/calculs.js';
 import { ROLES_POURBOIRES, REFUS_POURBOIRES, changementPourboiresRefuse } from '../modules/caisse/gardesCaisse.js';
+import { refusDevisAncienBundle } from './gardesDevis.js';
 
 export const DEMO_URL = 'https://demo.invalid';
 const DEMO_HOTE = new URL(DEMO_URL).hostname;
@@ -198,7 +199,7 @@ const DEFAUTS = {
   spa_clients: { consentement_marketing: false, archive: false },
   spa_reservations: { duree_min: 60, statut: 'prevue', origine: 'equipe' },
   spa_bons: { motif: 'cadeau' },
-  groupe_devis: { statut: 'brouillon', lignes: [], total: 0, date_devis: () => aujourdhui() },
+  groupe_devis: { statut: 'brouillon', lignes: [], total: 0, date_devis: () => aujourdhui(), contenu: null },
   groupe_factures: { statut: 'prevue', type: 'totale', ordre: 1, lignes: [], relances: [], montant: 0, mode_prevu: 'virement' },
   groupe_paiements: { mode: 'virement', date_paiement: () => aujourdhui(), updated_at: null },
 };
@@ -261,6 +262,14 @@ function majBouton(b, valeurs) {
 // « pourboires » de caisse_reglages, consultant et patron actifs seulement
 // (trg_caisse_reglages_garde_pourboires), même message que la production.
 function gardeEcriture(type, table, nouvelle, ancienne) {
+  // Lot 1 des devis : refus de l'ancien bundle (groupe_devis_garde), posé ici
+  // et non dans avantEcriture parce que la garde passe avant toute écriture :
+  // un refus ne laisse aucune ligne à moitié copiée.
+  if (table === 'groupe_devis' && type === 'UPDATE') {
+    const refus = refusDevisAncienBundle(nouvelle, ancienne);
+    if (refus) throw Object.assign(new Error(refus), { code: '42501' });
+    return;
+  }
   if (table !== 'caisse_reglages') return;
   const profil = (db.profiles || []).find((p) => p.id === sessionUid);
   const estDirection = (etab) => Boolean(profil && profil.actif !== false

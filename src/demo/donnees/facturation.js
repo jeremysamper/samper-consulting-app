@@ -30,7 +30,9 @@ export function genererFacturation() {
   const base = (id, n, extra) => ({
     id, etablissement_id: ETAB, numero: num('DEV', n), titre: null, client_contact: null, client_telephone: null,
     client_adresse: null, heure: null, menu_numero: null, conditions: null, notes: null, envoye_le: null,
-    accepte_le: null, accepte_par: null, refuse_le: null, created_by: 'demo-patron', ...extra,
+    accepte_le: null, accepte_par: null, refuse_le: null, created_by: 'demo-patron',
+    // Lot 1 des devis : contenu riche nul, comme les devis de la base (v1).
+    contenu: null, ...extra,
   });
 
   const devis = [

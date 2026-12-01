@@ -24,6 +24,7 @@ import {
 import { genererHotel } from './hotel.js';
 import { genererSpa } from './spa.js';
 import { genererFacturation } from './facturation.js';
+import { TVA_TAUX } from './tvaTaux.js';
 import { empreinteDemo } from '../rpc.js';
 import { ETABLISSEMENT_2, ETAB_2, reglagesSecondeMaison } from './secondeMaison.js';
 import { alertesCuisine, commandesCadeaux, executionsDuJour, fichesEnBrouillon, procedures } from './bureau.js';
@@ -144,6 +145,8 @@ function baseUneMaison() {
     groupe_paiements: facturation.paiements,
     facturation_reglages: facturation.reglages,
     groupe_docs_compteurs: facturation.compteurs,
+    // Lot 1 des devis : taux de TVA datés, mêmes lignes que la migration.
+    tva_taux: TVA_TAUX.map((t) => ({ ...t })),
     previsions_jour: genererPrevisions(reservations),
     planning_groupes: PLANNING_GROUPES,
     planning_groupe_membres: PLANNING_GROUPE_MEMBRES,
