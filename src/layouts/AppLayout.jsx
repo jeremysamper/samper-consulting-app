@@ -62,9 +62,9 @@ const PAGES_PLEINE_LARGEUR = new Set(['caisse', 'kds']);
 // Barre latérale de la tablette, dans les deux orientations (26.11.2026, à la
 // demande de Jérémy : plus de grille de modules sur la tablette) : tous les
 // modules de la personne, rangés dans les cinq catégories du menu de
-// l'ordinateur (01.12.2026 : un cercle par catégorie, la catégorie dépliée
-// montre ses modules, les autres s'ouvrent en menu flottant), un cercle et son
-// libellé court chacun, la liste qui défile ;
+// l'ordinateur (01.12.2026 : un cercle par catégorie, qui déplie ses modules
+// juste dessous, une catégorie à la fois), un cercle et son libellé court
+// chacun, la liste qui défile ;
 // les Réglages au pied, toujours en vue. Le passe du KDS et la caisse ne la
 // portent pas : ils gardent toute la largeur (une colonne de moins retirerait
 // des bons au KDS, des tables au plan). Le plein écran de la caisse retire en
@@ -491,7 +491,7 @@ export default function AppLayout({
   const navPiluleRef = React.useRef(null);
   usePiluleGlissante(navRef, navPiluleRef, {
     // Le module ouvert, ou la catégorie repliée qui le contient.
-    selecteur: '.sc-nav-item[aria-current="page"], .sc-nav-categorie[data-actif-replie]',
+    selecteur: '.sc-nav-item[aria-current="page"], .sc-nav-categorie:not(.sc-nav-categorie-rail)[data-actif-replie], .sc-nav-categorie-rail[data-actif-replie] .sc-nav-categorie-cercle',
     cle: currentPage,
     forme: `${sidebarOpen}|${organizing}|${visibleNav.length}|${tactile}|${categorieOuverte}`,
   });
