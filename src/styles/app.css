@@ -2492,7 +2492,6 @@ html[data-mouvement="reduit"] .ui-card--clickable:active,
      l'aplat sombre de l'entrée choisie, il ne sert pas au survol. */
   .sc-nav-item:not([aria-current="page"]):hover,
   .sc-nav-categorie:not([data-actif-replie]):hover,
-  .sc-nav-flottant-item:not([aria-current="page"]):hover,
   .sc-nav-account:hover {
     background: var(--selection) !important;
     color: var(--text) !important;
@@ -2514,6 +2513,20 @@ html[data-mouvement="reduit"] .ui-card--clickable:active,
    pilule s'y pose comme sur une entrée. */
 [data-pilule] .sc-nav-categorie[data-actif-replie] { background: transparent !important; }
 .sc-nav-rail .sc-nav-categorie[data-actif-replie] { z-index: 2; }
+/* Dépli d'une catégorie (02.12.2026) : ses modules sortent du cercle de la
+   catégorie, juste au-dessus d'eux, l'un après l'autre (--rang, posé par
+   MenuCategories). Position, échelle et opacité seules ;
+   la durée, la courbe et l'écart de la cascade lisent les jetons, que les
+   coupe-circuits mettent à zéro. Dans le menu à libellés, les lignes glissent
+   sans changer d'échelle. */
+@keyframes sc-nav-apparition {
+  from { opacity: 0; transform: translateY(calc(var(--mvt-trajet) * -1)) scale(var(--apparition-echelle, 0.6)); }
+}
+.sc-nav-deplie > * {
+  animation: sc-nav-apparition var(--mvt-2) var(--courbe-ressort) backwards;
+  animation-delay: calc(var(--rang, 0) * var(--mvt-1) / 4);
+}
+.sc-nav-deplie-liste { --apparition-echelle: 1; }
 @keyframes sc-nav-libelle { from { opacity: 0; transform: translateX(calc(var(--mvt-trajet) * -0.5)); } }
 .sc-nav-libelle { animation: sc-nav-libelle var(--mvt-2) var(--courbe) backwards; }
 .sc-titre-page { display: inline-block; animation: mvt-naissance var(--mvt-2) var(--courbe) backwards; }
@@ -2553,9 +2566,6 @@ html[data-mouvement="reduit"] .ui-card--clickable:active,
 .sc-nav-item:focus-visible,
 .sc-nav-categorie:focus-visible,
 .sc-nav-account:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-/* Menu flottant d'une catégorie (rail, barre de la tablette) : l'anneau dans
-   la ligne, à l'encre du texte, reste visible sur l'aplat de l'entrée choisie. */
-.sc-nav-flottant-item:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 /* Ligne d'une catégorie sur l'accueil tactile (AccueilTactile). */
 .accueil-categorie:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .sc-pop-item:focus-visible,
