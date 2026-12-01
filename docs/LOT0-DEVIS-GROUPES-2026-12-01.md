@@ -9,6 +9,7 @@ Base lue en lecture seule (connecteur Supabase, projet `ppmtoiqgajwcdkbnrcll`) l
 - Les 6 documents existants : total stocké, `groupe_lignes_total(lignes)` en base et `totaux()` en Node sont égaux au centime. Écart : zéro. Les deux factures émises (1'606.00 et 912.00) sont épinglées dans un test.
 - Les 6 fonctions lues dans `pg_proc` sont identiques au texte des migrations du dépôt (corps normalisé, même empreinte). Aucun écart de code. Un écart d'archive : la migration `20261123_groupes_devis_factures` n'a aucune ligne dans `supabase_migrations.schema_migrations` (voir 2.7).
 - Les droits effectifs ne s'écartent pas des défauts du code : personne n'a `factures_groupes` hors consultant et patron, et personne n'a `factures_groupes` sans avoir `manage:groupes`. Un seul écart personnel : une personne au rôle serveur, à Woodland, a `manage:groupes` coché.
+- Une migration en attente sur la branche `feat/roles-hotel-droits-gerer` (commit `6787f3aa`, `20261127_roles_hotel_droits.sql`) redéfinit aussi `groupe_evenements_avant_maj` pour ajouter `receptionniste` au droit `manage:groupes`. Non appliquée, aucun compte concerné aujourd'hui. À retenir pour le lot 3 : voir 1.3 et le point 6 de la section 6.
 - Les cinq cas du plan sont en tests : 6 tests actifs verts, 18 tests `todo` en attente de `moteur.js`. `npm.cmd run test:unit` : 1333 tests, 1315 passent, 0 échec, 18 todo.
 - Lint, build et test:unit passent.
 - Des points que le plan ne dit pas et que les lots 1 et 3 doivent absorber, résumés en section 6. Les trois qui comptent le plus : `menu_personnalise` ne doit contenir aucun prix (la table est lisible par tout l'établissement) ; le code actuel devine un taux de TVA quand il manque (8,1 % ou 0 % selon le chemin) ; une deuxième fonction `groupe_lignes_total(jsonb, text default ...)` rendrait l'appel à un argument ambigu.
@@ -49,6 +50,8 @@ Personne n'a `factures_groupes` sans `manage:groupes` aujourd'hui (décompte fai
 | `ROLES_SUPPRESSION` | consultant, patron | policy DELETE de `groupe_evenements` : le même ensemble | identique, vraie garde base |
 | `ROLES_PRIX` | consultant, patron, resp_cuisine, hote | aucune : la policy SELECT de `groupe_menus` est `user_can_access_etab` seule | garde de présentation seulement |
 
+Ce droit va changer quand une migration en attente passera. `supabase/migrations/20261127_roles_hotel_droits.sql` (commit `6787f3aa`, branche `feat/roles-hotel-droits-gerer`, poussée, non fusionnée dans `main`) ajoute `receptionniste` à la liste par défaut de `manage:groupes` : la policy INSERT de `groupe_evenements` (une policy), la fonction `groupe_evenements_avant_maj` et `defaultRoles` de `groupes` dans `moduleConfig.js`. Ce rapport a été fait sur `main`, qui n'a pas ce commit : le tableau ci-dessus compare la base au code de `main`. Relu le 01.12.2026 à 21:47 UTC, la migration n'est pas appliquée (la fonction ne contient pas `receptionniste`, aucune policy de `groupe_evenements` ne le contient, aucune ligne dans l'historique). Effet sur les droits effectifs au jour de la lecture : aucun, il n'y a aucun compte au rôle réceptionniste dans `profiles`. Conséquence pour le lot 3 : voir 6.
+
 Constat : le code et la base sont en phase. Les droits sont ceux des défauts, plus une personne. Deux conséquences pour le chantier :
 
 1. Les tables neuves du lot 4 (`devis_catalogue`, `devis_categories`, `devis_modeles`) protégées par `factures_groupes` seront lues par 8 personnes aujourd'hui (2 consultants, 6 patrons).
@@ -78,6 +81,8 @@ Colonnes de contenu (15) : `date_evenement, heure, type_groupe, menu_numero, nom
 - Refuse : changer l'établissement ; changer une colonne de contenu sans `user_peut_gerer('groupes', …)` quand il y a une session (message « Vous n'avez pas le droit de modifier les groupes… », 42501).
 - Réécrit : si une colonne parmi les 12 « à relire » change (les 15 moins `nom`, `contact`, `annule`), le groupe repasse à `a_lire`, `lu_par`, `lu_at`, `pret_par`, `pret_at` remis à nul, `modifie_at = now()` ; rétablir un groupe annulé fait de même. Les horodatages d'état, `id`, `created_by`, `created_at` sont gelés ; `updated_at` est posé.
 - Laisse passer : tout appel sans session (service role, éditeur SQL), et tout changement d'une colonne hors liste (une colonne neuve passe sans garde et sans passage au rouge tant qu'elle n'est pas ajoutée).
+
+Une autre migration, en attente sur une autre branche, redéfinit aussi cette fonction : voir 1.3 et le point 6 du lot 3 en section 6. Le corps ci-dessus est celui de la base au 01.12.2026, sans `receptionniste`.
 
 Lot 3 : ajouter `menu_personnalise` aux deux tuples, `contenu_change` (15 devient 16) et `a_relire` (12 devient 13), des deux côtés (`new.` et `old.`). `jsonb` se compare dans un tuple sans fonction supplémentaire (c'est déjà le cas de `choix`). Colonne nullable, sans défaut `'{}'` : nul = le modèle, comme aujourd'hui. Effet voulu : un menu modifié repasse le groupe en rouge et exige `manage:groupes`.
 
@@ -250,6 +255,11 @@ Aucune décision du plan n'est remise en cause. Le principe « contenu riche, li
 3. N'écrire `menu_personnalise` que si le menu diffère du modèle (sinon un groupe « prêt » repasse en rouge sans raison).
 4. Acceptation en deux écritures : le groupe d'abord, le devis ensuite (2.1).
 5. `groupe_vers_reservation` : aucune modification obligatoire (2.2). Décider comment les convives détaillés du devis s'écrivent dans `nb_pax`, `nb_enfants` et `nb_vegetariens`.
+
+6. La migration du lot 3 qui refait `groupe_evenements_avant_maj` part du corps lu dans `pg_proc` le jour où elle s'écrit, et de nouveau juste avant son application, pas du dernier fichier de `main` : le dernier `create or replace` appliqué l'emporte. La migration `20261127_roles_hotel_droits.sql` (commit `6787f3aa`, non fusionnée, non appliquée au 01.12.2026 21:47 UTC) change dans cette fonction l'appel `user_peut_gerer('groupes', array['consultant','patron','resp_cuisine','hote','cuisinier'])` pour y ajouter `receptionniste`. Deux ordres sont possibles :
+   - 20261127 appliquée d'abord, lot 3 ensuite : un corps recopié de `20261028_groupes_droit_modifier.sql` effacerait `receptionniste` de la liste, sans erreur ni alerte. C'est le risque réel.
+   - Lot 3 appliqué d'abord, 20261127 ensuite : `menu_personnalise` reste, parce que la 20261127 ne remplace pas la fonction par un texte écrit à l'avance. Elle lit la définition vivante (`pg_get_functiondef`), y remplace l'appel exact ci-dessus, et exige une seule occurrence. Si le lot 3 reformate cet appel (espaces, guillemets, ordre des rôles), elle s'arrête avec « appel(s) attendu(s) 1 » au lieu de s'appliquer : garder l'appel tel quel, ou adapter la 20261127 avant de la lancer.
+   Écrire la migration du lot 3 de la même façon que la 20261127 (remplacer dans la définition vivante les deux tuples, avec un contrôle du nombre d'occurrences) évite de dépendre de l'ordre. Dans tous les cas, relire `pg_get_functiondef` juste avant d'appliquer.
 
 ### Lots 4 à 6
 
