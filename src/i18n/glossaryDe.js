@@ -704,6 +704,7 @@ export const UI_GLOSSARY_DE = {
   "Brigade": "Brigade",
   "Cuisine": "Küche",
   "Salle": "Gastraum",
+  "Administratif": "Verwaltung",
   "Service": "Service",
   "Équipe": "Team",
   "Utilisateur": "Benutzer",

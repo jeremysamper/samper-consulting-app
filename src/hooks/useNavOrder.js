@@ -5,11 +5,13 @@ import { readJson, writeJson } from '../utils/storage.js';
 // ─────────────────────────────────────────────────────────────────────────────
 // Ordre des modules dans le menu, choisi par le consultant et partagé par TOUS
 // les comptes (app_settings.nav_order : lecture pour tous, écriture consultant
-// seulement par RLS). Valeur : JSON [{ id, group }] dans l'ordre d'affichage ;
-// `group` permet aussi de ranger un module dans une autre rubrique.
+// seulement par RLS). Valeur : JSON [{ id, group }] dans l'ordre d'affichage.
+// Depuis la refonte en catégories (01.12.2026), seul l'ordre est lu : la
+// catégorie d'un module est celle de moduleConfig (CATEGORIES_MENU), le champ
+// `group` reste écrit pour les sessions ouvertes sur un paquet plus ancien.
 //
 // Un module ajouté au code après l'enregistrement de l'ordre n'y figure pas :
-// il se place à la fin de sa rubrique par défaut, jamais masqué.
+// il se place à la fin de sa catégorie, jamais masqué.
 // Copie locale (sc_nav_order) : le menu s'affiche tout de suite dans le bon
 // ordre au démarrage, avant la réponse de Supabase.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -32,20 +34,19 @@ export function parseNavOrder(value) {
 export function applyNavOrder(items, order) {
   if (!order?.length) return items;
   const pos = new Map(order.map((e, i) => [e.id, i]));
-  const groupOf = new Map(order.map((e) => [e.id, e.group]));
   const result = items
     .filter((item) => pos.has(item.id))
-    .map((item) => ({ ...item, group: groupOf.get(item.id) || item.group }))
     .sort((a, b) => pos.get(a.id) - pos.get(b.id));
   items.filter((item) => !pos.has(item.id)).forEach((item) => {
-    // Entrée rattachée à un module (moduleConfig, rattacheA) : juste après lui.
-    let at = item.rattacheA ? result.findIndex((r) => r.id === item.rattacheA) : -1;
+    // Entrée rattachée à un module (moduleConfig, rattacheA) : juste après lui,
+    // s'il est de la même catégorie.
+    let at = item.rattacheA ? result.findIndex((r) => r.id === item.rattacheA && r.categorie === item.categorie) : -1;
     if (at !== -1) {
-      result.splice(at + 1, 0, { ...item, group: result[at].group });
+      result.splice(at + 1, 0, item);
       return;
     }
     for (let k = result.length - 1; k >= 0; k -= 1) {
-      if (result[k].group === item.group) { at = k; break; }
+      if (result[k].categorie === item.categorie) { at = k; break; }
     }
     if (at === -1) result.push(item);
     else result.splice(at + 1, 0, item);
