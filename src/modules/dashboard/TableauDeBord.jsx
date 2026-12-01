@@ -23,7 +23,7 @@
 import React from 'react';
 import './tableau.css';
 import { canManageModule, getDemoData, getPermissionsForRole } from '../../data/demoData.js';
-import { estEtablissementHotel, isModuleActiveForEtab, isPageActiveForEtab, navItems, peutOuvrirPage } from '../moduleConfig.js';
+import { estEtablissementHotel, isModuleActiveForEtab, isPageActiveForEtab, navItems, ordonnerParCategorie, peutOuvrirPage } from '../moduleConfig.js';
 import { applyNavOrder, parseNavOrder } from '../../hooks/useNavOrder.js';
 import { readJson } from '../../utils/storage.js';
 import { dbService } from '../../services/dbService.js';
@@ -327,7 +327,7 @@ export default function TableauDeBord({ user, etablissement, setPage }) {
   // l'ordre gardé en copie locale, sans lecture de plus.
   const menu = React.useMemo(() => filtrerMenu({
     items: navItems,
-    ordre: applyNavOrder(navItems, parseNavOrder(readJson('sc_nav_order', null))),
+    ordre: ordonnerParCategorie(applyNavOrder(navItems, parseNavOrder(readJson('sc_nav_order', null)))),
     role,
     perms,
     defautsRole: (getDemoData().permissions || {})[role] || {},

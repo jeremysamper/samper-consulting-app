@@ -2491,6 +2491,8 @@ html[data-mouvement="reduit"] .ui-card--clickable:active,
   /* Le survol d'une entrée se pose sur --selection : --nav-active est
      l'aplat sombre de l'entrée choisie, il ne sert pas au survol. */
   .sc-nav-item:not([aria-current="page"]):hover,
+  .sc-nav-categorie:not([data-actif-replie]):hover,
+  .sc-nav-flottant-item:not([aria-current="page"]):hover,
   .sc-nav-account:hover {
     background: var(--selection) !important;
     color: var(--text) !important;
@@ -2507,6 +2509,11 @@ html[data-mouvement="reduit"] .ui-card--clickable:active,
 [data-pilule] .sc-nav-item[aria-current="page"] { background: transparent !important; }
 .sc-nav-rail .sc-nav-pilule { z-index: 1; }
 .sc-nav-rail .sc-nav-item[aria-current="page"] { z-index: 2; }
+/* Catégories du menu (MenuCategories, 01.12.2026) : une catégorie repliée
+   qui contient le module ouvert porte l'aplat de l'entrée choisie, et la
+   pilule s'y pose comme sur une entrée. */
+[data-pilule] .sc-nav-categorie[data-actif-replie] { background: transparent !important; }
+.sc-nav-rail .sc-nav-categorie[data-actif-replie] { z-index: 2; }
 @keyframes sc-nav-libelle { from { opacity: 0; transform: translateX(calc(var(--mvt-trajet) * -0.5)); } }
 .sc-nav-libelle { animation: sc-nav-libelle var(--mvt-2) var(--courbe) backwards; }
 .sc-titre-page { display: inline-block; animation: mvt-naissance var(--mvt-2) var(--courbe) backwards; }
@@ -2519,8 +2526,10 @@ html[data-mouvement="reduit"] .ui-card--clickable:active,
 .sc-raccourcis { scrollbar-width: none; }
 .sc-raccourcis::-webkit-scrollbar { display: none; }
 .sc-raccourcis .sc-nav-pilule { z-index: 1; }
-.sc-raccourci[aria-current="page"] { z-index: 2; }
-.sc-raccourcis[data-pilule] .sc-raccourci[aria-current="page"] .sc-raccourci-cercle { background: transparent !important; }
+.sc-raccourci[aria-current="page"],
+.sc-raccourci[data-actif-replie] { z-index: 2; }
+.sc-raccourcis[data-pilule] .sc-raccourci[aria-current="page"] .sc-raccourci-cercle,
+.sc-raccourcis[data-pilule] .sc-raccourci[data-actif-replie] .sc-raccourci-cercle { background: transparent !important; }
 .sc-raccourci-cercle { transition: background-color var(--mvt-1) var(--courbe), color var(--mvt-1) var(--courbe); }
 .sc-raccourci-libelle {
   display: -webkit-box;
@@ -2532,7 +2541,7 @@ html[data-mouvement="reduit"] .ui-card--clickable:active,
   overflow-wrap: anywhere;
 }
 @media (hover: hover) {
-  .sc-raccourci:not([aria-current="page"]):hover .sc-raccourci-cercle {
+  .sc-raccourci:not([aria-current="page"]):not([data-actif-replie]):hover .sc-raccourci-cercle {
     background: var(--selection) !important;
     color: var(--text);
   }
@@ -2542,7 +2551,13 @@ html[data-mouvement="reduit"] .ui-card--clickable:active,
 /* Anneau hors de la pilule : posé dedans, il se perdrait sur l'aplat sombre
    de l'entrée choisie. */
 .sc-nav-item:focus-visible,
+.sc-nav-categorie:focus-visible,
 .sc-nav-account:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+/* Menu flottant d'une catégorie (rail, barre de la tablette) : l'anneau dans
+   la ligne, à l'encre du texte, reste visible sur l'aplat de l'entrée choisie. */
+.sc-nav-flottant-item:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+/* Ligne d'une catégorie sur l'accueil tactile (AccueilTactile). */
+.accueil-categorie:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .sc-pop-item:focus-visible,
 .sc-title-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 

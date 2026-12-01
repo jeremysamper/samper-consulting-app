@@ -700,6 +700,7 @@ export const UI_GLOSSARY_ES = {
   'Brigade': 'Brigada',
   'Cuisine': 'Cocina',
   'Salle': 'Sala',
+  'Administratif': 'Administración',
   'Service': 'Servicio',
   'Équipe': 'Equipo',
   'Utilisateur': 'Usuario',

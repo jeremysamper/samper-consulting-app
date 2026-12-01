@@ -1,3 +1,5 @@
+import React from 'react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import SamperMark from '../components/brand/SamperMark.jsx';
 import AccountButton from '../components/nav/AccountButton.jsx';
 import CompteButton from '../components/nav/CompteButton.jsx';
@@ -8,9 +10,11 @@ import { useShell } from './ShellContext.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Page d'accueil de la coque tactile (tablette, téléphone) : un gros bouton par
-// module visible, rangés par rubrique dans l'ordre du menu (useVisibleNav :
-// mêmes règles de rôle, d'établissement et d'ordre que la barre latérale de
-// l'ordinateur). En tête : l'établissement, le bonjour, le compte.
+// module visible, rangés dans les cinq catégories du menu (useVisibleNav :
+// mêmes règles de rôle, d'établissement et d'ordre que le menu de
+// l'ordinateur). En tête : l'établissement, le bonjour, le compte, puis le
+// tableau de bord ; chaque catégorie est une ligne qui déplie sa grille, une
+// à la fois (refonte de la navigation, 01.12.2026).
 //
 // Un bouton : pictogramme au trait (moduleIcons), libellé court
 // (module_labels, sinon mobileLabel, sinon label), badge dans le coin. Hauteur
@@ -27,11 +31,35 @@ import { useShell } from './ShellContext.js';
 
 export default function AccueilTactile() {
   const shell = useShell();
+  // Une grille dépliée après l'arrivée sur la page entre en mouvement ; celle
+  // de l'arrivée est posée sans mouvement.
+  const monteRef = React.useRef(false);
+  React.useEffect(() => { monteRef.current = true; }, []);
   if (!shell) return null;
-  const { mode, groupedNav, badges, getLabelForModule, setPage, etablissement, accountUser, openAccount, openCompte, compteActif, carteAlertes } = shell;
+  const { mode, menu, categorieOuverte, basculerCategorie, badges, getLabelForModule, setPage, etablissement, accountUser, openAccount, openCompte, compteActif, carteAlertes } = shell;
   const salutation = zurichNowMinutes() >= 18 * 60 ? 'Bonsoir' : 'Bonjour';
   const logo = etablissement?.logo_url || null;
   const prenom = accountUser?.prenom || '';
+  const toutOuvert = menu.categories.length <= 2;
+
+  const rendreTuile = (item) => {
+    const Icone = getModuleIcon(item.id);
+    return (
+      <button
+        key={item.id}
+        type="button"
+        className="accueil-tuile"
+        data-cadre=""
+        data-module-id={item.id}
+        style={s.tuile}
+        onClick={() => setPage(item.id)}
+      >
+        <span className="accueil-tuile-picto" aria-hidden="true"><Icone size={24} strokeWidth={1.75} /></span>
+        <span style={s.libelle}>{getLabelForModule(item.id, item.mobileLabel || item.label)}</span>
+        <NavBadge itemId={item.id} badges={badges} style={s.badge} />
+      </button>
+    );
+  };
 
   return (
     <div style={s.page}>
@@ -70,33 +98,58 @@ export default function AccueilTactile() {
       {/* Carte d'activation des alertes (AppLayout), tant qu'elle a lieu d'être. */}
       {carteAlertes}
 
-      {groupedNav.map((group) => (
-        <section key={group.label} role="group" aria-label={group.label}>
-          <h3 style={s.rubriqueTitre}>{group.label}</h3>
-          <div className="accueil-grille">
-            {group.items.map((item) => {
-              const Icone = getModuleIcon(item.id);
-              return (
+      {menu.tete.length > 0 && (
+        <div className="accueil-grille">
+          {menu.tete.map(rendreTuile)}
+        </div>
+      )}
+
+      {/* Les catégories : une seule dépliée à la fois (useCategorieOuverte),
+          celle du dernier module ouvert. Deux catégories ou moins : toutes
+          dépliées, sous un simple titre. */}
+      <div style={s.categories}>
+        {menu.categories.map((categorie) => {
+          const deplie = toutOuvert || categorieOuverte === categorie.id;
+          return (
+            <section key={categorie.id} role="group" aria-labelledby={`accueil-cat-${categorie.id}`}>
+              {toutOuvert ? (
+                <h3 id={`accueil-cat-${categorie.id}`} style={s.rubriqueTitre}>{categorie.label}</h3>
+              ) : (
                 <button
-                  key={item.id}
+                  id={`accueil-cat-${categorie.id}`}
                   type="button"
-                  className="accueil-tuile"
+                  className="accueil-categorie"
                   data-cadre=""
-                  data-module-id={item.id}
-                  style={s.tuile}
-                  onClick={() => setPage(item.id)}
+                  aria-expanded={deplie}
+                  aria-controls={`accueil-cat-liste-${categorie.id}`}
+                  style={s.categorie}
+                  onClick={() => basculerCategorie(categorie.id)}
                 >
-                  <span className="accueil-tuile-picto" aria-hidden="true"><Icone size={24} strokeWidth={1.75} /></span>
-                  <span style={s.libelle}>{getLabelForModule(item.id, item.mobileLabel || item.label)}</span>
-                  <NavBadge itemId={item.id} badges={badges} style={s.badge} />
+                  <span style={s.categorieLibelle}>{categorie.label}</span>
+                  <span style={s.categorieNombre} data-no-translate="">{categorie.items.length}</span>
+                  {deplie
+                    ? <ChevronDown size={20} strokeWidth={1.75} aria-hidden="true" style={s.chevron} />
+                    : <ChevronRight size={20} strokeWidth={1.75} aria-hidden="true" style={s.chevron} />}
                 </button>
-              );
-            })}
-          </div>
-        </section>
-      ))}
+              )}
+              {deplie && (
+                <Grille id={`accueil-cat-liste-${categorie.id}`} animer={!toutOuvert && monteRef.current} style={toutOuvert ? undefined : s.grilleDepliee}>
+                  {categorie.items.map(rendreTuile)}
+                </Grille>
+              )}
+            </section>
+          );
+        })}
+      </div>
     </div>
   );
+}
+
+// Grille d'une catégorie dépliée. Le mouvement d'entrée se décide au montage :
+// une grille déjà là ne le rejoue pas.
+function Grille({ id, animer, style, children }) {
+  const [anime] = React.useState(animer);
+  return <div id={id} className={anime ? 'accueil-grille mvt-naissance' : 'accueil-grille'} style={style}>{children}</div>;
 }
 
 const s = {
@@ -113,6 +166,18 @@ const s = {
   ligneCompte: { display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 },
   compteFlexible: { flex: '1 1 auto', minWidth: 0 },
   rubriqueTitre: { margin: '0 0 8px 2px', fontSize: 'var(--t1)', fontWeight: 'var(--g2)', color: 'var(--text3)', letterSpacing: 0.2 },
+  categories: { display: 'flex', flexDirection: 'column', gap: 12 },
+  // Ligne d'une catégorie : une carte blanche comme les tuiles, son nom, le
+  // nombre de modules qu'elle range, le chevron.
+  categorie: {
+    display: 'flex', alignItems: 'center', gap: 10, width: '100%', minHeight: 56, padding: '0 16px', boxSizing: 'border-box',
+    borderRadius: 'var(--r-lg)', background: 'var(--surface)', color: 'var(--text)', border: 'none',
+    boxShadow: 'inset 0 0 0 1px var(--rule-soft), var(--sh)', fontFamily: 'var(--font)', textAlign: 'left', cursor: 'pointer',
+  },
+  categorieLibelle: { flex: 1, minWidth: 0, fontSize: 'var(--t3)', fontWeight: 'var(--g3)' },
+  categorieNombre: { fontFamily: 'var(--font-num)', fontSize: 'var(--t2)', color: 'var(--text3)' },
+  chevron: { flexShrink: 0, color: 'var(--text3)' },
+  grilleDepliee: { marginTop: 12 },
   tuile: {
     position: 'relative', display: 'flex', alignItems: 'center', gap: 8, minHeight: 72, width: '100%',
     padding: '22px 10px', borderRadius: 'var(--r-lg)', background: 'var(--surface)', color: 'var(--lien)',

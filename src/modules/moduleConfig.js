@@ -213,82 +213,136 @@ export function getDefaultManageRoles(moduleId) {
 // ─────────────────────────────────────────────────────────────────────────────
 export const modulesEnPause = ['faq'];
 
-// Tous les modules, mis de côté compris (libellés des écrans « mis de côté »).
+// ─────────────────────────────────────────────────────────────────────────────
+// Catégories du menu (refonte de la navigation, 01.12.2026) : cinq domaines
+// métier, dans cet ordre, pour tous les comptes. Chaque module en porte une
+// (champ `categorie` de tousLesNavItems) ; le tableau de bord n'en a pas : il
+// reste en tête, page d'accueil de la coque. Une catégorie sans module visible
+// pour la personne n'est pas affichée.
+//
+// Les catégories sont fixées ici : l'ordre enregistré par « Organiser le menu »
+// (app_settings.nav_order, [{ id, group }]) ne range plus un module que dans
+// sa catégorie, son champ `group` n'est plus lu (useNavOrder).
+// Un module neuf : une ligne dans tousLesNavItems, avec sa catégorie.
+// ─────────────────────────────────────────────────────────────────────────────
+export const CATEGORIES_MENU = [
+  { id: 'cuisine', label: 'Cuisine' },
+  { id: 'salle', label: 'Salle' },
+  { id: 'administratif', label: 'Administratif' },
+  { id: 'hotel', label: 'Hôtel' },
+  { id: 'consultant', label: 'Consultant' },
+];
+
+export function libelleCategorie(id) {
+  return CATEGORIES_MENU.find((c) => c.id === id)?.label || '';
+}
+
+// Range une liste de modules (déjà filtrée et ordonnée) : la tête (modules
+// sans catégorie), puis une entrée par catégorie qui a au moins un module, dans
+// l'ordre de CATEGORIES_MENU. L'ordre des modules dans une catégorie est celui
+// de la liste reçue.
+export function grouperParCategorie(items) {
+  const tete = items.filter((item) => !item.categorie);
+  const categories = CATEGORIES_MENU
+    .map((c) => ({ ...c, items: items.filter((item) => item.categorie === c.id) }))
+    .filter((c) => c.items.length > 0);
+  return { tete, categories };
+}
+
+// La même liste, aplatie dans l'ordre affiché (raccourcis Alt + chiffre,
+// palette, barre de la tablette).
+export function ordonnerParCategorie(items) {
+  const { tete, categories } = grouperParCategorie(items);
+  return [...tete, ...categories.flatMap((c) => c.items)];
+}
+
+// Catégorie d'une page (null : tableau de bord, pages hors menu). Le pointage
+// est une page du planning.
+const PAGES_DU_MODULE = { pointage: 'planning' };
+export function categorieDePage(page) {
+  const id = PAGES_DU_MODULE[page] || page;
+  return tousLesNavItems.find((item) => item.id === id)?.categorie || null;
+}
+
+// Tous les modules, mis de côté compris (libellés des écrans « mis de côté »),
+// rangés par catégorie : cet ordre est celui du menu tant qu'aucun ordre n'est
+// enregistré.
 export const tousLesNavItems = [
   // Pas de mobileLabel : sur la page d'accueil tactile, le bouton du tableau
   // de bord s'appelle « Tableau de bord » (l'accueil, c'est la page elle-même).
-  { id: 'dashboard', label: 'Tableau de bord', icon: '◉', group: 'Général', permKey: 'dashboard' },
-  { id: 'planning', label: 'Planning & Pointage', mobileLabel: 'Planning', icon: '◷', group: 'Général', permKey: 'planning' },
-  { id: 'messages', label: 'Messages privés', mobileLabel: 'Messages', icon: '✉', group: 'Général', permKey: 'messages' },
-  // Journal d'activité : consultant et patron seulement (garde dure, miroir de la RLS).
-  { id: 'journal', label: "Journal d'activité", mobileLabel: 'Journal', icon: '☰', group: 'Général', permKey: 'journal' },
-  // Points & boutique (lot P1, 14.11.2026) : les points des employés et la
-  // boutique de cadeaux. Visible pour qui gère ; pour un employé, seulement
-  // quand le système est allumé et qu'il participe (useVisibleNav).
-  { id: 'points', label: 'Points & boutique', mobileLabel: 'Points', icon: '◇', group: 'Général', permKey: 'points' },
-  // Comptabilité (30.10.2026) : tout ce qui touche à l'argent, pour la
-  // direction. Rubrique « Direction », juste après « Général ». Consultant et
-  // patron par défaut, réglable par personne (Rôles & accès) ; garde
-  // permissions.comptabilite === true dans LegacyModuleHost.
-  { id: 'comptabilite', label: 'Comptabilité', mobileLabel: 'Compta', icon: '¤', group: 'Direction', permKey: 'comptabilite' },
-  { id: 'cartes', label: 'Cartes & Recettes', mobileLabel: 'Recettes', icon: '◈', group: 'Cuisine', permKey: 'recettes' },
-  { id: 'inventaire', label: 'Inventaire', icon: '▦', group: 'Cuisine', permKey: 'inventaire' },
+  { id: 'dashboard', label: 'Tableau de bord', icon: '◉', categorie: null, permKey: 'dashboard' },
+
+  // Cuisine
+  { id: 'cartes', label: 'Cartes & Recettes', mobileLabel: 'Recettes', icon: '◈', categorie: 'cuisine', permKey: 'recettes' },
+  { id: 'mep', label: 'Mise en place', mobileLabel: 'Mise en place', icon: '◲', categorie: 'cuisine', permKey: 'mep' },
+  { id: 'kds', label: 'KDS Cuisine', mobileLabel: 'KDS', icon: '▣', categorie: 'cuisine', permKey: 'kds' },
+  { id: 'haccp', label: 'HACCP', mobileLabel: 'HACCP', icon: '◎', categorie: 'cuisine', permKey: 'haccp' },
+  { id: 'commande', label: 'Commande', mobileLabel: 'Commande', icon: '◰', categorie: 'cuisine', permKey: 'commande' },
+  { id: 'catalogue', label: 'Catalogue produits', icon: '◇', categorie: 'cuisine', permKey: 'catalogue' },
+  { id: 'inventaire', label: 'Inventaire', icon: '▦', categorie: 'cuisine', permKey: 'inventaire' },
   // Factures & achats : entrée à part, rattachée aux droits de l'Inventaire
   // (même clé, comme le pointage sur le planning) : visible pour les mêmes
   // personnes, dans les mêmes établissements. `rattacheA` : pas de case à
   // elle dans Paramètres ni dans Rôles & accès, pas de chiffre Alt, placée
   // juste après son module tant que l'ordre du menu ne la range pas.
-  { id: 'achats', label: 'Factures & achats', icon: '▧', group: 'Cuisine', permKey: 'inventaire', rattacheA: 'inventaire' },
-  { id: 'pertes', label: 'Pertes', icon: '◬', group: 'Cuisine', permKey: 'pertes' },
-  { id: 'haccp', label: 'HACCP', mobileLabel: 'HACCP', icon: '◎', group: 'Cuisine', permKey: 'haccp' },
-  { id: 'sop', label: 'SOPs & Checklists', icon: '◻', group: 'Documents', permKey: 'sop' },
-  { id: 'fiches_salle', label: 'Fiches salle', icon: '□', group: 'Documents', permKey: 'fiches_salle' },
-  { id: 'documents', label: 'Documents', icon: '◱', group: 'Documents', permKey: 'documents' },
-  { id: 'catalogue', label: 'Catalogue produits', icon: '◇', group: 'Consultant', permKey: 'catalogue' },
-  { id: 'consultant_tools', label: 'Outils consultant', mobileLabel: 'Outils', icon: '◆', group: 'Consultant', permKey: 'consultant_tools' },
-  { id: 'previsions', label: 'Réservations', icon: '◐', group: 'Cuisine', permKey: 'previsions' },
+  { id: 'achats', label: 'Factures & achats', icon: '▧', categorie: 'cuisine', permKey: 'inventaire', rattacheA: 'inventaire' },
+  { id: 'pertes', label: 'Pertes', icon: '◬', categorie: 'cuisine', permKey: 'pertes' },
+
+  // Salle
+  { id: 'previsions', label: 'Réservations', icon: '◐', categorie: 'salle', permKey: 'previsions' },
+  { id: 'groupes', label: 'Groupes', icon: '▤', categorie: 'salle', permKey: 'groupes' },
   // Caisse v1 (05.11.2026) : prise de commande par table, bons vers le KDS,
   // ventes directes. Coexiste avec l'intégration Lightspeed (pos / kds).
-  { id: 'caisse', label: 'Caisse', mobileLabel: 'Caisse', icon: '◫', group: 'Salle', permKey: 'caisse' },
+  { id: 'caisse', label: 'Caisse', mobileLabel: 'Caisse', icon: '◫', categorie: 'salle', permKey: 'caisse' },
   // Carte des boissons (22.11.2026) : les cartes de boissons, leurs boissons,
-  // leurs formats et leurs prix, vendus par la Caisse. Juste après la Caisse :
-  // mesuré le 22.11.2026, le rail défile déjà à 1024 et 1440 px et la Caisse y
-  // est sous le pli, l'entrée ne pousse donc aucune entrée visible.
-  { id: 'boissons', label: 'Carte des boissons', mobileLabel: 'Boissons', icon: '◍', group: 'Salle', permKey: 'boissons' },
-  { id: 'groupes', label: 'Groupes', icon: '▤', group: 'Cuisine', permKey: 'groupes' },
-  { id: 'commande', label: 'Commande', mobileLabel: 'Commande', icon: '◰', group: 'Cuisine', permKey: 'commande' },
-  { id: 'mep', label: 'Mise en place', mobileLabel: 'Mise en place', icon: '◲', group: 'Cuisine', permKey: 'mep' },
-  { id: 'pos', label: 'Ventes POS', icon: '◑', group: 'Cuisine', permKey: 'pos' },
-  { id: 'kds', label: 'KDS Cuisine', mobileLabel: 'KDS', icon: '▣', group: 'Cuisine', permKey: 'kds' },
-  { id: 'spa', label: 'Spa & clients', mobileLabel: 'Spa', icon: '❀', group: 'Spa', permKey: 'spa' },
-  // Branche Hôtel (lot H0) : modules « à activer », cochés d'office quand le
-  // type de l'établissement est Hôtel ou Hôtel-Restaurant (TYPES_HOTEL).
-  { id: 'hebergement', label: 'Hébergement', icon: '⌂', group: 'Hôtel', permKey: 'hebergement' },
-  { id: 'etages', label: 'Étages', icon: '▥', group: 'Hôtel', permKey: 'etages' },
-  // Lot H2 : demandes d'un hôte ou d'un collègue adressées à un pôle.
-  { id: 'demandes', label: 'Demandes', icon: '◉', group: 'Hôtel', permKey: 'demandes' },
-  // Lot H5 : programme d'activités, forfaits all inclusive et consommations.
-  { id: 'activites', label: 'Activités', icon: '✦', group: 'Hôtel', permKey: 'activites' },
-  // Lot H6 : cahier de passation, canaux de pôle, tâches récurrentes.
-  { id: 'passations', label: 'Passations', icon: '✎', group: 'Hôtel', permKey: 'passations' },
-  // Lot H7 : couverts des repas, room service, réservations liées au séjour.
-  { id: 'repas', label: 'Repas hôtel', icon: '◌', group: 'Hôtel', permKey: 'repas' },
-  // Lot H8 : ordres de travail, préventif, équipements, chambres hors service.
-  { id: 'technique', label: 'Technique', icon: '⚙', group: 'Hôtel', permKey: 'technique' },
-  { id: 'faq', label: 'FAQ & Assistant', mobileLabel: 'FAQ', icon: '✦', group: 'Aide', permKey: 'faq' },
+  // leurs formats et leurs prix, vendus par la Caisse.
+  { id: 'boissons', label: 'Carte des boissons', mobileLabel: 'Boissons', icon: '◍', categorie: 'salle', permKey: 'boissons' },
+  { id: 'fiches_salle', label: 'Fiches salle', icon: '□', categorie: 'salle', permKey: 'fiches_salle' },
+
+  // Administratif
+  { id: 'planning', label: 'Planning & Pointage', mobileLabel: 'Planning', icon: '◷', categorie: 'administratif', permKey: 'planning' },
+  { id: 'messages', label: 'Messages privés', mobileLabel: 'Messages', icon: '✉', categorie: 'administratif', permKey: 'messages' },
+  { id: 'documents', label: 'Documents', icon: '◱', categorie: 'administratif', permKey: 'documents' },
+  { id: 'sop', label: 'SOPs & Checklists', icon: '◻', categorie: 'administratif', permKey: 'sop' },
+  // Comptabilité (30.10.2026) : tout ce qui touche à l'argent, pour la
+  // direction. Consultant et patron par défaut, réglable par personne (Rôles &
+  // accès) ; garde permissions.comptabilite === true dans LegacyModuleHost.
+  { id: 'comptabilite', label: 'Comptabilité', mobileLabel: 'Compta', icon: '¤', categorie: 'administratif', permKey: 'comptabilite' },
   // Statistiques (12.11.2026) : tous les chiffres que la personne voit ailleurs
   // dans l'app, sur un graphique. Consultant, patron, responsable de cuisine
   // et hôte par défaut, réglable par personne (Rôles & accès) ; garde
   // permissions.statistiques === true dans LegacyModuleHost. Dans le module,
   // une famille de chiffres ne s'ouvre qu'à qui voit son écran d'origine.
-  // En dernière position du menu (choix de Jérémy, 12.11.2026) : la barre
-  // latérale est pleine à 1024 et 1440 px, une entrée placée plus haut en
-  // poussait une autre sous le pli. Sa rubrique lui est propre et vient en
-  // dernier : avec un ordre de menu enregistré (app_settings.nav_order),
-  // un module qui n'y figure pas va à la fin de sa rubrique, donc ici à la
-  // fin du menu. Le consultant peut ensuite la déplacer par « Organiser le
-  // menu », qui enregistre sa place avec les autres.
-  { id: 'statistiques', label: 'Statistiques', mobileLabel: 'Stats', icon: '◔', group: 'Statistiques', permKey: 'statistiques' }
+  { id: 'statistiques', label: 'Statistiques', mobileLabel: 'Stats', icon: '◔', categorie: 'administratif', permKey: 'statistiques' },
+  { id: 'pos', label: 'Ventes POS', icon: '◑', categorie: 'administratif', permKey: 'pos' },
+  // Journal d'activité : consultant et patron seulement (garde dure, miroir de la RLS).
+  { id: 'journal', label: "Journal d'activité", mobileLabel: 'Journal', icon: '☰', categorie: 'administratif', permKey: 'journal' },
+  // Points & boutique (lot P1, 14.11.2026) : les points des employés et la
+  // boutique de cadeaux. Visible pour qui gère ; pour un employé, seulement
+  // quand le système est allumé et qu'il participe (useVisibleNav).
+  { id: 'points', label: 'Points & boutique', mobileLabel: 'Points', icon: '◇', categorie: 'administratif', permKey: 'points' },
+
+  // Hôtel. Branche Hôtel (lot H0) : modules « à activer », cochés d'office
+  // quand le type de l'établissement est Hôtel ou Hôtel-Restaurant (TYPES_HOTEL).
+  { id: 'hebergement', label: 'Hébergement', icon: '⌂', categorie: 'hotel', permKey: 'hebergement' },
+  { id: 'etages', label: 'Étages', icon: '▥', categorie: 'hotel', permKey: 'etages' },
+  // Lot H2 : demandes d'un hôte ou d'un collègue adressées à un pôle.
+  { id: 'demandes', label: 'Demandes', icon: '◉', categorie: 'hotel', permKey: 'demandes' },
+  // Lot H5 : programme d'activités, forfaits all inclusive et consommations.
+  { id: 'activites', label: 'Activités', icon: '✦', categorie: 'hotel', permKey: 'activites' },
+  // Lot H6 : cahier de passation, canaux de pôle, tâches récurrentes.
+  { id: 'passations', label: 'Passations', icon: '✎', categorie: 'hotel', permKey: 'passations' },
+  // Lot H7 : couverts des repas, room service, réservations liées au séjour.
+  { id: 'repas', label: 'Repas hôtel', icon: '◌', categorie: 'hotel', permKey: 'repas' },
+  // Lot H8 : ordres de travail, préventif, équipements, chambres hors service.
+  { id: 'technique', label: 'Technique', icon: '⚙', categorie: 'hotel', permKey: 'technique' },
+  // Spa & clients : rangé avec l'hôtel (choix de Jérémy, 01.12.2026), seul
+  // aussi dans un établissement de type Spa.
+  { id: 'spa', label: 'Spa & clients', mobileLabel: 'Spa', icon: '❀', categorie: 'hotel', permKey: 'spa' },
+
+  // Consultant
+  { id: 'consultant_tools', label: 'Outils consultant', mobileLabel: 'Outils', icon: '◆', categorie: 'consultant', permKey: 'consultant_tools' },
+  { id: 'faq', label: 'FAQ & Assistant', mobileLabel: 'FAQ', icon: '✦', categorie: 'consultant', permKey: 'faq' },
 ];
 
 export const navItems = tousLesNavItems.filter((item) => !modulesEnPause.includes(item.id));
@@ -445,7 +499,7 @@ export function peutOuvrirCompte(user) {
 
 // Entrée « Réglages » de la palette Ctrl+K : hors du menu (pas de case de
 // droit ; rattacheA la prive de chiffre Alt, comme Factures & achats).
-export const ENTREE_COMPTE = { id: 'compte', label: 'Réglages', group: 'Général', rattacheA: 'dashboard' };
+export const ENTREE_COMPTE = { id: 'compte', label: 'Réglages', rattacheA: 'dashboard' };
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Accès à une page : la condition d'ouverture de chaque page, en un seul
