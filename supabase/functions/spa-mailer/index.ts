@@ -6,6 +6,12 @@
 // front).
 //
 // D'OÙ PARTENT LES E-MAILS (fonction expedier) :
+//   0. du compte Brevo relié par la maison (Réglages, Connexions), quand il a
+//      une adresse d'envoi : clé lue au coffre de la base par
+//      connexion_brevo_pour_envoi, jamais renvoyée ni journalisée. Les SMS
+//      des réservations partent aussi de ce compte quand le nom des SMS est
+//      choisi (fonction smsReservation). En cas de refus, repli sur les
+//      canaux suivants s'il y en a ;
 //   1. de la boîte mail du spa quand il l'a connectée (Gmail ou Outlook,
 //      connexion OAuth, jetons chiffrés dans spa_boites_mail ; ou Infomaniak
 //      et tout hébergeur SMTP, par adresse et mot de passe chiffré, port 465,
@@ -102,6 +108,8 @@ import {
   ErreurSms, SERVEUR_SMS_DEFAUT, envoyerSms, listerAppareils, messageSms, normaliserMobile, texteSms,
 } from '../_shared/sms.ts';
 import { appliquerCors } from '../_shared/cors.ts';
+import { ErreurBrevo, envoyerEmail as envoyerEmailBrevo, envoyerSmsGarde } from '../_shared/brevo.ts';
+import { nomPropre } from '../_shared/brevoLogique.js';
 
 const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -439,8 +447,44 @@ async function lireBoite(sb: Admin, etabId: string): Promise<Boite | null> {
   return (data as Boite) || null;
 }
 
+// ── Canal 0 : Brevo relié par la maison (Réglages, Connexions) ─────
+// La clé vient du coffre de la base et ne quitte pas la fonction.
+type Brevo = {
+  secret: string; expediteurEmail: string | null; expediteurNom: string | null;
+  smsExpediteur: string | null; statut: string;
+};
+
+async function lireBrevo(sb: Admin, etabId: string): Promise<Brevo | null> {
+  const { data, error } = await sb.rpc('connexion_brevo_pour_envoi', { p_etablissement_id: etabId });
+  if (error || !data?.secret) return null;
+  const c = data.connexion || {};
+  return {
+    secret: data.secret, expediteurEmail: c.expediteur_email || null, expediteurNom: c.expediteur_nom || null,
+    smsExpediteur: c.sms_expediteur || null, statut: c.statut || 'actif',
+  };
+}
+
+const brevoEmailPret = (b: Brevo | null | undefined): b is Brevo => Boolean(b?.expediteurEmail);
+
+// Un envoi réussi n'écrit rien, sauf pour effacer une erreur notée avant.
+async function noterBrevo(sb: Admin, etabId: string, brevo: Brevo, ok: boolean, erreur?: string) {
+  if (ok && brevo.statut === 'actif') return;
+  brevo.statut = ok ? 'actif' : 'erreur';
+  await sb.rpc('connexion_brevo_noter', { p_etablissement_id: etabId, p_ok: ok, p_erreur: erreur ?? null });
+}
+
+function refusBrevo(etabId: string, quoi: string, e: unknown) {
+  if (e instanceof ErreurBrevo) {
+    console.warn('[spa-mailer] brevo_refus', JSON.stringify({ etabId, quoi, statut: e.statut, code: e.code, motif: e.motif }));
+    return e.message;
+  }
+  console.warn('[spa-mailer] brevo_erreur', JSON.stringify({ etabId, quoi, erreur: (e as Error)?.name || 'Error' }));
+  return 'Brevo injoignable.';
+}
+
 async function peutEnvoyer(sb: Admin, cfg: Cfg, etabId: string) {
   if (cfg.resend) return true;
+  if (brevoEmailPret(await lireBrevo(sb, etabId))) return true;
   const b = await lireBoite(sb, etabId);
   return Boolean(b && b.statut === 'actif');
 }
@@ -601,10 +645,34 @@ async function envoyerViaBoite(sb: Admin, cfg: Cfg, boite: Boite, e: Envoi, nomE
 // boiteConnue : évite de relire la boîte pour chaque e-mail d'une actualité
 // (undefined = à lire, null = aucune).
 async function expedier(
-  sb: Admin, cfg: Cfg, etab: Etab, params: Params, e: Envoi, boiteConnue?: Boite | null,
-): Promise<{ id?: string; erreur?: string; canal: 'google' | 'microsoft' | 'smtp' | 'resend' | null }> {
+  sb: Admin, cfg: Cfg, etab: Etab, params: Params, e: Envoi, boiteConnue?: Boite | null, brevoConnu?: Brevo | null,
+): Promise<{ id?: string; erreur?: string; canal: 'brevo' | 'google' | 'microsoft' | 'smtp' | 'resend' | null }> {
   const boite = boiteConnue === undefined ? await lireBoite(sb, etab.id) : boiteConnue;
   const nomExpediteur = ((params.nom_expediteur || '').trim() || etab.nom).replace(/["<>]/g, '');
+  const brevo = brevoConnu === undefined ? await lireBrevo(sb, etab.id) : brevoConnu;
+  if (brevoEmailPret(brevo)) {
+    try {
+      const r = await envoyerEmailBrevo(brevo.secret, {
+        expediteur: {
+          email: brevo.expediteurEmail as string,
+          name: nomPropre(params.nom_expediteur) ?? nomPropre(brevo.expediteurNom) ?? nomExpediteur,
+        },
+        a: [{ email: e.to }],
+        repondreA: params.email_reponse || etab.email || null,
+        objet: e.subject,
+        html: e.html,
+        texte: e.text,
+        enTetes: e.headers,
+        etiquettes: ['spa-mailer'],
+      });
+      await noterBrevo(sb, etab.id, brevo, true);
+      return { id: r.messageId ?? undefined, canal: 'brevo' };
+    } catch (err) {
+      const message = refusBrevo(etab.id, 'email', err);
+      await noterBrevo(sb, etab.id, brevo, false, message);
+      if (!(boite && boite.statut === 'actif') && !cfg.resend) return { erreur: message, canal: 'brevo' };
+    }
+  }
   if (boite && boite.statut === 'actif') {
     const r = await envoyerViaBoite(sb, cfg, boite, e, nomExpediteur, params.email_reponse || undefined);
     if (!r.erreur || !cfg.resend) return { ...r, canal: boite.fournisseur };
@@ -1250,6 +1318,29 @@ async function marquerPasserelle(sb: Admin, etabId: string, maj: Record<string, 
 // SMS au portable du client. Ne fait jamais échouer l'action qui l'appelle :
 // le résultat dit si le SMS est parti, et sinon pourquoi.
 async function smsReservation(sb: Admin, etabId: string, telephone: string | null | undefined, texte: string): Promise<ResultatSms> {
+  // Brevo d'abord, quand la maison a choisi le nom affiché sur les SMS.
+  const brevo = await lireBrevo(sb, etabId);
+  if (brevo?.smsExpediteur) {
+    const numero = normaliserMobile(telephone);
+    if (!numero) return { envoye: false, raison: 'sans_mobile' };
+    try {
+      // Hors de Suisse et du Liechtenstein, ou plafond du jour atteint : le SMS
+      // ne part pas (la réservation en ligne est publique, un SMS coûte des
+      // crédits à la maison). L'écran le dit comme un SMS pas parti.
+      const r = await envoyerSmsGarde(sb, etabId, brevo.secret, {
+        expediteur: brevo.smsExpediteur, numero, texte: texteSms(texte), etiquette: 'reservations',
+      });
+      if (!r.envoye) {
+        console.warn('[spa-mailer] brevo_sms_retenu', JSON.stringify({ etabId, raison: r.raison }));
+        return { envoye: false, raison: 'echec' };
+      }
+      await noterBrevo(sb, etabId, brevo, true);
+      return { envoye: true, raison: null };
+    } catch (e) {
+      await noterBrevo(sb, etabId, brevo, false, refusBrevo(etabId, 'sms', e));
+      return { envoye: false, raison: 'echec' };
+    }
+  }
   const p = await lirePasserelle(sb, etabId);
   if (!p) return { envoye: false, raison: 'non_configure' };
   const numero = normaliserMobile(telephone);
@@ -1541,10 +1632,14 @@ async function traiter(req: Request): Promise<Response> {
 
   if (action === 'etat') {
     if (!autorise(qui, etabId, ROLES_EQUIPE)) return json({ error: 'Accès refusé.' }, 403);
-    const [boite, passerelle] = await Promise.all([lireBoite(sb, etabId), lirePasserelle(sb, etabId)]);
+    const [boite, passerelle, brevo] = await Promise.all([lireBoite(sb, etabId), lirePasserelle(sb, etabId), lireBrevo(sb, etabId)]);
     return json({
-      configure: cfg.resend || Boolean(boite && boite.statut === 'actif'),
+      configure: cfg.resend || brevoEmailPret(brevo) || Boolean(boite && boite.statut === 'actif'),
       resend: cfg.resend,
+      // Brevo relié dans Réglages, Connexions : jamais la clé.
+      brevo: brevo ? {
+        expediteurEmail: brevo.expediteurEmail, smsExpediteur: brevo.smsExpediteur, statut: brevo.statut,
+      } : null,
       boite: boite ? {
         fournisseur: boite.fournisseur, adresse: boite.adresse, statut: boite.statut,
         derniereErreur: boite.derniere_erreur, connecteAt: boite.connecte_at, hote: boite.smtp_hote || null,
@@ -1868,7 +1963,9 @@ async function traiter(req: Request): Promise<Response> {
     if (!dest.length) return json({ error: "Aucun client n'a accepté de recevoir les nouvelles." }, 400);
 
     const boite = await lireBoite(sb, etabId);
-    const parBoite = Boolean(boite && boite.statut === 'actif');
+    const brevo = await lireBrevo(sb, etabId);
+    const parBrevo = brevoEmailPret(brevo);
+    const parBoite = !parBrevo && Boolean(boite && boite.statut === 'actif');
     if (parBoite && dest.length > PLAFOND_BOITE && !cfg.resend) {
       return json({ error: `Une boîte mail limite les envois : ${PLAFOND_BOITE} destinataires au plus par actualité.` }, 400);
     }
@@ -1899,11 +1996,12 @@ async function traiter(req: Request): Promise<Response> {
       echecs += lignes.filter((l) => l.statut === 'echec').length;
     };
 
-    if (parBoite && dest.length <= PLAFOND_BOITE) {
-      // Depuis la boîte du spa : un e-mail à la fois, trois en parallèle.
+    if (parBrevo || (parBoite && dest.length <= PLAFOND_BOITE)) {
+      // Par le Brevo de la maison ou depuis la boîte du spa : un e-mail à la
+      // fois, trois en parallèle.
       for (let i = 0; i < dest.length; i += 3) {
         const lot = dest.slice(i, i + 3);
-        const res = await Promise.all(lot.map((c) => expedier(sb, cfg, etab, params, preparer(c), boite)));
+        const res = await Promise.all(lot.map((c) => expedier(sb, cfg, etab, params, preparer(c), boite, brevo)));
         await journaliser(lot.map((c, k) => ({
           etablissement_id: etabId, client_id: c.id, type: 'news', campagne_id: campagne.id, email: c.email,
           statut: res[k].erreur ? 'echec' : 'envoye', erreur: res[k].erreur || null, provider_id: res[k].id || null,

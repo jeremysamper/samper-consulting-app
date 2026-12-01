@@ -634,6 +634,11 @@ async function repondreFonction(nom, corps) {
   if (nom === 'spa-mailer') return reponse(200, { ok: true, demo: true });
   if (nom === 'caisse-tpe') return reponse(400, { error: 'Aucun terminal de paiement n\'est relié dans la démo.' });
   // Envoi par Brevo : jamais relié dans la démo, le bouton « Envoyer » ne s'affiche pas.
+  if (nom === 'connexions') {
+    return corps?.action === 'etat'
+      ? reponse(200, { brevo: null, terminaux: [] })
+      : reponse(400, { error: 'Les comptes ne se relient pas dans la démo.' });
+  }
   if (nom === 'envoi-documents') return reponse(200, corps?.action === 'etat' ? { configure: false } : { error: 'L\'envoi par e-mail n\'est pas disponible dans la démo.' });
   return reponse(200, { error: 'Ce service n\'est pas disponible dans la démo.' });
 }

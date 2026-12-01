@@ -1,12 +1,12 @@
 // Cas de devis du chantier « devis Groupes et Mariages » (plan du 01.12.2026,
 // section 4), au centime. Données seulement : ni React, ni DOM, ni base.
 //
-// Lot 0 : ces cas servent deux fois.
+// Ces cas servent deux fois.
 //   - moteur.test.mjs les rejoue avec le totaux() actuel de
 //     facturation/calculs.js sur la projection plate (lignes au format de la
 //     base). Cela prouve les attendus sur ce que l'existant sait déjà calculer.
-//   - Ils attendent aussi moteur.js (lot 1) : tant que le fichier n'existe pas,
-//     les tests du moteur sont marqués todo.
+//   - Ils sont aussi les tests de moteur.js (lot 1), qui calcule depuis la
+//     saisie et doit retrouver les mêmes attendus et la même projection.
 //
 // Ce qui est contractuel : `attendu` et `projection`. `saisie` suit la forme du
 // contenu v2 du plan (2.2) pour illustrer ; le lot 1 peut la renommer sans
@@ -18,19 +18,29 @@
 // se répartit sur les taux au prorata des bases nettes, jamais sur les taxes ni
 // les débours ; pas d'arrondi à 5 centimes sur le total.
 
-// Taux en vigueur à la date des cas (12.06.2027). Les codes sont ceux du plan.
-export const TAUX = {
-  'CH-NORMAL': { taux: 8.1, nature: 'imposable' },
-  'CH-REDUIT': { taux: 2.6, nature: 'imposable' },
-  'CH-HEBERGEMENT': { taux: 3.8, nature: 'imposable' },
-  'CH-EXCLU': { taux: 0, nature: 'exclu' },
-};
+// Taux suisses au format du contrat commun du lot 1 (ce que rend listerTaux()
+// de src/services/tva.js), avec leurs périodes. Les cas sont datés du
+// 12.06.2027 : normal 8,1, réduit 2,6, hébergement 3,8, exclu 0.
+const tauxCh = (code, libelle, nature, avant, depuis) => [
+  { code, pays: 'CH', libelle, taux: avant, nature, valableDu: '2018-01-01', valableAu: '2023-12-31' },
+  { code, pays: 'CH', libelle, taux: depuis, nature, valableDu: '2024-01-01', valableAu: null },
+];
+export const TAUX = [
+  ...tauxCh('CH-NORMAL', 'Taux normal', 'imposable', 7.7, 8.1),
+  ...tauxCh('CH-REDUIT', 'Taux réduit', 'imposable', 2.5, 2.6),
+  ...tauxCh('CH-HEBERGEMENT', 'Hébergement', 'imposable', 3.7, 3.8),
+  { code: 'CH-EXONERE', pays: 'CH', libelle: 'Exonéré', taux: 0, nature: 'exonere', valableDu: '2018-01-01', valableAu: null },
+  { code: 'CH-EXCLU', pays: 'CH', libelle: 'Exclu du champ', taux: 0, nature: 'exclu', valableDu: '2018-01-01', valableAu: null },
+];
 export const DATE_CAS = '2027-06-12';
+// Taux d'un code à la date des cas, figé dans la ligne comme à l'ajout.
+const tauxA = (code) => TAUX.find((t) => t.code === code && t.valableDu <= DATE_CAS
+  && (t.valableAu === null || DATE_CAS <= t.valableAu)).taux;
 
 // ── Briques de saisie ──────────────────────────────────────────────────────
 const prestation = (id, libelle, quantite, prixUnitaire, tvaCode, extra = {}) => ({
   id, genre: 'prestation', libelle, detail: '', quantite, unite: 'personne', prixUnitaire,
-  remise: null, offert: false, option: null, tvaCode, tvaTaux: TAUX[tvaCode].taux, ...extra,
+  remise: null, offert: false, option: null, tvaCode, tvaTaux: tauxA(tvaCode), ...extra,
 });
 const taxe = (id, libelle, quantite, prixUnitaire) => ({
   id, genre: 'taxe', libelle, detail: '', quantite, unite: 'nuit', prixUnitaire,

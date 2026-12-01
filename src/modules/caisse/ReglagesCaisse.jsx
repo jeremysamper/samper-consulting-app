@@ -86,9 +86,11 @@ export default function ReglagesCaisse({
   platsDetaillables = [], tousPlats = [], onPlatsChange,
   poste = null, peutLireJournalTests = false, onTestsVides,
   role = null, terminaux = [], lectureTerminaux = 'lue', onTerminauxChange, nomEtablissement = '',
-  formules = [], lectureFormules = 'lue', groupes = [], statutGroupes = 'ready',
+  formules = [], lectureFormules = 'lue', groupes = [], statutGroupes = 'ready', sectionInitiale = null,
 }) {
-  const [section, setSection] = React.useState('categories');
+  const [section, setSection] = React.useState(() => (
+    SECTIONS.some((x) => x.id === sectionInitiale) ? sectionInitiale : 'categories'
+  ));
   const sections = React.useMemo(() => SECTIONS.filter((x) => !x.direction || peutReglerPourboires(role)), [role]);
   // Copie locale de la config : l'écran suit le geste sans attendre la base.
   const [brouillon, setBrouillon] = React.useState(config || {});

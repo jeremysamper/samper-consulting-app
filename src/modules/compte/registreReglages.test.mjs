@@ -73,6 +73,9 @@ const AVANT = {
   // reglages_maison : consultant et patron).
   horaires_fermetures: DIRECTION,
   objectifs: DIRECTION,
+  // 01.12.2026 : comptes reliés par la maison (Brevo, Lightspeed, terminal),
+  // consultant et patron comme la fonction connexions_acces.
+  connexions: DIRECTION,
   planning_pointage: DIRECTION,
   // 18.11.2026 : seuil des hausses de prix fournisseur, réglage neuf, pour qui
   // voit les hausses (Factures & achats et droit « Régler les factures »).

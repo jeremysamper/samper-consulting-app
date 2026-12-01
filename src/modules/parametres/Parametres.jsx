@@ -1,5 +1,5 @@
 import React from 'react';
-import { Building2, CreditCard, LayoutGrid, PencilLine, RotateCcw } from 'lucide-react';
+import { Building2, LayoutGrid, PencilLine, RotateCcw } from 'lucide-react';
 import { getDemoData } from '../../data/demoData.js';
 import { alertLegacy, notifyLegacy } from '../../legacy/legacyApi.js';
 import { dbService } from '../../services/dbService.js';
@@ -8,7 +8,6 @@ import {
   TYPES_ETABLISSEMENT, estTypeSpa, estTypeHotel, modulesParDefautDuType,
 } from '../../modules/moduleConfig.js';
 import { useModuleLabels } from '../../hooks/useModuleLabels.js';
-import PosIntegrationsCard from './PosIntegrationsCard.jsx';
 import { BoutonActions } from '../../components/ui/Fenetres.jsx';
 import { messageErreur } from '../../utils/messageErreur.js';
 import AccueilModule from '../../components/parcours/AccueilModule.jsx';
@@ -430,7 +429,6 @@ const Parametres = ({ user, etablissement }) => {
       id: 'noms', libelle: 'Les noms des modules', Icone: PencilLine, visible: canEditLabels, onClick: () => setEcran('noms'),
       etat: nbNomsPerso ? <><span>{nbNomsPerso}</span> <span>{nbNomsPerso > 1 ? 'personnalisés' : 'personnalisé'}</span></> : 'par défaut',
     },
-    { id: 'caisse', libelle: 'La caisse', Icone: CreditCard, onClick: () => setEcran('caisse') },
     { id: 'donnees', libelle: 'Remettre à zéro', Icone: RotateCcw, onClick: () => setEcran('donnees') },
   ];
 
@@ -589,13 +587,6 @@ const Parametres = ({ user, etablissement }) => {
           </div>
         </div>
       </div>
-      )}
-
-      {/* Intégrations POS */}
-      {ecran === 'caisse' && (
-        <EcranTache titre="La caisse" onRetour={retourAccueil}>
-          <PosIntegrationsCard etablissement={etablissement} user={user} />
-        </EcranTache>
       )}
 
       {/* Personnalisation des modules */}
