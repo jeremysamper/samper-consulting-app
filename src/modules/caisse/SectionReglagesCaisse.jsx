@@ -6,6 +6,7 @@ import * as caisse from '../../services/caisseService.js';
 import * as tpe from '../../services/caisseTpeService.js';
 import ReglagesCaisse from './ReglagesCaisse.jsx';
 import { idPoste } from './modeTest.js';
+import { effacerSectionCaisseDemandee, lireSectionCaisseDemandee } from './demandeSectionCaisse.js';
 import { articlesDeCaisse, cartesEtArticlesEnVente, fusionnerReglages } from './reglages.js';
 import { detaillerArticles, platsDetaillables } from './platsDetailles.js';
 
@@ -27,6 +28,10 @@ export default function SectionReglagesCaisse({ user, etablissement, signaler })
   const etabId = etablissement?.id;
   const role = user?.role;
   const poste = React.useMemo(() => idPoste(), []);
+  // Section demandée depuis Connexions (« Relier un terminal ») : lue ici,
+  // effacée par l'effet, jamais dans l'initialiseur.
+  const [sectionInitiale] = React.useState(() => lireSectionCaisseDemandee());
+  React.useEffect(() => { effacerSectionCaisseDemandee(); }, []);
 
   // 'lecture' | 'lue' | 'echec' : état de la première lecture.
   const [etat, setEtat] = React.useState('lecture');
@@ -127,6 +132,7 @@ export default function SectionReglagesCaisse({ user, etablissement, signaler })
   return (
     <ReglagesCaisse
       etablissementId={etabId}
+      sectionInitiale={sectionInitiale}
       articles={articles}
       platsDetaillables={detaillables}
       tousPlats={tous}

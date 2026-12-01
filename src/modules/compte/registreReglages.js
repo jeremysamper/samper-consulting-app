@@ -156,9 +156,19 @@ export const SECTIONS = [
 
   // ── La maison ──
   {
-    id: 'parametres', libelle: 'Paramètres', detail: 'Établissements, modules, noms des modules, caisse reliée',
-    motsCles: 'établissement module activer lightspeed', groupe: 'maison', portee: 'maison', garde: administre,
+    id: 'parametres', libelle: 'Paramètres', detail: 'Établissements, modules, noms des modules',
+    motsCles: 'établissement module activer', groupe: 'maison', portee: 'maison', garde: administre,
     charger: () => import('./sections/SectionParametres.jsx'),
+  },
+  // Comptes que la maison relie elle-même (01.12.2026) : Brevo (e-mails et SMS
+  // automatiques), Lightspeed, terminal de paiement. Consultant et patron,
+  // comme la fonction connexions_acces de la base.
+  {
+    id: 'connexions', libelle: 'Connexions', detail: 'Lightspeed, e-mails et SMS par Brevo, terminal de paiement',
+    motsCles: 'brevo lightspeed caisse reliée terminal tpe sms e-mail email intégration clé api adyen mypos sumup',
+    groupe: 'maison', portee: 'maison',
+    garde: (ctx) => Boolean(ctx.etablissement?.id) && estDirectionMaison(ctx.user?.role),
+    charger: () => import('./connexions/SectionConnexions.jsx'),
   },
   {
     id: 'roles', libelle: 'Rôles & accès', detail: 'Qui fait quoi : personnes, rôles, droits',
