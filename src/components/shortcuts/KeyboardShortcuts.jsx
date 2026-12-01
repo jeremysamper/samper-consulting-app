@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowLeft, ArrowUpDown, Building2, CornerDownLeft, Keyboard, Moon, PanelLeft, Search, Sun } from 'lucide-react';
 import { useBackLayer } from '../../hooks/useBackLayer.js';
+import { libelleCategorie } from '../../modules/moduleConfig.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Raccourcis clavier PC + palette de commandes (Ctrl/⌘+K).
@@ -317,7 +318,7 @@ export function buildPaletteEntries({ navItems, getLabel, currentPage, onNavigat
     id: `nav:${item.id}`,
     group: 'Modules',
     label: getLabel(item.id, item.label),
-    keywords: `${item.label} ${item.mobileLabel || ''} ${item.group || ''}`,
+    keywords: `${item.label} ${item.mobileLabel || ''} ${libelleCategorie(item.categorie)}`,
     badge: item.id === currentPage ? 'Actuel' : null,
     hint: rang(item) > -1 && rang(item) < 9 ? `${ALT_LABEL} ${rang(item) + 1}` : null,
     run: () => onNavigate(item.id),

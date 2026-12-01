@@ -8,7 +8,8 @@ import { createContext, useContext } from 'react';
 //
 //   {
 //     mode,            'ordinateur' | 'tablette' | 'telephone'
-//     visibleNav, groupedNav, badges,
+//     visibleNav, menu ({ tete, categories }), badges,
+//     categorieOuverte, basculerCategorie(id),
 //     getLabelForModule(id, defaultLabel),
 //     setPage(pageId),
 //     etablissement, etabs,

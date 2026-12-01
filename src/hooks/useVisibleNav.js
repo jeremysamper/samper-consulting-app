@@ -1,5 +1,5 @@
 import React from 'react';
-import { navItems as NAV_ITEMS, isModuleActiveForEtab } from '../modules/moduleConfig.js';
+import { navItems as NAV_ITEMS, isModuleActiveForEtab, grouperParCategorie, ordonnerParCategorie } from '../modules/moduleConfig.js';
 import { voitUneAnalyse } from '../modules/statistiques/gardesStatistiques.js';
 import { getDemoData } from '../data/demoData.js';
 import { applyNavOrder, useNavOrder } from './useNavOrder.js';
@@ -11,15 +11,17 @@ import { entreeMenuVisible } from '../modules/points/bareme.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Modules visibles par l'utilisateur dans l'établissement courant, rangés par
-// rubrique, avec leurs badges : la seule source de la barre latérale
-// (ordinateur) et de la page d'accueil (tablette, téléphone). Un module qui
+// catégorie, avec leurs badges : la seule source du menu de l'ordinateur, de
+// la barre de la tablette et de la page d'accueil tactile. Un module qui
 // manque à l'un manquerait à l'autre.
 //
 // Filtre : on cache TOUT module dont la permission est explicitement false.
 // Permission absente (undefined) : valeur par défaut du rôle dans DEMO_DATA ;
 // absente aussi : affiché (nouveau module ajouté côté code).
-// Ordre : celui choisi par le consultant (app_settings.nav_order), partagé par
-// tous les comptes.
+// Ordre : les catégories de moduleConfig (CATEGORIES_MENU), et dans chaque
+// catégorie l'ordre choisi par le consultant (app_settings.nav_order), partagé
+// par tous les comptes. visibleNav suit l'ordre affiché (raccourcis Alt +
+// chiffre, palette) ; menu = { tete, categories } pour les coques.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const AUCUN_DEFAUT = {};
@@ -41,7 +43,7 @@ export function useVisibleNav({ user, etablissement, perms }) {
   });
   const voitPoints = entreeMenuVisible(points);
 
-  const visibleNav = React.useMemo(() => applyNavOrder(NAV_ITEMS, navOrder).filter((item) => {
+  const visibleNav = React.useMemo(() => ordonnerParCategorie(applyNavOrder(NAV_ITEMS, navOrder).filter((item) => {
     // IA / assistant / outils consultant : réservés au consultant culinaire,
     // même si la table permissions accorde le module à un autre rôle.
     if ((item.id === 'faq' || item.id === 'consultant_tools') && role !== 'consultant') return false;
@@ -67,18 +69,9 @@ export function useVisibleNav({ user, etablissement, perms }) {
     // permVal undefined : fallback sur les défauts du rôle
     if (defautsRole[item.permKey] === false) return false;
     return true;
-  }), [perms, role, navOrder, etablissement, defautsRole, voitPoints]);
+  })), [perms, role, navOrder, etablissement, defautsRole, voitPoints]);
 
-  const groupedNav = React.useMemo(() => visibleNav.reduce((groups, item) => {
-    const groupName = item.group || 'Modules';
-    const group = groups.find((entry) => entry.label === groupName);
-    if (group) {
-      group.items.push(item);
-    } else {
-      groups.push({ label: groupName, items: [item] });
-    }
-    return groups;
-  }, []), [visibleNav]);
+  const menu = React.useMemo(() => grouperParCategorie(visibleNav), [visibleNav]);
 
   // Badge messages privés non lus (reçus, tous expéditeurs).
   const unreadMessages = useUnreadPrivateMessages(user?.id);
@@ -90,5 +83,5 @@ export function useVisibleNav({ user, etablissement, perms }) {
   });
   const badges = React.useMemo(() => ({ messages: unreadMessages, groupes: groupesAPreparer }), [unreadMessages, groupesAPreparer]);
 
-  return { visibleNav, groupedNav, navOrder, saveNavOrder, badges, points };
+  return { visibleNav, menu, navOrder, saveNavOrder, badges, points };
 }
