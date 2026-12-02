@@ -90,7 +90,7 @@ Un premier clic au KDS, tombé pendant un rafraîchissement de la file, a valid�
 
 1. Essai de `20261202_caisse_servi_at.sql` sur la base locale (devenv). Aucun essai sur la base de production, même annulé (décision du 02.12.2026). La base locale n'existe pas encore : l'essai attend.
 2. Application de la migration hors service, avant le front.
-3. Branche reprise sur `main` (elle part de `8c21d156`), lint, build, essai, puis fusion. La règle de rangement reste éteinte : la clé `ranger_tour_reclame` n'existe dans aucune maison.
+3. Branche reprise sur `main` le 02.12.2026 (`9b731f42`, carte QR lots 1 et 2 compris), sans conflit : 1581 tests, lint et build verts, plan et statistiques revus dans la démo. Avant la fusion : la reprendre de nouveau si `main` a bougé, puis lint, build, essai. La règle de rangement reste éteinte : la clé `ranger_tour_reclame` n'existe dans aucune maison.
 4. Validation métier du rangement par la réclamation avant de l'offrir dans les réglages.
 
 Retour arrière : `20261202_caisse_servi_at.rollback.sql` retire les deux déclencheurs ; la colonne reste tant qu'un front la lit.
