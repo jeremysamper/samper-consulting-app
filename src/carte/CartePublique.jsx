@@ -61,7 +61,7 @@ const s = {
   // vide d'une ligne de carte, sous le prix et après la description.
   voileEpuise: { position: 'absolute', inset: 0, borderRadius: 6, background: 'rgba(255,255,255,0.5)', pointerEvents: 'none' },
   epuise: {
-    position: 'absolute', right: 6, bottom: 0, transform: 'translateY(50%)', padding: '1px 8px', borderRadius: 999,
+    position: 'absolute', right: 4, bottom: 3, padding: '1px 8px', borderRadius: 999,
     background: 'var(--alerte-fond)', color: 'var(--alerte)', fontSize: 11, fontWeight: 600, lineHeight: 1.4,
     whiteSpace: 'nowrap', pointerEvents: 'none', boxShadow: 'var(--ombre)',
   },
