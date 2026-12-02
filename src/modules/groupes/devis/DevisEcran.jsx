@@ -3,7 +3,7 @@ import { ChevronDown } from 'lucide-react';
 import EcranTache from '../../../components/parcours/EcranTache.jsx';
 import { usePageActive } from '../../../components/parcours/pageActive.js';
 import { Panneau } from '../../../components/ui/index.jsx';
-import { BoutonActions, Fenetre, st } from '../../../components/ui/Fenetres.jsx';
+import { BoutonActions, Choix, Fenetre, st } from '../../../components/ui/Fenetres.jsx';
 import { notify } from '../../../components/toast/index.js';
 import { useBackLayer } from '../../../hooks/useBackLayer.js';
 import { jouer } from '../../../utils/mouvement.js';
@@ -16,11 +16,13 @@ import { objetDocument } from '../facturation/documents.js';
 import { ouvrirBrouillon, pdfDevis } from '../facturation/actions.js';
 import { Champ, Pastille, TON_DEVIS, TON_FACTURE, sf } from '../facturation/ui.jsx';
 import AccepterDevis from './AccepterDevis.jsx';
+import AjoutDevis from './AjoutDevis.jsx';
 import DevisBlocs from './DevisBlocs.jsx';
-import { FenetreAjouterMenu } from './DevisMenus.jsx';
 import DevisRecap from './DevisRecap.jsx';
 import { CONVIVES } from './referentiel.js';
 import { useTauxTva } from './useTauxTva.js';
+import { useCatalogueDevis } from './useCatalogueDevis.js';
+import * as C from './catalogue.js';
 import * as G from './gestes.js';
 import { blocDepuisMenu, lignesSupplements } from './menuPersonnalise.js';
 import './devis.css';
@@ -57,6 +59,9 @@ const FILET_CARTE = 1; // filet du Panneau, de chaque côté
 const RETRAIT_TABLEAU = 2 * (RETRAIT_SECTION + FILET_CARTE);
 const LARGEUR_DEUX_COLONNES = TABLEAU_UNE_RANGEE + RETRAIT_TABLEAU + GOUTTIERE + RECAP_MIN;
 const ATTENTE_BROUILLON_MS = 500;
+// Sous cette largeur d'écran, le champ « Ajouter » prend une invite courte :
+// la longue (44 signes) ne tient pas à côté de « Ajouter un bloc ».
+const LARGEUR_CHAMP_COMPLET = 560;
 
 const CHAMPS_FORM = [
   'clientNom', 'clientContact', 'clientEmail', 'clientTelephone', 'clientAdresse', 'titre', 'typeGroupe',
@@ -115,7 +120,7 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
   const [change, setChange] = useState(false);
   const [enCours, setEnCours] = useState(false);
   const [accepter, setAccepter] = useState(false);
-  const [ajoutMenu, setAjoutMenu] = useState(false);
+  const [modeleForm, setModeleForm] = useState(null); // { nom, typeGroupe } : « Enregistrer comme modèle »
   const [notes, setNotes] = useState(devis?.notes || '');
   const [confirmer, setConfirmer] = useState(false);
   const [retour, setRetour] = useState(0);
@@ -146,6 +151,10 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
   const calcul = useMemo(() => (statutTaux === 'pret' ? G.calculer(contenuVu, contexteTaux) : null), [statutTaux, contenuVu, contexteTaux]);
   const codes = useMemo(() => (statutTaux === 'pret' ? G.codesALaDate(taux, date) : []), [statutTaux, taux, date]);
   const nbSansTaux = (calcul?.erreurs || []).filter((e) => e.motif === 'tva_a_choisir').length;
+
+  // ── Catalogue de l'établissement (lot 4b) : copié au geste, jamais relu ──
+  const catalogue = useCatalogueDevis(ctx.etablissement?.id);
+  const ctxCatalogue = useMemo(() => ({ categories: catalogue.categories, ...contexteTaux }), [catalogue.categories, contexteTaux]);
 
   // ── Mise en page : suit la largeur réelle de l'écran ──
   const [page, setPage] = useState(null);
@@ -216,16 +225,50 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
     marquer();
     if (r.id && focus) focaliser(focus(r.id));
   };
-  const ajouterLigne = (blocId) => poser(G.ajouterLigne(contenu, blocId), (id) => `[data-champ-lib="${id}"]`);
+  // Une ligne neuve prend le taux par défaut de la catégorie de son bloc, s'il
+  // est posé ; sinon « TVA à choisir » (plan 2.4).
+  const ajouterLigne = (blocId) => poser(G.ajouterLigne(contenu, blocId, C.tvaDuBloc(contenu, blocId, ctxCatalogue)), (id) => `[data-champ-lib="${id}"]`);
   const ajouterBloc = () => poser(G.ajouterBloc(contenu, { titre: '', categorieId: 'autre' }), (id) => `[data-titre-bloc="${id}"]`);
+  const versLigne = (id) => requestAnimationFrame(() => page?.querySelector(`[data-ligne="${id}"]`)?.scrollIntoView({ block: 'nearest' }));
+  // Champ « Ajouter » : une prestation du catalogue, une ligne libre, un modèle.
+  const ajouterPrestation = (p) => {
+    const r = C.ajouterPrestation(contenu, p, ctxCatalogue);
+    if (r.blocNe) nes.current.add(r.blocNe);
+    poser(r, (id) => `[data-champ-lib="${id}"]`);
+    versLigne(r.id);
+  };
+  const ajouterLibre = (texte) => {
+    poser(C.ajouterLigneLibre(contenu, texte, ctxCatalogue), (id) => `[data-champ-lib="${id}"]`);
+  };
+  const appliquerModele = (m) => {
+    const r = C.appliquerModele(contenu, m, statutTaux === 'pret' ? contexteTaux : {});
+    r.ids.forEach((id) => nes.current.add(id));
+    setContenu(r.contenu);
+    marquer();
+    requestAnimationFrame(() => page?.querySelector(`[data-bloc="${r.ids[0]}"]`)?.scrollIntoView({ block: 'nearest' }));
+    notify(r.remplace ? 'Le devis reprend le modèle.' : 'Les blocs du modèle sont ajoutés au devis.', 'success');
+  };
+  const modelesProposes = C.modelesDuType(catalogue.modeles, form.typeGroupe);
+  const ouvrirEnregistrerModele = () => {
+    if (C.devisVide(contenuVu)) { notify('Le devis est vide : rien à garder comme modèle.', 'warning'); return; }
+    const type = (fige ? enBase : form).typeGroupe || null;
+    setModeleForm({ nom: (fige ? enBase : form).titre || '', typeGroupe: type });
+  };
+  async function enregistrerModele() {
+    const nom = String(modeleForm?.nom || '').trim();
+    if (!nom) { notify('Donnez un nom au modèle.', 'warning'); return; }
+    const r = await catalogue.creerModele({ nom, typeGroupe: modeleForm.typeGroupe || null, contenu: C.contenuDeModele(contenuVu) });
+    if (r.error) { notify(r.error, 'error'); return; }
+    if (monte.current) setModeleForm(null);
+    notify('Modèle enregistré : il se propose aux devis neufs de ce type.', 'success');
+  }
   const dupliquerLigne = (id) => poser(G.dupliquerLigne(contenu, id), (n) => `[data-champ-lib="${n}"]`);
   const dupliquerBloc = (id) => poser(G.dupliquerBloc(contenu, id), (n) => `[data-titre-bloc="${n}"]`);
-  // « Ajouter un menu » : la copie du menu choisi en bloc menu. Devis relié à
+  // Un menu choisi au champ « Ajouter » : la copie du menu en bloc menu. Devis relié à
   // un groupe qui a des suppléments (emprunts, formules, stations) : ils
   // arrivent une fois, en lignes, dans un bloc « Suppléments du menu ».
   const TITRE_SUPPLEMENTS = 'Suppléments du menu';
   const ajouterMenu = (menu) => {
-    setAjoutMenu(false);
     const bloc = blocDepuisMenu(menu, { convives: contenu.convives });
     const blocs = [...contenu.blocs, bloc];
     if (groupeRelie && !contenu.blocs.some((b) => b.titre === TITRE_SUPPLEMENTS)) {
@@ -389,6 +432,7 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
   );
   const enregistrable = !existant || change || !enBase?.contenu;
   const titreFenetres = existant ? `Devis ${enBase?.numero || ''}` : 'Nouveau devis';
+  const itemModele = { titre: 'Enregistrer comme modèle', detail: 'Blocs et prix, sans client, sans dates ni notes', onClick: ouvrirEnregistrerModele };
   const actions = fige ? (
     <>
       {suivi && suivi.resteAFacturer > 0.004 && (
@@ -401,6 +445,7 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
           groupeRelie ? { titre: 'Ouvrir le groupe', detail: libelleGroupe(groupeRelie.typeGroupe, groupeRelie.menuNumero), onClick: () => ctx.ouvrirGroupe(groupeRelie) } : null,
           !groupeRelie ? { titre: 'Relier à un groupe', detail: 'Créer le groupe au calendrier ou le relier à un groupe existant', onClick: () => setAccepter(true) } : null,
           !suivi?.factures.length ? { titre: 'Rouvrir le devis', detail: 'Il repasse en envoyé et redevient modifiable', onClick: () => statutVers('envoye') } : null,
+          itemModele,
         ] }]}
       />
     </>
@@ -408,18 +453,17 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
     <>
       <button type="button" style={st.primaire} onClick={enregistrer} disabled={enCours || !enregistrable}>Enregistrer</button>
       {existant && <button type="button" style={st.secondaire} onClick={pdf} disabled={enCours}>PDF</button>}
-      {existant && (
-        <BoutonActions
-          id="devis-plus" label="Plus" style={st.secondaire} titre={titreFenetres}
-          sections={[{ items: [
-            { titre: 'Accepté par le client', detail: 'Crée ou relie le groupe, puis le devis se facture', onClick: () => { if (verifier()) setAccepter(true); } },
-            enBase.statut === 'brouillon' ? { titre: 'Marquer comme envoyé', onClick: () => statutVers('envoye', true) } : null,
-            enBase.statut !== 'refuse' ? { titre: 'Refusé par le client', onClick: () => statutVers('refuse') } : null,
-            { titre: 'Envoyer par e-mail', detail: 'Brouillon Gmail préécrit, et le PDF à joindre', onClick: envoyer },
-            { titre: 'Supprimer le devis', danger: true, onClick: supprimer },
-          ] }]}
-        />
-      )}
+      <BoutonActions
+        id="devis-plus" label="Plus" style={st.secondaire} titre={titreFenetres}
+        sections={[{ items: existant ? [
+          { titre: 'Accepté par le client', detail: 'Crée ou relie le groupe, puis le devis se facture', onClick: () => { if (verifier()) setAccepter(true); } },
+          enBase.statut === 'brouillon' ? { titre: 'Marquer comme envoyé', onClick: () => statutVers('envoye', true) } : null,
+          enBase.statut !== 'refuse' ? { titre: 'Refusé par le client', onClick: () => statutVers('refuse') } : null,
+          { titre: 'Envoyer par e-mail', detail: 'Brouillon Gmail préécrit, et le PDF à joindre', onClick: envoyer },
+          itemModele,
+          { titre: 'Supprimer le devis', danger: true, onClick: supprimer },
+        ] : [itemModele] }]}
+      />
     </>
   );
 
@@ -539,12 +583,36 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
               {/* Remonté au gel : un devis accepté dans l'écran ouvert gardait ses
                   blocs sans boîte sous Chromium (requêtes de conteneur), alors
                   qu'il s'affichait à l'ouverture. Un conteneur neuf règle cela. */}
+              {!fige && modelesProposes.length > 0 && C.devisVide(contenu) && (
+                <div className="dv-depart-modeles" data-depart-modeles="">
+                  <span className="dv-depart-modeles-titre">Partir d&apos;un modèle</span>
+                  <p className="dv-depart-modeles-aide">Le modèle remplit le devis : blocs, lignes et prix, à ajuster ensuite.</p>
+                  {modelesProposes.map((m) => {
+                    const n = (m.contenu?.blocs || []).length;
+                    return (
+                      <Choix
+                        key={m.id} titre={m.nom} onClick={() => appliquerModele(m)}
+                        detail={<><span data-no-translate>{n}</span> <span>{n > 1 ? 'blocs' : 'bloc'}</span></>}
+                      />
+                    );
+                  })}
+                </div>
+              )}
               <DevisBlocs
                 key={fige ? 'fige' : 'edition'}
                 contenu={contenuVu} calcul={calcul} codes={codes} contexteTaux={contexteTaux} lectureSeule={fige}
                 assujetti={reglages.assujettiTva !== false} nes={nes.current} onGeste={geste}
-                onAjouterLigne={ajouterLigne} onAjouterBloc={ajouterBloc} onAjouterMenu={() => setAjoutMenu(true)}
+                onAjouterLigne={ajouterLigne} categories={catalogue.categories}
                 onDupliquerLigne={dupliquerLigne} onDupliquerBloc={dupliquerBloc} sources={sources}
+                barreAjout={(
+                  <AjoutDevis
+                    prestations={catalogue.prestations} categories={catalogue.categories} modeles={catalogue.modeles}
+                    menus={ctx.menus} typeGroupe={form.typeGroupe} statutCatalogue={catalogue.statut}
+                    onRelireCatalogue={catalogue.relire} onPrestation={ajouterPrestation} onMenu={ajouterMenu}
+                    onModele={appliquerModele} onLibre={ajouterLibre} onAjouterBloc={ajouterBloc}
+                    etroit={largeur > 0 && largeur < LARGEUR_CHAMP_COMPLET}
+                  />
+                )}
               />
             </Section>
 
@@ -634,7 +702,37 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
       </div>
 
       {accepter && <AccepterDevis devis={enBase} ctx={ctx} dejaAccepte={fige} onClose={() => setAccepter(false)} />}
-      {ajoutMenu && <FenetreAjouterMenu menus={ctx.menus} typeGroupe={form.typeGroupe} onChoisir={ajouterMenu} onClose={() => setAjoutMenu(false)} />}
+      {modeleForm && (
+        <Fenetre
+          id="devis-modele"
+          titre="Enregistrer comme modèle"
+          sousTitre="Les blocs, les lignes et les prix sont gardés ; ni le client, ni les dates, ni les notes."
+          onClose={() => setModeleForm(null)}
+          pied={(
+            <>
+              <button type="button" style={st.secondaire} onClick={() => setModeleForm(null)}>Annuler</button>
+              <button type="button" style={st.primaire} onClick={enregistrerModele}>Enregistrer le modèle</button>
+            </>
+          )}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <Champ label="Nom du modèle">
+              <input
+                style={sf.champ} value={modeleForm.nom} autoFocus data-champ="nomModele"
+                placeholder="Par exemple : mariage, formule complète"
+                onChange={(e) => setModeleForm((m) => ({ ...m, nom: e.target.value }))}
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); enregistrerModele(); } }}
+              />
+            </Champ>
+            <Champ label="Proposé aux devis de type">
+              <select style={sf.champ} value={modeleForm.typeGroupe || ''} onChange={(e) => setModeleForm((m) => ({ ...m, typeGroupe: e.target.value || null }))}>
+                <option value="">Tous les types</option>
+                {TYPES_GROUPE.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+              </select>
+            </Champ>
+          </div>
+        </Fenetre>
+      )}
 
       {confirmer && (
         <Fenetre

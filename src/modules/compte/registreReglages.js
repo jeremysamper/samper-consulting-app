@@ -485,8 +485,8 @@ export const SECTIONS = [
   // section ne laisse écrire l'identité (IBAN) qu'au consultant et au patron.
   {
     id: 'groupes_facturation', libelle: 'Groupes : devis et factures', onglet: 'Devis et factures',
-    detail: 'Raison sociale, adresse, IBAN, TVA, délais, conditions et messages types',
-    motsCles: 'facture devis acompte qr iban tva mariage séminaire', groupe: 'modules', portee: 'maison', module: 'groupes',
+    detail: 'Raison sociale, adresse, IBAN, TVA, délais, conditions, catalogue, modèles et messages types',
+    motsCles: 'facture devis acompte qr iban tva mariage séminaire catalogue prestation catégorie modèle', groupe: 'modules', portee: 'maison', module: 'groupes',
     garde: (ctx) => ouvreLeModule('groupes')(ctx) && canManageModule(ctx.user?.role, 'factures_groupes'),
     charger: () => import('../groupes/facturation/SectionFacturationGroupes.jsx'),
   },

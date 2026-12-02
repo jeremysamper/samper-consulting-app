@@ -6,13 +6,15 @@ import { chf, libelleTaux, normaliserPrix, normaliserQuantite } from '../factura
 import { sf } from '../facturation/ui.jsx';
 import { lignesParSection, plurielSection } from '../typesGroupe.js';
 import { FAMILLES, LIENS_QUANTITE, UNITES, libelleFamille } from './referentiel.js';
+import { categoriesAuChoix, libelleCategorie } from './catalogue.js';
 import { FenetreChoixPlat } from './DevisMenus.jsx';
 import * as G from './gestes.js';
 import * as M from './menuPersonnalise.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Le tableau du devis : des blocs (titre, famille, sous-total), leurs lignes
-// éditées en place, et en bas les trois ajouts toujours visibles. Chaque geste
+// Le tableau du devis : des blocs (titre, catégorie, sous-total), leurs lignes
+// éditées en place, et en bas la rangée « Ajouter » (barreAjout, rendue par
+// l'écran : AjoutDevis.jsx). Chaque geste
 // passe par une fonction pure de gestes.js (onGeste) ; les montants viennent
 // du moteur (calcul.lignesCalculees, calcul.blocs), jamais d'un calcul ici.
 //
@@ -66,7 +68,6 @@ const s = {
   famille: { ...sf.pastille, background: 'var(--piste)', color: 'var(--text2)' },
   totalBloc: { ...sf.chiffre, fontSize: 'var(--t2)', fontWeight: 'var(--g2)', color: 'var(--text)' },
   gererBloc: { ...st.secondaire, minHeight: 40, padding: '6px 14px', fontSize: 'var(--t1)' },
-  ajout: { ...st.secondaire, minHeight: 40, padding: '8px 14px', fontSize: 'var(--t2)' },
   // Intitulés de colonnes alignés sur le texte des champs (marge de 8 px).
   intitule: { ...st.label, paddingLeft: 8 },
   intituleDroite: { ...st.label, textAlign: 'right', paddingRight: 8 },
@@ -86,8 +87,8 @@ const ORIGINE_MARQUE = { ajout: 'Ajouté au menu', remplacement: 'Remplacement' 
 const remiseLue = (r) => (r?.type === 'montant' ? 'montant' : 'pct');
 
 export default function DevisBlocs({
-  contenu, calcul, codes, contexteTaux, lectureSeule = false, assujetti = true, nes, onGeste, onAjouterLigne, onAjouterBloc,
-  onAjouterMenu, onDupliquerLigne, onDupliquerBloc, sources = {},
+  contenu, calcul, codes, contexteTaux, lectureSeule = false, assujetti = true, nes, onGeste, onAjouterLigne,
+  onDupliquerLigne, onDupliquerBloc, sources = {}, categories = [], barreAjout = null,
 }) {
   const racine = useRef(null);
   const [glisse, setGlisse] = useState(null); // { id, cible: { blocId, avantId } | null }
@@ -613,12 +614,25 @@ export default function DevisBlocs({
           };
         }),
       ] },
-      { titre: 'Famille', items: FAMILLES.map((f) => ({
-        titre: f.label, actif: f.id === b.categorieId,
-        onClick: () => onGeste((c) => G.changerFamille(c, b.id, f.id)),
-      })) },
+      sectionCategorie(b),
       { items: [{ titre: 'Supprimer le bloc', danger: true, onClick: () => retirerBloc(b) }] },
     ];
+  };
+
+  // Catégorie d'un bloc (lot 4b) : celles de l'établissement ; sans
+  // catégorie, les familles d'avant. Les lignes du bloc en héritent.
+  const sectionCategorie = (b) => {
+    const choix = categoriesAuChoix(categories, b.categorieId);
+    if (!choix.length) {
+      return { titre: 'Famille', items: FAMILLES.map((f) => ({
+        titre: f.label, actif: f.id === b.categorieId,
+        onClick: () => onGeste((c) => G.changerFamille(c, b.id, f.id)),
+      })) };
+    }
+    return { titre: 'Catégorie', items: choix.map((cat) => ({
+      titre: cat.nom, detail: cat.actif ? libelleFamille(cat.famille) : 'Désactivée', actif: cat.id === b.categorieId,
+      onClick: () => onGeste((c) => G.changerFamille(c, b.id, cat.id)),
+    })) };
   };
 
   const blocDuChoix = choixPlat ? blocs.find((b) => b.id === choixPlat.blocId) : null;
@@ -655,7 +669,7 @@ export default function DevisBlocs({
                 />
               )}
               <span data-zone="meta" className="dv-bloc-meta">
-                <span style={s.famille}>{libelleFamille(b.categorieId)}</span>
+                <span style={s.famille}>{libelleCategorie(b.categorieId, categories)}</span>
                 <span style={s.totalBloc} data-no-translate>{total !== undefined ? chf(total) : ''}</span>
               </span>
               {!lectureSeule && b.type === 'menu' && (
@@ -675,10 +689,7 @@ export default function DevisBlocs({
                       bi < blocs.length - 1 ? { titre: 'Descendre le bloc', onClick: () => onGeste((c) => G.deplacerBloc(c, b.id, 1)) } : null,
                       { titre: 'Dupliquer le bloc', onClick: () => onDupliquerBloc(b.id) },
                     ] },
-                    { titre: 'Famille', items: FAMILLES.map((f) => ({
-                      titre: f.label, actif: f.id === b.categorieId,
-                      onClick: () => onGeste((c) => G.changerFamille(c, b.id, f.id)),
-                    })) },
+                    sectionCategorie(b),
                     { items: [{ titre: 'Supprimer le bloc', danger: true, onClick: () => retirerBloc(b) }] },
                   ]}
                 />
@@ -702,13 +713,7 @@ export default function DevisBlocs({
         );
       })}
 
-      {!lectureSeule && (
-        <div className="dv-ajouts">
-          <button type="button" style={s.ajout} onClick={() => onAjouterLigne(null)}>Ajouter une ligne</button>
-          <button type="button" style={s.ajout} onClick={onAjouterBloc}>Ajouter un bloc</button>
-          <button type="button" style={s.ajout} onClick={onAjouterMenu}>Ajouter un menu</button>
-        </div>
-      )}
+      {!lectureSeule && barreAjout}
 
       {choixPlat && blocDuChoix && (
         <FenetreChoixPlat
@@ -723,7 +728,7 @@ export default function DevisBlocs({
           <div style={st.section}>
             {blocs.filter((b) => b.id !== ligneADeplacer.bloc.id && b.type === 'lignes').map((b) => (
               <Choix
-                key={b.id} titre={b.titre || 'Bloc sans titre'} detail={libelleFamille(b.categorieId)}
+                key={b.id} titre={b.titre || 'Bloc sans titre'} detail={libelleCategorie(b.categorieId, categories)}
                 onClick={() => { const id = deplacement; setDeplacement(null); onGeste((c) => G.passerDansBloc(c, id, b.id)); }}
               />
             ))}

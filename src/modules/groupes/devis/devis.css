@@ -198,25 +198,88 @@
   border-bottom: 1px solid var(--rule-soft);
   min-width: 0;
 }
-.dv-ajouts {
+/* Rangée du bas (lot 4b) : le champ « Ajouter » et « Ajouter un bloc » sur
+   une seule ligne ; la liste des résultats flotte sous le champ, ou au-dessus
+   quand la place manque (data-haut, posé par AjoutDevis.jsx). */
+.dv-ajout {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
   padding-top: 14px;
+  min-width: 0;
 }
-/* Téléphone : les trois ajouts tiennent sur une rangée, chacun sur deux
-   lignes au besoin, en bouton à rayon plutôt qu'en pilule. */
-@container dvblocs (max-width: 459px) {
-  .dv-ajouts {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .dv-ajouts > button {
-    white-space: normal;
-    border-radius: var(--r) !important;
-    padding-left: 8px !important;
-    padding-right: 8px !important;
-  }
+.dv-ajout-champ {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.dv-ajout-liste {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 40;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px 0;
+  background: var(--surface);
+  border: 1px solid var(--rule-soft);
+  border-radius: var(--r);
+  box-shadow: var(--sh-lg);
+}
+.dv-ajout-liste[data-haut] {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+.dv-ajout-liste:not(.pdf-render-root *) {
+  transform-origin: top center;
+  animation: mvt-menu var(--mvt-1) var(--courbe) backwards;
+}
+.dv-ajout-liste[data-haut]:not(.pdf-render-root *) { transform-origin: bottom center; }
+.dv-ajout-groupe {
+  padding: 10px 14px 4px;
+  font-size: var(--t1);
+  font-weight: var(--g2);
+  color: var(--text3);
+}
+.dv-ajout-attente {
+  padding: 10px 14px;
+  font-size: var(--t1);
+  color: var(--text2);
+}
+.dv-ajout-option {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-height: 44px;
+  padding: 6px 14px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.dv-ajout-option[aria-selected="true"] { background: var(--selection); }
+.dv-ajout-option[data-libre] { border-top: 1px solid var(--rule-soft); margin-top: 4px; }
+.dv-ajout-titre { font-size: var(--t2); color: var(--text); }
+.dv-ajout-detail { font-size: var(--t1); color: var(--text2); }
+
+/* État vide d'un devis : les modèles du type de groupe, sans fenêtre. */
+.dv-depart-modeles {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 0 12px;
+  border-bottom: 1px solid var(--rule-soft);
+  margin-bottom: 8px;
+}
+.dv-depart-modeles-titre {
+  font-size: var(--t2);
+  font-weight: var(--g3);
+  color: var(--text);
+}
+.dv-depart-modeles-aide {
+  font-size: var(--t1);
+  color: var(--text2);
+  margin: 0;
 }
 
 /* Tablette en portrait : deux rangées par ligne, la désignation avec la
