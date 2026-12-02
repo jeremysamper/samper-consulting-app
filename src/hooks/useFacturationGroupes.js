@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../services/supabase.js';
 import { toutesLesPages } from '../utils/lirePages.js';
 import { dbService } from '../services/dbService.js';
-import { lignesEnregistrables } from '../modules/groupes/facturation/calculs.js';
+import { lignesEnregistrables, modePrix } from '../modules/groupes/facturation/calculs.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // useFacturationGroupes : devis, factures et paiements des groupes d'un
@@ -70,6 +70,9 @@ export function mapDevisFromDB(r) {
     lignes: Array.isArray(r.lignes) ? r.lignes : [],
     // Contenu riche d'un devis v2 (lot 2 des devis) ; nul pour un devis v1.
     contenu: r.contenu && typeof r.contenu === 'object' ? r.contenu : null,
+    // Mode de prix (lot 6) : 'ht', prix des lignes hors taxe ; total reste
+    // le total TTC dû.
+    prixMode: modePrix(r.prix_mode),
     total: Number(r.total) || 0,
     dateDevis: r.date_devis || '',
     valideJusqu: r.valide_jusqu || '',
@@ -108,6 +111,11 @@ export function devisVersDB(d) {
     notes: texte(d.notes),
   };
   if (d.contenu !== undefined) sortie.contenu = d.contenu;
+  // prix_mode suit le contenu à chaque écriture (la base ne lit que la
+  // colonne) ; sans contenu ni mode donné, la colonne ne bouge pas. Jamais
+  // autre chose que 'ttc' ou 'ht' (un mode inconnu est refusé, 22023).
+  const mode = d.contenu && typeof d.contenu === 'object' ? d.contenu.prixMode : d.prixMode;
+  if (mode !== undefined && mode !== null) sortie.prix_mode = modePrix(mode);
   return sortie;
 }
 
@@ -155,6 +163,8 @@ export function mapFactureFromDB(r) {
     clientEmail: r.client_email || '',
     clientAdresse: r.client_adresse || '',
     lignes: Array.isArray(r.lignes) ? r.lignes : [],
+    // Mode de prix (lot 6) : celui du devis pour une facture qui en vient.
+    prixMode: modePrix(r.prix_mode),
     montant: Number(r.montant) || 0,
     dateFacture: r.date_facture || '',
     echeance: r.echeance || '',
@@ -185,6 +195,8 @@ export function factureVersDB(f) {
     client_email: texte(f.clientEmail),
     client_adresse: texte(f.clientAdresse),
     lignes: lignesEnregistrables(f.lignes),
+    // Une facture issue d'un devis porte son mode, sinon 23514.
+    prix_mode: modePrix(f.prixMode),
     date_facture: date(f.dateFacture),
     echeance: date(f.echeance),
     mode_prevu: f.modePrevu || 'virement',

@@ -432,7 +432,7 @@ function calculerBlocs(blocs, remiseGlobale, ctx) {
       ligneId: c.ligneId, blocId: c.blocId, quantite: c.quantite, prixUnitaire: c.prixUnitaire,
       brut: francs(c.brut), remise: francs(c.remise), offert: francs(c.offert), net: francs(c.net),
       tvaTaux: c.tvaTaux, nature: c.nature, option: c.option, compte: c.compte,
-      ...(c.forfaitId ? { forfaitId: c.forfaitId } : {}),
+      ...(c.forfaitId ? { forfaitId: c.forfaitId, forfaitQuantite: c.forfaitQuantite, forfaitPrix: c.forfaitPrix } : {}),
     })),
     ecartsTaux,
     erreurs,

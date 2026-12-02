@@ -1881,7 +1881,13 @@ export const pdfUtils = {
   //   emetteur: { nom, lignes: [texte], tva },  client: { nom, lignes: [texte] },
   //   lignes: [{ libelle, detail, quantite, prixUnitaire, tvaTaux, montant }],
   //   totaux: { total, parTaux: [{ taux, base, tva }] }, assujettiTva,
-  //   dejaPaye, reste, echeanceTexte, paiementTexte, conditions, mention, annuleeTexte }
+  //   dejaPaye, reste, echeanceTexte, paiementTexte, conditions, mention, annuleeTexte,
+  //   prixMode, ecart }
+  // prixMode 'ht' (lot 6) : colonnes « Prix HT » et « Montant HT », total HT,
+  // TVA par taux sur sa base, total TTC dû, « Prix hors taxes » imprimé ;
+  // ecart : l'écart d'arrondi de TVA d'une facture de solde. Une ligne peut
+  // porter tvaTexte (forfait mixte : « mixte ») à la place de son taux.
+  // Sans prixMode, le document sort exactement comme avant.
   // options.qrFacture : données validées (construireQrFacture) pour une facture
   // à payer par virement ; le bloc va au bas de la dernière page, le contenu
   // s'arrête au-dessus (QRB.haut moins une marge), sinon une page s'ajoute.
@@ -1963,12 +1969,13 @@ export const pdfUtils = {
     }
 
     // Lignes.
+    const ht = payload.prixMode === 'ht';
     const colLib = M + 2.5, colQte = M + contentW - 66, colPrix = M + contentW - 44, colTva = M + contentW - 27, colMont = M + contentW - 2.5;
     ensureSpace(20);
     const bande = () => this._bandeTableau(doc, [
       { label: 'Désignation', x: colLib }, { label: 'Quantité', x: colQte, align: 'right' },
-      { label: 'Prix', x: colPrix, align: 'right' }, { label: 'TVA', x: colTva, align: 'right' },
-      { label: 'Montant', x: colMont, align: 'right' },
+      { label: ht ? 'Prix HT' : 'Prix', x: colPrix, align: 'right' }, { label: 'TVA', x: colTva, align: 'right' },
+      { label: ht ? 'Montant HT' : 'Montant', x: colMont, align: 'right' },
     ], M, y - 4, contentW);
     y = bande();
     const lignes = Array.isArray(payload.lignes) ? payload.lignes : [];
@@ -1996,7 +2003,7 @@ export const pdfUtils = {
       this._texteDroite(doc, Number.isInteger(qte) ? String(qte) : String(qte).replace('.', ','), colQte, y);
       this._texteDroite(doc, chf(l.prixUnitaire), colPrix, y);
       doc.setFontSize(BRAND.size.note); doc.setTextColor(...PDF.stone);
-      this._texteDroite(doc, payload.assujettiTva === false ? '' : taux(l.tvaTaux), colTva, y);
+      this._texteDroite(doc, payload.assujettiTva === false ? '' : (l.tvaTexte || taux(l.tvaTaux)), colTva, y);
       setBrandFont(doc, 'voice'); doc.setFontSize(BRAND.size.amount); doc.setTextColor(...PDF.primary);
       this._texteDroite(doc, chf(l.montant), colMont, y);
       this._filetInterne(doc, M, y + rowH - 4, M + contentW);
@@ -2005,14 +2012,21 @@ export const pdfUtils = {
 
     // Totaux, TVA incluse par taux, déjà payé et reste.
     const t = payload.totaux || { total: 0, parTaux: [] };
-    const lignesTotaux = [['Total TTC', t.total, true]];
+    const tvaAjoutee = payload.assujettiTva === false ? []
+      : (t.parTaux || []).filter((g) => Number(g.taux)).map((g) => [`TVA ${taux(g.taux)} sur ${chf(g.ht)}`, g.tva, false]);
+    const lignesTotaux = ht
+      ? [['Total HT', t.totalHt, false], ...tvaAjoutee, ['Total TTC', t.total, true]]
+      : [['Total TTC', t.total, true]];
     if (Number(payload.dejaPaye)) {
       lignesTotaux.push(['Déjà payé', -Math.abs(Number(payload.dejaPaye)), false]);
       lignesTotaux.push(['Reste à payer', payload.reste, true]);
     }
-    const tvaLignes = payload.assujettiTva === false
-      ? ['Non assujetti à la TVA.']
-      : (t.parTaux || []).filter((g) => Number(g.taux)).map((g) => `dont TVA ${taux(g.taux)} sur CHF ${chf(g.base)} : CHF ${chf(g.tva)}`);
+    const tvaLignes = ht
+      ? ['Prix hors taxes.', ...(Number(payload.ecart) ? [`Écart d'arrondi de TVA : ${Number(payload.ecart).toFixed(2)}`] : []),
+        ...(payload.assujettiTva === false ? ['Non assujetti à la TVA.'] : [])]
+      : payload.assujettiTva === false
+        ? ['Non assujetti à la TVA.']
+        : (t.parTaux || []).filter((g) => Number(g.taux)).map((g) => `dont TVA ${taux(g.taux)} sur CHF ${chf(g.base)} : CHF ${chf(g.tva)}`);
     ensureSpace(lignesTotaux.length * 7.5 + tvaLignes.length * 4 + 8);
     y += 2;
     lignesTotaux.forEach(([label, montant, fort]) => {
@@ -2127,6 +2141,15 @@ export const pdfUtils = {
       y += 7;
     }
 
+    // Prix hors taxes (lot 6) : le mode s'imprime avant le tableau.
+    const ht = p.prixMode === 'ht';
+    if (ht) {
+      ensureSpace(6);
+      corps(BRAND.size.note, PDF.stone);
+      doc.text(txt('Prix hors taxes, TVA ajoutée au récapitulatif.'), M, y);
+      y += 6;
+    }
+
     // Tableau : colonnes posées de droite à gauche selon les réglages.
     const af = p.affichage || {};
     const colTva = af.tvaParLigne ? colMont - 24.5 : null;
@@ -2135,9 +2158,9 @@ export const pdfUtils = {
     const largeurLib = colQte - colLib - 20;
     const bande = () => this._bandeTableau(doc, [
       { label: 'Désignation', x: colLib }, { label: 'Quantité', x: colQte, align: 'right' },
-      ...(colPrix ? [{ label: 'Prix', x: colPrix, align: 'right' }] : []),
+      ...(colPrix ? [{ label: ht ? 'Prix HT' : 'Prix', x: colPrix, align: 'right' }] : []),
       ...(colTva ? [{ label: 'TVA', x: colTva, align: 'right' }] : []),
-      { label: 'Montant', x: colMont, align: 'right' },
+      { label: ht ? 'Montant HT' : 'Montant', x: colMont, align: 'right' },
     ], M, y - 4, contentW);
     const nouvellePage = () => { doc.addPage(); y = drawHeader(); y = bande(); };
     const mesureLigne = (l) => {
@@ -2206,7 +2229,7 @@ export const pdfUtils = {
             this._texteDroite(doc, Number.isInteger(q) ? String(q) : String(q).replace('.', ','), colQte, y);
             if (colPrix) this._texteDroite(doc, chf(l.prixUnitaire), colPrix, y);
           }
-          if (colTva && p.assujettiTva !== false) { corps(BRAND.size.note, PDF.stone); this._texteDroite(doc, taux(l.tvaTaux), colTva, y); }
+          if (colTva && p.assujettiTva !== false) { corps(BRAND.size.note, PDF.stone); this._texteDroite(doc, l.tvaTexte || taux(l.tvaTaux), colTva, y); }
           setBrandFont(doc, 'voice'); doc.setFontSize(BRAND.size.amount); doc.setTextColor(...PDF.primary);
           this._texteDroite(doc, chf(l.montant), colMont, y);
           this._filetInterne(doc, M, y + h - 4, M + contentW);
@@ -2228,9 +2251,13 @@ export const pdfUtils = {
       this._texteDroite(doc, `CHF ${chf(montant)}`, colMont, y);
       y += h;
     };
-    ensureSpace((p.remiseGlobale ? 15 : 7.5) + 4);
+    ensureSpace((p.remiseGlobale ? 15 : 7.5) + (ht ? 15 : 0) + 4);
     y += 2;
     if (p.remiseGlobale) ligneTotal(p.remiseGlobale.libelle, p.remiseGlobale.montant, false);
+    if (ht) {
+      ligneTotal('Total HT', p.totalHt, false);
+      if (p.assujettiTva !== false) ligneTotal('TVA', p.tva, false);
+    }
     ligneTotal('Total TTC', p.total, true);
     y += 2;
 
@@ -2291,7 +2318,7 @@ export const pdfUtils = {
         ensureSpace(h);
         ls.forEach((t, j) => doc.text(t, colLib, y + j * LINE_H));
         setBrandFont(doc, 'voice'); doc.setFontSize(BRAND.size.amount); doc.setTextColor(...PDF.primary);
-        this._texteDroite(doc, `CHF ${chf(o.montant)}`, colMont, y);
+        this._texteDroite(doc, `CHF ${chf(o.montant)}${ht ? ' HT' : ''}`, colMont, y);
         this._filetInterne(doc, M, y + h - 4, M + contentW);
         y += h;
       });

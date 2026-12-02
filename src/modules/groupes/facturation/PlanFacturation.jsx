@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Fenetre, Options, st } from '../../../components/ui/Fenetres.jsx';
 import { notify } from '../../../components/toast/index.js';
 import {
-  MODES_PREVUS, ajouterJours, centimes, chf, lignesAcompte, lignesSolde, nouvelId, planTranches, suiviDevis,
+  MODES_PREVUS, ajouterJours, centimes, chf, lignesAcompte, lignesSolde, modePrix, nouvelId, planTranches, suiviDevis,
 } from './calculs.js';
 import { objetDocument } from './documents.js';
 import { Champ, sf } from './ui.jsx';
@@ -77,6 +77,8 @@ export default function PlanFacturation({ devis, ctx, onClose, onCree }) {
     const base = {
       devisId: devis.id, groupeEvenementId: devis.groupeEvenementId || null, titre: objetDocument(devis),
       clientNom: devis.clientNom, clientContact: devis.clientContact, clientEmail: devis.clientEmail, clientAdresse: devis.clientAdresse,
+      // Le mode du devis (lot 6) : la base refuse une facture d'un autre mode.
+      prixMode: modePrix(devis.prixMode),
     };
     const existants = suivi.factures.filter((f) => f.type === 'acompte');
     const prochainOrdre = suivi.factures.reduce((m, f) => Math.max(m, f.ordre || 0), 0) + 1;
@@ -85,7 +87,7 @@ export default function PlanFacturation({ devis, ctx, onClose, onCree }) {
       const r = reglageDe(i, t);
       let lignes;
       if (t.type === 'totale') lignes = copieLignes(devis.lignes);
-      else if (t.type === 'acompte') lignes = lignesAcompte(devis.lignes, t.montant, t.libelle, `devis ${devis.numero}`);
+      else if (t.type === 'acompte') lignes = lignesAcompte(devis.lignes, t.montant, t.libelle, `devis ${devis.numero}`, modePrix(devis.prixMode));
       else lignes = lignesSolde(devis.lignes, [...existants, ...aCreer.filter((x) => x.type === 'acompte')]);
       aCreer.push({
         ...base, type: t.type, libelle: t.libelle, ordre: prochainOrdre + i, lignes,
@@ -126,6 +128,12 @@ export default function PlanFacturation({ devis, ctx, onClose, onCree }) {
           </div>
         ) : (
           <Options nom="mode-facturation" valeur={mode} onChange={setMode} options={MODES} />
+        )}
+
+        {modePrix(devis.prixMode) === 'ht' && (
+          <div style={sf.remarque}>
+            Prix hors taxes : chaque montant ci-dessous est un montant TTC. Ses lignes sont exprimées hors taxe, taux par taux ; le total de chaque facture peut s'en écarter d'un centime par taux.
+          </div>
         )}
 
         {mode === 'acompte_solde' && (

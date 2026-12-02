@@ -1,5 +1,5 @@
-import { centimes, nouvelId, normaliserPrix, normaliserQuantite } from '../facturation/calculs.js';
-import { calculerDevis, contenuDepuisLignes } from './moteur.js';
+import { centimes, convertirPrix, francs, nouvelId, normaliserPrix, normaliserQuantite } from '../facturation/calculs.js';
+import { calculerDevis, contenuDepuisLignes, etatForfait } from './moteur.js';
 import { natureDuCode, tauxEnVigueur } from './tauxTva.js';
 import { FAMILLE_DEFAUT } from './referentiel.js';
 
@@ -42,6 +42,32 @@ export function nouvelleLigne(partiel = {}) {
 export function nouveauBloc(partiel = {}) {
   return { id: nouvelIdBloc(), type: 'lignes', titre: '', categorieId: FAMILLE_DEFAUT, lignes: [], ...partiel };
 }
+
+// Forfait mixte (lot 6, D9) : un prix unique pour le client, fait de
+// composants posés par l'établissement (moteur.js, etatForfait). Par personne,
+// la quantité suit les convives (total par défaut) ; global, elle vaut 1.
+export function nouveauForfait(partiel = {}) {
+  return {
+    id: nouvelIdBloc(),
+    type: 'forfait',
+    titre: 'Forfait',
+    categorieId: FAMILLE_DEFAUT,
+    prix: { mode: 'personne', montant: null },
+    quantite: { lien: 'total', valeur: 1 },
+    composants: [],
+    option: null,
+    ...partiel,
+  };
+}
+
+export const nouveauComposant = (partiel = {}) => ({
+  id: nouvelId().replace(/^l-/, 'c-'),
+  libelle: '',
+  part: { type: 'montant', valeur: null },
+  tvaCode: null,
+  tvaTaux: null,
+  ...partiel,
+});
 
 // Contenu v2 propre : blocs lisibles. Une seule variante suit l'ordre des
 // blocs ; deux variantes ou plus gardent chacune sa liste (blocs partagés),
@@ -157,8 +183,9 @@ export function lierQuantite(contenu, ligneId, lien) {
 export function ajouterLigne(contenu, blocId = null, partiel = {}) {
   const ligne = nouvelleLigne(partiel);
   let base = contenu;
-  // Une ligne ne va jamais dans un bloc menu (il porte des plats).
-  const deLignes = (b) => b.type !== 'menu';
+  // Une ligne ne va que dans un bloc de lignes (un menu porte des plats, un
+  // forfait des composants).
+  const deLignes = (b) => b.type === 'lignes';
   if (!(base.blocs || []).some(deLignes)) base = ajouterBloc(base, { titre: 'Prestations' }).contenu;
   const cible = blocId && base.blocs.some((b) => b.id === blocId && deLignes(b)) ? blocId : base.blocs.filter(deLignes).at(-1).id;
   return { contenu: mapBloc(base, cible, (b) => ({ ...b, lignes: [...lignesDe(b), ligne] })), id: ligne.id };
@@ -179,14 +206,14 @@ export function dupliquerLigne(contenu, ligneId) {
 }
 
 export function retirerLigne(contenu, ligneId) {
-  return avecBlocs(contenu, (blocs) => blocs.map((b) => (b.type === 'menu' ? b : { ...b, lignes: lignesDe(b).filter((l) => l.id !== ligneId) })));
+  return avecBlocs(contenu, (blocs) => blocs.map((b) => (b.type !== 'lignes' ? b : { ...b, lignes: lignesDe(b).filter((l) => l.id !== ligneId) })));
 }
 
 // Pose la ligne dans le bloc donné, avant la ligne `avantId` (à la fin sans
 // elle). La ligne retirée d'abord, l'ordre des autres ne bouge pas.
 export function deplacerLigneAvant(contenu, ligneId, blocId, avantId = null) {
   const t = trouverLigne(contenu, ligneId);
-  if (!t || !(contenu.blocs || []).some((b) => b.id === blocId && b.type !== 'menu') || avantId === ligneId) return contenu;
+  if (!t || !(contenu.blocs || []).some((b) => b.id === blocId && b.type === 'lignes') || avantId === ligneId) return contenu;
   const sans = retirerLigne(contenu, ligneId);
   return mapBloc(sans, blocId, (b) => {
     const lignes = [...lignesDe(b)];
@@ -213,10 +240,10 @@ export function deplacerLigne(contenu, ligneId, sens) {
       return { ...b, lignes: l };
     });
   }
-  // Au bord, le bloc de lignes voisin ; un bloc menu se saute.
+  // Au bord, le bloc de lignes voisin ; un bloc menu ou forfait se saute.
   const voisin = sens < 0
-    ? blocs.slice(0, t.bi).filter((b) => b.type !== 'menu').at(-1)
-    : blocs.slice(t.bi + 1).find((b) => b.type !== 'menu');
+    ? blocs.slice(0, t.bi).filter((b) => b.type === 'lignes').at(-1)
+    : blocs.slice(t.bi + 1).find((b) => b.type === 'lignes');
   if (!voisin) return contenu;
   if (sens < 0) return deplacerLigneAvant(contenu, ligneId, voisin.id, null);
   return deplacerLigneAvant(contenu, ligneId, voisin.id, lignesDe(voisin)[0]?.id || null);
@@ -250,9 +277,9 @@ export function dupliquerBloc(contenu, blocId) {
   const i = (contenu.blocs || []).findIndex((b) => b.id === blocId);
   if (i < 0) return { contenu, id: null };
   const source = JSON.parse(JSON.stringify(contenu.blocs[i]));
-  const copie = source.type === 'menu'
-    ? { ...source, id: nouvelIdBloc() }
-    : { ...source, id: nouvelIdBloc(), lignes: lignesDe(source).map((l) => ({ ...l, id: nouvelId() })) };
+  const copie = source.type === 'lignes'
+    ? { ...source, id: nouvelIdBloc(), lignes: lignesDe(source).map((l) => ({ ...l, id: nouvelId() })) }
+    : { ...source, id: nouvelIdBloc() };
   return {
     contenu: avecBlocs(contenu, (blocs) => { const l = [...blocs]; l.splice(i + 1, 0, copie); return l; }),
     id: copie.id,
@@ -263,6 +290,60 @@ export const retirerBloc = (contenu, blocId) => avecBlocs(contenu, (blocs) => bl
 
 // Remise globale : { type, valeur, libelle }, ou null.
 export const poserRemiseGlobale = (contenu, remise) => normaliser({ ...contenu, remiseGlobale: remise || null });
+
+// ── Forfaits mixtes (lot 6) ────────────────────────────────────────────────
+const mapForfait = (contenu, blocId, f) => mapBloc(contenu, blocId, (b) => (b.type === 'forfait' ? f(b) : b));
+const composantsDe = (b) => (Array.isArray(b?.composants) ? b.composants : []);
+// Un composant sans libellé ni part ne compte pas (comme une ligne vide).
+export const composantVide = (c) => !String(c?.libelle || '').trim() && !String(c?.part?.valeur ?? '').trim();
+
+export function ajouterForfait(contenu, partiel = {}) {
+  const bloc = nouveauForfait(partiel);
+  return { contenu: avecBlocs(contenu, (blocs) => [...blocs, bloc]), id: bloc.id };
+}
+
+// champs : titre, prix ({ mode, montant }), quantite ({ lien, valeur }), option.
+export const majForfait = (contenu, blocId, champs) => mapForfait(contenu, blocId, (b) => ({ ...b, ...champs }));
+
+// Lier ou délier la quantité d'un forfait par personne, comme une ligne.
+export function lierQuantiteForfait(contenu, blocId, lien) {
+  return mapForfait(contenu, blocId, (b) => {
+    const q = b.quantite && typeof b.quantite === 'object' ? b.quantite : { lien: null, valeur: b.quantite };
+    if (!lien) return { ...b, quantite: { lien: null, valeur: normaliserQuantite(valeurConvives(contenu.convives, q.lien) ?? q.valeur) } };
+    return { ...b, quantite: { lien, valeur: valeurConvives(contenu.convives, lien) ?? normaliserQuantite(q.valeur) } };
+  });
+}
+
+export function ajouterComposant(contenu, blocId, partiel = {}) {
+  const c = nouveauComposant(partiel);
+  return { contenu: mapForfait(contenu, blocId, (b) => ({ ...b, composants: [...composantsDe(b), c] })), id: c.id };
+}
+
+export const majComposant = (contenu, blocId, composantId, champs) => mapForfait(contenu, blocId, (b) => ({
+  ...b, composants: composantsDe(b).map((c) => (c.id === composantId ? { ...c, ...champs } : c)),
+}));
+
+export const retirerComposant = (contenu, blocId, composantId) => mapForfait(contenu, blocId, (b) => ({
+  ...b, composants: composantsDe(b).filter((c) => c.id !== composantId),
+}));
+
+// Le code de TVA d'un composant fige le taux en vigueur à la date ; '' le
+// remet à choisir. Un composant est toujours une prestation.
+export function choisirTauxComposant(contenu, blocId, composantId, valeur, { taux, date }) {
+  if (String(valeur || '').startsWith('code:')) {
+    const code = valeur.slice(5);
+    const t = tauxEnVigueur(taux, code, date);
+    return majComposant(contenu, blocId, composantId, { tvaCode: code, tvaTaux: t ? Number(t.taux) : null });
+  }
+  return majComposant(contenu, blocId, composantId, { tvaCode: null, tvaTaux: null });
+}
+
+// Ce qui manque ou dépasse pour une unité du forfait, en francs (0 : juste).
+export function resteForfait(bloc, convives) {
+  const e = etatForfait(bloc, convives);
+  if (e.sommeParts === null) return null;
+  return francs(centimes(e.prix) - centimes(e.sommeParts));
+}
 
 // ── Taux de TVA ────────────────────────────────────────────────────────────
 const pourcent = (t) => String(Number(t)).replace('.', ',');
@@ -343,11 +424,14 @@ const sansTaux = (l) => (l.genre ?? 'prestation') === 'prestation' && !l.tvaCode
 
 const menuSansTaux = (b) => !b.tvaCode && (b.tvaTaux === null || b.tvaTaux === undefined || b.tvaTaux === '');
 
-// Ids des lignes sans taux, et des blocs menu sans taux (sous l'id du bloc).
+// Ids des lignes sans taux, des blocs menu sans taux (sous l'id du bloc) et
+// des composants de forfait sans taux (sous l'id que leur donne le moteur).
 export function lignesSansTaux(contenu) {
-  return (contenu.blocs || []).flatMap((b) => (b.type === 'menu'
-    ? (menuSansTaux(b) ? [b.id] : [])
-    : lignesDe(b).filter(sansTaux).map((l) => l.id)));
+  return (contenu.blocs || []).flatMap((b) => {
+    if (b.type === 'menu') return menuSansTaux(b) ? [b.id] : [];
+    if (b.type === 'forfait') return composantsDe(b).filter((c) => !composantVide(c) && menuSansTaux(c)).map((c) => `${b.id}-${c.id}`);
+    return lignesDe(b).filter(sansTaux).map((l) => l.id);
+  });
 }
 
 // Un choix, un toucher : le taux pour toutes les lignes qui n'en ont pas.
@@ -358,6 +442,9 @@ export function appliquerTauxSansTaux(contenu, code, { taux, date }) {
   if (!ids.size) return { contenu, n: 0 };
   const suivant = avecBlocs(contenu, (blocs) => blocs.map((b) => {
     if (b.type === 'menu') return ids.has(b.id) ? { ...b, tvaCode: code, tvaTaux: Number(t.taux) } : b;
+    if (b.type === 'forfait') {
+      return { ...b, composants: composantsDe(b).map((c) => (ids.has(`${b.id}-${c.id}`) ? { ...c, tvaCode: code, tvaTaux: Number(t.taux) } : c)) };
+    }
     return { ...b, lignes: lignesDe(b).map((l) => (ids.has(l.id) ? { ...l, tvaCode: code, tvaTaux: Number(t.taux) } : l)) };
   }));
   return { contenu: suivant, n: ids.size };
@@ -373,10 +460,87 @@ export function mettreAJourTaux(contenu, { taux, date }) {
     n += 1;
     return { ...l, tvaTaux: Number(t.taux) };
   };
-  const suivant = avecBlocs(contenu, (blocs) => blocs.map((b) => (b.type === 'menu'
-    ? ajuster(b)
-    : { ...b, lignes: lignesDe(b).map(ajuster) })));
+  const suivant = avecBlocs(contenu, (blocs) => blocs.map((b) => {
+    if (b.type === 'menu') return ajuster(b);
+    if (b.type === 'forfait') return { ...b, composants: composantsDe(b).map(ajuster) };
+    return { ...b, lignes: lignesDe(b).map(ajuster) };
+  }));
   return { contenu: suivant, n };
+}
+
+// ── Mode de prix (lot 6, D7) ───────────────────────────────────────────────
+// Taux d'un prix : figé dans la ligne, sinon celui du code à la date ; une
+// taxe, un débours et un taux nul ne changent pas.
+function tauxDuPrix(o, { taux, date }) {
+  if ((o?.genre ?? 'prestation') !== 'prestation') return 0;
+  const fige = o?.tvaTaux;
+  if (fige !== null && fige !== undefined && fige !== '' && Number.isFinite(Number(fige))) return Number(fige);
+  const t = o?.tvaCode ? tauxEnVigueur(taux, o.tvaCode, date) : null;
+  return t ? Number(t.taux) : 0;
+}
+
+/**
+ * Passer le devis en prix TTC ou en prix HT : chaque prix est converti par
+ * son taux, au centime, demi loin de zéro (convertirPrix). Prix des lignes et
+ * remises en montant, prix des menus et de leurs plats, parts des forfaits
+ * (exprimées en montants, le prix du forfait devient leur somme). Refusé tant
+ * qu'une ligne est « TVA à choisir » ou qu'un forfait est incomplet. La remise
+ * globale en montant porte sur plusieurs taux : elle ne se convertit pas, et
+ * le résultat le dit (remiseGardee).
+ * Rend { contenu, n } (n : prix changés) ou { erreur }.
+ */
+export function convertirMode(contenu, vers, ctx) {
+  const base = normaliser(contenu);
+  if (vers !== 'ttc' && vers !== 'ht') return { erreur: 'Mode de prix inconnu.' };
+  if ((base.prixMode === 'ht' ? 'ht' : 'ttc') === vers) return { contenu: base, n: 0, remiseGardee: false };
+  const sans = lignesSansTaux(base).length;
+  if (sans) {
+    return { erreur: sans > 1
+      ? `${sans} lignes sont sans taux de TVA : choisissez leur taux avant de changer de mode.`
+      : 'Une ligne est sans taux de TVA : choisissez son taux avant de changer de mode.' };
+  }
+  if (base.blocs.some((b) => b.type === 'forfait' && !etatForfait(b, base.convives).complet)) {
+    return { erreur: 'Un forfait est incomplet : la somme de ses parts doit égaler son prix avant de changer de mode.' };
+  }
+  let n = 0;
+  const conv = (prix, t) => {
+    if (prix === null || prix === undefined || prix === '') return prix;
+    const p = normaliserPrix(prix);
+    const r = convertirPrix(p, t, vers);
+    if (r !== p) n += 1;
+    return r;
+  };
+  const remiseConvertie = (r, t) => (r && r.type === 'montant' ? { ...r, valeur: conv(r.valeur, t) } : r);
+  const blocs = base.blocs.map((b) => {
+    if (b.type === 'menu') {
+      const t = tauxDuPrix(b, ctx);
+      return {
+        ...b,
+        prix: { ...(b.prix || {}), parPersonne: conv(b.prix?.parPersonne, t) },
+        plats: (Array.isArray(b.plats) ? b.plats : []).map((p) => (p ? { ...p, prix: conv(p.prix, t) } : p)),
+        remise: remiseConvertie(b.remise, t),
+      };
+    }
+    if (b.type === 'forfait') {
+      const e = etatForfait(b, base.convives);
+      const parts = composantsDe(b).map((c, i) => conv(francs(Math.round(e.poids[i] / 10000)), tauxDuPrix(c, ctx)));
+      return {
+        ...b,
+        prix: { ...(b.prix || {}), montant: francs(parts.reduce((s, p) => s + centimes(p), 0)) },
+        composants: composantsDe(b).map((c, i) => ({ ...c, part: { type: 'montant', valeur: parts[i] } })),
+      };
+    }
+    if (b.type !== 'lignes') return b;
+    return {
+      ...b,
+      lignes: lignesDe(b).map((l) => {
+        const t = tauxDuPrix(l, ctx);
+        return { ...l, prixUnitaire: conv(l.prixUnitaire, t), remise: remiseConvertie(l.remise, t) };
+      }),
+    };
+  });
+  const remiseGardee = base.remiseGlobale?.type === 'montant' && Boolean(Number(base.remiseGlobale.valeur));
+  return { contenu: normaliser({ ...base, prixMode: vers, blocs }), n, remiseGardee };
 }
 
 // ── Ouverture ──────────────────────────────────────────────────────────────
@@ -448,6 +612,26 @@ export function nettoyer(contenu) {
       })),
     };
   };
+  // Forfait (lot 6) : quantité liée à jour, prix lu, parts lues (pourcentage
+  // à deux décimales), composants vides retirés.
+  const partLue = (p) => {
+    const type = p?.type === 'pct' ? 'pct' : 'montant';
+    const brut = String(p?.valeur ?? '').trim().replace(',', '.');
+    if (!brut || !Number.isFinite(Number(brut))) return { type, valeur: null };
+    return { type, valeur: type === 'pct' ? Math.round(Number(brut) * 100) / 100 : normaliserPrix(brut) };
+  };
+  const forfaitPropre = (b) => {
+    const q = b.quantite && typeof b.quantite === 'object' ? b.quantite : { lien: null, valeur: b.quantite };
+    return {
+      ...b,
+      titre: String(b.titre || '').trim(),
+      prix: { mode: b.prix?.mode === 'global' ? 'global' : 'personne', montant: prixOuNul(b.prix?.montant) },
+      quantite: { ...q, valeur: normaliserQuantite(valeurConvives(base.convives, q.lien) ?? q.valeur) },
+      composants: composantsDe(b)
+        .filter((c) => c && !composantVide(c))
+        .map((c) => ({ ...c, libelle: String(c.libelle || '').trim(), part: partLue(c.part) })),
+    };
+  };
   // Notes pour le client (lot 5) : sans texte, la clé part, pour qu'un devis
   // qui n'en a jamais eu garde le même contenu (aucune version neuve).
   const { notesClient, ...sansNotes } = base;
@@ -455,7 +639,7 @@ export function nettoyer(contenu) {
   return normaliser({
     ...sansNotes,
     ...(notes ? { notesClient: notes } : {}),
-    blocs: base.blocs.map((b) => (b.type === 'menu' ? menuPropre(b) : b.type !== 'lignes' ? b : {
+    blocs: base.blocs.map((b) => (b.type === 'menu' ? menuPropre(b) : b.type === 'forfait' ? forfaitPropre(b) : b.type !== 'lignes' ? b : {
       ...b,
       titre: String(b.titre || '').trim(),
       lignes: lignesDe(b).filter((l) => !ligneVide(l)).map((l) => ({
@@ -497,6 +681,8 @@ export function raisonErreurs(erreurs) {
   const liste = Array.isArray(erreurs) ? erreurs : [];
   const n = liste.filter((e) => e.motif === 'tva_a_choisir').length;
   if (n) return n > 1 ? `${n} lignes sans taux de TVA : choisissez un taux pour chacune.` : 'Une ligne est sans taux de TVA : choisissez son taux.';
+  const f = liste.filter((e) => e.motif === 'forfait_incomplet').length;
+  if (f) return f > 1 ? `${f} forfaits sont incomplets : la somme des parts de chacun doit égaler son prix.` : 'Un forfait est incomplet : la somme de ses parts doit égaler son prix.';
   if (liste.some((e) => e.motif === 'remise_illisible')) return 'Une remise de ligne est illisible.';
   if (liste.some((e) => /^remise_globale/.test(e.motif))) return 'La remise globale est illisible ou dépasse le montant du devis.';
   if (liste.length) return "Le devis contient un élément que cette version de l'app ne sait pas calculer.";
@@ -520,7 +706,9 @@ export function preparerEnregistrement({ form, contenu, taux, date }) {
   const propre = nettoyer(contenu);
   const pax = (Number(propre.convives.adultes) || 0) + (Number(propre.convives.enfants) || 0);
   return {
-    donnees: { ...form, contenu: propre, lignes: calcul.lignes, nbPax: pax > 0 ? pax : null },
+    // prixMode : la colonne prix_mode suit le contenu à chaque écriture (la
+    // base ne lit que la colonne).
+    donnees: { ...form, contenu: propre, lignes: calcul.lignes, nbPax: pax > 0 ? pax : null, prixMode: propre.prixMode === 'ht' ? 'ht' : 'ttc' },
     total: calcul.total,
   };
 }

@@ -1,4 +1,4 @@
-import { centimes, dateFr, francs, libelleTaux, planTranches } from '../facturation/calculs.js';
+import { centimes, centimesLigne, dateFr, francs, libelleTaux, planTranches } from '../facturation/calculs.js';
 import { emetteurPdf, lignesClient, objetDocument } from '../facturation/documents.js';
 import { lignesParSection, plurielSection } from '../typesGroupe.js';
 import { libelleCategorie } from './catalogue.js';
@@ -56,6 +56,32 @@ function lignesDuBloc(bloc, parLigne, affichage) {
     if (calc.remise) sortie.push({ libelle: `Remise sur ${l.libelle}`, detail: '', sous: true, montant: calc.remise, tvaTaux: calc.tvaTaux });
     if (calc.offert) sortie.push({ libelle: `Offert : ${l.libelle}`, detail: '', sous: true, montant: calc.offert, tvaTaux: calc.tvaTaux });
   };
+  // Forfait mixte (lot 6) : une seule ligne, au prix du forfait ; le taux de
+  // chaque composant ne se lit qu'au récapitulatif de la TVA.
+  if (bloc.type === 'forfait') {
+    const calcs = liste(bloc.composants).map((c) => parLigne.get(`${bloc.id}-${c.id}`)).filter(Boolean);
+    if (!calcs.length || !calcs[0].compte) return { lignes: [], plats: [] };
+    const premier = calcs[0];
+    const montant = calcs.reduce((s, c) => s + centimes(c.brut), 0);
+    const taux = [...new Set(calcs.map((c) => (c.nature === 'imposable' ? c.tvaTaux : 0)))];
+    const prix = premier.forfaitPrix ?? 0;
+    const quantite = premier.forfaitQuantite ?? 1;
+    const juste = centimesLigne({ quantite, prixUnitaire: prix }) === montant;
+    const retenue = premier.option === 'retenue';
+    return {
+      lignes: [{
+        libelle: String(bloc.titre || '').trim() || 'Forfait',
+        detail: [String(bloc.detail || '').trim(), retenue ? 'Option retenue' : ''].filter(Boolean).join(', '),
+        quantite: juste ? quantite : 1,
+        unite: bloc.prix?.mode === 'global' ? '' : uniteDe('personne'),
+        prixUnitaire: juste ? prix : francs(montant),
+        tvaTaux: taux.length === 1 ? taux[0] : 0,
+        ...(taux.length > 1 ? { tvaTexte: 'mixte' } : {}),
+        montant: francs(montant),
+      }],
+      plats: [],
+    };
+  }
   if (bloc.type === 'menu') {
     const calc = parLigne.get(bloc.id);
     if (!calc || !calc.compte) return { lignes: [], plats: [] };
@@ -118,7 +144,9 @@ export function payloadDevisV2(devis, {
   const options = calcul.optionsHorsTotal.map((o) => ({ libelle: o.libelle || 'Option', montant: o.montant }));
 
   const assujetti = reglages?.assujettiTva !== false;
+  // Par taux, base = TTC du taux, ht = base hors taxe, dans les deux modes.
   const recapTva = assujetti ? calcul.parTaux.map((g) => ({ libelle: libelleTaux(g.taux), ht: g.ht, tva: g.tva, ttc: g.base })) : [];
+  const ht = calcul.prixMode === 'ht';
   const sansTva = [
     calcul.exclu ? { libelle: 'Exclu du champ de la TVA', montant: calcul.exclu } : null,
     calcul.exonere ? { libelle: 'Exonéré de TVA', montant: calcul.exonere } : null,
@@ -144,6 +172,8 @@ export function payloadDevisV2(devis, {
     remiseGlobale: calcul.remiseGlobale ? { libelle: remiseLibelle, montant: calcul.remiseGlobale } : null,
     total: calcul.total,
     tva: calcul.tva,
+    // Prix hors taxes (lot 6) : montants du tableau HT, total = TTC dû.
+    ...(ht ? { prixMode: 'ht', totalHt: calcul.totalHt } : {}),
     assujettiTva: assujetti,
     recapTva,
     sansTva,
@@ -187,6 +217,8 @@ export function texteDuDocument(p) {
     ...liste(p.evenement), p.variante,
     ...liste(p.categories).flatMap((c) => [c.nom, ...c.blocs.flatMap((b) => [b.titre, ...b.lignes.map((l) => `${l.libelle} ${l.detail || ''} ${l.montant}`), ...b.plats.map((r) => `${r.section} : ${r.plats.join(', ')}`)])]),
     p.remiseGlobale ? `${p.remiseGlobale.libelle} ${p.remiseGlobale.montant}` : '',
+    p.prixMode === 'ht' ? 'Prix hors taxes' : '',
+    p.prixMode === 'ht' ? `Total HT ${p.totalHt} TVA ${p.tva}` : '',
     `Total TTC ${p.total}`,
     ...liste(p.recapTva).map((r) => `${r.libelle} ${r.ht} ${r.tva} ${r.ttc}`),
     ...liste(p.sansTva).map((r) => `${r.libelle} ${r.montant}`),
