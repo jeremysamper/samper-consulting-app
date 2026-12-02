@@ -190,6 +190,23 @@ export const LECTURES = {
       return { orders: lignes.map((r) => ({ id: r.id, openedAt: r.opened_at, completedAt: r.completed_at, status: r.status })) };
     },
   },
+  // Préparation et service : ceux qui ouvrent l'écran de cuisine, et ceux qui
+  // ont les Rapports de la caisse (même garde que la famille Caisse, hors mode
+  // test). Les lignes parties en cuisine dans la fenêtre, tickets de test
+  // écartés (règle v6 de la caisse).
+  // servi_at vient de la migration 20261202_caisse_servi_at : à appliquer
+  // avant ce front, sinon la lecture échoue et la famille dit son erreur.
+  service: {
+    visible: (ctx) => ecranOuvert('kds', ctx) || GARDES_ECRANS.caisse(ctx),
+    async lire(etabId, debut, fin) {
+      const [de, a] = bornesHorodatage(debut, fin);
+      const lignes = await pages((x, y) => supabase.from('caisse_lignes')
+        .select('id, statut, envoye_at, pret_at, servi_at, caisse_tickets!inner(etablissement_id, test)')
+        .eq('caisse_tickets.etablissement_id', etabId).eq('caisse_tickets.test', false)
+        .gte('envoye_at', de).lt('envoye_at', a).order('envoye_at').order('id').range(x, y));
+      return { lignes: lignes.map((r) => ({ id: r.id, statut: r.statut, envoye_at: r.envoye_at, pret_at: r.pret_at, servi_at: r.servi_at })) };
+    },
+  },
   // Mise en place : les listes de la fenêtre et l'état de leurs préparations.
   mep: {
     visible: (ctx) => ecranOuvert('mep', ctx),

@@ -43,6 +43,12 @@ import { lirePlatsDetailles } from './platsDetailles.js';
 //                     retour du réseau (lot 07 du panel, horsLigne.js). Absente
 //                     ou autre valeur = la caisse n'encaisse pas hors ligne.
 //                     Garde d'écran : la base ne lit pas cette clé.
+//   ranger_tour_reclame : true = réclamer la suite range les alertes « prêt »
+//                     du tour précédent quand tout ce tour était prêt
+//                     (alertesPretes.js, lignesRangees). Aucune heure de
+//                     service n'est posée. Absente ou autre valeur = éteint.
+//                     Éteint en production jusqu'à validation du métier : la
+//                     démo seule l'allume, aucun écran de réglage ne l'offre.
 //   fin_journee     : 'HH:MM', l'heure où finit le jour d'exploitation (v7,
 //                     04:00 par défaut, de 00:00 à 11:59). La base lit la même
 //                     clé pour dater les tickets et les clôtures.
@@ -82,6 +88,7 @@ export const REGLAGES_DEFAUT = {
   tests_en_cuisine: false,
   arrondi_especes: true,
   especes_hors_ligne: false,
+  ranger_tour_reclame: false,
   fin_journee: '04:00',
   bascule_service: '15:00',
   legal: { raison_sociale: '', adresse: '', localite: '', numero_tva: '' },
@@ -193,6 +200,7 @@ export function fusionnerReglages(config) {
     tests_en_cuisine: c.tests_en_cuisine === true,
     arrondi_especes: c.arrondi_especes !== false,
     especes_hors_ligne: c.especes_hors_ligne === true,
+    ranger_tour_reclame: c.ranger_tour_reclame === true,
     fin_journee: heureBornee(c.fin_journee, '00:00', '11:59', REGLAGES_DEFAUT.fin_journee),
     bascule_service: heureBornee(c.bascule_service, '10:00', '19:00', REGLAGES_DEFAUT.bascule_service),
     legal: {

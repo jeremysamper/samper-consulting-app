@@ -83,6 +83,111 @@ function profilDe(ctx, id = ctx.uid) {
 
 const gere = (ctx) => ['consultant', 'patron', 'resp_cuisine'].includes(profilDe(ctx)?.role);
 
+// ── Caisse vers KDS, et retour « prêt » (02.12.2026) ─────────────────────────
+// Même forme que la base (caisse_bon_interne, kds_item_pret_caisse,
+// caisse_ligne_pret_avis, caisse_ticket_cloture_kds et la migration
+// 20261202) :
+//   - un envoi ou une réclamation pose un bon au passe, crée ou libère les
+//     plats de la suite, fait suivre les annonces encore tenues et annonce,
+//     tenus, ceux des suites supérieures ; les lignes passent « envoyées » ;
+//     un double tap ne fait rien de plus ;
+//   - un plat coché ou décoché au KDS pose ou retire pret_at sur sa ligne,
+//     seulement quand l'état change (un appel rejoué ne déplace rien), jamais
+//     pour un plat encore tenu, seulement sur un ticket ouvert ;
+//   - de null à une heure, un avis « plats prêts » attend son envoi ; décoché,
+//     l'avis encore à envoyer est annulé ;
+//   - à la clôture définitive du ticket, les plats annoncés jamais réclamés
+//     sont barrés et les avis encore à envoyer annulés. Aucune heure de
+//     service n'est écrite.
+const RE_CLE_CAISSE = /^caisse:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
+const ROLES_KDS = ['consultant', 'resp_cuisine', 'cuisinier'];
+
+function gardeKds(ctx, nom) {
+  if (!ROLES_KDS.includes(profilDe(ctx)?.role)) throw new ErreurRpc(`${nom}: acces refuse`, '42501');
+}
+
+function itemDeLigne(ctx, ligne) {
+  return (ctx.db.kds_order_items || []).find((i) => i.ls_line_key === 'caisse:' + ligne.id) || null;
+}
+
+function bonDemo(ctx, ticketId, suite) {
+  const t = ctx.db.caisse_tickets.find((x) => x.id === ticketId);
+  if (!t || t.statut !== 'ouvert') throw new ErreurRpc('caisse: ticket deja encaisse ou introuvable');
+  const lignes = ctx.db.caisse_lignes.filter((l) => l.ticket_id === ticketId);
+  const aEnvoyer = lignes.filter((l) => Number(l.suite) === Number(suite) && l.statut === 'en_attente');
+  if (!aEnvoyer.length) return 0;
+  const quand = maintenant();
+  const reglage = ctx.db.caisse_reglages?.find((r) => r.etablissement_id === t.etablissement_id);
+  if (!t.test || reglage?.config?.tests_en_cuisine === true) {
+    if (!ctx.db.kds_orders) ctx.db.kds_orders = [];
+    if (!ctx.db.kds_order_items) ctx.db.kds_order_items = [];
+    const besoin = aEnvoyer.some((l) => { const i = itemDeLigne(ctx, l); return !i || i.a_suivre; });
+    let bon = besoin ? null : ctx.db.kds_orders
+      .filter((o) => String(o.ls_check_uuid || '').startsWith(`caisse:${ticketId}:`) && o.status === 'open' && !o.completed_at)
+      .sort((a, b) => String(b.opened_at).localeCompare(String(a.opened_at)))[0] || null;
+    if (!bon) {
+      const table = ctx.db.salle_tables?.find((x) => x.id === t.table_id);
+      bon = ctx.inserer('kds_orders', {
+        etablissement_id: t.etablissement_id, ls_check_uuid: `caisse:${ticketId}:${suite}:${uuid().slice(0, 8)}`,
+        table_no: (t.test ? 'TEST ' : '') + (table?.nom || 'Direct'), couverts: t.couverts ?? null, opened_at: quand, status: 'open',
+      });
+    }
+    const plat = (l, tenu) => ({ kds_order_id: bon.id, ls_line_key: 'caisse:' + l.id, nom: l.libelle, qty: l.quantite, modifiers: [], fired_at: quand, a_suivre: tenu, active: true, bump_status: 'pending', bumped_at: null, bumped_by: null });
+    aEnvoyer.forEach((l) => {
+      const i = itemDeLigne(ctx, l);
+      if (!i) ctx.inserer('kds_order_items', plat(l, false));
+      else if (i.a_suivre) ctx.maj('kds_order_items', i, plat(l, false));
+    });
+    lignes.filter((l) => Number(l.suite) !== Number(suite) && l.statut === 'en_attente' && l.annonce_at).forEach((l) => {
+      const i = itemDeLigne(ctx, l);
+      if (i && i.a_suivre && i.kds_order_id !== bon.id) ctx.maj('kds_order_items', i, { kds_order_id: bon.id });
+    });
+    lignes.filter((l) => Number(l.suite) > Number(suite) && l.statut === 'en_attente' && !l.annonce_at).forEach((l) => {
+      if (!itemDeLigne(ctx, l)) ctx.inserer('kds_order_items', plat(l, true));
+      ctx.maj('caisse_lignes', l, { annonce_at: quand });
+    });
+  }
+  aEnvoyer.forEach((l) => ctx.maj('caisse_lignes', l, {
+    statut: 'envoye', envoye_at: quand, envoye_par: ctx.uid, reclame_at: l.annonce_at ? quand : (l.reclame_at ?? null),
+  }));
+  return aEnvoyer.length;
+}
+
+function pretDepuisKds(ctx, item) {
+  const m = RE_CLE_CAISSE.exec(item.ls_line_key || '');
+  if (!m) return;
+  if (item.a_suivre && item.bump_status === 'bumped') return;
+  const l = ctx.db.caisse_lignes.find((x) => x.id === m[1]);
+  const t = l && ctx.db.caisse_tickets.find((x) => x.id === l.ticket_id);
+  if (!t || t.statut !== 'ouvert') return;
+  const avant = l.pret_at || null;
+  const pret = item.bump_status === 'bumped' ? (item.bumped_at || maintenant()) : null;
+  if (avant === pret) return;
+  ctx.maj('caisse_lignes', l, { pret_at: pret });
+  if (!ctx.db.caisse_prets_avis) ctx.db.caisse_prets_avis = [];
+  if (avant && !pret) {
+    ctx.db.caisse_prets_avis.filter((x) => x.ligne_id === l.id && x.etat === 'a_envoyer')
+      .forEach((x) => ctx.maj('caisse_prets_avis', x, { etat: 'annule', traite_at: maintenant() }));
+  } else if (!avant && pret && l.statut === 'envoye') {
+    const dest = l.envoye_par || t.ouvert_par;
+    if (dest) {
+      ctx.inserer('caisse_prets_avis', {
+        ligne_id: l.id, ticket_id: t.id, etablissement_id: t.etablissement_id, suite: l.suite, destinataire: dest, pret_at: pret, etat: 'a_envoyer', traite_at: null,
+      });
+    }
+  }
+}
+
+function clotureDemo(ctx, t) {
+  const lignes = ctx.db.caisse_lignes.filter((l) => l.ticket_id === t.id);
+  lignes.filter((l) => l.statut === 'en_attente' && l.annonce_at).forEach((l) => {
+    const i = itemDeLigne(ctx, l);
+    if (i && i.active && (i.a_suivre || i.bump_status !== 'bumped')) ctx.maj('kds_order_items', i, { active: false, a_suivre: false });
+  });
+  (ctx.db.caisse_prets_avis || []).filter((x) => x.ticket_id === t.id && x.etat === 'a_envoyer')
+    .forEach((x) => ctx.maj('caisse_prets_avis', x, { etat: 'annule', traite_at: maintenant() }));
+}
+
 // ── Points ───────────────────────────────────────────────────────────────────
 
 function soldeDe(ctx, userId, etab) {
@@ -424,9 +529,34 @@ const RPC = {
 
   // KDS : la démo n'est reliée à aucune caisse Lightspeed.
   kds_lightspeed_actif() { return false; },
-  kds_bump_item() { return null; },
-  kds_complete_order() { return null; },
-  kds_set_suite() { return null; },
+  // Les bons de la caisse de la démo (bonDemo) ; gardes des trois rôles cuisine.
+  kds_bump_item(ctx, a) {
+    gardeKds(ctx, 'kds_bump_item');
+    const i = (ctx.db.kds_order_items || []).find((x) => x.id === a.p_item_id);
+    if (!i) throw new ErreurRpc('kds_bump_item: ligne introuvable');
+    const avant = i.bump_status;
+    // Comme la base : bumped_at repris à chaque appel, même rejoué ; pret_at
+    // ne suit que le changement d'état.
+    ctx.maj('kds_order_items', i, {
+      bump_status: a.p_bumped ? 'bumped' : 'pending', bumped_at: a.p_bumped ? maintenant() : null, bumped_by: a.p_bumped ? ctx.uid : null,
+    });
+    if (i.bump_status !== avant) pretDepuisKds(ctx, i);
+    return null;
+  },
+  kds_complete_order(ctx, a) {
+    gardeKds(ctx, 'kds_complete_order');
+    const o = (ctx.db.kds_orders || []).find((x) => x.id === a.p_order_id);
+    if (!o) throw new ErreurRpc('kds_complete_order: commande introuvable');
+    ctx.maj('kds_orders', o, { completed_at: a.p_done ? maintenant() : null, completed_by: a.p_done ? ctx.uid : null });
+    return null;
+  },
+  kds_set_suite(ctx, a) {
+    gardeKds(ctx, 'kds_set_suite');
+    const i = (ctx.db.kds_order_items || []).find((x) => x.id === a.p_item_id);
+    if (!i) throw new ErreurRpc('kds_set_suite: ligne introuvable');
+    ctx.maj('kds_order_items', i, { a_suivre: Boolean(a.p_a_suivre) });
+    return null;
+  },
 
   // Points et boutique.
   points_etat(ctx, a) {
@@ -509,13 +639,11 @@ const RPC = {
       && !String(t.note || '').startsWith('Commande QR de')) {
       ctx.maj('caisse_tickets', t, { retrait_numero: retraitSuivant(ctx, t.etablissement_id) });
     }
-    lignes.forEach((l) => ctx.maj('caisse_lignes', l, { statut: 'envoye', envoye_at: maintenant(), envoye_par: ctx.uid }));
-    return { envoyees: lignes.length, suite: a.p_suite };
+    return { envoyees: bonDemo(ctx, a.p_ticket_id, a.p_suite), suite: a.p_suite };
   },
+  // Comme la base : réclamer une suite, c'est l'envoyer (caisse_bon_interne).
   caisse_reclamer_suite(ctx, a) {
-    const lignes = ctx.db.caisse_lignes.filter((l) => l.ticket_id === a.p_ticket_id && Number(l.suite) === Number(a.p_suite));
-    lignes.forEach((l) => ctx.maj('caisse_lignes', l, { reclame_at: maintenant() }));
-    return { reclamees: lignes.length, suite: a.p_suite };
+    return { reclamees: bonDemo(ctx, a.p_ticket_id, a.p_suite), suite: a.p_suite };
   },
   // Rupture d'un produit (lot L2) : comme la vraie fonction, n'écrit que
   // rupture_le, au jour de Zurich, pour l'habillage et le serveur.
@@ -642,6 +770,7 @@ const RPC = {
     if (Math.abs(paye - totalArrondi) > 0.051) throw new ErreurRpc('caisse: les paiements ne font pas le total du ticket');
     const compteur = ctx.db.caisse_tickets.reduce((m, x) => Math.max(m, Number(x.numero) || 0), 1000) + 1;
     ctx.maj('caisse_tickets', t, { statut: 'encaisse', closed_at: maintenant(), total_ttc: total, numero: t.test ? null : compteur, annee: Number(jourZurich().slice(0, 4)), a_emporter: a.p_a_emporter ?? t.a_emporter });
+    clotureDemo(ctx, t);
     ctx.db.caisse_lignes.filter((l) => l.ticket_id === t.id && l.statut === 'en_attente').forEach((l) => ctx.maj('caisse_lignes', l, { statut: 'envoye', envoye_at: maintenant() }));
     return { ticket_id: t.id, test: Boolean(t.test), numero: t.numero, annee: t.annee, jour_exploitation: t.jour_exploitation, total, rendu: Math.round(rendu * 100) / 100, arrondi: Math.round((totalArrondi - total) * 100) / 100, pourboire };
   },
@@ -690,6 +819,7 @@ const RPC = {
     const t = ctx.db.caisse_tickets.find((x) => x.id === a.p_ticket_id);
     if (!t) throw new ErreurRpc('caisse: ticket introuvable');
     ctx.maj('caisse_tickets', t, { statut: 'annule', annule_motif: a.p_motif, annule_par: ctx.uid, annule_at: maintenant(), annule_jour: jourZurich() });
+    clotureDemo(ctx, t);
     return { ticket_id: t.id, statut: 'annule' };
   },
   caisse_journee(ctx, a) {

@@ -150,7 +150,10 @@ const DEFAUTS = {
   documents: { roles_visibles: null },
   private_messages: { read_at: null, sender_id: () => sessionUid },
   caisse_tickets: { statut: 'ouvert', test: false, a_emporter: false, ouvert_par: () => sessionUid, retrait_nom: null, retrait_heure: null, retrait_numero: null },
-  caisse_lignes: { quantite: 1, prix_unitaire: 0, suite: 1, statut: 'en_attente', options: [], a_emporter: false, remise_montant: 0, offert: false, formule_id: null, formule_groupe: null, formule_nom: null },
+  caisse_lignes: { quantite: 1, prix_unitaire: 0, suite: 1, statut: 'en_attente', options: [], a_emporter: false, remise_montant: 0, offert: false, formule_id: null, formule_groupe: null, formule_nom: null, envoye_at: null, envoye_par: null, annonce_at: null, reclame_at: null, pret_at: null, servi_at: null },
+  // Bons au passe posés par les envois de la caisse (rpc.js, bonDemo).
+  kds_orders: { status: 'open', completed_at: null, completed_by: null, couverts: null },
+  kds_order_items: { active: true, a_suivre: false, bump_status: 'pending', bumped_at: null, bumped_by: null, modifiers: [] },
   // Lot 12 du panel (migration 20261126_panel_lot12_caisse_disponibilite).
   caisse_boutons: { epuise_durable: false, portions_le: null, portions_restantes: null, portions_posees_a: null },
   // Lot 09 du panel (migration 20261125_panel_lot09_caisse_formules).
@@ -341,6 +344,13 @@ function avantEcriture(type, table, ligne, avant) {
     ligne.statut_menage_at = ligne.statut_menage !== avant?.statut_menage ? maintenant : (avant?.statut_menage_at ?? null);
   }
   if (table === 'caisse_lignes') {
+    // Migration 20261202 (trg_caisse_ligne_servi_at) : servi_at suit le statut,
+    // jamais ce que l'écran écrit. Posée au passage à « servi », retirée au
+    // retour à « envoyé ». Aucun autre chemin ne la pose.
+    if (type === 'INSERT') ligne.servi_at = null;
+    else if (ligne.statut === 'servi' && avant?.statut !== 'servi') ligne.servi_at = maintenant;
+    else if (ligne.statut !== 'servi') ligne.servi_at = null;
+    else ligne.servi_at = avant?.servi_at ?? null;
     const delta = portionsDeLigne(ligne.quantite) - (type === 'INSERT' ? 0 : portionsDeLigne(avant?.quantite));
     try {
       decompterPortions(db, [{ plat_id: ligne.plat_id, ticket_id: ligne.ticket_id, delta, created_at: avant?.created_at ?? ligne.created_at }], majBouton);

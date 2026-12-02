@@ -6,6 +6,7 @@
 import { MODULES_JOURNAL, OPERATIONS_JOURNAL, serieJournal } from '../../journal/serieJournal.js';
 import { serieSop } from '../../sop/serieSop.js';
 import { serieKds } from '../../kds/serieKds.js';
+import { serieService } from '../../caisse/serieService.js';
 import { serieMep } from '../../mep/serieMep.js';
 import { SANS_PRATICIEN_SPA, serieSpa } from '../../spa/serieSpa.js';
 import { serieVentesPos } from '../../pos/lib/serieVentesPos.js';
@@ -81,7 +82,57 @@ export const familleKds = {
     {
       id: 'kds.duree', libelle: 'Durée d\'une commande en cuisine', unite: 'min', nature: 'taux',
       valeur: (p) => p.dureeMoyenne,
-      phrase: 'Minutes entre l\'ouverture du ticket et la fin de la commande, en moyenne, la mesure du minuteur d\'un bon ; recalculé sur chaque pas.',
+      phrase: 'Minutes entre l\'ouverture du bon et sa fin au passe, en moyenne, la mesure du minuteur d\'un bon ; un bon de la caisse qui tient des suites ne finit qu\'avec la dernière, la durée couvre alors le repas. Le temps de préparation d\'un plat est dans « Préparation et service » ; recalculé sur chaque pas.',
+    },
+  ],
+};
+
+// Préparation et service (02.12.2026) : les plats envoyés depuis la caisse,
+// ligne par ligne, de l'envoi en cuisine au plat coché au KDS, puis au
+// « Servi » facultatif. Chaque durée n'est mesurée que si ses deux heures
+// existent ; le nombre de lignes mesurées est une mesure à part entière.
+export const familleService = {
+  id: 'service',
+  libelle: 'Préparation et service',
+  journee: 'le jour de Zurich de l\'envoi en cuisine',
+  calculer(donnees, tranches) {
+    return serieService(donnees.lignes, tranches);
+  },
+  mesures: [
+    {
+      id: 'service.envoyes', libelle: 'Plats envoyés en cuisine', unite: 'nombre', nature: 'flux',
+      valeur: (p) => sauf(p, (x) => x.envoyees),
+      phrase: 'Lignes de caisse parties en cuisine, au jour de leur envoi ; une ligne compte une fois, quelle que soit sa quantité.',
+    },
+    {
+      id: 'service.preparation', libelle: 'Temps de préparation d\'un plat', unite: 'min', nature: 'taux',
+      valeur: (p) => sauf(p, (x) => x.preparationMoyenne),
+      phrase: 'Minutes entre l\'envoi en cuisine et le plat coché au KDS, en moyenne sur les seules lignes qui portent les deux heures ; recalculé sur chaque pas.',
+    },
+    {
+      id: 'service.preparation_mesurees', libelle: 'Plats mesurés jusqu\'au prêt', unite: 'nombre', nature: 'flux',
+      valeur: (p) => sauf(p, (x) => x.preparationsMesurees),
+      phrase: 'Lignes envoyées dont la cuisine a coché le plat au KDS ; à lire à côté des plats envoyés.',
+    },
+    {
+      id: 'service.preparation_part', libelle: 'Part des plats mesurés jusqu\'au prêt', unite: 'pct', nature: 'taux',
+      valeur: (p) => sauf(p, (x) => x.partPreparation),
+      phrase: 'Plats mesurés jusqu\'au prêt divisés par les plats envoyés ; recalculé sur chaque pas.',
+    },
+    {
+      id: 'service.attente', libelle: 'Attente entre prêt et servi', unite: 'min', nature: 'taux',
+      valeur: (p) => sauf(p, (x) => x.attenteMoyenne),
+      phrase: 'Minutes entre le plat coché au KDS et le « Servi » confirmé en salle, en moyenne sur les seules lignes qui portent les deux heures. Confirmer « Servi » est facultatif : une ligne sans confirmation reste inconnue ; recalculé sur chaque pas.',
+    },
+    {
+      id: 'service.attente_mesurees', libelle: 'Plats prêts confirmés servis', unite: 'nombre', nature: 'flux',
+      valeur: (p) => sauf(p, (x) => x.attentesMesurees),
+      phrase: 'Lignes prêtes dont la salle a confirmé le service avec son heure ; les confirmations d\'avant le 02.12.2026 n\'en ont pas.',
+    },
+    {
+      id: 'service.attente_part', libelle: 'Part des plats prêts confirmés servis', unite: 'pct', nature: 'taux',
+      valeur: (p) => sauf(p, (x) => x.partAttente),
+      phrase: 'Plats prêts confirmés servis divisés par les plats prêts ; recalculé sur chaque pas.',
     },
   ],
 };
