@@ -297,17 +297,30 @@
   border-bottom: 1px solid var(--rule-soft);
   min-width: 0;
 }
+/* La rangée prend sa largeur réelle : au téléphone, deux ou trois pilules
+   et le total tiennent sur une ligne. Une longue liste de variantes prend
+   sa ligne et coulisse ; le total passe alors dessous. */
 .dv-variantes > .segmented-tabs,
 .dv-variantes > :first-child {
-  flex: 1 1 240px;
+  flex: 1 1 auto;
   min-width: 0;
   max-width: 100%;
 }
+/* Le libellé au-dessus du chiffre, calé à droite. */
 .dv-variantes-total {
   flex: 0 0 auto;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  margin-left: auto;
   font-size: var(--t1);
-  color: var(--text2);
+  color: var(--text3);
   white-space: nowrap;
+}
+.dv-variantes-chiffre {
+  font-family: var(--font-num);
+  font-size: var(--t2);
+  color: var(--text);
 }
 
 /* Document client : quatre réglages, côte à côte quand la place le permet. */

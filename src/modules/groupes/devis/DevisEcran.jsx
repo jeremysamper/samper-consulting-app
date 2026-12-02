@@ -160,7 +160,9 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
   const nes = useRef(new Set());
   const verrou = useRef(false);
   const monte = useRef(true);
-  useEffect(() => () => { monte.current = false; }, []);
+  // Remis à vrai à chaque montage : un effet rejoué (rechargement à chaud,
+  // double montage) ne doit pas laisser l'écran sourd aux lectures.
+  useEffect(() => { monte.current = true; return () => { monte.current = false; }; }, []);
 
   const idGroupe = enBase ? enBase.groupeEvenementId : form.groupeEvenementId;
   const groupeRelie = idGroupe ? ctx.groupes.find((g) => g.id === idGroupe) || null : null;
@@ -826,7 +828,8 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
                   />
                   {calcul && (
                     <span className="dv-variantes-total">
-                      Total de la variante <span data-no-translate>CHF {chf(calcul.total)}</span>
+                      <span>Total de la variante</span>
+                      <span className="dv-variantes-chiffre" data-no-translate>CHF {chf(calcul.total)}</span>
                     </span>
                   )}
                 </div>

@@ -2116,7 +2116,7 @@ export const pdfUtils = {
       y += 4;
       corps();
       ensureSpace(LINE_H + 2);
-      doc.text(txt('Le détail de chaque variante suit, une variante par page.'), M, y);
+      doc.text(txt("Le détail de chaque variante suit, chacune à partir d'une nouvelle page."), M, y);
       return;
     }
 
