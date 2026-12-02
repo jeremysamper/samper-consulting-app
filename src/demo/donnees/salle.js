@@ -212,6 +212,8 @@ export function genererGroupes() {
     choix: {},
     nb_vegetariens: e.vege,
     nb_enfants: 0,
+    // Lot 3a des devis : nul = le menu modèle (aucun groupe de démo n'a de menu ajusté).
+    menu_personnalise: null,
   }));
 }
 
