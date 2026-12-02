@@ -125,7 +125,7 @@ export default function MenuCategories({ variante = 'liste', menu, currentPage, 
     }
     // Rail et barre : le cercle de la catégorie (anneau quand elle est
     // dépliée) et son nom dessous ; le nom complet reste en info-bulle.
-    const Icone = getCategorieIcon(categorie.id);
+    const Icone = getCategorieIcon(categorie.id, categorie.icone);
     if (variante === 'rail') {
       return (
         <button

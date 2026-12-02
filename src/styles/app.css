@@ -2574,101 +2574,126 @@ html[data-mouvement="reduit"] .ui-card--clickable:active,
 .sc-pop-item:focus-visible,
 .sc-title-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
-/* ─── Organiser le menu (NavOrganizer, consultant) ──────────────────────────
-   Posé dans le menu latéral, lui-même posé sur le fond de page : les lignes
-   à ranger sont des cartes blanches, les titres de rubrique sont en --t1 et
-   --text3, le survol se pose sur --selection, le champ de renommage est un
-   champ (--champ-bord sur --surface), « Terminé » est l'action principale
-   (--accent), les deux autres boutons sont des secondaires (--btn-*), tous en
-   pilule. --nav-text-active et --nav-active ne s'y lisent plus : ils sont
-   l'encre et l'aplat de l'entrée choisie du menu. On y entre par la page des
-   réglages (« Ordre du menu ») ou la palette Ctrl/⌘+K, à l'ordinateur
-   seulement. */
-.nav-organizer button:focus-visible { outline: 2px solid var(--nav-accent); outline-offset: 1px; }
-
-.nav-organizer { display: flex; flex-direction: column; gap: 2px; padding: 0 2px; }
-.nav-organizer-intro {
-  font-size: var(--t1);
-  line-height: 1.45;
-  color: var(--nav-text);
-  padding: 6px 6px 8px;
-}
-.nav-organizer-group { padding-bottom: 4px; }
+/* ─── Ranger le menu (NavOrganizer, 02.12.2026) ─────────────────────────────
+   Monté dans la page des réglages (« Mon menu », « Menu de l'établissement »),
+   dans la carte de la section : jetons de page, jamais --nav*. Une liste plate
+   (têtes de catégorie, sélecteur de picto, lignes de module) que
+   useGlissement fait glisser. Les lignes de module sont des tuiles
+   intérieures (--piste, --r), la tête d'une catégorie porte son picto dans un
+   cercle de 40 px, les gestes sont des cercles de 40 px dans une cible de
+   44 px. « Enregistrer » est l'action principale (--accent), les autres sont
+   des secondaires en pilule. */
+.nav-organizer-page { display: flex; flex-direction: column; gap: 12px; max-width: 640px; }
+.nav-organizer-intro { margin: 0; font-size: var(--t2); line-height: 1.5; color: var(--text2); }
+.nav-organizer { display: flex; flex-direction: column; gap: 6px; }
+.nav-organizer button { font-family: var(--font); }
+.nav-organizer button:focus-visible,
+.nav-organizer-page button:focus-visible,
+.nav-organizer-input:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .nav-organizer-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 8px 4px 4px 8px;
-  font-size: var(--t1);
-  font-weight: var(--g2);
-  letter-spacing: 0;
-  color: var(--text3);
+  gap: 10px;
+  min-height: var(--ligne);
+  margin-top: 10px;
+  padding: 0 2px;
+  font-size: var(--t2);
+  font-weight: var(--g3);
+  color: var(--text);
 }
+.nav-organizer-header:first-child { margin-top: 0; }
 .nav-organizer-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Renommage d'une rubrique : un champ, comme les autres. */
+.nav-organizer-picto {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  padding: 0;
+  border-width: 2px;
+  border-style: solid;
+  border-color: transparent;
+  border-radius: 50%;
+  background: var(--piste);
+  color: var(--text);
+  cursor: pointer;
+  transition: background .15s, border-color .15s, scale var(--mvt-1) var(--courbe-ressort);
+}
+.nav-organizer-picto:hover { background: var(--selection); }
+.nav-organizer-picto[aria-expanded="true"] { border-color: var(--text3); }
+.nav-organizer-picto[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.nav-organizer-pictos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px;
+  border-radius: var(--r);
+  background: var(--surface);
+  border: 1px solid var(--rule-soft);
+}
+/* Renommage d'une catégorie : un champ, comme les autres. */
 .nav-organizer-input {
   flex: 1;
   min-width: 0;
-  height: 30px;
-  padding: 0 8px;
+  height: var(--controle);
+  padding: 0 12px;
   border: 1px solid var(--champ-bord);
-  border-radius: var(--r-sm);
+  border-radius: var(--r);
   background: var(--surface);
   color: var(--text);
   font-family: var(--font);
-  font-size: 13px;
+  font-size: var(--t2);
   font-weight: var(--g2);
-  letter-spacing: 0;
-  text-transform: none;
   outline: none;
 }
 .nav-organizer-input[aria-invalid="true"] { border-color: var(--warning-strong); }
-.nav-organizer-error { font-size: var(--t1); color: var(--warning-text); padding: 2px 8px 6px; }
-.nav-organizer-add {
-  margin: 6px 2px 2px;
-  padding: 9px 10px;
-  border: 1px dashed var(--btn-bord);
-  border-radius: var(--r-full);
-  background: transparent;
-  color: var(--text);
-  font-family: var(--font);
-  font-size: var(--t1);
-  font-weight: var(--g2);
-  cursor: pointer;
-}
-.nav-organizer-add:hover:not(:disabled) { border-style: solid; background: var(--selection); }
-.nav-organizer-add:focus-visible,
-.nav-organizer-input:focus-visible { outline: 2px solid var(--nav-accent); outline-offset: 1px; }
+.nav-organizer-error { font-size: var(--t1); color: var(--warning-text); padding: 0 2px 4px 52px; }
 .nav-organizer-row {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 4px;
-  min-height: 38px;
+  gap: 6px;
+  min-height: var(--ligne);
   padding: 0 2px 0 0;
   border-radius: var(--r);
-  background: var(--surface);
-  border: 1px solid var(--nav-border);
-  margin-bottom: 4px;
+  background: var(--piste);
   color: var(--text);
-  font-size: 13px;
+  font-size: var(--t2);
   font-weight: var(--g2);
   transition: opacity 0.12s ease;
 }
 .nav-organizer-row.is-dragging { opacity: 0.4; }
+/* Place de dépôt pendant le glisser : un trait avant ou après la ligne. */
+.nav-organizer-row.is-drop-avant::before,
+.nav-organizer-row.is-drop-apres::after,
+.nav-organizer-header.is-drop-apres::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.nav-organizer-row.is-drop-avant::before { top: -5px; }
+.nav-organizer-row.is-drop-apres::after { bottom: -5px; }
+.nav-organizer-header { position: relative; }
+.nav-organizer-header.is-drop-apres::after { bottom: -4px; }
 .nav-organizer-grip {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   flex-shrink: 0;
+  padding: 0;
   background: none;
   border: none;
-  color: var(--nav-text);
+  border-radius: var(--r);
+  color: var(--text3);
   cursor: grab;
   touch-action: none;
-  border-radius: var(--r-sm);
 }
 .nav-organizer-grip:active { cursor: grabbing; }
 .nav-organizer-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2677,68 +2702,68 @@ html[data-mouvement="reduit"] .ui-card--clickable:active,
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
+  width: 40px;
+  height: 40px;
   padding: 0;
   background: none;
   border: none;
-  border-radius: var(--r-sm);
-  color: var(--nav-text);
+  border-radius: 50%;
+  color: var(--text2);
   cursor: pointer;
+  transition: background .15s, color .15s, scale var(--mvt-1) var(--courbe-ressort);
 }
 .nav-organizer-arrows button:hover:not(:disabled) { background: var(--selection); color: var(--text); }
-.nav-organizer-arrows button:disabled { opacity: 0.25; cursor: default; }
+.nav-organizer-arrows button:disabled { opacity: 0.3; cursor: default; }
 .nav-organizer-empty {
   font-size: var(--t1);
-  color: var(--nav-text);
-  padding: 10px;
+  color: var(--text2);
+  padding: 12px;
   border: 1px dashed var(--btn-bord);
   border-radius: var(--r);
-  margin-bottom: 4px;
   text-align: center;
 }
-.nav-organizer-drop {
-  height: 3px;
-  margin: -2px 4px 2px;
-  border-radius: 2px;
-  background: var(--nav-accent);
+.nav-organizer-add {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px dashed var(--btn-bord);
+  border-radius: var(--r-full);
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font);
+  font-size: var(--t2);
+  font-weight: var(--g2);
+  cursor: pointer;
 }
-.nav-organizer-actions {
-  position: sticky;
-  bottom: -12px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 10px 2px 12px;
-  background: var(--nav);
-}
+.nav-organizer-add:hover:not(:disabled) { border-style: solid; background: var(--selection); }
+.nav-organizer-add:disabled { opacity: 0.65; cursor: default; }
+.nav-organizer-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 4px; }
 .nav-organizer-save {
-  flex: 1 1 100%;
-  padding: 9px 12px;
+  min-height: 44px;
+  padding: 0 22px;
   border: none;
   border-radius: var(--r-full);
   background: var(--accent);
   color: var(--on-accent);
   font-family: var(--font);
-  font-size: 13px;
+  font-size: var(--t2);
   font-weight: var(--g3);
   cursor: pointer;
 }
 .nav-organizer-ghost {
-  flex: 1 1 0;
-  padding: 7px 8px;
+  min-height: 44px;
+  padding: 0 18px;
   border: 1px solid var(--btn-bord);
   border-radius: var(--r-full);
   background: var(--btn-fond);
   color: var(--btn-texte);
   font-family: var(--font);
-  font-size: var(--t1);
+  font-size: var(--t2);
   font-weight: var(--g2);
   cursor: pointer;
-  white-space: nowrap;
 }
 .nav-organizer-save:disabled,
-.nav-organizer-ghost:disabled { opacity: 0.6; cursor: default; }
+.nav-organizer-ghost:disabled { opacity: 0.65; cursor: default; }
 @media (prefers-reduced-motion: reduce) {
   .nav-organizer-row { transition: none; }
 }

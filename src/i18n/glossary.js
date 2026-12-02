@@ -22,6 +22,32 @@ import { normalizeSearch } from '../utils/searchText.js';
 import { splitAffixes } from './affixes.js';
 
 export const UI_GLOSSARY = {
+  // Ranger le menu (Réglages, Mon menu et Menu de l'établissement, 02.12.2026).
+  "Mon menu": "My menu",
+  "Menu de l'établissement": "Establishment menu",
+  "L'ordre des modules et vos catégories, pour vous seul": "The order of modules and your categories, just for you",
+  "L'ordre des modules et les catégories, pour toute l'équipe": "The order of modules and the categories, for the whole team",
+  "Ajouter une catégorie": "Add a category",
+  "Renommer la catégorie": "Rename the category",
+  "Monter la catégorie": "Move the category up",
+  "Descendre la catégorie": "Move the category down",
+  "Supprimer la catégorie": "Delete the category",
+  "Picto de la catégorie": "Category icon",
+  "Revenir au menu de l'établissement": "Back to the establishment menu",
+  "Revenir au menu par défaut": "Back to the default menu",
+  "Catégorie vide : glissez-y un module, sinon elle ne sera pas gardée.": "Empty category: drag a module into it, otherwise it will not be kept.",
+  "Une catégorie porte déjà ce nom.": "A category already has this name.",
+  "Dossier": "Folder",
+  "Vin": "Wine",
+  "Agenda": "Calendar",
+  "Calculs": "Calculations",
+  "Mallette": "Briefcase",
+  "Éclat": "Sparkle",
+  "Le tableau de bord reste en tête.": "The dashboard stays at the top.",
+  "Votre menu est enregistré.": "Your menu is saved.",
+  "Vous suivez de nouveau le menu de l'établissement.": "You follow the establishment menu again.",
+  "Menu par défaut rétabli.": "Default menu restored.",
+  "Le menu de l'établissement est enregistré pour toute l'équipe.": "The establishment menu is saved for the whole team.",
   // Carte des boissons (lot B, 22.11.2026) : module, caisse et formats.
   "Carte des boissons": "Drinks menu",
   "Ajouter une boisson": "Add a drink",

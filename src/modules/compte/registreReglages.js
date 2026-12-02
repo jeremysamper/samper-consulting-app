@@ -1,5 +1,5 @@
 import { isPageActiveForEtab, peutAdministrerCompte, peutOuvrirPage } from '../moduleConfig.js';
-import { peutChangerLogo, peutOrganiserMenu } from '../../components/nav/gardesCoque.js';
+import { peutChangerLogo } from '../../components/nav/gardesCoque.js';
 import { peutHabillerCaisse } from '../caisse/gardesCaisse.js';
 import { ROLES_MODE_TEST } from '../caisse/modeTest.js';
 import { peutGererReservations, peutReglerEnLigne } from '../previsions/gardeEnLigne.js';
@@ -120,6 +120,14 @@ export const SECTIONS = [
     motsCles: 'profil sécurité code pointage borne badgeuse déconnexion', groupe: 'moi', portee: 'personne', garde: toutLeMonde,
     charger: () => import('./sections/SectionMonCompte.jsx'),
   },
+  {
+    // 02.12.2026 : le menu de la personne dans l'établissement ouvert
+    // (user_settings), pour tout compte. Il l'emporte sur celui de la maison.
+    id: 'menu_perso', libelle: 'Mon menu', detail: "L'ordre des modules et vos catégories, pour vous seul",
+    motsCles: 'organiser ranger ordre catégories rubriques barre latérale', groupe: 'moi', portee: 'personne',
+    garde: (ctx) => Boolean(ctx.etablissement?.id),
+    charger: () => import('./sections/SectionMenu.jsx').then((m) => ({ default: m.SectionMenuPerso })),
+  },
 
   // ── Cet appareil ──
   {
@@ -199,10 +207,12 @@ export const SECTIONS = [
     charger: () => import('./sections/SectionCoque.jsx').then((m) => ({ default: m.SectionLogo })),
   },
   {
-    id: 'ordre_menu', libelle: 'Ordre du menu', detail: 'Les modules et leurs rubriques, pour tous les comptes',
-    motsCles: 'organiser ranger', groupe: 'maison', portee: 'maison',
-    garde: (ctx) => peutOrganiserMenu(ctx.user?.role, ctx.shellMode),
-    charger: () => import('./sections/SectionCoque.jsx').then((m) => ({ default: m.SectionOrdreMenu })),
+    // 02.12.2026 : le menu de l'établissement (reglages_maison.menu, écrit par
+    // consultant et patron : RLS de la table), sur tous les appareils.
+    id: 'menu_maison', libelle: "Menu de l'établissement", detail: "L'ordre des modules et les catégories, pour toute l'équipe",
+    motsCles: 'organiser ranger ordre catégories rubriques barre latérale', groupe: 'maison', portee: 'maison',
+    garde: (ctx) => Boolean(ctx.etablissement?.id) && estDirectionMaison(ctx.user?.role),
+    charger: () => import('./sections/SectionMenu.jsx').then((m) => ({ default: m.SectionMenuMaison })),
   },
   {
     id: 'alertes', libelle: 'Alertes', detail: "Les règles qui préviennent la direction et l'équipe",

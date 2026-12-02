@@ -4,30 +4,12 @@ import SamperMark from '../../../components/brand/SamperMark.jsx';
 import { useShell } from '../../../layouts/ShellContext.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Deux réglages portés par la coque, à l'ordinateur, pour le consultant :
-// l'ordre du menu et le logo de l'établissement. Les gestes sont ceux de la
-// coque (AppLayout, par ShellContext), les mêmes écritures qu'avant.
-//
-//   Ordre du menu : la liste se range dans la barre latérale elle-même
-//   (NavOrganizer) ; la section lance ce rangement, comme « Organiser le
-//   menu » de Mon compte et de la palette.
-//   Logo : changer ou retirer le logo, comme le menu du logo de la barre
-//   latérale (mêmes limites : une image, 500 Ko au plus).
+// Réglage porté par la coque, à l'ordinateur, pour le consultant : le logo de
+// l'établissement. Les gestes sont ceux de la coque (AppLayout, par
+// ShellContext), les mêmes écritures qu'avant : changer ou retirer le logo,
+// comme le menu du logo de la barre latérale (mêmes limites : une image,
+// 500 Ko au plus). L'ordre du menu a sa propre section (SectionMenu.jsx).
 // ─────────────────────────────────────────────────────────────────────────────
-
-export function SectionOrdreMenu() {
-  const shell = useShell();
-  const organiser = shell?.reglages?.organiserMenu;
-  if (!organiser) return null;
-  return (
-    <div style={st.bloc}>
-      <p style={st.texte}>
-        Rangez les modules et leurs rubriques dans la barre latérale : glissez la poignée ou utilisez les flèches, puis « Terminé ». L'ordre vaut pour tous les comptes.
-      </p>
-      <div><Btn variant="primary" onClick={organiser} style={st.btn44}>Organiser le menu</Btn></div>
-    </div>
-  );
-}
 
 export function SectionLogo() {
   const shell = useShell();

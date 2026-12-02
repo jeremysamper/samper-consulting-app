@@ -2,6 +2,7 @@ import {
   BedDouble, BookOpen, Briefcase, ChefHat, ClipboardList, Hotel, UtensilsCrossed, Gift, BrushCleaning, ChartLine, Croissant, NotebookPen, Ticket, CalendarCheck, CalendarClock, CircleQuestionMark, ConciergeBell, CookingPot, Flower2, FolderOpen,
   LayoutDashboard, LayoutGrid, ListChecks, MessageSquare, Monitor, Package, Receipt, ReceiptSwissFranc, ScrollText,
   ShieldCheck, ShoppingCart, Tags, Trash2, Users, Utensils, Wallet, Wine, Wrench,
+  Coffee, Star, Sparkles, Folder, CalendarDays, Calculator,
 } from 'lucide-react';
 
 // Pictogramme au trait (lucide) de chaque module, pour les gros boutons de la
@@ -60,6 +61,34 @@ const ICONES_CATEGORIES = {
   consultant: Briefcase,
 };
 
-export function getCategorieIcon(id) {
-  return ICONES_CATEGORIES[id] || LayoutGrid;
+// Pictos qu'une catégorie rangée par la maison ou par la personne peut prendre
+// (utils/menuConfig.js, champ `icone`). La clé est gardée en base : ne pas en
+// renommer une, en ajouter seulement. Le libellé nomme le picto pour le
+// lecteur d'écran du sélecteur.
+export const ICONES_CATEGORIE_AU_CHOIX = [
+  { cle: 'dossier', libelle: 'Dossier', Icone: Folder },
+  { cle: 'toque', libelle: 'Toque', Icone: ChefHat },
+  { cle: 'couverts', libelle: 'Couverts', Icone: UtensilsCrossed },
+  { cle: 'marmite', libelle: 'Marmite', Icone: CookingPot },
+  { cle: 'vin', libelle: 'Vin', Icone: Wine },
+  { cle: 'cafe', libelle: 'Café', Icone: Coffee },
+  { cle: 'equipe', libelle: 'Équipe', Icone: Users },
+  { cle: 'agenda', libelle: 'Agenda', Icone: CalendarDays },
+  { cle: 'liste', libelle: 'Liste', Icone: ClipboardList },
+  { cle: 'calculs', libelle: 'Calculs', Icone: Calculator },
+  { cle: 'stock', libelle: 'Stock', Icone: Package },
+  { cle: 'hotel', libelle: 'Hôtel', Icone: Hotel },
+  { cle: 'cloche', libelle: 'Réception', Icone: ConciergeBell },
+  { cle: 'fleur', libelle: 'Fleur', Icone: Flower2 },
+  { cle: 'mallette', libelle: 'Mallette', Icone: Briefcase },
+  { cle: 'etoile', libelle: 'Étoile', Icone: Star },
+  { cle: 'eclat', libelle: 'Éclat', Icone: Sparkles },
+  { cle: 'grille', libelle: 'Grille', Icone: LayoutGrid },
+];
+const ICONES_PAR_CLE = Object.fromEntries(ICONES_CATEGORIE_AU_CHOIX.map((i) => [i.cle, i.Icone]));
+
+// Le picto choisi l'emporte ; sinon celui de la catégorie d'origine ; sinon
+// la grille (catégorie créée sans picto).
+export function getCategorieIcon(id, icone = null) {
+  return (icone && ICONES_PAR_CLE[icone]) || ICONES_CATEGORIES[id] || LayoutGrid;
 }

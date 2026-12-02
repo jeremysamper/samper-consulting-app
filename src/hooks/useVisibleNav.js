@@ -1,8 +1,10 @@
 import React from 'react';
-import { navItems as NAV_ITEMS, isModuleActiveForEtab, grouperParCategorie, ordonnerParCategorie } from '../modules/moduleConfig.js';
+import { navItems as NAV_ITEMS, isModuleActiveForEtab } from '../modules/moduleConfig.js';
 import { voitUneAnalyse } from '../modules/statistiques/gardesStatistiques.js';
 import { getDemoData } from '../data/demoData.js';
 import { applyNavOrder, useNavOrder } from './useNavOrder.js';
+import { useMenuConfig } from './useMenuConfig.js';
+import { aplatirMenu, construireMenu } from '../utils/menuConfig.js';
 import { useUnreadPrivateMessages } from './useUnreadPrivateMessages.js';
 import { useGroupesAlerte } from './useGroupesAlerte.js';
 import { canManageModule } from '../data/demoData.js';
@@ -18,9 +20,10 @@ import { entreeMenuVisible } from '../modules/points/bareme.js';
 // Filtre : on cache TOUT module dont la permission est explicitement false.
 // Permission absente (undefined) : valeur par défaut du rôle dans DEMO_DATA ;
 // absente aussi : affiché (nouveau module ajouté côté code).
-// Ordre : les catégories de moduleConfig (CATEGORIES_MENU), et dans chaque
-// catégorie l'ordre choisi par le consultant (app_settings.nav_order), partagé
-// par tous les comptes. visibleNav suit l'ordre affiché (raccourcis Alt +
+// Rangement (utils/menuConfig.js, 02.12.2026) : le menu de la personne dans
+// cet établissement, sinon celui de l'établissement, sinon les catégories de
+// moduleConfig (CATEGORIES_MENU) dans l'ancien ordre global
+// (app_settings.nav_order). visibleNav suit l'ordre affiché (raccourcis Alt +
 // chiffre, palette) ; menu = { tete, categories } pour les coques.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -28,7 +31,9 @@ const AUCUN_DEFAUT = {};
 
 export function useVisibleNav({ user, etablissement, perms }) {
   const DEMO_DATA = getDemoData();
-  const { order: navOrder, save: saveNavOrder } = useNavOrder();
+  const { order: navOrder } = useNavOrder();
+  const menuConfig = useMenuConfig({ etabId: etablissement?.id, userId: user?.id });
+  const configMenu = menuConfig.perso || menuConfig.maison;
   const role = user?.role;
   // Défauts du rôle (DEMO_DATA, hydraté depuis Supabase) : même objet d'un
   // rendu à l'autre tant que rien n'est rechargé, la mémo tient.
@@ -43,7 +48,7 @@ export function useVisibleNav({ user, etablissement, perms }) {
   });
   const voitPoints = entreeMenuVisible(points);
 
-  const visibleNav = React.useMemo(() => ordonnerParCategorie(applyNavOrder(NAV_ITEMS, navOrder).filter((item) => {
+  const modulesVisibles = React.useMemo(() => applyNavOrder(NAV_ITEMS, navOrder).filter((item) => {
     // IA / assistant / outils consultant : réservés au consultant culinaire,
     // même si la table permissions accorde le module à un autre rôle.
     if ((item.id === 'faq' || item.id === 'consultant_tools') && role !== 'consultant') return false;
@@ -69,9 +74,10 @@ export function useVisibleNav({ user, etablissement, perms }) {
     // permVal undefined : fallback sur les défauts du rôle
     if (defautsRole[item.permKey] === false) return false;
     return true;
-  })), [perms, role, navOrder, etablissement, defautsRole, voitPoints]);
+  }), [perms, role, navOrder, etablissement, defautsRole, voitPoints]);
 
-  const menu = React.useMemo(() => grouperParCategorie(visibleNav), [visibleNav]);
+  const menu = React.useMemo(() => construireMenu(modulesVisibles, configMenu), [modulesVisibles, configMenu]);
+  const visibleNav = React.useMemo(() => aplatirMenu(menu), [menu]);
 
   // Badge messages privés non lus (reçus, tous expéditeurs).
   const unreadMessages = useUnreadPrivateMessages(user?.id);
@@ -83,5 +89,5 @@ export function useVisibleNav({ user, etablissement, perms }) {
   });
   const badges = React.useMemo(() => ({ messages: unreadMessages, groupes: groupesAPreparer }), [unreadMessages, groupesAPreparer]);
 
-  return { visibleNav, menu, navOrder, saveNavOrder, badges, points };
+  return { visibleNav, menu, navOrder, menuConfig, badges, points };
 }
