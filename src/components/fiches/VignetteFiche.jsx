@@ -35,9 +35,10 @@ import './fiches.css';
 //   selection  : { coche, onBasculer } quand la sélection est active
 //   refVignette, attenuee (archivées)
 //
-// En colonne (GrilleFiches colonne, téléphone) : le nom quitte la photo pour
-// la ligne de texte, entier (.fv-nom-ligne) ; le nom posé sur la photo reste
-// la référence des boutons nommés par nommer(). Les fiches du plat se
+// La photo n'est rendue que si la fiche en a une (une photo cassée se retire
+// par la feuille) ; le nom s'écrit en entier dans la ligne de texte
+// (.fv-nom-ligne), qui est aussi la référence des boutons nommés par
+// nommer(). En colonne (GrilleFiches colonne, téléphone), les fiches du plat se
 // rangent sous « Fiches du plat » et leur nombre, une commande qui déplie la
 // liste ; chaque fiche garde sa ligne.
 export default function VignetteFiche({
@@ -75,14 +76,14 @@ export default function VignetteFiche({
         {...(Cible === 'button' ? { type: 'button', onClick: auToucher } : null)}
         className={Cible === 'button' ? 'fv-ouvrir' : 'fv-ouvrir fv-ouvrir--inerte'}
       >
-        <span className="fv-cadre-photo">
-          <PhotoFiche src={photo} categorie={categorie} nom={titre} variante="vignette" />
-          <span className="fv-voile" aria-hidden="true" />
-          {pastille && <span className="fv-pastille">{pastille}</span>}
-          <span className="fv-nom" id={idTitre}>{titre}</span>
-        </span>
+        {photo && (
+          <span className="fv-cadre-photo">
+            <PhotoFiche src={photo} categorie={categorie} nom={titre} variante="vignette" />
+          </span>
+        )}
         <span className="fv-texte">
-          {colonne && <span className="fv-nom-ligne">{titre}</span>}
+          {pastille && <span className="fv-pastille">{pastille}</span>}
+          <span className="fv-nom-ligne" id={idTitre}>{titre}</span>
           {texte && <span className="fv-desc">{texte}</span>}
           <AllergenesFiche ids={allergenes} />
           {metaVisible.length > 0 && (

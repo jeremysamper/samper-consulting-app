@@ -53,14 +53,15 @@ export function CarteEquipe({ shifts, aujourdhui, maintenant, onOuvrir }) {
   // Personne au planning : la carte se compacte, le titre et la phrase sur
   // une ligne, sans tuiles à zéro (data-vide : une demi-rangée de la grille).
   if (total === 0) {
+    const sv = carteAvantStyles('neutre');
     return (
-      <CarteAvant ton="nuit" data-carte="equipe" data-vide="">
+      <CarteAvant ton="neutre" data-carte="equipe" data-vide="">
         <div style={s.tete}>
           <div style={{ minWidth: 0, flex: '1 1 auto' }}>
-            <h2 style={{ ...st.titre, ...s.titre }}>L&apos;équipe aujourd&apos;hui</h2>
-            <span style={{ ...st.libelle, display: 'block', marginTop: 2 }}>Personne au planning aujourd&apos;hui</span>
+            <h2 style={{ ...sv.titre, ...s.titre }}>L&apos;équipe aujourd&apos;hui</h2>
+            <span style={{ ...sv.libelle, display: 'block', marginTop: 2 }}>Personne au planning aujourd&apos;hui</span>
           </div>
-          <BoutonFleche onClick={onOuvrir} libelle="Ouvrir le planning" ton="nuit" />
+          <BoutonFleche onClick={onOuvrir} libelle="Ouvrir le planning" />
         </div>
       </CarteAvant>
     );
@@ -145,14 +146,15 @@ export function CarteCouverts({ couverts, aujourdhui, onOuvrir, compacte = false
   // Aucune réservation : la carte se compacte, le titre et la phrase sur une
   // ligne, sans arc vide (data-vide : une demi-rangée de la grille).
   if (total === 0) {
+    const sv = carteAvantStyles('neutre');
     return (
-      <CarteAvant ton="ciel" data-carte="couverts" data-vide="">
+      <CarteAvant ton="neutre" data-carte="couverts" data-vide="">
         <div style={s.tete}>
           <div style={{ minWidth: 0, flex: '1 1 auto' }}>
-            <h2 style={{ ...st.titre, ...s.titre }}>Réservations</h2>
-            <span style={{ ...st.libelle, display: 'block', marginTop: 2 }}>Aucune réservation aujourd&apos;hui</span>
+            <h2 style={{ ...sv.titre, ...s.titre }}>Réservations</h2>
+            <span style={{ ...sv.libelle, display: 'block', marginTop: 2 }}>Aucune réservation aujourd&apos;hui</span>
           </div>
-          <BoutonFleche onClick={onOuvrir} libelle="Voir les réservations" ton="ciel" />
+          <BoutonFleche onClick={onOuvrir} libelle="Voir les réservations" />
         </div>
       </CarteAvant>
     );
