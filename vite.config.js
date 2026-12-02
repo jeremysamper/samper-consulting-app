@@ -64,6 +64,10 @@ function reservationPubliqueDevPlugin() {
         if (/^\/commande\/[a-z0-9-]+\/?$/i.test(chemin)) {
           req.url = `/commande.html${requete ? `?${requete}` : ''}`;
         }
+        // /carte/<adresse> : carte interactive publique (QR), entrée à part.
+        if (/^\/carte\/[a-z0-9-]+\/?$/i.test(chemin)) {
+          req.url = `/carte.html${requete ? `?${requete}` : ''}`;
+        }
         // /chambre/<jeton> : demande de l'hôte par le QR de la chambre (lot 17), entrée à part.
         if (/^\/chambre\/[a-z0-9]+\/?$/.test(chemin)) {
           req.url = `/chambre.html${requete ? `?${requete}` : ''}`;
@@ -168,7 +172,8 @@ export default defineConfig({
         // restaurants ; entrée à part), jamais remplacées par l'app shell.
         // /demo : la démo publique (src/demo) ne passe jamais par l'app shell.
         // /commande/ : la commande par QR (lot L3), page publique à part.
-        navigateFallbackDenylist: [/^\/api\//, /^\/reserver\//, /^\/table\//, /^\/commande\//, /^\/chambre\//, /^\/confidentialite/, /^\/demo/],
+        // /carte/ : la carte interactive publique (QR), page publique à part.
+        navigateFallbackDenylist: [/^\/api\//, /^\/reserver\//, /^\/table\//, /^\/commande\//, /^\/carte\//, /^\/chambre\//, /^\/confidentialite/, /^\/demo/],
         cleanupOutdatedCaches: true,
         // Caches runtime : l'ordre compte (première route qui matche gagne).
         // Les clés de cache sont les URL PostgREST complètes : le filtre
@@ -314,7 +319,9 @@ export default defineConfig({
         commande: 'commande.html',
         // Demande de l'hôte par le QR de la chambre (/chambre/<jeton>, lot 17),
         // sans le bundle de l'app.
-        chambre: 'chambre.html'
+        chambre: 'chambre.html',
+        // Carte interactive publique (/carte/<adresse>), sans le bundle de l'app.
+        carte: 'carte.html'
       },
       output: {
         manualChunks: {
