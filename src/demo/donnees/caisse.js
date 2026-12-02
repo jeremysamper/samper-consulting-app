@@ -231,6 +231,27 @@ export function genererCaisse() {
     });
   }
 
+  // Préparation et service (02.12.2026) : les heures que la base aurait
+  // posées sur l'historique. Départ en cuisine 15 minutes après l'ouverture
+  // du ticket ; trois plats sur quatre cochés au KDS 6 à 24 minutes plus tard
+  // (jamais les boissons, que le bar ne coche pas) ; un plat coché sur trois
+  // confirmé « Servi » avec son heure, 1 à 7 minutes après. Les autres
+  // restent inconnus, comme en vrai. Graine à part : le reste du jeu ne
+  // bouge pas.
+  const aleaTemps = graine('caisse-temps-' + aujourdhui());
+  const ouvertureDe = new Map(tickets.map((t) => [t.id, t.created_at]));
+  const idsBoissons = new Set(BOISSONS.map((b) => b.id));
+  lignes.forEach((l) => {
+    const ouverture = ouvertureDe.get(l.ticket_id);
+    if (!ouverture || l.statut !== 'servi') return;
+    const envoi = Date.parse(ouverture) + 15 * 60000;
+    l.envoye_at = new Date(envoi).toISOString();
+    if (idsBoissons.has(l.plat_id) || aleaTemps() >= 0.75) return;
+    const pret = envoi + (6 + Math.floor(aleaTemps() * 19)) * 60000;
+    l.pret_at = new Date(pret).toISOString();
+    if (aleaTemps() < 0.35) l.servi_at = new Date(pret + (1 + Math.floor(aleaTemps() * 7)) * 60000).toISOString();
+  });
+
   // Ce soir : cinq tables ouvertes, une par état du plan de la caisse
   // (accueilCaisse.js) : plats prêts, rien d'envoyé, en cuisine, suite à
   // réclamer, tout servi.
@@ -251,10 +272,14 @@ export function genererCaisse() {
       nouvelleLigne(id, pick(BOISSONS), 1, statutBoisson, ouvertLe, 1);
     }
     if (etat === 'suite') nouvelleLigne(id, pick(plats), 2, 'en_attente', ouvertLe, 2);
-    // Faits au KDS : tout ce qui est servi, et le premier plat de la table prête.
-    const faitLe = new Date(Date.now() - 3 * 60000).toISOString();
+    // Faits au KDS : tout ce qui est servi, et le premier plat de la table
+    // prête (prêt il y a 3 minutes). Un plat servi est prêt 8 à 13 minutes
+    // après son envoi, jamais après ces 3 minutes : la durée de préparation
+    // des statistiques reste vraisemblable.
+    const faitLe = Date.now() - 3 * 60000;
     lignes.slice(premiere).forEach((l, i) => {
-      if (l.statut === 'servi' || (etat === 'pret' && i === 0)) l.pret_at = faitLe;
+      if (etat === 'pret' && i === 0) l.pret_at = new Date(faitLe).toISOString();
+      else if (l.statut === 'servi') l.pret_at = new Date(Math.min(faitLe, Date.parse(l.envoye_at) + (8 + (i % 6)) * 60000)).toISOString();
     });
     tickets.push({
       id, etablissement_id: ETAB, table_id: table, statut: 'ouvert', ouvert_par: 'demo-serveur', note: null,
@@ -264,7 +289,58 @@ export function genererCaisse() {
     });
   });
 
+  // Plats prêts sans « Servi » (02.12.2026), heures relatives à la visite.
+  //   tb-5 : le cas relevé en service. En direct et À suivre servis, deux
+  //          lignes du dernier tour (À suivre 2) prêtes, trois unités ; rien
+  //          ne vient après, l'alerte tient jusqu'à l'encaissement.
+  //   tb-8 : tour prêt en entier avant la réclamation de la suite : avec le
+  //          rangement (allumé dans la démo), ses alertes se rangent.
+  //   tb-9 : tour prêt en partie à la réclamation : tout reste visible.
+  const il = (min) => new Date(Date.now() - min * 60000).toISOString();
+  const platDe = (id) => PLATS.find((p) => p.id === id) || plats[0];
+  const ouvrir = (table, couverts, ouvertLe) => {
+    nt += 1;
+    const id = uid('8003', nt);
+    tickets.push({
+      id, etablissement_id: ETAB, table_id: table, statut: 'ouvert', ouvert_par: 'demo-serveur', note: null,
+      created_at: ouvertLe, closed_at: null, updated_at: ouvertLe, reservation_id: null, client_id: null, couverts, qui: 'passage',
+      test: false, numero: null, annee: null, service: 'soir', jour_exploitation: aujourdhui(), a_emporter: false, total_ttc: null,
+      empreinte: null, empreinte_precedente: null, annule_motif: null, annule_par: null, annule_at: null, annule_jour: null,
+    });
+    return id;
+  };
+  const poser = (ticketId, pl, quantite, suite, { cree, ...champs }) => {
+    nouvelleLigne(ticketId, pl, quantite, champs.statut, champs.envoye_at || cree, suite);
+    Object.assign(lignes[lignes.length - 1], { created_at: cree, updated_at: cree, annonce_at: null, reclame_at: null, pret_at: null, servi_at: null, ...champs });
+  };
+  {
+    const t0 = 80; // premier envoi il y a 80 minutes
+    const t = ouvrir('tb-5', 4, il(t0 + 5));
+    const cree = il(t0 + 2);
+    poser(t, platDe('pl-veloute'), 2, 1, { cree, statut: 'servi', envoye_at: il(t0), pret_at: il(t0 - 9), servi_at: il(t0 - 11) });
+    poser(t, platDe('pl-croute'), 2, 2, { cree, statut: 'servi', annonce_at: il(t0), envoye_at: il(t0 - 30), reclame_at: il(t0 - 30), pret_at: il(t0 - 44), servi_at: il(t0 - 47) });
+    poser(t, desserts[0], 1, 3, { cree, statut: 'envoye', annonce_at: il(t0), envoye_at: il(t0 - 62), reclame_at: il(t0 - 62), pret_at: il(t0 - 70) });
+    poser(t, desserts[1] || desserts[0], 2, 3, { cree, statut: 'envoye', annonce_at: il(t0), envoye_at: il(t0 - 62), reclame_at: il(t0 - 62), pret_at: il(t0 - 72) });
+  }
+  {
+    const t = ouvrir('tb-8', 2, il(45));
+    const cree = il(42);
+    poser(t, entrees[0], 1, 1, { cree, statut: 'envoye', envoye_at: il(40), pret_at: il(30) });
+    poser(t, entrees[1] || entrees[0], 1, 1, { cree, statut: 'envoye', envoye_at: il(40), pret_at: il(28) });
+    poser(t, plats[0], 2, 2, { cree, statut: 'envoye', annonce_at: il(40), envoye_at: il(20), reclame_at: il(20) });
+  }
+  {
+    const t = ouvrir('tb-9', 4, il(40));
+    const cree = il(37);
+    poser(t, entrees[0], 2, 1, { cree, statut: 'envoye', envoye_at: il(35), pret_at: il(27) });
+    poser(t, entrees[1] || entrees[0], 2, 1, { cree, statut: 'envoye', envoye_at: il(35), pret_at: il(12) });
+    poser(t, plats[1] || plats[0], 4, 2, { cree, statut: 'envoye', annonce_at: il(35), envoye_at: il(20), reclame_at: il(20) });
+  }
+
   return {
+    // Les bons au passe des tickets ouverts, pour que la cuisine de la démo
+    // coche ce que la salle a envoyé (rpc.js : kds_bump_item pose pret_at).
+    ...bonsAuPasse(tickets, lignes),
     plats_boissons: [...BOISSONS, ...VINS_CARTE],
     tickets_chambre: ticketsChambre,
     plat_formats: PLAT_FORMATS,
@@ -296,6 +372,9 @@ export function genererCaisse() {
         // especes_hors_ligne (lot 07 du panel) : allumé pour que le parcours
         // « espèces sans réseau » soit visible dans la démo.
         especes_hors_ligne: true,
+        // 02.12.2026 : réclamer la suite range les alertes du tour précédent
+        // tout prêt (alertesPretes.js). Éteint en production : la démo seule.
+        ranger_tour_reclame: true,
         legal: { raison_sociale: 'Brasserie Démo SA', adresse: 'Place des Mélèzes 1', localite: '1950 Sion', numero_tva: 'CHE-123.456.788 TVA' },
         // Lot 11 du panel : partage des pourboires par groupe, Salle 70 et
         // Cuisine 30 (identifiants de PLANNING_GROUPES) ; le Spa n'est pas
@@ -322,6 +401,49 @@ export function genererCaisse() {
     ...commandesQr(),
     caisse_compteurs: [{ etablissement_id: ETAB, cle: 'ticket:' + aujourdhui().slice(0, 4), valeur: numero, updated_at: instant(jour(-1), '23:45') }],
   };
+}
+
+// Bons au passe des tickets ouverts, comme caisse_bon_interne les aurait
+// laissés : un bon par départ en cuisine (même heure), les plats annoncés
+// tenus sur le dernier bon, chaque plat coché à l'heure de son pret_at. Un
+// ticket dont tout est parti et fait a ses bons terminés à la dernière coche,
+// comme l'écran du passe le fait seul (Kds.jsx, terminerBon).
+function bonsAuPasse(tickets, lignes) {
+  const orders = [];
+  const items = [];
+  tickets.filter((t) => t.statut === 'ouvert').forEach((t) => {
+    const ls = lignes.filter((l) => l.ticket_id === t.id);
+    const parties = ls.filter((l) => l.envoye_at && l.statut !== 'en_attente');
+    if (!parties.length) return;
+    const premier = parties.map((l) => l.envoye_at).sort()[0];
+    ls.filter((l) => l.statut === 'en_attente' && Number(l.suite) > 1 && !l.annonce_at).forEach((l) => { l.annonce_at = premier; });
+    const envois = [...new Set(parties.map((l) => l.envoye_at))].sort();
+    const parEnvoi = new Map();
+    envois.forEach((quand) => {
+      const suite = parties.find((l) => l.envoye_at === quand).suite;
+      const o = {
+        id: uid('8010', orders.length + 1), etablissement_id: ETAB, ls_check_uuid: `caisse:${t.id}:${suite}:${orders.length + 1}`,
+        table_no: t.table_id ? t.table_id.replace('tb-', '') : 'Direct', couverts: t.couverts ?? null, opened_at: quand,
+        status: 'open', completed_at: null, completed_by: null, created_at: quand,
+      };
+      orders.push(o);
+      parEnvoi.set(quand, o);
+    });
+    const item = (l, o, tenu) => items.push({
+      id: uid('8011', items.length + 1), kds_order_id: o.id, ls_line_key: 'caisse:' + l.id, nom: l.libelle, qty: l.quantite, modifiers: [],
+      fired_at: tenu ? premier : l.envoye_at, a_suivre: tenu, active: true,
+      bump_status: l.pret_at ? 'bumped' : 'pending', bumped_at: l.pret_at || null, bumped_by: l.pret_at ? 'demo-cuisinier' : null,
+      created_at: tenu ? premier : l.envoye_at,
+    });
+    parties.forEach((l) => item(l, parEnvoi.get(l.envoye_at), false));
+    const tenues = ls.filter((l) => l.statut === 'en_attente' && l.annonce_at);
+    tenues.forEach((l) => item(l, parEnvoi.get(envois[envois.length - 1]), true));
+    if (!tenues.length && parties.every((l) => l.pret_at)) {
+      const fin = parties.map((l) => l.pret_at).sort().pop();
+      parEnvoi.forEach((o) => { o.completed_at = fin; o.completed_by = 'demo-cuisinier'; });
+    }
+  });
+  return { kds_orders: orders, kds_order_items: items };
 }
 
 // Commande par QR (lot L3) : la démo ouvre ses boissons au QR, à l'adresse

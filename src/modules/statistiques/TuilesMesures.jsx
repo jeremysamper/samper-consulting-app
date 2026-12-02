@@ -28,6 +28,8 @@ const st = {
   chiffre: { fontFamily: 'var(--font-num)', fontWeight: 'var(--g-chiffre)', fontSize: 'var(--t5)', lineHeight: 1.15, minWidth: 0, overflowWrap: 'anywhere' },
   ecart: { fontSize: 'var(--t1)', color: 'var(--text2)', minHeight: 16 },
   objectif: { display: 'flex', alignItems: 'center', gap: 6, fontSize: 'var(--t1)', color: 'var(--text2)', flexWrap: 'wrap' },
+  couverture: { fontSize: 'var(--t1)', color: 'var(--text2)' },
+  num: { fontFamily: 'var(--font-num)' },
   point: { width: 8, height: 8, borderRadius: 'var(--r-full)', flexShrink: 0 },
   barres: { display: 'flex', alignItems: 'stretch', gap: 2, height: 40, marginTop: 8 },
   colonne: { flex: '1 1 0', minWidth: 0, position: 'relative' },
@@ -103,6 +105,13 @@ export default function TuilesMesures({ tuiles, colonnes = 4, libelleComparaison
             {libelleComparaison && estNombre(t.totalComparaison) ? <span data-no-translate><Ecart e={t.ecart} unite={t.unite} /></span> : null}
           </span>
           {t.objectif && <LigneObjectif objectif={t.objectif} total={t.total} unite={t.unite} />}
+          {t.couverture && estNombre(t.couverture.eligibles) && (
+            // Durée mesurée sur une partie des lignes seulement : combien.
+            <span style={st.couverture} data-stat-couverture="">
+              <span style={st.num} data-no-translate>{t.couverture.mesurees ?? 0}</span> <span>sur</span>{' '}
+              <span style={st.num} data-no-translate>{t.couverture.eligibles}</span> <span>plats mesurés</span>
+            </span>
+          )}
           <PetitesBarres valeurs={t.valeurs} />
         </button>
       ))}
