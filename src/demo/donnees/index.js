@@ -25,6 +25,7 @@ import { genererHotel } from './hotel.js';
 import { genererSpa } from './spa.js';
 import { genererFacturation } from './facturation.js';
 import { TVA_TAUX } from './tvaTaux.js';
+import { genererCatalogueDevis } from './devisCatalogue.js';
 import { empreinteDemo } from '../rpc.js';
 import { ETABLISSEMENT_2, ETAB_2, reglagesSecondeMaison } from './secondeMaison.js';
 import { alertesCuisine, commandesCadeaux, executionsDuJour, fichesEnBrouillon, procedures } from './bureau.js';
@@ -103,6 +104,7 @@ function baseUneMaison() {
   const mep = mepLot4a(MEP_LISTES, MEP_ITEMS);
   const pos = genererPos();
   const facturation = genererFacturation();
+  const catalogueDevis = genererCatalogueDevis();
   const shifts = genererShifts();
   return {
     etablissements: [ETABLISSEMENT],
@@ -147,6 +149,10 @@ function baseUneMaison() {
     groupe_docs_compteurs: facturation.compteurs,
     // Lot 1 des devis : taux de TVA datés, mêmes lignes que la migration.
     tva_taux: TVA_TAUX.map((t) => ({ ...t })),
+    // Lot 4a des devis : catégories, catalogue et modèles par établissement.
+    devis_categories: catalogueDevis.categories,
+    devis_catalogue: catalogueDevis.catalogue,
+    devis_modeles: catalogueDevis.modeles,
     previsions_jour: genererPrevisions(reservations),
     planning_groupes: PLANNING_GROUPES,
     planning_groupe_membres: PLANNING_GROUPE_MEMBRES,

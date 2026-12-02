@@ -21,6 +21,7 @@ import { totaux } from '../modules/groupes/facturation/calculs.js';
 import { ROLES_POURBOIRES, REFUS_POURBOIRES, changementPourboiresRefuse } from '../modules/caisse/gardesCaisse.js';
 import { refusDevisAncienBundle } from './gardesDevis.js';
 import { ROLES_GERER_GROUPES, poserEtatGroupe, refusMajGroupe } from './gardesGroupes.js';
+import { TABLES_CATALOGUE, refusCatalogue } from './gardesCatalogue.js';
 
 export const DEMO_URL = 'https://demo.invalid';
 const DEMO_HOTE = new URL(DEMO_URL).hostname;
@@ -206,6 +207,14 @@ const DEFAUTS = {
   groupe_devis: { statut: 'brouillon', lignes: [], total: 0, date_devis: () => aujourdhui(), contenu: null },
   groupe_factures: { statut: 'prevue', type: 'totale', ordre: 1, lignes: [], relances: [], montant: 0, mode_prevu: 'virement' },
   groupe_paiements: { mode: 'virement', date_paiement: () => aujourdhui(), updated_at: null },
+  // Lot 4a des devis (migration 20261203_devis_catalogue) : aucun taux par
+  // défaut, un code de TVA nul reste nul.
+  devis_categories: { tva_code_defaut: null, ordre: 0, actif: true },
+  devis_catalogue: {
+    categorie_id: null, description: null, prix_indicatif: null, quantite_lien: null,
+    genre: 'prestation', tva_code: null, actif: true, ordre: 0,
+  },
+  devis_modeles: { type_groupe: null, actif: true },
 };
 
 const CLES_PRIMAIRES = {
@@ -266,6 +275,12 @@ function majBouton(b, valeurs) {
 // « pourboires » de caisse_reglages, consultant et patron actifs seulement
 // (trg_caisse_reglages_garde_pourboires), même message que la production.
 function gardeEcriture(type, table, nouvelle, ancienne) {
+  // Lot 4a des devis : déclencheurs, contraintes et clé étrangère du catalogue.
+  if (TABLES_CATALOGUE.includes(table)) {
+    const refus = refusCatalogue(type, table, nouvelle, ancienne, db);
+    if (refus) throw Object.assign(new Error(refus.message), { code: refus.code });
+    return;
+  }
   // Lot 1 des devis : refus de l'ancien bundle (groupe_devis_garde), posé ici
   // et non dans avantEcriture parce que la garde passe avant toute écriture :
   // un refus ne laisse aucune ligne à moitié copiée.
@@ -334,6 +349,8 @@ function avantEcriture(type, table, ligne, avant) {
     if (ligne.statut === 'annulee' && avant?.statut !== 'annulee') ligne.annulee_le = maintenant;
   }
   if (table === 'groupe_paiements' && type === 'INSERT') ligne.created_by = sessionUid;
+  // set_updated_at des trois tables du catalogue des devis (lot 4a).
+  if (TABLES_CATALOGUE.includes(table) && type === 'UPDATE') ligne.updated_at = maintenant;
   // Déclencheur groupe_evenements_avant_maj : à relire, horodatages de l'état
   // et colonnes système (le refus est passé par gardeEcriture).
   if (table === 'groupe_evenements' && type === 'UPDATE' && avant) poserEtatGroupe(ligne, avant, { uid: sessionUid, maintenant });
@@ -716,9 +733,11 @@ async function servir(url, input, init) {
       return reponse(r.status, r.corps, r.entetes);
     } catch (e) {
       // Refus levé par un déclencheur simulé (compteur de portions, lot 12 ;
-      // règle des pourboires, lot 19). PostgREST rend 403 pour un 42501.
+      // règle des pourboires, lot 19). PostgREST rend 403 pour un 42501 et
+      // 409 pour une clé étrangère (catégorie de devis qui sert, lot 4a).
       if (!e?.code) throw e;
-      return reponse(e.code === '42501' ? 403 : 400, { code: e.code, message: e.message, details: null, hint: null });
+      const statut = e.code === '42501' ? 403 : (e.code === '23503' ? 409 : 400);
+      return reponse(statut, { code: e.code, message: e.message, details: null, hint: null });
     }
   }
   const e = erreurPg(404, 'Chemin inconnu de la démo : ' + chemin);
