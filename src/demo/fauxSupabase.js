@@ -22,6 +22,7 @@ import { ROLES_POURBOIRES, REFUS_POURBOIRES, changementPourboiresRefuse } from '
 import { refusDevisAncienBundle } from './gardesDevis.js';
 import { ROLES_GERER_GROUPES, poserEtatGroupe, refusMajGroupe } from './gardesGroupes.js';
 import { TABLES_CATALOGUE, refusCatalogue } from './gardesCatalogue.js';
+import { REFUS_VERSIONS, TABLE_VERSIONS, versionnerDevis } from './versionsDevis.js';
 
 export const DEMO_URL = 'https://demo.invalid';
 const DEMO_HOTE = new URL(DEMO_URL).hostname;
@@ -204,7 +205,9 @@ const DEFAUTS = {
   // Défauts des colonnes de groupe_evenements ; menu_personnalise : lot 3a des
   // devis (migration 20261202_groupes_menu_personnalise), nul = le menu modèle.
   groupe_evenements: { statut: 'a_lire', annule: false, allergenes_ids: [], choix: {}, menu_personnalise: null, created_by: () => sessionUid },
-  groupe_devis: { statut: 'brouillon', lignes: [], total: 0, date_devis: () => aujourdhui(), contenu: null },
+  // version_courante : lot 5a des devis (migration 20261204_devis_versions),
+  // reposée par versionnerDevis à chaque écriture.
+  groupe_devis: { statut: 'brouillon', lignes: [], total: 0, date_devis: () => aujourdhui(), contenu: null, version_courante: 1 },
   groupe_factures: { statut: 'prevue', type: 'totale', ordre: 1, lignes: [], relances: [], montant: 0, mode_prevu: 'virement' },
   groupe_paiements: { mode: 'virement', date_paiement: () => aujourdhui(), updated_at: null },
   // Lot 4a des devis (migration 20261203_devis_catalogue) : aucun taux par
@@ -275,6 +278,9 @@ function majBouton(b, valeurs) {
 // « pourboires » de caisse_reglages, consultant et patron actifs seulement
 // (trg_caisse_reglages_garde_pourboires), même message que la production.
 function gardeEcriture(type, table, nouvelle, ancienne) {
+  // Lot 5a des devis : groupe_devis_versions n'est écrite que par le
+  // déclencheur des devis ; l'API n'a que la lecture, même message que la base.
+  if (table === TABLE_VERSIONS) throw Object.assign(new Error(REFUS_VERSIONS), { code: '42501' });
   // Lot 4a des devis : déclencheurs, contraintes et clé étrangère du catalogue.
   if (TABLES_CATALOGUE.includes(table)) {
     const refus = refusCatalogue(type, table, nouvelle, ancienne, db);
@@ -336,6 +342,8 @@ function avantEcriture(type, table, ligne, avant) {
       ligne.refuse_le = ligne.statut === 'refuse' ? maintenant : null;
     }
     ligne.total = totaux(ligne.lignes).total;
+    // Lot 5a : déclencheur groupe_devis_versionner, après le total posé.
+    versionnerDevis(db, type, ligne, avant, { id: uuid(), uid: sessionUid, maintenant });
   }
   if (table === 'groupe_factures') {
     if (type === 'INSERT') ligne.created_by = sessionUid;
@@ -451,6 +459,10 @@ function apresEcriture(evt) {
   if (evt.type === 'DELETE' && evt.table === 'caisse_lignes' && evt.old_record) {
     const o = evt.old_record;
     decompterPortions(db, [{ plat_id: o.plat_id, ticket_id: o.ticket_id, delta: -portionsDeLigne(o.quantite), created_at: o.created_at }], majBouton);
+  }
+  // Lot 5a : les versions d'un devis supprimé partent avec lui (on delete cascade).
+  if (evt.type === 'DELETE' && evt.table === 'groupe_devis' && evt.old_record && db[TABLE_VERSIONS]) {
+    db[TABLE_VERSIONS] = db[TABLE_VERSIONS].filter((v) => v.devis_id !== evt.old_record.id);
   }
   journaliser(evt);
   diffuser(evt);

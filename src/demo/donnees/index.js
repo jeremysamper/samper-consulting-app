@@ -24,6 +24,7 @@ import {
 import { genererHotel } from './hotel.js';
 import { genererSpa } from './spa.js';
 import { genererFacturation } from './facturation.js';
+import { versionsDeDepart } from '../versionsDevis.js';
 import { TVA_TAUX } from './tvaTaux.js';
 import { genererCatalogueDevis } from './devisCatalogue.js';
 import { empreinteDemo } from '../rpc.js';
@@ -145,6 +146,9 @@ function baseUneMaison() {
     groupe_devis: facturation.devis,
     groupe_factures: facturation.factures,
     groupe_paiements: facturation.paiements,
+    // Lot 5a des devis : version 1 de chaque devis envoyé ou accepté, comme la
+    // reprise de la migration 20261204_devis_versions.
+    groupe_devis_versions: versionsDeDepart(facturation.devis),
     facturation_reglages: facturation.reglages,
     groupe_docs_compteurs: facturation.compteurs,
     // Lot 1 des devis : taux de TVA datés, mêmes lignes que la migration.
