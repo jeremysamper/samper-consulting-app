@@ -1893,7 +1893,13 @@ export const pdfUtils = {
       const logoDataUrl = options.logoDataUrl !== undefined ? options.logoDataUrl : await this._resolveLogoDataUrl(etab);
       const qr = await this._preparerQrFacture(options.qrFacture || null);
       const doc = this._nouveauDocA4(jsPDF);
-      this._renderDocumentGroupe(doc, payload || {}, { ...options, etablissement: etab, logoDataUrl, avecQr: !!qr });
+      const opts = { ...options, etablissement: etab, logoDataUrl, avecQr: !!qr };
+      this._renderDocumentGroupe(doc, payload || {}, opts);
+      // Devis comparatif (lot 5) : la page qui compare, puis chaque variante
+      // sur sa propre page.
+      if (payload?.comparatif) {
+        (payload.documents || []).forEach((d) => { doc.addPage(); this._renderDocumentGroupe(doc, d, opts); });
+      }
       if (qr) this._dessinerQrFacture(doc, qr);
       if (options.retourBlob) return doc.output('blob');
       doc.save(options.filename || 'document.pdf');
@@ -1947,6 +1953,13 @@ export const pdfUtils = {
       setBrandFont(doc, 'label'); doc.setFontSize(BRAND.size.blockTitle); doc.setTextColor(...PDF.alert);
       doc.text(pdfSafeText(String(payload.annuleeTexte)), M, y);
       y += 7;
+    }
+
+    // Devis v2 (lot 5) : corps à blocs et catégories, construit par
+    // documentDevis.js. Un devis v1 et une facture gardent la suite inchangée.
+    if (payload.v === 2) {
+      this._corpsDevisV2(doc, payload, { y, M, contentW, LINE_H, bodyBottom, drawHeader, chf, taux });
+      return;
     }
 
     // Lignes.
@@ -2039,6 +2052,266 @@ export const pdfUtils = {
       doc.addPage();
       drawHeader();
     }
+  },
+
+  // Corps d'un devis v2 (lot 5 des devis, plan 2.10). payload : la valeur de
+  // payloadDevisV2 ou payloadComparatif (src/modules/groupes/devis/
+  // documentDevis.js). Un titre se réserve avec sa première ligne, et chaque
+  // bloc de fin (options, conditions) avec son contenu : rien ne part seul en
+  // bas de page. Aucun titre ni en-tête en capitales.
+  _corpsDevisV2(doc, p, k) {
+    const { M, contentW, LINE_H, bodyBottom, drawHeader, chf, taux } = k;
+    let { y } = k;
+    const txt = (s) => pdfSafeText(String(s ?? ''));
+    const ensureSpace = (h) => {
+      if (y + h <= bodyBottom) return false;
+      doc.addPage();
+      y = drawHeader();
+      return true;
+    };
+    const corps = (taille = BRAND.size.body, couleur = PDF.ink) => {
+      setBrandFont(doc, 'data'); doc.setFontSize(taille); doc.setTextColor(...couleur);
+    };
+
+    // Événement : date, lieu, convives ; puis la variante imprimée.
+    const evenement = Array.isArray(p.evenement) ? p.evenement.filter(Boolean) : [];
+    if (evenement.length) {
+      corps();
+      const ls = evenement.flatMap((l) => doc.splitTextToSize(txt(l), contentW));
+      ensureSpace(9 + ls.length * LINE_H);
+      y = this._titreSection(doc, 'Événement', M, y, contentW);
+      corps();
+      ls.forEach((l) => { doc.text(l, M, y); y += LINE_H; });
+      y += 3;
+    }
+
+    const colLib = M + 2.5;
+    const colMont = M + contentW - 2.5;
+
+    // Page qui compare les variantes : leurs totaux, puis chaque variante suit.
+    if (p.comparatif) {
+      const colTvaC = M + contentW - 40;
+      ensureSpace(24);
+      y = this._titreSection(doc, 'Variantes proposées', M, y, contentW);
+      const bande = () => this._bandeTableau(doc, [
+        { label: 'Variante', x: colLib },
+        ...(p.assujettiTva === false ? [] : [{ label: 'dont TVA', x: colTvaC, align: 'right' }]),
+        { label: 'Total TTC', x: colMont, align: 'right' },
+      ], M, y - 4, contentW);
+      y = bande();
+      (p.variantes || []).forEach((v, i) => {
+        corps();
+        const ls = doc.splitTextToSize(txt(v.nom), colTvaC - colLib - 20);
+        const h = Math.max(7, ls.length * LINE_H + 2.4);
+        if (ensureSpace(h)) y = bande();
+        this._fondZebre(doc, i, M, y - 4, contentW, h);
+        corps();
+        ls.forEach((t, j) => doc.text(t, colLib, y + j * LINE_H));
+        if (p.assujettiTva !== false) { corps(BRAND.size.note, PDF.stone); this._texteDroite(doc, chf(v.tva), colTvaC, y); }
+        setBrandFont(doc, 'voice'); doc.setFontSize(BRAND.size.amount); doc.setTextColor(...PDF.primary);
+        this._texteDroite(doc, `CHF ${chf(v.total)}`, colMont, y);
+        this._filetInterne(doc, M, y + h - 4, M + contentW);
+        y += h;
+      });
+      y += 4;
+      corps();
+      ensureSpace(LINE_H + 2);
+      doc.text(txt('Le détail de chaque variante suit, une variante par page.'), M, y);
+      return;
+    }
+
+    if (p.variante) {
+      ensureSpace(9);
+      setBrandFont(doc, 'label'); doc.setFontSize(BRAND.size.blockTitle); doc.setTextColor(...PDF.primary);
+      doc.text(txt(p.variante), M, y);
+      y += 7;
+    }
+
+    // Tableau : colonnes posées de droite à gauche selon les réglages.
+    const af = p.affichage || {};
+    const colTva = af.tvaParLigne ? colMont - 24.5 : null;
+    const colPrix = af.prixUnitaires ? (colTva ?? colMont) - (colTva ? 17 : 24.5) : null;
+    const colQte = (colPrix ?? colTva ?? colMont) - (colPrix ? 22 : colTva ? 17 : 24.5);
+    const largeurLib = colQte - colLib - 20;
+    const bande = () => this._bandeTableau(doc, [
+      { label: 'Désignation', x: colLib }, { label: 'Quantité', x: colQte, align: 'right' },
+      ...(colPrix ? [{ label: 'Prix', x: colPrix, align: 'right' }] : []),
+      ...(colTva ? [{ label: 'TVA', x: colTva, align: 'right' }] : []),
+      { label: 'Montant', x: colMont, align: 'right' },
+    ], M, y - 4, contentW);
+    const nouvellePage = () => { doc.addPage(); y = drawHeader(); y = bande(); };
+    const mesureLigne = (l) => {
+      corps();
+      const lib = doc.splitTextToSize(txt(l.libelle), l.sous ? largeurLib - 4 : largeurLib);
+      doc.setFontSize(BRAND.size.note);
+      const det = l.detail ? doc.splitTextToSize(txt(l.detail), largeurLib) : [];
+      return { lib, det, h: Math.max(7, lib.length * LINE_H + det.length * 3.6 + 2.4) };
+    };
+    const mesurePlats = (plats) => {
+      corps(BRAND.size.note);
+      return (plats || []).flatMap((r) => doc.splitTextToSize(txt(`${r.section} : ${r.plats.join(', ')}`), largeurLib));
+    };
+    const titreLigne = (texte, montant, taille) => {
+      setBrandFont(doc, 'label'); doc.setFontSize(taille); doc.setTextColor(...PDF.primary);
+      doc.text(txt(texte), colLib, y);
+      if (montant !== null && montant !== undefined) {
+        setBrandFont(doc, 'voice'); doc.setFontSize(BRAND.size.amount); doc.setTextColor(...PDF.primary);
+        this._texteDroite(doc, chf(montant), colMont, y);
+      }
+      y += taille === BRAND.size.blockTitle ? 6.5 : 5.5;
+    };
+
+    ensureSpace(20);
+    y = bande();
+    let zebre = 0;
+    const categories = Array.isArray(p.categories) ? p.categories : [];
+    if (!categories.length) {
+      corps(BRAND.size.body, PDF.stone);
+      doc.text('Aucune ligne.', colLib, y + 2);
+      y += 8;
+    }
+    categories.forEach((cat) => {
+      const premiere = cat.blocs[0]?.lignes[0];
+      // Le titre de la catégorie se réserve avec son premier bloc et sa première ligne.
+      if (y + 6.5 + 5.5 + (premiere ? mesureLigne(premiere).h : 0) > bodyBottom) nouvellePage();
+      titreLigne(cat.nom, af.sousTotaux ? cat.total : null, BRAND.size.blockTitle);
+      cat.blocs.forEach((b) => {
+        const avecTitre = b.titre && !(cat.blocs.length === 1 && b.titre === cat.nom);
+        if (avecTitre) {
+          if (y + 5.5 + (b.lignes[0] ? mesureLigne(b.lignes[0]).h : 0) > bodyBottom) nouvellePage();
+          titreLigne(b.titre, af.sousTotaux && cat.blocs.length > 1 ? b.total : null, BRAND.size.body);
+        }
+        b.lignes.forEach((l, i) => {
+          const m = mesureLigne(l);
+          const plats = i === 0 ? mesurePlats(b.plats) : [];
+          const h = m.h + plats.length * 3.6;
+          if (y + h > bodyBottom) nouvellePage();
+          this._fondZebre(doc, zebre, M, y - 4, contentW, h);
+          zebre += 1;
+          const x = l.sous ? colLib + 4 : colLib;
+          corps(BRAND.size.body, l.sous ? PDF.stone : PDF.ink);
+          m.lib.forEach((t, j) => doc.text(t, x, y + j * LINE_H));
+          let yy = y + m.lib.length * LINE_H - 0.6;
+          if (m.det.length) {
+            corps(BRAND.size.note, PDF.stone);
+            m.det.forEach((t) => { doc.text(t, colLib, yy); yy += 3.6; });
+          }
+          if (plats.length) {
+            corps(BRAND.size.note, PDF.stone);
+            plats.forEach((t) => { doc.text(t, colLib, yy); yy += 3.6; });
+          }
+          corps();
+          if (!l.sous) {
+            const q = Number(l.quantite) || 0;
+            this._texteDroite(doc, Number.isInteger(q) ? String(q) : String(q).replace('.', ','), colQte, y);
+            if (colPrix) this._texteDroite(doc, chf(l.prixUnitaire), colPrix, y);
+          }
+          if (colTva && p.assujettiTva !== false) { corps(BRAND.size.note, PDF.stone); this._texteDroite(doc, taux(l.tvaTaux), colTva, y); }
+          setBrandFont(doc, 'voice'); doc.setFontSize(BRAND.size.amount); doc.setTextColor(...PDF.primary);
+          this._texteDroite(doc, chf(l.montant), colMont, y);
+          this._filetInterne(doc, M, y + h - 4, M + contentW);
+          y += h;
+        });
+      });
+      y += 1.5;
+    });
+
+    // Totaux : remise globale, total, puis la TVA par taux (base, TVA, total),
+    // les montants sans TVA, taxes et débours ; acompte et solde.
+    const colLabel = M + contentW - 44;
+    const ligneTotal = (label, montant, fort) => {
+      const h = 7.5;
+      if (fort) this._fondTotal(doc, M + contentW / 2, y - 4.5, contentW / 2, h);
+      setBrandFont(doc, 'label'); doc.setFontSize(BRAND.size.sectionLabel); doc.setTextColor(...PDF.primary);
+      this._texteDroite(doc, txt(label), colLabel, y, BRAND.charSpace.label);
+      setBrandFont(doc, 'voice'); doc.setFontSize(fort ? BRAND.size.amountLarge : BRAND.size.amount); doc.setTextColor(...PDF.primary);
+      this._texteDroite(doc, `CHF ${chf(montant)}`, colMont, y);
+      y += h;
+    };
+    ensureSpace((p.remiseGlobale ? 15 : 7.5) + 4);
+    y += 2;
+    if (p.remiseGlobale) ligneTotal(p.remiseGlobale.libelle, p.remiseGlobale.montant, false);
+    ligneTotal('Total TTC', p.total, true);
+    y += 2;
+
+    const recap = Array.isArray(p.recapTva) ? p.recapTva : [];
+    const sansTva = Array.isArray(p.sansTva) ? p.sansTva : [];
+    if (recap.length || sansTva.length) {
+      const colHt = M + contentW - 58, colTv = M + contentW - 32;
+      ensureSpace(9 + 6 + (recap.length + sansTva.length) * 5.5);
+      y = this._titreSection(doc, p.assujettiTva === false ? 'Montants' : 'Récapitulatif de la TVA', M, y, contentW);
+      if (recap.length) {
+        corps(BRAND.size.note, PDF.stone);
+        doc.text('Taux', colLib, y);
+        this._texteDroite(doc, 'Base hors TVA', colHt, y);
+        this._texteDroite(doc, 'TVA', colTv, y);
+        this._texteDroite(doc, 'Total TTC', colMont, y);
+        y += 5;
+      }
+      recap.forEach((r) => {
+        corps();
+        doc.text(txt(r.libelle), colLib, y);
+        this._texteDroite(doc, chf(r.ht), colHt, y);
+        this._texteDroite(doc, chf(r.tva), colTv, y);
+        this._texteDroite(doc, chf(r.ttc), colMont, y);
+        this._filetInterne(doc, M, y + 1.6, M + contentW);
+        y += 5.5;
+      });
+      sansTva.forEach((r) => {
+        corps();
+        doc.text(txt(r.libelle), colLib, y);
+        this._texteDroite(doc, chf(r.montant), colMont, y);
+        this._filetInterne(doc, M, y + 1.6, M + contentW);
+        y += 5.5;
+      });
+      y += 2;
+    }
+    corps(BRAND.size.note, PDF.stone);
+    if (p.assujettiTva === false) { ensureSpace(5); this._texteDroite(doc, 'Non assujetti à la TVA.', colMont, y); y += 4; }
+    if (p.emetteur?.tva && p.assujettiTva !== false) { ensureSpace(5); this._texteDroite(doc, txt(`Numéro TVA : ${p.emetteur.tva}`), colMont, y); y += 4; }
+    if (p.acompte) {
+      ensureSpace(17);
+      y += 2;
+      ligneTotal(p.acompte.libelle, p.acompte.montant, false);
+      ligneTotal('Solde', p.acompte.solde, false);
+    }
+    y += 3;
+
+    // Options non retenues : à part, avec leur montant, hors du total.
+    const options = Array.isArray(p.options) ? p.options : [];
+    if (options.length) {
+      corps();
+      const premiereH = Math.max(6, doc.splitTextToSize(txt(options[0].libelle), contentW - 40).length * LINE_H + 1.5);
+      ensureSpace(9 + premiereH);
+      y = this._titreSection(doc, 'Options proposées, non comprises dans le total', M, y, contentW);
+      options.forEach((o) => {
+        corps();
+        const ls = doc.splitTextToSize(txt(o.libelle), contentW - 40);
+        const h = Math.max(6, ls.length * LINE_H + 1.5);
+        ensureSpace(h);
+        ls.forEach((t, j) => doc.text(t, colLib, y + j * LINE_H));
+        setBrandFont(doc, 'voice'); doc.setFontSize(BRAND.size.amount); doc.setTextColor(...PDF.primary);
+        this._texteDroite(doc, `CHF ${chf(o.montant)}`, colMont, y);
+        this._filetInterne(doc, M, y + h - 4, M + contentW);
+        y += h;
+      });
+      y += 4;
+    }
+
+    // Validité, conditions, notes pour le client.
+    const paragraphe = (titre, texte) => {
+      if (!texte) return;
+      corps();
+      const ls = doc.splitTextToSize(txt(texte), contentW);
+      ensureSpace(ls.length * LINE_H + (titre ? 9 : 2));
+      if (titre) y = this._titreSection(doc, titre, M, y, contentW);
+      corps();
+      ls.forEach((l) => { doc.text(l, M, y); y += LINE_H; });
+      y += 3;
+    };
+    paragraphe('', p.validite);
+    paragraphe(p.conditions ? 'Conditions' : '', p.conditions);
+    paragraphe(p.notesClient ? 'Notes' : '', p.notesClient);
   },
 
   // payload : { commune, chambre, arrivee, depart, accompagnants,

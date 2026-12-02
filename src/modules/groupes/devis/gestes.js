@@ -9,8 +9,10 @@ import { FAMILLE_DEFAUT } from './referentiel.js';
 // geste rend un nouveau contenu ; l'écran (DevisEcran.jsx) ne fait que les
 // appeler et afficher ce que le moteur calcule.
 //
-// Le lot 2 édite des blocs de lignes. Les variantes sont le lot 5 : le contenu
-// garde une variante unique, miroir des blocs, refaite à chaque geste.
+// Le lot 2 édite des blocs de lignes. Avec une seule variante, elle est le
+// miroir des blocs, refaite à chaque geste. Les variantes (lot 5) vivent dans
+// variantes.js : l'écran applique ces gestes à la vue d'une variante, puis la
+// fusionne dans le contenu complet.
 // ═══════════════════════════════════════════════════════════════════════════
 
 const nouvelIdBloc = () => nouvelId().replace(/^l-/, 'b-');
@@ -41,18 +43,43 @@ export function nouveauBloc(partiel = {}) {
   return { id: nouvelIdBloc(), type: 'lignes', titre: '', categorieId: FAMILLE_DEFAUT, lignes: [], ...partiel };
 }
 
-// Contenu v2 propre : blocs lisibles, une variante qui suit leur ordre.
+// Contenu v2 propre : blocs lisibles. Une seule variante suit l'ordre des
+// blocs ; deux variantes ou plus gardent chacune sa liste (blocs partagés),
+// sans id introuvable ni doublon. Un bloc qu'aucune variante ne contient
+// rejoint la première : rien ne se perd en silence. La variante retenue
+// n'est gardée que si elle existe.
 export function normaliser(contenu) {
   const blocs = (Array.isArray(contenu?.blocs) ? contenu.blocs : []).filter((b) => b && typeof b === 'object');
-  const premiere = Array.isArray(contenu?.variantes) ? contenu.variantes.find((v) => v && v.id) : null;
+  const ids = new Set(blocs.map((b) => b.id));
+  const vuesV = new Set();
+  const saisies = (Array.isArray(contenu?.variantes) ? contenu.variantes : [])
+    .filter((v) => v && v.id && !vuesV.has(v.id) && vuesV.add(v.id));
+  let variantes;
+  if (saisies.length < 2) {
+    const premiere = saisies[0] || null;
+    variantes = [{ id: premiere?.id || 'v1', nom: premiere?.nom || 'Proposition', blocs: blocs.map((b) => b.id) }];
+  } else {
+    variantes = saisies.map((v) => {
+      const vus = new Set();
+      return {
+        id: v.id,
+        nom: v.nom || '',
+        blocs: (Array.isArray(v.blocs) ? v.blocs : []).filter((id) => ids.has(id) && !vus.has(id) && vus.add(id)),
+      };
+    });
+    const ranges = new Set(variantes.flatMap((v) => v.blocs));
+    const orphelins = blocs.map((b) => b.id).filter((id) => !ranges.has(id));
+    if (orphelins.length) variantes[0] = { ...variantes[0], blocs: [...variantes[0].blocs, ...orphelins] };
+  }
+  const retenue = variantes.some((v) => v.id === contenu?.varianteRetenue) ? contenu.varianteRetenue : null;
   return {
     ...(contenu || {}),
     v: 2,
     prixMode: contenu?.prixMode || 'ttc',
     convives: contenu?.convives && typeof contenu.convives === 'object' ? contenu.convives : {},
     blocs,
-    variantes: [{ id: premiere?.id || 'v1', nom: premiere?.nom || 'Proposition', blocs: blocs.map((b) => b.id) }],
-    varianteRetenue: null,
+    variantes,
+    varianteRetenue: retenue,
     remiseGlobale: contenu?.remiseGlobale ?? null,
   };
 }
@@ -421,8 +448,13 @@ export function nettoyer(contenu) {
       })),
     };
   };
+  // Notes pour le client (lot 5) : sans texte, la clé part, pour qu'un devis
+  // qui n'en a jamais eu garde le même contenu (aucune version neuve).
+  const { notesClient, ...sansNotes } = base;
+  const notes = String(notesClient ?? '').trim();
   return normaliser({
-    ...base,
+    ...sansNotes,
+    ...(notes ? { notesClient: notes } : {}),
     blocs: base.blocs.map((b) => (b.type === 'menu' ? menuPropre(b) : b.type !== 'lignes' ? b : {
       ...b,
       titre: String(b.titre || '').trim(),
@@ -450,6 +482,17 @@ export function calculer(contenu, { taux, date }) {
   return calculerDevis(nettoyer(contenu), { taux, date });
 }
 
+// Première variante (deux ou plus) dont le calcul porte une erreur, ou null.
+export function varianteEnErreur(contenu, { taux, date }) {
+  const c = normaliser(contenu);
+  if (c.variantes.length < 2) return null;
+  for (const v of c.variantes) {
+    const r = calculer({ ...c, varianteRetenue: v.id }, { taux, date });
+    if (r && r.erreurs.length) return { id: v.id, nom: v.nom, erreurs: r.erreurs };
+  }
+  return null;
+}
+
 export function raisonErreurs(erreurs) {
   const liste = Array.isArray(erreurs) ? erreurs : [];
   const n = liste.filter((e) => e.motif === 'tva_a_choisir').length;
@@ -468,6 +511,12 @@ export function preparerEnregistrement({ form, contenu, taux, date }) {
   const calcul = calculer(contenu, { taux, date });
   if (!calcul) return { erreur: 'Les taux de TVA ne sont pas lus : le devis ne peut pas être calculé.' };
   if (calcul.erreurs.length) return { erreur: raisonErreurs(calcul.erreurs) };
+  // Chaque variante doit se calculer : elle peut être retenue à l'acceptation.
+  const enErreur = varianteEnErreur(contenu, { taux, date });
+  if (enErreur) {
+    const r = raisonErreurs(enErreur.erreurs);
+    return { erreur: `Dans la variante « ${enErreur.nom || 'sans nom'} » : ${r.charAt(0).toLowerCase()}${r.slice(1)}`, varianteId: enErreur.id };
+  }
   const propre = nettoyer(contenu);
   const pax = (Number(propre.convives.adultes) || 0) + (Number(propre.convives.enfants) || 0);
   return {
