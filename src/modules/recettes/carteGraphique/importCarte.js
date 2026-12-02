@@ -6,7 +6,12 @@
 // que des images et ne charge jamais pdf.js sur le téléphone du client.
 // Le SVG est refusé (il peut porter du script). Module à charger en import
 // dynamique : pdf.js est volumineux.
+//
+// Lot 4 : la même lecture garde la couche texte de chaque page (morceaux en
+// fractions de la page), pour repérer les plats et comparer les prix
+// (detectionPlats.js). Un texte illisible n'empêche jamais l'import.
 // ─────────────────────────────────────────────────────────────────────────────
+import { morceauxDePage } from './detectionPlats.js';
 
 // Largeur des images produites : assez pour zoomer sur un téléphone sans
 // grain, assez légère pour l'envoi (borne de 8 Mo de upload-recette-photo).
@@ -63,20 +68,37 @@ async function pageDepuisImage(file) {
   }
 }
 
-async function pagesDepuisPdf(file, surPage) {
+async function ouvrirPdf(file) {
   // pdfText.js règle le worker de pdf.js (même installation que les imports
   // de factures et de recettes).
   const [, pdfjsLib] = await Promise.all([
     import('../../catalogue/import/pdfText.js'),
     import('pdfjs-dist'),
   ]);
-  const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  return pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+}
+
+// Couche texte d'une page, en fractions de la page. Page illisible : aucun
+// morceau, la page est alors traitée comme une image.
+async function texteDePage(page, base) {
+  try {
+    const contenu = await page.getTextContent();
+    return morceauxDePage(contenu.items, base);
+  } catch {
+    return { largeur: base.width, hauteur: base.height, morceaux: [] };
+  }
+}
+
+async function pagesDepuisPdf(file, surPage) {
+  const pdf = await ouvrirPdf(file);
   const total = Math.min(pdf.numPages, PAGES_MAX);
   const pages = [];
+  const textes = [];
   for (let n = 1; n <= total; n += 1) {
     surPage?.(n, total);
     const page = await pdf.getPage(n);
     const base = page.getViewport({ scale: 1 });
+    textes.push(await texteDePage(page, base));
     const k = Math.min(LARGEUR_PAGE / base.width, HAUTEUR_MAX / base.height);
     const viewport = page.getViewport({ scale: k });
     const largeur = Math.round(viewport.width);
@@ -99,11 +121,31 @@ async function pagesDepuisPdf(file, surPage) {
     }
     pages.push({ blob: await versBlob(canvas), largeur, hauteur });
   }
-  return { pages, coupees: pdf.numPages > total };
+  return { pages, coupees: pdf.numPages > total, textes };
 }
 
-// Rend { pages: [{ blob, largeur, hauteur }], coupees } ou lève une Error
-// dont le message se montre tel quel.
+// « Relire le PDF » d'une carte déjà importée : le PDF n'est pas gardé, la
+// maison le choisit à nouveau. Seul le texte est lu, sans rendu des pages.
+// Rend { textes, total } ou lève une Error dont le message se montre tel quel.
+export async function lireTextePdf(file) {
+  if (!estPdf(file)) throw new Error('Choisissez le PDF de la carte.');
+  try {
+    const pdf = await ouvrirPdf(file);
+    const total = Math.min(pdf.numPages, PAGES_MAX);
+    const textes = [];
+    for (let n = 1; n <= total; n += 1) {
+      const page = await pdf.getPage(n);
+      textes.push(await texteDePage(page, page.getViewport({ scale: 1 })));
+    }
+    return { textes, total: pdf.numPages };
+  } catch {
+    throw new Error('Ce PDF n\'a pas pu être lu. Exportez-le à nouveau, puis réessayez.');
+  }
+}
+
+// Rend { pages: [{ blob, largeur, hauteur }], coupees, textes } ou lève une
+// Error dont le message se montre tel quel. textes : la couche texte de
+// chaque page d'un PDF, null pour des images.
 export async function preparerPages(fichiers, surPage) {
   const liste = Array.from(fichiers || []);
   if (!liste.length) throw new Error('Aucun fichier choisi.');
@@ -128,5 +170,5 @@ export async function preparerPages(fichiers, surPage) {
       throw new Error(`L'image « ${images[i].name} » n'a pas pu être lue.`);
     }
   }
-  return { pages, coupees: liste.length > images.length };
+  return { pages, coupees: liste.length > images.length, textes: null };
 }

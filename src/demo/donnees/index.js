@@ -58,6 +58,16 @@ function reglagesUtilisateurs() {
   ]);
 }
 
+// Carte interactive dans la démo de l'app (lot 4) : seules les entrées ont
+// leur zone ; « Relire le PDF » propose celles des plats (cartePdfDemo.js),
+// avec une alerte de prix. La page publique /carte/demo garde toutes ses
+// zones (carteDemoPublique).
+const ZONES_DEMO_APPLI = 4;
+function carteGraphiqueAppli() {
+  const tables = carteDemoGraphique();
+  return { ...tables, cartes_graphiques_zones: tables.cartes_graphiques_zones.slice(0, ZONES_DEMO_APPLI) };
+}
+
 // options.maisons === 2 (lot 02 du panel, ?maisons=2) : la base d'une maison,
 // plus une seconde maison fictive au profil de toute l'équipe, avec ses
 // réglages. Sans l'option, la base est celle d'avant, octet pour octet.
@@ -133,7 +143,7 @@ function baseUneMaison() {
     carte_fiches_salle: CARTE_FICHES_SALLE,
     // Carte interactive : la carte d'automne, dessinée, publiée à l'adresse
     // « demo » (même carte que la page publique /carte/demo).
-    ...carteDemoGraphique(),
+    ...carteGraphiqueAppli(),
     salles: SALLES,
     salle_tables: SALLE_TABLES,
     salle_elements: SALLE_ELEMENTS,
