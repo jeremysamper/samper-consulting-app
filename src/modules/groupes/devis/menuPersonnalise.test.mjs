@@ -333,3 +333,27 @@ test('TVA et nettoyage d’un bloc menu : le taux se pose sur le bloc, la quanti
   assert.equal(propre.blocs[0].plats.find((p) => p.section === 'dessert').retire, true);
   assert.equal(calculer(c, ctx).total, 32 * 65);
 });
+
+test('gestes de lignes à côté d’un bloc menu : jamais de ligne dans le bloc menu', () => {
+  const menu = blocDepuisMenu(MODELE);
+  const lignes = { id: 'b-l', type: 'lignes', titre: 'Boissons', lignes: [{ id: 'l1', libelle: 'Vin', quantite: 1, prixUnitaire: 30 }] };
+  // Le menu en dernier : « Ajouter une ligne » va dans le dernier bloc de lignes.
+  let c = normaliser({ convives: {}, blocs: [lignes, menu] });
+  const r = G.ajouterLigne(c, null);
+  assert.equal(r.contenu.blocs[0].lignes.length, 2);
+  assert.equal(r.contenu.blocs[1].lignes, undefined);
+  assert.equal(G.ajouterLigne(c, menu.id).contenu.blocs[0].lignes.length, 2);
+  // Que des blocs menu : un bloc de lignes naît.
+  const seul = G.ajouterLigne(normaliser({ blocs: [menu] }), null).contenu;
+  assert.deepEqual(seul.blocs.map((b) => b.type), ['menu', 'lignes']);
+  // Descendre au bord saute le bloc menu ; passer dans le bloc menu est refusé.
+  c = normaliser({ convives: {}, blocs: [lignes, menu, { id: 'b-2', type: 'lignes', titre: 'Salle', lignes: [] }] });
+  const d = G.deplacerLigne(c, 'l1', 1);
+  assert.deepEqual(d.blocs.map((b) => (b.lignes || []).length), [0, 0, 1]);
+  assert.equal(G.passerDansBloc(c, 'l1', menu.id), c);
+  assert.equal(G.retirerLigne(c, 'l1').blocs[1].lignes, undefined);
+  const dup = G.dupliquerBloc(c, menu.id);
+  assert.equal(dup.contenu.blocs[2].type, 'menu');
+  assert.equal(dup.contenu.blocs[2].lignes, undefined);
+  assert.equal(dup.contenu.blocs[2].plats.length, 3);
+});

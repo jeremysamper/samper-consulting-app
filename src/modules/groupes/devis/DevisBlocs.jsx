@@ -4,8 +4,11 @@ import { BoutonActions, Choix, Fenetre, st } from '../../../components/ui/Fenetr
 import { apresDepart, jouer } from '../../../utils/mouvement.js';
 import { chf, libelleTaux, normaliserPrix, normaliserQuantite } from '../facturation/calculs.js';
 import { sf } from '../facturation/ui.jsx';
+import { lignesParSection, plurielSection } from '../typesGroupe.js';
 import { FAMILLES, LIENS_QUANTITE, UNITES, libelleFamille } from './referentiel.js';
+import { FenetreChoixPlat } from './DevisMenus.jsx';
 import * as G from './gestes.js';
+import * as M from './menuPersonnalise.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Le tableau du devis : des blocs (titre, famille, sous-total), leurs lignes
@@ -21,6 +24,12 @@ import * as G from './gestes.js';
 // requête de conteneur) : le détail ne prend sa rangée que s'il est rempli ou
 // qu'on l'écrit, le lien de la quantité passe par « Gérer », la TVA montre son
 // libellé court dans le champ fermé.
+//
+// Un bloc menu (lot 3) est la copie d'un menu modèle : une rangée de prix sur
+// la grille des lignes (quantité liée, prix par personne ou somme des plats,
+// TVA, montant), puis ses plats par rubrique. Chaque plat se retire (il reste
+// barré), se rétablit, se remplace ou se déplace dans sa rubrique par son
+// « Gérer » ; « Ajouter un plat » est dans la rangée de titre de la rubrique.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const srOnly = { position: 'absolute', width: 1, height: 1, padding: 0, margin: -1, overflow: 'hidden', clip: 'rect(0,0,0,0)', whiteSpace: 'nowrap', borderWidth: 0 };
@@ -61,17 +70,30 @@ const s = {
   // Intitulés de colonnes alignés sur le texte des champs (marge de 8 px).
   intitule: { ...st.label, paddingLeft: 8 },
   intituleDroite: { ...st.label, textAlign: 'right', paddingRight: 8 },
+  // Bloc menu.
+  menuLib: { fontSize: 'var(--t2)', fontWeight: 'var(--g2)', color: 'var(--text)', padding: '0 8px', minWidth: 0 },
+  menuUni: { fontSize: 'var(--t1)', color: 'var(--text2)', padding: '0 8px' },
+  rubrique: { flex: '1 1 auto', minWidth: 0, fontSize: 'var(--t1)', fontWeight: 'var(--g2)', color: 'var(--text2)' },
+  ajoutPlat: { ...st.secondaire, minHeight: 36, padding: '4px 12px', fontSize: 'var(--t1)', flex: '0 0 auto' },
+  plat: { display: 'block', fontSize: 'var(--t2)', color: 'var(--text)', overflowWrap: 'anywhere' },
+  platRetire: { display: 'block', fontSize: 'var(--t2)', color: 'var(--text3)', textDecoration: 'line-through', overflowWrap: 'anywhere' },
+  marque: { display: 'block', fontSize: 'var(--t1)', color: 'var(--text2)', overflowWrap: 'anywhere' },
+  ajuster: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, fontSize: 'var(--t1)', color: 'var(--text2)' },
 };
+
+const ORIGINE_MARQUE = { ajout: 'Ajouté au menu', remplacement: 'Remplacement' };
 
 const remiseLue = (r) => (r?.type === 'montant' ? 'montant' : 'pct');
 
 export default function DevisBlocs({
   contenu, calcul, codes, contexteTaux, lectureSeule = false, assujetti = true, nes, onGeste, onAjouterLigne, onAjouterBloc,
-  onRemplirMenu, onDupliquerLigne, onDupliquerBloc,
+  onAjouterMenu, onDupliquerLigne, onDupliquerBloc, sources = {},
 }) {
   const racine = useRef(null);
   const [glisse, setGlisse] = useState(null); // { id, cible: { blocId, avantId } | null }
   const [deplacement, setDeplacement] = useState(null); // id de la ligne à passer dans un autre bloc
+  // Plat à remplacer ou rubrique où ajouter : { blocId, mode, platId?, section? }.
+  const [choixPlat, setChoixPlat] = useState(null);
   // Lignes dont le détail est ouvert sans être rempli (« Ajouter un détail »).
   const [detailsOuverts, setDetailsOuverts] = useState(() => new Set());
   const parLigne = new Map((calcul?.lignesCalculees || []).map((x) => [x.ligneId, x]));
@@ -101,7 +123,7 @@ export default function DevisBlocs({
     if (el) apresDepart(el, suite); else suite();
   };
   const retirerBloc = (b) => {
-    if ((b.lignes || []).length > 0 && !window.confirm(`Supprimer le bloc « ${b.titre || 'sans titre'} » et ses lignes ?`)) return;
+    if (((b.lignes || []).length > 0 || (b.plats || []).length > 0) && !window.confirm(`Supprimer le bloc « ${b.titre || 'sans titre'} » et ses lignes ?`)) return;
     const el = trouver(`[data-bloc="${b.id}"]`);
     const suite = () => onGeste((c) => G.retirerBloc(c, b.id));
     if (el) apresDepart(el, suite); else suite();
@@ -178,7 +200,8 @@ export default function DevisBlocs({
     window.addEventListener('pointercancel', lacher);
   };
 
-  const optionsTaux = (l) => {
+  // Un bloc menu est toujours une prestation : ni taxe ni débours.
+  const optionsTaux = (l, menu = false) => {
     const v = G.valeurTaux(l);
     const enListe = codes.some((c) => `code:${c.code}` === v);
     return (
@@ -187,11 +210,60 @@ export default function DevisBlocs({
         {v === 'fige' && <option value="fige">{libelleTaux(l.tvaTaux)}</option>}
         {v.startsWith('code:') && !enListe && <option value={v}>{libelleTaux(l.tvaTaux)}</option>}
         {codes.map((c) => <option key={c.code} value={`code:${c.code}`}>{c.label}</option>)}
-        <option value="genre:taxe">Taxe, sans TVA</option>
-        <option value="genre:debours">Débours, sans TVA</option>
+        {!menu && <option value="genre:taxe">Taxe, sans TVA</option>}
+        {!menu && <option value="genre:debours">Débours, sans TVA</option>}
       </>
     );
   };
+
+  // Champ de TVA d'une ligne ou d'un bloc menu (même id que dans le moteur).
+  const champTva = (objet, aChoisir, menu = false) => (
+    <span
+      data-zone="tva" className="dv-tva" style={aChoisir ? { ...s.tva, ...s.tvaAChoisir } : s.tva}
+      data-tva-a-choisir={aChoisir ? '' : undefined}
+    >
+      <span style={{ flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        {G.libelleCourtTaux(objet, contexteTaux)}
+      </span>
+      <ChevronDown size={12} strokeWidth={2} aria-hidden="true" style={{ flex: '0 0 auto' }} />
+      <select
+        style={s.tvaChoix} value={G.valeurTaux(objet)} aria-label="Taux de TVA" data-ligne-tva={objet.id}
+        onChange={(e) => onGeste((c) => G.choisirTaux(c, objet.id, e.target.value, contexteTaux))}
+      >
+        {optionsTaux(objet, menu)}
+      </select>
+    </span>
+  );
+
+  // Remise et offert sous une ligne ou sous la rangée de prix d'un menu.
+  const sousRemiseOffert = ({ id, remise, offert, calc, poserRemise, basculerOffert }) => (
+    <>
+      {remise && (
+        <div style={s.sous} data-remise={id}>
+          <span>Remise</span>
+          <input
+            style={s.sousChamp} inputMode="decimal" value={remise.valeur ?? ''} aria-label="Valeur de la remise"
+            onChange={(e) => poserRemise({ ...remise, valeur: e.target.value })}
+          />
+          <select
+            style={s.sousChoix} value={remiseLue(remise)} aria-label="Type de remise"
+            onChange={(e) => poserRemise({ ...remise, type: e.target.value })}
+          >
+            <option value="pct">%</option>
+            <option value="montant">CHF</option>
+          </select>
+          <span>: moins <span data-no-translate style={sf.chiffre}>{chf(-(calc?.remise || 0))}</span></span>
+          <button type="button" style={s.croix} onClick={() => poserRemise(null)} aria-label="Retirer la remise" title="Retirer la remise">×</button>
+        </div>
+      )}
+      {offert && (
+        <div style={s.sous}>
+          <span>Offert : moins <span data-no-translate style={sf.chiffre}>{chf(-(calc?.offert || 0))}</span></span>
+          <button type="button" style={s.croix} onClick={basculerOffert} aria-label="Ne plus offrir" title="Ne plus offrir">×</button>
+        </div>
+      )}
+    </>
+  );
 
   const ligneLecture = (l, calc) => {
     const morceaux = [
@@ -273,21 +345,7 @@ export default function DevisBlocs({
           onChange={(e) => onGeste((c) => G.majLigne(c, l.id, { prixUnitaire: e.target.value }))}
           onBlur={(e) => onGeste((c) => G.majLigne(c, l.id, { prixUnitaire: normaliserPrix(e.target.value) }))}
         />
-        <span
-          data-zone="tva" className="dv-tva" style={aChoisir ? { ...s.tva, ...s.tvaAChoisir } : s.tva}
-          data-tva-a-choisir={aChoisir ? '' : undefined}
-        >
-          <span style={{ flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {G.libelleCourtTaux(l, contexteTaux)}
-          </span>
-          <ChevronDown size={12} strokeWidth={2} aria-hidden="true" style={{ flex: '0 0 auto' }} />
-          <select
-            style={s.tvaChoix} value={valTaux} aria-label="Taux de TVA" data-ligne-tva={l.id}
-            onChange={(e) => onGeste((c) => G.choisirTaux(c, l.id, e.target.value, contexteTaux))}
-          >
-            {optionsTaux(l)}
-          </select>
-        </span>
+        {champTva(l, aChoisir)}
         <span data-zone="mont" style={s.montant} data-no-translate>{calc ? chf(calc.brut) : ''}</span>
         <span data-zone="gerer">
           <BoutonActions
@@ -323,41 +381,251 @@ export default function DevisBlocs({
         </span>
         {(l.remise || l.offert) && (
           <div data-zone="sous" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            {l.remise && (
-              <div style={s.sous} data-remise={l.id}>
-                <span>Remise</span>
-                <input
-                  style={s.sousChamp} inputMode="decimal" value={l.remise.valeur ?? ''} aria-label="Valeur de la remise"
-                  onChange={(e) => onGeste((c) => G.poserRemise(c, l.id, { ...l.remise, valeur: e.target.value }))}
-                />
-                <select
-                  style={s.sousChoix} value={remiseLue(l.remise)} aria-label="Type de remise"
-                  onChange={(e) => onGeste((c) => G.poserRemise(c, l.id, { ...l.remise, type: e.target.value }))}
-                >
-                  <option value="pct">%</option>
-                  <option value="montant">CHF</option>
-                </select>
-                <span>: moins <span data-no-translate style={sf.chiffre}>{chf(-(calc?.remise || 0))}</span></span>
-                <button type="button" style={s.croix} onClick={() => onGeste((c) => G.poserRemise(c, l.id, null))} aria-label="Retirer la remise" title="Retirer la remise">×</button>
-              </div>
-            )}
-            {l.offert && (
-              <div style={s.sous}>
-                <span>Offert : moins <span data-no-translate style={sf.chiffre}>{chf(-(calc?.offert || 0))}</span></span>
-                <button type="button" style={s.croix} onClick={() => onGeste((c) => G.basculerOffert(c, l.id))} aria-label="Ne plus offrir" title="Ne plus offrir">×</button>
-              </div>
-            )}
+            {sousRemiseOffert({
+              id: l.id, remise: l.remise, offert: l.offert, calc,
+              poserRemise: (r) => onGeste((c) => G.poserRemise(c, l.id, r)),
+              basculerOffert: () => onGeste((c) => G.basculerOffert(c, l.id)),
+            })}
           </div>
         )}
       </div>
     );
   };
 
+  // ── Bloc menu ──
+  const quantiteMenu = (b) => {
+    const q = b.quantite && typeof b.quantite === 'object' ? b.quantite : { lien: null, valeur: b.quantite };
+    const lien = LIENS_QUANTITE.find((x) => x.id === q.lien) || null;
+    return { lien, valeur: lien ? (G.valeurConvives(contenu.convives, q.lien) ?? q.valeur) : q.valeur };
+  };
+  const ajusterPrix = (b) => focaliser(`[data-prix-menu="${b.id}"]`, true);
+
+  // Un plat choisi dans la fenêtre : ajouté au pied de sa rubrique, ou à la
+  // place du plat visé. Remplacer un plat ajouté ou un remplacement, c'est
+  // reprendre ce geste (le plat du modèle reste le seul barré).
+  const surChoixPlat = (choisi, section) => {
+    const ch = choixPlat;
+    setChoixPlat(null);
+    if (!ch) return;
+    let r;
+    if (ch.mode === 'ajouter') r = M.ajouterPlat(contenu, ch.blocId, section, choisi);
+    else {
+      const t = M.trouverPlat(contenu, ch.blocId, ch.platId);
+      if (!t) return;
+      if (t.plat.origine === 'ajout') r = M.ajouterPlat(M.supprimerPlat(contenu, ch.blocId, ch.platId), ch.blocId, t.plat.section, choisi);
+      else if (t.plat.origine === 'remplacement') r = M.remplacerPlat(M.supprimerPlat(contenu, ch.blocId, ch.platId), ch.blocId, t.plat.remplace, choisi);
+      else r = M.remplacerPlat(contenu, ch.blocId, ch.platId, choisi);
+    }
+    if (!r?.id) return;
+    nes?.add(r.id);
+    onGeste(() => r.contenu);
+  };
+  const supprimerPlat = (b, p) => {
+    const el = trouver(`[data-plat="${p.id}"]`);
+    const suite = () => onGeste((c) => M.supprimerPlat(c, b.id, p.id));
+    if (el) apresDepart(el, suite); else suite();
+  };
+
+  const platEditable = (b, p, i, n, detaille) => {
+    const origine = p.origine || 'modele';
+    const remplace = origine === 'remplacement' ? (b.plats || []).find((x) => x.id === p.remplace) : null;
+    const remplacant = p.retire ? (b.plats || []).find((x) => x.origine === 'remplacement' && x.remplace === p.id && !x.retire) : null;
+    const marque = p.retire
+      ? (remplacant ? `Retiré, remplacé par « ${remplacant.libelle} »` : 'Retiré du menu')
+      : remplace ? `À la place de « ${remplace.libelle} »` : ORIGINE_MARQUE[origine] || '';
+    const classes = ['dv-plat', nes?.has(p.id) ? 'mvt-naissance' : ''].filter(Boolean).join(' ');
+    const items = p.retire
+      ? [remplacant
+        ? { titre: 'Annuler le remplacement', detail: `« ${remplacant.libelle} » part, ce plat revient`, onClick: () => supprimerPlat(b, remplacant) }
+        : { titre: 'Rétablir', detail: 'Le plat revient dans le menu', onClick: () => onGeste((c) => M.retablirPlat(c, b.id, p.id)) }]
+      : [
+        { titre: 'Remplacer', detail: 'Par un plat d’un autre menu ou une fiche', onClick: () => setChoixPlat({ blocId: b.id, mode: 'remplacer', platId: p.id }) },
+        origine === 'modele' ? { titre: 'Retirer du menu', detail: 'Le plat reste barré sur le devis', onClick: () => onGeste((c) => M.retirerPlat(c, b.id, p.id)) } : null,
+        i > 0 ? { titre: 'Monter', onClick: () => onGeste((c) => M.deplacerPlat(c, b.id, p.id, -1)) } : null,
+        i < n - 1 ? { titre: 'Descendre', onClick: () => onGeste((c) => M.deplacerPlat(c, b.id, p.id, 1)) } : null,
+      ];
+    const fin = !p.retire && origine === 'ajout' ? [{ titre: 'Supprimer le plat', danger: true, onClick: () => supprimerPlat(b, p) }]
+      : !p.retire && origine === 'remplacement' ? [{ titre: 'Annuler le remplacement', detail: remplace ? `« ${remplace.libelle} » revient` : undefined, onClick: () => supprimerPlat(b, p) }]
+        : [];
+    return (
+      <div key={p.id} className={classes} data-plat={p.id} data-retire={p.retire ? '' : undefined}>
+        <span data-zone="lib">
+          <span style={p.retire ? s.platRetire : s.plat}>{p.libelle}</span>
+          {marque && <span style={s.marque}>{marque}</span>}
+        </span>
+        {detaille && !p.retire ? (
+          <input
+            data-zone="prix" style={{ ...s.nombre, width: '100%' }} inputMode="decimal" value={p.prix ?? ''} placeholder="0.00"
+            aria-label={`Prix par personne, ${p.libelle}`}
+            onChange={(e) => onGeste((c) => M.prixPlat(c, b.id, p.id, e.target.value))}
+            onBlur={(e) => onGeste((c) => M.prixPlat(c, b.id, p.id, e.target.value === '' ? null : normaliserPrix(e.target.value)))}
+          />
+        ) : <span data-zone="prix" />}
+        <span data-zone="gerer">
+          <BoutonActions
+            id={`dv-plat-${p.id}`} label={<MoreHorizontal size={18} strokeWidth={1.8} aria-hidden="true" />}
+            ariaLabel="Gérer le plat" style={s.cercle} titre={p.libelle}
+            sections={[{ items }, { items: fin }]}
+          />
+        </span>
+      </div>
+    );
+  };
+
+  const blocMenuEditable = (b) => {
+    const calc = parLigne.get(b.id);
+    const { lien, valeur } = quantiteMenu(b);
+    const detaille = b.prix?.mode === 'detaille';
+    const aChoisir = G.valeurTaux(b) === '';
+    const aAjuster = M.prixAAjuster(b);
+    const rubriques = lignesParSection(b.plats);
+    return (
+      <>
+        <div className="dv-ligne dv-menu-prix" data-menu-prix={b.id} data-detail="ferme">
+          <span data-zone="poi" />
+          <span data-zone="lib" style={s.menuLib}>{detaille ? 'Somme des plats, par personne' : 'Prix du menu par personne'}</span>
+          <span data-zone="qte" style={{ position: 'relative', display: 'block', minWidth: 0 }}>
+            {lien && <Link2 size={14} strokeWidth={2} aria-hidden="true" style={s.lienPicto} />}
+            <input
+              style={{ ...s.nombre, width: '100%', paddingLeft: lien ? 22 : 8, ...(lien ? { background: 'var(--piste)' } : null) }}
+              inputMode="decimal" value={valeur ?? ''} aria-label={lien ? lien.nom : 'Quantité'} title={lien ? lien.nom : undefined}
+              onChange={(e) => {
+                onGeste((c) => M.majBlocMenu(c, b.id, { quantite: { lien: null, valeur: e.target.value } }));
+                if (lien) jouer(e.target, 'battement');
+              }}
+              onBlur={(e) => { if (!lien) onGeste((c) => M.majBlocMenu(c, b.id, { quantite: { lien: null, valeur: normaliserQuantite(e.target.value) } })); }}
+            />
+          </span>
+          <span data-zone="uni" style={s.menuUni}>personne</span>
+          {detaille ? (
+            <span data-zone="prix" style={{ ...s.montant, padding: '0 8px' }} data-no-translate>{calc ? chf(calc.prixUnitaire) : ''}</span>
+          ) : (
+            <input
+              data-zone="prix" style={s.nombre} inputMode="decimal" value={b.prix?.parPersonne ?? ''} aria-label="Prix du menu par personne TTC"
+              data-prix-menu={b.id}
+              onChange={(e) => onGeste((c) => M.poserPrixMenu(c, b.id, e.target.value))}
+              onBlur={(e) => onGeste((c) => M.poserPrixMenu(c, b.id, normaliserPrix(e.target.value)))}
+            />
+          )}
+          {champTva(b, aChoisir, true)}
+          <span data-zone="mont" style={s.montant} data-no-translate>{calc ? chf(calc.brut) : ''}</span>
+          <span data-zone="gerer" />
+          {(aAjuster || b.remise || b.offert) && (
+            <div data-zone="sous" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              {aAjuster && (
+                <div style={s.ajuster} data-ajuster={b.id}>
+                  <span style={{ flex: '1 1 220px' }}>Un plat est retiré : le prix par personne n&apos;a pas changé.</span>
+                  <button type="button" style={s.ajoutPlat} onClick={() => ajusterPrix(b)}>Ajuster le prix</button>
+                </div>
+              )}
+              {sousRemiseOffert({
+                id: b.id, remise: b.remise, offert: b.offert, calc,
+                poserRemise: (r) => onGeste((c) => M.majBlocMenu(c, b.id, { remise: r || null })),
+                basculerOffert: () => onGeste((c) => M.majBlocMenu(c, b.id, { offert: !b.offert })),
+              })}
+            </div>
+          )}
+        </div>
+        {rubriques.map((r) => (
+          <div key={r.id} className="dv-rubrique" data-rubrique={r.id}>
+            <div className="dv-rubrique-tete">
+              <span style={s.rubrique}>{plurielSection(r.id)}</span>
+              <button type="button" style={s.ajoutPlat} onClick={() => setChoixPlat({ blocId: b.id, mode: 'ajouter', section: r.id })}>Ajouter un plat</button>
+            </div>
+            {r.lignes.map((p, i) => platEditable(b, p, i, r.lignes.length, detaille))}
+          </div>
+        ))}
+        {!rubriques.length && (
+          <div className="dv-rubrique-tete">
+            <span style={s.rubrique}>Ce menu n&apos;a aucun plat.</span>
+            <button type="button" style={s.ajoutPlat} onClick={() => setChoixPlat({ blocId: b.id, mode: 'ajouter', section: 'plat' })}>Ajouter un plat</button>
+          </div>
+        )}
+      </>
+    );
+  };
+
+  const blocMenuLecture = (b) => {
+    const calc = parLigne.get(b.id);
+    const { valeur } = quantiteMenu(b);
+    const ligne = {
+      id: b.id, genre: 'prestation', unite: 'personne', tvaTaux: b.tvaTaux, quantite: valeur,
+      prixUnitaire: b.prix?.parPersonne, libelle: b.prix?.mode === 'detaille' ? 'Somme des plats, par personne' : 'Prix du menu par personne',
+    };
+    return (
+      <>
+        {ligneLecture(ligne, calc)}
+        {lignesParSection(b.plats).map((r) => (
+          <div key={r.id} className="dv-rubrique" data-rubrique={r.id}>
+            <div className="dv-rubrique-tete"><span style={s.rubrique}>{plurielSection(r.id)}</span></div>
+            {r.lignes.map((p) => {
+              const remplace = p.origine === 'remplacement' ? (b.plats || []).find((x) => x.id === p.remplace) : null;
+              const marque = p.retire ? 'Retiré du menu' : remplace ? `À la place de « ${remplace.libelle} »` : ORIGINE_MARQUE[p.origine] || '';
+              return (
+                <div key={p.id} className="dv-plat dv-plat-lecture" data-plat={p.id} data-retire={p.retire ? '' : undefined}>
+                  <span data-zone="lib">
+                    <span style={p.retire ? s.platRetire : s.plat}>{p.libelle}</span>
+                    {marque && <span style={s.marque}>{marque}</span>}
+                  </span>
+                  {b.prix?.mode === 'detaille' && !p.retire
+                    ? <span data-zone="prix" style={s.montant} data-no-translate>{chf(p.prix)}</span>
+                    : <span data-zone="prix" />}
+                </div>
+              );
+            })}
+          </div>
+        ))}
+      </>
+    );
+  };
+
+  const gererMenu = (b, bi) => {
+    const { lien } = quantiteMenu(b);
+    const detaille = b.prix?.mode === 'detaille';
+    return [
+      { items: [
+        { titre: 'Renommer', onClick: () => focaliser(`[data-titre-bloc="${b.id}"]`, true) },
+        { titre: 'Ajouter un plat', detail: 'Dans la rubrique de votre choix', onClick: () => setChoixPlat({ blocId: b.id, mode: 'ajouter', section: lignesParSection(b.plats)[0]?.id || 'plat' }) },
+        bi > 0 ? { titre: 'Monter le bloc', onClick: () => onGeste((c) => G.deplacerBloc(c, b.id, -1)) } : null,
+        bi < blocs.length - 1 ? { titre: 'Descendre le bloc', onClick: () => onGeste((c) => G.deplacerBloc(c, b.id, 1)) } : null,
+        { titre: 'Dupliquer le bloc', onClick: () => onDupliquerBloc(b.id) },
+      ] },
+      { titre: 'Prix', items: [
+        { titre: 'Prix global par personne', actif: !detaille, onClick: () => onGeste((c) => M.changerModePrix(c, b.id, 'global')) },
+        { titre: 'Prix détaillé par plat', detail: 'Le prix par personne est la somme des plats gardés', actif: detaille, onClick: () => onGeste((c) => M.changerModePrix(c, b.id, 'detaille')) },
+        b.remise
+          ? { titre: 'Retirer la remise', onClick: () => onGeste((c) => M.majBlocMenu(c, b.id, { remise: null })) }
+          : { titre: 'Poser une remise', detail: 'En pourcentage ou en montant, sous le prix', onClick: () => { onGeste((c) => M.majBlocMenu(c, b.id, { remise: { type: 'pct', valeur: '' } })); focaliser(`[data-remise="${b.id}"] input`); } },
+        b.offert
+          ? { titre: 'Ne plus offrir', onClick: () => onGeste((c) => M.majBlocMenu(c, b.id, { offert: false })) }
+          : { titre: 'Offrir', detail: 'Le menu reste sur le devis et ne compte pas dans le total', onClick: () => onGeste((c) => M.majBlocMenu(c, b.id, { offert: true })) },
+      ] },
+      { titre: 'Lier la quantité à', items: [
+        { titre: 'Aucun lien', detail: 'La quantité se saisit à la main', actif: !lien, onClick: () => onGeste((c) => M.lierQuantiteMenu(c, b.id, null)) },
+        ...LIENS_QUANTITE.map((x) => {
+          const v = G.valeurConvives(contenu.convives, x.id);
+          return {
+            titre: x.label, actif: lien?.id === x.id, detail: v !== null ? String(v) : undefined,
+            onClick: () => onGeste((c) => M.lierQuantiteMenu(c, b.id, x.id)),
+          };
+        }),
+      ] },
+      { titre: 'Famille', items: FAMILLES.map((f) => ({
+        titre: f.label, actif: f.id === b.categorieId,
+        onClick: () => onGeste((c) => G.changerFamille(c, b.id, f.id)),
+      })) },
+      { items: [{ titre: 'Supprimer le bloc', danger: true, onClick: () => retirerBloc(b) }] },
+    ];
+  };
+
+  const blocDuChoix = choixPlat ? blocs.find((b) => b.id === choixPlat.blocId) : null;
+  const platDuChoix = choixPlat?.platId ? (blocDuChoix?.plats || []).find((p) => p.id === choixPlat.platId) || null : null;
+
   const ligneADeplacer = deplacement ? G.trouverLigne(contenu, deplacement) : null;
 
   return (
     <div ref={racine} className="dv-blocs" data-glisse={glisse ? '' : undefined}>
-      {!lectureSeule && blocs.some((b) => (b.lignes || []).length > 0) && (
+      {!lectureSeule && blocs.some((b) => (b.lignes || []).length > 0 || b.type === 'menu') && (
         <div className="dv-entete" aria-hidden="true">
           <span />
           <span style={s.intitule}>Désignation</span>
@@ -387,6 +655,11 @@ export default function DevisBlocs({
                 <span style={s.famille}>{libelleFamille(b.categorieId)}</span>
                 <span style={s.totalBloc} data-no-translate>{total !== undefined ? chf(total) : ''}</span>
               </span>
+              {!lectureSeule && b.type === 'menu' && (
+                <span data-zone="gerer">
+                  <BoutonActions id={`dv-bloc-${b.id}`} label="Gérer" style={s.gererBloc} titre={b.titre || 'Menu sans titre'} sections={gererMenu(b, bi)} />
+                </span>
+              )}
               {!lectureSeule && b.type === 'lignes' && (
                 <span data-zone="gerer">
                 <BoutonActions
@@ -409,12 +682,12 @@ export default function DevisBlocs({
                 </span>
               )}
             </div>
-            {b.type !== 'lignes' ? (
+            {b.type === 'menu' ? (lectureSeule ? blocMenuLecture(b) : blocMenuEditable(b)) : b.type !== 'lignes' ? (
               <p style={{ ...sf.remarque, margin: '6px 0' }}>Ce bloc se modifie dans une version plus récente de l&apos;app.</p>
             ) : lignes.map((l, li) => (lectureSeule
               ? ligneLecture(l, parLigne.get(l.id))
               : ligneEditable(l, b, bi, li)))}
-            {!lectureSeule && (
+            {!lectureSeule && b.type === 'lignes' && (
               <div
                 className={`dv-bloc-fin${glisse?.cible && !glisse.cible.avantId && glisse.cible.blocId === b.id ? ' est-cible' : ''}`}
                 data-bloc-fin={b.id}
@@ -430,8 +703,16 @@ export default function DevisBlocs({
         <div className="dv-ajouts">
           <button type="button" style={s.ajout} onClick={() => onAjouterLigne(null)}>Ajouter une ligne</button>
           <button type="button" style={s.ajout} onClick={onAjouterBloc}>Ajouter un bloc</button>
-          <button type="button" style={s.ajout} onClick={onRemplirMenu}>Remplir depuis le menu</button>
+          <button type="button" style={s.ajout} onClick={onAjouterMenu}>Ajouter un menu</button>
         </div>
+      )}
+
+      {choixPlat && blocDuChoix && (
+        <FenetreChoixPlat
+          mode={choixPlat.mode} plat={platDuChoix} section={choixPlat.section || platDuChoix?.section}
+          menus={sources.menus} exclure={blocDuChoix.source} plats={sources.plats} recettes={sources.recettes}
+          onChoisir={surChoixPlat} onClose={() => setChoixPlat(null)}
+        />
       )}
 
       {ligneADeplacer && (

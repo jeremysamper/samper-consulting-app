@@ -10,17 +10,19 @@ import { jouer } from '../../../utils/mouvement.js';
 import { readJson, removeStorageKeys, writeJson } from '../../../utils/storage.js';
 import { NUMEROS_MENU, NUMERO_COMPLEMENTS, TYPES_GROUPE, libelleGroupe } from '../typesGroupe.js';
 import {
-  ETATS_FACTURE, STATUTS_DEVIS, ajouterJours, chf, dateFr, etatDevis, etatFacture, lignesDepuisGroupe, suiviDevis,
+  ETATS_FACTURE, STATUTS_DEVIS, ajouterJours, chf, dateFr, etatDevis, etatFacture, suiviDevis,
 } from '../facturation/calculs.js';
 import { objetDocument } from '../facturation/documents.js';
 import { ouvrirBrouillon, pdfDevis } from '../facturation/actions.js';
 import { Champ, Pastille, TON_DEVIS, TON_FACTURE, sf } from '../facturation/ui.jsx';
 import AccepterDevis from './AccepterDevis.jsx';
 import DevisBlocs from './DevisBlocs.jsx';
+import { FenetreAjouterMenu } from './DevisMenus.jsx';
 import DevisRecap from './DevisRecap.jsx';
 import { CONVIVES } from './referentiel.js';
 import { useTauxTva } from './useTauxTva.js';
 import * as G from './gestes.js';
+import { blocDepuisMenu, lignesSupplements } from './menuPersonnalise.js';
 import './devis.css';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -113,6 +115,7 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
   const [change, setChange] = useState(false);
   const [enCours, setEnCours] = useState(false);
   const [accepter, setAccepter] = useState(false);
+  const [ajoutMenu, setAjoutMenu] = useState(false);
   const [notes, setNotes] = useState(devis?.notes || '');
   const [confirmer, setConfirmer] = useState(false);
   const [retour, setRetour] = useState(0);
@@ -217,19 +220,28 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
   const ajouterBloc = () => poser(G.ajouterBloc(contenu, { titre: '', categorieId: 'autre' }), (id) => `[data-titre-bloc="${id}"]`);
   const dupliquerLigne = (id) => poser(G.dupliquerLigne(contenu, id), (n) => `[data-champ-lib="${n}"]`);
   const dupliquerBloc = (id) => poser(G.dupliquerBloc(contenu, id), (n) => `[data-titre-bloc="${n}"]`);
-  const remplirMenu = () => {
-    const c = contenu.convives || {};
-    const enfants = Number(c.enfants) || 0;
-    const groupe = {
-      typeGroupe: form.typeGroupe, menuNumero: form.menuNumero, nbPax: (Number(c.adultes) || 0) + enfants,
-      nbEnfants: enfants, dateEvenement: form.dateEvenement, choix: groupeRelie?.choix || {},
-    };
-    const menu = form.menuNumero ? ctx.menuDe(form.typeGroupe, form.menuNumero) : null;
-    const lignes = lignesDepuisGroupe({ groupe, menu, complements: ctx.menuDe(form.typeGroupe, NUMERO_COMPLEMENTS), menus: ctx.menus });
-    const bloc = G.blocDepuisLignesMenu(lignes, { titre: form.menuNumero ? libelleGroupe(form.typeGroupe, form.menuNumero) : 'Menu' });
-    poser({ contenu: G.normaliser({ ...contenu, blocs: [...contenu.blocs, bloc] }), id: bloc.id });
+  // « Ajouter un menu » : la copie du menu choisi en bloc menu. Devis relié à
+  // un groupe qui a des suppléments (emprunts, formules, stations) : ils
+  // arrivent une fois, en lignes, dans un bloc « Suppléments du menu ».
+  const TITRE_SUPPLEMENTS = 'Suppléments du menu';
+  const ajouterMenu = (menu) => {
+    setAjoutMenu(false);
+    const bloc = blocDepuisMenu(menu, { convives: contenu.convives });
+    const blocs = [...contenu.blocs, bloc];
+    if (groupeRelie && !contenu.blocs.some((b) => b.titre === TITRE_SUPPLEMENTS)) {
+      const lignes = lignesSupplements({
+        groupe: groupeRelie,
+        menu: ctx.menuDe(groupeRelie.typeGroupe, groupeRelie.menuNumero),
+        complements: ctx.menuDe(groupeRelie.typeGroupe, NUMERO_COMPLEMENTS),
+        menus: ctx.menus,
+      });
+      if (lignes.length) blocs.push(G.blocDepuisLignesMenu(lignes, { titre: TITRE_SUPPLEMENTS }));
+    }
+    poser({ contenu: G.normaliser({ ...contenu, blocs }), id: bloc.id });
+    // Le menu du devis, s'il n'était pas encore arrêté : celui qu'on ajoute.
+    if (!form.menuNumero && menu.typeGroupe === form.typeGroupe) set('menuNumero', Number(menu.numero));
     requestAnimationFrame(() => page?.querySelector(`[data-bloc="${bloc.id}"]`)?.scrollIntoView({ block: 'nearest' }));
-    notify('Lignes du menu ajoutées dans un nouveau bloc : choisissez leur taux de TVA.', 'info');
+    notify('Menu ajouté au devis : choisissez son taux de TVA.', 'info');
   };
   const appliquerTaux = (code) => {
     const r = G.appliquerTauxSansTaux(contenu, code, contexteTaux);
@@ -419,7 +431,9 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
   const formVu = fige ? enBase : form;
   const convives = contenuVu.convives || {};
   const pax = (Number(convives.adultes) || 0) + (Number(convives.enfants) || 0);
-  const nbLignes = contenuVu.blocs.reduce((n, b) => n + (Array.isArray(b.lignes) ? b.lignes.filter((l) => !G.ligneVide(l)).length : 0), 0);
+  const nbLignes = contenuVu.blocs.reduce((n, b) => n + (b.type === 'menu' ? 1
+    : Array.isArray(b.lignes) ? b.lignes.filter((l) => !G.ligneVide(l)).length : 0), 0);
+  const sources = { menus: ctx.menus, plats: ctx.cuisine?.plats, recettes: ctx.cuisine?.recettes };
   const nbBlocs = contenuVu.blocs.length;
   const basculer = (k) => setOuvertes((o) => ({ ...o, [k]: !o[k] }));
   const resumeConvives = CONVIVES.filter((c) => Number(convives[c.id]) > 0)
@@ -525,8 +539,8 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
               <DevisBlocs
                 contenu={contenuVu} calcul={calcul} codes={codes} contexteTaux={contexteTaux} lectureSeule={fige}
                 assujetti={reglages.assujettiTva !== false} nes={nes.current} onGeste={geste}
-                onAjouterLigne={ajouterLigne} onAjouterBloc={ajouterBloc} onRemplirMenu={remplirMenu}
-                onDupliquerLigne={dupliquerLigne} onDupliquerBloc={dupliquerBloc}
+                onAjouterLigne={ajouterLigne} onAjouterBloc={ajouterBloc} onAjouterMenu={() => setAjoutMenu(true)}
+                onDupliquerLigne={dupliquerLigne} onDupliquerBloc={dupliquerBloc} sources={sources}
               />
             </Section>
 
@@ -616,6 +630,7 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
       </div>
 
       {accepter && <AccepterDevis devis={enBase} ctx={ctx} dejaAccepte={fige} onClose={() => setAccepter(false)} />}
+      {ajoutMenu && <FenetreAjouterMenu menus={ctx.menus} typeGroupe={form.typeGroupe} onChoisir={ajouterMenu} onClose={() => setAjoutMenu(false)} />}
 
       {confirmer && (
         <Fenetre

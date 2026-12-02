@@ -207,9 +207,11 @@ export const poserPrixMenu = (contenu, blocId, parPersonne) => mapBloc(contenu, 
 }));
 
 // La quantité d'un bloc menu suit toujours des convives (adultes au départ).
-export const lierQuantiteMenu = (contenu, blocId, lien) => mapBloc(contenu, blocId, (b) => ({
-  ...b, quantite: { lien, valeur: valeurConvives(contenu.convives, lien) ?? normaliserQuantite(b.quantite?.valeur) },
-}));
+// Sans lien, la quantité garde la valeur qu'elle affichait.
+export const lierQuantiteMenu = (contenu, blocId, lien) => mapBloc(contenu, blocId, (b) => {
+  const actuelle = valeurConvives(contenu.convives, b.quantite?.lien) ?? normaliserQuantite(b.quantite?.valeur);
+  return { ...b, quantite: { lien: lien || null, valeur: (lien ? valeurConvives(contenu.convives, lien) : null) ?? actuelle } };
+});
 
 export const majBlocMenu = (contenu, blocId, champs) => mapBloc(contenu, blocId, (b) => ({ ...b, ...champs }));
 

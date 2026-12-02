@@ -130,8 +130,10 @@ export function lierQuantite(contenu, ligneId, lien) {
 export function ajouterLigne(contenu, blocId = null, partiel = {}) {
   const ligne = nouvelleLigne(partiel);
   let base = contenu;
-  if (!(base.blocs || []).length) base = ajouterBloc(base, { titre: 'Prestations' }).contenu;
-  const cible = blocId && base.blocs.some((b) => b.id === blocId) ? blocId : base.blocs[base.blocs.length - 1].id;
+  // Une ligne ne va jamais dans un bloc menu (il porte des plats).
+  const deLignes = (b) => b.type !== 'menu';
+  if (!(base.blocs || []).some(deLignes)) base = ajouterBloc(base, { titre: 'Prestations' }).contenu;
+  const cible = blocId && base.blocs.some((b) => b.id === blocId && deLignes(b)) ? blocId : base.blocs.filter(deLignes).at(-1).id;
   return { contenu: mapBloc(base, cible, (b) => ({ ...b, lignes: [...lignesDe(b), ligne] })), id: ligne.id };
 }
 
@@ -150,14 +152,14 @@ export function dupliquerLigne(contenu, ligneId) {
 }
 
 export function retirerLigne(contenu, ligneId) {
-  return avecBlocs(contenu, (blocs) => blocs.map((b) => ({ ...b, lignes: lignesDe(b).filter((l) => l.id !== ligneId) })));
+  return avecBlocs(contenu, (blocs) => blocs.map((b) => (b.type === 'menu' ? b : { ...b, lignes: lignesDe(b).filter((l) => l.id !== ligneId) })));
 }
 
 // Pose la ligne dans le bloc donné, avant la ligne `avantId` (à la fin sans
 // elle). La ligne retirée d'abord, l'ordre des autres ne bouge pas.
 export function deplacerLigneAvant(contenu, ligneId, blocId, avantId = null) {
   const t = trouverLigne(contenu, ligneId);
-  if (!t || !(contenu.blocs || []).some((b) => b.id === blocId) || avantId === ligneId) return contenu;
+  if (!t || !(contenu.blocs || []).some((b) => b.id === blocId && b.type !== 'menu') || avantId === ligneId) return contenu;
   const sans = retirerLigne(contenu, ligneId);
   return mapBloc(sans, blocId, (b) => {
     const lignes = [...lignesDe(b)];
@@ -184,7 +186,10 @@ export function deplacerLigne(contenu, ligneId, sens) {
       return { ...b, lignes: l };
     });
   }
-  const voisin = blocs[t.bi + (sens < 0 ? -1 : 1)];
+  // Au bord, le bloc de lignes voisin ; un bloc menu se saute.
+  const voisin = sens < 0
+    ? blocs.slice(0, t.bi).filter((b) => b.type !== 'menu').at(-1)
+    : blocs.slice(t.bi + 1).find((b) => b.type !== 'menu');
   if (!voisin) return contenu;
   if (sens < 0) return deplacerLigneAvant(contenu, ligneId, voisin.id, null);
   return deplacerLigneAvant(contenu, ligneId, voisin.id, lignesDe(voisin)[0]?.id || null);
@@ -218,7 +223,9 @@ export function dupliquerBloc(contenu, blocId) {
   const i = (contenu.blocs || []).findIndex((b) => b.id === blocId);
   if (i < 0) return { contenu, id: null };
   const source = JSON.parse(JSON.stringify(contenu.blocs[i]));
-  const copie = { ...source, id: nouvelIdBloc(), lignes: lignesDe(source).map((l) => ({ ...l, id: nouvelId() })) };
+  const copie = source.type === 'menu'
+    ? { ...source, id: nouvelIdBloc() }
+    : { ...source, id: nouvelIdBloc(), lignes: lignesDe(source).map((l) => ({ ...l, id: nouvelId() })) };
   return {
     contenu: avecBlocs(contenu, (blocs) => { const l = [...blocs]; l.splice(i + 1, 0, copie); return l; }),
     id: copie.id,
