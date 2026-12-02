@@ -2,11 +2,12 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { ChevronDown } from 'lucide-react';
 import EcranTache from '../../../components/parcours/EcranTache.jsx';
 import { usePageActive } from '../../../components/parcours/pageActive.js';
-import { Panneau } from '../../../components/ui/index.jsx';
+import { Panneau, SegmentedTabs } from '../../../components/ui/index.jsx';
 import { BoutonActions, Choix, Fenetre, st } from '../../../components/ui/Fenetres.jsx';
 import { notify } from '../../../components/toast/index.js';
 import { useBackLayer } from '../../../hooks/useBackLayer.js';
-import { jouer } from '../../../utils/mouvement.js';
+import { lireVersionsDevis } from '../../../hooks/useFacturationGroupes.js';
+import { apresDepart, jouer } from '../../../utils/mouvement.js';
 import { readJson, removeStorageKeys, writeJson } from '../../../utils/storage.js';
 import { NUMEROS_MENU, NUMERO_COMPLEMENTS, TYPES_GROUPE, libelleGroupe } from '../typesGroupe.js';
 import {
@@ -15,7 +16,7 @@ import {
 import { objetDocument } from '../facturation/documents.js';
 import { ouvrirBrouillon, pdfDevis } from '../facturation/actions.js';
 import { Champ, Pastille, TON_DEVIS, TON_FACTURE, sf } from '../facturation/ui.jsx';
-import AccepterDevis from './AccepterDevis.jsx';
+import AcceptationDevis from './AcceptationDevis.jsx';
 import AjoutDevis from './AjoutDevis.jsx';
 import DevisBlocs from './DevisBlocs.jsx';
 import DevisRecap from './DevisRecap.jsx';
@@ -25,6 +26,7 @@ import { useCatalogueDevis } from './useCatalogueDevis.js';
 import * as C from './catalogue.js';
 import * as G from './gestes.js';
 import { blocDepuisMenu, lignesSupplements } from './menuPersonnalise.js';
+import * as V from './variantes.js';
 import './devis.css';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -43,6 +45,13 @@ import './devis.css';
 //
 // Un devis accepté s'affiche en lecture seule ; ses notes restent modifiables
 // et ses gestes (Facturer, relier, rouvrir) ne changent pas.
+//
+// Lot 5 (02.12.2026) : variantes en pilules au-dessus du tableau (le tableau
+// montre la variante affichée, ses gestes passent par sa vue, variantes.js),
+// options dans le récapitulatif, section « Acceptation » ouverte par le geste
+// Accepté (elle remplace la fenêtre d'avant), versions figées par la base
+// (en-tête, liste, lecture d'une version avec son PDF), section « Document
+// client » pour les réglages du PDF.
 // ─────────────────────────────────────────────────────────────────────────────
 
 // Deux colonnes seulement si le tableau garde sa rangée unique (700 px, le
@@ -88,6 +97,8 @@ const momentFr = (ts) => {
   const heure = d.toLocaleTimeString('fr-CH', { timeZone: 'Europe/Zurich', hour: '2-digit', minute: '2-digit' });
   return `${jour}, ${heure}`;
 };
+const jourFr = (ts) => (ts ? new Date(ts).toLocaleDateString('fr-CH', { timeZone: 'Europe/Zurich', day: '2-digit', month: '2-digit', year: 'numeric' }) : '');
+const ETAT_VERSION_LE = { envoye: 'envoyée le', accepte: 'acceptée le' };
 
 function Section({ id, titre, resume, ouverte, onBascule, children }) {
   return (
@@ -126,8 +137,19 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
   const [retour, setRetour] = useState(0);
   const [recapOuvert, setRecapOuvert] = useState(false);
   const [ouvertes, setOuvertes] = useState(() => (existant
-    ? { client: false, convives: false, devis: true, conditions: false, suivi: true }
-    : { client: true, convives: true, devis: true, conditions: false, suivi: true }));
+    ? { client: false, convives: false, devis: true, conditions: false, document: false, suivi: true, acceptation: true }
+    : { client: true, convives: true, devis: true, conditions: false, document: false, suivi: true, acceptation: true }));
+  // Variante affichée (lot 5) : celle choisie aux pilules, sinon la retenue,
+  // sinon la première (V.varianteAffichee).
+  const [vidChoisie, setVid] = useState(null);
+  const vidRef = useRef(null);
+  vidRef.current = vidChoisie;
+  const [nommer, setNommer] = useState(null); // { id, nom } : nommer une variante
+  // Versions figées par la base : lues à l'ouverture, puis après chaque envoi
+  // ou acceptation (la table n'est pas en temps réel).
+  const [versions, setVersions] = useState({ etat: 'attente', liste: [], erreur: null });
+  const [fenetreVersions, setFenetreVersions] = useState(false);
+  const [versionVue, setVersionVue] = useState(null);
   // Brouillon plus récent que la version enregistrée : lu ici (lecture
   // seule), proposé dans un bandeau, effacé seulement par un geste.
   const [brouillon, setBrouillon] = useState(() => {
@@ -138,17 +160,54 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
   const nes = useRef(new Set());
   const verrou = useRef(false);
   const monte = useRef(true);
-  useEffect(() => () => { monte.current = false; }, []);
+  // Remis à vrai à chaque montage : un effet rejoué (rechargement à chaud,
+  // double montage) ne doit pas laisser l'écran sourd aux lectures.
+  useEffect(() => { monte.current = true; return () => { monte.current = false; }; }, []);
 
   const idGroupe = enBase ? enBase.groupeEvenementId : form.groupeEvenementId;
   const groupeRelie = idGroupe ? ctx.groupes.find((g) => g.id === idGroupe) || null : null;
 
+  // ── Versions ──
+  const idDevis = devis?.id || null;
+  const relireVersions = useCallback(async () => {
+    if (!idDevis) return;
+    setVersions((v) => ({ ...v, etat: 'chargement', erreur: null }));
+    const r = await lireVersionsDevis(idDevis);
+    if (!monte.current) return;
+    setVersions(r.error ? { etat: 'erreur', liste: [], erreur: r.error } : { etat: 'pret', liste: r.data, erreur: null });
+  }, [idDevis]);
+  // Relue aussi quand le statut ou la date d'envoi changent (envoi,
+  // acceptation, ici ou sur un autre appareil).
+  useEffect(() => { relireVersions(); }, [relireVersions, enBase?.statut, enBase?.envoyeLe, enBase?.accepteLe]);
+  const derniere = versions.liste[versions.liste.length - 1] || null;
+  const numeroVersion = enBase?.versionCourante || 1;
+  const enPreparation = Boolean(derniere) && numeroVersion > derniere.version;
+
   // ── Taux et calcul ──
   const { taux, statut: statutTaux, relire: relireTaux } = useTauxTva();
-  const contenuVu = useMemo(() => (fige ? G.contenuALOuverture(enBase) : contenu), [fige, enBase, contenu]);
-  const date = G.dateDesTaux(fige ? enBase : form, aujourdhui);
+  const lecture = fige || Boolean(versionVue);
+  const contenuVu = useMemo(() => {
+    if (versionVue) return G.contenuALOuverture({ ...enBase, contenu: versionVue.contenu, lignes: versionVue.lignes });
+    return fige ? G.contenuALOuverture(enBase) : contenu;
+  }, [versionVue, fige, enBase, contenu]);
+  const date = G.dateDesTaux(fige || versionVue ? enBase : form, aujourdhui);
   const contexteTaux = useMemo(() => ({ taux: taux || [], date }), [taux, date]);
-  const calcul = useMemo(() => (statutTaux === 'pret' ? G.calculer(contenuVu, contexteTaux) : null), [statutTaux, contenuVu, contexteTaux]);
+  const variantesVues = contenuVu.variantes || [];
+  const plusieurs = variantesVues.length > 1;
+  const vid = V.varianteAffichee(contenuVu, vidChoisie);
+  const nomVariante = variantesVues.find((v) => v.id === vid)?.nom || '';
+  const vue = useMemo(() => V.vueDeVariante(contenuVu, vid), [contenuVu, vid]);
+  // Le calcul de la variante affichée ; ses totaux par variante suivent.
+  const calcul = useMemo(() => (statutTaux === 'pret'
+    ? G.calculer(plusieurs ? { ...contenuVu, varianteRetenue: vid } : contenuVu, contexteTaux)
+    : null), [statutTaux, contenuVu, plusieurs, vid, contexteTaux]);
+  const autreEnErreur = useMemo(() => (statutTaux === 'pret' && calcul && !calcul.erreurs.length
+    ? G.varianteEnErreur(contenuVu, contexteTaux) : null), [statutTaux, calcul, contenuVu, contexteTaux]);
+  const partages = useMemo(() => {
+    const m = new Map();
+    variantesVues.forEach((v) => v.blocs.forEach((b) => m.set(b, (m.get(b) || 0) + 1)));
+    return m;
+  }, [variantesVues]);
   const codes = useMemo(() => (statutTaux === 'pret' ? G.codesALaDate(taux, date) : []), [statutTaux, taux, date]);
   const nbSansTaux = (calcul?.erreurs || []).filter((e) => e.motif === 'tva_a_choisir').length;
 
@@ -212,7 +271,22 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
   // ── Gestes ──
   const marquer = () => setChange(true);
   const set = (k, v) => { setForm((p) => ({ ...p, [k]: v })); marquer(); };
-  const geste = useCallback((f) => { setContenu((c) => f(c)); setChange(true); }, []);
+  // Un geste du tableau s'applique à la vue de la variante affichée, puis la
+  // vue revient dans le devis (V.fusionnerVue) ; sans variante, c'est le devis.
+  const geste = useCallback((f) => {
+    setContenu((c) => {
+      const id = V.varianteAffichee(c, vidRef.current);
+      return V.fusionnerVue(c, id, f(V.vueDeVariante(c, id)));
+    });
+    setChange(true);
+  }, []);
+  // Même chose pour un geste qui rend { contenu, id, ... } (poser).
+  const vidEdition = V.varianteAffichee(contenu, vidChoisie);
+  const vueEdition = V.vueDeVariante(contenu, vidEdition);
+  const surVue = (f) => {
+    const r = f(vueEdition);
+    return { ...r, contenu: V.fusionnerVue(contenu, vidEdition, r.contenu) };
+  };
   const focaliser = (sel, choisir = false) => requestAnimationFrame(() => {
     const el = page?.querySelector(sel);
     if (!el) return;
@@ -227,21 +301,21 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
   };
   // Une ligne neuve prend le taux par défaut de la catégorie de son bloc, s'il
   // est posé ; sinon « TVA à choisir » (plan 2.4).
-  const ajouterLigne = (blocId) => poser(G.ajouterLigne(contenu, blocId, C.tvaDuBloc(contenu, blocId, ctxCatalogue)), (id) => `[data-champ-lib="${id}"]`);
-  const ajouterBloc = () => poser(G.ajouterBloc(contenu, { titre: '', categorieId: 'autre' }), (id) => `[data-titre-bloc="${id}"]`);
+  const ajouterLigne = (blocId) => poser(surVue((x) => G.ajouterLigne(x, blocId, C.tvaDuBloc(x, blocId, ctxCatalogue))), (id) => `[data-champ-lib="${id}"]`);
+  const ajouterBloc = () => poser(surVue((x) => G.ajouterBloc(x, { titre: '', categorieId: 'autre' })), (id) => `[data-titre-bloc="${id}"]`);
   const versLigne = (id) => requestAnimationFrame(() => page?.querySelector(`[data-ligne="${id}"]`)?.scrollIntoView({ block: 'nearest' }));
   // Champ « Ajouter » : une prestation du catalogue, une ligne libre, un modèle.
   const ajouterPrestation = (p) => {
-    const r = C.ajouterPrestation(contenu, p, ctxCatalogue);
+    const r = surVue((x) => C.ajouterPrestation(x, p, ctxCatalogue));
     if (r.blocNe) nes.current.add(r.blocNe);
     poser(r, (id) => `[data-champ-lib="${id}"]`);
     versLigne(r.id);
   };
   const ajouterLibre = (texte) => {
-    poser(C.ajouterLigneLibre(contenu, texte, ctxCatalogue), (id) => `[data-champ-lib="${id}"]`);
+    poser(surVue((x) => C.ajouterLigneLibre(x, texte, ctxCatalogue)), (id) => `[data-champ-lib="${id}"]`);
   };
   const appliquerModele = (m) => {
-    const r = C.appliquerModele(contenu, m, statutTaux === 'pret' ? contexteTaux : {});
+    const r = surVue((x) => C.appliquerModele(x, m, statutTaux === 'pret' ? contexteTaux : {}));
     r.ids.forEach((id) => nes.current.add(id));
     setContenu(r.contenu);
     marquer();
@@ -249,29 +323,31 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
     notify(r.remplace ? 'Le devis reprend le modèle.' : 'Les blocs du modèle sont ajoutés au devis.', 'success');
   };
   const modelesProposes = C.modelesDuType(catalogue.modeles, form.typeGroupe);
+  // Le modèle garde la variante affichée.
   const ouvrirEnregistrerModele = () => {
-    if (C.devisVide(contenuVu)) { notify('Le devis est vide : rien à garder comme modèle.', 'warning'); return; }
+    if (C.devisVide(vue)) { notify('Le devis est vide : rien à garder comme modèle.', 'warning'); return; }
     const type = (fige ? enBase : form).typeGroupe || null;
     setModeleForm({ nom: (fige ? enBase : form).titre || '', typeGroupe: type });
   };
   async function enregistrerModele() {
     const nom = String(modeleForm?.nom || '').trim();
     if (!nom) { notify('Donnez un nom au modèle.', 'warning'); return; }
-    const r = await catalogue.creerModele({ nom, typeGroupe: modeleForm.typeGroupe || null, contenu: C.contenuDeModele(contenuVu) });
+    const r = await catalogue.creerModele({ nom, typeGroupe: modeleForm.typeGroupe || null, contenu: C.contenuDeModele(vue) });
     if (r.error) { notify(r.error, 'error'); return; }
     if (monte.current) setModeleForm(null);
     notify('Modèle enregistré : il se propose aux devis neufs de ce type.', 'success');
   }
-  const dupliquerLigne = (id) => poser(G.dupliquerLigne(contenu, id), (n) => `[data-champ-lib="${n}"]`);
-  const dupliquerBloc = (id) => poser(G.dupliquerBloc(contenu, id), (n) => `[data-titre-bloc="${n}"]`);
+  const dupliquerLigne = (id) => poser(surVue((x) => G.dupliquerLigne(x, id)), (n) => `[data-champ-lib="${n}"]`);
+  const dupliquerBloc = (id) => poser(surVue((x) => G.dupliquerBloc(x, id)), (n) => `[data-titre-bloc="${n}"]`);
   // Un menu choisi au champ « Ajouter » : la copie du menu en bloc menu. Devis relié à
   // un groupe qui a des suppléments (emprunts, formules, stations) : ils
   // arrivent une fois, en lignes, dans un bloc « Suppléments du menu ».
   const TITRE_SUPPLEMENTS = 'Suppléments du menu';
   const ajouterMenu = (menu) => {
-    const bloc = blocDepuisMenu(menu, { convives: contenu.convives });
-    const blocs = [...contenu.blocs, bloc];
-    if (groupeRelie && !contenu.blocs.some((b) => b.titre === TITRE_SUPPLEMENTS)) {
+    const base = vueEdition;
+    const bloc = blocDepuisMenu(menu, { convives: base.convives });
+    const blocs = [...base.blocs, bloc];
+    if (groupeRelie && !base.blocs.some((b) => b.titre === TITRE_SUPPLEMENTS)) {
       const lignes = lignesSupplements({
         groupe: groupeRelie,
         menu: ctx.menuDe(groupeRelie.typeGroupe, groupeRelie.menuNumero),
@@ -280,7 +356,7 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
       });
       if (lignes.length) blocs.push(G.blocDepuisLignesMenu(lignes, { titre: TITRE_SUPPLEMENTS }));
     }
-    poser({ contenu: G.normaliser({ ...contenu, blocs }), id: bloc.id });
+    poser(surVue(() => ({ contenu: G.normaliser({ ...base, blocs }), id: bloc.id })));
     // Le menu du devis, s'il n'était pas encore arrêté : celui qu'on ajoute.
     if (!form.menuNumero && menu.typeGroupe === form.typeGroupe) set('menuNumero', Number(menu.numero));
     requestAnimationFrame(() => page?.querySelector(`[data-bloc="${bloc.id}"]`)?.scrollIntoView({ block: 'nearest' }));
@@ -301,22 +377,63 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
     notify(r.n > 1 ? `${r.n} lignes mises à jour.` : 'Une ligne mise à jour.', 'success');
   };
 
+  // ── Variantes et options (lot 5) ──
+  const modifier = (f) => { setContenu((c) => f(c)); marquer(); };
+  const ajouterUneVariante = () => {
+    const r = V.ajouterVariante(contenu, vidEdition);
+    setContenu(r.contenu);
+    marquer();
+    setVid(r.id);
+    setNommer({ id: r.id, nom: r.contenu.variantes.find((v) => v.id === r.id)?.nom || '' });
+  };
+  const validerNom = () => {
+    if (!nommer) return;
+    const nom = String(nommer.nom || '').trim();
+    if (!nom) { notify('Donnez un nom à la variante.', 'warning'); return; }
+    modifier((c) => V.renommerVariante(c, nommer.id, nom));
+    setNommer(null);
+  };
+  const supprimerLaVariante = () => {
+    if (!window.confirm(`Supprimer la variante « ${nomVariante || 'sans nom'} » ? Ses blocs propres partent avec elle, les blocs partagés restent aux autres.`)) return;
+    modifier((c) => V.supprimerVariante(c, vidEdition));
+    setVid(null);
+  };
+  const dupliquerPourVariante = (blocId) => poser(V.dupliquerPourVariante(contenu, vidEdition, blocId), (n) => `[data-titre-bloc="${n}"]`);
+  const retirerDeVariante = (blocId) => {
+    const el = page?.querySelector(`[data-bloc="${blocId}"]`);
+    const id = vidEdition;
+    const suite = () => modifier((c) => V.retirerDeVariante(c, id, blocId));
+    if (el) apresDepart(el, suite); else suite();
+  };
+  const changerEtatOption = (id, etat) => modifier((c) => V.etatOption(c, id, etat));
+
   // Ce qui refuse enregistrement, PDF, envoi et acceptation, avec la raison.
   const raisonRefus = () => {
     if (statutTaux !== 'pret') return 'Les taux de TVA ne sont pas lus : le devis ne peut pas être calculé.';
     if (calcul?.erreurs.length) return G.raisonErreurs(calcul.erreurs);
+    if (autreEnErreur) {
+      const r = G.raisonErreurs(autreEnErreur.erreurs);
+      return `Dans la variante « ${autreEnErreur.nom || 'sans nom'} » : ${r.charAt(0).toLowerCase()}${r.slice(1)}`;
+    }
     return null;
   };
-  const signalerProbleme = () => {
-    const el = page?.querySelector('[data-tva-a-choisir]') || page?.querySelector('[data-alerte="tva"]');
-    if (!el) return;
-    el.scrollIntoView({ block: 'center' });
-    jouer(el, 'secousse');
+  // Montre la ligne en cause ; si elle est dans une autre variante, l'affiche d'abord.
+  const signalerProbleme = (varianteId = null) => {
+    const montrer = () => {
+      const el = page?.querySelector('[data-tva-a-choisir]') || page?.querySelector('[data-alerte="tva"]');
+      if (!el) return;
+      el.scrollIntoView({ block: 'center' });
+      jouer(el, 'secousse');
+    };
+    if (varianteId && varianteId !== vid) {
+      setVid(varianteId);
+      requestAnimationFrame(() => requestAnimationFrame(montrer));
+    } else montrer();
   };
   const verifier = () => {
     if (change || !enBase) { notify("Enregistrez d'abord le devis.", 'warning'); return false; }
     const r = raisonRefus();
-    if (r) { notify(r, 'warning'); signalerProbleme(); return false; }
+    if (r) { notify(r, 'warning'); signalerProbleme(calcul?.erreurs.length ? null : autreEnErreur?.id); return false; }
     return true;
   };
 
@@ -325,7 +442,7 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
     const p = G.preparerEnregistrement({ form, contenu, ...contexteTaux });
     if (p.erreur) {
       notify(p.erreur, 'warning');
-      if (!String(form.clientNom || '').trim()) { setOuvertes((o) => ({ ...o, client: true })); focaliser('[data-champ="clientNom"]'); } else signalerProbleme();
+      if (!String(form.clientNom || '').trim()) { setOuvertes((o) => ({ ...o, client: true })); focaliser('[data-champ="clientNom"]'); } else signalerProbleme(p.varianteId || null);
       return;
     }
     verrou.current = true;
@@ -356,24 +473,62 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
   }
 
   // PDF et envoi partent de la version enregistrée (numéro, total de la base).
-  async function pdf() {
+  // Un devis v2 sort au document v2, titré avec son numéro de version.
+  const optionsPdf = (extra = {}) => ({
+    ...contexteTaux, version: numeroVersion, varianteId: vid, categories: catalogue.categories, ...extra,
+  });
+  async function pdf(comparatif = false) {
     if (!fige && !verifier()) return;
     setEnCours(true);
-    try { await pdfDevis(enBase, ctx); } finally { if (monte.current) setEnCours(false); }
+    try { await pdfDevis(enBase, ctx, optionsPdf({ comparatif })); } finally { if (monte.current) setEnCours(false); }
   }
+  // PDF d'une version figée : son contenu, ses lignes, son total.
+  async function pdfVersion(comparatif = false) {
+    if (!versionVue) return;
+    const d = { ...enBase, contenu: versionVue.contenu, lignes: versionVue.lignes, total: versionVue.total, numero: versionVue.numero || enBase.numero };
+    setEnCours(true);
+    try {
+      await pdfDevis(d, ctx, versionVue.contenu?.v === 2 ? optionsPdf({ version: versionVue.version, comparatif }) : null);
+    } finally { if (monte.current) setEnCours(false); }
+  }
+  // Chaque envoi repose la date d'envoi avec le statut : la base fige une
+  // version si le devis a changé depuis la dernière. Avec des variantes, le
+  // PDF joint est le comparatif.
   async function envoyer() {
     if (!verifier()) return;
     if (!enBase.clientEmail) notify("Pas d'e-mail client : le brouillon s'ouvre sans destinataire.", 'info');
     ouvrirBrouillon('devis', enBase, ctx);
     setEnCours(true);
     try {
-      await pdfDevis(enBase, ctx);
-      if (enBase.statut === 'brouillon') {
-        const r = await facturation.changerStatutDevis(enBase.id, 'envoye');
-        if (r.error) notify(r.error, 'error');
-      }
+      await pdfDevis(enBase, ctx, optionsPdf({ comparatif: plusieurs }));
+      const r = await facturation.envoyerDevis(enBase.id);
+      if (r.error) notify(r.error, 'error');
     } finally { if (monte.current) setEnCours(false); }
   }
+  async function marquerEnvoye() {
+    if (!verifier()) return;
+    setEnCours(true);
+    const r = await facturation.envoyerDevis(enBase.id);
+    if (monte.current) setEnCours(false);
+    if (r.error) notify(r.error, 'error');
+    else notify(enPreparation ? `Version ${numeroVersion} marquée comme envoyée.` : 'Devis envoyé.', 'success');
+  }
+  const ouvrirAcceptation = () => {
+    setOuvertes((o) => ({ ...o, acceptation: true }));
+    setAccepter(true);
+    requestAnimationFrame(() => page?.querySelector('[data-section="acceptation"]')?.scrollIntoView({ block: 'start' }));
+  };
+  const ouvrirVersions = () => {
+    setFenetreVersions(true);
+    if (versions.etat !== 'chargement') relireVersions();
+  };
+  const voirVersion = (v) => {
+    setFenetreVersions(false);
+    setAccepter(false);
+    setVid(null);
+    setVersionVue(v);
+  };
+  const revenirAuDevis = () => { setVersionVue(null); setVid(null); };
   async function statutVers(s, verifie = false) {
     if (verifie && !verifier()) return;
     setEnCours(true);
@@ -398,12 +553,15 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
 
   // ── Fermer : Retour, geste retour, Échap ──
   const demanderFermeture = () => {
-    if (change && !fige && !enCours) setConfirmer(true);
+    if (versionVue) revenirAuDevis();
+    else if (change && !fige && !enCours) setConfirmer(true);
     else onFermer();
   };
   const demanderRef = useRef(demanderFermeture);
   demanderRef.current = demanderFermeture;
   useBackLayer(!confirmer, () => demanderRef.current(), `devis-ecran-${retour}`);
+  // Une version ouverte se referme par le retour avant l'écran.
+  useBackLayer(Boolean(versionVue), revenirAuDevis, 'devis-version');
   const pageActive = usePageActive();
   useEffect(() => {
     if (!pageActive) return undefined;
@@ -420,65 +578,114 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
 
   // ── En-tête ──
   const titre = existant ? <>Devis <span data-no-translate>{enBase?.numero || ''}</span></> : 'Nouveau devis';
+  const nb = (n) => <span data-no-translate>{n}</span>;
+  let texteVersion = null;
+  if (versionVue) {
+    texteVersion = <span>Version {nb(versionVue.version)}, {ETAT_VERSION_LE[versionVue.statut]} {nb(jourFr(versionVue.creeLe))}</span>;
+  } else if (existant && enPreparation) {
+    texteVersion = <span>Version {nb(numeroVersion)} en préparation, version {nb(derniere.version)} {ETAT_VERSION_LE[derniere.statut]} {nb(jourFr(derniere.creeLe))}</span>;
+  } else if (existant && derniere && derniere.version === numeroVersion) {
+    texteVersion = <span>Version {nb(numeroVersion)}, {ETAT_VERSION_LE[derniere.statut]} {nb(jourFr(derniere.creeLe))}</span>;
+  } else if (existant) {
+    texteVersion = <span>Version {nb(numeroVersion)}</span>;
+  }
   const etat = (
     <span style={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
       {existant && <Pastille ton={TON_DEVIS[statut]}>{STATUTS_DEVIS[statut]?.label}</Pastille>}
+      {texteVersion}
       {existant
         ? <span>Du <span data-no-translate>{dateFr(enBase.dateDevis)}</span>{enBase.valideJusqu ? <>, valable jusqu&apos;au <span data-no-translate>{dateFr(enBase.valideJusqu)}</span></> : null}</span>
         : <span>Le numéro est donné à l&apos;enregistrement.</span>}
-      {fige && <span>Accepté : le devis est figé, ses notes restent modifiables.</span>}
-      {!fige && change && <span style={{ color: 'var(--warning-text)' }}>Changements non enregistrés</span>}
+      {fige && !versionVue && <span>Accepté : le devis est figé, ses notes restent modifiables.</span>}
+      {!fige && !versionVue && change && <span style={{ color: 'var(--warning-text)' }}>Changements non enregistrés</span>}
     </span>
   );
   const enregistrable = !existant || change || !enBase?.contenu;
   const titreFenetres = existant ? `Devis ${enBase?.numero || ''}` : 'Nouveau devis';
-  const itemModele = { titre: 'Enregistrer comme modèle', detail: 'Blocs et prix, sans client, sans dates ni notes', onClick: ouvrirEnregistrerModele };
-  const actions = fige ? (
-    <>
-      {suivi && suivi.resteAFacturer > 0.004 && (
-        <button type="button" style={st.primaire} onClick={() => onFacturer(enBase)} disabled={enCours}>Facturer</button>
-      )}
-      <button type="button" style={st.secondaire} onClick={pdf} disabled={enCours}>PDF</button>
-      <BoutonActions
-        id="devis-plus" label="Plus" style={st.secondaire} titre={titreFenetres}
-        sections={[{ items: [
-          groupeRelie ? { titre: 'Ouvrir le groupe', detail: libelleGroupe(groupeRelie.typeGroupe, groupeRelie.menuNumero), onClick: () => ctx.ouvrirGroupe(groupeRelie) } : null,
-          !groupeRelie ? { titre: 'Relier à un groupe', detail: 'Créer le groupe au calendrier ou le relier à un groupe existant', onClick: () => setAccepter(true) } : null,
-          !suivi?.factures.length ? { titre: 'Rouvrir le devis', detail: 'Il repasse en envoyé et redevient modifiable', onClick: () => statutVers('envoye') } : null,
-          itemModele,
-        ] }]}
-      />
-    </>
+  const itemModele = { titre: 'Enregistrer comme modèle', detail: 'Blocs et prix de la variante affichée, sans client, sans dates ni notes', onClick: ouvrirEnregistrerModele };
+  const itemVersions = existant ? { titre: 'Versions', detail: 'Les versions envoyées et acceptées', onClick: ouvrirVersions } : null;
+  // PDF : avec deux variantes ou plus, celle affichée ou le comparatif.
+  const plusieursPdf = plusieurs && (versionVue ? versionVue.contenu?.v === 2 : enBase?.contenu?.v === 2);
+  const lancerPdf = versionVue ? pdfVersion : pdf;
+  const boutonPdf = plusieursPdf ? (
+    <BoutonActions
+      id="devis-pdf" label={versionVue ? 'PDF de cette version' : 'PDF'} style={st.secondaire} titre={titreFenetres}
+      sections={[{ items: [
+        { titre: 'PDF de cette variante', detail: nomVariante || undefined, onClick: () => lancerPdf(false) },
+        { titre: 'PDF comparatif', detail: 'Une page qui compare les totaux, puis chaque variante', onClick: () => lancerPdf(true) },
+      ] }]}
+    />
   ) : (
-    <>
-      <button type="button" style={st.primaire} onClick={enregistrer} disabled={enCours || !enregistrable}>Enregistrer</button>
-      {existant && <button type="button" style={st.secondaire} onClick={pdf} disabled={enCours}>PDF</button>}
-      <BoutonActions
-        id="devis-plus" label="Plus" style={st.secondaire} titre={titreFenetres}
-        sections={[{ items: existant ? [
-          { titre: 'Accepté par le client', detail: 'Crée ou relie le groupe, puis le devis se facture', onClick: () => { if (verifier()) setAccepter(true); } },
-          enBase.statut === 'brouillon' ? { titre: 'Marquer comme envoyé', onClick: () => statutVers('envoye', true) } : null,
-          enBase.statut !== 'refuse' ? { titre: 'Refusé par le client', onClick: () => statutVers('refuse') } : null,
-          { titre: 'Envoyer par e-mail', detail: 'Brouillon Gmail préécrit, et le PDF à joindre', onClick: envoyer },
-          itemModele,
-          { titre: 'Supprimer le devis', danger: true, onClick: supprimer },
-        ] : [itemModele] }]}
-      />
-    </>
+    <button type="button" style={st.secondaire} onClick={() => lancerPdf(false)} disabled={enCours}>{versionVue ? 'PDF de cette version' : 'PDF'}</button>
   );
+  const sectionVariantes = { titre: 'Variantes', items: [
+    { titre: 'Ajouter une variante', detail: 'Elle reprend les blocs de la variante affichée', onClick: ajouterUneVariante },
+    plusieurs ? { titre: 'Renommer cette variante', onClick: () => setNommer({ id: vidEdition, nom: nomVariante }) } : null,
+    plusieurs ? { titre: 'Supprimer cette variante', danger: true, onClick: supprimerLaVariante } : null,
+  ] };
+  let actions;
+  if (versionVue) {
+    actions = (
+      <>
+        <button type="button" style={st.primaire} onClick={revenirAuDevis}>Revenir au devis</button>
+        {boutonPdf}
+      </>
+    );
+  } else if (fige) {
+    actions = (
+      <>
+        {suivi && suivi.resteAFacturer > 0.004 && (
+          <button type="button" style={st.primaire} onClick={() => onFacturer(enBase)} disabled={enCours}>Facturer</button>
+        )}
+        {boutonPdf}
+        <BoutonActions
+          id="devis-plus" label="Plus" style={st.secondaire} titre={titreFenetres}
+          sections={[{ items: [
+            groupeRelie ? { titre: 'Ouvrir le groupe', detail: libelleGroupe(groupeRelie.typeGroupe, groupeRelie.menuNumero), onClick: () => ctx.ouvrirGroupe(groupeRelie) } : null,
+            !groupeRelie ? { titre: 'Relier à un groupe', detail: 'Créer le groupe au calendrier ou le relier à un groupe existant', onClick: ouvrirAcceptation } : null,
+            !suivi?.factures.length ? { titre: 'Rouvrir le devis', detail: 'Il repasse en envoyé et redevient modifiable', onClick: () => statutVers('envoye') } : null,
+            itemVersions,
+            itemModele,
+          ] }]}
+        />
+      </>
+    );
+  } else {
+    actions = (
+      <>
+        <button type="button" style={st.primaire} onClick={enregistrer} disabled={enCours || !enregistrable}>Enregistrer</button>
+        {existant && boutonPdf}
+        <BoutonActions
+          id="devis-plus" label="Plus" style={st.secondaire} titre={titreFenetres}
+          sections={existant ? [
+            { items: [
+              { titre: 'Accepté par le client', detail: 'Variante, options et groupe, puis le devis se facture', onClick: () => { if (verifier()) ouvrirAcceptation(); } },
+              enBase.statut === 'brouillon' ? { titre: 'Marquer comme envoyé', onClick: marquerEnvoye } : null,
+              enBase.statut === 'envoye' && enPreparation ? { titre: 'Marquer comme renvoyé', detail: 'La version en préparation est figée comme envoyée', onClick: marquerEnvoye } : null,
+              enBase.statut !== 'refuse' ? { titre: 'Refusé par le client', onClick: () => statutVers('refuse') } : null,
+              { titre: 'Envoyer par e-mail', detail: plusieurs ? 'Brouillon Gmail préécrit, et le PDF comparatif à joindre' : 'Brouillon Gmail préécrit, et le PDF à joindre', onClick: envoyer },
+            ] },
+            sectionVariantes,
+            { items: [itemVersions, itemModele] },
+            { items: [{ titre: 'Supprimer le devis', danger: true, onClick: supprimer }] },
+          ] : [sectionVariantes, { items: [itemModele] }]}
+        />
+      </>
+    );
+  }
 
   // ── Sections ──
-  const champ = fige ? sf.champFige : sf.champ;
-  const zone = fige ? { ...sf.champFige, minHeight: 72, resize: 'none', lineHeight: 1.45 } : sf.zone;
+  const champ = lecture ? sf.champFige : sf.champ;
+  const zone = lecture ? { ...sf.champFige, minHeight: 72, resize: 'none', lineHeight: 1.45 } : sf.zone;
   const composes = ctx.menusDuType ? ctx.menusDuType(form.typeGroupe) : [];
   const numeros = composes.length ? composes.map((m) => m.numero) : NUMEROS_MENU;
   const formVu = fige ? enBase : form;
   const convives = contenuVu.convives || {};
   const pax = (Number(convives.adultes) || 0) + (Number(convives.enfants) || 0);
-  const nbLignes = contenuVu.blocs.reduce((n, b) => n + (b.type === 'menu' ? 1
+  const nbLignes = vue.blocs.reduce((n, b) => n + (b.type === 'menu' ? 1
     : Array.isArray(b.lignes) ? b.lignes.filter((l) => !G.ligneVide(l)).length : 0), 0);
   const sources = { menus: ctx.menus, plats: ctx.cuisine?.plats, recettes: ctx.cuisine?.recettes };
-  const nbBlocs = contenuVu.blocs.length;
+  const nbBlocs = vue.blocs.length;
   const basculer = (k) => setOuvertes((o) => ({ ...o, [k]: !o[k] }));
   const resumeConvives = CONVIVES.filter((c) => Number(convives[c.id]) > 0)
     .map((c, i) => (
@@ -489,11 +696,21 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
     <DevisRecap
       calcul={calcul} statutTaux={statutTaux} onRelireTaux={relireTaux} codes={codes}
       onAppliquerTaux={appliquerTaux} onMajTaux={majTaux} remiseGlobale={contenuVu.remiseGlobale}
-      onRemiseGlobale={(r) => geste((c) => G.poserRemiseGlobale(c, r))} lectureSeule={fige}
+      onRemiseGlobale={(r) => modifier((c) => G.poserRemiseGlobale(c, r))} lectureSeule={lecture}
       assujetti={reglages.assujettiTva !== false} acomptePct={reglages.acomptePct || 0}
-      totalEnregistre={enBase ? enBase.total : null}
+      totalEnregistre={versionVue ? versionVue.total : (enBase ? enBase.total : null)}
+      varianteAffichee={vid} varianteComptee={contenuVu.varianteRetenue || variantesVues[0]?.id || null}
+      accepte={versionVue ? versionVue.statut === 'accepte' : fige}
+      onEtatOption={lecture ? null : changerEtatOption}
     />
   );
+  const affichage = V.affichageDe(contenuVu);
+  // Réglages du document client : sans objet pour un devis v1 figé, qui sort
+  // au PDF d'avant.
+  const contenuEnregistreV2 = versionVue ? versionVue.contenu?.v === 2 : enBase?.contenu?.v === 2;
+  const avecDocument = !lecture || contenuEnregistreV2;
+  const resumeDocument = V.REGLAGES_AFFICHAGE.filter((r) => affichage[r.id])
+    .map((r, i) => <span key={r.id}>{i ? ', ' : ''}{r.label}</span>);
 
   return (
     <EcranTache titre={titre} etat={etat} onRetour={demanderFermeture} actions={actions}>
@@ -507,39 +724,59 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
             <button type="button" style={{ ...st.secondaire, minHeight: 40, padding: '6px 14px' }} onClick={ignorerBrouillon}>L&apos;ignorer</button>
           </div>
         )}
+        {versionVue && (
+          <div className="dv-bandeau" style={sf.encart('info')} data-version-vue={versionVue.version}>
+            <span style={{ flex: '1 1 240px' }}>
+              Vous lisez la version <span data-no-translate>{versionVue.version}</span>, telle qu&apos;elle a été figée. Elle ne se modifie pas.
+            </span>
+          </div>
+        )}
 
         <div
           className={`dv-grille${deuxColonnes ? ' dv-grille--deux' : ''}`}
           style={deuxColonnes ? { gridTemplateColumns: `minmax(0, 1fr) ${largeurRecap}px`, gap: GOUTTIERE } : undefined}
         >
           <fieldset className="dv-principal" disabled={enCours}>
+            {accepter && enBase && !versionVue && (
+              <Section
+                id="acceptation" titre={fige ? 'Relier à un groupe' : 'Acceptation'}
+                ouverte={ouvertes.acceptation} onBascule={() => basculer('acceptation')}
+                resume={fige ? null : 'Variante, options et groupe'}
+              >
+                <AcceptationDevis
+                  devis={enBase} ctx={ctx} dejaAccepte={fige} contexteTaux={contexteTaux}
+                  verifier={fige ? null : verifier}
+                  onFermer={() => setAccepter(false)} onAccepte={() => { setVid(null); relireVersions(); }}
+                />
+              </Section>
+            )}
             <Section
               id="client" titre="Client et événement" ouverte={ouvertes.client} onBascule={() => basculer('client')}
               resume={<><span data-no-translate>{formVu.clientNom || ''}</span>{formVu.clientNom ? ', ' : 'Client à saisir, '}{objetDocument({ ...formVu, nbPax: pax || formVu.nbPax })}</>}
             >
               <div className="dv-champs">
                 <Champ label="Nom ou société">
-                  <input style={champ} value={formVu.clientNom || ''} disabled={fige} data-champ="clientNom" onChange={(e) => set('clientNom', e.target.value)} />
+                  <input style={champ} value={formVu.clientNom || ''} disabled={lecture} data-champ="clientNom" onChange={(e) => set('clientNom', e.target.value)} />
                 </Champ>
                 <Champ label="Personne de contact">
-                  <input style={champ} value={formVu.clientContact || ''} disabled={fige} onChange={(e) => set('clientContact', e.target.value)} />
+                  <input style={champ} value={formVu.clientContact || ''} disabled={lecture} onChange={(e) => set('clientContact', e.target.value)} />
                 </Champ>
                 <Champ label="E-mail">
-                  <input style={champ} type="email" value={formVu.clientEmail || ''} disabled={fige} onChange={(e) => set('clientEmail', e.target.value)} />
+                  <input style={champ} type="email" value={formVu.clientEmail || ''} disabled={lecture} onChange={(e) => set('clientEmail', e.target.value)} />
                 </Champ>
                 <Champ label="Téléphone">
-                  <input style={champ} type="tel" value={formVu.clientTelephone || ''} disabled={fige} onChange={(e) => set('clientTelephone', e.target.value)} />
+                  <input style={champ} type="tel" value={formVu.clientTelephone || ''} disabled={lecture} onChange={(e) => set('clientTelephone', e.target.value)} />
                 </Champ>
                 <Champ label="Adresse (rue et numéro, puis NPA et localité), reprise sur la facture et sa QR-facture" style={{ gridColumn: '1 / -1' }}>
-                  <textarea style={zone} rows={2} value={formVu.clientAdresse || ''} disabled={fige} onChange={(e) => set('clientAdresse', e.target.value)} />
+                  <textarea style={zone} rows={2} value={formVu.clientAdresse || ''} disabled={lecture} onChange={(e) => set('clientAdresse', e.target.value)} />
                 </Champ>
                 <Champ label="Type">
-                  <select style={champ} value={formVu.typeGroupe || ''} disabled={fige} onChange={(e) => set('typeGroupe', e.target.value)}>
+                  <select style={champ} value={formVu.typeGroupe || ''} disabled={lecture} onChange={(e) => set('typeGroupe', e.target.value)}>
                     {TYPES_GROUPE.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
                   </select>
                 </Champ>
                 <Champ label="Menu">
-                  <select data-no-translate style={champ} value={formVu.menuNumero || ''} disabled={fige} onChange={(e) => set('menuNumero', e.target.value ? Number(e.target.value) : null)}>
+                  <select data-no-translate style={champ} value={formVu.menuNumero || ''} disabled={lecture} onChange={(e) => set('menuNumero', e.target.value ? Number(e.target.value) : null)}>
                     <option value="">À définir</option>
                     {numeros.map((n) => {
                       const m = ctx.menuDe(formVu.typeGroupe, n);
@@ -548,13 +785,13 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
                   </select>
                 </Champ>
                 <Champ label="Date">
-                  <input style={champ} type="date" value={formVu.dateEvenement || ''} disabled={fige} onChange={(e) => set('dateEvenement', e.target.value)} />
+                  <input style={champ} type="date" value={formVu.dateEvenement || ''} disabled={lecture} onChange={(e) => set('dateEvenement', e.target.value)} />
                 </Champ>
                 <Champ label="Heure">
-                  <input style={champ} type="time" value={formVu.heure || ''} disabled={fige} onChange={(e) => set('heure', e.target.value)} />
+                  <input style={champ} type="time" value={formVu.heure || ''} disabled={lecture} onChange={(e) => set('heure', e.target.value)} />
                 </Champ>
                 <Champ label="Objet du devis" style={{ gridColumn: '1 / -1' }}>
-                  <input style={champ} value={formVu.titre || ''} disabled={fige} placeholder={objetDocument({ ...formVu, titre: '', nbPax: pax || formVu.nbPax })} onChange={(e) => set('titre', e.target.value)} />
+                  <input style={champ} value={formVu.titre || ''} disabled={lecture} placeholder={objetDocument({ ...formVu, titre: '', nbPax: pax || formVu.nbPax })} onChange={(e) => set('titre', e.target.value)} />
                 </Champ>
               </div>
             </Section>
@@ -567,7 +804,7 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
                 {CONVIVES.map((c) => (
                   <Champ key={c.id} label={c.label}>
                     <input
-                      style={{ ...sf.nombre, minHeight: 44 }} inputMode="numeric" value={convives[c.id] ?? ''} disabled={fige}
+                      style={{ ...sf.nombre, minHeight: 44 }} inputMode="numeric" value={convives[c.id] ?? ''} disabled={lecture}
                       aria-label={c.label} onChange={(e) => geste((x) => G.majConvives(x, { [c.id]: e.target.value }))}
                     />
                   </Champ>
@@ -583,7 +820,21 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
               {/* Remonté au gel : un devis accepté dans l'écran ouvert gardait ses
                   blocs sans boîte sous Chromium (requêtes de conteneur), alors
                   qu'il s'affichait à l'ouverture. Un conteneur neuf règle cela. */}
-              {!fige && modelesProposes.length > 0 && C.devisVide(contenu) && (
+              {plusieurs && (
+                <div className="dv-variantes" data-variantes="">
+                  <SegmentedTabs
+                    tabs={variantesVues.map((v) => ({ id: v.id, label: v.nom || 'Variante sans nom' }))}
+                    active={vid} onChange={setVid} titre="Variante affichée" intitule="Variante"
+                  />
+                  {calcul && (
+                    <span className="dv-variantes-total">
+                      <span>Total de la variante</span>
+                      <span className="dv-variantes-chiffre" data-no-translate>CHF {chf(calcul.total)}</span>
+                    </span>
+                  )}
+                </div>
+              )}
+              {!lecture && modelesProposes.length > 0 && C.devisVide(contenu) && (
                 <div className="dv-depart-modeles" data-depart-modeles="">
                   <span className="dv-depart-modeles-titre">Partir d&apos;un modèle</span>
                   <p className="dv-depart-modeles-aide">Le modèle remplit le devis : blocs, lignes et prix, à ajuster ensuite.</p>
@@ -599,11 +850,14 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
                 </div>
               )}
               <DevisBlocs
-                key={fige ? 'fige' : 'edition'}
-                contenu={contenuVu} calcul={calcul} codes={codes} contexteTaux={contexteTaux} lectureSeule={fige}
+                key={versionVue ? `version-${versionVue.id}` : (fige ? 'fige' : 'edition')}
+                contenu={vue} calcul={calcul} codes={codes} contexteTaux={contexteTaux} lectureSeule={lecture}
                 assujetti={reglages.assujettiTva !== false} nes={nes.current} onGeste={geste}
                 onAjouterLigne={ajouterLigne} categories={catalogue.categories}
                 onDupliquerLigne={dupliquerLigne} onDupliquerBloc={dupliquerBloc} sources={sources}
+                nbVariantes={(id) => partages.get(id) || 1}
+                onDupliquerPourVariante={lecture ? null : dupliquerPourVariante}
+                onRetirerDeVariante={lecture ? null : retirerDeVariante}
                 barreAjout={(
                   <AjoutDevis
                     prestations={catalogue.prestations} categories={catalogue.categories} modeles={catalogue.modeles}
@@ -622,16 +876,22 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
             >
               <div className="dv-champs">
                 <Champ label="Date du devis">
-                  <input style={champ} type="date" value={formVu.dateDevis || ''} disabled={fige} onChange={(e) => set('dateDevis', e.target.value)} />
+                  <input style={champ} type="date" value={formVu.dateDevis || ''} disabled={lecture} onChange={(e) => set('dateDevis', e.target.value)} />
                 </Champ>
                 <Champ label="Valable jusqu'au">
-                  <input style={champ} type="date" value={formVu.valideJusqu || ''} disabled={fige} onChange={(e) => set('valideJusqu', e.target.value)} />
+                  <input style={champ} type="date" value={formVu.valideJusqu || ''} disabled={lecture} onChange={(e) => set('valideJusqu', e.target.value)} />
                 </Champ>
                 <Champ label="Conditions (acompte, annulation, nombre définitif de personnes)" style={{ gridColumn: '1 / -1' }}>
                   <textarea
-                    style={zone} rows={3} value={formVu.conditions || ''} disabled={fige}
+                    style={zone} rows={3} value={formVu.conditions || ''} disabled={lecture}
                     placeholder={reglages.conditions || 'Conditions générales de Réglages, Groupes : devis et factures'}
                     onChange={(e) => set('conditions', e.target.value)}
+                  />
+                </Champ>
+                <Champ label="Notes pour le client (imprimées sur le PDF)" style={{ gridColumn: '1 / -1' }}>
+                  <textarea
+                    style={zone} rows={2} value={contenuVu.notesClient || ''} disabled={lecture} data-champ="notesClient"
+                    onChange={(e) => modifier((c) => V.poserNotesClient(c, e.target.value))}
                   />
                 </Champ>
                 <Champ label="Notes internes (jamais sur le PDF)" style={{ gridColumn: '1 / -1' }}>
@@ -646,6 +906,27 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
                 </Champ>
               </div>
             </Section>
+
+            {avecDocument && (
+              <Section
+                id="document" titre="Document client" ouverte={ouvertes.document} onBascule={() => basculer('document')}
+                resume={resumeDocument.length ? resumeDocument : 'Le total seul'}
+              >
+                <div className="dv-document" data-document-client="">
+                  {V.REGLAGES_AFFICHAGE.map((r) => (
+                    <label key={r.id} className="dv-document-reglage">
+                      <input
+                        type="checkbox" checked={affichage[r.id]} disabled={lecture}
+                        onChange={(e) => modifier((c) => V.poserAffichage(c, { [r.id]: e.target.checked }))}
+                        style={{ width: 20, height: 20, accentColor: 'var(--accent)', flex: '0 0 auto' }}
+                      />
+                      <span>{r.label}</span>
+                    </label>
+                  ))}
+                </div>
+                <p style={{ ...sf.remarque, margin: 0 }}>Ce qui paraît sur le PDF remis au client. Les notes internes n&apos;y sont jamais.</p>
+              </Section>
+            )}
 
             {suivi && (suivi.factures.length > 0 || fige) && (
               <Section
@@ -701,7 +982,64 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
         )}
       </div>
 
-      {accepter && <AccepterDevis devis={enBase} ctx={ctx} dejaAccepte={fige} onClose={() => setAccepter(false)} />}
+      {fenetreVersions && (
+        <Fenetre
+          id="devis-versions" titre="Versions" sousTitre={titreFenetres}
+          onClose={() => setFenetreVersions(false)}
+        >
+          {versions.etat === 'erreur' ? (
+            <div style={{ ...sf.encart('danger'), display: 'flex', flexDirection: 'column', gap: 8 }} data-versions-erreur="">
+              <span>Les versions n&apos;ont pas pu être lues : {versions.erreur}</span>
+              <span><button type="button" style={st.secondaire} onClick={relireVersions}>Réessayer</button></span>
+            </div>
+          ) : versions.etat !== 'pret' ? (
+            <p style={{ ...sf.remarque, margin: 0 }}>Lecture des versions…</p>
+          ) : !versions.liste.length ? (
+            <p style={{ ...sf.remarque, margin: 0 }}>Aucune version figée : le devis n&apos;a pas encore été envoyé.</p>
+          ) : (
+            <div style={st.section} data-versions="">
+              {versions.liste.slice().reverse().map((v) => (
+                <Choix
+                  key={v.id} onClick={() => voirVersion(v)}
+                  titre={<>Version <span data-no-translate>{v.version}</span></>}
+                  detail={(
+                    <>
+                      {v.statut === 'accepte' ? 'Acceptée le' : 'Envoyée le'} <span data-no-translate>{jourFr(v.creeLe)}</span>
+                      {', total '}<span data-no-translate>CHF {chf(v.total)}</span>
+                    </>
+                  )}
+                />
+              ))}
+              {enPreparation && (
+                <p style={{ ...sf.remarque, margin: 0 }}>
+                  La version <span data-no-translate>{numeroVersion}</span> est en préparation : elle sera figée au prochain envoi.
+                </p>
+              )}
+            </div>
+          )}
+        </Fenetre>
+      )}
+      {nommer && (
+        <Fenetre
+          id="devis-variante-nom" titre="Nom de la variante"
+          sousTitre="Il paraît sur les pilules, dans le récapitulatif et sur le PDF."
+          onClose={() => setNommer(null)}
+          pied={(
+            <>
+              <button type="button" style={st.secondaire} onClick={() => setNommer(null)}>Annuler</button>
+              <button type="button" style={st.primaire} onClick={validerNom}>Valider le nom</button>
+            </>
+          )}
+        >
+          <Champ label="Nom">
+            <input
+              style={sf.champ} value={nommer.nom} autoFocus data-champ="nomVariante" placeholder="Par exemple : Premium"
+              onChange={(e) => setNommer((n) => ({ ...n, nom: e.target.value }))}
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); validerNom(); } }}
+            />
+          </Champ>
+        </Fenetre>
+      )}
       {modeleForm && (
         <Fenetre
           id="devis-modele"

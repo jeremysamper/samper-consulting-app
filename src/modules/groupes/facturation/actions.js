@@ -20,12 +20,29 @@ export function lireModelesMail() {
 
 const nomEtab = (ctx) => ctx.etablissement?.nom || '';
 
-export async function pdfDevis(devis, ctx) {
+// Un devis v2 sort au document v2 (lot 5) : `v2` porte ce qu'il faut au
+// moteur ({ taux, date, version, varianteId, comparatif, categories }). Un
+// devis v1 sort exactement comme avant.
+export async function pdfDevis(devis, ctx, v2 = null) {
   const { pdfUtils } = await import('../../../services/pdf.js');
+  let payload = null;
+  let suffixe = '';
+  if (v2 && devis?.contenu?.v === 2) {
+    const { payloadComparatif, payloadDevisV2 } = await import('../devis/documentDevis.js');
+    const opts = { reglages: ctx.reglages, etablissementNom: nomEtab(ctx), ...v2 };
+    payload = v2.comparatif ? payloadComparatif(devis, opts) : payloadDevisV2(devis, opts);
+    if (!payload) {
+      notify('Le devis ne se calcule pas : le PDF ne peut pas être produit.', 'error');
+      return false;
+    }
+    if (Number(v2.version) >= 1) suffixe = `-v${Number(v2.version)}`;
+    if (v2.comparatif) suffixe += '-comparatif';
+  }
   await pdfUtils.exportDocumentGroupePdf(
-    payloadDevis(devis, { reglages: ctx.reglages, etablissementNom: nomEtab(ctx) }),
-    { filename: nomFichier(devis, 'devis'), etablissement: ctx.etablissement },
+    payload || payloadDevis(devis, { reglages: ctx.reglages, etablissementNom: nomEtab(ctx) }),
+    { filename: nomFichier(devis, 'devis').replace(/\.pdf$/, `${suffixe}.pdf`), etablissement: ctx.etablissement },
   );
+  return true;
 }
 
 // La QR-facture n'accompagne qu'une facture émise, à payer par virement, avec

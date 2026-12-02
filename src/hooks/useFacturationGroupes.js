@@ -77,6 +77,9 @@ export function mapDevisFromDB(r) {
     notes: r.notes || '',
     envoyeLe: r.envoye_le || null,
     accepteLe: r.accepte_le || null,
+    // Numéro de la version montrée et imprimée (lot 5) : posé par la base à
+    // chaque écriture, jamais écrit par l'app.
+    versionCourante: Number(r.version_courante) >= 1 ? Number(r.version_courante) : 1,
     refuseLe: r.refuse_le || null,
     createdAt: r.created_at || null,
     updatedAt: r.updated_at || null,
@@ -106,6 +109,32 @@ export function devisVersDB(d) {
   };
   if (d.contenu !== undefined) sortie.contenu = d.contenu;
   return sortie;
+}
+
+// Versions figées d'un devis (groupe_devis_versions, lot 5) : écrites par
+// déclencheur à l'envoi et à l'acceptation, lues avec le droit
+// factures_groupes. Hors temps réel : relire après un envoi ou une acceptation.
+export function mapVersionFromDB(r) {
+  if (!r) return null;
+  return {
+    id: r.id,
+    devisId: r.devis_id,
+    version: Number(r.version) || 1,
+    statut: r.statut === 'accepte' ? 'accepte' : 'envoye',
+    numero: r.numero || '',
+    contenu: r.contenu && typeof r.contenu === 'object' ? r.contenu : null,
+    lignes: Array.isArray(r.lignes) ? r.lignes : [],
+    total: Number(r.total) || 0,
+    creeLe: r.cree_le || null,
+  };
+}
+
+// Rend { data, error } ; une lecture en échec n'est jamais une liste vide.
+export async function lireVersionsDevis(devisId) {
+  const { data, error } = await supabase.from('groupe_devis_versions')
+    .select('*').eq('devis_id', devisId).order('version', { ascending: true });
+  if (error) return { data: null, error: messageErreur(error) };
+  return { data: (data || []).map(mapVersionFromDB), error: null };
 }
 
 export function mapFactureFromDB(r) {
@@ -350,6 +379,21 @@ export function useFacturationGroupes(etablissementId, { actif = true } = {}) {
       // statut et le lien vers le groupe.
       notesDevis: (id, notes) => ecrire(supabase.from('groupe_devis').update({ notes: texte(notes) }).eq('id', id), posDevis),
       changerStatutDevis: (id, statut) => ecrire(supabase.from('groupe_devis').update({ statut }).eq('id', id), posDevis),
+      // Chaque envoi repose envoye_le avec le statut : la base fige alors une
+      // version si le devis a changé depuis la dernière (lot 5).
+      envoyerDevis: (id) => ecrire(
+        supabase.from('groupe_devis').update({ statut: 'envoye', envoye_le: new Date().toISOString() }).eq('id', id),
+        posDevis,
+      ),
+      // Acceptation : le contenu définitif (variante retenue, options
+      // tranchées) et ses lignes, avec le statut, en une écriture ; sans
+      // contenu donné, le statut seul.
+      accepterDevis: (id, { contenu, lignes } = {}) => ecrire(
+        supabase.from('groupe_devis').update(contenu
+          ? { statut: 'accepte', contenu, lignes: lignesEnregistrables(lignes) }
+          : { statut: 'accepte' }).eq('id', id),
+        posDevis,
+      ),
       relierDevis: (id, groupeEvenementId) => ecrire(
         supabase.from('groupe_devis').update({ groupe_evenement_id: groupeEvenementId || null }).eq('id', id),
         posDevis,

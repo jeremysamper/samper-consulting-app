@@ -1,14 +1,22 @@
 import { useState } from 'react';
+import { SegmentedTabs } from '../../../components/ui/index.jsx';
 import { st } from '../../../components/ui/Fenetres.jsx';
 import { chf, libelleTaux, planTranches } from '../facturation/calculs.js';
 import { sf } from '../facturation/ui.jsx';
 import { raisonErreurs } from './gestes.js';
+import { ETATS_OPTION } from './variantes.js';
 
 // Récapitulatif d'un devis v2 : ce que le moteur calcule, jamais un calcul de
 // l'écran. Total, TVA par taux, montants sans TVA, remises, acompte demandé,
 // puis ce qui bloque l'enregistrement (TVA à choisir) ou demande un geste
 // (taux d'une autre période). Rendu dans la colonne de droite à l'ordinateur,
 // et dans la barre du bas qui se déplie au téléphone et à la tablette.
+//
+// Lot 5 : le total est celui de la variante affichée ; avec deux variantes ou
+// plus, le total de chacune suit, avec une phrase qui dit laquelle compte (la
+// première jusqu'à l'acceptation, puis la retenue). Les options de la variante
+// affichée sont listées avec leur montant et leur état, qui se change d'un
+// toucher ; seules les retenues comptent.
 
 const s = {
   titre: { fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)' },
@@ -22,7 +30,13 @@ const s = {
   nombre: { ...sf.nombre, minHeight: 36, padding: '6px 10px', width: 96, fontSize: 'var(--t1)' },
   boutonSecondaire: { ...st.secondaire, minHeight: 36, padding: '6px 14px', fontSize: 'var(--t1)' },
   croix: { ...sf.suppr, width: 36, height: 36, fontSize: 'var(--t2)' },
+  sousTitre: { fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)' },
+  option: { display: 'flex', flexDirection: 'column', gap: 6, padding: '8px 0', borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-soft)' },
+  optionTete: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, fontSize: 'var(--t1)', color: 'var(--text)' },
+  variante: { ...sf.ligneTotal, fontSize: 'var(--t1)', alignItems: 'baseline' },
 };
+
+const ETAT_LU = { proposee: 'proposée', retenue: 'retenue', refusee: 'refusée' };
 
 function Montant({ libelle, valeur, fort = false }) {
   return (
@@ -36,7 +50,13 @@ function Montant({ libelle, valeur, fort = false }) {
 export default function DevisRecap({
   calcul, statutTaux, onRelireTaux, codes, onAppliquerTaux, onMajTaux, remiseGlobale, onRemiseGlobale,
   lectureSeule = false, assujetti = true, acomptePct = 0, totalEnregistre = null,
+  varianteAffichee = null, varianteComptee = null, accepte = false, onEtatOption = null,
 }) {
+  const variantes = calcul?.variantes || [];
+  const plusieurs = variantes.length > 1;
+  const nomAffichee = variantes.find((v) => v.id === varianteAffichee)?.nom || '';
+  const nomComptee = variantes.find((v) => v.id === varianteComptee)?.nom || '';
+  const options = calcul?.options || [];
   const [code, setCode] = useState('');
   const nbSansTaux = (calcul?.erreurs || []).filter((e) => e.motif === 'tva_a_choisir').length;
   const autresErreurs = (calcul?.erreurs || []).filter((e) => e.motif !== 'tva_a_choisir');
@@ -63,7 +83,24 @@ export default function DevisRecap({
           <div style={s.total}>
             <span style={s.libelleTotal}>Total TTC, en CHF</span>
             <span style={s.chiffreTotal} data-no-translate>{chf(calcul.total)}</span>
+            {plusieurs && <span style={s.libelleTotal}>Variante affichée : {nomAffichee || 'sans nom'}</span>}
           </div>
+
+          {plusieurs && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }} data-recap-variantes="">
+              {variantes.map((v) => (
+                <div key={v.id} style={v.id === varianteAffichee ? { ...s.variante, color: 'var(--text)' } : s.variante}>
+                  <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{v.nom || 'Variante sans nom'}</span>
+                  <span style={sf.chiffre} data-no-translate>{chf(v.total)}</span>
+                </div>
+              ))}
+              <p style={{ ...sf.remarque, margin: 0 }}>
+                {accepte
+                  ? <>Variante retenue : {nomComptee || 'sans nom'}. Son total est celui du devis.</>
+                  : <>Jusqu&apos;à l&apos;acceptation, le total enregistré est celui de la première variante.</>}
+              </p>
+            </div>
+          )}
 
           {(calcul.remiseLignes !== 0 || calcul.offerts !== 0) && (
             <Montant libelle="Remises et offerts sur les lignes" valeur={calcul.remiseLignes + calcul.offerts} />
@@ -107,6 +144,30 @@ export default function DevisRecap({
                 <span style={sf.chiffre} data-no-translate>{chf(acompte.montant)}</span>
               </div>
             </>
+          )}
+
+          {options.length > 0 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }} data-recap-options="">
+              <div style={s.filet} />
+              <span style={s.sousTitre}>Options</span>
+              {options.map((o) => (
+                <div key={o.ligneId} style={s.option} data-option-recap={o.ligneId}>
+                  <span style={s.optionTete}>
+                    <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{o.libelle || 'Option sans désignation'}</span>
+                    <span style={sf.chiffre} data-no-translate>{chf(o.montant)}</span>
+                  </span>
+                  {lectureSeule || !onEtatOption ? (
+                    <span style={{ fontSize: 'var(--t1)', color: 'var(--text2)' }}>Option {ETAT_LU[o.etat] || 'proposée'}</span>
+                  ) : (
+                    <SegmentedTabs
+                      tabs={ETATS_OPTION} active={o.etat} size="sm" deroulant={false} titre={o.libelle || 'Option'}
+                      onChange={(e) => onEtatOption(o.ligneId, e)}
+                    />
+                  )}
+                </div>
+              ))}
+              <p style={{ ...sf.remarque, margin: '4px 0 0' }}>Seules les options retenues comptent dans le total.</p>
+            </div>
           )}
 
           {nbSansTaux > 0 && (

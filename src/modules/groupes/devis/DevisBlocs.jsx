@@ -10,6 +10,7 @@ import { categoriesAuChoix, libelleCategorie } from './catalogue.js';
 import { FenetreChoixPlat } from './DevisMenus.jsx';
 import * as G from './gestes.js';
 import * as M from './menuPersonnalise.js';
+import * as V from './variantes.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Le tableau du devis : des blocs (titre, catégorie, sous-total), leurs lignes
@@ -32,6 +33,13 @@ import * as M from './menuPersonnalise.js';
 // TVA, montant), puis ses plats par rubrique. Chaque plat se retire (il reste
 // barré), se rétablit, se remplace ou se déplace dans sa rubrique par son
 // « Gérer » ; « Ajouter un plat » est dans la rangée de titre de la rubrique.
+//
+// Lot 5 : une ligne, un bloc de lignes ou un bloc menu passe en option par
+// son « Gérer » ; une option porte la mention « Option » et son état sous sa
+// rangée, son montant reste hors du total tant qu'elle n'est pas retenue
+// (l'état se change dans le récapitulatif). Le tableau montre la variante
+// affichée ; un bloc partagé entre plusieurs variantes le dit, se duplique
+// pour la variante affichée ou s'en retire par son « Gérer ».
 // ─────────────────────────────────────────────────────────────────────────────
 
 const srOnly = { position: 'absolute', width: 1, height: 1, padding: 0, margin: -1, overflow: 'hidden', clip: 'rect(0,0,0,0)', whiteSpace: 'nowrap', borderWidth: 0 };
@@ -80,15 +88,35 @@ const s = {
   platRetire: { display: 'block', fontSize: 'var(--t2)', color: 'var(--text3)', textDecoration: 'line-through', overflowWrap: 'anywhere' },
   marque: { display: 'block', fontSize: 'var(--t1)', color: 'var(--text2)', overflowWrap: 'anywhere' },
   ajuster: { display: 'flex', alignItems: 'center', gap: 8, fontSize: 'var(--t1)', color: 'var(--text2)' },
+  // Option et bloc partagé (lot 5).
+  marqueOption: { ...sf.pastille, background: 'var(--info-bg)', color: 'var(--info-text)' },
+  marquePartage: { ...sf.pastille, background: 'var(--piste)', color: 'var(--text2)' },
+  horsTotal: { color: 'var(--text3)' },
 };
 
 const ORIGINE_MARQUE = { ajout: 'Ajouté au menu', remplacement: 'Remplacement' };
+const ETAT_OPTION_TEXTE = {
+  proposee: 'Proposée, hors du total tant qu’elle n’est pas retenue',
+  retenue: 'Retenue, comptée dans le total',
+  refusee: 'Refusée, hors du total',
+};
+
+// Mention d'une option sous sa rangée : « Option » et son état.
+function MentionOption({ etat, id }) {
+  return (
+    <span style={s.sous} data-option={id}>
+      <span style={s.marqueOption}>Option</span>
+      <span>{ETAT_OPTION_TEXTE[etat] || ETAT_OPTION_TEXTE.proposee}</span>
+    </span>
+  );
+}
 
 const remiseLue = (r) => (r?.type === 'montant' ? 'montant' : 'pct');
 
 export default function DevisBlocs({
   contenu, calcul, codes, contexteTaux, lectureSeule = false, assujetti = true, nes, onGeste, onAjouterLigne,
   onDupliquerLigne, onDupliquerBloc, sources = {}, categories = [], barreAjout = null,
+  nbVariantes = () => 1, onDupliquerPourVariante = null, onRetirerDeVariante = null,
 }) {
   const racine = useRef(null);
   const [glisse, setGlisse] = useState(null); // { id, cible: { blocId, avantId } | null }
@@ -124,7 +152,11 @@ export default function DevisBlocs({
     if (el) apresDepart(el, suite); else suite();
   };
   const retirerBloc = (b) => {
-    if (((b.lignes || []).length > 0 || (b.plats || []).length > 0) && !window.confirm(`Supprimer le bloc « ${b.titre || 'sans titre'} » et ses lignes ?`)) return;
+    const partage = nbVariantes(b.id) > 1;
+    const question = partage
+      ? `Supprimer le bloc « ${b.titre || 'sans titre'} » de toutes les variantes ?`
+      : `Supprimer le bloc « ${b.titre || 'sans titre'} » et ses lignes ?`;
+    if ((partage || (b.lignes || []).length > 0 || (b.plats || []).length > 0) && !window.confirm(question)) return;
     const el = trouver(`[data-bloc="${b.id}"]`);
     const suite = () => onGeste((c) => G.retirerBloc(c, b.id));
     if (el) apresDepart(el, suite); else suite();
@@ -283,8 +315,9 @@ export default function DevisBlocs({
           </span>
           {calc?.remise ? <span style={{ display: 'block', fontSize: 'var(--t1)', color: 'var(--text2)' }}>Remise : moins <span data-no-translate>{chf(-calc.remise)}</span></span> : null}
           {calc?.offert ? <span style={{ display: 'block', fontSize: 'var(--t1)', color: 'var(--text2)' }}>Offert : moins <span data-no-translate>{chf(-calc.offert)}</span></span> : null}
+          {calc?.option ? <MentionOption etat={calc.option} id={l.id} /> : null}
         </span>
-        <span style={s.montant} data-no-translate>{calc ? chf(calc.net) : ''}</span>
+        <span style={calc && !calc.compte ? { ...s.montant, ...s.horsTotal } : s.montant} data-no-translate>{calc ? chf(calc.net) : ''}</span>
       </div>
     );
   };
@@ -347,7 +380,7 @@ export default function DevisBlocs({
           onBlur={(e) => onGeste((c) => G.majLigne(c, l.id, { prixUnitaire: normaliserPrix(e.target.value) }))}
         />
         {champTva(l, aChoisir)}
-        <span data-zone="mont" style={s.montant} data-no-translate>{calc ? chf(calc.brut) : ''}</span>
+        <span data-zone="mont" style={calc && !calc.compte ? { ...s.montant, ...s.horsTotal } : s.montant} data-no-translate>{calc ? chf(calc.brut) : ''}</span>
         <span data-zone="gerer">
           <BoutonActions
             id={`dv-gerer-${l.id}`} label={<MoreHorizontal size={18} strokeWidth={1.8} aria-hidden="true" />}
@@ -355,6 +388,9 @@ export default function DevisBlocs({
             sections={[
               { items: [
                 { titre: 'Dupliquer', onClick: () => onDupliquerLigne(l.id) },
+                l.option
+                  ? { titre: 'Ne plus être une option', detail: 'La ligne compte de nouveau dans le total', onClick: () => onGeste((c) => V.retirerOption(c, l.id)) }
+                  : { titre: 'Passer en option', detail: 'Proposée au client, hors du total tant qu’elle n’est pas retenue', onClick: () => onGeste((c) => V.passerEnOption(c, l.id)) },
                 !premier ? { titre: 'Monter', onClick: () => onGeste((c) => G.deplacerLigne(c, l.id, -1)) } : null,
                 !dernier ? { titre: 'Descendre', onClick: () => onGeste((c) => G.deplacerLigne(c, l.id, 1)) } : null,
                 l.remise
@@ -380,13 +416,14 @@ export default function DevisBlocs({
             ]}
           />
         </span>
-        {(l.remise || l.offert) && (
+        {(l.remise || l.offert || l.option) && (
           <div data-zone="sous" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             {sousRemiseOffert({
               id: l.id, remise: l.remise, offert: l.offert, calc,
               poserRemise: (r) => onGeste((c) => G.poserRemise(c, l.id, r)),
               basculerOffert: () => onGeste((c) => G.basculerOffert(c, l.id)),
             })}
+            {l.option && <MentionOption etat={calc?.option || 'proposee'} id={l.id} />}
           </div>
         )}
       </div>
@@ -509,9 +546,9 @@ export default function DevisBlocs({
             />
           )}
           {champTva(b, aChoisir, true)}
-          <span data-zone="mont" style={s.montant} data-no-translate>{calc ? chf(calc.brut) : ''}</span>
+          <span data-zone="mont" style={calc && !calc.compte ? { ...s.montant, ...s.horsTotal } : s.montant} data-no-translate>{calc ? chf(calc.brut) : ''}</span>
           <span data-zone="gerer" />
-          {(aAjuster || b.remise || b.offert) && (
+          {(aAjuster || b.remise || b.offert || b.option) && (
             <div data-zone="sous" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               {aAjuster && (
                 <div style={s.ajuster} data-ajuster={b.id}>
@@ -524,6 +561,7 @@ export default function DevisBlocs({
                 poserRemise: (r) => onGeste((c) => M.majBlocMenu(c, b.id, { remise: r || null })),
                 basculerOffert: () => onGeste((c) => M.majBlocMenu(c, b.id, { offert: !b.offert })),
               })}
+              {b.option && <MentionOption etat={calc?.option || 'proposee'} id={b.id} />}
             </div>
           )}
         </div>
@@ -594,6 +632,7 @@ export default function DevisBlocs({
         bi < blocs.length - 1 ? { titre: 'Descendre le bloc', onClick: () => onGeste((c) => G.deplacerBloc(c, b.id, 1)) } : null,
         { titre: 'Dupliquer le bloc', onClick: () => onDupliquerBloc(b.id) },
       ] },
+      ...sectionsOptionVariantes(b),
       { titre: 'Prix', items: [
         { titre: 'Prix global par personne', actif: !detaille, onClick: () => onGeste((c) => M.changerModePrix(c, b.id, 'global')) },
         { titre: 'Prix détaillé par plat', detail: 'Le prix par personne est la somme des plats gardés', actif: detaille, onClick: () => onGeste((c) => M.changerModePrix(c, b.id, 'detaille')) },
@@ -617,6 +656,28 @@ export default function DevisBlocs({
       sectionCategorie(b),
       { items: [{ titre: 'Supprimer le bloc', danger: true, onClick: () => retirerBloc(b) }] },
     ];
+  };
+
+  // Option et variantes d'un bloc (lot 5), dans son « Gérer ».
+  const sectionsOptionVariantes = (b) => {
+    const menu = b.type === 'menu';
+    const option = { items: [
+      !V.blocEnOption(b) ? {
+        titre: 'Passer en option',
+        detail: menu ? 'Le menu est proposé au client, hors du total tant qu’il n’est pas retenu' : 'Chaque ligne du bloc devient une option, hors du total tant qu’elle n’est pas retenue',
+        onClick: () => onGeste((c) => V.passerBlocEnOption(c, b.id)),
+      } : null,
+      V.blocAUneOption(b) ? {
+        titre: 'Ne plus être une option',
+        detail: menu ? 'Le menu compte de nouveau dans le total' : 'Ses lignes comptent de nouveau dans le total',
+        onClick: () => onGeste((c) => V.retirerOptionsDuBloc(c, b.id)),
+      } : null,
+    ] };
+    if (nbVariantes(b.id) < 2 || !onDupliquerPourVariante || !onRetirerDeVariante) return [option];
+    return [option, { titre: 'Variantes', items: [
+      { titre: 'Dupliquer pour cette variante', detail: 'Une copie propre à la variante affichée ; les autres gardent ce bloc', onClick: () => onDupliquerPourVariante(b.id) },
+      { titre: 'Retirer de cette variante', detail: 'Le bloc reste dans les autres variantes', onClick: () => onRetirerDeVariante(b.id) },
+    ] }];
   };
 
   // Catégorie d'un bloc (lot 4b) : celles de l'établissement ; sans
@@ -669,6 +730,8 @@ export default function DevisBlocs({
                 />
               )}
               <span data-zone="meta" className="dv-bloc-meta">
+                {V.blocEnOption(b) && <span style={s.marqueOption}>Option</span>}
+                {nbVariantes(b.id) > 1 && <span style={s.marquePartage}>Bloc partagé</span>}
                 <span style={s.famille}>{libelleCategorie(b.categorieId, categories)}</span>
                 <span style={s.totalBloc} data-no-translate>{total !== undefined ? chf(total) : ''}</span>
               </span>
@@ -689,6 +752,7 @@ export default function DevisBlocs({
                       bi < blocs.length - 1 ? { titre: 'Descendre le bloc', onClick: () => onGeste((c) => G.deplacerBloc(c, b.id, 1)) } : null,
                       { titre: 'Dupliquer le bloc', onClick: () => onDupliquerBloc(b.id) },
                     ] },
+                    ...sectionsOptionVariantes(b),
                     sectionCategorie(b),
                     { items: [{ titre: 'Supprimer le bloc', danger: true, onClick: () => retirerBloc(b) }] },
                   ]}

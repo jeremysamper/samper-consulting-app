@@ -110,7 +110,7 @@ function lignesEmetteur(r) {
   return [rue, ville, r.telephone, r.email].filter(Boolean);
 }
 
-function lignesClient(doc) {
+export function lignesClient(doc) {
   const adresse = String(doc?.clientAdresse || '').split('\n').map((l) => l.trim()).filter(Boolean);
   return [doc?.clientContact && doc.clientContact !== doc.clientNom ? `À l'attention de ${doc.clientContact}` : '', ...adresse, doc?.clientEmail || ''];
 }
@@ -139,7 +139,7 @@ export function qrFacture(facture, reglages, reste) {
 // ── Charges utiles des PDF ─────────────────────────────────────────────────
 const lignesPdf = (lignes) => (lignes || []).map((l) => ({ ...l, montant: montantLigne(l) }));
 
-function emetteurPdf(reglages, etablissementNom) {
+export function emetteurPdf(reglages, etablissementNom) {
   return {
     nom: reglages?.raisonSociale || etablissementNom || '',
     lignes: lignesEmetteur(reglages || {}),
