@@ -1,7 +1,8 @@
 import React from 'react';
-import { ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronRight, ChevronUp } from 'lucide-react';
 import PhotoFiche from './PhotoFiche.jsx';
 import AllergenesFiche from './AllergenesFiche.jsx';
+import { ContexteColonne } from './SectionFiches.jsx';
 import './fiches.css';
 
 // ─── VignetteFiche : une fiche en vitrine (plat, recette, fiche salle) ──────
@@ -33,11 +34,20 @@ import './fiches.css';
 //                titre est déjà un texte du DOM).
 //   selection  : { coche, onBasculer } quand la sélection est active
 //   refVignette, attenuee (archivées)
+//
+// En colonne (GrilleFiches colonne, téléphone) : le nom quitte la photo pour
+// la ligne de texte, entier (.fv-nom-ligne) ; le nom posé sur la photo reste
+// la référence des boutons nommés par nommer(). Les fiches du plat se
+// rangent sous « Fiches du plat » et leur nombre, une commande qui déplie la
+// liste ; chaque fiche garde sa ligne.
 export default function VignetteFiche({
   titre, photo, categorie, texte, allergenes, meta, pastille, mention,
   onOuvrir, liens, actions, selection, refVignette, attenuee = false,
 }) {
   const idTitre = React.useId();
+  const colonne = React.useContext(ContexteColonne);
+  const [liensOuverts, setLiensOuverts] = React.useState(false);
+  const liensCaches = colonne && !liensOuverts;
   const nommer = (suffixe) => ({ id: `${idTitre}-${suffixe}`, 'aria-labelledby': `${idTitre}-${suffixe} ${idTitre}` });
   const metaVisible = (meta || []).filter(Boolean);
   const Cible = onOuvrir || selection ? 'button' : 'div';
@@ -72,6 +82,7 @@ export default function VignetteFiche({
           <span className="fv-nom" id={idTitre}>{titre}</span>
         </span>
         <span className="fv-texte">
+          {colonne && <span className="fv-nom-ligne">{titre}</span>}
           {texte && <span className="fv-desc">{texte}</span>}
           <AllergenesFiche ids={allergenes} />
           {metaVisible.length > 0 && (
@@ -89,8 +100,24 @@ export default function VignetteFiche({
       </Cible>
       {liens && liens.items?.length > 0 && (
         <div className="fv-liens">
-          <p className="fv-liens-titre">{liens.titre}</p>
-          <ul className="fv-liens-liste">
+          {colonne ? (
+            <button
+              type="button"
+              className="fv-liens-bascule"
+              aria-expanded={liensOuverts}
+              aria-controls={`${idTitre}-liens`}
+              onClick={() => setLiensOuverts((v) => !v)}
+            >
+              <span>{liens.titre}</span>
+              <span className="fv-liens-nombre" data-no-translate="">{liens.items.length}</span>
+              {liensOuverts
+                ? <ChevronUp className="fv-liens-chevron" size={16} strokeWidth={1.75} aria-hidden="true" />
+                : <ChevronDown className="fv-liens-chevron" size={16} strokeWidth={1.75} aria-hidden="true" />}
+            </button>
+          ) : (
+            <p className="fv-liens-titre">{liens.titre}</p>
+          )}
+          <ul className="fv-liens-liste" id={`${idTitre}-liens`} hidden={liensCaches}>
             {liens.items.map((l) => (
               <li key={l.cle}>
                 <button type="button" className="fv-lien" onClick={l.onOuvrir}>

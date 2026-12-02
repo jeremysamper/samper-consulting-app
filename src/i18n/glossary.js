@@ -772,6 +772,7 @@ export const UI_GLOSSARY = {
   'Continuer': 'Continue',
   'Mode clair': 'Light mode',
   'Mode sombre': 'Dark mode',
+  'Langue et thème': 'Language and theme',
   'Rechercher un produit': 'Search for a product',
   'Rechercher une recette': 'Search for a recipe',
   'Rechercher un plat': 'Search for a dish',

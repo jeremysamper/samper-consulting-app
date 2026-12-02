@@ -755,6 +755,7 @@ export const UI_GLOSSARY_PT = {
   "Continuer": "Continuar",
   "Mode clair": "Modo claro",
   "Mode sombre": "Modo escuro",
+  "Langue et thème": "Idioma e tema",
   "Rechercher un produit": "Pesquisar um produto",
   "Rechercher une recette": "Pesquisar uma receita",
   "Rechercher un plat": "Pesquisar um prato",

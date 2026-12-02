@@ -769,6 +769,7 @@ export const UI_GLOSSARY_DE = {
   "Continuer": "Weiter",
   "Mode clair": "Heller Modus",
   "Mode sombre": "Dunkler Modus",
+  "Langue et thème": "Sprache und Design",
   "Rechercher un produit": "Produkt suchen",
   "Rechercher une recette": "Rezept suchen",
   "Rechercher un plat": "Gericht suchen",

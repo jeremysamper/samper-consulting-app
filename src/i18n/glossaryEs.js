@@ -763,6 +763,7 @@ export const UI_GLOSSARY_ES = {
   'Continuer': 'Continuar',
   'Mode clair': 'Modo claro',
   'Mode sombre': 'Modo oscuro',
+  'Langue et thème': 'Idioma y tema',
   'Rechercher un produit': 'Buscar un producto',
   'Rechercher une recette': 'Buscar una receta',
   'Rechercher un plat': 'Buscar un plato',

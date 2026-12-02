@@ -17,6 +17,7 @@ import OfflineBanner from '../components/OfflineBanner.jsx';
 import HomeScreenIconBanner from '../components/HomeScreenIconBanner.jsx';
 import DemenagementJouanet from '../components/DemenagementJouanet.jsx';
 import LanguageToggle from '../components/LanguageToggle.jsx';
+import MenuAffichage from '../components/nav/MenuAffichage.jsx';
 import ChangePasswordModal from '../modules/auth/ChangePasswordModal.jsx';
 import EdgeSwipeBack, { isEdgeSwipeEnabled } from '../components/EdgeSwipeBack.jsx';
 import { CommandPalette, ShortcutsHelp, MOD_LABEL, buildPaletteEntries, useGlobalShortcuts } from '../components/shortcuts/KeyboardShortcuts.jsx';
@@ -26,7 +27,6 @@ import { goBack, goHome as goHomeHistory } from '../services/historyNav.js';
 import NavOrganizer from '../components/nav/NavOrganizer.jsx';
 import EtabSwitcher from '../components/nav/EtabSwitcher.jsx';
 import AccountButton from '../components/nav/AccountButton.jsx';
-import CompteButton from '../components/nav/CompteButton.jsx';
 import TotpRappel from '../components/nav/TotpRappel.jsx';
 import { peutChangerLogo, peutOrganiserMenu, regleLaCoque } from '../components/nav/gardesCoque.js';
 import MessagerieBarre from '../components/nav/MessagerieBarre.jsx';
@@ -373,11 +373,12 @@ export default function AppLayout({
   );
 
   // ── Liste des modules, seul contenu du milieu de la barre ────────
-  // Les cinq catégories (MenuCategories) : menu déplié (variante liste), rail
-  // d'icônes (variante rail) ou barre de la tablette (variante barre). Page
-  // « accueil » sur ordinateur (iPad passé de tactile à clavier) : elle
-  // affiche le tableau de bord, c'est lui qui est surligné.
-  const renderMenu = (variante, menuAffiche = menu) => (
+  // Les cinq catégories (MenuCategories) : menu de l'ordinateur (variante
+  // ordinateur, une structure pour le rail et le menu déplié) ou barre de la
+  // tablette (variante barre). Page « accueil » sur ordinateur (iPad passé de
+  // tactile à clavier) : elle affiche le tableau de bord, c'est lui qui est
+  // surligné.
+  const renderMenu = (variante, menuAffiche = menu, deplie = false) => (
     <MenuCategories
       variante={variante}
       menu={menuAffiche}
@@ -387,6 +388,7 @@ export default function AppLayout({
       badges={badges}
       ouverte={categorieOuverte}
       basculer={basculerCategorie}
+      deplie={deplie}
     />
   );
 
@@ -491,7 +493,7 @@ export default function AppLayout({
   const navPiluleRef = React.useRef(null);
   usePiluleGlissante(navRef, navPiluleRef, {
     // Le module ouvert, ou la catégorie repliée qui le contient.
-    selecteur: '.sc-nav-item[aria-current="page"], .sc-nav-categorie:not(.sc-nav-categorie-rail)[data-actif-replie], .sc-nav-categorie-rail[data-actif-replie] .sc-nav-categorie-cercle',
+    selecteur: '.sc-nav-item[aria-current="page"], .sc-nav-categorie[data-actif-replie]',
     cle: currentPage,
     forme: `${sidebarOpen}|${organizing}|${visibleNav.length}|${tactile}|${categorieOuverte}`,
   });
@@ -875,17 +877,26 @@ export default function AppLayout({
                   variant="pill"
                 />
               )}
-              <LanguageToggle compact etablissementId={etablissement?.id || null} />
-              <button
-                type="button"
-                className="app-bar-btn"
-                style={mls.iconBtn}
-                onClick={(e) => { e.stopPropagation(); toggleTheme(); }}
-                aria-label={isDark ? 'Mode clair' : 'Mode sombre'}
-                title={isDark ? 'Mode clair' : 'Mode sombre'}
-              >
-                {isDark ? <Sun size={20} strokeWidth={2} aria-hidden="true" /> : <Moon size={20} strokeWidth={2} aria-hidden="true" />}
-              </button>
+              {/* Téléphone : la langue et le thème dans un menu secondaire,
+                  pour laisser la place au titre et à l'établissement. La
+                  tablette les garde en ligne. */}
+              {shellMode === 'telephone' ? (
+                <MenuAffichage etablissementId={etablissement?.id || null} isDark={isDark} onToggleTheme={toggleTheme} style={mls.iconBtn} />
+              ) : (
+                <>
+                  <LanguageToggle compact etablissementId={etablissement?.id || null} />
+                  <button
+                    type="button"
+                    className="app-bar-btn"
+                    style={mls.iconBtn}
+                    onClick={(e) => { e.stopPropagation(); toggleTheme(); }}
+                    aria-label={isDark ? 'Mode clair' : 'Mode sombre'}
+                    title={isDark ? 'Mode clair' : 'Mode sombre'}
+                  >
+                    {isDark ? <Sun size={20} strokeWidth={2} aria-hidden="true" /> : <Moon size={20} strokeWidth={2} aria-hidden="true" />}
+                  </button>
+                </>
+              )}
               {renderMessagerie(mls.iconBtn, mls.notifDot, 20)}
               <button
                 type="button"
@@ -933,27 +944,41 @@ export default function AppLayout({
       {/* Menu de l'ordinateur : le logo en haut, les modules, les réglages en
           bas. Replié, c'est un rail d'icônes de 76 px (un cercle par module,
           l'entrée choisie en aplat sombre) ; déplié, le menu à libellés de
-          234 px. L'établissement et le compte sont dans la barre du haut, le
-          bouton de la barre replie et déplie. */}
+          234 px. Les deux états partagent les mêmes lignes : seule la largeur
+          change, les cercles ne bougent pas, les libellés apparaissent quand
+          la place est là (.sc-menu, app.css). L'établissement et le compte
+          sont dans la barre du haut, le bouton de la barre replie et déplie.
+          Le rangement du menu garde sa liste à libellés. */}
       <aside
         id="app-sidebar"
         aria-label="Menu principal"
+        className="sc-menu"
+        data-deplie={menuLarge ? '' : undefined}
         style={{ ...ls.sidebar, width: menuLarge ? 234 : 76, ...(pleinEcran ? { display: 'none' } : null) }}
       >
-        <div style={menuLarge ? ls.sidebarTop : ls.sidebarTopRail}>
+        <div style={ls.sidebarTop}>
           <div style={{ position: 'relative' }}>
             {renderLogoMark(36, 13)}
           </div>
         </div>
 
-        <nav ref={navRef} style={menuLarge ? ls.nav : ls.navRail} className={menuLarge ? undefined : 'sc-nav-rail'} aria-label="Modules" data-nav-scroll>
+        <nav ref={navRef} style={organizing ? ls.nav : ls.navMenu} className="sc-nav-rail" aria-label="Modules" data-nav-scroll>
           <span ref={navPiluleRef} className="mvt-pilule sc-nav-pilule" aria-hidden="true" />
-          {organizing ? renderOrganizer() : renderMenu(menuLarge ? 'liste' : 'rail')}
+          {organizing ? renderOrganizer() : renderMenu('ordinateur', menu, menuLarge)}
         </nav>
 
         {ouvrirCompte ? (
-          <div style={menuLarge ? ls.userArea : ls.userAreaRail}>
-            <CompteButton onOpen={ouvrirCompte} actif={currentPage === 'compte'} rail={!menuLarge} />
+          <div style={ls.userArea}>
+            <button
+              type="button"
+              className="sc-menu-ligne sc-menu-reglages"
+              aria-current={currentPage === 'compte' ? 'page' : undefined}
+              title={menuLarge ? undefined : 'Réglages'}
+              onClick={(e) => { e.stopPropagation(); ouvrirCompte(); }}
+            >
+              <span className="sc-menu-cercle" aria-hidden="true"><Settings size={20} strokeWidth={1.75} /></span>
+              <span className="sc-menu-texte">Réglages</span>
+            </button>
           </div>
         ) : null}
       </aside>
@@ -1000,9 +1025,11 @@ export default function AppLayout({
                 onSelect={setEtablissement}
               />
             </div>
-            {/* Recherche en pilule, langue, thème, messages, alertes, puis le
-                compte. La déconnexion est dans « Mon compte » (clic sur son
-                nom, à droite de la barre). */}
+            {/* Trois groupes séparés par un filet : les outils (recherche,
+                langue, thème), ce qui attend (messages, alertes), le compte.
+                Les boutons sont transparents au repos (.app-bar-btn). La
+                déconnexion est dans « Mon compte » (clic sur son nom, à droite
+                de la barre). */}
             <div style={ls.topbarRight} className="topbar-right">
               <button
                 type="button"
@@ -1027,6 +1054,7 @@ export default function AppLayout({
               >
                 {isDark ? <Sun size={18} strokeWidth={2} aria-hidden="true" /> : <Moon size={18} strokeWidth={2} aria-hidden="true" />}
               </button>
+              <span className="app-bar-sep" aria-hidden="true" />
               {renderMessagerie(ls.iconBtn, ls.notifDot, 18)}
               <div style={{ position: 'relative' }}>
                 <button
@@ -1043,7 +1071,8 @@ export default function AppLayout({
                 </button>
                 {notifOpen && renderAlertPanel(ls.notifPanel, ls.notifHeader, ls.notifItem)}
               </div>
-              {renderAccountButton('barre')}
+              <span className="app-bar-sep" aria-hidden="true" />
+              {renderAccountButton('barre', { marginLeft: 0 })}
             </div>
           </header>
 
@@ -1076,18 +1105,20 @@ const ls = {
   root: { display: 'flex', height: '100%', fontFamily: 'var(--font)', background: 'transparent', overflow: 'hidden' },
   // minWidth 0 + overflow hidden : la barre peut s'animer jusqu'à width 0 sans
   // être bloquée par la taille min-content de ses enfants flex.
-  sidebar: { background: 'var(--nav)', display: 'flex', flexDirection: 'column', flexShrink: 0, minWidth: 0, overflow: 'hidden', transition: 'width .2s cubic-bezier(.4,0,.2,1)' },
-  // Haut de barre : le logo seul, aligné sur le texte des modules.
-  sidebarTop: { display: 'flex', alignItems: 'center', padding: '18px 16px 12px', flexShrink: 0 },
-  sidebarTopRail: { display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '18px 0 12px', flexShrink: 0 },
+  // Largeur : --mvt-menu (app.css, 210 ms), que les animations réduites
+  // mettent à zéro.
+  sidebar: { background: 'var(--nav)', display: 'flex', flexDirection: 'column', flexShrink: 0, minWidth: 0, overflow: 'hidden', transition: 'width var(--mvt-menu) var(--courbe)' },
+  // Haut de barre : le logo seul, centré sur la colonne des cercles (20 px
+  // du bord, dans le rail comme dans le menu déplié).
+  sidebarTop: { display: 'flex', alignItems: 'center', padding: '18px 0 12px 20px', flexShrink: 0 },
   // position relative : le menu est le repère de la pilule qui glisse.
   nav: { position: 'relative', flex: 1, display: 'flex', flexDirection: 'column', gap: 2, padding: '8px 7px 12px', overflowY: 'auto' },
-  // Rail d'icônes (variante rail de MenuCategories) : une colonne qui défile.
-  navRail: { position: 'relative', flex: 1, display: 'flex', flexDirection: 'column', padding: '8px 0 12px', overflowY: 'auto', overflowX: 'hidden' },
-  // Pied de barre : le nom de l'utilisateur (menu de compte, UserMenu.jsx).
-  // Pied du menu : les réglages (une pilule, ou un cercle dans le rail).
-  userArea: { padding: '8px 10px 12px', borderTop: '1px solid var(--nav-border)', flexShrink: 0 },
-  userAreaRail: { padding: '8px 0 12px', display: 'flex', justifyContent: 'center', borderTop: '1px solid var(--nav-border)', flexShrink: 0 },
+  // Menu de l'ordinateur (variante ordinateur de MenuCategories) : une
+  // colonne qui défile, la même dans le rail et déplié. 16 px de chaque côté :
+  // dans le rail, la ligne fait juste la largeur de son cercle (44 px).
+  navMenu: { position: 'relative', flex: 1, display: 'flex', flexDirection: 'column', padding: '8px 16px 12px', overflowY: 'auto', overflowX: 'hidden' },
+  // Pied du menu : les réglages, une ligne du menu (cercle et libellé).
+  userArea: { padding: '8px 16px 12px', display: 'flex', flexDirection: 'column', borderTop: '1px solid var(--nav-border)', flexShrink: 0 },
   main: { flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' },
   // Scène du header « verre » : il est posé en absolu, <main> défile dessous.
   // --app-header-h = hauteur du header, reprise par le padding haut de <main>.
