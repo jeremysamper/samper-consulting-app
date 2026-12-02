@@ -78,6 +78,12 @@ const mapLigne = (contenu, ligneId, f) => avecBlocs(contenu, (blocs) => blocs.ma
   lignesDe(b).some((l) => l.id === ligneId) ? { ...b, lignes: b.lignes.map((l) => (l.id === ligneId ? f(l) : l)) } : b
 )));
 const mapBloc = (contenu, blocId, f) => avecBlocs(contenu, (blocs) => blocs.map((b) => (b.id === blocId ? f(b) : b)));
+// Un bloc menu se compte comme une ligne (ligneDuMenu du moteur) : son taux
+// de TVA se pose sur le bloc, sous l'id du bloc.
+const estBlocMenu = (contenu, id) => (contenu.blocs || []).some((b) => b.id === id && b.type === 'menu');
+const majCible = (contenu, id, champs) => (estBlocMenu(contenu, id)
+  ? mapBloc(contenu, id, (b) => ({ ...b, ...champs }))
+  : majLigne(contenu, id, champs));
 
 // ── Convives et quantités liées ────────────────────────────────────────────
 // Même règle que le moteur : « total » = adultes + enfants quand il n'est pas
@@ -282,14 +288,16 @@ export function libelleCourtTaux(ligne, { taux = [], date = null } = {}) {
 export function choisirTaux(contenu, ligneId, valeur, { taux, date }) {
   if (valeur === 'fige') return contenu;
   if (valeur === 'genre:taxe' || valeur === 'genre:debours') {
+    // Un menu est toujours une prestation : ni taxe ni débours.
+    if (estBlocMenu(contenu, ligneId)) return contenu;
     return majLigne(contenu, ligneId, { genre: valeur.slice(6), tvaCode: null, tvaTaux: 0 });
   }
   if (valeur.startsWith('code:')) {
     const code = valeur.slice(5);
     const t = tauxEnVigueur(taux, code, date);
-    return majLigne(contenu, ligneId, { genre: 'prestation', tvaCode: code, tvaTaux: t ? Number(t.taux) : null });
+    return majCible(contenu, ligneId, { genre: 'prestation', tvaCode: code, tvaTaux: t ? Number(t.taux) : null });
   }
-  return majLigne(contenu, ligneId, { genre: 'prestation', tvaCode: null, tvaTaux: null });
+  return majCible(contenu, ligneId, { genre: 'prestation', tvaCode: null, tvaTaux: null });
 }
 
 // Une ligne vide (ni désignation, ni détail, ni prix) n'est pas une ligne du
@@ -299,8 +307,13 @@ export const ligneVide = (l) => !String(l?.libelle || '').trim() && !String(l?.d
 const sansTaux = (l) => (l.genre ?? 'prestation') === 'prestation' && !l.tvaCode
   && (l.tvaTaux === null || l.tvaTaux === undefined || l.tvaTaux === '') && !ligneVide(l);
 
+const menuSansTaux = (b) => !b.tvaCode && (b.tvaTaux === null || b.tvaTaux === undefined || b.tvaTaux === '');
+
+// Ids des lignes sans taux, et des blocs menu sans taux (sous l'id du bloc).
 export function lignesSansTaux(contenu) {
-  return (contenu.blocs || []).flatMap((b) => lignesDe(b).filter(sansTaux).map((l) => l.id));
+  return (contenu.blocs || []).flatMap((b) => (b.type === 'menu'
+    ? (menuSansTaux(b) ? [b.id] : [])
+    : lignesDe(b).filter(sansTaux).map((l) => l.id)));
 }
 
 // Un choix, un toucher : le taux pour toutes les lignes qui n'en ont pas.
@@ -309,26 +322,26 @@ export function appliquerTauxSansTaux(contenu, code, { taux, date }) {
   if (!t) return { contenu, n: 0 };
   const ids = new Set(lignesSansTaux(contenu));
   if (!ids.size) return { contenu, n: 0 };
-  const suivant = avecBlocs(contenu, (blocs) => blocs.map((b) => ({
-    ...b,
-    lignes: lignesDe(b).map((l) => (ids.has(l.id) ? { ...l, tvaCode: code, tvaTaux: Number(t.taux) } : l)),
-  })));
+  const suivant = avecBlocs(contenu, (blocs) => blocs.map((b) => {
+    if (b.type === 'menu') return ids.has(b.id) ? { ...b, tvaCode: code, tvaTaux: Number(t.taux) } : b;
+    return { ...b, lignes: lignesDe(b).map((l) => (ids.has(l.id) ? { ...l, tvaCode: code, tvaTaux: Number(t.taux) } : l)) };
+  }));
   return { contenu: suivant, n: ids.size };
 }
 
 // Taux figés qui ne sont plus ceux du code à la date : on les remet à jour.
 export function mettreAJourTaux(contenu, { taux, date }) {
   let n = 0;
-  const suivant = avecBlocs(contenu, (blocs) => blocs.map((b) => ({
-    ...b,
-    lignes: lignesDe(b).map((l) => {
-      if (!l.tvaCode || (l.genre ?? 'prestation') !== 'prestation') return l;
-      const t = tauxEnVigueur(taux, l.tvaCode, date);
-      if (!t || (l.tvaTaux !== null && l.tvaTaux !== undefined && centimes(l.tvaTaux) === centimes(t.taux))) return l;
-      n += 1;
-      return { ...l, tvaTaux: Number(t.taux) };
-    }),
-  })));
+  const ajuster = (l) => {
+    if (!l.tvaCode || (l.genre ?? 'prestation') !== 'prestation') return l;
+    const t = tauxEnVigueur(taux, l.tvaCode, date);
+    if (!t || (l.tvaTaux !== null && l.tvaTaux !== undefined && centimes(l.tvaTaux) === centimes(t.taux))) return l;
+    n += 1;
+    return { ...l, tvaTaux: Number(t.taux) };
+  };
+  const suivant = avecBlocs(contenu, (blocs) => blocs.map((b) => (b.type === 'menu'
+    ? ajuster(b)
+    : { ...b, lignes: lignesDe(b).map(ajuster) })));
   return { contenu: suivant, n };
 }
 
@@ -385,9 +398,25 @@ export function nettoyer(contenu) {
   };
   const base = normaliser(contenu);
   const remiseGlobale = remiseLue(base.remiseGlobale);
+  const prixOuNul = (v) => (v === null || v === undefined || v === '' ? null : normaliserPrix(v));
+  // Bloc menu : quantité liée à jour, prix lus, plats sans libellé retirés.
+  const menuPropre = (b) => {
+    const q = b.quantite && typeof b.quantite === 'object' ? b.quantite : { lien: null, valeur: b.quantite };
+    return {
+      ...b,
+      titre: String(b.titre || '').trim(),
+      quantite: { ...q, valeur: normaliserQuantite(valeurConvives(base.convives, q.lien) ?? q.valeur) },
+      prix: { ...(b.prix || {}), mode: b.prix?.mode === 'detaille' ? 'detaille' : 'global', parPersonne: prixOuNul(b.prix?.parPersonne) },
+      remise: remiseLue(b.remise),
+      offert: Boolean(b.offert),
+      plats: (Array.isArray(b.plats) ? b.plats : []).filter((p) => p && String(p.libelle || '').trim()).map((p) => ({
+        ...p, libelle: String(p.libelle || '').trim(), prix: prixOuNul(p.prix), retire: Boolean(p.retire),
+      })),
+    };
+  };
   return normaliser({
     ...base,
-    blocs: base.blocs.map((b) => (b.type !== 'lignes' ? b : {
+    blocs: base.blocs.map((b) => (b.type === 'menu' ? menuPropre(b) : b.type !== 'lignes' ? b : {
       ...b,
       titre: String(b.titre || '').trim(),
       lignes: lignesDe(b).filter((l) => !ligneVide(l)).map((l) => ({
