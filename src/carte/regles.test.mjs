@@ -109,6 +109,9 @@ test('démo : le jeton d\'une table la nomme, un autre jeton ne nomme rien', () 
   assert.equal(avec.commande, 'demo');
   assert.equal(carteDemoPublique().table, null);
   assert.equal(carteDemoPublique(JETON).table, null);
+  // Sans jeton de table (site du restaurant), l'adresse de la commande ne sort pas.
+  assert.equal(carteDemoPublique().commande, null);
+  assert.equal(carteDemoPublique(JETON).commande, null);
   assert.equal(carteDemoPublique('court').table, null);
   assert.equal(carteDemoPublique(jetonDemoTable('21')).table, '21');
 });

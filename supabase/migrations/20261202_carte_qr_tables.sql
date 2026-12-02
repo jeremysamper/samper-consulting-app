@@ -29,9 +29,10 @@
 -- « commande » pour la carte) à null.
 --   carte_publique(adresse, jeton)      rend aussi le nom de la table quand le
 --                                       jeton est celui d'une table active de
---                                       la maison de cette carte, et
---                                       l'adresse de la commande par QR quand
---                                       elle est allumée et ouverte.
+--                                       la maison de cette carte, et, avec ce
+--                                       jeton seulement, l'adresse de la
+--                                       commande par QR quand elle est allumée
+--                                       et ouverte.
 --   commande_qr_carte(slug, jeton)      rend aussi le nom de la table.
 --   commande_qr_envoyer(..., jeton)     le jeton remplace le nom tapé ; la
 --                                       commande attend toujours « à
@@ -173,6 +174,10 @@ grant execute on function public.salle_table_changer_qr(text) to authenticated;
 -- Reprise de 20261202_cartes_graphiques.sql. Ajouts : p_jeton ; « table »
 -- (nom de la table, ou null) ; « commande » (adresse de la commande par QR
 -- quand elle est allumée et ouverte, ou null).
+-- L'adresse de la commande ne sort qu'avec le jeton d'une table de la maison.
+-- La carte sans jeton est faite pour le site du restaurant (widget) : elle
+-- ne doit pas livrer l'adresse de la commande, tirée au hasard pour qu'on ne
+-- puisse pas commander de chez soi.
 -- ─────────────────────────────────────────────────────────────────────────────
 
 drop function if exists public.carte_publique(text);
@@ -228,14 +233,17 @@ begin
        and (st.salle_id is null or coalesce(s.actif, true));
   end if;
 
-  -- Commande par QR (lot 2) : son adresse, seulement quand la maison l'a
-  -- allumée et qu'elle est ouverte à cette heure. Sinon rien : la page ne
-  -- montre aucun bouton, et commande_qr_envoyer refuse de toute façon.
-  select q.slug into v_commande
-    from public.caisse_commande_qr_parametres q
-   where q.etablissement_id = v_c.etablissement_id
-     and q.actif and q.slug is not null
-     and public.caisse_qr_ouvert(q.plages, now());
+  -- Commande par QR (lot 2) : son adresse, seulement pour une table reconnue
+  -- par son jeton, quand la maison l'a allumée et qu'elle est ouverte à cette
+  -- heure. Sinon rien : la page ne montre aucun bouton, et
+  -- commande_qr_envoyer refuse de toute façon une commande éteinte.
+  if v_table is not null then
+    select q.slug into v_commande
+      from public.caisse_commande_qr_parametres q
+     where q.etablissement_id = v_c.etablissement_id
+       and q.actif and q.slug is not null
+       and public.caisse_qr_ouvert(q.plages, now());
+  end if;
 
   return (
     with pg as (
@@ -339,7 +347,7 @@ end;
 $$;
 
 comment on function public.carte_publique(text, text) is
-  'Carte interactive publique (/carte/<adresse>?t=<jeton>) : pages, zones, plats (nom, description, prix de vente, photo, recettes, rupture du jour), allergènes des recettes non archivées, accords des fiches salle, nom de la table du jeton, adresse de la commande par QR ouverte. Liste blanche, introuvable sinon.';
+  'Carte interactive publique (/carte/<adresse>?t=<jeton>) : pages, zones, plats (nom, description, prix de vente, photo, recettes, rupture du jour), allergènes des recettes non archivées, accords des fiches salle, nom de la table du jeton, et avec ce jeton seulement l''adresse de la commande par QR ouverte. Liste blanche, introuvable sinon.';
 
 -- ─────────────────────────────────────────────────────────────────────────────
 -- 4. La commande par QR connaît la table

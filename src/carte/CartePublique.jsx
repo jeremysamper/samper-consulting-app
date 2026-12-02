@@ -17,7 +17,8 @@ import {
 //
 // Lot 2 : le QR d'une table porte son jeton (?t=). La carte nomme alors la
 // table dans l'en-tête, et « Commander » (commande par QR allumée et ouverte)
-// mène à la commande avec la table déjà connue. Le jeton reste dans l'adresse :
+// mène à la commande avec la table déjà connue. Sans jeton de table, la base
+// ne donne pas l'adresse de la commande : pas de bouton. Le jeton reste dans l'adresse :
 // il n'est jamais gardé sur l'appareil. Sur le site de la maison
 // (widget-carte.js, ?mode=modal ou integre), pas de « Commander » : on ne
 // commande pas depuis chez soi ; la fenêtre porte son bouton de fermeture.
