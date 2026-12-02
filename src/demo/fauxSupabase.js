@@ -20,6 +20,7 @@ import { defaultPermissions } from '../modules/moduleConfig.js';
 import { totaux } from '../modules/groupes/facturation/calculs.js';
 import { ROLES_POURBOIRES, REFUS_POURBOIRES, changementPourboiresRefuse } from '../modules/caisse/gardesCaisse.js';
 import { refusDevisAncienBundle } from './gardesDevis.js';
+import { ROLES_GERER_GROUPES, poserEtatGroupe, refusMajGroupe } from './gardesGroupes.js';
 
 export const DEMO_URL = 'https://demo.invalid';
 const DEMO_HOTE = new URL(DEMO_URL).hostname;
@@ -199,6 +200,9 @@ const DEFAUTS = {
   spa_clients: { consentement_marketing: false, archive: false },
   spa_reservations: { duree_min: 60, statut: 'prevue', origine: 'equipe' },
   spa_bons: { motif: 'cadeau' },
+  // Défauts des colonnes de groupe_evenements ; menu_personnalise : lot 3a des
+  // devis (migration 20261202_groupes_menu_personnalise), nul = le menu modèle.
+  groupe_evenements: { statut: 'a_lire', annule: false, allergenes_ids: [], choix: {}, menu_personnalise: null, created_by: () => sessionUid },
   groupe_devis: { statut: 'brouillon', lignes: [], total: 0, date_devis: () => aujourdhui(), contenu: null },
   groupe_factures: { statut: 'prevue', type: 'totale', ordre: 1, lignes: [], relances: [], montant: 0, mode_prevu: 'virement' },
   groupe_paiements: { mode: 'virement', date_paiement: () => aujourdhui(), updated_at: null },
@@ -270,6 +274,15 @@ function gardeEcriture(type, table, nouvelle, ancienne) {
     if (refus) throw Object.assign(new Error(refus), { code: '42501' });
     return;
   }
+  // Déclencheur groupe_evenements_avant_maj : le contenu d'un groupe (menu
+  // ajusté au devis compris) demande le droit Modifier des groupes.
+  if (table === 'groupe_evenements' && type === 'UPDATE') {
+    const profil = (db.profiles || []).find((p) => p.id === sessionUid);
+    const peutGerer = Boolean(profil && profil.actif !== false && ROLES_GERER_GROUPES.includes(profil.role));
+    const refus = refusMajGroupe(nouvelle, ancienne, { connecte: Boolean(sessionUid), peutGerer });
+    if (refus) throw Object.assign(new Error(refus), { code: '42501' });
+    return;
+  }
   if (table !== 'caisse_reglages') return;
   const profil = (db.profiles || []).find((p) => p.id === sessionUid);
   const estDirection = (etab) => Boolean(profil && profil.actif !== false
@@ -321,6 +334,9 @@ function avantEcriture(type, table, ligne, avant) {
     if (ligne.statut === 'annulee' && avant?.statut !== 'annulee') ligne.annulee_le = maintenant;
   }
   if (table === 'groupe_paiements' && type === 'INSERT') ligne.created_by = sessionUid;
+  // Déclencheur groupe_evenements_avant_maj : à relire, horodatages de l'état
+  // et colonnes système (le refus est passé par gardeEcriture).
+  if (table === 'groupe_evenements' && type === 'UPDATE' && avant) poserEtatGroupe(ligne, avant, { uid: sessionUid, maintenant });
 }
 
 // Lecture filtrée comme la RLS : messages privés des seuls participants,
