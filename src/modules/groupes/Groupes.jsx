@@ -184,7 +184,7 @@ export default function Groupes({ user, etablissement }) {
 
   const {
     groupes, status, reload, assurerDepuis, creer, modifier, changerStatut, annuler, supprimer, enregistrerChoix,
-    luHorsLigne, derniereLecture: luGroupesA,
+    appliquerDevis, revenirAuModele, luHorsLigne, derniereLecture: luGroupesA,
   } = useGroupes(etabId);
   const {
     menus, status: menusStatus, reload: reloadMenus, menuDe, menusDuType,
@@ -306,10 +306,14 @@ export default function Groupes({ user, etablissement }) {
     menus,
     menuDe,
     menusDuType,
+    // Plats et fiches de la cuisine : remplacer ou ajouter un plat au devis.
+    cuisine: { plats: cuisine.plats, recettes: cuisine.recettes },
     canEditGroupes: canEdit,
     creerGroupe: creer,
+    // Devis accepté : le groupe relié reçoit le menu ajusté et les convives.
+    appliquerDevisAuGroupe: appliquerDevis,
     ouvrirGroupe: (g) => { fermerFenetreFacturation(); ouvrirFiche(g); },
-  }), [facturation, etablissement, user, aujourdhui, groupes, menus, menuDe, menusDuType, canEdit, creer, fermerFenetreFacturation, ouvrirFiche]);
+  }), [facturation, etablissement, user, aujourdhui, groupes, menus, menuDe, menusDuType, cuisine.plats, cuisine.recettes, canEdit, creer, appliquerDevis, fermerFenetreFacturation, ouvrirFiche]);
 
   function tapJour(iso, duJour) {
     if (duJour.length === 1) { setFicheId(duJour[0].id); return; }
@@ -327,6 +331,15 @@ export default function Groupes({ user, etablissement }) {
       setFicheId(res.data.id);
     }
     return res;
+  }
+
+  // « Revenir au menu modèle » : le menu ajusté au devis part du groupe.
+  async function revenirModele(g) {
+    const numero = g.menuPersonnalise?.devisNumero || '';
+    if (!window.confirm(`Le groupe reprend le menu modèle n°${g.menuNumero || ''} : les ajustements du devis ${numero} ne seront plus lus par la cuisine. Continuer ?`)) return;
+    const { error } = await revenirAuModele(g.id);
+    if (error) { notify(error, 'error'); return; }
+    notify('Le groupe reprend le menu modèle.', 'success');
   }
 
   function fermerFiche() {
@@ -591,11 +604,13 @@ export default function Groupes({ user, etablissement }) {
           menu={fiche.menuNumero ? menuDe(fiche.typeGroupe, fiche.menuNumero) : null}
           complements={menuDe(fiche.typeGroupe, NUMERO_COMPLEMENTS)}
           menus={menus}
+          menuDe={menuDe}
           menusStatus={menusStatus}
           cuisine={cuisine}
           etablissement={etablissement}
           canEdit={canEdit}
           voirPrix={voirPrix}
+          onRevenirModele={revenirModele}
           onStatut={changerStatut}
           onEnregistrerChoix={enregistrerChoix}
           onEdit={(g) => setFormulaire({ groupe: g })}

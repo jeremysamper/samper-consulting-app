@@ -88,8 +88,10 @@ function sectionsProduction(postes) {
 
 // Fiche d'un groupe réservé : menu + tout ce que la brigade doit savoir. Avec
 // des choix enregistrés, la fiche porte les plats choisis et leurs quantités ;
-// sans, le menu de la saison du groupe.
-export function payloadFicheGroupe({ groupe, menu, production }) {
+// sans, le menu de la saison du groupe. Menu ajusté au devis : `menu` est le
+// menu vendu (sans ses plats retirés), un bloc dit ce qui a changé et les
+// menus servis à part (enfants) suivent le menu de la saison.
+export function payloadFicheGroupe({ groupe, menu, production, ajuste = null, servis = [] }) {
   const allergenes = sortAllergenes(groupe.allergenesIds || []).map(labelAllergene);
   const blocs = [];
   if (allergenes.length || groupe.allergiesNote) {
@@ -106,6 +108,13 @@ export function payloadFicheGroupe({ groupe, menu, production }) {
       texte: `Pas encore choisi : ${production.aChoisir.join(', ')}.`,
       alerte: true,
     });
+  }
+  if (ajuste) {
+    const changes = [
+      ajuste.retires?.length ? `Retiré : ${ajuste.retires.map((l) => l.libelle).join(', ')}.` : '',
+      ajuste.ajouts?.length ? `Ajouté : ${ajuste.ajouts.map((l) => l.libelle).join(', ')}.` : '',
+    ].filter(Boolean).join(' ');
+    blocs.push({ label: `Menu ajusté au devis ${ajuste.devisNumero || ''}`.trim(), texte: changes || 'Menu vendu au devis.' });
   }
   if (groupe.modifications) {
     blocs.push({ label: 'Modifications du menu', texte: groupe.modifications });
@@ -140,7 +149,13 @@ export function payloadFicheGroupe({ groupe, menu, production }) {
       menuDescription: avecChoix ? '' : (menu?.description || ''),
       sections: avecChoix
         ? sectionsProduction(production.postes)
-        : sectionsPdf((menu?.lignes || []).filter((l) => ligneServieLe(l, groupe.dateEvenement)), saison),
+        : [
+          ...sectionsPdf((menu?.lignes || []).filter((l) => ligneServieLe(l, groupe.dateEvenement)), saison),
+          ...(servis || []).filter((m) => m.nombre > 0).map((m) => ({
+            label: `${m.nom}, ${m.nombre} couvert${m.nombre > 1 ? 's' : ''}`,
+            lignes: m.lignes.filter((l) => ligneServieLe(l, groupe.dateEvenement)).map((l) => ({ libelle: l.libelle, description: '', mention: '' })),
+          })).filter((x) => x.lignes.length),
+        ],
       blocs,
     },
     filename: `groupe-${groupe.dateEvenement}-${slugFichier(groupe.nom)}.pdf`,

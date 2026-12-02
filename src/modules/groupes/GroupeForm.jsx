@@ -89,6 +89,12 @@ export default function GroupeForm({
   // type les rend caducs.
   const choixCaducs = !!groupe && !choixEstVide(groupe.choix)
     && (groupe.menuNumero !== form.menuNumero || groupe.typeGroupe !== form.typeGroupe);
+  // Un menu ajusté au devis vaut pour le menu du devis : changer de menu ou
+  // de type le remplace par le menu modèle choisi (confirmé, puis effacé).
+  const devisAjuste = groupe?.menuPersonnalise?.devisNumero || '';
+  const menuAjusteRemplace = !!groupe?.menuPersonnalise
+    && (groupe.menuNumero !== form.menuNumero || groupe.typeGroupe !== form.typeGroupe);
+  const phraseRemplace = `Le menu ajusté au devis ${devisAjuste} sera remplacé par ${form.menuNumero ? `le menu n°${form.menuNumero}` : 'un menu à définir'}.`;
   // Modifier le contenu d'un groupe déjà lu le repasse en rouge (trigger en
   // base) : on le dit avant l'enregistrement, pas après.
   const repasseraARelire = !!groupe && groupe.statut !== 'a_lire';
@@ -112,6 +118,7 @@ export default function GroupeForm({
   async function enregistrer() {
     const erreurs = valider(form);
     if (erreurs.length) { erreurs.forEach((e) => notify(e, 'error')); return; }
+    if (menuAjusteRemplace && !window.confirm(`${phraseRemplace} Continuer ?`)) return;
     if (choixCaducs && !window.confirm(
       'Le menu change : les choix déjà cochés pour ce groupe portaient sur l\'ancien menu et seront effacés. Continuer ?'
     )) return;
@@ -122,6 +129,7 @@ export default function GroupeForm({
         nbPax: Number(form.nbPax),
         allergenesIds: sortAllergenes(form.allergenesIds),
         ...(choixCaducs ? { choix: {} } : {}),
+        ...(menuAjusteRemplace ? { oublierMenuAjuste: true } : {}),
       });
       if (error) { notify(error, 'error'); return; }
       notify(groupe ? 'Groupe modifié.' : 'Groupe enregistré.', 'success');
@@ -237,6 +245,11 @@ export default function GroupeForm({
                 {apercu.map(([sid, n]) => (
                   <div key={sid} style={st.apercuLigne}>{plurielSection(sid)} : {n} au choix</div>
                 ))}
+              </div>
+            )}
+            {menuAjusteRemplace && (
+              <div style={{ ...st.avertissement, marginTop: 8 }} data-menu-ajuste-remplace="">
+                {phraseRemplace}
               </div>
             )}
             {choixCaducs && (

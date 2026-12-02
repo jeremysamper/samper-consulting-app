@@ -6,12 +6,13 @@ import { libelleDerniereLecture } from '../../services/offline/lecturesHorsLigne
 import { labelAllergene, sortAllergenes } from '../../utils/allergenes.js';
 import { userDisplayName } from '../../utils/userDisplay.js';
 import ChoixGroupe from './ChoixGroupe.jsx';
-import { choixEstVide, ligneServieLe, mentionPoste, postesProduction } from './choixMenu.js';
+import { choixEstVide, ligneServieLe, mentionPoste } from './choixMenu.js';
+import { menuEffectif, productionEffective } from './devis/menuPersonnalise.js';
 import {
   allergenesEnConflit, computeListeCourses, formatQuantiteCourses, payloadCoursesPdf,
 } from './listeCourses.js';
 import { dateComplete, enTeteCourses, payloadFicheGroupe } from './pdfGroupe.js';
-import { libelleGroupe, lignesParSection, metaStatut, statutsActifs } from './typesGroupe.js';
+import { NUMERO_COMPLEMENTS, libelleGroupe, lignesParSection, metaStatut, statutsActifs } from './typesGroupe.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Fiche d'un groupe : ce que la brigade lit, et l'endroit où elle dit qu'elle
@@ -30,6 +31,12 @@ import { libelleGroupe, lignesParSection, metaStatut, statutsActifs } from './ty
 // service worker, avec son heure. Rien ne s'écrit : état, choix, modifier,
 // annuler, supprimer et la facturation sont éteints (« Disponible avec le
 // réseau. »). Une fiche jamais ouverte avec le réseau sur cet appareil le dit.
+//
+// Menu ajusté au devis (lot 3 des devis) : la fiche, la production, la liste
+// de courses, les allergènes et le PDF lisent menuEffectif / productionEffective
+// (le menu vendu, sans ses plats retirés), avec en tête « Menu ajusté au devis
+// DEV-… », les plats retirés barrés et les plats ajoutés marqués. Sans menu
+// ajusté, tout reste lu sur le menu modèle, comme avant.
 // ─────────────────────────────────────────────────────────────────────────────
 
 function horodatage(iso) {
@@ -41,7 +48,7 @@ function horodatage(iso) {
 
 export default function GroupeFiche({
   groupe, menu, complements = null, menus = [], menusStatus = 'ready', cuisine, etablissement,
-  canEdit = false, voirPrix = false,
+  canEdit = false, voirPrix = false, menuDe = null, onRevenirModele = null,
   onStatut, onEnregistrerChoix, onEdit, onAnnuler, onSupprimer, onClose, ongletInitial = 'fiche',
   // Onglet ajouté par Groupes (« Devis et factures », droit factures_groupes) :
   // { id, label, rendu() }.
@@ -58,19 +65,36 @@ export default function GroupeFiche({
     : {};
   const [statutEnCours, setStatutEnCours] = useState(false);
 
+  // Le menu que lit la cuisine : l'ajusté du devis s'il correspond au menu du
+  // groupe, sinon le modèle (menu et compléments passés par Groupes).
+  const lireMenu = useMemo(() => menuDe || ((t, n) => (
+    Number(n) === NUMERO_COMPLEMENTS ? complements : (t === groupe.typeGroupe && Number(n) === Number(groupe.menuNumero) ? menu : null)
+  )), [menuDe, menu, complements, groupe.typeGroupe, groupe.menuNumero]);
+  const effectif = useMemo(() => menuEffectif(groupe, lireMenu), [groupe, lireMenu]);
+  const menuVu = effectif.principal;
+  const ajuste = effectif.ajuste;
+  // Plats ajoutés ou remplacés au devis, par id de ligne (marques de la fiche).
+  const origines = useMemo(() => new Map((ajuste?.menu?.lignes || [])
+    .filter((l) => l && !l.retire && l.origine && l.origine !== 'modele')
+    .map((l) => [l.id, l])), [ajuste]);
+  const libelleDe = (id) => (ajuste?.menu?.lignes || []).find((l) => l?.id === id)?.libelle || '';
+  const marquePlat = (l) => (l.origine === 'remplacement' && libelleDe(l.remplace)
+    ? `remplace « ${libelleDe(l.remplace)} » au devis` : 'ajouté au devis');
+
   // Menu servi à la date du groupe : la saison ET la fenêtre de chaque plat
   // (une salade de janvier à avril n'apparaît pas pour un groupe de novembre).
+  // Un menu ajusté garde ses plats retirés, barrés.
   const sections = useMemo(
-    () => lignesParSection((menu?.lignes || []).filter((l) => ligneServieLe(l, groupe.dateEvenement))),
-    [menu, groupe.dateEvenement]
+    () => lignesParSection((ajuste?.menu?.lignes || menuVu?.lignes || []).filter((l) => l && ligneServieLe(l, groupe.dateEvenement))),
+    [ajuste, menuVu, groupe.dateEvenement]
   );
   const allergenes = sortAllergenes(groupe.allergenesIds || []);
   const meta = metaStatut(groupe.statut);
 
   // Ce que la cuisine produit : les plats choisis, chacun pour ses couverts.
   const production = useMemo(
-    () => postesProduction({ groupe, menu, complements, menus }),
-    [groupe, menu, complements, menus]
+    () => productionEffective({ groupe, menuDe: lireMenu, menus }),
+    [groupe, lireMenu, menus]
   );
   // Choix saisis, ou menu entièrement servi (apéro dînatoire) : la fiche
   // montre la production. Sinon, le menu de la saison en attendant.
@@ -116,7 +140,9 @@ export default function GroupeFiche({
 
   function exporterFiche() {
     if (menusStatus !== 'ready') { notify('Le menu est encore en cours de chargement.', 'info'); return; }
-    const { payload, filename } = payloadFicheGroupe({ groupe, menu, production: avecChoix ? production : null });
+    const { payload, filename } = payloadFicheGroupe({
+      groupe, menu: menuVu, production: avecChoix ? production : null, ajuste, servis: effectif.servis,
+    });
     pdfUtils.exportGroupeMenuPdf(payload, { etablissement, filename }).catch(() => {});
   }
 
@@ -180,7 +206,7 @@ export default function GroupeFiche({
             <div style={st.titre}>{libelleGroupe(groupe.typeGroupe, groupe.menuNumero)}, {groupe.nom}</div>
             <div style={st.sousTitre}>
               {dateComplete(groupe.dateEvenement)}{groupe.heure ? ` à ${groupe.heure}` : ''}, {groupe.nbPax} couvert{groupe.nbPax > 1 ? 's' : ''}
-              {menu?.nom ? `, menu ${menu.nom}` : ''}
+              {menuVu?.nom ? `, menu ${menuVu.nom}` : ''}
             </div>
           </div>
           <button type="button" onClick={onClose} aria-label="Fermer" className="ui-fermer" style={st.fermer}>×</button>
@@ -262,6 +288,36 @@ export default function GroupeFiche({
 
           {onglet === 'fiche' && (
             <>
+              {ajuste && (
+                <div style={st.appelChoix} data-cadre data-menu-ajuste="">
+                  <div style={{ minWidth: 0, flex: '1 1 220px' }}>
+                    <div style={{ fontWeight: 700 }}>Menu ajusté au devis <span data-no-translate>{ajuste.devisNumero}</span></div>
+                    <div style={{ fontSize: 12, marginTop: 2 }}>
+                      {[
+                        ajuste.retires.length ? `Retiré : ${ajuste.retires.map((l) => l.libelle).join(', ')}` : '',
+                        ajuste.ajouts.length ? `Ajouté : ${ajuste.ajouts.map((l) => l.libelle).join(', ')}` : '',
+                        effectif.servis.length ? `Servi à part : ${effectif.servis.map((m) => `${m.nom} (${m.nombre})`).join(', ')}` : '',
+                      ].filter(Boolean).join('. ') || 'Le menu vendu au devis remplace le menu modèle pour ce groupe.'}
+                    </div>
+                  </div>
+                  {canEdit && onRevenirModele && !groupe.annule && (
+                    <button
+                      type="button" onClick={() => onRevenirModele(groupe)} {...eteint}
+                      style={{ ...st.bouton, flex: '0 0 auto', ...(horsLigne ? st.eteint : null) }}
+                    >
+                      Revenir au menu modèle
+                    </button>
+                  )}
+                </div>
+              )}
+              {effectif.ecart === 'menu_change' && (
+                <div style={{ ...st.encart, ...st.encartAttention }} data-menu-ecart="">
+                  Le menu de ce groupe a changé depuis le devis <span data-no-translate>{groupe.menuPersonnalise?.devisNumero || ''}</span> : la cuisine lit le menu modèle.
+                  {canEdit && onRevenirModele && !groupe.annule && !horsLigne && (
+                    <> <button type="button" onClick={() => onRevenirModele(groupe)} style={st.lienBouton}>Oublier le menu du devis</button></>
+                  )}
+                </div>
+              )}
               {/* Le chemin vers les choix, en tête de fiche : sans lui, l'onglet
                   passait inaperçu et l'on cherchait les cases dans Menus. */}
               {canEdit && !groupe.annule && groupe.menuNumero && (
@@ -330,7 +386,7 @@ export default function GroupeFiche({
 
               <div>
                 <div style={st.rubrique}>
-                  {groupe.menuNumero ? `Menu n°${groupe.menuNumero}` : 'Menu'}{menu?.nom ? ` : ${menu.nom}` : ''}
+                  {groupe.menuNumero ? `Menu n°${groupe.menuNumero}` : 'Menu'}{menuVu?.nom ? ` : ${menuVu.nom}` : ''}
                 </div>
                 {!groupe.menuNumero && <div style={st.vide}>Menu à définir.</div>}
                 {avecChoix && (
@@ -343,11 +399,20 @@ export default function GroupeFiche({
                             <div style={st.menuPlat}>{p.libelle}</div>
                             <div style={st.menuNote}>
                               {mentionPoste(p)}{p.emprunt ? ', pris dans un autre menu' : ''}
+                              {origines.has(p.ligneId) ? `, ${marquePlat(origines.get(p.ligneId))}` : ''}
                             </div>
                           </div>
                         ))}
                       </div>
                     ))}
+                    {ajuste && ajuste.retires.length > 0 && (
+                      <div>
+                        <div style={st.menuSection}>Retiré au devis</div>
+                        {ajuste.retires.map((l) => (
+                          <div key={l.id} style={{ ...st.menuPlat, ...st.platRetire }}>{l.libelle}</div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )}
                 {!avecChoix && groupe.menuNumero && sections.length > 0 && (
@@ -368,15 +433,25 @@ export default function GroupeFiche({
                       <div key={sec.id}>
                         <div style={st.menuSection}>{sec.label}</div>
                         {sec.lignes.map((l) => (
-                          <div key={l.id} style={{ marginBottom: 4 }}>
-                            <div style={st.menuPlat}>
+                          <div key={l.id} style={{ marginBottom: 4 }} data-retire={l.retire ? '' : undefined}>
+                            <div style={l.retire ? { ...st.menuPlat, ...st.platRetire } : st.menuPlat}>
                               {l.libelle}
+                              {l.retire ? <span style={st.menuMention}>, retiré au devis</span> : null}
+                              {!l.retire && origines.has(l.id) ? <span style={st.menuMention}>, {marquePlat(l)}</span> : null}
                               {Number(l.parPersonne) > 0 && Number(l.parPersonne) !== 1
                                 ? <span style={st.menuMention}>, {String(l.parPersonne).replace('.', ',')} par personne</span>
                                 : null}
                             </div>
-                            {l.description && <div style={st.menuNote}>{l.description}</div>}
+                            {l.description && !l.retire && <div style={st.menuNote}>{l.description}</div>}
                           </div>
+                        ))}
+                      </div>
+                    ))}
+                    {effectif.servis.map((m) => (
+                      <div key={m.id}>
+                        <div style={st.menuSection}>{m.nom}, <span data-no-translate>{m.nombre}</span> {m.nombre > 1 ? 'couverts' : 'couvert'}</div>
+                        {m.lignes.filter((l) => ligneServieLe(l, groupe.dateEvenement)).map((l) => (
+                          <div key={l.id} style={{ marginBottom: 4 }}><div style={st.menuPlat}>{l.libelle}</div></div>
                         ))}
                       </div>
                     ))}
@@ -403,7 +478,8 @@ export default function GroupeFiche({
           {onglet === 'choix' && (
             <ChoixGroupe
               groupe={groupe}
-              menu={menu}
+              menu={menuVu}
+              ajuste={ajuste}
               complements={complements}
               menus={menus}
               canEdit={canEdit && !groupe.annule && !horsLigne}
@@ -419,7 +495,7 @@ export default function GroupeFiche({
 
           {onglet === 'courses' && (
             <ListeCourses
-              liste={liste} groupe={groupe} menu={menu} production={production} estimation={estimation}
+              liste={liste} groupe={groupe} menu={menuVu} production={production} estimation={estimation}
               chargement={cuisine.status === 'loading' || menusStatus === 'loading'}
               indisponible={cuisine.status === 'error' || menusStatus === 'error'}
             />
@@ -591,6 +667,8 @@ const st = {
   menuPlat: { fontSize: 15, fontFamily: 'var(--font-serif)', color: 'var(--text)', lineHeight: 1.35 },
   menuMention: { fontSize: 12, fontFamily: 'var(--font)', color: 'var(--text2)' },
   menuNote: { fontSize: 12, color: 'var(--text2)', fontStyle: 'italic', lineHeight: 1.4 },
+  platRetire: { color: 'var(--text3)', textDecoration: 'line-through' },
+  lienBouton: { background: 'none', border: 'none', padding: 0, minHeight: 32, color: 'var(--lien)', textDecoration: 'underline', cursor: 'pointer', fontFamily: 'var(--font)', fontSize: 13 },
   tableau: { border: '1px solid var(--border)', borderRadius: 8, overflow: 'hidden' },
   ligneCourse: {
     display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
