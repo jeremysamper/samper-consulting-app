@@ -285,6 +285,47 @@
   margin: 0;
 }
 
+/* Variantes (lot 5) : la rangée de pilules et le total de la variante
+   affichée, sur une ligne ; au téléphone, le total passe dessous. */
+.dv-variantes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 0 0 12px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--rule-soft);
+  min-width: 0;
+}
+.dv-variantes > .segmented-tabs,
+.dv-variantes > :first-child {
+  flex: 1 1 240px;
+  min-width: 0;
+  max-width: 100%;
+}
+.dv-variantes-total {
+  flex: 0 0 auto;
+  font-size: var(--t1);
+  color: var(--text2);
+  white-space: nowrap;
+}
+
+/* Document client : quatre réglages, côte à côte quand la place le permet. */
+.dv-document {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+.dv-document-reglage {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: var(--t2);
+  color: var(--text);
+  cursor: pointer;
+}
+
 /* Tablette en portrait : deux rangées par ligne, la désignation avec la
    quantité et le montant, le détail avec l'unité, le prix et la TVA. */
 @container dvblocs (min-width: 520px) {
