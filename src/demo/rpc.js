@@ -146,6 +146,10 @@ const tablesBorne = (ctx) => {
 
 const estDirection = (ctx) => ['consultant', 'patron'].includes(profilDe(ctx)?.role);
 
+// Lot 2 de la carte par QR : rôles par défaut de Réservations (previsions),
+// ceux qui modifient le plan de salle.
+const ROLES_PLAN_SALLE = ['consultant', 'patron', 'resp_cuisine', 'hote'];
+
 // Lot 23 : rôles par défaut de la policy chambres_update (Hébergement ou
 // Étages) et du droit Inspecter les chambres.
 const STATUTS_CHAMBRE = ['a_faire', 'en_cours', 'propre', 'inspectee', 'hors_service'];
@@ -917,6 +921,19 @@ const RPC = {
     return b ? { ...b } : null;
   },
 
+  // Carte par QR, lot 2 (migration 20261202_carte_qr_tables) : même règle que
+  // salle_table_changer_qr, qui écrit sous la policy salle_tables_update
+  // (user_peut_gerer('previsions', ...)) : rôles par défaut de Réservations.
+  salle_table_changer_qr(ctx, a) {
+    const t = (ctx.db.salle_tables || []).find((x) => x.id === a.p_table_id);
+    if (!t || !accesEtab(ctx, t.etablissement_id) || !ROLES_PLAN_SALLE.includes(profilDe(ctx)?.role)) {
+      throw new ErreurRpc('table introuvable ou modification refusee', '42501');
+    }
+    const jeton = jetonTableDemo();
+    ctx.maj('salle_tables', t, { jeton_qr: jeton, updated_at: maintenant() });
+    return jeton;
+  },
+
   // Commande par QR (lot L3) : mêmes réponses que commande_qr_accepter et
   // commande_qr_refuser. Le bon de cuisine n'est pas simulé : les lignes
   // passent « envoyées », comme caisse_envoyer_bon de la démo. Une ligne qui
@@ -1167,6 +1184,22 @@ function trier(lignes, cles) {
 
 // Jeton d'une chambre : 32 signes hexadécimaux, comme
 // replace(gen_random_uuid()::text, '-', '') en base.
+// Jeton du QR d'une table : 18 octets tirés au hasard en base64url, 24 signes,
+// comme salle_table_jeton_neuf(). Lu aussi par fauxSupabase.js (défaut posé
+// à l'insertion d'une table, comme la base).
+const ALPHABET_JETON = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+export function jetonTableDemo() {
+  const o = new Uint8Array(18);
+  if (globalThis.crypto?.getRandomValues) globalThis.crypto.getRandomValues(o);
+  else for (let i = 0; i < o.length; i += 1) o[i] = Math.floor(Math.random() * 256);
+  let s = '';
+  for (let i = 0; i < o.length; i += 3) {
+    const n = (o[i] << 16) | (o[i + 1] << 8) | o[i + 2];
+    s += ALPHABET_JETON[(n >> 18) & 63] + ALPHABET_JETON[(n >> 12) & 63] + ALPHABET_JETON[(n >> 6) & 63] + ALPHABET_JETON[n & 63];
+  }
+  return s;
+}
+
 function jetonChambreDemo() {
   const u = globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `${Date.now().toString(16)}${Math.random().toString(16).slice(2)}`.padEnd(36, '0');
   return u.replace(/-/g, '').slice(0, 32).padEnd(32, '0');

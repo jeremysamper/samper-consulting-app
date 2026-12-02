@@ -1,6 +1,6 @@
 import { BOISSONS, CAISSE_CATEGORIES, PLAT_FORMATS, VINS_CARTE } from '../demo/donnees/caisse.js';
 import { ETABLISSEMENT } from '../demo/donnees/base.js';
-import { SALLE_TABLES } from '../demo/donnees/salle.js';
+import { SALLE_TABLES, tableDemoDuJeton } from '../demo/donnees/salle.js';
 import { LIMITES, prenomPropre, tablePropre } from './regles.js';
 
 const SALLE_TABLES_NOMS = SALLE_TABLES.map((t) => String(t.nom).trim().toLowerCase());
@@ -31,11 +31,14 @@ function prixAffiche(b) {
   return formats.length ? Math.min(...formats.map((f) => f.prix)) : null;
 }
 
-export function carteDemo() {
+// Lot 2 de la carte par QR : le jeton du QR d'une table de la démo donne la
+// table, comme commande_qr_carte.
+export function carteDemo(jeton = '') {
   return {
     etablissement: ETABLISSEMENT.nom,
     ouvert: true,
     plages: [],
+    table: tableDemoDuJeton(jeton),
     categories: boissons ? [{ id: boissons.id, nom: boissons.nom }] : [],
     produits: [...BOISSONS, ...VINS_CARTE].map((b) => ({
       id: b.id, nom: b.nom, prix: prixAffiche(b), categorie_id: boissons?.id, photo: null, formats: formatsDe(b.id),
@@ -54,9 +57,11 @@ function prixLigne(plat, formatId) {
   return null;
 }
 
-export async function envoiDemo({ table, auBar, prenom, lignes }) {
+export async function envoiDemo({ table, auBar, prenom, lignes, jeton }) {
   await new Promise((r) => setTimeout(r, 600));
-  if (!auBar && !SALLE_TABLES_NOMS.includes(tablePropre(table).toLowerCase())) return { erreur: 'table' };
+  if (jeton) {
+    if (!tableDemoDuJeton(jeton)) return { erreur: 'table' };
+  } else if (!auBar && !SALLE_TABLES_NOMS.includes(tablePropre(table).toLowerCase())) return { erreur: 'table' };
   const p = prenomPropre(prenom);
   if (p.length < 1 || p.length > LIMITES.prenom) return { erreur: 'prenom' };
   const plats = new Map([...BOISSONS, ...VINS_CARTE].map((b) => [b.id, b]));

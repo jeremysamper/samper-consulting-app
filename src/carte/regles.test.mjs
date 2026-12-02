@@ -1,8 +1,12 @@
 // node --test : règles de la carte interactive publique.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { adresseDepuisChemin, estAdresseDemo, ficheClient, platsEnOrdre, AUCUN_ALLERGENE } from './regles.js';
+import {
+  adresseDepuisChemin, estAdresseDemo, ficheClient, platsEnOrdre, AUCUN_ALLERGENE,
+  jetonDepuisRecherche, modeDepuisRecherche, lienCommande,
+} from './regles.js';
 import { carteDemoPublique } from './demo.js';
+import { jetonDemoTable } from '../demo/donnees/salle.js';
 
 test('adresse lue dans le chemin', () => {
   assert.equal(adresseDepuisChemin('/carte/woodland-village'), 'woodland-village');
@@ -75,4 +79,39 @@ test('démo : même forme que carte_publique, chaque zone tombe sur un plat', ()
   assert.match(d.pages[0].image, /^data:image\/svg\+xml/);
   const f = ficheClient(d.plats[0], d.recettes, d.accords, d.pages[0].zones[0].fiche);
   assert.ok(f.nom && f.allergenes);
+});
+
+// ── Lot 2 : la table, le widget du site, la commande ──
+
+const JETON = 'Ab3_-xY9Ab3_-xY9Ab3_-xY9';
+
+test('mode demandé par le widget : modal, integre, sinon la page', () => {
+  assert.equal(modeDepuisRecherche('?mode=modal'), 'modal');
+  assert.equal(modeDepuisRecherche('?mode=integre&t=x'), 'integre');
+  assert.equal(modeDepuisRecherche('?mode=autre'), 'page');
+  assert.equal(modeDepuisRecherche(''), 'page');
+  assert.equal(jetonDepuisRecherche(`?t=${JETON}&mode=page`), JETON);
+});
+
+test('« Commander » : la commande de la maison, avec le jeton quand il est lisible', () => {
+  assert.equal(lienCommande('bar-du-lac-k3x9z', JETON), `/commande/bar-du-lac-k3x9z?t=${JETON}`);
+  assert.equal(lienCommande('bar-du-lac-k3x9z', ''), '/commande/bar-du-lac-k3x9z');
+  assert.equal(lienCommande('bar-du-lac-k3x9z', 'court'), '/commande/bar-du-lac-k3x9z');
+  assert.equal(lienCommande('demo', JETON), `/commande/demo?t=${JETON}`);
+  assert.equal(lienCommande(null, JETON), '');
+  assert.equal(lienCommande('../admin', JETON), '');
+  assert.equal(lienCommande('Majuscules', JETON), '');
+});
+
+test('démo : le jeton d\'une table la nomme, un autre jeton ne nomme rien', () => {
+  const avec = carteDemoPublique(jetonDemoTable('7'));
+  assert.equal(avec.table, '7');
+  assert.equal(avec.commande, 'demo');
+  assert.equal(carteDemoPublique().table, null);
+  assert.equal(carteDemoPublique(JETON).table, null);
+  // Sans jeton de table (site du restaurant), l'adresse de la commande ne sort pas.
+  assert.equal(carteDemoPublique().commande, null);
+  assert.equal(carteDemoPublique(JETON).commande, null);
+  assert.equal(carteDemoPublique('court').table, null);
+  assert.equal(carteDemoPublique(jetonDemoTable('21')).table, '21');
 });

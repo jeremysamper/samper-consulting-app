@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
   ZONE_MIN, adresseValide, proposerAdresse, urlCarte, zoneDepuisPoints, gardee,
   deplacee, agrandie, dupliquee, ficheProposee, bilanZones, platsProposes,
+  jetonValide, jetonDepuisRecherche, urlCarteTable, codeWidgetCarte, libelleTable, ORIGINE_PUBLIQUE,
 } from './zones.js';
 
 const dansLaPage = (z) => z.x >= 0 && z.y >= 0 && z.x + z.largeur <= 1.0001 && z.y + z.hauteur <= 1.0001;
@@ -71,4 +72,44 @@ test('bilan et plats proposés', () => {
   const contient = (q) => (nom) => nom.toLowerCase().includes(q);
   assert.deepEqual(platsProposes('', plats, maison, contient('')).map((p) => p.id), ['a', 'b']);
   assert.deepEqual(platsProposes('tar', plats, maison, contient('tar')).map((p) => p.id), ['b', 'd']);
+});
+
+// ── Lot 2 : QR des tables, widget du site ──
+
+const JETON = 'Ab3_-xY9Ab3_-xY9Ab3_-xY9';
+
+test('jeton : même forme que la contrainte de la base', () => {
+  assert.ok(jetonValide(JETON));
+  assert.ok(jetonValide('a'.repeat(22)) && jetonValide('a'.repeat(64)));
+  assert.ok(!jetonValide('a'.repeat(21)) && !jetonValide('a'.repeat(65)));
+  assert.ok(!jetonValide('abc+def/ghi=jklmnopqrstu'));
+  assert.ok(!jetonValide('') && !jetonValide(null) && !jetonValide(undefined));
+});
+
+test('jeton lu dans l\'adresse : seulement s\'il a la forme d\'un jeton', () => {
+  assert.equal(jetonDepuisRecherche(`?t=${JETON}`), JETON);
+  assert.equal(jetonDepuisRecherche(`?mode=modal&t=${JETON}`), JETON);
+  assert.equal(jetonDepuisRecherche('?t=court'), '');
+  assert.equal(jetonDepuisRecherche('?t=%27%3Bselect%201%3B--aaaaaaaaaaaa'), '');
+  assert.equal(jetonDepuisRecherche(''), '');
+  assert.equal(jetonDepuisRecherche(null), '');
+});
+
+test('adresse du QR d\'une table : la carte et le jeton, rien d\'autre', () => {
+  assert.equal(urlCarteTable('woodland', 'https://jouanet.com/', JETON), `https://jouanet.com/carte/woodland?t=${JETON}`);
+  assert.equal(urlCarteTable('woodland', 'https://jouanet.com', 'court'), 'https://jouanet.com/carte/woodland');
+  assert.equal(ORIGINE_PUBLIQUE, 'https://jouanet.com');
+});
+
+test('code du site : le widget de la carte, servi par jouanet.com', () => {
+  assert.equal(codeWidgetCarte('woodland'), '<script src="https://jouanet.com/widget-carte.js" data-carte="woodland" async></script>');
+});
+
+test('libellé d\'une table : « Table 12 », un nom qui dit déjà « table » reste tel quel', () => {
+  assert.equal(libelleTable('12'), 'Table 12');
+  assert.equal(libelleTable(' 12 '), 'Table 12');
+  assert.equal(libelleTable('Table du chef'), 'Table du chef');
+  assert.equal(libelleTable('table 4'), 'table 4');
+  assert.equal(libelleTable('Tablette'), 'Table Tablette');
+  assert.equal(libelleTable(''), '');
 });

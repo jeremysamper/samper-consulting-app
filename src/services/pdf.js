@@ -3057,6 +3057,99 @@ export const pdfUtils = {
     }
   },
 
+  // ═══════════════════════════════════════════════════════════════
+  // Planche des chevalets de table (carte interactive, lot 2)
+  // A4 portrait, quatre chevalets par page, repères de coupe hors des
+  // chevalets. Identité du restaurant seule : ni logo, ni marque de
+  // l'app ; police standard du PDF (Helvetica), sans gras ni capitales ;
+  // QR à l'encre noire pour la lecture. Mise en page : pagesChevalets
+  // (src/modules/recettes/carteGraphique/chevalets.js) ; dessin ici.
+  // payload : { pages }. options : { filename }
+  // ═══════════════════════════════════════════════════════════════
+  async exportChevaletsTablesPdf(payload, options = {}) {
+    try {
+      const jsPDF = await this._loadJsPdf();
+      const pages = payload?.pages || [];
+      const matrices = new Map();
+      for (const page of pages) {
+        for (const c of page.chevalets) {
+          if (!matrices.has(c.url)) matrices.set(c.url, await matriceQr(c.url));
+        }
+      }
+      const doc = this._nouveauDocA4(jsPDF);
+      this._renderChevaletsTables(doc, pages, matrices);
+      doc.save(options.filename || 'chevalets.pdf');
+      return doc;
+    } catch (err) {
+      console.error('[pdf exportChevaletsTablesPdf]', err);
+      notifyLegacy('Export PDF échoué : ' + (err?.message || 'erreur inconnue'), 'error');
+      throw err;
+    }
+  },
+
+  // Synchrone : les matrices des QR sont calculées avant (Map url -> matrice).
+  _renderChevaletsTables(doc, pages, matrices) {
+    const PT = 25.4 / 72;
+    doc.setProperties({ title: 'Chevalets des tables' });
+    // Le plus grand corps qui tient sur la largeur, au plus `lignes` lignes.
+    const ajuster = (texte, largeur, corps, mini, lignes) => {
+      for (let t = corps; t >= mini; t -= 1) {
+        doc.setFontSize(t);
+        if (this._largeurTexte(doc, texte) <= largeur) return { taille: t, lignes: [texte] };
+      }
+      doc.setFontSize(mini);
+      return { taille: mini, lignes: doc.splitTextToSize(texte, largeur).slice(0, lignes) };
+    };
+    pages.forEach((page, i) => {
+      if (i > 0) doc.addPage();
+      doc.setDrawColor(...PDF.stone);
+      doc.setLineWidth(0.2);
+      page.reperes.forEach((r) => doc.line(r.x1, r.y1, r.x2, r.y2));
+      page.chevalets.forEach((c) => {
+        const cx = c.x + c.largeur / 2;
+        const utile = c.largeur - 14;
+        doc.setFont('helvetica', 'normal');
+        doc.setTextColor(...PDF.ink);
+
+        // Nom de la maison, deux lignes au plus, au-dessus du nom de la table.
+        const maison = ajuster(pdfSafeText(c.maison), utile, 13, 10, 2);
+        doc.setFontSize(maison.taille);
+        const pasMaison = maison.taille * PT * 1.25;
+        const hautMaison = c.y + 20 - (maison.lignes.length - 1) * pasMaison;
+        maison.lignes.forEach((l, k) => this._texteCentre(doc, l, cx, hautMaison + k * pasMaison));
+
+        // Nom de la table, en grand ; deux lignes au plus s'il est long.
+        const table = ajuster(pdfSafeText(c.table), utile, 30, 16, 2);
+        doc.setFontSize(table.taille);
+        const pasTable = table.taille * PT * 1.15;
+        const basTable = c.y + 38;
+        const hautTable = basTable - (table.lignes.length - 1) * pasTable;
+        table.lignes.forEach((l, k) => this._texteCentre(doc, l, cx, hautTable + k * pasTable));
+
+        // QR : 62 mm de côté, deux modules de marge blanche en plus du papier.
+        const m = matrices.get(c.url);
+        const cote = 62;
+        const qx = c.x + (c.largeur - cote) / 2;
+        const qy = c.y + 47;
+        if (m) {
+          const marge = 2;
+          const pas = cote / (m.taille + marge * 2);
+          doc.setFillColor(...PDF.thermalInk);
+          for (let l = 0; l < m.taille; l += 1) {
+            for (let k = 0; k < m.taille; k += 1) {
+              if (m.estNoir(l, k)) doc.rect(qx + (k + marge) * pas, qy + (l + marge) * pas, pas + 0.02, pas + 0.02, 'F');
+            }
+          }
+        }
+
+        doc.setFontSize(12);
+        doc.setTextColor(...PDF.ink);
+        this._texteCentre(doc, pdfSafeText(c.phrase), cx, qy + cote + 11);
+      });
+    });
+    return doc;
+  },
+
   _renderCarteTable(doc, payload, options = {}) {
     const MM_PER_PT = 0.3528;
     const PAGE_W = doc.internal.pageSize.getWidth();

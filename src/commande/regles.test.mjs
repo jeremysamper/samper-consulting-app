@@ -7,6 +7,8 @@ import {
   prenomPropre, tablePropre, verifierEnvoi, plageValide, plagesValides, ouvertMaintenant, libellePlage,
   slugValide, slugDepuisNom, aleaSlug, estAdresseDemo, articlesDe, cleArticle,
 } from './regles.js';
+import { carteDemo, envoiDemo } from './demo.js';
+import { jetonDemoTable } from '../demo/donnees/salle.js';
 
 const PRODUITS = [
   { id: 'b1', nom: 'Bière blonde', prix: 6.5 },
@@ -87,6 +89,27 @@ test('vérification avant envoi : chaque manque a son code', () => {
   assert.equal(verifierEnvoi({ ...base, prenom: ' ' }), 'prenom');
   assert.equal(verifierEnvoi({ ...base, prenom: 'a'.repeat(41) }), 'prenom');
   assert.equal(verifierEnvoi({ ...base, panier: { b1: 11 } }), 'panier');
+});
+
+test('table connue par le QR de la table (lot 2) : rien à taper, le reste vérifié', () => {
+  const base = { panier: { b1: 1 }, produits: PRODUITS, prenom: 'Léa', auBar: false, table: '', tableConnue: true };
+  assert.equal(verifierEnvoi(base), null);
+  assert.equal(verifierEnvoi({ ...base, tableConnue: false }), 'table');
+  assert.equal(verifierEnvoi({ ...base, prenom: '' }), 'prenom');
+  assert.equal(verifierEnvoi({ ...base, panier: {} }), 'vide');
+});
+
+test('démo : le jeton d\'une table donne la table, l\'envoi la reconnaît', async () => {
+  const jeton = jetonDemoTable('5');
+  assert.equal(carteDemo(jeton).table, '5');
+  assert.equal(carteDemo().table, null);
+  const produit = carteDemo().produits.find((p) => !p.formats.length) || carteDemo().produits[0];
+  const lignes = [produit.formats.length
+    ? { plat_id: produit.id, quantite: 1, format_id: produit.formats[0].id }
+    : { plat_id: produit.id, quantite: 1 }];
+  assert.equal((await envoiDemo({ jeton, prenom: 'Léa', lignes })).ok, true);
+  assert.deepEqual(await envoiDemo({ jeton: 'Ab3_-xY9Ab3_-xY9Ab3_-xY9', table: '5', prenom: 'Léa', lignes }), { erreur: 'table' });
+  assert.equal((await envoiDemo({ table: '5', prenom: 'Léa', lignes })).ok, true);
 });
 
 test('plages : forme HH:MM, début différent de la fin, au plus 4', () => {

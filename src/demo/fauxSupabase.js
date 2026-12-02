@@ -11,7 +11,7 @@
 //   changements faits dans la démo.
 // - IA : jamais d'appel à ai-proxy.
 import { executer, erreurPg, uuid } from './postgrest.js';
-import { decompterPortions, executerRpc, portionsDeLigne } from './rpc.js';
+import { decompterPortions, executerRpc, jetonTableDemo, portionsDeLigne } from './rpc.js';
 import { creerBase } from './donnees/index.js';
 import EMPREINTE_JEU from 'virtual:demo-empreinte';
 import { ETAB, EQUIPE, ROLES_DEMO, aujourdhui, jour, instant } from './donnees/base.js';
@@ -140,6 +140,8 @@ const DEFAUTS = {
   recettes: { statut: 'brouillon', version: 1, portions: 4, prix_vente: 0, allergenes_ids: [], ingredients: [], etapes: [], masquee: false, created_by: () => sessionUid },
   plats: { categorie: 'Plats', ordre: 0, actif: true },
   salles: { ordre: 0, actif: true, echelle_tables: 1 },
+  // Lot 2 de la carte par QR : la base tire le jeton du QR de chaque table neuve.
+  salle_tables: { jeton_qr: () => jetonTableDemo() },
   cartes: { plats: [], archive: false, masquee: false, ordre: 0, genre: 'mets' },
   plat_formats: { ordre: 0 },
   produits: { categorie: 'Autres', unite_ref: 'g', actif: true, allergenes: [], strategie_prix: 'max', prix_verrouille: false },
