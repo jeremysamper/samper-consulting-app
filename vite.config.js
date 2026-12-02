@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+import { gardeLocaldb } from './devenv/vite-garde-localdb.mjs';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -136,6 +137,8 @@ function productionIndexPlugin() {
 
 export default defineConfig({
   plugins: [
+    // Inerte hors du mode localdb (npm run dev:localdb), voir devenv/README.md.
+    gardeLocaldb(),
     legacyRawComponentsPlugin(),
     reservationPubliqueDevPlugin(),
     demoEmpreintePlugin(),

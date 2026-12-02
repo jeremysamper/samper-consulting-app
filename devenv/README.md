@@ -1,0 +1,115 @@
+# Base locale isolée (lot P0-A)
+
+Ce dossier fait tourner l'application sur une copie vide de la base, sur cette machine seulement. La structure vient de la production. Les données sont inventées : aucune personne réelle, aucune adresse réelle.
+
+Rien ici ne lit ni n'écrit la base de production. Les scripts refusent de démarrer s'ils voient une adresse distante, un projet lié ou une clé de production.
+
+## Ce qu'il faut avoir
+
+- Docker Desktop, ouvert (l'icône de la baleine est fixe).
+- Node 22.
+- Les dépendances installées : `npm.cmd install`.
+
+## Démarrer la journée
+
+1. Ouvrir Docker Desktop et attendre qu'il soit prêt.
+2. Démarrer la base locale :
+
+```powershell
+npm.cmd run db:local
+```
+
+3. La première fois, ou pour repartir de données neuves pour la semaine en cours :
+
+```powershell
+npm.cmd run db:reset:local
+```
+
+4. Lancer l'application sur la base locale :
+
+```powershell
+npm.cmd run dev:localdb
+```
+
+L'application s'ouvre sur http://127.0.0.1:5175/vite-index.html. Le studio de la base locale est sur http://127.0.0.1:54323 et les courriels de test arrivent sur http://127.0.0.1:54324.
+
+5. En fin de journée :
+
+```powershell
+npm.cmd run db:stop
+```
+
+`npm.cmd run dev` reste l'ancien mode : il travaille sur la base de production. Pour travailler en local, il faut toujours `dev:localdb`.
+
+## Comptes de test
+
+Mot de passe de tous les comptes : `local-test-2026`. Il n'existe que dans la base locale.
+
+| Compte | Rôle | Maison |
+|---|---|---|
+| consultant@samper.test | consultant | Alpha et Bêta |
+| patron.multi@samper.test | patron | Alpha et Bêta |
+| patron@alpha.test | patron | Alpha |
+| resp.cuisine@alpha.test | resp_cuisine | Alpha |
+| cuisinier@alpha.test | cuisinier | Alpha |
+| cuisiniere.b@alpha.test | cuisinier (en vacances cette semaine) | Alpha |
+| serveur@alpha.test | serveur | Alpha |
+| hote@alpha.test | hote | Alpha |
+| praticien.spa@alpha.test | praticien_spa | Alpha |
+| desactive@alpha.test | cuisinier, compte désactivé | Alpha |
+| patron@beta.test | patron | Bêta |
+| resp.cuisine@beta.test | resp_cuisine | Bêta |
+| cuisinier@beta.test | cuisinier | Bêta |
+| receptionniste@beta.test | receptionniste | Bêta |
+| gouvernante@beta.test | gouvernante | Bêta |
+| femme.chambre@beta.test | femme_de_chambre | Bêta |
+| technicien@beta.test | technicien | Bêta |
+| sans.etablissement@samper.test | cuisinier, sans maison | aucune |
+| sans.profil@samper.test | compte sans profil | aucune |
+
+Maison Alpha est un restaurant, Maison Bêta un hôtel. Chaque maison a aussi une équipe de remplissage sans compte, avec ses horaires sur quatre semaines, ses contrats et quelques absences.
+
+Pour une équipe plus grande (8, 20, 40, 80 ou 150 personnes par maison) :
+
+```powershell
+node devenv/scripts/supabase-local.mjs reinitialiser --taille=40
+```
+
+## Vérifier
+
+| Commande | Ce qu'elle vérifie |
+|---|---|
+| `npm.cmd run garde:local` | La configuration est locale, rien n'est lié à un projet distant. |
+| `npm.cmd run test:rls` | Les gardes, les droits d'accès avec de vrais comptes, la migration avec retour arrière. |
+| `npm.cmd run test:e2e` | Les parcours dans le navigateur, sans aucune requête hors de la machine. |
+| `npm.cmd run db:comparer-schema` | La base locale a exactement la structure de référence. |
+| `npm.cmd run db:reproductibilite` | Deux remises à zéro donnent la même base. |
+
+Deux tests sont marqués « todo » : ce sont deux défauts connus de la production, gardés visibles pour le lot P0-B.
+
+## Mettre à jour la structure de référence
+
+L'export de la structure se fait hors du dépôt, dans un dossier daté. Puis :
+
+```powershell
+npm.cmd run db:nettoyer-schema -- "C:\chemin\vers\le\dossier\daté"
+npm.cmd run db:reset:local
+npm.cmd run db:comparer-schema
+```
+
+Le nettoyage remplace les adresses de production par des adresses locales et refuse le fichier s'il reste une adresse externe, une clé ou un mot de passe.
+
+## Les gardes
+
+- `scripts/garde-local.mjs` : refuse une adresse distante, les options `--linked`, `--remote`, `--db-url`, `--project-ref`, les commandes `link`, `push`, `deploy`, une configuration liée, un secret dans les fichiers semés. Avant toute remise à zéro, elle lit le marqueur de la base pour vérifier qu'il s'agit bien de la base locale.
+- `scripts/reseau-local.mjs` : les tests Node ne peuvent joindre que la machine.
+- `vite-garde-localdb.mjs` : en mode `localdb`, Vite refuse une base distante et refuse de construire ; dans les autres modes, il ne fait rien.
+- `e2e/garde-reseau.mjs` : le navigateur des parcours coupe toute requête hors de la machine et fait échouer le test.
+
+## Limites connues
+
+- Les fonctions Edge ne tournent pas en local : les envois, l'IA et les notifications ne répondent pas.
+- Les règles d'accès aux fichiers stockés et les trois tâches planifiées de la production ne sont pas reproduites.
+- L'ancienne application (`/index.html`) charge ses bibliothèques depuis des CDN publics : sous la garde, elle ne démarre pas entièrement.
+- Les conteneurs Docker gardent un accès à internet. Aucune fonction ni valeur par défaut du schéma ne vise un hôte externe (test `base.test.mjs`), mais ce n'est pas un blocage réseau.
+- `vite.config.js` importe `devenv/vite-garde-localdb.mjs` : le dossier `devenv/` doit rester envoyé à Vercel (ne pas l'ajouter à `.vercelignore`).

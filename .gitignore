@@ -71,3 +71,10 @@ coverage/
 *.temp
 .tmp/
 .vercel
+
+# Base locale (devenv/, lot P0-A) : clés locales écrites par npm run db:local
+.env.localdb
+# Données synthétiques régénérées à chaque remise à zéro (semaine en cours) et résultats des parcours
+devenv/supabase/seed/20-personas.sql
+devenv/supabase/seed/30-donnees.sql
+devenv/.resultats-e2e/
