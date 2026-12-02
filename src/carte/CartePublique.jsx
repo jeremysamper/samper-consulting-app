@@ -33,11 +33,12 @@ const s = {
     WebkitTapHighlightColor: 'rgba(0,0,0,0.08)',
   },
   // Plat en rupture : un voile clair sur la zone (le nom reste lisible) et la
-  // mention posée à cheval sur son bord haut, à gauche, loin du prix.
-  voileEpuise: { position: 'absolute', inset: 0, borderRadius: 6, background: 'rgba(255,255,255,0.55)', pointerEvents: 'none' },
+  // mention posée à cheval sur son bord bas, à droite : le coin le plus souvent
+  // vide d'une ligne de carte, sous le prix et après la description.
+  voileEpuise: { position: 'absolute', inset: 0, borderRadius: 6, background: 'rgba(255,255,255,0.5)', pointerEvents: 'none' },
   epuise: {
-    position: 'absolute', left: 6, top: 0, transform: 'translateY(-50%)', padding: '2px 10px', borderRadius: 999,
-    background: 'var(--alerte-fond)', color: 'var(--alerte)', fontSize: 12, fontWeight: 600, lineHeight: 1.5,
+    position: 'absolute', right: 6, bottom: 0, transform: 'translateY(50%)', padding: '1px 8px', borderRadius: 999,
+    background: 'var(--alerte-fond)', color: 'var(--alerte)', fontSize: 11, fontWeight: 600, lineHeight: 1.4,
     whiteSpace: 'nowrap', pointerEvents: 'none', boxShadow: 'var(--ombre)',
   },
   indice: {
