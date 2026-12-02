@@ -94,10 +94,13 @@ export const versBase = {
   fermetures: (f) => ({ jours_fermes: f.joursFermes, services_fermes: f.servicesFermes, periodes: f.periodes }),
   pointage: (p) => ({ arrondi_min: p.arrondiMin, avance: p.avance, cloture_auto_h: p.clotureAutoH ?? null, borne_seulement: p.borneSeulement === true }),
   objectifs: (o) => ({ matiere_pct: o.matierePct, personnel_pct: o.personnelPct, ca_mensuel_ht: o.caMensuelHt }),
+  // Menu de l'établissement (utils/menuConfig.js), écrit tel quel ; {} = menu
+  // par défaut. Lu à part par hooks/useMenuConfig.js.
+  menu: (m) => (m && typeof m === 'object' ? m : {}),
 };
 // Où vit chaque bloc : les objectifs ont leur table, lue par la direction seule.
-export const COLONNES = { fermetures: 'fermetures', pointage: 'pointage', objectifs: 'objectifs' };
-export const TABLES = { fermetures: 'reglages_maison', pointage: 'reglages_maison', objectifs: 'objectifs_maison' };
+export const COLONNES = { fermetures: 'fermetures', pointage: 'pointage', objectifs: 'objectifs', menu: 'menu' };
+export const TABLES = { fermetures: 'reglages_maison', pointage: 'reglages_maison', objectifs: 'objectifs_maison', menu: 'reglages_maison' };
 
 // Règles du pointage retenues par établissement, posées par useReglagesMaison
 // à chaque lecture et lues par heuresPointees (modules/planning/pointageRegles.js).

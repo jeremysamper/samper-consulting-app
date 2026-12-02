@@ -92,7 +92,7 @@ export default function MenuCategories({ variante = 'ordinateur', menu, currentP
   const rendreTete = (categorie, deplie, contientActif) => {
     const repliActif = !deplie && contientActif;
     const idListe = `sc-cat-liste-${variante}-${categorie.id}`;
-    const Icone = getCategorieIcon(categorie.id);
+    const Icone = getCategorieIcon(categorie.id, categorie.icone);
     if (ordinateur) {
       const contenu = (
         <>
