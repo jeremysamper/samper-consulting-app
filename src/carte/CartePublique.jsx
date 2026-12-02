@@ -1,6 +1,9 @@
 import React from 'react';
 import { lireCartePublique } from './api.js';
-import { adresseDepuisChemin, ficheClient, platsEnOrdre, PHRASE_ALLERGIES_CARTE } from './regles.js';
+import {
+  adresseDepuisChemin, ficheClient, jetonDepuisRecherche, libelleTable, lienCommande, modeDepuisRecherche,
+  platsEnOrdre, PHRASE_ALLERGIES_CARTE,
+} from './regles.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Carte interactive publique (/carte/<adresse>).
@@ -11,7 +14,16 @@ import { adresseDepuisChemin, ficheClient, platsEnOrdre, PHRASE_ALLERGIES_CARTE 
 // Les zones sont en pourcentage de leur page : le zoom du téléphone les garde
 // sur les plats. Une version texte liste les mêmes plats, pour les lecteurs
 // d'écran et pour qui préfère une liste.
+//
+// Lot 2 : le QR d'une table porte son jeton (?t=). La carte nomme alors la
+// table dans l'en-tête, et « Commander » (commande par QR allumée et ouverte)
+// mène à la commande avec la table déjà connue. Le jeton reste dans l'adresse :
+// il n'est jamais gardé sur l'appareil. Sur le site de la maison
+// (widget-carte.js, ?mode=modal ou integre), pas de « Commander » : on ne
+// commande pas depuis chez soi ; la fenêtre porte son bouton de fermeture.
 // ─────────────────────────────────────────────────────────────────────────────
+
+const SOURCE_WIDGET = 'carte-interactive';
 
 const s = {
   entete: {
@@ -21,6 +33,17 @@ const s = {
   noms: { display: 'flex', flexDirection: 'column', minWidth: 0 },
   maison: { fontSize: 17, fontWeight: 600, lineHeight: 1.25, overflowWrap: 'anywhere' },
   nomCarte: { fontSize: 14, color: 'var(--texte2)', lineHeight: 1.3, overflowWrap: 'anywhere' },
+  actions: { display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 },
+  fermerCarte: {
+    width: 44, height: 44, borderRadius: 999, border: 'none', background: 'var(--fond)', color: 'var(--texte)',
+    fontSize: 24, lineHeight: 1, cursor: 'pointer', flexShrink: 0,
+  },
+  commander: {
+    position: 'fixed', left: '50%', bottom: 'max(20px, env(safe-area-inset-bottom))', transform: 'translateX(-50%)', zIndex: 7,
+    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minHeight: 52, padding: '0 32px', borderRadius: 999,
+    background: 'var(--fonce)', color: 'var(--sur-fonce)', fontSize: 16, fontWeight: 500, textDecoration: 'none',
+    boxShadow: 'var(--ombre)', whiteSpace: 'nowrap',
+  },
   bascule: {
     minHeight: 44, padding: '0 16px', borderRadius: 999, border: 'none', background: 'var(--fond)', color: 'var(--texte)',
     fontSize: 15, fontWeight: 500, cursor: 'pointer', flexShrink: 0,
@@ -138,6 +161,8 @@ function FicheClient({ fiche, onFermer }) {
 
 export default function CartePublique() {
   const adresse = React.useMemo(() => adresseDepuisChemin(window.location.pathname), []);
+  const jeton = React.useMemo(() => jetonDepuisRecherche(window.location.search), []);
+  const mode = React.useMemo(() => modeDepuisRecherche(window.location.search), []);
   const [etat, setEtat] = React.useState({ statut: 'lecture' });
   const [ouverte, setOuverte] = React.useState(null);
   const [texte, setTexte] = React.useState(false);
@@ -147,14 +172,20 @@ export default function CartePublique() {
   const charger = React.useCallback(async () => {
     if (!adresse) { setEtat({ statut: 'introuvable' }); return; }
     setEtat({ statut: 'lecture' });
-    const r = await lireCartePublique(adresse);
+    const r = await lireCartePublique(adresse, jeton);
     if (r?.erreur === 'introuvable') { setEtat({ statut: 'introuvable' }); return; }
     if (!r || r.erreur || !Array.isArray(r.pages)) { setEtat({ statut: 'reseau' }); return; }
     document.title = [r.etablissement, r.nom].filter(Boolean).join(' : ') || 'Carte';
     setEtat({ statut: 'pret', donnees: r });
-  }, [adresse]);
+  }, [adresse, jeton]);
 
   React.useEffect(() => { charger(); }, [charger]);
+  // Carte posée dans la page du site : le fond du site reste visible autour.
+  React.useEffect(() => {
+    if (mode !== 'integre') return;
+    document.documentElement.style.background = 'transparent';
+    document.body.style.background = 'transparent';
+  }, [mode]);
   React.useEffect(() => {
     if (etat.statut !== 'pret') return undefined;
     const t = setTimeout(() => setIndice(false), 7000);
@@ -177,6 +208,21 @@ export default function CartePublique() {
     const el = retourFocus.current;
     if (el && typeof el.focus === 'function') setTimeout(() => el.focus(), 0);
   }, []);
+  // Fenêtre du widget : la page demande au site de la fermer.
+  const fermerFenetre = () => {
+    try { window.parent.postMessage({ source: SOURCE_WIDGET, type: 'fermer' }, '*'); } catch { /* rien */ }
+  };
+  // Échap ferme la fenêtre du widget quand aucune fiche n'est ouverte : le
+  // focus est dans la carte, le site ne reçoit pas la touche.
+  React.useEffect(() => {
+    if (mode !== 'modal' || ouverte) return undefined;
+    const touche = (e) => {
+      if (e.key !== 'Escape') return;
+      try { window.parent.postMessage({ source: SOURCE_WIDGET, type: 'fermer' }, '*'); } catch { /* rien */ }
+    };
+    window.addEventListener('keydown', touche);
+    return () => window.removeEventListener('keydown', touche);
+  }, [mode, ouverte]);
 
   if (etat.statut === 'lecture') {
     return <div style={s.message} aria-live="polite"><p style={s.messageTexte}>Chargement de la carte…</p></div>;
@@ -199,21 +245,31 @@ export default function CartePublique() {
     );
   }
 
+  // La table, discrète, à la suite du nom de la carte : « Carte d'automne, table 7 ».
+  const table = donnees.table ? libelleTable(donnees.table).replace(/^Table\b/, 'table') : '';
+  const sousTitre = [donnees.nom, table].filter(Boolean).join(', ');
+  const commande = mode === 'page' ? lienCommande(donnees.commande, donnees.table ? jeton : '') : '';
+
   return (
     <>
       <header style={s.entete}>
         <div style={s.noms}>
           <span style={s.maison}>{donnees.etablissement}</span>
-          {donnees.nom && <span style={s.nomCarte}>{donnees.nom}</span>}
+          {sousTitre && <span style={s.nomCarte}>{sousTitre}</span>}
         </div>
-        {ordre.length > 0 && (
-          <button type="button" style={s.bascule} onClick={() => setTexte((v) => !v)} aria-pressed={texte}>
-            {texte ? 'Voir la carte' : 'Version texte'}
-          </button>
-        )}
+        <div style={s.actions}>
+          {ordre.length > 0 && (
+            <button type="button" style={s.bascule} onClick={() => setTexte((v) => !v)} aria-pressed={texte}>
+              {texte ? 'Voir la carte' : 'Version texte'}
+            </button>
+          )}
+          {mode === 'modal' && (
+            <button type="button" style={s.fermerCarte} onClick={fermerFenetre} aria-label="Fermer la carte">×</button>
+          )}
+        </div>
       </header>
 
-      <main style={s.corps}>
+      <main style={commande ? { ...s.corps, paddingBottom: 104 } : s.corps}>
         {!texte && donnees.pages.map((page, i) => (
           <div key={page.id} style={s.page}>
             <img
@@ -262,8 +318,15 @@ export default function CartePublique() {
       </main>
 
       {indice && !texte && ordre.length > 0 && (
-        <div className="carte-indice" style={s.indice} role="status">Touchez un plat pour voir sa fiche.</div>
+        <div
+          className="carte-indice"
+          style={commande ? { ...s.indice, bottom: 'calc(max(20px, env(safe-area-inset-bottom)) + 64px)' } : s.indice}
+          role="status"
+        >
+          Touchez un plat pour voir sa fiche.
+        </div>
       )}
+      {commande && <a className="carte-commander" href={commande} style={s.commander}>Commander</a>}
       {ouverte && <FicheClient fiche={ouverte} onFermer={fermer} />}
     </>
   );

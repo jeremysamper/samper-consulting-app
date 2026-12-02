@@ -34,6 +34,40 @@ export function proposerAdresse(...noms) {
 
 export const urlCarte = (adresse, origine) => `${String(origine || '').replace(/\/+$/, '')}/carte/${adresse}`;
 
+// QR d'une table (lot 2) : l'adresse de la carte et le jeton de la table, rien
+// d'autre. Une nouvelle carte publiée ne change donc aucun QR. Même forme que
+// la contrainte salle_tables_jeton_qr_forme ; les signes sont sûrs dans une
+// adresse, sans encodage.
+export const JETON_TABLE_RE = /^[A-Za-z0-9_-]{22,64}$/;
+export const jetonValide = (j) => JETON_TABLE_RE.test(String(j ?? ''));
+
+// Jeton du QR de la table lu dans l'adresse (?t=), seulement s'il a la forme
+// d'un jeton de la base ; sinon rien, et la page s'ouvre sans table. Lu par
+// la carte publique (/carte) et par la commande par QR (/commande).
+export function jetonDepuisRecherche(recherche) {
+  let t = '';
+  try { t = new URLSearchParams(String(recherche || '')).get('t') || ''; } catch { t = ''; }
+  return jetonValide(t) ? t : '';
+}
+
+export const urlCarteTable = (adresse, origine, jeton) => (
+  jetonValide(jeton) ? `${urlCarte(adresse, origine)}?t=${jeton}` : urlCarte(adresse, origine)
+);
+
+// Les chevalets imprimés et le code du site pointent toujours vers la
+// production : faits depuis une préversion, ils doivent mener à jouanet.com.
+export const ORIGINE_PUBLIQUE = 'https://jouanet.com';
+export const codeWidgetCarte = (adresse) => (
+  `<script src="${ORIGINE_PUBLIQUE}/widget-carte.js" data-carte="${adresse}" async></script>`
+);
+
+// « 12 » devient « Table 12 » ; un nom qui dit déjà « table » reste tel quel.
+export function libelleTable(nom) {
+  const n = String(nom ?? '').trim();
+  if (!n) return '';
+  return /^table\b/i.test(n) ? n : `Table ${n}`;
+}
+
 // Zone tracée entre deux points (fractions), gardée dans la page, au moins
 // ZONE_MIN de côté. Rend null si le tracé est trop petit pour être voulu.
 export function zoneDepuisPoints(a, b) {

@@ -35,6 +35,8 @@
 
 .cq-bloc { padding: 20px; margin-bottom: 16px; }
 .cq-bloc-titre { margin: 0 0 12px; font-size: 17px; font-weight: 600; }
+/* Table connue par le QR de la table (lot 2 de la carte par QR). */
+.cq-table-connue { margin: 0 0 16px; font-size: 20px; font-weight: 500; color: var(--q-ink); overflow-wrap: anywhere; }
 
 /* ── Catégories : rangée de pilules, collée en haut au défilement ── */
 .cq-onglets {

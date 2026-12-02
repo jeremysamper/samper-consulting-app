@@ -8,6 +8,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { ETAB, ETABLISSEMENT } from '../demo/donnees/base.js';
 import { PLATS, PLAT_RECETTES, RECETTES, CARTE_PLATS, FICHES_SALLE } from '../demo/donnees/cuisine.js';
+import { tableDemoDuJeton } from '../demo/donnees/salle.js';
 
 const L = 1200;
 const H = 1700;
@@ -84,8 +85,10 @@ export function carteDemoGraphique() {
   };
 }
 
-// Réponse de carte_publique('demo'), même forme que la base.
-export function carteDemoPublique() {
+
+// Réponse de carte_publique('demo', jeton), même forme que la base. La
+// commande par QR de la démo (/commande/demo) est toujours ouverte.
+export function carteDemoPublique(jeton = '') {
   const { image, zones } = miseEnPage();
   const idsPlats = new Set(zones.map((z) => z.plat));
   const plats = PLATS.filter((p) => idsPlats.has(p.id));
@@ -95,6 +98,8 @@ export function carteDemoPublique() {
   return {
     etablissement: ETABLISSEMENT.nom,
     nom: 'Carte d\'automne',
+    table: tableDemoDuJeton(jeton),
+    commande: 'demo',
     pages: [{ id: PAGE_ID, image, largeur: L, hauteur: H, zones }],
     plats: plats.map((p, i) => ({
       id: p.id,

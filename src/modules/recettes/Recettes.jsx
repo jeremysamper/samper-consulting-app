@@ -2064,6 +2064,9 @@ const Recettes = ({ user, etablissement }) => {
           carte={activeCarte}
           platsCarte={platsCarte}
           platsMaison={plats}
+          // Changer le QR d'une table : droit Modifier des Réservations, comme
+          // la policy salle_tables_update (peutGererReservations).
+          peutChangerQr={canManageModule(user.role, 'previsions')}
         />
       </React.Suspense>
     </div>

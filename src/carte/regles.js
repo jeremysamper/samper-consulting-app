@@ -9,6 +9,7 @@
 import { allergenesDuPlat } from '../components/fiches/rangementFiches.js';
 import { labelAllergene } from '../utils/allergenes.js';
 import { prixCarte, PHRASE_ALLERGIES_CARTE } from '../modules/recettes/carteClient.js';
+import { jetonDepuisRecherche, jetonValide, libelleTable } from '../modules/recettes/carteGraphique/zones.js';
 
 export { PHRASE_ALLERGIES_CARTE };
 
@@ -31,6 +32,25 @@ export function adresseDepuisChemin(chemin) {
 }
 
 export const estAdresseDemo = (a) => /^demo(-[a-z0-9-]+)?$/.test(String(a || ''));
+
+// ── Lot 2 : la table, le widget du site, la commande ──
+
+export { jetonDepuisRecherche, libelleTable };
+
+// Affichage demandé par widget-carte.js : fenêtre par-dessus le site (modal)
+// ou carte posée dans la page (integre). Sinon la page seule.
+export function modeDepuisRecherche(recherche) {
+  let m = '';
+  try { m = new URLSearchParams(String(recherche || '')).get('mode') || ''; } catch { m = ''; }
+  return m === 'modal' || m === 'integre' ? m : 'page';
+}
+
+// « Commander » mène à la commande par QR de la maison, la table déjà connue
+// par le jeton quand la carte la connaît.
+export function lienCommande(slug, jeton) {
+  if (!/^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/.test(String(slug || ''))) return '';
+  return `/commande/${slug}${jetonValide(jeton) ? `?t=${jeton}` : ''}`;
+}
 
 // Fiche du plat pour le client, depuis la réponse de carte_publique.
 export function ficheClient(plat, recettes, accordsParFiche, ficheId) {

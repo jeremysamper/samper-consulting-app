@@ -7,6 +7,8 @@ export const SALLES = [
   { id: 'salle-terrasse', etablissement_id: ETAB, nom: 'Véranda', ordre: 1, actif: true, echelle_tables: 1, created_at: '2026-02-01T08:00:00Z', updated_at: '2026-02-01T08:00:00Z' },
 ];
 
+export const jetonDemoTable = (id) => `demo-table-${id}-`.padEnd(24, 'q');
+
 const table = (id, nom, places, forme, x, y, salle = 'salle-principale', zone = null) => ({
   id: 'tb-' + id,
   etablissement_id: ETAB,
@@ -20,6 +22,9 @@ const table = (id, nom, places, forme, x, y, salle = 'salle-principale', zone = 
   zone,
   actif: true,
   salle_id: salle,
+  // Lot 2 de la carte par QR : jeton fixe en démo, pour que /carte/demo?t=
+  // montre une table (en base, 24 signes tirés au hasard).
+  jeton_qr: jetonDemoTable(id),
   created_at: '2026-02-01T08:00:00Z',
   updated_at: '2026-02-01T08:00:00Z',
 });
@@ -43,6 +48,18 @@ export const SALLE_TABLES = [
   table('24', '24', 2, 'ronde', 80, 240, 'salle-terrasse'),
   table('25', '25', 2, 'ronde', 240, 240, 'salle-terrasse'),
 ];
+
+// Table d'un jeton de QR (lot 2 de la carte par QR), même règle que la base :
+// une table active d'une salle active. Sinon null, comme un jeton inconnu.
+// Lue par /carte/demo et /commande/demo.
+export function tableDemoDuJeton(jeton) {
+  if (!/^[A-Za-z0-9_-]{22,64}$/.test(String(jeton || ''))) return null;
+  const t = SALLE_TABLES.find((x) => x.jeton_qr === jeton && x.actif !== false);
+  if (!t) return null;
+  const salle = t.salle_id ? SALLES.find((x) => x.id === t.salle_id) : null;
+  if (salle && salle.actif === false) return null;
+  return t.nom;
+}
 
 export const SALLE_ELEMENTS = [
   { id: 'el-bar', etablissement_id: ETAB, salle_id: 'salle-principale', type: 'bar', libelle: 'Bar', pos_x: 620, pos_y: 420, largeur: 220, hauteur: 60, rotation: 0, created_at: '2026-02-01T08:00:00Z', updated_at: '2026-02-01T08:00:00Z' },

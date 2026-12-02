@@ -101,3 +101,27 @@ export async function retirerPublication(carteGraphiqueId) {
     .select()
     .single();
 }
+
+// ─── QR des tables (lot 2) ───────────────────────────────────────────────────
+// Salles et tables du plan, colonnes nommées : le jeton de chaque table sert
+// aux chevalets. Lecture de l'équipe de l'établissement (policies du plan).
+export async function lireTablesQr(etabId) {
+  const [salles, tables] = await Promise.all([
+    supabase.from('salles').select('id, nom, ordre, actif').eq('etablissement_id', etabId),
+    supabase.from('salle_tables').select('id, nom, forme, actif, salle_id, jeton_qr').eq('etablissement_id', etabId),
+  ]);
+  if (salles.error) return { erreur: salles.error };
+  if (tables.error) return { erreur: tables.error };
+  return { salles: salles.data || [], tables: tables.data || [] };
+}
+
+// « Changer le QR de cette table » : la base tire un jeton neuf et le rend.
+// Droits de l'appelant (policy salle_tables_update) : un refus rend 42501.
+export async function changerQrTable(tableId) {
+  return supabase.rpc('salle_table_changer_qr', { p_table_id: tableId });
+}
+
+export function messageErreurQr(error) {
+  if (error?.code === '42501') return 'Seuls ceux qui peuvent modifier le plan de salle changent le QR d\'une table.';
+  return 'Le QR n\'a pas été changé. Réessayez.';
+}

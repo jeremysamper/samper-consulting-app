@@ -7,6 +7,11 @@ import { estAdresseDemo } from './regles.js';
 // (commande_qr_carte, commande_qr_envoyer).
 // Une adresse « demo... » ne touche jamais la base : la démo publique a sa
 // carte à elle, tirée des jeux de src/demo (chargés seulement dans ce cas).
+//
+// Lot 2 de la carte par QR : le jeton du QR d'une table (?t=) part dans le
+// corps des deux appels, jamais dans une adresse ni dans le stockage de
+// l'appareil. Une base qui n'a pas encore p_jeton refuse la lecture de la
+// carte : elle est relue sans jeton, et la page demande la table comme avant.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const URL_BASE = import.meta.env.VITE_SUPABASE_URL || 'https://ppmtoiqgajwcdkbnrcll.supabase.co';
@@ -23,25 +28,30 @@ async function rpc(nom, args) {
   } catch {
     return { erreur: 'reseau' };
   }
-  if (!r.ok) return { erreur: 'reseau' };
+  if (!r.ok) return { erreur: 'reseau', statut: r.status };
   return r.json().catch(() => ({ erreur: 'reseau' }));
 }
 
-export async function lireCarte(slug) {
-  if (estAdresseDemo(slug)) return (await import('./demo.js')).carteDemo();
-  return rpc('commande_qr_carte', { p_slug: slug });
+export async function lireCarte(slug, jeton = '') {
+  if (estAdresseDemo(slug)) return (await import('./demo.js')).carteDemo(jeton);
+  if (!jeton) return rpc('commande_qr_carte', { p_slug: slug });
+  const r = await rpc('commande_qr_carte', { p_slug: slug, p_jeton: jeton });
+  return r?.statut === 404 ? rpc('commande_qr_carte', { p_slug: slug }) : r;
 }
 
-export async function envoyerCommande({ slug, table, auBar, prenom, lignes, appareil }) {
-  if (estAdresseDemo(slug)) return (await import('./demo.js')).envoiDemo({ table, auBar, prenom, lignes });
-  return rpc('commande_qr_envoyer', {
+// jeton : seulement quand la carte a reconnu la table (la base le met alors
+// à la place du nom tapé et de « au bar »).
+export async function envoyerCommande({ slug, table, auBar, prenom, lignes, appareil, jeton = '' }) {
+  if (estAdresseDemo(slug)) return (await import('./demo.js')).envoiDemo({ table, auBar, prenom, lignes, jeton });
+  const args = {
     p_slug: slug,
-    p_table: auBar ? null : table,
-    p_au_bar: Boolean(auBar),
+    p_table: jeton || auBar ? null : table,
+    p_au_bar: jeton ? false : Boolean(auBar),
     p_prenom: prenom,
     p_lignes: lignes,
     p_appareil: appareil,
-  });
+  };
+  return rpc('commande_qr_envoyer', jeton ? { ...args, p_jeton: jeton } : args);
 }
 
 // Identifiant tiré au hasard, gardé sur le téléphone : il sert au plafond

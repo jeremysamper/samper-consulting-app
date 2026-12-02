@@ -37,8 +37,10 @@
       .carte-voile { animation: carte-voile 200ms ease-out backwards; }
       .carte-feuille { animation: carte-feuille 260ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
       .carte-indice { animation: carte-indice 260ms cubic-bezier(0.2, 0.8, 0.2, 1) 600ms backwards; }
+      .carte-commander { animation: carte-indice 260ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+      .carte-commander:focus-visible { outline: 3px solid var(--fonce); outline-offset: 3px; }
       @media (prefers-reduced-motion: reduce) {
-        .carte-voile, .carte-feuille, .carte-indice { animation: none; }
+        .carte-voile, .carte-feuille, .carte-indice, .carte-commander { animation: none; }
       }
     </style>
   </head>

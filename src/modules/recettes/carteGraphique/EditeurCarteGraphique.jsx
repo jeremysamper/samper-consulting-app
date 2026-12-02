@@ -5,6 +5,7 @@ import { dbService } from '../../../services/dbService.js';
 import { matriceQr } from '../../../services/qrFacture.js';
 import { makeSearchMatcher } from '../../../utils/searchText.js';
 import QrLien from '../../caisse/commandeQr/QrLien.jsx';
+import DiffusionCarte from './DiffusionCarte.jsx';
 import {
   adresseValide, proposerAdresse, urlCarte, zoneDepuisPoints, deplacee, agrandie, dupliquee,
   ficheProposee, bilanZones, platsProposes,
@@ -233,7 +234,7 @@ function PageEditable({ page, zones, platsParId, selection, trace, onChoisir, on
 }
 
 // ─── L'éditeur ───────────────────────────────────────────────────────────────
-export default function EditeurCarteGraphique({ etablissement, carte, platsCarte, platsMaison }) {
+export default function EditeurCarteGraphique({ etablissement, carte, platsCarte, platsMaison, peutChangerQr = false }) {
   const etabId = etablissement?.id;
   const [lecture, setLecture] = React.useState('lecture');
   const [cg, setCg] = React.useState(null);
@@ -602,6 +603,7 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
                 <Btn small onClick={() => telechargerQr(url, cg.adresse).catch(() => notify('Le QR code n\'a pas pu être créé.', 'error'))}>Télécharger le QR code</Btn>
                 <Btn small onClick={copierLien}>Copier le lien</Btn>
               </div>
+              <DiffusionCarte etablissement={etablissement} adresse={cg.adresse} peutChangerQr={peutChangerQr} />
             </>
           )}
         </Card>
