@@ -447,10 +447,10 @@
    dès 700 px, la part sous la colonne des prix et le taux sous la TVA. */
 .dv-composant {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 64px minmax(0, 1fr) minmax(64px, auto) 32px;
+  grid-template-columns: minmax(0, 1fr) 76px minmax(72px, auto) 32px;
   grid-template-areas:
-    "lib  lib  lib lib  gerer"
-    "part type tva mont mont";
+    "lib  lib  mont gerer"
+    "part type tva  tva";
   gap: 6px;
   align-items: center;
   padding: 8px 0;
@@ -474,7 +474,7 @@
 }
 @container dvblocs (min-width: 520px) {
   .dv-composant {
-    grid-template-columns: minmax(0, 1fr) 64px 88px 94px 80px 32px;
+    grid-template-columns: minmax(0, 1fr) 76px 88px 94px 80px 32px;
     grid-template-areas: "lib type part tva mont gerer";
     padding-left: 34px;
   }

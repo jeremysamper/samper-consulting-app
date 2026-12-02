@@ -53,6 +53,10 @@ const s = {
   det: { ...champ, minHeight: 32, fontSize: 'var(--t1)', color: 'var(--text2)', borderColor: 'transparent', background: 'transparent', padding: '4px 8px' },
   tva: { ...champ, position: 'relative', display: 'flex', alignItems: 'center', gap: 4, padding: '6px 6px 6px 8px', fontSize: 'var(--t1)', overflow: 'hidden' },
   tvaAChoisir: { borderColor: 'var(--warning-bd)', background: 'var(--warning-bg)', color: 'var(--warning-text)' },
+  // Taux d'un forfait : un résumé, pas un champ ; il passe à la ligne
+  // plutôt que d'être coupé.
+  tvaResume: { display: 'flex', alignItems: 'center', minWidth: 0, fontSize: 'var(--t1)', lineHeight: 1.25, color: 'var(--text2)', overflowWrap: 'anywhere' },
+  tvaResumeAChoisir: { color: 'var(--warning-text)' },
   tvaChoix: { position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, cursor: 'pointer', fontSize: 'var(--t2)' },
   lienPicto: { position: 'absolute', left: 6, top: '50%', marginTop: -7, color: 'var(--text2)', pointerEvents: 'none' },
   montant: { ...sf.chiffre, fontSize: 'var(--t2)', color: 'var(--text)', textAlign: 'right' },
@@ -856,9 +860,7 @@ export default function DevisBlocs({
             onChange={(e) => onGeste((c) => G.majForfait(c, b.id, { prix: { ...(b.prix || {}), montant: e.target.value } }))}
             onBlur={(e) => onGeste((c) => G.majForfait(c, b.id, { prix: { ...(b.prix || {}), montant: e.target.value === '' ? null : normaliserPrix(e.target.value) } }))}
           />
-          <span data-zone="tva" style={taux.aChoisir ? { ...s.tva, ...s.tvaAChoisir } : s.tva}>
-            <span style={{ flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{taux.texte}</span>
-          </span>
+          <span data-zone="tva" style={taux.aChoisir ? { ...s.tvaResume, ...s.tvaResumeAChoisir } : s.tvaResume}>{taux.texte}</span>
           <span data-zone="mont" style={montant && !montant.compte ? { ...s.montant, ...s.horsTotal } : s.montant} data-no-translate>{montant ? chf(montant.brut) : ''}</span>
           <span data-zone="gerer" />
           {(b.option || b.prixEn) && (
