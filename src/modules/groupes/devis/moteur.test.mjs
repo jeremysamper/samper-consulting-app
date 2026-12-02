@@ -304,9 +304,11 @@ test('D11 : remise en montant et ligne offerte, en lignes négatives au même ta
   assert.equal(r.lignes.reduce((s, l) => s + centimesLigne(l), 0), cts(r.total));
 });
 
-test('D12 : un prix hors TTC sort en erreur, sans projection', () => {
-  const r = calc({ ...cas('cas3').saisie, prixMode: 'ht' });
-  assert.deepEqual(r.erreurs, [{ motif: 'mode_non_pris_en_charge' }]);
+// D12 (lot 1) : le mode HT est arrivé au lot 6 ; ses tests vivent dans
+// moteurHt.test.mjs. Un mode inconnu reste une erreur.
+test('D12 : un mode de prix inconnu sort en erreur, sans projection', () => {
+  const r = calc({ ...cas('cas3').saisie, prixMode: 'hors-taxe' });
+  assert.deepEqual(r.erreurs, [{ motif: 'mode_inconnu' }]);
   assert.equal(r.lignes, null);
   assert.equal(r.total, 0);
 });

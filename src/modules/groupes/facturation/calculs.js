@@ -74,6 +74,95 @@ export const arrondiLoinDeZero = (x) => Math.sign(x) * Math.round(Math.abs(x));
 // TVA incluse dans une base TTC en centimes, arrondie au centime.
 export const tvaIncluse = (baseCts, taux) => (taux ? arrondiLoinDeZero((baseCts * taux) / (100 + taux)) : 0);
 
+// ── Mode de prix d'un document (lot 6) ─────────────────────────────────────
+// ttc : prixUnitaire toutes taxes comprises (le mode d'avant) ; ht : hors
+// taxe, la TVA s'ajoute par taux sur la somme des lignes du taux. Le total
+// stocké reste le total TTC dû dans les deux modes. Les calculs du mode ht se
+// font en décimaux exacts (BigInt), comme numeric en base : un nombre JSON
+// est lu par son écriture décimale, celle que JSON.stringify envoie.
+export const MODES_PRIX = ['ttc', 'ht'];
+export const modePrix = (v) => (v === 'ht' ? 'ht' : 'ttc');
+
+// { m, e } vaut m x 10^-e ; null pour ce qui n'est pas un nombre fini.
+function decimalExact(n) {
+  if (typeof n !== 'number' || !Number.isFinite(n)) return null;
+  const r = /^(-?)(\d+)(?:\.(\d+))?(?:e([+-]?\d+))?$/i.exec(String(n));
+  if (!r) return null;
+  const [, signe, ent, frac = '', exp = '0'] = r;
+  let m = BigInt(`${signe}${ent}${frac}`);
+  let e = frac.length - Number(exp);
+  if (e < 0) { m *= 10n ** BigInt(-e); e = 0; }
+  return { m, e };
+}
+const DIX = (e) => 10n ** BigInt(e);
+// Quotient entier arrondi demi loin de zéro (den > 0), comme round de numeric.
+function quotientArrondi(num, den) {
+  const q = num / den;
+  const r = num % den;
+  const abs = r < 0n ? -r : r;
+  return 2n * abs >= den ? q + (num < 0n ? -1n : 1n) : q;
+}
+// round(q x p, 2) en centimes (BigInt), exact pour tout nombre fini.
+function centimesExacts(quantite, prix) {
+  const q = decimalExact(quantite);
+  const p = decimalExact(prix);
+  if (!q || !p) return 0n;
+  const m = q.m * p.m;
+  const e = q.e + p.e;
+  return e <= 2 ? m * DIX(2 - e) : quotientArrondi(m, DIX(e - 2));
+}
+// TVA hors taxe d'une base en centimes : round(base x taux / 100, 2).
+function tvaHorsTaxeExacte(baseCts, taux) {
+  const t = decimalExact(Number(taux));
+  if (!t || t.m === 0n) return 0n;
+  return quotientArrondi(baseCts * t.m, 100n * DIX(t.e));
+}
+export const tvaHorsTaxe = (baseCts, taux) => Number(tvaHorsTaxeExacte(BigInt(Math.round(baseCts)), taux));
+
+const erreurTotal = (code, message) => Object.assign(new Error(message), { code });
+
+/**
+ * Total TTC dû des lignes d'un devis ou d'une facture, en francs, selon son
+ * mode : exactement groupe_lignes_total(p_lignes, p_mode) de la base
+ * (migration 20261205). Un champ qui n'est pas un nombre JSON vaut 0. En ht,
+ * une ligne sans tvaTaux numérique lève l'erreur 23514 ; un mode inconnu,
+ * 22023 (le front n'envoie que ttc ou ht).
+ */
+export function totalLignes(lignes, mode = 'ttc') {
+  const liste = (Array.isArray(lignes) ? lignes : []).filter((l) => l && typeof l === 'object');
+  const nombre = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+  if (mode === 'ttc') {
+    return francs(Number(liste.reduce((s, l) => s + centimesExacts(nombre(l.quantite), nombre(l.prixUnitaire)), 0n)));
+  }
+  if (mode !== 'ht') throw erreurTotal('22023', `Mode de prix inconnu : ${mode ?? 'nul'}`);
+  if (liste.some((l) => typeof l.tvaTaux !== 'number' || !Number.isFinite(l.tvaTaux))) {
+    throw erreurTotal('23514', 'Taux de TVA manquant');
+  }
+  const bases = new Map();
+  liste.forEach((l) => {
+    const cle = String(l.tvaTaux);
+    bases.set(cle, (bases.get(cle) || 0n) + centimesExacts(nombre(l.quantite), nombre(l.prixUnitaire)));
+  });
+  let total = 0n;
+  bases.forEach((base, cle) => { total += base + tvaHorsTaxeExacte(base, Number(cle)); });
+  return francs(Number(total));
+}
+
+// Prix converti d'un mode à l'autre par son taux, au centime, demi loin de
+// zéro : vers 'ht', prix x 100 / (100 + taux) ; vers 'ttc', prix x (100 +
+// taux) / 100. Un taux nul rend le prix tel quel.
+export function convertirPrix(prix, taux, vers) {
+  const p = decimalExact(Number(prix));
+  const t = decimalExact(Number(taux));
+  if (!p) return 0;
+  if (!t || t.m === 0n) return normaliserPrix(prix);
+  const cent = 100n * DIX(t.e);
+  const cts = vers === 'ht'
+    ? quotientArrondi(p.m * 100n * cent, DIX(p.e) * (cent + t.m))
+    : quotientArrondi(p.m * (cent + t.m), DIX(p.e) * DIX(t.e));
+  return francs(Number(cts));
+}
+
 // Répartit `cible` centimes au prorata de poids entiers positifs, sans perdre
 // un centime (plus forts restes, l'ordre départage les égalités). Rend un
 // tableau de centimes dans l'ordre des poids, ou null sans poids positif.
@@ -147,7 +236,9 @@ export function nouvelleLigne(partiel = {}) {
 // retirés sauf la marque de déduction d'un acompte et, quand ils sont là, le
 // genre, le code de TVA et la catégorie que porte une ligne projetée d'un
 // devis v2 (rapport du lot 0, 4.5). Une ligne v1 sort inchangée.
-const CHAMPS_V2 = ['genre', 'tvaCode', 'categorieId'];
+// Lot 6 : une ligne d'un forfait mixte porte aussi son forfait (id, libellé,
+// quantité et prix), pour que les documents la montrent en une ligne.
+const CHAMPS_V2 = ['genre', 'tvaCode', 'categorieId', 'forfaitId', 'forfaitLibelle', 'forfaitQuantite', 'forfaitPrix'];
 export function ligneEnregistrable(l) {
   const sortie = {
     id: l?.id || nouvelId(),
@@ -167,7 +258,12 @@ export const lignesEnregistrables = (lignes) => (Array.isArray(lignes) ? lignes 
   .map(ligneEnregistrable);
 
 // Total et TVA incluse par taux. parTaux trié du plus fort au plus faible.
-export function totaux(lignes) {
+// En mode ht (lot 6) : TVA ajoutée à la base hors taxe de chaque taux ; par
+// taux, `base` reste le montant TTC (comme en ttc) et `ht` la base hors taxe ;
+// total = total TTC dû (celui de totalLignes), totalHt = somme des bases. Le
+// mode ttc rend exactement ce qu'il rendait.
+export function totaux(lignes, mode = 'ttc') {
+  if (mode === 'ht') return totauxHt(lignes);
   const groupes = new Map();
   let total = 0;
   (Array.isArray(lignes) ? lignes : []).forEach((l) => {
@@ -186,6 +282,60 @@ export function totaux(lignes) {
     }));
   const tva = francs(parTaux.reduce((s, g) => s + centimes(g.tva), 0));
   return { total: francs(total), tva, parTaux };
+}
+
+function basesHt(lignes) {
+  const groupes = new Map();
+  (Array.isArray(lignes) ? lignes : []).forEach((l) => {
+    const taux = Number(l?.tvaTaux) || 0;
+    const q = Number(l?.quantite);
+    const p = Number(l?.prixUnitaire);
+    groupes.set(taux, (groupes.get(taux) || 0n) + centimesExacts(Number.isFinite(q) ? q : 0, Number.isFinite(p) ? p : 0));
+  });
+  return groupes;
+}
+
+function totauxHt(lignes) {
+  let total = 0n;
+  let tva = 0n;
+  let ht = 0n;
+  const parTaux = [];
+  [...basesHt(lignes).entries()].sort((a, b) => b[0] - a[0]).forEach(([taux, base]) => {
+    const t = tvaHorsTaxeExacte(base, taux);
+    total += base + t;
+    tva += t;
+    ht += base;
+    if (base !== 0n) parTaux.push({ taux, base: francs(Number(base + t)), tva: francs(Number(t)), ht: francs(Number(base)) });
+  });
+  return { total: francs(Number(total)), tva: francs(Number(tva)), totalHt: francs(Number(ht)), parTaux };
+}
+
+// Écart d'arrondi de TVA d'une facture de solde en mode ht, en francs : la
+// TVA de chaque acompte (calculée sur sa propre base) plus celle du solde,
+// moins la TVA des lignes du devis reprises au solde, taux par taux. C'est
+// ce que la somme des factures diffère du total du devis à cause des seuls
+// arrondis ; borné à un centime par taux et par acompte. Nul en ttc.
+export function ecartArrondiTva(lignes, mode = 'ttc') {
+  if (mode !== 'ht') return 0;
+  const parTaux = new Map();
+  (Array.isArray(lignes) ? lignes : []).forEach((l) => {
+    const taux = Number(l?.tvaTaux) || 0;
+    if (!taux) return;
+    const cts = centimesExacts(Number(l?.quantite) || 0, Number(l?.prixUnitaire) || 0);
+    const g = parTaux.get(taux) || { devis: 0n, acomptes: new Map() };
+    if (l.deduction) {
+      const cle = String(l.deduction);
+      g.acomptes.set(cle, (g.acomptes.get(cle) || 0n) - cts);
+    } else g.devis += cts;
+    parTaux.set(taux, g);
+  });
+  let ecart = 0n;
+  parTaux.forEach((g, taux) => {
+    let deduits = 0n;
+    g.acomptes.forEach((a) => { ecart += tvaHorsTaxeExacte(a, taux); deduits += a; });
+    ecart += tvaHorsTaxeExacte(g.devis - deduits, taux) - tvaHorsTaxeExacte(g.devis, taux);
+  });
+  return francs(Number(ecart));
 }
 
 // ── Devis depuis un groupe ─────────────────────────────────────────────────
@@ -267,22 +417,30 @@ export function planTranches(mode, total, params = {}) {
 // Répartit un montant sur les taux du devis, au prorata de leur base, sans
 // perdre un centime (plus forts restes). Une ligne par taux : la TVA d'un
 // acompte suit celle de ce qu'il paie.
-export function lignesAcompte(lignesDevis, montant, libelle = 'Acompte', reference = '') {
-  const { parTaux } = totaux(lignesDevis);
+//
+// Mode ht (lot 6) : le montant dû reste un montant TTC (tranche arrondie aux
+// 5 centimes), réparti au prorata des bases TTC du devis ; chaque part est
+// ensuite exprimée hors taxe par son taux. Le total de la facture est celui
+// que pose la base sur ces lignes (à un centime près par taux).
+export function lignesAcompte(lignesDevis, montant, libelle = 'Acompte', reference = '', mode = 'ttc') {
+  const ht = mode === 'ht';
+  const { parTaux } = totaux(lignesDevis, ht ? 'ht' : 'ttc');
   const cible = centimes(montant);
-  const bases = parTaux.filter((g) => g.base > 0);
-  const totalBases = bases.reduce((s, g) => s + centimes(g.base), 0);
+  const poids = (g) => centimes(g.base);
+  const bases = parTaux.filter((g) => poids(g) > 0);
+  const totalBases = bases.reduce((s, g) => s + poids(g), 0);
   const suffixe = reference ? ` sur ${reference}` : '';
+  const exprime = (cts, taux) => (ht ? convertirPrix(francs(cts), taux, 'ht') : francs(cts));
   if (!bases.length || totalBases <= 0) {
-    return [nouvelleLigne({ libelle: `${libelle}${suffixe}`, quantite: 1, prixUnitaire: francs(cible), tvaTaux: TAUX_DEFAUT })];
+    return [nouvelleLigne({ libelle: `${libelle}${suffixe}`, quantite: 1, prixUnitaire: exprime(cible, TAUX_DEFAUT), tvaTaux: TAUX_DEFAUT })];
   }
-  const montants = repartirPlusFortsRestes(cible, bases.map((g) => centimes(g.base)));
+  const montants = repartirPlusFortsRestes(cible, bases.map(poids));
   const parts = bases.map((g, i) => ({ taux: g.taux, cts: montants[i] }));
   const plusieurs = parts.length > 1;
   return parts.filter((p) => p.cts !== 0).map((p) => nouvelleLigne({
     libelle: `${libelle}${suffixe}${plusieurs ? (p.taux ? `, part à ${libelleTaux(p.taux)}` : ', part hors TVA') : ''}`,
     quantite: 1,
-    prixUnitaire: francs(p.cts),
+    prixUnitaire: exprime(p.cts, p.taux),
     tvaTaux: p.taux,
   }));
 }
@@ -433,7 +591,9 @@ export function csvFacturation({ factures, paiements }, aujourdhui) {
   (factures || []).filter((f) => f.statut !== 'prevue')
     .sort((a, b) => String(a.numero || '').localeCompare(String(b.numero || '')))
     .forEach((f) => {
-      const t = totaux(f.lignes);
+      // Base TTC par taux dans les deux modes (lot 6 : une facture HT y
+      // ajoute sa TVA, comme le total stocké).
+      const t = totaux(f.lignes, modePrix(f.prixMode));
       const e = etatFacture(f, paiements, aujourdhui);
       const parTaux = taux.flatMap((tx) => {
         const g = t.parTaux.find((x) => x.taux === tx);

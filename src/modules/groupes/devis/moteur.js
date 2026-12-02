@@ -1,6 +1,6 @@
 import {
   arrondiLoinDeZero, centimes, centimesLigne, francs, libelleTaux, normaliserPrix, normaliserQuantite,
-  repartirPlusFortsRestes, tvaIncluse,
+  repartirPlusFortsRestes, totalLignes, tvaHorsTaxe, tvaIncluse,
 } from '../facturation/calculs.js';
 import { natureDuCode, tauxEnVigueur } from './tauxTva.js';
 
@@ -22,12 +22,19 @@ import { natureDuCode, tauxEnVigueur } from './tauxTva.js';
 //     offert = moins le net ; chacune devient une ligne négative au même taux ;
 //   - remise globale répartie sur les taux au prorata des bases nettes (plus
 //     forts restes), jamais sur les taxes ni les débours ;
-//   - TVA incluse par taux, sur la somme du taux, jamais ligne par ligne ;
+//   - TVA par taux, sur la somme du taux, jamais ligne par ligne : incluse en
+//     mode ttc, ajoutée à la base hors taxe en mode ht (lot 6) ;
 //   - aucun taux deviné : taux figé dans la ligne, sinon taux du code en
 //     vigueur à la date, sinon « TVA à choisir » (erreur) ;
 //   - seules les options retenues comptent ; seule la variante retenue (sinon
 //     la première) fait le total contractuel ;
-//   - prix TTC seulement (le mode HT viendra au lot 6).
+//   - mode ht (contenu.prixMode, lot 6) : prix, remises et offerts hors
+//     taxe, remise globale sur les bases HT, total = bases + TVA (le total
+//     TTC dû, celui que la base pose avec groupe_lignes_total(…, 'ht')) ;
+//   - forfait mixte (lot 6) : un prix unique réparti sur ses composants, une
+//     ligne projetée par composant, au taux de son code ;
+//   - les lignes projetées se totalisent par totalLignes (la règle de la
+//     base) au total du moteur, sinon erreur total_incoherent.
 // ═══════════════════════════════════════════════════════════════════════════
 
 const GENRES = ['prestation', 'taxe', 'debours'];
@@ -86,6 +93,83 @@ function ligneDuMenu(bloc) {
     tvaCode: bloc.tvaCode,
     tvaTaux: bloc.tvaTaux,
     categorieId: bloc.categorieId ?? null,
+  };
+}
+
+// Forfait mixte (lot 6, D9) : un prix unique pour le client, par personne
+// (quantité liée aux convives) ou global (quantité 1), fait de composants
+// posés par l'établissement, chacun avec sa part (montant pour une unité, ou
+// pourcentage du prix) et son code de TVA. Poids exacts, au dix-millième de
+// centime : montant x 10 000, ou prix x pourcentage x 100. La somme des parts
+// doit égaler le prix, sinon forfait_incomplet. L'app ne déduit aucun
+// composant (art. 19 LTVA : la ventilation attend la fiduciaire).
+function poidsComposant(part, prixCts) {
+  if (!part || typeof part !== 'object') return null;
+  const brut = String(part.valeur ?? '').trim();
+  const v = Number(brut.replace(',', '.'));
+  if (!brut || !Number.isFinite(v) || v < 0) return null;
+  if (part.type === 'montant') return centimes(normaliserPrix(v)) * 10000;
+  if (part.type === 'pct') return prixCts * Math.round(v * 100);
+  return null;
+}
+
+// État d'un forfait : prix, quantité, montant (centimes) et poids. complet
+// faux quand la somme des parts n'égale pas le prix (ou sans composant).
+export function etatForfait(bloc, convives) {
+  const prix = normaliserPrix(bloc?.prix?.montant);
+  const prixCts = centimes(prix);
+  const global = bloc?.prix?.mode === 'global';
+  const q = bloc?.quantite;
+  const quantite = global ? 1 : quantiteLiee(q && typeof q === 'object' ? q.lien : null, convives, q && typeof q === 'object' ? q.valeur : q);
+  const composants = (Array.isArray(bloc?.composants) ? bloc.composants : []).filter((c) => c && typeof c === 'object');
+  const poids = composants.map((c) => poidsComposant(c.part, prixCts));
+  const lus = poids.every((p) => p !== null);
+  const somme = lus ? poids.reduce((s, p) => s + p, 0) : 0;
+  const complet = composants.length > 0 && lus && prixCts >= 0 && somme === prixCts * 10000;
+  return {
+    prix, quantite, global, composants, poids, complet,
+    montant: centimesLigne({ quantite, prixUnitaire: prix }),
+    // Somme des parts lues, en francs pour une unité (au centime).
+    sommeParts: lus ? francs(Math.round(somme / 10000)) : null,
+  };
+}
+
+// Plus forts restes en entiers exacts (BigInt) : les poids d'un forfait
+// dépassent ce qu'un nombre flottant multiplie sans perte. Égalités : l'ordre
+// des composants.
+function repartirExact(cible, poids) {
+  const total = poids.reduce((s, p) => s + BigInt(p), 0n);
+  if (total <= 0n) return poids.map(() => 0);
+  const c = BigInt(cible);
+  const parts = poids.map((p, i) => ({ i, cts: (c * BigInt(p)) / total, reste: (c * BigInt(p)) % total }));
+  let manque = c - parts.reduce((s, p) => s + p.cts, 0n);
+  [...parts].sort((a, b) => (a.reste === b.reste ? a.i - b.i : (b.reste > a.reste ? 1 : -1))).forEach((p) => {
+    if (manque > 0n) { p.cts += 1n; manque -= 1n; }
+  });
+  return parts.map((p) => Number(p.cts));
+}
+
+// Les lignes d'un forfait complet : une par composant, quantité 1, au montant
+// réparti (leur somme égale prix x quantité).
+function lignesDuForfait(bloc, ctx) {
+  const e = etatForfait(bloc, ctx.convives);
+  if (!e.complet) return { e, lignes: [] };
+  const montants = e.montant > 0 ? repartirExact(e.montant, e.poids) : e.poids.map(() => 0);
+  return {
+    e,
+    lignes: e.composants.map((c, i) => ({
+      id: `${bloc.id}-${c.id}`,
+      genre: 'prestation',
+      libelle: String(c.libelle || '').trim() || 'Composant',
+      detail: '',
+      quantite: 1,
+      quantiteLien: null,
+      prixUnitaire: francs(montants[i]),
+      option: bloc.option,
+      tvaCode: c.tvaCode,
+      tvaTaux: c.tvaTaux,
+      categorieId: bloc.categorieId ?? null,
+    })),
   };
 }
 
@@ -167,6 +251,9 @@ const plate = (c, id, libelle, quantite, prixUnitaire) => {
   ligne.genre = c.genre;
   ligne.tvaCode = c.tvaCode;
   ligne.categorieId = c.categorieId;
+  // Ligne d'un forfait : le document la montre avec les autres composants,
+  // en une ligne au prix du forfait.
+  if (c.forfaitId) Object.assign(ligne, { forfaitId: c.forfaitId, forfaitLibelle: c.forfaitLibelle, forfaitQuantite: c.forfaitQuantite, forfaitPrix: c.forfaitPrix });
   return ligne;
 };
 
@@ -181,13 +268,33 @@ function calculerBlocs(blocs, remiseGlobale, ctx) {
   const parBloc = [];
   blocs.forEach((bloc) => {
     let lignes;
+    let forfait = null;
     if (bloc.type === 'menu') lignes = [ligneDuMenu(bloc)];
     else if (bloc.type === 'lignes') lignes = (Array.isArray(bloc.lignes) ? bloc.lignes : []).filter(Boolean);
+    else if (bloc.type === 'forfait') ({ lignes, e: forfait } = lignesDuForfait(bloc, ctx));
     else {
       erreurs.push({ blocId: bloc.id, motif: 'bloc_inconnu' });
       return;
     }
     const siennes = lignes.map((l) => calculerLigne(l, bloc, ctx, erreurs, ecartsTaux));
+    if (forfait) {
+      const titre = String(bloc.titre || '').trim() || 'Forfait';
+      const marque = { forfaitId: bloc.id, forfaitLibelle: titre, forfaitQuantite: forfait.quantite, forfaitPrix: forfait.prix };
+      siennes.forEach((c) => Object.assign(c, marque));
+      // Incomplet : le montant du forfait reste au total, sans taux (comme
+      // une ligne « TVA à choisir ») ; l'enregistrement est refusé.
+      if (!forfait.complet) {
+        const option = bloc.option ? (ETATS_OPTION.includes(bloc.option.etat) ? bloc.option.etat : 'proposee') : null;
+        const compte = !option || option === 'retenue';
+        if (compte) erreurs.push({ blocId: bloc.id, motif: 'forfait_incomplet' });
+        siennes.push({
+          ligneId: bloc.id, blocId: bloc.id, libelle: titre, detail: '', genre: 'prestation',
+          quantite: forfait.quantite, prixUnitaire: forfait.prix, brut: forfait.montant, remise: 0, libelleRemise: undefined,
+          offert: 0, net: forfait.montant, tvaTaux: null, nature: 'a_choisir', tvaCode: null,
+          categorieId: bloc.categorieId ?? null, deduction: null, option, compte, ...marque,
+        });
+      }
+    }
     calculees.push(...siennes);
     parBloc.push({
       id: bloc.id, type: bloc.type, titre: bloc.titre || '',
@@ -234,12 +341,19 @@ function calculerBlocs(blocs, remiseGlobale, ctx) {
   parts.forEach((cts, cle) => { buckets.get(cle).base += cts; });
 
   const somme = (pred) => tries.filter(pred).reduce((s, b) => s + b.base, 0);
+  // Par taux, `base` est le montant TTC du taux et `ht` sa base hors taxe,
+  // dans les deux modes.
+  const ht = ctx.mode === 'ht';
   const parTaux = tries.filter((b) => b.nature === 'imposable' && b.base !== 0).map((b) => {
+    if (ht) {
+      const tva = tvaHorsTaxe(b.base, b.taux);
+      return { taux: b.taux, base: francs(b.base + tva), tva: francs(tva), ht: francs(b.base) };
+    }
     const tva = tvaIncluse(b.base, b.taux);
     return { taux: b.taux, base: francs(b.base), tva: francs(tva), ht: francs(b.base - tva) };
   });
-  const total = comptees.reduce((s, c) => s + c.net, 0) - remiseCts;
   const tva = parTaux.reduce((s, g) => s + centimes(g.tva), 0);
+  const total = comptees.reduce((s, c) => s + c.net, 0) - remiseCts + (ht ? tva : 0);
   const taxes = somme((b) => b.nature === 'taxe');
   const debours = somme((b) => b.nature === 'debours');
 
@@ -269,13 +383,27 @@ function calculerBlocs(blocs, remiseGlobale, ctx) {
         categorieId: null,
       });
     });
+    // La base totalise ces lignes (groupe_lignes_total) : elles doivent
+    // tomber sur le total du moteur, au centime.
+    let base = null;
+    try { base = centimes(totalLignes(lignes, ctx.mode)); } catch { base = null; }
+    if (base !== total) {
+      erreurs.push({ motif: 'total_incoherent' });
+      lignes = null;
+    }
   }
 
   const categories = new Map();
   comptees.forEach((c) => categories.set(c.categorieId, (categories.get(c.categorieId) || 0) + c.net));
-  const options = calculees.filter((c) => c.option).map((c) => ({
-    ligneId: c.ligneId, blocId: c.blocId, libelle: c.libelle, montant: francs(c.net), etat: c.option,
-  }));
+  // Une option par ligne ; un forfait en option n'en fait qu'une.
+  const parOption = new Map();
+  calculees.filter((c) => c.option).forEach((c) => {
+    const id = c.forfaitId || c.ligneId;
+    const o = parOption.get(id) || { ligneId: id, blocId: c.blocId, libelle: c.forfaitId ? c.forfaitLibelle : c.libelle, cts: 0, etat: c.option };
+    o.cts += c.net;
+    parOption.set(id, o);
+  });
+  const options = [...parOption.values()].map((o) => ({ ligneId: o.ligneId, blocId: o.blocId, libelle: o.libelle, montant: francs(o.cts), etat: o.etat }));
 
   return {
     total: francs(total),
@@ -304,6 +432,7 @@ function calculerBlocs(blocs, remiseGlobale, ctx) {
       ligneId: c.ligneId, blocId: c.blocId, quantite: c.quantite, prixUnitaire: c.prixUnitaire,
       brut: francs(c.brut), remise: francs(c.remise), offert: francs(c.offert), net: francs(c.net),
       tvaTaux: c.tvaTaux, nature: c.nature, option: c.option, compte: c.compte,
+      ...(c.forfaitId ? { forfaitId: c.forfaitId } : {}),
     })),
     ecartsTaux,
     erreurs,
@@ -324,10 +453,11 @@ function blocsDeVariante(variante, blocs) {
 export function calculerDevis(contenu, { taux = [], date = null } = {}) {
   if (!contenu || typeof contenu !== 'object') return vide([{ motif: 'contenu_illisible' }]);
   if (contenu.v !== 2) return vide([{ motif: 'version_non_prise_en_charge' }]);
-  if ((contenu.prixMode ?? 'ttc') !== 'ttc') return vide([{ motif: 'mode_non_pris_en_charge' }]);
+  const mode = contenu.prixMode ?? 'ttc';
+  if (mode !== 'ttc' && mode !== 'ht') return vide([{ motif: 'mode_inconnu' }]);
 
   const blocs = (Array.isArray(contenu.blocs) ? contenu.blocs : []).filter((b) => b && typeof b === 'object');
-  const ctx = { taux, date, convives: contenu.convives || {} };
+  const ctx = { taux, date, convives: contenu.convives || {}, mode };
   const saisies = (Array.isArray(contenu.variantes) ? contenu.variantes : []).filter((v) => v && v.id);
   const variantes = saisies.length
     ? saisies.map((v) => ({ id: v.id, nom: v.nom || '', blocs: blocsDeVariante(v, blocs) }))
@@ -336,6 +466,7 @@ export function calculerDevis(contenu, { taux = [], date = null } = {}) {
   const retenue = calculs.find((c) => c.v.id && c.v.id === contenu.varianteRetenue) || calculs[0];
   return {
     ...retenue.r,
+    prixMode: mode,
     varianteContractuelle: retenue.v.id,
     variantes: calculs.filter((c) => c.v.id).map((c) => ({ id: c.v.id, nom: c.v.nom, total: c.r.total, tva: c.r.tva })),
   };
