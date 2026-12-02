@@ -26,6 +26,7 @@ import { useCatalogueDevis } from './useCatalogueDevis.js';
 import * as C from './catalogue.js';
 import * as G from './gestes.js';
 import { blocDepuisMenu, lignesSupplements } from './menuPersonnalise.js';
+import { ID_MODELE_MARIAGE, MOMENTS_MARIAGE, modeleMariage, planCategoriesMariage } from './modeleMariage.js';
 import * as V from './variantes.js';
 import './devis.css';
 
@@ -136,8 +137,9 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
   const [confirmer, setConfirmer] = useState(false);
   const [retour, setRetour] = useState(0);
   const [recapOuvert, setRecapOuvert] = useState(false);
+  // Un mariage (lot 6, D10) ouvre d'office « Convives » et « Le devis ».
   const [ouvertes, setOuvertes] = useState(() => (existant
-    ? { client: false, convives: false, devis: true, conditions: false, document: false, suivi: true, acceptation: true }
+    ? { client: false, convives: (devis?.typeGroupe || 'mariage') === 'mariage', devis: true, conditions: false, document: false, suivi: true, acceptation: true }
     : { client: true, convives: true, devis: true, conditions: false, document: false, suivi: true, acceptation: true }));
   // Variante affichée (lot 5) : celle choisie aux pilules, sinon la retenue,
   // sinon la première (V.varianteAffichee).
@@ -310,6 +312,7 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
     if (r.blocNe) nes.current.add(r.blocNe);
     poser(r, (id) => `[data-champ-lib="${id}"]`);
     versLigne(r.id);
+    if (modePrix === 'ht' && Number(p?.prixIndicatif)) notify('Prix indicatif TTC du catalogue : il est repris en HT, au taux de la ligne.', 'info');
   };
   const ajouterLibre = (texte) => {
     poser(surVue((x) => C.ajouterLigneLibre(x, texte, ctxCatalogue)), (id) => `[data-champ-lib="${id}"]`);
@@ -323,6 +326,57 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
     notify(r.remplace ? 'Le devis reprend le modèle.' : 'Les blocs du modèle sont ajoutés au devis.', 'success');
   };
   const modelesProposes = C.modelesDuType(catalogue.modeles, form.typeGroupe);
+  const mariage = (fige ? enBase : form).typeGroupe === 'mariage';
+  // Modèle mariage intégré (D10) : les catégories qui manquent naissent au
+  // premier usage ; sans catalogue lu, chaque bloc garde sa famille.
+  async function appliquerMariage() {
+    if (verrou.current) return;
+    verrou.current = true;
+    setEnCours(true);
+    let manque = false;
+    let ids = {};
+    try {
+      const lu = catalogue.statut === 'pret';
+      const plan = planCategoriesMariage(lu ? catalogue.categories : null);
+      ids = { ...plan.ids };
+      manque = !lu;
+      for (const c of plan.aCreer) {
+        const r = await catalogue.creerCategorie({ nom: c.nom, famille: c.famille, ordre: c.ordre });
+        if (r.error || !r.data?.id) manque = true;
+        else ids[c.cle] = r.data.id;
+      }
+    } finally {
+      verrou.current = false;
+      if (monte.current) setEnCours(false);
+    }
+    if (!monte.current) return;
+    appliquerModele(modeleMariage(ids));
+    if (manque) notify("Une catégorie n'a pas pu être créée : ses blocs gardent leur famille, à changer dans leur « Gérer ».", 'warning');
+  }
+  // Forfait mixte (D9), depuis le champ « Ajouter » : le texte saisi le nomme.
+  const ajouterForfait = (texte) => poser(
+    surVue((x) => G.ajouterForfait(x, { titre: String(texte || '').trim() || 'Forfait' })),
+    (id) => `[data-prix-forfait="${id}"]`,
+  );
+  // Mode de prix (D7) : chaque prix est converti par son taux, et l'écran le
+  // dit ; refusé, avec la raison, tant qu'un prix n'a pas de taux.
+  const modePrix = contenu.prixMode === 'ht' ? 'ht' : 'ttc';
+  const changerMode = (vers) => {
+    if (lecture || vers === modePrix) return;
+    if (statutTaux !== 'pret') { notify('Les taux de TVA ne sont pas lus : le mode de prix ne peut pas changer.', 'warning'); return; }
+    const r = G.convertirMode(contenu, vers, contexteTaux);
+    if (r.erreur) {
+      notify(r.erreur, 'warning');
+      setOuvertes((o) => ({ ...o, devis: true }));
+      requestAnimationFrame(() => signalerProbleme());
+      return;
+    }
+    setContenu(r.contenu);
+    marquer();
+    const mode = vers === 'ht' ? 'Prix hors taxes' : 'Prix TTC';
+    const n = r.n ? (r.n > 1 ? ` : ${r.n} prix convertis par leur taux de TVA, au centime.` : ' : un prix converti par son taux de TVA, au centime.') : '.';
+    notify(`${mode}${n}${r.remiseGardee ? ' La remise globale en montant reste telle quelle : vérifiez-la.' : ''}`, 'success');
+  };
   // Le modèle garde la variante affichée.
   const ouvrirEnregistrerModele = () => {
     if (C.devisVide(vue)) { notify('Le devis est vide : rien à garder comme modèle.', 'warning'); return; }
@@ -345,7 +399,8 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
   const TITRE_SUPPLEMENTS = 'Suppléments du menu';
   const ajouterMenu = (menu) => {
     const base = vueEdition;
-    const bloc = blocDepuisMenu(menu, { convives: base.convives });
+    const enHt = base.prixMode === 'ht';
+    const bloc = enHt ? G.menuAuMode(blocDepuisMenu(menu, { convives: base.convives }), 'ttc', 'ht', contexteTaux) : blocDepuisMenu(menu, { convives: base.convives });
     const blocs = [...base.blocs, bloc];
     if (groupeRelie && !base.blocs.some((b) => b.titre === TITRE_SUPPLEMENTS)) {
       const lignes = lignesSupplements({
@@ -354,13 +409,16 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
         complements: ctx.menuDe(groupeRelie.typeGroupe, NUMERO_COMPLEMENTS),
         menus: ctx.menus,
       });
-      if (lignes.length) blocs.push(G.blocDepuisLignesMenu(lignes, { titre: TITRE_SUPPLEMENTS }));
+      if (lignes.length) {
+        const sup = G.blocDepuisLignesMenu(lignes, { titre: TITRE_SUPPLEMENTS });
+        blocs.push(enHt ? { ...sup, lignes: sup.lignes.map((l) => G.ligneAuMode(l, 'ttc', 'ht', contexteTaux)) } : sup);
+      }
     }
     poser(surVue(() => ({ contenu: G.normaliser({ ...base, blocs }), id: bloc.id })));
     // Le menu du devis, s'il n'était pas encore arrêté : celui qu'on ajoute.
     if (!form.menuNumero && menu.typeGroupe === form.typeGroupe) set('menuNumero', Number(menu.numero));
     requestAnimationFrame(() => page?.querySelector(`[data-bloc="${bloc.id}"]`)?.scrollIntoView({ block: 'nearest' }));
-    notify('Menu ajouté au devis : choisissez son taux de TVA.', 'info');
+    notify(enHt ? 'Menu ajouté au devis : choisissez son taux de TVA, ses prix TTC passeront alors en HT.' : 'Menu ajouté au devis : choisissez son taux de TVA.', 'info');
   };
   const appliquerTaux = (code) => {
     const r = G.appliquerTauxSansTaux(contenu, code, contexteTaux);
@@ -682,7 +740,7 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
   const formVu = fige ? enBase : form;
   const convives = contenuVu.convives || {};
   const pax = (Number(convives.adultes) || 0) + (Number(convives.enfants) || 0);
-  const nbLignes = vue.blocs.reduce((n, b) => n + (b.type === 'menu' ? 1
+  const nbLignes = vue.blocs.reduce((n, b) => n + (b.type === 'menu' || b.type === 'forfait' ? 1
     : Array.isArray(b.lignes) ? b.lignes.filter((l) => !G.ligneVide(l)).length : 0), 0);
   const sources = { menus: ctx.menus, plats: ctx.cuisine?.plats, recettes: ctx.cuisine?.recettes };
   const nbBlocs = vue.blocs.length;
@@ -705,6 +763,11 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
     />
   );
   const affichage = V.affichageDe(contenuVu);
+  // Mode affiché : celui du contenu lu (version figée, devis accepté ou saisie).
+  const modePrixVu = contenuVu.prixMode === 'ht' ? 'ht' : 'ttc';
+  // L'état vide propose les modèles tant qu'aucun n'a été appliqué.
+  const departVisible = !lecture && (modelesProposes.length > 0 || mariage) && C.devisVide(contenu)
+    && !(contenu.blocs || []).some((b) => b.source?.modeleId);
   // Réglages du document client : sans objet pour un devis v1 figé, qui sort
   // au PDF d'avant.
   const contenuEnregistreV2 = versionVue ? versionVue.contenu?.v === 2 : enBase?.contenu?.v === 2;
@@ -771,7 +834,13 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
                   <textarea style={zone} rows={2} value={formVu.clientAdresse || ''} disabled={lecture} onChange={(e) => set('clientAdresse', e.target.value)} />
                 </Champ>
                 <Champ label="Type">
-                  <select style={champ} value={formVu.typeGroupe || ''} disabled={lecture} onChange={(e) => set('typeGroupe', e.target.value)}>
+                  <select
+                    style={champ} value={formVu.typeGroupe || ''} disabled={lecture}
+                    onChange={(e) => {
+                      set('typeGroupe', e.target.value);
+                      if (e.target.value === 'mariage') setOuvertes((o) => ({ ...o, convives: true, devis: true }));
+                    }}
+                  >
                     {TYPES_GROUPE.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
                   </select>
                 </Champ>
@@ -789,6 +858,18 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
                 </Champ>
                 <Champ label="Heure">
                   <input style={champ} type="time" value={formVu.heure || ''} disabled={lecture} onChange={(e) => set('heure', e.target.value)} />
+                </Champ>
+                <Champ label="Prix saisis">
+                  {lecture ? (
+                    <span style={{ ...champ, display: 'flex', alignItems: 'center' }} data-mode-prix={modePrixVu}>
+                      {modePrixVu === 'ht' ? 'Prix HT, TVA ajoutée' : 'Prix TTC, TVA comprise'}
+                    </span>
+                  ) : (
+                    <SegmentedTabs
+                      tabs={[{ id: 'ttc', label: 'Prix TTC' }, { id: 'ht', label: 'Prix HT' }]}
+                      active={modePrix} onChange={changerMode} deroulant={false} titre="Prix saisis"
+                    />
+                  )}
                 </Champ>
                 <Champ label="Objet du devis" style={{ gridColumn: '1 / -1' }}>
                   <input style={champ} value={formVu.titre || ''} disabled={lecture} placeholder={objetDocument({ ...formVu, titre: '', nbPax: pax || formVu.nbPax })} onChange={(e) => set('titre', e.target.value)} />
@@ -820,13 +901,20 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
               {/* Remonté au gel : un devis accepté dans l'écran ouvert gardait ses
                   blocs sans boîte sous Chromium (requêtes de conteneur), alors
                   qu'il s'affichait à l'ouverture. Un conteneur neuf règle cela. */}
-              {plusieurs && (
+              {(plusieurs || (mariage && !lecture)) && (
                 <div className="dv-variantes" data-variantes="">
-                  <SegmentedTabs
-                    tabs={variantesVues.map((v) => ({ id: v.id, label: v.nom || 'Variante sans nom' }))}
-                    active={vid} onChange={setVid} titre="Variante affichée" intitule="Variante"
-                  />
-                  {calcul && (
+                  {plusieurs ? (
+                    <SegmentedTabs
+                      tabs={variantesVues.map((v) => ({ id: v.id, label: v.nom || 'Variante sans nom' }))}
+                      active={vid} onChange={setVid} titre="Variante affichée" intitule="Variante"
+                    />
+                  ) : <span className="dv-variantes-seule">Une proposition</span>}
+                  {mariage && !lecture && (
+                    <button type="button" style={{ ...st.secondaire, minHeight: 40, padding: '6px 14px', flex: '0 0 auto' }} onClick={ajouterUneVariante} data-ajouter-proposition="">
+                      Ajouter une proposition
+                    </button>
+                  )}
+                  {calcul && plusieurs && (
                     <span className="dv-variantes-total">
                       <span>Total de la variante</span>
                       <span className="dv-variantes-chiffre" data-no-translate>CHF {chf(calcul.total)}</span>
@@ -834,10 +922,16 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
                   )}
                 </div>
               )}
-              {!lecture && modelesProposes.length > 0 && C.devisVide(contenu) && (
+              {departVisible && (
                 <div className="dv-depart-modeles" data-depart-modeles="">
                   <span className="dv-depart-modeles-titre">Partir d&apos;un modèle</span>
                   <p className="dv-depart-modeles-aide">Le modèle remplit le devis : blocs, lignes et prix, à ajuster ensuite.</p>
+                  {mariage && (
+                    <Choix
+                      key={ID_MODELE_MARIAGE} titre="Mariage, un bloc par moment" onClick={appliquerMariage}
+                      detail={<><span data-no-translate>{MOMENTS_MARIAGE.length}</span> <span>blocs vides : vin d&apos;honneur, repas, boissons, soirée, nuit, lendemain, hébergement, organisation</span></>}
+                    />
+                  )}
                   {modelesProposes.map((m) => {
                     const n = (m.contenu?.blocs || []).length;
                     return (
@@ -851,7 +945,7 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
               )}
               <DevisBlocs
                 key={versionVue ? `version-${versionVue.id}` : (fige ? 'fige' : 'edition')}
-                contenu={vue} calcul={calcul} codes={codes} contexteTaux={contexteTaux} lectureSeule={lecture}
+                contenu={vue} calcul={calcul} codes={codes} contexteTaux={contexteTaux} lectureSeule={lecture} prixMode={modePrixVu}
                 assujetti={reglages.assujettiTva !== false} nes={nes.current} onGeste={geste}
                 onAjouterLigne={ajouterLigne} categories={catalogue.categories}
                 onDupliquerLigne={dupliquerLigne} onDupliquerBloc={dupliquerBloc} sources={sources}
@@ -863,7 +957,7 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
                     prestations={catalogue.prestations} categories={catalogue.categories} modeles={catalogue.modeles}
                     menus={ctx.menus} typeGroupe={form.typeGroupe} statutCatalogue={catalogue.statut}
                     onRelireCatalogue={catalogue.relire} onPrestation={ajouterPrestation} onMenu={ajouterMenu}
-                    onModele={appliquerModele} onLibre={ajouterLibre} onAjouterBloc={ajouterBloc}
+                    onModele={appliquerModele} onLibre={ajouterLibre} onAjouterBloc={ajouterBloc} onForfait={ajouterForfait}
                     etroit={largeur > 0 && largeur < LARGEUR_CHAMP_COMPLET}
                   />
                 )}

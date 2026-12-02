@@ -62,6 +62,9 @@ export default function DevisRecap({
   const autresErreurs = (calcul?.erreurs || []).filter((e) => e.motif !== 'tva_a_choisir');
   const acompte = calcul && acomptePct > 0 ? planTranches('acompte_solde', calcul.total, { pct: acomptePct })[0] : null;
   const remise = remiseGlobale || null;
+  // Prix hors taxes (lot 6) : montants des lignes HT, TVA ajoutée par taux sur
+  // sa base HT ; le total reste le TTC dû.
+  const ht = calcul?.prixMode === 'ht';
 
   return (
     <div className="dv-recap" style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 }}>
@@ -85,6 +88,7 @@ export default function DevisRecap({
             <span style={s.chiffreTotal} data-no-translate>{chf(calcul.total)}</span>
             {plusieurs && <span style={s.libelleTotal}>Variante affichée : {nomAffichee || 'sans nom'}</span>}
           </div>
+          {ht && <p style={{ ...sf.remarque, margin: 0 }} data-recap-ht="">Prix hors taxes : les montants des lignes sont HT, la TVA s&apos;ajoute taux par taux.</p>}
 
           {plusieurs && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }} data-recap-variantes="">
@@ -114,7 +118,9 @@ export default function DevisRecap({
               {calcul.parTaux.map((g) => (
                 <div key={g.taux} style={s.ligne}>
                   <span style={{ minWidth: 0 }}>
-                    dont TVA <span data-no-translate>{libelleTaux(g.taux)}</span> sur <span data-no-translate>{chf(g.base)}</span>
+                    {ht
+                      ? <>TVA <span data-no-translate>{libelleTaux(g.taux)}</span> sur <span data-no-translate>{chf(g.ht)}</span> HT</>
+                      : <>dont TVA <span data-no-translate>{libelleTaux(g.taux)}</span> sur <span data-no-translate>{chf(g.base)}</span></>}
                   </span>
                   <span style={sf.chiffre} data-no-translate>{chf(g.tva)}</span>
                 </div>
@@ -154,7 +160,7 @@ export default function DevisRecap({
                 <div key={o.ligneId} style={s.option} data-option-recap={o.ligneId}>
                   <span style={s.optionTete}>
                     <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{o.libelle || 'Option sans désignation'}</span>
-                    <span style={sf.chiffre} data-no-translate>{chf(o.montant)}</span>
+                    <span style={sf.chiffre} data-no-translate>{chf(o.montant)}{ht ? ' HT' : ''}</span>
                   </span>
                   {lectureSeule || !onEtatOption ? (
                     <span style={{ fontSize: 'var(--t1)', color: 'var(--text2)' }}>Option {ETAT_LU[o.etat] || 'proposée'}</span>

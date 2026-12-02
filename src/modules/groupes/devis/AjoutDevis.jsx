@@ -63,7 +63,7 @@ function detailModele(m) {
 
 export default function AjoutDevis({
   prestations = [], categories = [], menus = [], modeles = [], typeGroupe = null, statutCatalogue = 'pret',
-  onRelireCatalogue, onPrestation, onMenu, onModele, onLibre, onAjouterBloc, etroit = false,
+  onRelireCatalogue, onPrestation, onMenu, onModele, onLibre, onAjouterBloc, onForfait = null, etroit = false,
 }) {
   const [texte, setTexte] = useState('');
   const [ouvert, setOuvert] = useState(false);
@@ -94,9 +94,13 @@ export default function AjoutDevis({
     if (r.modeles.length) {
       g.push({ id: 'modeles', titre: 'Modèles', options: r.modeles.map((m) => ({ cle: `d-${m.id}`, titre: m.nom, detail: detailModele(m), choisir: () => onModele(m) })) });
     }
-    g.push({ id: 'libre', titre: null, options: [{ cle: 'libre', libre: true, choisir: () => onLibre(saisi) }] });
+    g.push({ id: 'libre', titre: null, options: [
+      { cle: 'libre', libre: true, choisir: () => onLibre(saisi) },
+      // Forfait mixte (lot 6) : un prix pour le client, fait de composants.
+      ...(onForfait ? [{ cle: 'forfait', forfait: true, choisir: () => onForfait(saisi) }] : []),
+    ] });
     return g;
-  }, [r, categories, statutCatalogue, saisi, onPrestation, onMenu, onModele, onLibre]);
+  }, [r, categories, statutCatalogue, saisi, onPrestation, onMenu, onModele, onLibre, onForfait]);
   const options = useMemo(() => groupes.flatMap((g) => g.options), [groupes]);
   const idOption = (i) => `${base}-o${i}`;
 
@@ -217,6 +221,15 @@ export default function AjoutDevis({
                             ? <><span>Créer</span> « <span data-no-translate>{saisi}</span> » <span>en ligne libre</span></>
                             : <span>Créer une ligne libre</span>}
                         </span>
+                      ) : o.forfait ? (
+                        <>
+                          <span className="dv-ajout-titre">
+                            {saisi
+                              ? <><span>Créer</span> « <span data-no-translate>{saisi}</span> » <span>en forfait mixte</span></>
+                              : <span>Créer un forfait mixte</span>}
+                          </span>
+                          <span className="dv-ajout-detail">Un prix pour le client, fait de composants chacun à son taux de TVA</span>
+                        </>
                       ) : (
                         <>
                           <span className="dv-ajout-titre">{o.titre}</span>

@@ -277,9 +277,10 @@ export function dupliquerBloc(contenu, blocId) {
   const i = (contenu.blocs || []).findIndex((b) => b.id === blocId);
   if (i < 0) return { contenu, id: null };
   const source = JSON.parse(JSON.stringify(contenu.blocs[i]));
-  const copie = source.type === 'lignes'
-    ? { ...source, id: nouvelIdBloc(), lignes: lignesDe(source).map((l) => ({ ...l, id: nouvelId() })) }
-    : { ...source, id: nouvelIdBloc() };
+  let copie = { ...source, id: nouvelIdBloc() };
+  if (source.type === 'lignes') copie = { ...copie, lignes: lignesDe(source).map((l) => ({ ...l, id: nouvelId() })) };
+  // Un forfait copié a ses composants à lui (ids neufs).
+  if (source.type === 'forfait') copie = { ...copie, composants: composantsDe(source).map((c) => ({ ...c, id: nouveauComposant().id })) };
   return {
     contenu: avecBlocs(contenu, (blocs) => { const l = [...blocs]; l.splice(i + 1, 0, copie); return l; }),
     id: copie.id,
@@ -340,7 +341,7 @@ export function choisirTauxComposant(contenu, blocId, composantId, valeur, { tau
 
 // Ce qui manque ou dépasse pour une unité du forfait, en francs (0 : juste).
 export function resteForfait(bloc, convives) {
-  const e = etatForfait(bloc, convives);
+  const e = etatForfait({ ...bloc, composants: composantsDe(bloc).filter((c) => !composantVide(c)) }, convives);
   if (e.sommeParts === null) return null;
   return francs(centimes(e.prix) - centimes(e.sommeParts));
 }
@@ -405,14 +406,101 @@ export function choisirTaux(contenu, ligneId, valeur, { taux, date }) {
   if (valeur === 'genre:taxe' || valeur === 'genre:debours') {
     // Un menu est toujours une prestation : ni taxe ni débours.
     if (estBlocMenu(contenu, ligneId)) return contenu;
-    return majLigne(contenu, ligneId, { genre: valeur.slice(6), tvaCode: null, tvaTaux: 0 });
+    return resoudrePrixEn(majLigne(contenu, ligneId, { genre: valeur.slice(6), tvaCode: null, tvaTaux: 0 }), [ligneId], { taux, date });
   }
   if (valeur.startsWith('code:')) {
     const code = valeur.slice(5);
     const t = tauxEnVigueur(taux, code, date);
-    return majCible(contenu, ligneId, { genre: 'prestation', tvaCode: code, tvaTaux: t ? Number(t.taux) : null });
+    return resoudrePrixEn(majCible(contenu, ligneId, { genre: 'prestation', tvaCode: code, tvaTaux: t ? Number(t.taux) : null }), [ligneId], { taux, date });
   }
   return majCible(contenu, ligneId, { genre: 'prestation', tvaCode: null, tvaTaux: null });
+}
+
+// ── Prix venus dans l'autre mode (lot 6) ───────────────────────────────────
+// Le prix indicatif du catalogue et le prix des menus sont TTC ; un modèle a
+// son mode. Dans un devis de l'autre mode, un tel prix est converti au taux
+// de sa ligne (convertirPrix, au centime). Sans taux, il garde son montant et
+// la marque prixEn ('ttc' ou 'ht') : il se convertit au choix du taux.
+
+// Taux connu d'une ligne ou d'un menu : taxe et débours à 0, taux figé, taux
+// du code à la date ; null tant qu'il est à choisir.
+function tauxConnu(o, { taux = [], date = null } = {}) {
+  if ((o?.genre ?? 'prestation') !== 'prestation') return 0;
+  const fige = o?.tvaTaux;
+  if (fige !== null && fige !== undefined && fige !== '' && Number.isFinite(Number(fige))) return Number(fige);
+  const t = o?.tvaCode ? tauxEnVigueur(taux, o.tvaCode, date) : null;
+  return t ? Number(t.taux) : null;
+}
+
+const prixVers = (prix, t, de, vers) => {
+  if (de === vers || prix === null || prix === undefined || prix === '') return prix;
+  return convertirPrix(normaliserPrix(prix), t, vers);
+};
+const remiseVers = (r, t, de, vers) => (r && r.type === 'montant' ? { ...r, valeur: prixVers(r.valeur, t, de, vers) } : r);
+
+/**
+ * Une ligne (forme de nouvelleLigne) dont le prix est exprimé en `de`, pour un
+ * devis en `vers` : prix et remise en montant convertis au taux de la ligne,
+ * ou marqués prixEn tant que le taux est à choisir.
+ */
+export function ligneAuMode(ligne, de, vers, ctx = {}) {
+  if (!ligne || !de || de === vers) return ligne;
+  const { prixEn, ...l } = ligne;
+  const t = tauxConnu(l, ctx);
+  if (t === null) return normaliserPrix(l.prixUnitaire) || l.remise ? { ...l, prixEn: de } : l;
+  return { ...l, prixUnitaire: prixVers(l.prixUnitaire, t, de, vers), remise: remiseVers(l.remise, t, de, vers) };
+}
+
+// Même chose pour un bloc menu : prix par personne, prix des plats, remise.
+export function menuAuMode(bloc, de, vers, ctx = {}) {
+  if (!bloc || !de || de === vers) return bloc;
+  const { prixEn, ...b } = bloc;
+  const t = tauxConnu(b, ctx);
+  if (t === null) return { ...b, prixEn: de };
+  return {
+    ...b,
+    prix: { ...(b.prix || {}), parPersonne: prixVers(b.prix?.parPersonne, t, de, vers) },
+    plats: (Array.isArray(b.plats) ? b.plats : []).map((p) => (p ? { ...p, prix: prixVers(p.prix, t, de, vers) } : p)),
+    remise: remiseVers(b.remise, t, de, vers),
+  };
+}
+
+// Après un choix de taux : les cibles marquées prixEn se convertissent vers
+// le mode du devis et perdent leur marque.
+function resoudrePrixEn(contenu, ids, ctx) {
+  const cibles = new Set(ids);
+  const mode = contenu.prixMode === 'ht' ? 'ht' : 'ttc';
+  const marque = (o) => cibles.has(o.id) && o.prixEn;
+  if (!(contenu.blocs || []).some((b) => (b.type === 'menu' ? marque(b) : lignesDe(b).some(marque)))) return contenu;
+  return avecBlocs(contenu, (blocs) => blocs.map((b) => {
+    if (b.type === 'menu') return marque(b) ? menuAuMode(b, b.prixEn, mode, ctx) : b;
+    if (b.type !== 'lignes') return b;
+    return { ...b, lignes: lignesDe(b).map((l) => (marque(l) ? ligneAuMode(l, l.prixEn, mode, ctx) : l)) };
+  }));
+}
+
+// Des blocs (d'un modèle) exprimés en `de`, pour un devis en `vers`.
+export function blocsAuMode(blocs, de, vers, ctx = {}) {
+  if (!de || de === vers) return blocs;
+  return (Array.isArray(blocs) ? blocs : []).map((b) => {
+    if (b?.type === 'menu') return menuAuMode(b, de, vers, ctx);
+    if (b?.type === 'lignes') return { ...b, lignes: lignesDe(b).map((l) => ligneAuMode(l, de, vers, ctx)) };
+    if (b?.type === 'forfait') {
+      // Un forfait dont un composant est sans taux garde ses montants : le
+      // forfait est alors à revoir (prixEn sur le bloc, dit par l'écran).
+      const comps = composantsDe(b);
+      const taux = comps.map((c) => tauxConnu(c, ctx));
+      if (taux.some((t) => t === null) || !etatForfait(b, {}).complet) return { ...b, prixEn: de };
+      const e = etatForfait(b, {});
+      const parts = comps.map((c, i) => prixVers(francs(Math.round(e.poids[i] / 10000)), taux[i], de, vers));
+      return {
+        ...b,
+        prix: { ...(b.prix || {}), montant: francs(parts.reduce((s, p) => s + centimes(p), 0)) },
+        composants: comps.map((c, i) => ({ ...c, part: { type: 'montant', valeur: parts[i] } })),
+      };
+    }
+    return b;
+  });
 }
 
 // Une ligne vide (ni désignation, ni détail, ni prix) n'est pas une ligne du
@@ -447,7 +535,7 @@ export function appliquerTauxSansTaux(contenu, code, { taux, date }) {
     }
     return { ...b, lignes: lignesDe(b).map((l) => (ids.has(l.id) ? { ...l, tvaCode: code, tvaTaux: Number(t.taux) } : l)) };
   }));
-  return { contenu: suivant, n: ids.size };
+  return { contenu: resoudrePrixEn(suivant, [...ids], { taux, date }), n: ids.size };
 }
 
 // Taux figés qui ne sont plus ceux du code à la date : on les remet à jour.
@@ -636,13 +724,19 @@ export function nettoyer(contenu) {
   // qui n'en a jamais eu garde le même contenu (aucune version neuve).
   const { notesClient, ...sansNotes } = base;
   const notes = String(notesClient ?? '').trim();
+  // La marque prixEn (lot 6) ne sert qu'à l'écran : jamais enregistrée.
+  const sansMarque = (o) => {
+    if (!o || typeof o !== 'object' || !('prixEn' in o)) return o;
+    const { prixEn, ...reste } = o;
+    return reste;
+  };
   return normaliser({
     ...sansNotes,
     ...(notes ? { notesClient: notes } : {}),
-    blocs: base.blocs.map((b) => (b.type === 'menu' ? menuPropre(b) : b.type === 'forfait' ? forfaitPropre(b) : b.type !== 'lignes' ? b : {
+    blocs: base.blocs.map(sansMarque).map((b) => (b.type === 'menu' ? menuPropre(b) : b.type === 'forfait' ? forfaitPropre(b) : b.type !== 'lignes' ? b : {
       ...b,
       titre: String(b.titre || '').trim(),
-      lignes: lignesDe(b).filter((l) => !ligneVide(l)).map((l) => ({
+      lignes: lignesDe(b).filter((l) => !ligneVide(l)).map(sansMarque).map((l) => ({
         ...l,
         libelle: String(l.libelle || '').trim(),
         detail: String(l.detail || '').trim(),

@@ -136,10 +136,13 @@ export const ETATS_OPTION = [
 const etatLu = (o) => (ETATS_OPTION.some((e) => e.id === o?.etat) ? o.etat : 'proposee');
 
 const blocDe = (contenu, id) => liste(contenu?.blocs).find((b) => b.id === id) || null;
-const estBlocMenu = (contenu, id) => blocDe(contenu, id)?.type === 'menu';
+// Un menu ou un forfait (lot 6) porte son option sur le bloc entier, sous
+// l'id du bloc, comme dans le moteur.
+const optionDuBloc = (bloc) => bloc?.type === 'menu' || bloc?.type === 'forfait';
+const estBlocMenu = (contenu, id) => optionDuBloc(blocDe(contenu, id));
 const mapBloc = (contenu, id, f) => normaliser({ ...contenu, blocs: liste(contenu.blocs).map((b) => (b.id === id ? f(b) : b)) });
 
-// Pose (ou retire, avec null) l'option d'une ligne ou d'un bloc menu.
+// Pose (ou retire, avec null) l'option d'une ligne, d'un bloc menu ou d'un forfait.
 function poserOption(contenu, id, option) {
   const c = normaliser(contenu);
   return estBlocMenu(c, id) ? mapBloc(c, id, (b) => ({ ...b, option })) : majLigne(c, id, { option });
@@ -149,15 +152,15 @@ export const passerEnOption = (contenu, id) => poserOption(contenu, id, { etat: 
 export const retirerOption = (contenu, id) => poserOption(contenu, id, null);
 export const etatOption = (contenu, id, etat) => poserOption(contenu, id, { etat: etatLu({ etat }) });
 
-// Un bloc est en option quand c'est un menu en option, ou un bloc de lignes
-// dont toutes les lignes remplies sont des options.
+// Un bloc est en option quand c'est un menu ou un forfait en option, ou un
+// bloc de lignes dont toutes les lignes remplies sont des options.
 export function blocEnOption(bloc) {
   if (!bloc) return false;
-  if (bloc.type === 'menu') return Boolean(bloc.option);
+  if (optionDuBloc(bloc)) return Boolean(bloc.option);
   const remplies = liste(bloc.lignes).filter((l) => !ligneVide(l));
   return remplies.length > 0 && remplies.every((l) => l.option);
 }
-export const blocAUneOption = (bloc) => (bloc?.type === 'menu' ? Boolean(bloc.option) : liste(bloc?.lignes).some((l) => l.option));
+export const blocAUneOption = (bloc) => (optionDuBloc(bloc) ? Boolean(bloc.option) : liste(bloc?.lignes).some((l) => l.option));
 
 export function passerBlocEnOption(contenu, blocId) {
   const c = normaliser(contenu);
@@ -194,7 +197,7 @@ export function contenuAccepte(contenu, { varianteRetenue = null, etats = {} } =
   const trancher = (o, id) => (o ? { ...o, etat: etats[id] === 'retenue' || etats[id] === 'refusee' ? etats[id] : etatALAcceptation(o.etat) } : o);
   const blocs = c.blocs.map((b) => {
     if (!dansVariante.has(b.id)) return b;
-    if (b.type === 'menu') return b.option ? { ...b, option: trancher(b.option, b.id) } : b;
+    if (optionDuBloc(b)) return b.option ? { ...b, option: trancher(b.option, b.id) } : b;
     return { ...b, lignes: liste(b.lignes).map((l) => (l.option ? { ...l, option: trancher(l.option, l.id) } : l)) };
   });
   return normaliser({ ...c, blocs, varianteRetenue: plusieurs ? vid : c.varianteRetenue });

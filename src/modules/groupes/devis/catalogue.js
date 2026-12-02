@@ -4,7 +4,7 @@ import { NUMERO_COMPLEMENTS, TYPES_GROUPE, libelleGroupe } from '../typesGroupe.
 import { FAMILLES, FAMILLE_DEFAUT, libelleFamille } from './referentiel.js';
 import { tauxEnVigueur } from './tauxTva.js';
 import {
-  ajouterBloc, ajouterLigne, ligneVide, mettreAJourTaux, nettoyer, normaliser, valeurConvives,
+  ajouterBloc, ajouterLigne, blocsAuMode, composantVide, ligneAuMode, ligneVide, mettreAJourTaux, nettoyer, normaliser, valeurConvives,
 } from './gestes.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -100,9 +100,12 @@ export function blocDArrivee(contenu, categorieId, categories = []) {
 }
 
 // Ajoute une prestation au devis, dans son bloc d'arrivée ou dans un bloc neuf
-// de sa catégorie. Rend { contenu, id, blocId, blocNe }.
+// de sa catégorie. Le prix indicatif est TTC : dans un devis en prix HT, il
+// est converti au taux de la ligne, ou marqué prixEn tant que le taux est à
+// choisir (gestes.js, ligneAuMode). Rend { contenu, id, blocId, blocNe }.
 export function ajouterPrestation(contenu, prestation, ctx = {}) {
-  const partiel = ligneDepuisPrestation(prestation, { ...ctx, convives: contenu?.convives });
+  const mode = contenu?.prixMode === 'ht' ? 'ht' : 'ttc';
+  const partiel = ligneAuMode(ligneDepuisPrestation(prestation, { ...ctx, convives: contenu?.convives }), 'ttc', mode, ctx);
   let base = contenu;
   let blocId = blocDArrivee(base, prestation?.categorieId, ctx.categories);
   let blocNe = null;
@@ -133,9 +136,12 @@ export function ajouterLigneLibre(contenu, texte, ctx = {}) {
 }
 
 // ── Modèles de devis (D11) ───────────────────────────────────────────────────
-// Un devis est vide quand il n'a ni menu ni ligne remplie.
+// Un devis est vide quand il n'a ni menu, ni ligne remplie, ni forfait qui
+// porte un prix ou un composant.
+const forfaitVide = (b) => (b.prix?.montant === null || b.prix?.montant === undefined || b.prix?.montant === '')
+  && liste(b.composants).every(composantVide);
 export function devisVide(contenu) {
-  return liste(contenu?.blocs).every((b) => b.type !== 'menu' && liste(b.lignes).every(ligneVide));
+  return liste(contenu?.blocs).every((b) => b.type !== 'menu' && (b.type !== 'forfait' || forfaitVide(b)) && liste(b.lignes).every(ligneVide));
 }
 
 const sansNote = (o) => {
@@ -173,7 +179,8 @@ function blocsDuModele(modele) {
 
 /**
  * Applique un modèle : sur un devis vide, il le remplit (blocs, mode de prix,
- * remise) ; sur un devis rempli, ses blocs s'ajoutent à la suite. Les taux
+ * remise) ; sur un devis rempli, ses blocs s'ajoutent à la suite, leurs prix
+ * convertis au mode du devis s'il diffère (lot 6, blocsAuMode). Les taux
  * figés sont remis à la date du devis quand la liste des taux est donnée.
  * Rend { contenu, ids, remplace }.
  */
@@ -181,9 +188,11 @@ export function appliquerModele(contenu, modele, { taux = null, date = null } = 
   const blocs = blocsDuModele(modele);
   const remplace = devisVide(contenu);
   const m = modele?.contenu || {};
+  const modeDevis = contenu?.prixMode === 'ht' ? 'ht' : 'ttc';
+  const modeModele = m.prixMode === 'ht' || m.prixMode === 'ttc' ? m.prixMode : null;
   let suivant = normaliser(remplace
-    ? { ...contenu, blocs, prixMode: m.prixMode || contenu?.prixMode, remiseGlobale: m.remiseGlobale || null }
-    : { ...contenu, blocs: [...liste(contenu?.blocs), ...blocs] });
+    ? { ...contenu, blocs, prixMode: modeModele || contenu?.prixMode, remiseGlobale: m.remiseGlobale || null }
+    : { ...contenu, blocs: [...liste(contenu?.blocs), ...blocsAuMode(blocs, modeModele || modeDevis, modeDevis, { taux: taux || [], date })] });
   if (Array.isArray(taux) && taux.length) suivant = mettreAJourTaux(suivant, { taux, date }).contenu;
   return { contenu: suivant, ids: blocs.map((b) => b.id), remplace };
 }

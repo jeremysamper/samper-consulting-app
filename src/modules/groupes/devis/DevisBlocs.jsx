@@ -111,13 +111,28 @@ function MentionOption({ etat, id }) {
   );
 }
 
+// Prix venu dans l'autre mode (lot 6, gestes.js : prixEn), en attente de taux.
+function MentionPrixEn({ de }) {
+  return (
+    <span style={s.sous} data-prix-en={de}>
+      {de === 'ht'
+        ? 'Prix HT repris tel quel : il passe en TTC au choix du taux de TVA.'
+        : 'Prix TTC repris tel quel : il passe en HT au choix du taux de TVA.'}
+    </span>
+  );
+}
+
 const remiseLue = (r) => (r?.type === 'montant' ? 'montant' : 'pct');
 
 export default function DevisBlocs({
   contenu, calcul, codes, contexteTaux, lectureSeule = false, assujetti = true, nes, onGeste, onAjouterLigne,
   onDupliquerLigne, onDupliquerBloc, sources = {}, categories = [], barreAjout = null,
-  nbVariantes = () => 1, onDupliquerPourVariante = null, onRetirerDeVariante = null,
+  nbVariantes = () => 1, onDupliquerPourVariante = null, onRetirerDeVariante = null, prixMode = 'ttc',
 }) {
+  // Prix hors taxes (lot 6) : les prix saisis et les montants du tableau
+  // sont HT, l'en-tête des colonnes le dit.
+  const ht = prixMode === 'ht';
+  const suffixe = ht ? 'HT' : 'TTC';
   const racine = useRef(null);
   const [glisse, setGlisse] = useState(null); // { id, cible: { blocId, avantId } | null }
   const [deplacement, setDeplacement] = useState(null); // id de la ligne à passer dans un autre bloc
@@ -156,7 +171,7 @@ export default function DevisBlocs({
     const question = partage
       ? `Supprimer le bloc « ${b.titre || 'sans titre'} » de toutes les variantes ?`
       : `Supprimer le bloc « ${b.titre || 'sans titre'} » et ses lignes ?`;
-    if ((partage || (b.lignes || []).length > 0 || (b.plats || []).length > 0) && !window.confirm(question)) return;
+    if ((partage || (b.lignes || []).length > 0 || (b.plats || []).length > 0 || (b.composants || []).length > 0) && !window.confirm(question)) return;
     const el = trouver(`[data-bloc="${b.id}"]`);
     const suite = () => onGeste((c) => G.retirerBloc(c, b.id));
     if (el) apresDepart(el, suite); else suite();
@@ -375,7 +390,7 @@ export default function DevisBlocs({
           {UNITES.map((u) => <option key={u.id} value={u.id}>{u.label}</option>)}
         </select>
         <input
-          data-zone="prix" style={s.nombre} inputMode="decimal" value={l.prixUnitaire} aria-label="Prix unitaire TTC"
+          data-zone="prix" style={s.nombre} inputMode="decimal" value={l.prixUnitaire} aria-label={`Prix unitaire ${suffixe}`}
           onChange={(e) => onGeste((c) => G.majLigne(c, l.id, { prixUnitaire: e.target.value }))}
           onBlur={(e) => onGeste((c) => G.majLigne(c, l.id, { prixUnitaire: normaliserPrix(e.target.value) }))}
         />
@@ -416,8 +431,9 @@ export default function DevisBlocs({
             ]}
           />
         </span>
-        {(l.remise || l.offert || l.option) && (
+        {(l.remise || l.offert || l.option || l.prixEn) && (
           <div data-zone="sous" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            {l.prixEn && <MentionPrixEn de={l.prixEn} />}
             {sousRemiseOffert({
               id: l.id, remise: l.remise, offert: l.offert, calc,
               poserRemise: (r) => onGeste((c) => G.poserRemise(c, l.id, r)),
@@ -539,7 +555,7 @@ export default function DevisBlocs({
             <span data-zone="prix" style={{ ...s.montant, padding: '0 8px' }} data-no-translate>{calc ? chf(calc.prixUnitaire) : ''}</span>
           ) : (
             <input
-              data-zone="prix" style={s.nombre} inputMode="decimal" value={b.prix?.parPersonne ?? ''} aria-label="Prix du menu par personne TTC"
+              data-zone="prix" style={s.nombre} inputMode="decimal" value={b.prix?.parPersonne ?? ''} aria-label={`Prix du menu par personne ${suffixe}`}
               data-prix-menu={b.id}
               onChange={(e) => onGeste((c) => M.poserPrixMenu(c, b.id, e.target.value))}
               onBlur={(e) => onGeste((c) => M.poserPrixMenu(c, b.id, normaliserPrix(e.target.value)))}
@@ -548,8 +564,9 @@ export default function DevisBlocs({
           {champTva(b, aChoisir, true)}
           <span data-zone="mont" style={calc && !calc.compte ? { ...s.montant, ...s.horsTotal } : s.montant} data-no-translate>{calc ? chf(calc.brut) : ''}</span>
           <span data-zone="gerer" />
-          {(aAjuster || b.remise || b.offert || b.option) && (
+          {(aAjuster || b.remise || b.offert || b.option || b.prixEn) && (
             <div data-zone="sous" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              {b.prixEn && <MentionPrixEn de={b.prixEn} />}
               {aAjuster && (
                 <div style={s.ajuster} data-ajuster={b.id}>
                   <span style={{ flex: '1 1 0', minWidth: 0 }}>Un plat est retiré : le prix par personne n&apos;a pas changé.</span>
@@ -661,15 +678,18 @@ export default function DevisBlocs({
   // Option et variantes d'un bloc (lot 5), dans son « Gérer ».
   const sectionsOptionVariantes = (b) => {
     const menu = b.type === 'menu';
+    const forfait = b.type === 'forfait';
     const option = { items: [
       !V.blocEnOption(b) ? {
         titre: 'Passer en option',
-        detail: menu ? 'Le menu est proposé au client, hors du total tant qu’il n’est pas retenu' : 'Chaque ligne du bloc devient une option, hors du total tant qu’elle n’est pas retenue',
+        detail: menu ? 'Le menu est proposé au client, hors du total tant qu’il n’est pas retenu'
+          : forfait ? 'Le forfait est proposé au client, hors du total tant qu’il n’est pas retenu'
+            : 'Chaque ligne du bloc devient une option, hors du total tant qu’elle n’est pas retenue',
         onClick: () => onGeste((c) => V.passerBlocEnOption(c, b.id)),
       } : null,
       V.blocAUneOption(b) ? {
         titre: 'Ne plus être une option',
-        detail: menu ? 'Le menu compte de nouveau dans le total' : 'Ses lignes comptent de nouveau dans le total',
+        detail: menu ? 'Le menu compte de nouveau dans le total' : forfait ? 'Le forfait compte de nouveau dans le total' : 'Ses lignes comptent de nouveau dans le total',
         onClick: () => onGeste((c) => V.retirerOptionsDuBloc(c, b.id)),
       } : null,
     ] };
@@ -696,6 +716,234 @@ export default function DevisBlocs({
     })) };
   };
 
+  // ── Forfait mixte (lot 6, D9) ──
+  // Une rangée de prix sur la grille des lignes (prix par personne ou global,
+  // quantité liée), puis ses composants : désignation, part en CHF ou en
+  // pourcentage, taux de TVA, montant réparti par le moteur. Le pied dit ce
+  // qui reste à répartir et porte « Ajouter un composant ».
+  const quantiteForfait = (b) => {
+    const q = b.quantite && typeof b.quantite === 'object' ? b.quantite : { lien: null, valeur: b.quantite };
+    const lien = LIENS_QUANTITE.find((x) => x.id === q.lien) || null;
+    return { lien, valeur: lien ? (G.valeurConvives(contenu.convives, q.lien) ?? q.valeur) : q.valeur };
+  };
+  const composantsDuForfait = (b) => (Array.isArray(b.composants) ? b.composants : []);
+  const calcComposant = (b, c) => parLigne.get(`${b.id}-${c.id}`);
+  // Montant du forfait : la somme de ses composants calculés, sinon le prix
+  // fois la quantité (forfait incomplet, compté « à choisir »).
+  const montantForfait = (b) => {
+    const calcs = composantsDuForfait(b).map((c) => calcComposant(b, c)).filter(Boolean);
+    if (calcs.length) return { brut: calcs.reduce((x, c) => x + Number(c.brut || 0), 0), compte: calcs[0].compte };
+    const p = parLigne.get(b.id);
+    return p ? { brut: p.brut, compte: p.compte } : null;
+  };
+  const tauxForfait = (b) => {
+    const pleins = composantsDuForfait(b).filter((c) => !G.composantVide(c));
+    if (!pleins.length) return { texte: 'Par composant', aChoisir: false };
+    if (pleins.some((c) => G.valeurTaux(c) === '')) return { texte: 'À choisir', aChoisir: true };
+    const libelles = [...new Set(pleins.map((c) => G.libelleCourtTaux(c, contexteTaux)))];
+    return { texte: libelles.length > 1 ? 'Mixte' : libelles[0], aChoisir: false };
+  };
+  const ajouterComposant = (b) => {
+    const id = G.nouveauComposant().id;
+    nes?.add(id);
+    onGeste((c) => G.ajouterComposant(c, b.id, { id }).contenu);
+    focaliser(`[data-composant-lib="${id}"]`);
+  };
+  const retirerComposant = (b, c) => {
+    const el = trouver(`[data-composant="${c.id}"]`);
+    const suite = () => onGeste((x) => G.retirerComposant(x, b.id, c.id));
+    if (el) apresDepart(el, suite); else suite();
+  };
+
+  const champTvaComposant = (b, c) => {
+    const aChoisir = G.valeurTaux(c) === '' && !G.composantVide(c);
+    return (
+      <span
+        data-zone="tva" className="dv-tva" style={aChoisir ? { ...s.tva, ...s.tvaAChoisir } : s.tva}
+        data-tva-a-choisir={aChoisir ? '' : undefined}
+      >
+        <span style={{ flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          {G.libelleCourtTaux(c, contexteTaux)}
+        </span>
+        <ChevronDown size={12} strokeWidth={2} aria-hidden="true" style={{ flex: '0 0 auto' }} />
+        <select
+          style={s.tvaChoix} value={G.valeurTaux(c)} aria-label="Taux de TVA du composant"
+          onChange={(e) => onGeste((x) => G.choisirTauxComposant(x, b.id, c.id, e.target.value, contexteTaux))}
+        >
+          {optionsTaux(c, true)}
+        </select>
+      </span>
+    );
+  };
+
+  const piedForfait = (b) => {
+    const pleins = composantsDuForfait(b).filter((c) => !G.composantVide(c));
+    const reste = G.resteForfait(b, contenu.convives);
+    const global = b.prix?.mode === 'global';
+    let texte;
+    let alerte = true;
+    if (!pleins.length) texte = <>Aucun composant : ajoutez-en un par taux de TVA.</>;
+    else if (reste === null) texte = <>Une part est illisible.</>;
+    else if (reste === 0) { texte = <>Les parts égalent le prix du forfait.</>; alerte = false; }
+    else if (reste > 0) texte = <>Reste à répartir : <span data-no-translate>CHF {chf(reste)}</span> {global ? 'sur le prix' : 'par personne'}.</>;
+    else texte = <>Les parts dépassent le prix de <span data-no-translate>CHF {chf(-reste)}</span>.</>;
+    return (
+      <div className="dv-forfait-pied" data-forfait-reste={b.id} data-juste={alerte ? undefined : ''}>
+        <span style={{ ...s.rubrique, color: alerte ? 'var(--warning-text)' : 'var(--text2)' }}>{texte}</span>
+        <button type="button" style={s.ajoutPlat} onClick={() => ajouterComposant(b)}>Ajouter un composant</button>
+      </div>
+    );
+  };
+
+  const composantEditable = (b, c) => {
+    const calc = calcComposant(b, c);
+    const pct = c.part?.type === 'pct';
+    return (
+      <div key={c.id} className={`dv-composant${nes?.has(c.id) ? ' mvt-naissance' : ''}`} data-composant={c.id}>
+        <input
+          data-zone="lib" style={s.lib} value={c.libelle || ''} placeholder="Composant, par exemple repas" aria-label="Composant"
+          data-composant-lib={c.id} onChange={(e) => onGeste((x) => G.majComposant(x, b.id, c.id, { libelle: e.target.value }))}
+        />
+        <select
+          data-zone="type" style={{ ...s.champ, fontSize: 'var(--t1)' }} value={pct ? 'pct' : 'montant'} aria-label="Part en CHF ou en pourcentage"
+          onChange={(e) => onGeste((x) => G.majComposant(x, b.id, c.id, { part: { type: e.target.value, valeur: c.part?.valeur ?? null } }))}
+        >
+          <option value="montant">CHF</option>
+          <option value="pct">%</option>
+        </select>
+        <input
+          data-zone="part" style={s.nombre} inputMode="decimal" value={c.part?.valeur ?? ''} placeholder="0"
+          aria-label={pct ? 'Part en pourcentage du prix' : `Part en CHF ${suffixe}`} data-composant-part={c.id}
+          onChange={(e) => onGeste((x) => G.majComposant(x, b.id, c.id, { part: { type: pct ? 'pct' : 'montant', valeur: e.target.value } }))}
+        />
+        {champTvaComposant(b, c)}
+        <span data-zone="mont" style={calc && !calc.compte ? { ...s.montant, ...s.horsTotal } : s.montant} data-no-translate>{calc ? chf(calc.brut) : ''}</span>
+        <span data-zone="gerer">
+          <button type="button" style={s.croix} onClick={() => retirerComposant(b, c)} aria-label="Retirer le composant" title="Retirer le composant">×</button>
+        </span>
+      </div>
+    );
+  };
+
+  const blocForfaitEditable = (b) => {
+    const { lien, valeur } = quantiteForfait(b);
+    const global = b.prix?.mode === 'global';
+    const montant = montantForfait(b);
+    const taux = tauxForfait(b);
+    return (
+      <>
+        <div className="dv-ligne dv-menu-prix" data-forfait-prix={b.id} data-detail="ferme">
+          <span data-zone="poi" />
+          <span data-zone="lib" style={s.menuLib}>{global ? 'Prix global du forfait' : 'Prix du forfait par personne'}</span>
+          {global ? <span data-zone="qte" style={{ ...s.menuUni, textAlign: 'right' }} data-no-translate>1</span> : (
+            <span data-zone="qte" style={{ position: 'relative', display: 'block', minWidth: 0 }}>
+              {lien && <Link2 size={14} strokeWidth={2} aria-hidden="true" style={s.lienPicto} />}
+              <input
+                style={{ ...s.nombre, width: '100%', paddingLeft: lien ? 22 : 8, ...(lien ? { background: 'var(--piste)' } : null) }}
+                inputMode="decimal" value={valeur ?? ''} aria-label={lien ? lien.nom : 'Quantité'} title={lien ? lien.nom : undefined}
+                onChange={(e) => {
+                  onGeste((c) => G.majForfait(c, b.id, { quantite: { lien: null, valeur: e.target.value } }));
+                  if (lien) jouer(e.target, 'battement');
+                }}
+                onBlur={(e) => { if (!lien) onGeste((c) => G.majForfait(c, b.id, { quantite: { lien: null, valeur: normaliserQuantite(e.target.value) } })); }}
+              />
+            </span>
+          )}
+          <span data-zone="uni" style={s.menuUni}>{global ? 'forfait' : 'personne'}</span>
+          <input
+            data-zone="prix" style={s.nombre} inputMode="decimal" value={b.prix?.montant ?? ''} placeholder="0.00"
+            aria-label={global ? `Prix global du forfait ${suffixe}` : `Prix du forfait par personne ${suffixe}`} data-prix-forfait={b.id}
+            onChange={(e) => onGeste((c) => G.majForfait(c, b.id, { prix: { ...(b.prix || {}), montant: e.target.value } }))}
+            onBlur={(e) => onGeste((c) => G.majForfait(c, b.id, { prix: { ...(b.prix || {}), montant: e.target.value === '' ? null : normaliserPrix(e.target.value) } }))}
+          />
+          <span data-zone="tva" style={taux.aChoisir ? { ...s.tva, ...s.tvaAChoisir } : s.tva}>
+            <span style={{ flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{taux.texte}</span>
+          </span>
+          <span data-zone="mont" style={montant && !montant.compte ? { ...s.montant, ...s.horsTotal } : s.montant} data-no-translate>{montant ? chf(montant.brut) : ''}</span>
+          <span data-zone="gerer" />
+          {(b.option || b.prixEn) && (
+            <div data-zone="sous" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              {b.prixEn && (
+                <span style={s.sous}>
+                  {b.prixEn === 'ht' ? "Les parts viennent d'un modèle en prix HT : vérifiez-les." : "Les parts viennent d'un modèle en prix TTC : vérifiez-les."}
+                </span>
+              )}
+              {b.option && <MentionOption etat={calcComposant(b, composantsDuForfait(b)[0] || {})?.option || parLigne.get(b.id)?.option || 'proposee'} id={b.id} />}
+            </div>
+          )}
+        </div>
+        {composantsDuForfait(b).map((c) => composantEditable(b, c))}
+        {piedForfait(b)}
+      </>
+    );
+  };
+
+  const blocForfaitLecture = (b) => {
+    const { valeur } = quantiteForfait(b);
+    const global = b.prix?.mode === 'global';
+    const montant = montantForfait(b);
+    const taux = tauxForfait(b);
+    const option = calcComposant(b, composantsDuForfait(b)[0] || {})?.option;
+    return (
+      <>
+        <div className="dv-ligne-lecture" data-ligne-lecture={b.id}>
+          <span style={{ flex: '1 1 auto', minWidth: 0 }}>
+            <span style={{ display: 'block', fontSize: 'var(--t2)', color: 'var(--text)' }}>{global ? 'Prix global du forfait' : 'Prix du forfait par personne'}</span>
+            <span style={{ display: 'block', fontSize: 'var(--t1)', color: 'var(--text2)' }}>
+              <span data-no-translate>{`${String(global ? 1 : (valeur ?? '')).replace('.', ',')} x ${chf(b.prix?.montant)}`}</span>
+              {assujetti ? <>, {taux.texte}</> : null}
+            </span>
+            {option ? <MentionOption etat={option} id={b.id} /> : null}
+          </span>
+          <span style={montant && !montant.compte ? { ...s.montant, ...s.horsTotal } : s.montant} data-no-translate>{montant ? chf(montant.brut) : ''}</span>
+        </div>
+        {composantsDuForfait(b).map((c) => {
+          const calc = calcComposant(b, c);
+          return (
+            <div key={c.id} className="dv-plat dv-plat-lecture" data-composant={c.id}>
+              <span data-zone="lib">
+                <span style={s.plat}>{c.libelle || 'Composant'}</span>
+                {assujetti && <span style={s.marque}>{G.libelleCourtTaux(c, contexteTaux)}</span>}
+              </span>
+              <span data-zone="prix" style={s.montant} data-no-translate>{calc ? chf(calc.brut) : ''}</span>
+            </div>
+          );
+        })}
+      </>
+    );
+  };
+
+  const gererForfait = (b, bi) => {
+    const { lien } = quantiteForfait(b);
+    const global = b.prix?.mode === 'global';
+    return [
+      { items: [
+        { titre: 'Renommer', onClick: () => focaliser(`[data-titre-bloc="${b.id}"]`, true) },
+        { titre: 'Ajouter un composant', detail: 'Une part du prix, à son taux de TVA', onClick: () => ajouterComposant(b) },
+        bi > 0 ? { titre: 'Monter le bloc', onClick: () => onGeste((c) => G.deplacerBloc(c, b.id, -1)) } : null,
+        bi < blocs.length - 1 ? { titre: 'Descendre le bloc', onClick: () => onGeste((c) => G.deplacerBloc(c, b.id, 1)) } : null,
+        { titre: 'Dupliquer le bloc', onClick: () => onDupliquerBloc(b.id) },
+      ] },
+      ...sectionsOptionVariantes(b),
+      { titre: 'Prix', items: [
+        { titre: 'Prix par personne', detail: 'La quantité suit les convives', actif: !global, onClick: () => onGeste((c) => G.majForfait(c, b.id, { prix: { ...(b.prix || {}), mode: 'personne' } })) },
+        { titre: 'Prix global', detail: 'Un prix pour tout le forfait', actif: global, onClick: () => onGeste((c) => G.majForfait(c, b.id, { prix: { ...(b.prix || {}), mode: 'global' } })) },
+      ] },
+      !global ? { titre: 'Lier la quantité à', items: [
+        { titre: 'Aucun lien', detail: 'La quantité se saisit à la main', actif: !lien, onClick: () => onGeste((c) => G.lierQuantiteForfait(c, b.id, null)) },
+        ...LIENS_QUANTITE.map((x) => {
+          const v = G.valeurConvives(contenu.convives, x.id);
+          return {
+            titre: x.label, actif: lien?.id === x.id, detail: v !== null ? String(v) : undefined,
+            onClick: () => onGeste((c) => G.lierQuantiteForfait(c, b.id, x.id)),
+          };
+        }),
+      ] } : null,
+      sectionCategorie(b),
+      { items: [{ titre: 'Supprimer le bloc', danger: true, onClick: () => retirerBloc(b) }] },
+    ].filter(Boolean);
+  };
+
   const blocDuChoix = choixPlat ? blocs.find((b) => b.id === choixPlat.blocId) : null;
   const platDuChoix = choixPlat?.platId ? (blocDuChoix?.plats || []).find((p) => p.id === choixPlat.platId) || null : null;
 
@@ -703,15 +951,15 @@ export default function DevisBlocs({
 
   return (
     <div ref={racine} className="dv-blocs" data-glisse={glisse ? '' : undefined}>
-      {!lectureSeule && blocs.some((b) => (b.lignes || []).length > 0 || b.type === 'menu') && (
+      {!lectureSeule && blocs.some((b) => (b.lignes || []).length > 0 || b.type === 'menu' || b.type === 'forfait') && (
         <div className="dv-entete" aria-hidden="true">
           <span />
           <span style={s.intitule}>Désignation</span>
           <span style={s.intituleDroite}>Quantité</span>
           <span style={s.intitule}>Unité</span>
-          <span style={s.intituleDroite}>Prix TTC</span>
+          <span style={s.intituleDroite}>{ht ? 'Prix HT' : 'Prix TTC'}</span>
           <span style={s.intitule}>TVA</span>
-          <span style={{ ...s.intituleDroite, paddingRight: 0 }}>Montant</span>
+          <span style={{ ...s.intituleDroite, paddingRight: 0 }}>{ht ? 'Montant HT' : 'Montant'}</span>
           <span />
         </div>
       )}
@@ -740,6 +988,11 @@ export default function DevisBlocs({
                   <BoutonActions id={`dv-bloc-${b.id}`} label="Gérer" style={s.gererBloc} titre={b.titre || 'Menu sans titre'} sections={gererMenu(b, bi)} />
                 </span>
               )}
+              {!lectureSeule && b.type === 'forfait' && (
+                <span data-zone="gerer">
+                  <BoutonActions id={`dv-bloc-${b.id}`} label="Gérer" style={s.gererBloc} titre={b.titre || 'Forfait sans titre'} sections={gererForfait(b, bi)} />
+                </span>
+              )}
               {!lectureSeule && b.type === 'lignes' && (
                 <span data-zone="gerer">
                 <BoutonActions
@@ -760,7 +1013,8 @@ export default function DevisBlocs({
                 </span>
               )}
             </div>
-            {b.type === 'menu' ? (lectureSeule ? blocMenuLecture(b) : blocMenuEditable(b)) : b.type !== 'lignes' ? (
+            {b.type === 'menu' ? (lectureSeule ? blocMenuLecture(b) : blocMenuEditable(b))
+              : b.type === 'forfait' ? (lectureSeule ? blocForfaitLecture(b) : blocForfaitEditable(b)) : b.type !== 'lignes' ? (
               <p style={{ ...sf.remarque, margin: '6px 0' }}>Ce bloc se modifie dans une version plus récente de l&apos;app.</p>
             ) : lignes.map((l, li) => (lectureSeule
               ? ligneLecture(l, parLigne.get(l.id))

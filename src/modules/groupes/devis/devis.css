@@ -306,6 +306,14 @@
   min-width: 0;
   max-width: 100%;
 }
+/* Une seule proposition (mariage, lot 6) : le mot, puis « Ajouter une
+   proposition » sur la même ligne. */
+.dv-variantes-seule {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--t2);
+  color: var(--text2);
+}
 /* Le libellé au-dessus du chiffre, calé à droite. */
 .dv-variantes-total {
   flex: 0 0 auto;
@@ -430,6 +438,55 @@
     padding-left: 0;
   }
   .dv-plat-lecture { grid-template-columns: minmax(0, 1fr) 88px; grid-template-areas: "lib prix"; padding-left: 34px; }
+}
+
+/* ── Forfait mixte (lot 6) ──
+   Sous la rangée de prix, un composant par rangée : désignation, part (en CHF
+   ou en %), taux de TVA, montant réparti, croix. Au téléphone, la désignation
+   et la croix, puis la part, le taux et le montant ; une rangée dès 520 px ;
+   dès 700 px, la part sous la colonne des prix et le taux sous la TVA. */
+.dv-composant {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 64px minmax(0, 1fr) minmax(64px, auto) 32px;
+  grid-template-areas:
+    "lib  lib  lib lib  gerer"
+    "part type tva mont mont";
+  gap: 6px;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--rule-soft);
+  min-width: 0;
+}
+.dv-composant > [data-zone="lib"] { grid-area: lib; }
+.dv-composant > [data-zone="type"] { grid-area: type; }
+.dv-composant > [data-zone="part"] { grid-area: part; }
+.dv-composant > [data-zone="tva"] { grid-area: tva; }
+.dv-composant > [data-zone="mont"] { grid-area: mont; justify-self: end; }
+.dv-composant > [data-zone="gerer"] { grid-area: gerer; justify-self: end; }
+.dv-composant select, .dv-composant input { min-width: 0; width: 100%; }
+.dv-forfait-pied {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 0 2px;
+}
+@container dvblocs (min-width: 520px) {
+  .dv-composant {
+    grid-template-columns: minmax(0, 1fr) 64px 88px 94px 80px 32px;
+    grid-template-areas: "lib type part tva mont gerer";
+    padding-left: 34px;
+  }
+  .dv-forfait-pied { padding-left: 34px; }
+}
+@container dvblocs (min-width: 700px) {
+  .dv-composant {
+    grid-template-columns: 28px minmax(160px, 1fr) 66px 106px 72px 94px 80px 44px;
+    grid-template-areas: ". lib . type part tva mont gerer";
+    column-gap: 6px;
+    padding: 6px 0;
+  }
 }
 
 /* ── Barre du bas (sans colonne de droite) ── */
