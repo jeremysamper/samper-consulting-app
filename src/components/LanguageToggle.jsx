@@ -8,7 +8,7 @@ const DEGRADED_MSG = 'Traduction partielle : le service de traduction est injoig
 // Chaque mode s'annonce dans sa propre langue : un cuisinier hispanophone doit
 // reconnaître « Español », un germanophone « Deutsch », un italophone
 // « Italiano », un lusophone « Português », sans lire le français.
-const MODES = [
+export const MODES_LANGUE = [
   { id: 'fr', label: 'Original', code: 'FR', title: 'Afficher le texte original, tel que saisi' },
   { id: 'en', label: 'English', code: 'EN', title: 'Translate this app to English' },
   { id: 'es', label: 'Español', code: 'ES', title: 'Traducir la aplicación al español' },
@@ -25,9 +25,12 @@ const MODES = [
 // Header (desktop et mobile) : variante compacte, un bouton 44×44 comme le
 // thème et la cloche, qui déroule la liste des six modes. Les segments
 // explicites (non compacts) restent disponibles pour d'autres écrans.
-export default function LanguageToggle({ compact = false, etablissementId = null }) {
+// Langue de la coque : la langue en cours, l'alerte du mode dégradé et le
+// titre de chaque mode. Partagée par ce sélecteur et par le menu d'affichage
+// du téléphone (MenuAffichage), qui regroupe la langue et le thème.
+export function useLangueCoque(etablissementId) {
   const { lang, translating, degraded, setLang } = useLanguage(etablissementId);
-  const current = MODES.find((m) => m.id === lang) || MODES[0];
+  const current = MODES_LANGUE.find((m) => m.id === lang) || MODES_LANGUE[0];
   const translated = current.id !== 'fr';
 
   // Alerte une seule fois par bascule en dégradé : sans ce signal, l'app a
@@ -41,6 +44,11 @@ export default function LanguageToggle({ compact = false, etablissementId = null
   const titleFor = (mode) => (mode.id === lang && translated && degraded
     ? 'Traduction partielle : service injoignable'
     : mode.title);
+  return { lang, current, translated, translating, degraded, setLang, titleFor };
+}
+
+export default function LanguageToggle({ compact = false, etablissementId = null }) {
+  const { lang, current, translated, translating, degraded, setLang, titleFor } = useLangueCoque(etablissementId);
 
   if (compact) {
     return <CompactPicker current={current} translating={translating} degraded={degraded} onPick={setLang} titleFor={titleFor} />;
@@ -48,7 +56,7 @@ export default function LanguageToggle({ compact = false, etablissementId = null
 
   return (
     <div style={s.group} data-no-translate="" role="group" aria-label="Langue d'affichage">
-      {MODES.map((mode) => {
+      {MODES_LANGUE.map((mode) => {
         const active = mode.id === lang;
         return (
           <button
@@ -120,7 +128,7 @@ function CompactPicker({ current, translating, degraded, onPick, titleFor }) {
       </button>
       {open && (
         <div style={s.menu} role="menu" aria-label="Langue d'affichage">
-          {MODES.map((mode) => {
+          {MODES_LANGUE.map((mode) => {
             const active = mode.id === current.id;
             return (
               <button

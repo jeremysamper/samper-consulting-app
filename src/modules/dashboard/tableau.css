@@ -27,8 +27,12 @@
   padding: 0;
 }
 .tdb-hero-salut { font-size: var(--t6); }
-/* La carte de repère est une primitive (CarteRepere) : ici, son retrait. */
+/* La carte de repère est une primitive (CarteRepere) : ici, son retrait.
+   Vide (rien à compter, lecture en échec) dans un widget compacté (voir la
+   grille) : le picto et la phrase sur une ligne. */
 .tdb .tdb-repere-carte { padding: 14px 16px; }
+.tdb .tdb-widget:not(.tdb-widget--petit) .tdb-repere-carte[data-vide] { flex-direction: row !important; align-items: center !important; gap: 12px !important; }
+.tdb .tdb-widget:not(.tdb-widget--petit) .tdb-repere-carte[data-vide] > span:last-child { margin-top: 0 !important; }
 
 /* ── Grille des widgets (lot W) ──────────────────────────────────────────────
    Comme l'écran d'accueil d'un téléphone : des cellules rangées dans l'ordre
@@ -37,13 +41,21 @@
    petit 1 sur 1, moyen 2 sur 1, grand 2 sur 2, pleine largeur à la hauteur de
    son contenu. La rangée a une hauteur minimale ; un contenu plus haut la fait
    grandir : jamais de barre de défilement dans un widget, jamais de texte
-   coupé. La grille est un enfant du conteneur de requêtes (.tdb). */
+   coupé. La grille est un enfant du conteneur de requêtes (.tdb).
+   Demi-rangées (02.12.2026) : la grille compte en demi-rangées (deux font
+   une rangée, écart compris), pour qu'un widget vide aujourd'hui (data-vide
+   à la racine de son contenu : « Aucune réservation aujourd'hui »,
+   « Personne au planning aujourd'hui ») se compacte à une demi-rangée sans
+   laisser de trou. Un petit widget ne se compacte pas : sa voisine de
+   rangée garde sa hauteur, il laisserait un trou à côté d'elle. Sans widget
+   vide, la grille est la même qu'avant. */
 .tdb-grille {
   --tdb-rang: 148px;
   --tdb-ecart: 16px;
+  --tdb-demi: calc((var(--tdb-rang) - var(--tdb-ecart)) / 2);
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-auto-rows: minmax(var(--tdb-rang), auto);
+  grid-auto-rows: minmax(var(--tdb-demi), auto);
   grid-auto-flow: row dense;
   gap: var(--tdb-ecart);
   min-width: 0;
@@ -54,10 +66,12 @@
   flex-direction: column;
   min-width: 0;
   grid-column: span 1;
+  grid-row: span 2;
 }
 .tdb-widget--moyen { grid-column: span 2; }
-.tdb-widget--grand { grid-column: span 2; grid-row: span 2; }
+.tdb-widget--grand { grid-column: span 2; grid-row: span 4; }
 .tdb-widget--pleine { grid-column: 1 / -1; }
+.tdb-widget:not(.tdb-widget--petit):has(> .tdb-widget-contenu > [data-vide]) { grid-row: span 1; }
 .tdb-widget-contenu {
   flex: 1 1 auto;
   display: flex;
