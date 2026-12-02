@@ -17,9 +17,8 @@ import EMPREINTE_JEU from 'virtual:demo-empreinte';
 import { ETAB, EQUIPE, ROLES_DEMO, aujourdhui, jour, instant } from './donnees/base.js';
 import { STOCKAGE, PREFIXE } from './isolation.js';
 import { defaultPermissions } from '../modules/moduleConfig.js';
-import { totaux } from '../modules/groupes/facturation/calculs.js';
 import { ROLES_POURBOIRES, REFUS_POURBOIRES, changementPourboiresRefuse } from '../modules/caisse/gardesCaisse.js';
-import { refusDevisAncienBundle } from './gardesDevis.js';
+import { modePrix, refusDevisAncienBundle, refusDevisPrix, refusFacturePrix, totalLignesDemo } from './gardesDevis.js';
 import { ROLES_GERER_GROUPES, poserEtatGroupe, refusMajGroupe } from './gardesGroupes.js';
 import { TABLES_CATALOGUE, refusCatalogue } from './gardesCatalogue.js';
 import { REFUS_VERSIONS, TABLE_VERSIONS, versionnerDevis } from './versionsDevis.js';
@@ -207,8 +206,9 @@ const DEFAUTS = {
   groupe_evenements: { statut: 'a_lire', annule: false, allergenes_ids: [], choix: {}, menu_personnalise: null, created_by: () => sessionUid },
   // version_courante : lot 5a des devis (migration 20261204_devis_versions),
   // reposée par versionnerDevis à chaque écriture.
-  groupe_devis: { statut: 'brouillon', lignes: [], total: 0, date_devis: () => aujourdhui(), contenu: null, version_courante: 1 },
-  groupe_factures: { statut: 'prevue', type: 'totale', ordre: 1, lignes: [], relances: [], montant: 0, mode_prevu: 'virement' },
+  // Lot 6a : prix_mode, défaut 'ttc' de la colonne (20261205_devis_prix_ht).
+  groupe_devis: { statut: 'brouillon', lignes: [], total: 0, date_devis: () => aujourdhui(), contenu: null, version_courante: 1, prix_mode: 'ttc' },
+  groupe_factures: { statut: 'prevue', type: 'totale', ordre: 1, lignes: [], relances: [], montant: 0, mode_prevu: 'virement', prix_mode: 'ttc' },
   groupe_paiements: { mode: 'virement', date_paiement: () => aujourdhui(), updated_at: null },
   // Lot 4a des devis (migration 20261203_devis_catalogue) : aucun taux par
   // défaut, un code de TVA nul reste nul.
@@ -290,9 +290,23 @@ function gardeEcriture(type, table, nouvelle, ancienne) {
   // Lot 1 des devis : refus de l'ancien bundle (groupe_devis_garde), posé ici
   // et non dans avantEcriture parce que la garde passe avant toute écriture :
   // un refus ne laisse aucune ligne à moitié copiée.
-  if (table === 'groupe_devis' && type === 'UPDATE') {
-    const refus = refusDevisAncienBundle(nouvelle, ancienne);
-    if (refus) throw Object.assign(new Error(refus), { code: '42501' });
+  // Lot 6a : mode de prix figé sur un devis accepté, puis le total à deux
+  // modes (ligne sans taux en HT, mode inconnu), dans l'ordre de la garde :
+  // contenu figé, ancien bundle, total.
+  if (table === 'groupe_devis' && (type === 'INSERT' || type === 'UPDATE')) {
+    const ancienBundle = type === 'UPDATE' ? refusDevisAncienBundle(nouvelle, ancienne) : null;
+    const prix = refusDevisPrix(type, nouvelle, ancienne);
+    const refus = (prix?.code === '42501' ? prix : null)
+      || (ancienBundle ? { message: ancienBundle, code: '42501' } : null)
+      || prix;
+    if (refus) throw Object.assign(new Error(refus.message), { code: refus.code });
+    return;
+  }
+  // Lot 6a : groupe_factures_garde, mode figé d'une facture émise ou annulée,
+  // mode de la facture égal à celui de son devis, total à deux modes.
+  if (table === 'groupe_factures' && (type === 'INSERT' || type === 'UPDATE')) {
+    const refus = refusFacturePrix(type, nouvelle, ancienne, (id) => (db.groupe_devis || []).find((d) => d.id === id));
+    if (refus) throw Object.assign(new Error(refus.message), { code: refus.code });
     return;
   }
   // Déclencheur groupe_evenements_avant_maj : le contenu d'un groupe (menu
@@ -341,13 +355,15 @@ function avantEcriture(type, table, ligne, avant) {
       if (ligne.statut === 'envoye' && !ligne.envoye_le) ligne.envoye_le = maintenant;
       ligne.refuse_le = ligne.statut === 'refuse' ? maintenant : null;
     }
-    ligne.total = totaux(ligne.lignes).total;
+    ligne.total = totalLignesDemo(ligne.lignes, modePrix(ligne));
     // Lot 5a : déclencheur groupe_devis_versionner, après le total posé.
     versionnerDevis(db, type, ligne, avant, { id: uuid(), uid: sessionUid, maintenant });
   }
   if (table === 'groupe_factures') {
     if (type === 'INSERT') ligne.created_by = sessionUid;
-    if (!avant || avant.statut === 'prevue') ligne.montant = totaux(ligne.lignes).total;
+    // Comme groupe_factures_garde : le montant suit les lignes à la création,
+    // en prévue et en émise (lignes figées, une valeur forgée est reprise).
+    if (!avant || avant.statut !== 'annulee') ligne.montant = totalLignesDemo(ligne.lignes, modePrix(ligne));
     if (ligne.statut === 'emise' && (!avant || avant.statut === 'prevue')) {
       if (!ligne.date_facture) ligne.date_facture = aujourdhui();
       ligne.emise_le = maintenant;

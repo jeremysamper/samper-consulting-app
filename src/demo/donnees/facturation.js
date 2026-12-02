@@ -32,7 +32,7 @@ export function genererFacturation() {
     client_adresse: null, heure: null, menu_numero: null, conditions: null, notes: null, envoye_le: null,
     accepte_le: null, accepte_par: null, refuse_le: null, created_by: 'demo-patron',
     // Lot 1 des devis : contenu riche nul, comme les devis de la base (v1).
-    contenu: null, version_courante: 1, ...extra,
+    contenu: null, version_courante: 1, prix_mode: 'ttc', ...extra,
   });
 
   const devis = [
@@ -66,7 +66,7 @@ export function genererFacturation() {
     id, etablissement_id: ETAB, numero: null, groupe_evenement_id: null, libelle: null, ordre: 1, titre: null,
     client_contact: null, client_email: null, client_adresse: null, mention: null, envoyee_le: null, relances: [],
     emise_le: null, emise_par: null, annulee_le: null, motif_annulation: null, notes: null, mode_prevu: 'virement',
-    created_by: 'demo-patron', ...extra,
+    created_by: 'demo-patron', prix_mode: 'ttc', ...extra,
   });
 
   const factures = [
