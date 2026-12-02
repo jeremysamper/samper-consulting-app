@@ -55,7 +55,7 @@ test('copie d’un menu en bloc : aucun champ perdu, le modèle intact', () => {
   const bloc = blocDepuisMenu(modele, { convives: { adultes: 30 }, copieLe: '2026-12-02T10:00:00Z' });
   assert.equal(bloc.type, 'menu');
   assert.equal(bloc.titre, 'Menu du groupe');
-  assert.deepEqual(bloc.source, { typeGroupe: 'groupe', numero: 1, copieLe: '2026-12-02T10:00:00Z' });
+  assert.deepEqual(bloc.source, { typeGroupe: 'groupe', numero: 1, copieLe: '2026-12-02T10:00:00Z', prixModele: 65 });
   assert.deepEqual(bloc.prix, { mode: 'global', parPersonne: 65 });
   assert.deepEqual(bloc.quantite, { lien: 'adultes', valeur: 30 });
   assert.equal(bloc.tvaCode, null);
@@ -85,6 +85,10 @@ test('retirer puis rétablir un plat : la ligne reste, barrée puis rendue', () 
   assert.equal(p.retire, true);
   assert.equal(retire.blocs[0].plats.length, 3);
   assert.equal(prixAAjuster(retire.blocs[0]), true);
+  // Un prix tapé à la main efface l'invite, revenir au prix du modèle la rend.
+  const ajuste = poserPrixMenu(retire, bloc.id, 52);
+  assert.equal(prixAAjuster(ajuste.blocs[0]), false);
+  assert.equal(prixAAjuster(poserPrixMenu(ajuste, bloc.id, 65).blocs[0]), true);
   const rendu = retablirPlat(retire, bloc.id, id);
   assert.equal(rendu.blocs[0].plats.find((x) => x.id === id).retire, false);
   assert.equal(prixAAjuster(rendu.blocs[0]), false);
@@ -176,7 +180,7 @@ test('menuPersonnaliseDepuisDevis : aucun montant, nul si identique au modèle',
   assert.equal(v.menus[0].nombre, 30);
   assert.equal(v.menus[0].lignes.find((l) => l.section === 'dessert').retire, true);
   const k = cles(v);
-  ['prix', 'prixPax', 'prixTexte', 'supplement', 'parPersonneTarif', 'tvaTaux', 'remise'].forEach((m) => assert.ok(!k.includes(m), `clé ${m} absente`));
+  ['prix', 'prixPax', 'prixModele', 'prixTexte', 'supplement', 'parPersonneTarif', 'tvaTaux', 'remise'].forEach((m) => assert.ok(!k.includes(m), `clé ${m} absente`));
   assert.equal(v.menus[0].regles.sections.aperitif.formules[0].label, 'Avec cocktail');
 });
 

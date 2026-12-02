@@ -536,7 +536,11 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
               id="devis" titre="Le devis" ouverte={ouvertes.devis} onBascule={() => basculer('devis')}
               resume={<><span data-no-translate>{nbLignes}</span> {pluriel(nbLignes, 'lignes')} en <span data-no-translate>{nbBlocs}</span> {pluriel(nbBlocs, 'blocs')}</>}
             >
+              {/* Remonté au gel : un devis accepté dans l'écran ouvert gardait ses
+                  blocs sans boîte sous Chromium (requêtes de conteneur), alors
+                  qu'il s'affichait à l'ouverture. Un conteneur neuf règle cela. */}
               <DevisBlocs
+                key={fige ? 'fige' : 'edition'}
                 contenu={contenuVu} calcul={calcul} codes={codes} contexteTaux={contexteTaux} lectureSeule={fige}
                 assujetti={reglages.assujettiTva !== false} nes={nes.current} onGeste={geste}
                 onAjouterLigne={ajouterLigne} onAjouterBloc={ajouterBloc} onAjouterMenu={() => setAjoutMenu(true)}

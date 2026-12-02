@@ -37,7 +37,8 @@ export const titreMenu = (menu) => String(menu?.nom || '').trim() || libelleGrou
 // en mode détaillé (numérique, vide à la copie).
 export function platDepuisLigne(ligne, extra = {}) {
   const { prix, ...reste } = copie(ligne || {});
-  const plat = { ...reste, prix: null, retire: false, origine: 'modele' };
+  // Une ligne sans id (menu ancien) en reçoit un : les gestes visent un plat par son id.
+  const plat = { ...reste, id: reste.id || nouvelId(), prix: null, retire: false, origine: 'modele' };
   if (prix !== undefined && prix !== null && prix !== '') plat.prixTexte = prix;
   return { ...plat, ...extra };
 }
@@ -55,6 +56,9 @@ export function blocDepuisMenu(menu, { convives = {}, copieLe = null } = {}) {
       typeGroupe: menu?.typeGroupe || null,
       numero: Number.isFinite(Number(menu?.numero)) && menu?.numero !== null ? Number(menu.numero) : null,
       copieLe: copieLe || new Date().toISOString(),
+      // Prix du modèle au moment de la copie : l'invite « Ajuster le prix »
+      // s'efface dès que le prix du devis s'en écarte.
+      prixModele: menu?.prixPax ?? null,
     },
     regles: copie(menu?.regles && typeof menu.regles === 'object' ? menu.regles : {}),
     prix: { mode: 'global', parPersonne: menu?.prixPax ?? null },
@@ -218,7 +222,9 @@ export const majBlocMenu = (contenu, blocId, champs) => mapBloc(contenu, blocId,
 // En prix global, un plat du modèle retiré ne change pas le prix : l'écran
 // propose « Ajuster le prix » (plan 2.3, règle 6).
 export const prixAAjuster = (bloc) => bloc?.type === 'menu' && (bloc.prix?.mode || 'global') === 'global'
-  && platsDe(bloc).some((p) => p.retire && (p.origine || 'modele') === 'modele');
+  && platsDe(bloc).some((p) => p.retire && (p.origine || 'modele') === 'modele')
+  && (bloc.source?.prixModele === undefined
+    || normaliserPrix(bloc.prix?.parPersonne) === normaliserPrix(bloc.source.prixModele));
 
 // ── Valeur écrite dans le groupe à l'acceptation ───────────────────────────
 function blocsCompte(contenu) {

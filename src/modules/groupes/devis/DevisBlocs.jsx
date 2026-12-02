@@ -78,7 +78,7 @@ const s = {
   plat: { display: 'block', fontSize: 'var(--t2)', color: 'var(--text)', overflowWrap: 'anywhere' },
   platRetire: { display: 'block', fontSize: 'var(--t2)', color: 'var(--text3)', textDecoration: 'line-through', overflowWrap: 'anywhere' },
   marque: { display: 'block', fontSize: 'var(--t1)', color: 'var(--text2)', overflowWrap: 'anywhere' },
-  ajuster: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, fontSize: 'var(--t1)', color: 'var(--text2)' },
+  ajuster: { display: 'flex', alignItems: 'center', gap: 8, fontSize: 'var(--t1)', color: 'var(--text2)' },
 };
 
 const ORIGINE_MARQUE = { ajout: 'Ajouté au menu', remplacement: 'Remplacement' };
@@ -514,7 +514,7 @@ export default function DevisBlocs({
             <div data-zone="sous" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               {aAjuster && (
                 <div style={s.ajuster} data-ajuster={b.id}>
-                  <span style={{ flex: '1 1 220px' }}>Un plat est retiré : le prix par personne n&apos;a pas changé.</span>
+                  <span style={{ flex: '1 1 0', minWidth: 0 }}>Un plat est retiré : le prix par personne n&apos;a pas changé.</span>
                   <button type="button" style={s.ajoutPlat} onClick={() => ajusterPrix(b)}>Ajuster le prix</button>
                 </div>
               )}
@@ -560,7 +560,10 @@ export default function DevisBlocs({
             <div className="dv-rubrique-tete"><span style={s.rubrique}>{plurielSection(r.id)}</span></div>
             {r.lignes.map((p) => {
               const remplace = p.origine === 'remplacement' ? (b.plats || []).find((x) => x.id === p.remplace) : null;
-              const marque = p.retire ? 'Retiré du menu' : remplace ? `À la place de « ${remplace.libelle} »` : ORIGINE_MARQUE[p.origine] || '';
+              const remplacant = p.retire ? (b.plats || []).find((x) => x.origine === 'remplacement' && x.remplace === p.id && !x.retire) : null;
+              const marque = p.retire
+                ? (remplacant ? `Retiré, remplacé par « ${remplacant.libelle} »` : 'Retiré du menu')
+                : remplace ? `À la place de « ${remplace.libelle} »` : ORIGINE_MARQUE[p.origine] || '';
               return (
                 <div key={p.id} className="dv-plat dv-plat-lecture" data-plat={p.id} data-retire={p.retire ? '' : undefined}>
                   <span data-zone="lib">

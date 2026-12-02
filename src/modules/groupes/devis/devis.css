@@ -204,6 +204,20 @@
   gap: 8px;
   padding-top: 14px;
 }
+/* Téléphone : les trois ajouts tiennent sur une rangée, chacun sur deux
+   lignes au besoin, en bouton à rayon plutôt qu'en pilule. */
+@container dvblocs (max-width: 459px) {
+  .dv-ajouts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .dv-ajouts > button {
+    white-space: normal;
+    border-radius: var(--r) !important;
+    padding-left: 8px !important;
+    padding-right: 8px !important;
+  }
+}
 
 /* Tablette en portrait : deux rangées par ligne, la désignation avec la
    quantité et le montant, le détail avec l'unité, le prix et la TVA. */

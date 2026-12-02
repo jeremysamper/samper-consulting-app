@@ -167,13 +167,21 @@ export const GROUPE_MENUS = [
   {
     id: 'gm-1', etablissement_id: ETAB, type_groupe: 'groupe', numero: 1, nom: 'Menu des Mélèzes', prix_pax: 58,
     description: 'Trois plats, servi à partir de 10 personnes.',
-    lignes: [{ type: 'entree', texte: 'Velouté de courge, crème de noisette' }, { type: 'plat', texte: 'Suprême de volaille, risotto aux champignons' }, { type: 'dessert', texte: 'Tarte fine aux pommes, glace vanille' }],
+    lignes: [
+      { id: 'gm-1-l1', section: 'entree', platId: null, libelle: 'Velouté de courge', description: 'Crème de noisette', parPersonne: 1 },
+      { id: 'gm-1-l2', section: 'plat', platId: null, libelle: 'Suprême de volaille', description: 'Risotto aux champignons', parPersonne: 1 },
+      { id: 'gm-1-l3', section: 'dessert', platId: null, libelle: 'Tarte fine aux pommes', description: 'Glace vanille', parPersonne: 1 },
+    ],
     regles: {}, created_at: '2026-09-01T08:00:00Z', updated_at: '2026-09-01T08:00:00Z',
   },
   {
     id: 'gm-2', etablissement_id: ETAB, type_groupe: 'groupe', numero: 2, nom: 'Menu valaisan', prix_pax: 49,
     description: 'Le terroir en trois temps.',
-    lignes: [{ type: 'entree', texte: 'Terrine de campagne, pickles' }, { type: 'plat', texte: 'Croûte au fromage' }, { type: 'dessert', texte: 'Meringues, double crème de la Gruyère' }],
+    lignes: [
+      { id: 'gm-2-l1', section: 'entree', platId: null, libelle: 'Terrine de campagne', description: 'Pickles', parPersonne: 1 },
+      { id: 'gm-2-l2', section: 'plat', platId: null, libelle: 'Croûte au fromage', description: '', parPersonne: 1 },
+      { id: 'gm-2-l3', section: 'dessert', platId: null, libelle: 'Meringues', description: 'Double crème de la Gruyère', parPersonne: 1 },
+    ],
     regles: {}, created_at: '2026-09-01T08:00:00Z', updated_at: '2026-09-01T08:00:00Z',
   },
 ];
