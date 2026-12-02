@@ -107,6 +107,9 @@ export const familleService = {
     {
       id: 'service.preparation', libelle: 'Temps de préparation d\'un plat', unite: 'min', nature: 'taux',
       valeur: (p) => sauf(p, (x) => x.preparationMoyenne),
+      // Lu par la tuile sur le total de la période : lignes mesurées sur
+      // lignes éligibles, à côté de la durée.
+      couverture: (p) => (p ? { mesurees: p.preparationsMesurees, eligibles: p.envoyees } : null),
       phrase: 'Minutes entre l\'envoi en cuisine et le plat coché au KDS, en moyenne sur les seules lignes qui portent les deux heures ; recalculé sur chaque pas.',
     },
     {
@@ -122,6 +125,7 @@ export const familleService = {
     {
       id: 'service.attente', libelle: 'Attente entre prêt et servi', unite: 'min', nature: 'taux',
       valeur: (p) => sauf(p, (x) => x.attenteMoyenne),
+      couverture: (p) => (p ? { mesurees: p.attentesMesurees, eligibles: p.pretes } : null),
       phrase: 'Minutes entre le plat coché au KDS et le « Servi » confirmé en salle, en moyenne sur les seules lignes qui portent les deux heures. Confirmer « Servi » est facultatif : une ligne sans confirmation reste inconnue ; recalculé sur chaque pas.',
     },
     {

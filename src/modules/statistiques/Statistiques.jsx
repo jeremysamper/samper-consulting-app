@@ -557,7 +557,10 @@ export default function Statistiques({ user, etablissement }) {
       const rang = tracees.indexOf(m);
       // Avec une ventilation, les séries tracées sont des catégories : la tuile
       // de la mesure ne porte pas de marqueur de série.
-      return { id: m.id, libelle: m.libelle, unite: m.unite, total: s.total, totalComparaison: s.totalComparaison, ecart: s.ecartTotal, valeurs: s.valeurs, tracee: rang >= 0, rang: rang >= 0 && !g.ventilation ? rang : null, objectif: objectifs[m.id] || null };
+      // couverture : lignes mesurées sur éligibles de la période (mesures de
+      // durée de Préparation et service), lue sur le total de la famille.
+      const couverture = m.couverture ? m.couverture(sources.totaux[m.famille]) : null;
+      return { id: m.id, libelle: m.libelle, unite: m.unite, total: s.total, totalComparaison: s.totalComparaison, ecart: s.ecartTotal, valeurs: s.valeurs, tracee: rang >= 0, rang: rang >= 0 && !g.ventilation ? rang : null, objectif: objectifs[m.id] || null, couverture };
     }).filter(Boolean);
   }, [vue, mesures, pas, tranches, tranchesComp, sources, objectifs]);
 

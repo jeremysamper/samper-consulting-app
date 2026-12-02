@@ -2,10 +2,12 @@
 -- Caisse : heure de la confirmation « Servi », et avis « plats prêts » soldés
 -- à la clôture du ticket (02.12.2026).
 --
--- NON APPLIQUÉE. À jouer à blanc (begin, fichier, rollback), puis hors service,
--- AVANT le front de la branche feat/caisse-service-sans-servi : la famille
--- « Préparation et service » des Statistiques lit servi_at et échouerait sans
--- la colonne.
+-- NON APPLIQUÉE. Essai sur la base locale (devenv, lot P0-A) seulement :
+-- aucun essai sur la base de production, même dans une transaction annulée
+-- (décision du 02.12.2026). Tant que la base locale n'existe pas, l'essai
+-- attend. Puis application hors service, AVANT le front de la branche
+-- feat/caisse-service-sans-servi : la famille « Préparation et service » des
+-- Statistiques lit servi_at et échouerait sans la colonne.
 --
 --   caisse_lignes.servi_at : posée par la base quand une ligne passe à
 --     'servi' (geste facultatif de la salle), retirée quand elle repasse à
