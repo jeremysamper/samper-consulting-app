@@ -2,9 +2,11 @@
 -- Caisse : heure de la confirmation « Servi », et avis « plats prêts » soldés
 -- à la clôture du ticket (02.12.2026).
 --
--- NON APPLIQUÉE. Aucun essai sur la base de production, même dans une
--- transaction annulée (décision du 02.12.2026). Essai joué le 02.12.2026 sur
--- une base jetable sans réseau chargée du schéma de la prod :
+-- APPLIQUÉE en production le 02.12.2026 à 23:18 (historique 20261202221835,
+-- nom caisse_servi_at), hors service, avant le front. Aucun essai sur la base
+-- de production, même dans une transaction annulée (décision du 02.12.2026).
+-- Essai joué le 02.12.2026 sur une base jetable sans réseau chargée du schéma
+-- de la prod :
 --   bash supabase/essais/jouer.sh <schema.sql> supabase/essais/20261202_caisse_servi_at.sql \
 --     supabase/migrations/20261202_caisse_servi_at.sql supabase/migrations/20261202_caisse_servi_at.rollback.sql
 -- 33 tests sur 33 (rejeu, inverse puis nouvelle application, parcours caisse

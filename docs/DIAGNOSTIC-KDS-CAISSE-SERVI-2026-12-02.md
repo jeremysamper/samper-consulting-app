@@ -86,11 +86,11 @@ Un premier clic au KDS, tombé pendant un rafraîchissement de la file, a valid�
 - Une notification déjà affichée sur un téléphone y reste jusqu'à ce qu'on la balaie. L'ouvrir mène à la caisse et ne confirme rien.
 - Les commandes Lightspeed n'ont pas de ligne de caisse : hors de la famille neuve, elles restent dans « Écran de cuisine ».
 
-## 7. Mise en production (non faite)
+## 7. Mise en production
 
 1. Essai de `20261202_caisse_servi_at.sql` fait le 02.12.2026 sur une base jetable sans réseau, chargée du schéma exporté de la prod (`supabase/essais/jouer.sh`, `supabase/essais/20261202_caisse_servi_at.sql`) : 33 tests sur 33. Ils couvrent le rejeu de la migration, l'inverse puis une nouvelle application, l'empreinte d'un ticket scellé inchangée, le parcours caisse et KDS sous les rôles serveur, cuisinier et patron, le prépaiement, le paiement partiel, l'annulation et la suppression. Aucun essai sur la base de production (décision du 02.12.2026). À rejouer si la migration ou le schéma de la prod change.
-2. Application de la migration hors service, avant le front.
-3. Branche reprise sur `main` le 02.12.2026 (`9b731f42`, carte QR lots 1 et 2 compris), sans conflit : 1581 tests, lint et build verts, plan et statistiques revus dans la démo. Avant la fusion : la reprendre de nouveau si `main` a bougé, puis lint, build, essai. La règle de rangement reste éteinte : la clé `ranger_tour_reclame` n'existe dans aucune maison.
+2. Migration appliquée en production le 02.12.2026 à 23:18, hors service (aucune écriture de caisse depuis 11:55, aucun avis en attente), avant le front : historique `20261202221835 caisse_servi_at`. Contrôle en lecture seule après coup : colonne présente et vide, deux déclencheurs actifs, fonctions fermées à anon et authenticated, aucune alerte de sécurité sur les objets neufs. Le front déployé n'en est pas changé : « Servi » pose désormais son heure, et la clôture solde les avis.
+3. Branche reprise sur `main` le 02.12.2026 (`9b731f42`, carte QR lots 1 et 2 compris), sans conflit : 1581 tests, lint et build verts, plan et statistiques revus dans la démo. Fusion sur `main` et mise en ligne le 02.12.2026, après la migration, lint et build refaits sur l'arbre fusionné. La règle de rangement reste éteinte : la clé `ranger_tour_reclame` n'existe dans aucune maison.
 4. Validation métier du rangement par la réclamation avant de l'offrir dans les réglages.
 
 Retour arrière : `20261202_caisse_servi_at.rollback.sql` retire les deux déclencheurs ; la colonne reste tant qu'un front la lit.
