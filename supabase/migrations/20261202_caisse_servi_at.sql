@@ -2,12 +2,16 @@
 -- Caisse : heure de la confirmation « Servi », et avis « plats prêts » soldés
 -- à la clôture du ticket (02.12.2026).
 --
--- NON APPLIQUÉE. Essai sur la base locale (devenv, lot P0-A) seulement :
--- aucun essai sur la base de production, même dans une transaction annulée
--- (décision du 02.12.2026). Tant que la base locale n'existe pas, l'essai
--- attend. Puis application hors service, AVANT le front de la branche
--- feat/caisse-service-sans-servi : la famille « Préparation et service » des
--- Statistiques lit servi_at et échouerait sans la colonne.
+-- NON APPLIQUÉE. Aucun essai sur la base de production, même dans une
+-- transaction annulée (décision du 02.12.2026). Essai joué le 02.12.2026 sur
+-- une base jetable sans réseau chargée du schéma de la prod :
+--   bash supabase/essais/jouer.sh <schema.sql> supabase/essais/20261202_caisse_servi_at.sql \
+--     supabase/migrations/20261202_caisse_servi_at.sql supabase/migrations/20261202_caisse_servi_at.rollback.sql
+-- 33 tests sur 33 (rejeu, inverse puis nouvelle application, parcours caisse
+-- et KDS sous les rôles serveur, cuisinier et patron). Puis application hors
+-- service, AVANT le front de la branche feat/caisse-service-sans-servi : la
+-- famille « Préparation et service » des Statistiques lit servi_at et
+-- échouerait sans la colonne.
 --
 --   caisse_lignes.servi_at : posée par la base quand une ligne passe à
 --     'servi' (geste facultatif de la salle), retirée quand elle repasse à
