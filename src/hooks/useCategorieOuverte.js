@@ -1,5 +1,5 @@
 import React from 'react';
-import { categorieDePage } from '../modules/moduleConfig.js';
+import { categorieDuMenu } from '../utils/menuConfig.js';
 import { readText, writeText } from '../utils/storage.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -11,6 +11,8 @@ import { readText, writeText } from '../utils/storage.js';
 // Gardée sur le poste (sc_nav_categorie), comme le menu déplié de l'ordinateur
 // (sc_menu_deplie) : l'accueil du téléphone se rouvre sur la catégorie du
 // dernier module ouvert. Une préférence d'affichage, jamais une donnée.
+// La catégorie d'un module est celle du menu affiché (rangé par la maison ou
+// par la personne, utils/menuConfig.js), pas celle du code.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const CLE = 'sc_nav_categorie';
@@ -19,9 +21,9 @@ function garder(id) {
   writeText(CLE, id || '');
 }
 
-export function useCategorieOuverte(currentPage) {
+export function useCategorieOuverte(currentPage, menu) {
   const [ouverte, setOuverte] = React.useState(() => readText(CLE, '') || null);
-  const active = categorieDePage(currentPage);
+  const active = menu ? categorieDuMenu(menu, currentPage) : null;
 
   // Arrivée sur un module : sa catégorie se déplie. Rejoué à chaque page, pas
   // seulement au changement de catégorie : une catégorie repliée à la main

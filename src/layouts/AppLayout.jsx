@@ -1,5 +1,5 @@
 import React from 'react';
-import { navItems as NAV_ITEMS, ENTREE_COMPTE, peutOuvrirCompte, pageAccueil, libelleCategorie } from '../modules/moduleConfig.js';
+import { navItems as NAV_ITEMS, ENTREE_COMPTE, peutOuvrirCompte, pageAccueil } from '../modules/moduleConfig.js';
 import { getDemoData } from '../data/demoData.js';
 import { useTheme } from '../hooks/useTheme.js';
 import usePiluleGlissante from '../hooks/usePiluleGlissante.js';
@@ -23,16 +23,14 @@ import { CommandPalette, ShortcutsHelp, MOD_LABEL, buildPaletteEntries, useGloba
 import { Bell, House, Moon, PanelLeftClose, PanelLeftOpen, Pencil, Search, Settings, Sun } from 'lucide-react';
 import { useCanGoBack } from '../hooks/useBackLayer.js';
 import { goBack, goHome as goHomeHistory } from '../services/historyNav.js';
-import NavOrganizer from '../components/nav/NavOrganizer.jsx';
 import EtabSwitcher from '../components/nav/EtabSwitcher.jsx';
 import AccountButton from '../components/nav/AccountButton.jsx';
 import CompteButton from '../components/nav/CompteButton.jsx';
 import TotpRappel from '../components/nav/TotpRappel.jsx';
-import { peutChangerLogo, peutOrganiserMenu, regleLaCoque } from '../components/nav/gardesCoque.js';
+import { peutChangerLogo, regleLaCoque } from '../components/nav/gardesCoque.js';
 import MessagerieBarre from '../components/nav/MessagerieBarre.jsx';
 import CarteAlertes from '../components/CarteAlertes.jsx';
 import { ShellProvider } from './ShellContext.js';
-import { applyNavOrder } from '../hooks/useNavOrder.js';
 import { navigateToPage, ouvrirCompte as ouvrirSection, ouvrirFilEquipe } from '../services/navigationService.js';
 import { Btn } from '../components/ui/index.jsx';
 import { confirmLegacy, notifyLegacy, readLegacyStorage, writeLegacyStorage } from '../legacy/legacyApi.js';
@@ -239,12 +237,12 @@ export default function AppLayout({
   }, [etablissement?.id]);
 
   // Modules visibles, rangés par catégorie, avec leurs badges : useVisibleNav
-  // (filtres de rôle et d'établissement, ordre du consultant). La page
-  // d'accueil tactile lit la même liste par ShellContext.
-  const { visibleNav, menu, navOrder, saveNavOrder, badges, points } = useVisibleNav({ user, etablissement, perms });
+  // (filtres de rôle et d'établissement, menu rangé par la maison ou par la
+  // personne). La page d'accueil tactile lit la même liste par ShellContext.
+  const { visibleNav, menu, badges, points } = useVisibleNav({ user, etablissement, perms });
   // Catégorie dépliée du menu, une à la fois, partagée par les trois menus et
   // l'accueil tactile (ShellContext).
-  const { ouverte: categorieOuverte, basculer: basculerCategorie } = useCategorieOuverte(currentPage);
+  const { ouverte: categorieOuverte, basculer: basculerCategorie } = useCategorieOuverte(currentPage, menu);
   // Pilules de la barre du haut (tablette) : les modules de MODULES_BARRE_HAUT
   // que la personne a dans son menu ; la barre latérale ne les répète pas.
   const modulesBarreHaut = shellMode === 'tablette'
@@ -261,7 +259,6 @@ export default function AppLayout({
   // Retour immédiat « +N points » : un seul abonnement, posé ici, seulement
   // quand le système est allumé et que la personne y participe.
   usePointsRetour({ etabId: etablissement?.id, userId: user?.id, actif: points.actif && points.participant });
-  const [organizing, setOrganizing] = React.useState(false);
   const isConsultant = user.role === 'consultant';
   // ─── Alertes configurables - Supabase (remplace DEMO_DATA) ──────
   const {
@@ -330,47 +327,11 @@ export default function AppLayout({
     ? getLabelForModule(currentItem.id, currentItem.label)
     : (PAGES_HORS_MENU[currentPage] || 'Tableau de bord');
 
-  // ── Organiser le menu (consultant) ───────────────────────────────
-  // Ordinateur seulement : la coque tactile n'a pas de barre à ranger.
-  const startOrganizing = React.useCallback(() => {
-    setSidebarOpen(true);
-    setOrganizing(true);
-  }, []);
-  const handleSaveOrder = async (order) => {
-    try {
-      // Les modules que le consultant ne voit pas ici (inactifs dans cet
-      // établissement, réservés à un autre rôle) gardent leur place. `group`
-      // porte le nom de la catégorie : seul un paquet d'avant la refonte le lit.
-      const shown = new Set(order.map((o) => o.id));
-      const kept = applyNavOrder(NAV_ITEMS, navOrder)
-        .filter((item) => !shown.has(item.id))
-        .map((item) => ({ id: item.id, group: libelleCategorie(item.categorie) || 'Général' }));
-      await saveNavOrder([...order, ...kept]);
-      setOrganizing(false);
-      notifyLegacy('Ordre du menu enregistré pour tous les comptes', 'success');
-    } catch (err) {
-      notifyLegacy('Enregistrement impossible. ' + messageErreur(err, 'menu'), 'error');
-    }
-  };
-  const handleResetOrder = async () => {
-    if (!confirmLegacy("Revenir à l'ordre par défaut du menu pour tous les comptes ?")) return;
-    try {
-      await saveNavOrder(null);
-      setOrganizing(false);
-      notifyLegacy('Ordre par défaut rétabli', 'success');
-    } catch (err) {
-      notifyLegacy('Enregistrement impossible. ' + messageErreur(err, 'menu'), 'error');
-    }
-  };
-  const renderOrganizer = () => (
-    <NavOrganizer
-      items={visibleNav}
-      getLabel={getLabelForModule}
-      onSave={handleSaveOrder}
-      onCancel={() => setOrganizing(false)}
-      onReset={handleResetOrder}
-    />
-  );
+  // ── Organiser le menu ─────────────────────────────────────────────
+  // Le rangement vit dans la page des réglages (sections « Mon menu » et
+  // « Menu de l'établissement », 02.12.2026), sur tous les appareils : la
+  // palette et Mon compte y mènent, sur « Mon menu ».
+  const organiserMenu = React.useCallback(() => ouvrirSection('menu_perso'), []);
 
   // ── Liste des modules, seul contenu du milieu de la barre ────────
   // Les cinq catégories (MenuCategories) : menu déplié (variante liste), rail
@@ -493,7 +454,7 @@ export default function AppLayout({
     // Le module ouvert, ou la catégorie repliée qui le contient.
     selecteur: '.sc-nav-item[aria-current="page"], .sc-nav-categorie:not(.sc-nav-categorie-rail)[data-actif-replie], .sc-nav-categorie-rail[data-actif-replie] .sc-nav-categorie-cercle',
     cle: currentPage,
-    forme: `${sidebarOpen}|${organizing}|${visibleNav.length}|${tactile}|${categorieOuverte}`,
+    forme: `${sidebarOpen}|${visibleNav.length}|${tactile}|${categorieOuverte}`,
   });
   // Barre latérale de la tablette : les catégories du menu de l'ordinateur, la
   // même pilule qui glisse, posée sur le cercle du module ouvert ou sur celui
@@ -549,8 +510,8 @@ export default function AppLayout({
     onOpenHelp: openHelp,
     onBack: goBack,
     canGoBack,
-    onOrganize: peutOrganiserMenu(user.role, shellMode) ? startOrganizing : null,
-  }) : []), [paletteOpen, paletteNav, currentPage, etabs, etablissement?.id, isDark, tactile, sidebarOpen, canGoBack, isConsultant, startOrganizing]);
+    onOrganize: organiserMenu,
+  }) : []), [paletteOpen, paletteNav, currentPage, etabs, etablissement?.id, isDark, tactile, sidebarOpen, canGoBack, isConsultant, organiserMenu]);
 
   const shortcutsLayer = (
     <>
@@ -633,7 +594,7 @@ export default function AppLayout({
       onChangePassword: () => setPasswordModalOpen(true),
       onLogout,
     },
-    organiserMenu: peutOrganiserMenu(user.role, shellMode) ? startOrganizing : null,
+    organiserMenu,
     // Menu déplié (section Menu et gestes) : le même état que le bouton à
     // gauche du titre ; la coque reste seule à écrire sc_menu_deplie.
     menu: tactile ? null : { deplie: sidebarOpen, basculer: toggleSidebar },
@@ -922,8 +883,7 @@ export default function AppLayout({
   // ════════════════════════════════
   // DESKTOP
   // ════════════════════════════════
-  // Le rangement du menu (« Organiser le menu ») a besoin des libellés.
-  const menuLarge = sidebarOpen || organizing;
+  const menuLarge = sidebarOpen;
   // --largeur-menu : place prise par la barre latérale, pour les barres fixes
   // en bas d'écran qui doivent commencer après elle (sélection du Planning).
   return (
@@ -948,7 +908,7 @@ export default function AppLayout({
 
         <nav ref={navRef} style={menuLarge ? ls.nav : ls.navRail} className={menuLarge ? undefined : 'sc-nav-rail'} aria-label="Modules" data-nav-scroll>
           <span ref={navPiluleRef} className="mvt-pilule sc-nav-pilule" aria-hidden="true" />
-          {organizing ? renderOrganizer() : renderMenu(menuLarge ? 'liste' : 'rail')}
+          {renderMenu(menuLarge ? 'liste' : 'rail')}
         </nav>
 
         {ouvrirCompte ? (
