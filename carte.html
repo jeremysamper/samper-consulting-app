@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <meta name="color-scheme" content="light" />
+    <title>Carte</title>
+    <!-- IBM Plex Sans : les mêmes fichiers que vite-index.html, déclarés par
+         src/styles/fonts.css via src/carte/main.jsx. -->
+    <link rel="preload" href="/fonts/ui/IBMPlexSans-latin-wght.woff2" as="font" type="font/woff2" crossorigin />
+    <style>
+      /* Page publique autonome, en marque blanche : la carte de la maison est
+         le visuel, la page reste neutre autour. Ni app.css ni le bundle de
+         l'app. Mouvements courts, coupés sous prefers-reduced-motion. */
+      :root {
+        --font: "IBM Plex Sans", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+        --fond: #eceef1;
+        --surface: #ffffff;
+        --texte: #1b1e23;
+        --texte2: #5a616d;
+        --filet: #e1e4e8;
+        --fonce: #1b1e23;
+        --sur-fonce: #ffffff;
+        --alerte: #8a3b12;
+        --alerte-fond: #fbeee4;
+        --r: 16px;
+        --ombre: 0 1px 2px rgba(20, 24, 31, 0.06), 0 8px 24px rgba(20, 24, 31, 0.08);
+      }
+      html, body { margin: 0; padding: 0; overflow-x: hidden; background: var(--fond); color: var(--texte); font-family: var(--font); }
+      *, *::before, *::after { box-sizing: border-box; }
+      button { font: inherit; }
+      .carte-zone:focus-visible { outline: 3px solid var(--fonce); outline-offset: 2px; }
+      @keyframes carte-voile { from { opacity: 0; } to { opacity: 1; } }
+      @keyframes carte-feuille { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+      @keyframes carte-indice { from { transform: translate(-50%, 12px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
+      .carte-voile { animation: carte-voile 200ms ease-out backwards; }
+      .carte-feuille { animation: carte-feuille 260ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+      .carte-indice { animation: carte-indice 260ms cubic-bezier(0.2, 0.8, 0.2, 1) 600ms backwards; }
+      @media (prefers-reduced-motion: reduce) {
+        .carte-voile, .carte-feuille, .carte-indice { animation: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/carte/main.jsx"></script>
+  </body>
+</html>

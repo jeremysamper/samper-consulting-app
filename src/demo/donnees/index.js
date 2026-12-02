@@ -4,6 +4,7 @@ import { ETABLISSEMENT, EQUIPE, ETAB, aujourdhui, instant } from './base.js';
 import { zurichAjouterJours } from '../../utils/zurichTime.js';
 import { FOURNISSEURS, PRODUITS, PRODUIT_FOURNISSEURS, PRODUIT_PRIX_HISTORIQUE } from './catalogue.js';
 import { RECETTES, PLATS, PLAT_RECETTES, CARTES, CARTE_PLATS, FICHES_SALLE, CARTE_FICHES_SALLE } from './cuisine.js';
+import { carteDemoGraphique } from '../../carte/demo.js';
 import {
   SALLES, SALLE_TABLES, SALLE_ELEMENTS, RESA_CLIENTS, GROUPE_MENUS, RESERVATION_EN_LIGNE_PARAMETRES,
   genererReservations, genererGroupes, genererPrevisions,
@@ -130,6 +131,9 @@ function baseUneMaison() {
     // Lot 5 : deux fiches en brouillon, à publier en un geste.
     fiches_salle: fichesEnBrouillon(FICHES_SALLE),
     carte_fiches_salle: CARTE_FICHES_SALLE,
+    // Carte interactive : la carte d'automne, dessinée, publiée à l'adresse
+    // « demo » (même carte que la page publique /carte/demo).
+    ...carteDemoGraphique(),
     salles: SALLES,
     salle_tables: SALLE_TABLES,
     salle_elements: SALLE_ELEMENTS,
