@@ -260,7 +260,9 @@ export default function App() {
   }, [page, etabCourant, roleCourant, shellMode]);
 
   // Bon cadeau ouvert depuis son QR : la Caisse l'ouvre sur sa fiche, pour un
-  // compte qui a la caisse dans cet établissement. Les autres sont prévenus.
+  // compte qui a la caisse dans cet établissement ; sinon le module Bons
+  // cadeaux, s'il est actif et permis (maison qui encaisse sur sa propre
+  // caisse). Les autres sont prévenus.
   useEffect(() => {
     if (!auth.profile || !etabCourant || !bonEnAttente()) return;
     const droits = getPermissionsForRole(auth.profile.role);
@@ -268,8 +270,12 @@ export default function App() {
       if (readText(UI_STORAGE_KEYS.page, '') !== 'caisse') setPageRef.current('caisse');
       return;
     }
+    if (isModuleActiveForEtab(etabCourant, 'bons_cadeaux') && peutOuvrirPage('bons_cadeaux', auth.profile, droits)) {
+      if (readText(UI_STORAGE_KEYS.page, '') !== 'bons_cadeaux') setPageRef.current('bons_cadeaux');
+      return;
+    }
     oublierBonEnAttente();
-    notify('Ce bon cadeau se lit dans la Caisse, avec un compte qui y a accès.', 'info');
+    notify('Ce bon cadeau se lit dans la Caisse ou dans Bons cadeaux, avec un compte qui y a accès.', 'info');
   }, [auth.profile, etabCourant]);
 
   // Notification touchée : l'app bascule sur l'établissement de la réservation

@@ -3,7 +3,7 @@ import { Btn, Input } from '../../../components/ui/index.jsx';
 import { Fenetre, st as fst } from '../../../components/ui/Fenetres.jsx';
 import { notify } from '../../../components/toast/index.js';
 import { zurichToday } from '../../../utils/zurichTime.js';
-import { emettreBonCadeau } from '../../../services/caisseBonsCadeauxService.js';
+import { emettreBonCadeau, vendreBonHorsCaisse } from '../../../services/caisseBonsCadeauxService.js';
 import {
   MONTANTS_RAPIDES, VALIDITES, VALIDITE_DEFAUT, dateCH, montantValide, telephoneValide, validiteDepuis,
 } from './codeBon.js';
@@ -19,17 +19,21 @@ import { prechargerEtiquetteBon } from './etiquetteBon.js';
 // imprimer, partager ou envoyer par SMS.
 // La vente d'un bon n'est pas une vente de la carte : pas de ticket numéroté,
 // pas de TVA. Elle compte dans la clôture du jour, à part.
+// Hors caisse : l'argent est déjà encaissé sur la caisse de la maison ; un
+// seul bouton crée le bon (RPC bon_cadeau_vendre_hors_caisse), avec le
+// numéro du ticket de la maison s'il est noté.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const chf = (n) => (Math.round(Number(n || 0) * 100) / 100).toFixed(2);
 
-export default function FenetreNouveauBon({ etablissementId, reglages, maison, onClose, onCree }) {
+export default function FenetreNouveauBon({ etablissementId, reglages, maison, horsCaisse = false, onClose, onCree }) {
   const [rapide, setRapide] = React.useState(50);
   const [libre, setLibre] = React.useState('');
   const [nom, setNom] = React.useState('');
   const [tel, setTel] = React.useState('');
   const [message, setMessage] = React.useState('');
   const [validite, setValidite] = React.useState(VALIDITE_DEFAUT);
+  const [ref, setRef] = React.useState('');
   const [essai, setEssai] = React.useState(false); // les erreurs ne s'affichent qu'après un premier essai
   const [enCours, setEnCours] = React.useState(false);
   const [cree, setCree] = React.useState(null);
@@ -52,16 +56,17 @@ export default function FenetreNouveauBon({ etablissementId, reglages, maison, o
     verrou.current = true;
     setEnCours(true);
     try {
-      const { data, error } = await emettreBonCadeau({
+      const commun = {
         etablissementId,
         montant,
         nom: nom.trim(),
         telephone: tel.trim(),
-        moyen: m.cle,
-        libelle: perso ? m.libelle : null,
         valableJusquAu: jusquau,
         message: message.trim() || null,
-      });
+      };
+      const { data, error } = horsCaisse
+        ? await vendreBonHorsCaisse({ ...commun, refExterne: ref.trim() || null })
+        : await emettreBonCadeau({ ...commun, moyen: m.cle, libelle: perso ? m.libelle : null });
       if (error) { notify(error, 'error'); return; }
       setCree(data);
       onCree?.(data);
@@ -152,6 +157,21 @@ export default function FenetreNouveauBon({ etablissementId, reglages, maison, o
           : <span>Le bon ne périme pas.</span>}</p>
       </div>
 
+      {horsCaisse ? (
+        <div style={fst.section} data-bon-hors-caisse="">
+          <span style={fst.sectionTitre}>Encaissement</span>
+          <p style={s.aide}>
+            {montant != null
+              ? <><span>Encaissez d'abord</span> <span style={s.num}>{chf(montant)}</span> <span>CHF sur la caisse de la maison. Puis touchez le bouton : le bon est créé.</span></>
+              : <span>Choisissez d'abord le montant.</span>}
+          </p>
+          <label style={s.champLabel}>
+            <span style={fst.label}>Numéro du ticket de la caisse de la maison, facultatif</span>
+            <Input value={ref} onChange={(e) => setRef(e.target.value.slice(0, 40))} placeholder="Par exemple 10452" autoComplete="off" style={s.champ} />
+          </label>
+          <Btn variant="primary" disabled={enCours} onClick={() => encaisser(null)} style={s.moyen}>Encaissé sur la caisse de la maison</Btn>
+        </div>
+      ) : (
       <div style={fst.section} data-bon-moyens="">
         <span style={fst.sectionTitre}>Encaisser</span>
         <p style={s.aide}>
@@ -167,6 +187,7 @@ export default function FenetreNouveauBon({ etablissementId, reglages, maison, o
           ))}
         </div>
       </div>
+      )}
     </Fenetre>
   );
 }

@@ -48,6 +48,8 @@ const loadVentesPos = () => import('./pos/VentesPos.jsx');
 const loadCaisse = () => import('./caisse/Caisse.jsx');
 // Carte des boissons (22.11.2026) : cartes de boissons, formats et prix.
 const loadBoissons = () => import('./boissons/CarteBoissons.jsx');
+// Bons cadeaux (06.12.2026) : vendre et débiter les bons, avec ou sans la Caisse.
+const loadBonsCadeaux = () => import('./bonsCadeaux/BonsCadeauxModule.jsx');
 const loadSOP = () => import('./sop/SOP.jsx');
 const loadSpa = () => import('./spa/Spa.jsx');
 // Branche Hôtel (lot H0) : modules « à activer » des établissements hôteliers.
@@ -93,6 +95,7 @@ const Previsions = lazy(loadPrevisions);
 const VentesPos = lazy(loadVentesPos);
 const Caisse = lazy(loadCaisse);
 const CarteBoissons = lazy(loadBoissons);
+const BonsCadeauxModule = lazy(loadBonsCadeaux);
 const SOP = lazy(loadSOP);
 const Spa = lazy(loadSpa);
 const Hebergement = lazy(loadHebergement);
@@ -428,6 +431,14 @@ export default function LegacyModuleHost({
       // et serveur ; réglable ensuite par rôle et par personne.
       return peutOuvrirPage('caisse', user, permissions)
         ? wrap('Caisse', <Caisse user={user} etablissement={etablissement} legacyVersion={legacyVersion} />)
+        : accessDenied;
+    }
+    case 'bons_cadeaux': {
+      // Clé stricte comme la Caisse : les défauts du code la donnent à
+      // consultant, patron, resp_cuisine et serveur, comme la base
+      // (bons_cadeaux_peut_utiliser).
+      return peutOuvrirPage('bons_cadeaux', user, permissions)
+        ? wrap('Bons cadeaux', <BonsCadeauxModule user={user} etablissement={etablissement} permissions={permissions} />)
         : accessDenied;
     }
     case 'boissons': {

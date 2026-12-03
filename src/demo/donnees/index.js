@@ -30,7 +30,7 @@ import { versionsDeDepart } from '../versionsDevis.js';
 import { TVA_TAUX } from './tvaTaux.js';
 import { genererCatalogueDevis } from './devisCatalogue.js';
 import { empreinteDemo } from '../rpc.js';
-import { ETABLISSEMENT_2, ETAB_2, reglagesSecondeMaison } from './secondeMaison.js';
+import { ETABLISSEMENT_2, ETAB_2, bonsSecondeMaison, reglagesSecondeMaison } from './secondeMaison.js';
 import { alertesCuisine, commandesCadeaux, executionsDuJour, fichesEnBrouillon, procedures } from './bureau.js';
 
 // Codes de pointage de la brigade de démo (borne, lot L6) : Inès 4826,
@@ -80,8 +80,11 @@ export function creerBase(options = {}) {
   const base = baseUneMaison();
   if (options.maisons !== 2) return base;
   const seconde = reglagesSecondeMaison();
+  const bons = bonsSecondeMaison(aujourdhui());
   return {
     ...base,
+    caisse_bons_cadeaux: [...(base.caisse_bons_cadeaux || []), ...bons.caisse_bons_cadeaux],
+    caisse_bons_cadeaux_mouvements: [...(base.caisse_bons_cadeaux_mouvements || []), ...bons.caisse_bons_cadeaux_mouvements],
     etablissements: [...base.etablissements, ETABLISSEMENT_2],
     profiles: base.profiles.map((u) => ({ ...u, etablissement_ids: [...u.etablissement_ids, ETAB_2] })),
     reglages_maison: [...base.reglages_maison, ...seconde.reglages_maison],
