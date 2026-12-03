@@ -170,7 +170,7 @@ Le parcours de pointage est sauté, avec un message, les jours où aucun compte 
 ## 9. Écarts par rapport au plan
 
 1. **Export du schéma fait par Claude Code**, avec le CLI déjà authentifié, sur accord du fondateur (« Oui, lance-le ») au lieu de l'accord 2 initial. Lecture seule du schéma et des rôles.
-2. **Rôle de connexion du CLI** : pendant l'export, le CLI Supabase a affiché « Initialising login role ». Il crée ou réutilise en production un rôle de connexion temporaire pour lire le schéma. Aucune table, policy ni donnée n'a été touchée, mais c'est une action du CLI sur les rôles de la production : à connaître, et à éviter au prochain export (export fait par le fondateur depuis le tableau de bord, ou par une méthode sans création de rôle).
+2. **Rôle de connexion du CLI** : pendant l'export, le CLI Supabase a affiché « Initialising login role ». Il crée ou réutilise en production un rôle de connexion temporaire pour lire le schéma. Aucune table, policy ni donnée n'a été touchée, mais c'est une action du CLI sur les rôles de la production : à connaître, et à éviter au prochain export (export fait par le fondateur depuis le tableau de bord, ou par une méthode sans création de rôle). Vérifié le 03.12.2026, en lecture seule : le rôle `cli_login_postgres` existe toujours, avec connexion permise, membre de `postgres`, sans superutilisateur ni contournement des règles d'accès. Son mot de passe a expiré le 02.12.2026 à 21 h 54 UTC, il ne permet donc plus de se connecter. Le CLI le réactive à chaque export distant. Le supprimer serait une écriture en production : décision du fondateur, hors service.
 3. **Quatre remplacements d'adresses** dans le schéma : l'adresse des notifications (2 fois) et celle de la passerelle SMS vers un port local sans service ; le motif d'adresse du stockage et le contact des notifications vers des adresses locales.
 4. **Migration de droits par défaut** ajoutée (protection 5), non prévue au plan, imposée par un test.
 5. **Données générées non versionnées** : elles changent chaque semaine ; versionnées, elles auraient fait un diff à chaque remise à zéro.
@@ -216,3 +216,23 @@ Commit `2bc2b901` : 30 fichiers, 36 486 lignes ajoutées, 1 retirée. Dont 33 49
 2. Avant le premier push de la branche : vérifier la preview Vercel (build vert, application qui démarre).
 3. Décider à part de la protection de `npm run dev` et des previews (risque 1).
 4. Toute correction de RLS issue de la section 11 est d'abord écrite et testée sur la base locale (le test « todo » devient un test qui passe), puis appliquée en production selon les règles de déploiement : migration compatible avec le front en place, hors service.
+5. Les points 1, 3 et 4 de la section 14 sont faits avant de commencer P0-B, ou explicitement reportés.
+
+## 14. Points de la validation intermédiaire du 02.12.2026
+
+| Demande | État |
+|---|---|
+| Nettoyer le dump avant Git, garder l'original hors du dépôt | Fait. |
+| Neutraliser les appels vers la production et les services externes | Fait dans le schéma (4 remplacements, test qui le vérifie). Brevo, Lightspeed, push et IA ne partent pas : les fonctions Edge ne tournent pas en local. |
+| Vérifier fonctions, déclencheurs, valeurs par défaut | Fait (test `base.test.mjs`, comparaison de structure). |
+| 1. Reconstituer les politiques Storage | **Pas fait.** Les quatre buckets existent, sans leurs règles. À recopier depuis les migrations du dépôt, puis tester avec les comptes de test. |
+| Ne pas réactiver les crons | Respecté : aucun cron en local. |
+| 2. Vérifier le rôle temporaire de l'export, en lecture seule | Fait le 03.12.2026 (section 9, point 2). |
+| 3. Simulacres avec journal local des événements simulés | **Fondation seulement.** Les notifications et les SMS visent `host.docker.internal:54399`, un port réservé au simulacre. Aucun service n'y écoute encore : l'appel échoue sans effet et rien n'est journalisé. Les courriels de l'authentification arrivent déjà dans Mailpit (54324). |
+| 4. Document commun de gouvernance des développements | **Pas fait.** À écrire dans le dépôt, pour toutes les sessions. |
+| Incident de l'essai SQL de la session Carte QR | Consigné par cette session dans le journal des observations (0470). Pas de document d'incident séparé dans le dépôt. Rien n'a été reproduit. |
+| Vérifier `package.json`, `package-lock.json`, `vite.config.js` avant toute fusion | Noté : les trois fichiers sont modifiés par cette branche (section 5). À revoir contre `main` le jour de la fusion. |
+| Branche et worktree séparés, travail des autres sessions préservé | Fait. Aucun fichier du dossier principal n'a été modifié. |
+| Architecture extensible vers une « Samper Sandbox » | Prévue : générateur à tailles variables, port de simulacre réservé, gardes réutilisables par d'autres chantiers. Rien de plus construit, comme demandé. |
+
+Proposition : un complément court de P0-A pour les points 1, 3 et 4 (règles Storage reconstituées et testées, petit serveur local sur le port 54399 qui journalise les notifications et SMS simulés, document de gouvernance), avant d'ouvrir P0-B.
