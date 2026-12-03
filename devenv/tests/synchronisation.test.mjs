@@ -194,7 +194,7 @@ test('synchronisation : le manifeste réel se vérifie contre le commit cible du
   assert.equal(sources.length, m.migrations.length);
   const etapes = planifier(m, { dossier: DOSSIER_REEL, exigerComplet: true });
   assert.ok(etapes.every((e) => e.etat === 'conforme'));
-  assert.deepEqual(etapes.map((e) => e.nature), ['protection', 'snapshot', 'snapshot', ...m.migrations.map(() => 'migration'), 'protection', 'protection'], 'protections de la sandbox après les migrations de l\'application');
+  assert.deepEqual(etapes.map((e) => e.nature), ['protection', 'snapshot', 'snapshot', 'protection', ...m.migrations.map(() => 'migration'), 'protection'], 'reconstitution du stockage juste après le snapshot (P0-B-11), liste blanche pg_net après les migrations de l\'application');
   const sn = verifierSnapshot(m);
   if (sn.statut === 'export-absent') {
     t.skip('export brut du 02.12.2026 absent de ce poste : snapshot non confronté au catalogue indépendant');
@@ -219,6 +219,24 @@ test('synchronisation : comparaison attribuée, écart non déclaré et effet sa
   decouper('CREATE TABLE "devenv"."identite" (\n    "cle" "text"\n);\nSET SESSION AUTHORIZATION "postgres";\n', formes);
   assert.equal(formes.devenv, 3);
   assert.equal(formes.session, 1);
+});
+
+test('synchronisation : un écart du stockage s\'attribue à un effet déclaré, jamais au relevé ; non déclaré ou sans trace, il est signalé (P0-B-11)', async () => {
+  const { comparerStockage, attribuerTout } = await import('../scripts/comparer-schema.mjs');
+  const policy = (nom, using) => ({ nom, cmd: 'DELETE', roles: 'authenticated', using, with_check: '' });
+  const releve = { buckets: [{ id: 'documents', public: false, file_size_limit: null, allowed_mime_types: ['application/pdf'] }], policies: [policy('p_a', 'avant'), policy('p_b', 'b')] };
+  const local = { buckets: releve.buckets, policies: [policy('p_a', 'après'), policy('p_b', 'b'), policy('p_c', 'nouvelle')] };
+  const s = comparerStockage(() => JSON.stringify(local), { releve });
+  assert.equal(s.seulementProduction.length, 1);
+  assert.equal(s.seulementLocal.length, 2);
+  assert.deepEqual(s.ecarts.map((e) => `${e.cote}:${e.cle}`).sort(), ['local:policy:storage.objects.p_a', 'local:policy:storage.objects.p_c', 'reference:policy:storage.objects.p_a']);
+  const vide = { seulementReference: [], seulementLocal: [] };
+  const a = attribuerTout(vide, s, { migrations: [{ id: 'm1', effets: ['policy:storage.objects.p_a', 'policy:storage.objects.p_z'] }] });
+  assert.equal(a.attribues.m1, 2);
+  assert.deepEqual(a.nonAttribues.map((x) => x.cle), ['policy:storage.objects.p_c'], 'une policy que rien ne déclare reste un écart');
+  assert.deepEqual(a.effetsSansTrace, [{ migration: 'm1', effet: 'policy:storage.objects.p_z' }]);
+  const t = comparerStockage(() => JSON.stringify({ buckets: [], policies: releve.policies }), { releve });
+  assert.deepEqual(attribuerTout(vide, t, { migrations: [{ id: 'm1', effets: ['policy:storage.objects.p_a'] }] }).nonAttribues.map((x) => x.cle), ['bucket:storage.buckets.documents'], 'un bucket manquant n\'est jamais couvert par un effet de policy');
 });
 
 test('synchronisation : une cible distante est refusée avant toute lecture, en plan comme en exécution', () => {
@@ -278,15 +296,18 @@ test('synchronisation : un échec ou une interruption bloque les tests de la bas
 
 test('synchronisation : après reconstruction, historique dans l\'ordre du manifeste et protections de la sandbox en place', async () => {
   const { psql } = await import('./outils.mjs');
-  const { comparerStockage } = await import('../scripts/comparer-schema.mjs');
+  const { comparerStockage, attribuer } = await import('../scripts/comparer-schema.mjs');
   const m = chargerManifeste();
   const historique = psql('select string_agg(version, \' \' order by version) from supabase_migrations.schema_migrations;').split(' ');
   assert.deepEqual(historique, versionsAttendues(m), 'base locale non synchronisée : lancer npm run db:synchroniser');
-  const dernieres = historique.slice(-2);
-  assert.ok(dernieres.every((v) => v.startsWith('20261203')), 'les protections ne passent pas après les migrations de l\'application');
+  const fin = m.sandboxOverlays.filter((o) => o.position === 'apres-migrations').map((o) => o.fichier.slice(0, 14));
+  assert.deepEqual(historique.slice(-fin.length), fin, 'les protections de la sandbox passent après les migrations de l\'application');
+  const apresSnapshot = m.sandboxOverlays.filter((o) => o.position === 'apres-snapshot').map((o) => o.fichier.slice(0, 14));
+  const debut = m.sandboxOverlays.filter((o) => o.position === 'avant-snapshot').length + m.snapshot.fichiers.length;
+  assert.deepEqual(historique.slice(debut, debut + apresSnapshot.length), apresSnapshot, 'la reconstitution du stockage passe juste après le snapshot, avant les migrations qui la corrigent');
   assert.equal(psql("select tgenabled::text from pg_trigger where tgname = 'pg_net_liste_blanche' and tgrelid = 'net.http_request_queue'::regclass;"), 'O');
   const s = comparerStockage(psql);
-  assert.deepEqual([s.seulementProduction, s.seulementLocal], [[], []]);
+  assert.deepEqual(attribuer(s.ecarts, m).nonAttribues, [], 'tout écart du stockage avec le relevé de production est déclaré par une migration du manifeste');
   assert.equal(psql("select valeur from devenv.identite where cle = 'projet';"), 'samper-hi-local');
   for (const x of m.migrations) {
     assert.equal(psql(`select count(*) from supabase_migrations.schema_migrations where version = '${x.fichierLocal.slice(0, 14)}';`), '1', x.id);

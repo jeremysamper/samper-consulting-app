@@ -166,8 +166,9 @@ Ordre de reconstruction (`supabase/migrations/`) :
 |---|---|
 | `20261201000000_*` | droits par défaut de la sandbox, avant le snapshot |
 | `20261202000000_*`, `20261202000001_*` | snapshot du 02.12.2026 (immuable) |
+| `20261202050000_*` | règles du stockage de la production reconstituées (relevé du 03.12.2026), juste après le snapshot : une migration de l'application qui les corrige passe après elles (P0-B-11) |
 | `20261202100001_app_*` et suivants | copies des migrations de l'application, dans l'ordre du manifeste, identiques octet pour octet à leur source |
-| `20261203000000_*`, `20261203000001_*` | protections de la sandbox (règles du stockage, liste blanche `pg_net`), après les migrations de l'application |
+| `20261203000001_*` | protection de la sandbox (liste blanche `pg_net`), après les migrations de l'application |
 
 Refus, sans rien écrire : un fichier de la séquence absent du manifeste, un fichier de retour arrière (`rollback`), une empreinte qui a changé (source, copie ou snapshot), une source hors de `supabase/migrations/` (dossiers `data-*`, essais, vérifications), une migration non approuvée, une dépendance manquante, une cible distante, un verrou tenu par un autre dossier, et dans le contenu : l'identifiant du projet de production, une clé ou un jeton, une destination externe, une adresse électronique, un numéro de téléphone, une écriture de données réelles au premier niveau, un vidage de table.
 
@@ -220,7 +221,7 @@ Le nettoyage remplace les adresses de production par des adresses locales et ref
 ## Limites connues
 
 - Les fonctions Edge ne tournent pas en local : l'IA et les envois par mail ne répondent pas ; les notifications et les SMS appelés par la base arrivent au simulacre.
-- Les trois tâches planifiées de la production ne sont pas reproduites. Les règles des fichiers stockés le sont (`supabase/migrations/20261203000000_stockage_politiques.sql`).
+- Les trois tâches planifiées de la production ne sont pas reproduites. Les règles des fichiers stockés le sont (`supabase/migrations/20261202050000_stockage_politiques.sql`, puis les migrations de l'application qui les corrigent ; un écart avec le relevé de production n'est accepté par `db:comparer-schema` que s'il est déclaré dans les effets d'une migration du manifeste).
 - L'ancienne application (`/index.html`) charge ses bibliothèques depuis des CDN publics : sous la garde, elle ne démarre pas entièrement.
 - Les conteneurs Docker gardent une sortie réseau (mesurée le 03.12.2026 vers un écouteur factice du poste). `pg_net` est filtré par la base et aucune fonction ni valeur par défaut du schéma ne vise un hôte externe (test `base.test.mjs`), mais ce n'est pas un blocage réseau.
 - `vite.config.js` importe `devenv/vite-garde-localdb.mjs` et `devenv/vite-garde-cible.mjs` : le dossier `devenv/` doit rester envoyé à Vercel (ne pas l'ajouter à `.vercelignore`).

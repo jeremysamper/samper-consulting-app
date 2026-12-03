@@ -99,7 +99,7 @@ function decrireEtapes(etapes) {
 /** Étape 7 : la base reconstruite correspond au manifeste et garde ses protections. */
 export async function validerBase(manifeste) {
   const { psql } = await import('../tests/outils.mjs');
-  const { comparer, comparerStockage } = await import('./comparer-schema.mjs');
+  const { comparer, comparerStockage, attribuerTout } = await import('./comparer-schema.mjs');
   const { PERSONAS } = await import('./generer-donnees.mjs');
   const { PARAMETRES_TESTS } = await import('./parametres-tests.mjs');
   const fautes = [];
@@ -115,7 +115,6 @@ export async function validerBase(manifeste) {
 
   const s = comparerStockage(psql);
   rapport.stockage = { elements: s.elements, seulementProduction: s.seulementProduction.length, seulementLocal: s.seulementLocal.length };
-  if (s.seulementProduction.length || s.seulementLocal.length) fautes.push(`stockage différent du relevé de production (${s.seulementProduction.length} et ${s.seulementLocal.length} écarts)`);
 
   const identite = lireIdentiteBase();
   if (identite !== PROJET_LOCAL) fautes.push(`marqueur de la base : ${identite ?? 'absent'}`);
@@ -132,20 +131,26 @@ export async function validerBase(manifeste) {
   if (parametres !== attendus || !(shifts > 0)) fautes.push(`données synthétiques inattendues (${parametres}, ${shifts} shifts)`);
 
   const d = comparer({ manifeste });
+  // Schéma et stockage attribués ensemble : un effet sur une policy de
+  // storage.objects laisse sa trace au niveau du stockage (P0-B-11).
+  const a = attribuerTout(d, s, manifeste);
+  const stockageNonAttribues = a.nonAttribues.filter((x) => s.ecarts.includes(x)).length;
+  rapport.stockage.nonAttribues = stockageNonAttribues;
   rapport.schema = {
     lignesReference: d.lignesReference,
     ecarts: d.seulementReference.length + d.seulementLocal.length,
-    attribues: d.attribution.attribues,
-    nonAttribues: d.attribution.nonAttribues.length,
-    effetsSansTrace: d.attribution.effetsSansTrace.length,
+    attribues: a.attribues,
+    nonAttribues: a.nonAttribues.length - stockageNonAttribues,
+    effetsSansTrace: a.effetsSansTrace.length,
   };
-  if (d.attribution.nonAttribues.length) fautes.push(`${d.attribution.nonAttribues.length} écarts de schéma non attribués à une migration du manifeste`);
-  if (d.attribution.effetsSansTrace.length) fautes.push(`${d.attribution.effetsSansTrace.length} effets déclarés sans trace dans le schéma`);
+  if (stockageNonAttribues) fautes.push(`stockage différent du relevé de production sans migration du manifeste qui le déclare (${stockageNonAttribues} écarts)`);
+  if (a.nonAttribues.length - stockageNonAttribues) fautes.push(`${a.nonAttribues.length - stockageNonAttribues} écarts de schéma non attribués à une migration du manifeste`);
+  if (a.effetsSansTrace.length) fautes.push(`${a.effetsSansTrace.length} effets déclarés sans trace dans le schéma ni le stockage`);
 
   if (fautes.length) {
     const e = new RefusSynchro(`validation refusée :\n  - ${fautes.join('\n  - ')}`);
     e.rapport = rapport;
-    e.comparaison = d;
+    e.comparaison = { ...d, attribution: a };
     throw e;
   }
   return rapport;
@@ -219,7 +224,7 @@ async function synchroniser({ planSeul }) {
     ecrireEtat({ etat: 'en-cours', etape });
     const rapport = await validerBase(manifeste);
     ecrireEtat({ etat: 'valide', etape: 'terminee', rapport });
-    console.log(`Validation : historique ${rapport.historique} migrations dans l'ordre du manifeste ; liste blanche pg_net ${rapport.listeBlanchePgNet} ; stockage ${rapport.stockage.elements} éléments, 0 écart ; personas ${rapport.personas} ; ${rapport.donnees.shifts} shifts (${rapport.donnees.parametres}).`);
+    console.log(`Validation : historique ${rapport.historique} migrations dans l'ordre du manifeste ; liste blanche pg_net ${rapport.listeBlanchePgNet} ; stockage ${rapport.stockage.elements} éléments, ${rapport.stockage.seulementProduction + rapport.stockage.seulementLocal} écart(s) avec le relevé de production, ${rapport.stockage.nonAttribues} non attribué(s) ; personas ${rapport.personas} ; ${rapport.donnees.shifts} shifts (${rapport.donnees.parametres}).`);
     console.log(`Schéma : ${rapport.schema.ecarts} lignes d'écart avec le snapshot, toutes attribuées (${Object.entries(rapport.schema.attribues).map(([k, n]) => `${k} ${n}`).join(', ')}), 0 effet déclaré sans trace.`);
     console.log('Synchronisation réussie. Parité avec la production actualisée : non vérifiée (aucun relevé distant).');
   } catch (e) {

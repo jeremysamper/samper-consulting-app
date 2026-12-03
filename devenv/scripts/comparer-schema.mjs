@@ -15,7 +15,10 @@
 //    déclaré doit laisser une trace. La référence n'est jamais régénérée
 //    depuis la base contrôlée.
 // 3. Stockage : buckets et policies de storage.objects comparés au relevé de
-//    production en lecture seule du 03.12.2026.
+//    production en lecture seule du 03.12.2026. Le relevé n'est jamais modifié :
+//    un écart doit être attribué, comme au niveau 2, à un effet déclaré
+//    d'une migration du manifeste (policy:storage.objects.<nom>, depuis
+//    P0-B-11) ; tout écart non déclaré fait échouer la comparaison.
 // La parité avec la production actualisée n'est pas établie par cette
 // commande : elle demanderait un relevé distant récent, que seul Jérémy autorise.
 //
@@ -250,17 +253,32 @@ function cleStockage(genre, o) {
   return `policy ${o.nom} ${o.cmd} ${o.roles} using=${espaces(o.using)} check=${espaces(o.with_check)}`;
 }
 
-export function comparerStockage(psqlLocal) {
-  const releve = JSON.parse(fs.readFileSync(RELEVE_STOCKAGE, 'utf8'));
+export function comparerStockage(psqlLocal, { releve = JSON.parse(fs.readFileSync(RELEVE_STOCKAGE, 'utf8')) } = {}) {
   const local = JSON.parse(psqlLocal(REQUETE_STOCKAGE));
-  const lister = (s) => [...s.buckets.map((b) => cleStockage('bucket', b)), ...s.policies.map((p) => cleStockage('policy', p))];
+  const objets = new Map();
+  const lister = (s) => [
+    ...s.buckets.map((b) => { const l = cleStockage('bucket', b); objets.set(l, `bucket:storage.buckets.${b.id}`); return l; }),
+    ...s.policies.map((p) => { const l = cleStockage('policy', p); objets.set(l, `policy:storage.objects.${p.nom}`); return l; }),
+  ];
   const ref = new Set(lister(releve));
   const loc = new Set(lister(local));
+  const seulementProduction = [...ref].filter((l) => !loc.has(l));
+  const seulementLocal = [...loc].filter((l) => !ref.has(l));
   return {
     elements: ref.size,
-    seulementProduction: [...ref].filter((l) => !loc.has(l)),
-    seulementLocal: [...loc].filter((l) => !ref.has(l)),
+    seulementProduction,
+    seulementLocal,
+    // Même forme que les écarts du niveau 2, pour l'attribution au manifeste.
+    ecarts: [
+      ...seulementProduction.map((ligne) => ({ cote: 'reference', cle: objets.get(ligne), ligne })),
+      ...seulementLocal.map((ligne) => ({ cote: 'local', cle: objets.get(ligne), ligne })),
+    ],
   };
+}
+
+/** Attribution commune des écarts du schéma (niveau 2) et du stockage (niveau 3). */
+export function attribuerTout(d, s, manifeste) {
+  return attribuer([...d.seulementReference, ...d.seulementLocal, ...s.ecarts], manifeste);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -272,7 +290,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const s = comparerStockage(psql);
     const i = process.argv.indexOf('--rapport');
     if (i > 0) fs.writeFileSync(process.argv[i + 1], JSON.stringify({ snapshot: sn, ...d, stockage: s }, null, 2));
-    const a = d.attribution;
+    const a = attribuerTout(d, s, manifeste);
+    const stockageNonAttribues = a.nonAttribues.filter((x) => s.ecarts.includes(x)).length;
     console.log(sn.statut === 'conforme'
       ? 'Snapshot : empreintes conformes au manifeste ; l\'export brut du 02.12.2026 (hors dépôt) a ses empreintes et son nettoyage redonne exactement le snapshot.'
       : `Snapshot : ${sn.statut === 'export-absent' ? 'NON VÉRIFIÉ sur ce poste' : 'ÉCART'} (${sn.fautes.join(' ; ')}).`);
@@ -281,11 +300,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     console.log(`Écarts de forme écartés (snapshot/local) : CHECK normalisés ${d.formesReference.check}/${d.formesLocal.check}, SESSION AUTHORIZATION ${d.formesReference.session}/${d.formesLocal.session}, lignes devenv ${d.formesReference.devenv}/${d.formesLocal.devenv}, virgules finales ${d.formesReference.virgules}/${d.formesLocal.virgules}.`);
     for (const x of a.nonAttribues.slice(0, 30)) console.log(`  non attribué > [${x.cote}] ${x.cle} : ${x.ligne.slice(0, 140)}`);
     for (const x of a.effetsSansTrace) console.log(`  sans trace > ${x.migration} : ${x.effet}`);
-    console.log(`Stockage (buckets et policies) comparé au relevé de production : ${s.elements} éléments. Seulement en production : ${s.seulementProduction.length}. Seulement en local : ${s.seulementLocal.length}.`);
+    console.log(`Stockage (buckets et policies) comparé au relevé de production : ${s.elements} éléments. Seulement en production : ${s.seulementProduction.length}. Seulement en local : ${s.seulementLocal.length}. Non attribués : ${stockageNonAttribues}.`);
     for (const l of s.seulementProduction) console.log('  production > ' + l.slice(0, 200));
     for (const l of s.seulementLocal) console.log('  local      > ' + l.slice(0, 200));
     console.log(`Parité avec la production actualisée : ${manifeste.target.productionVerification === 'verifiee' ? 'vérifiée' : 'non vérifiée'} (cible ${manifeste.target.gitCommit.slice(0, 12)}, aucun relevé distant postérieur au snapshot du ${manifeste.snapshot.date}).`);
-    if (sn.statut === 'ecart' || a.nonAttribues.length || a.effetsSansTrace.length || s.seulementProduction.length || s.seulementLocal.length) process.exit(1);
+    if (sn.statut === 'ecart' || a.nonAttribues.length || a.effetsSansTrace.length) process.exit(1);
   } catch (e) {
     console.error(e.message);
     process.exit(1);

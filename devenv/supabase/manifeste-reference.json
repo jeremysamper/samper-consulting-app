@@ -457,6 +457,50 @@
         "declencheur:public.ordres_travail.trg_ordres_travail_verif_affectation",
         "fonction:public.hotel_verif_affectation"
       ]
+    },
+    {
+      "id": "20261203_documents_ecriture_droits",
+      "source": {
+        "gitCommit": "688cb2dbde08384d7d21ce80aa2a60e5b7ce5679",
+        "gitRef": "hi-p0b-11 (branche locale, non poussée)",
+        "chemin": "supabase/migrations/20261203_documents_ecriture_droits.sql",
+        "blob": "b94b4c384e64bf06ac555ac0264ceafa8bffa456"
+      },
+      "sha256": "aa2841c0ded98dac1d52f4e2ceb1b110908e57feca657faadfbc9a8a1e74acfc",
+      "sha256Local": "aa2841c0ded98dac1d52f4e2ceb1b110908e57feca657faadfbc9a8a1e74acfc",
+      "fichierLocal": "20261202100010_app_20261203_documents_ecriture_droits.sql",
+      "dependances": [],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-03",
+        "par": "lot P0-B-11",
+        "constats": [
+          "Changement de comportement, pas une migration additive : l'écriture devient plus stricte, la lecture ne change pas. Les policies documents_insert, documents_update, documents_delete et documents_storage_insert, documents_storage_update, documents_storage_delete sont remplacées (drop puis create, mêmes noms), jamais doublées ; documents_select et documents_storage_select restent.",
+          "Documents de la maison : droit Modifier du module (user_peut_gerer('documents', consultant et patron par défaut), case de la personne puis du rôle), maison et visibilité ; une ligne ne pointe que vers un fichier de sa maison, hors achats ; un document ne change pas de maison (déclencheur AFTER UPDATE OF etablissement_id, 23514 DOCUMENTS_ETABLISSEMENT_FIXE, sans contrôle hors session) ; dans le bucket, un remplacement ne vise qu'un fichier suivi par une ligne de sa maison, un déplacement est donc refusé.",
+          "Pièces d'achat (<maison>/achats/<document>/<fichier>, forme exacte) : droit d'ouvrir l'Inventaire (user_peut_ouvrir, nouvelle fonction, même lecture que l'écran) ; dépôt seulement pour un document d'achat pas encore enregistré ; jamais remplacées ni déplacées ; suppression par le droit Modifier de l'Inventaire (droit factures_achat en plus pour un document réglé), ou par la personne qui a déposé quand le document n'existe pas (retour arrière d'un import). Flux de l'Inventaire inchangé.",
+          "Fonctions SECURITY DEFINER, search_path vide, références qualifiées ; documents_stockage_ecriture et user_peut_ouvrir exécutables par authenticated et service_role seulement ; fonction du déclencheur sans droit d'exécution. Aucune donnée modifiée ni supprimée ; relevé NOTICE des lignes et objets hors forme. Gardes sur les colonnes, fonctions et policies ; idempotente ; begin et commit dans le fichier ; lock_timeout 3 s. Essayée en local : application, rejeu, retour arrière, rejeu du retour, reprise, dans une transaction annulée.",
+          "Aucune livraison front nécessaire : l'écran Documents garde déjà l'écriture par canManageModule(role, 'documents') et l'Inventaire ouvre le dépôt à qui a le module."
+        ]
+      },
+      "production": {
+        "statut": "non-appliquee",
+        "preuves": [
+          "Écrite dans le lot local P0-B-11 le 03.12.2026, branche hi-p0b-11 non poussée ; application en production par Jérémy seulement, hors service, après le relevé en lecture seule décrit dans la livraison."
+        ]
+      },
+      "effets": [
+        "fonction:public.user_peut_ouvrir",
+        "fonction:public.documents_stockage_ecriture",
+        "fonction:public.documents_garde_etablissement",
+        "declencheur:public.documents.trg_documents_garde_etablissement",
+        "policy:public.documents.documents_insert",
+        "policy:public.documents.documents_update",
+        "policy:public.documents.documents_delete",
+        "policy:storage.objects.documents_storage_insert",
+        "policy:storage.objects.documents_storage_update",
+        "policy:storage.objects.documents_storage_delete"
+      ]
     }
   ],
   "sandboxOverlays": [
@@ -467,10 +511,10 @@
       "role": "droits par défaut de la pile locale ramenés à ceux de la production avant le snapshot (lot P0-A)"
     },
     {
-      "fichier": "20261203000000_stockage_politiques.sql",
+      "fichier": "20261202050000_stockage_politiques.sql",
       "sha256": "34680ba4d1c69a445c98d10d8b30aa9279c24c7a2c193ae9e1ec56d95e3d6c56",
-      "position": "apres-migrations",
-      "role": "policies de storage.objects reconstituées, comparées au relevé de production du 03.12.2026 (lot P0-A.1)"
+      "position": "apres-snapshot",
+      "role": "policies de storage.objects reconstituées, comparées au relevé de production du 03.12.2026 (lot P0-A.1) ; contenu inchangé, rangées après le snapshot et avant les migrations de l'application depuis P0-B-11, pour qu'une migration qui corrige une policy du stockage ne soit pas écrasée par la reconstitution"
     },
     {
       "fichier": "20261203000001_pg_net_liste_blanche.sql",

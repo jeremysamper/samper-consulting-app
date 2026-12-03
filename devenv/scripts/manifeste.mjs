@@ -5,6 +5,10 @@
 //   1. protections posées avant le snapshot (droits par défaut) ;
 //   2. le snapshot immuable du 02.12.2026 (schéma de la production nettoyé,
 //      réglages des rôles) ;
+//   2 bis. l'état de la production que le snapshot ne contient pas, reconstitué
+//      juste après lui (policies de storage.objects, lot P0-A.1 ; rangées ici
+//      depuis P0-B-11 pour qu'une migration de l'application qui les corrige
+//      ne soit pas écrasée par la reconstitution) ;
 //   3. les migrations de l'application postérieures au snapshot, inspectées une
 //      par une et approuvées, copiées depuis le commit cible (git, lecture
 //      locale seulement) sous un nom local qui les range avant les protections ;
@@ -84,7 +88,7 @@ export function chargerManifeste(fichier = FICHIER_MANIFESTE) {
     vus.add(f.fichier);
   }
   for (const o of m.sandboxOverlays) {
-    if (!['avant-snapshot', 'apres-migrations'].includes(o.position)) throw new RefusManifeste(`position inconnue pour ${o.fichier} (${o.position}).`);
+    if (!['avant-snapshot', 'apres-snapshot', 'apres-migrations'].includes(o.position)) throw new RefusManifeste(`position inconnue pour ${o.fichier} (${o.position}).`);
   }
   const ids = new Set();
   for (const x of m.migrations) {
@@ -201,6 +205,7 @@ export function sequenceAttendue(m) {
   return [
     ...m.sandboxOverlays.filter((o) => o.position === 'avant-snapshot').map((o) => ({ fichier: o.fichier, sha256: o.sha256, nature: 'protection' })),
     ...m.snapshot.fichiers.map((f) => ({ fichier: f.fichier, sha256: f.sha256, nature: 'snapshot' })),
+    ...m.sandboxOverlays.filter((o) => o.position === 'apres-snapshot').map((o) => ({ fichier: o.fichier, sha256: o.sha256, nature: 'protection' })),
     ...m.migrations.map((x) => ({ fichier: x.fichierLocal, sha256: x.sha256Local, nature: 'migration', id: x.id })),
     ...m.sandboxOverlays.filter((o) => o.position === 'apres-migrations').map((o) => ({ fichier: o.fichier, sha256: o.sha256, nature: 'protection' })),
   ];

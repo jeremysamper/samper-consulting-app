@@ -137,7 +137,7 @@
     // Buckets de la production, relevés en lecture seule le 03.12.2026 (lot P0-A.1) :
     // mêmes noms, même visibilité, mêmes plafonds et mêmes types. site-medias
     // appartient au site vitrine (son dépôt), qui partage la même base.
-    // Les règles d'accès : migration 20261203000000_stockage_politiques.sql.
+    // Les règles d'accès : migration 20261202050000_stockage_politiques.sql.
     "buckets": {
       "documents": { "public": false, "file_size_limit": "50MiB", "allowed_mime_types": ["application/pdf", "image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"] },
       "messages-vocaux": { "public": false, "file_size_limit": "3MiB", "allowed_mime_types": ["audio/mp4", "audio/webm"] },

@@ -2,10 +2,12 @@
 // jetons du serveur d'authentification local et le vrai service Storage.
 //
 // Chaque test vérifie l'état effectif reconstitué (migration
-// 20261203000000_stockage_politiques.sql, identique au relevé de production) :
-// ce qui doit passer passe, ce qui doit être refusé l'est. Une règle trop large
-// n'est pas corrigée : son test porte « état effectif » et l'écart est écrit
-// dans le rapport P0-A.1 pour P0-B.
+// 20261202050000_stockage_politiques.sql, identique au relevé de production,
+// rangée après le snapshot depuis P0-B-11), puis corrigé par les migrations de
+// l'application inscrites au manifeste (P0-B-11 : écriture du bucket
+// documents) : ce qui doit passer passe, ce qui doit être refusé l'est. Une
+// règle trop large non encore corrigée porte « état effectif » et l'écart est
+// écrit dans le rapport P0-A.1 pour P0-B.
 //
 // Les fichiers d'essai sont posés sous un préfixe propre à chaque passage et
 // retirés à la fin par le rôle de service local.
@@ -111,24 +113,18 @@ test('documents : dépôt, remplacement et suppression dans l\'autre maison refu
   assert.deepEqual((await telecharger(c.patron_alpha, 'documents', chemin)).texte, PDF, 'contenu intact');
 });
 
-test('documents, état effectif : tout rôle de la maison remplace et supprime un fichier visible (à revoir en P0-B)', async () => {
+// Lot P0-B-11 (migration 20261203_documents_ecriture_droits.sql) : l'ancien
+// test « état effectif » (tout rôle de la maison remplaçait et supprimait un
+// fichier visible) s'est inversé, et le todo P0-B qui décrivait l'état attendu
+// est devenu ce vrai test. Matrice complète : documents.test.mjs.
+test('documents : un serveur ne remplace pas et un cuisinier ne supprime pas un document de la maison (P0-B-11)', async () => {
   const chemin = `${A}/${ESSAI}-equipe.pdf`;
   assert.equal((await poser(c.patron_alpha, 'documents', chemin, PDF, 'application/pdf')).error, null);
   const remplace = await c.serveur_alpha.storage.from('documents').update(chemin, Buffer.from('%PDF-1.4 remplacé par un serveur'), { contentType: 'application/pdf' });
-  assert.equal(remplace.error, null, 'un serveur remplace le fichier (aucune garde de rôle)');
-  assert.equal((await retirer(c.cuisinier_alpha, 'documents', chemin)).retires, 1, 'un cuisinier le supprime (aucune garde de rôle)');
-  assert.equal(existe('documents', chemin), false);
-});
-
-// Lot P0-B1 : l'état attendu du test précédent. Le jour du correctif, ce todo
-// devient un vrai test et le test « état effectif » ci-dessus s'inverse.
-test('P0-B : un serveur ou un cuisinier ne devrait pas pouvoir remplacer ni supprimer un document de la maison', { todo: 'P0-B-11, policies documents_storage_update et documents_storage_delete sans garde de rôle' }, async () => {
-  const chemin = `${A}/${ESSAI}-equipe-attendu.pdf`;
-  assert.equal((await poser(c.patron_alpha, 'documents', chemin, PDF, 'application/pdf')).error, null);
-  const remplace = await c.serveur_alpha.storage.from('documents').update(chemin, Buffer.from('%PDF-1.4 remplacé par un serveur'), { contentType: 'application/pdf' });
-  const retires = (await retirer(c.cuisinier_alpha, 'documents', chemin)).retires;
-  assert.ok(remplace.error, 'un serveur remplace le document');
-  assert.equal(retires, 0, 'un cuisinier supprime le document');
+  assert.ok(remplace.error, 'un serveur ne remplace pas le document');
+  assert.equal((await retirer(c.cuisinier_alpha, 'documents', chemin)).retires, 0, 'un cuisinier ne supprime pas le document');
+  assert.ok(existe('documents', chemin), 'le fichier est toujours là');
+  assert.deepEqual((await telecharger(c.patron_alpha, 'documents', chemin)).texte, PDF, 'contenu intact');
 });
 
 test('documents : un fichier d\'un dossier réservé à la direction ne se lit, ne se signe ni ne se supprime par l\'équipe', async () => {
