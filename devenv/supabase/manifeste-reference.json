@@ -505,27 +505,28 @@
     {
       "id": "20261203_absences_motifs_expand",
       "source": {
-        "gitCommit": "5e7438d17142027d090e92584f933eef6b9c4298",
-        "gitRef": "hi-p0b-03 (branche locale, non poussée)",
+        "gitCommit": "27e3e22ad4bcd31704fc7e69799143e268bfd6d9",
+        "gitRef": "hi-p0b-20 (branche locale, non poussée)",
         "chemin": "supabase/migrations/20261203_absences_motifs_expand.sql",
-        "blob": "826dba04aa1e140159b500663c5993803e9fae9f"
+        "blob": "d8466317726972ff9e219447d9714fb50cc5b05b"
       },
-      "sha256": "ad45871892dfbfd8ff0b91ddd95ade84fd1c113d7e9e6aba8bd8a54f4904d430",
-      "sha256Local": "ad45871892dfbfd8ff0b91ddd95ade84fd1c113d7e9e6aba8bd8a54f4904d430",
+      "sha256": "4f2370227972bc5b0a6b6e9aa8a9f1869bc9726983cfb2032ce6e4fc32f87f85",
+      "sha256Local": "4f2370227972bc5b0a6b6e9aa8a9f1869bc9726983cfb2032ce6e4fc32f87f85",
       "fichierLocal": "20261202100011_app_20261203_absences_motifs_expand.sql",
       "dependances": [],
       "adaptations": [],
       "inspection": {
         "statut": "approuvee",
         "date": "2026-12-03",
-        "par": "lot P0-B-03, corrigée dans le lot P0-B-04",
+        "par": "lot P0-B-03, corrigée dans les lots P0-B-04 et P0-B-20",
         "constats": [
           "Migration additive (Expand) : public.absences, ses policies, ses privilèges, sa publication et sa colonne motif ne changent pas ; les fronts en ligne et les anciens bundles lisent comme avant.",
           "Table public.absences_motifs : une ligne par absence (absence_id clé primaire, clé étrangère différée vers absences, on update et on delete cascade), maison, personne et motif sous la même liste que absences.motif ; index sur la maison et la personne ; RLS activée ; une seule policy, de lecture : la personne concernée dans sa maison, ou le droit absences_motifs (user_peut_gerer, consultant et patron par défaut, case par rôle ou par personne) ; aucune écriture pour authenticated ; jamais publiée en temps réel.",
           "Déclencheur trg_absences_motif (BEFORE INSERT OR UPDATE, SECURITY DEFINER, search_path vide) : recopie le motif saisi à la création ; à la modification, ne change le motif confidentiel que s'il diffère de l'ancien et n'est pas la valeur neutre, et seulement avec le droit (42501 ABSENCE_MOTIF_RESERVE) ; changer la personne ou la maison d'une absence exige aussi le droit (revue de sécurité, commit d8e05704) ; hors session (rôle de service), aucun contrôle de droit.",
           "absences_motif_neutre() rend NULL dans cette étape ; absence_motif_corriger(id, motif) corrige un motif par la voie confidentielle (droit et maison exigés, 22023 ABSENCE_MOTIF_INCONNU pour un motif hors liste). Fonctions SECURITY DEFINER, search_path vide, références qualifiées ; la fonction du déclencheur sans droit d'exécution.",
           "Données : chaque absence existante reçoit sa ligne confidentielle (copie de absences.motif), relevé NOTICE et refus si le compte diffère ; rien n'est modifié ni supprimé dans absences. Gardes de structure et refus si le Contract est déjà passé ; idempotente ; begin et commit dans le fichier ; lock_timeout 3 s. Essayée en local : application, rejeu, retour arrière, rejeu du retour, reprise (devenv/tests/absences.test.mjs).",
-          "Correctif de la réserve de la revue de P0-B-03 (lot P0-B-04, commit 5e7438d1) : absence_motif_corriger exige aussi le droit de gérer le planning (user_peut_gerer('planning', consultant, patron, resp_cuisine), même expression que la policy absences_update). Défaut démontré avant le correctif (commit 170d16c9) : un compte qui n'avait que le droit absences_motifs corrigeait le motif d'un collègue par la fonction, alors que l'écriture sur absences lui était refusée. Signature, droits d'exécution, messages et codes inchangés ; aucun écran n'appelle la fonction."
+          "Correctif de la réserve de la revue de P0-B-03 (lot P0-B-04, commit 5e7438d1) : absence_motif_corriger exige aussi le droit de gérer le planning (user_peut_gerer('planning', consultant, patron, resp_cuisine)). Défaut démontré avant le correctif (commit 170d16c9) : un compte qui n'avait que le droit absences_motifs corrigeait le motif d'un collègue par la fonction, alors que l'écriture sur absences lui était refusée. Signature, droits d'exécution, messages et codes inchangés ; aucun écran n'appelle la fonction.",
+        "Correctif de la revue de P0-B-04 (lot P0-B-20, commit 27e3e22a) : les rôles par défaut du droit planning de absence_motif_corriger étaient recopiés d'une ancienne définition et omettaient la gouvernante, que la policy absences_update de la base synchronisée porte depuis 20261127_roles_hotel_droits (relu dans pg_policy). La fonction exige désormais user_peut_gerer('planning', consultant, patron, resp_cuisine, gouvernante), comme la policy. Défaut démontré avant le correctif : une gouvernante habilitée aux motifs écrivait directement sur absences et se voyait refuser la fonction (42501 ABSENCE_MOTIF_RESERVE). Matrice des dix profils de la revue sur l'écriture directe et la fonction, et contrôle, rôle par rôle sur les onze rôles de l'application, que la policy et la fonction donnent le même droit planning (devenv/tests/absences.test.mjs). Signature, droits d'exécution, messages et codes inchangés."
         ]
       },
       "production": {
