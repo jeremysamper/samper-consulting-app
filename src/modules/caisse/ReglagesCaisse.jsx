@@ -4,6 +4,8 @@ import { notify } from '../../components/toast/index.js';
 import { makeSearchMatcher } from '../../utils/searchText.js';
 import { zurichDateHeure } from '../../utils/zurichTime.js';
 import * as caisse from '../../services/caisseService.js';
+import { dbService } from '../../services/dbService.js';
+import { platDeLaRecette, recettesDuPlat, recettesSansPlat } from './platsDetailles.js';
 import { libellePoste } from './modeTest.js';
 import ListeTriable from './ListeTriable.jsx';
 import SectionTerminal from './tpe/SectionTerminal.jsx';
@@ -64,6 +66,8 @@ const SECTIONS = [
   { id: 'tva', label: 'TVA et clôture' },
   { id: 'grille', label: 'Grille' },
   { id: 'cartes', label: 'Cartes en vente' },
+  // 29.11.2026 : un plat qui regroupe plusieurs recettes, vendu recette par recette.
+  { id: 'detail', label: 'Vente en détail' },
   { id: 'no_show', label: 'No-show' },
   { id: 'test', label: 'Mode test' },
   // L3 : commande de boissons par QR, réglée par la direction.
@@ -79,11 +83,14 @@ const chf = (n) => (Math.round(Number(n || 0) * 100) / 100).toFixed(2);
 // touche la clé du prestataire.
 export default function ReglagesCaisse({
   etablissementId, articles, boutons, categories, cartes = [], config, onChange,
+  platsDetaillables = [], tousPlats = [], onPlatsChange,
   poste = null, peutLireJournalTests = false, onTestsVides,
   role = null, terminaux = [], lectureTerminaux = 'lue', onTerminauxChange, nomEtablissement = '',
-  formules = [], lectureFormules = 'lue', groupes = [], statutGroupes = 'ready',
+  formules = [], lectureFormules = 'lue', groupes = [], statutGroupes = 'ready', sectionInitiale = null,
 }) {
-  const [section, setSection] = React.useState('categories');
+  const [section, setSection] = React.useState(() => (
+    SECTIONS.some((x) => x.id === sectionInitiale) ? sectionInitiale : 'categories'
+  ));
   const sections = React.useMemo(() => SECTIONS.filter((x) => !x.direction || peutReglerPourboires(role)), [role]);
   // Copie locale de la config : l'écran suit le geste sans attendre la base.
   const [brouillon, setBrouillon] = React.useState(config || {});
@@ -242,6 +249,18 @@ export default function ReglagesCaisse({
             </div>
           )}
           {section === 'cartes' && <SectionCartes cartes={cartes} reglages={reglages} regler={regler} />}
+          {section === 'detail' && (
+            <SectionDetail
+              etablissementId={etablissementId}
+              plats={platsDetaillables}
+              tous={tousPlats}
+              boutons={boutons}
+              onChange={onChange}
+              reglages={reglages}
+              regler={regler}
+              onPlatsChange={onPlatsChange}
+            />
+          )}
           {section === 'no_show' && (
             <div style={st.bloc}>
               <div style={st.sousTitre}>Proposer une réservation en no-show après</div>
@@ -278,6 +297,7 @@ export default function ReglagesCaisse({
               poste={poste}
               peutLireJournal={peutLireJournalTests}
               onTestsVides={onTestsVides}
+              role={role}
             />
           )}
         </div>
@@ -679,6 +699,139 @@ function SectionCartes({ cartes, reglages, regler }) {
   );
 }
 
+// ── Vente en détail (29.11.2026) ─────────────────────────────────────────────
+// Un plat qui regroupe plusieurs recettes (le « Plateau à table » du Rucher)
+// se vend à la caisse recette par recette : cocher le plat crée, au besoin, un
+// plat par recette (cette seule recette, sur aucune carte, sans prix : le prix
+// du plat entier ne se répartit pas tout seul), puis la caisse montre ces plats à la place du plat entier. La
+// carte ne change pas. Décocher remet le plat entier en vente ; les plats de
+// recette restent en base et sont repris si on coche à nouveau. Les plats créés
+// prennent la catégorie de caisse du plat entier.
+function SectionDetail({ etablissementId, plats, tous, boutons, reglages, regler, onChange, onPlatsChange }) {
+  const [noms, setNoms] = React.useState(null); // Map recette -> nom, null en lecture
+  const [lecture, setLecture] = React.useState('lecture');
+  const [enCours, setEnCours] = React.useState(null);
+  const regle = reglages.plats_detailles;
+
+  React.useEffect(() => {
+    let vivant = true;
+    (async () => {
+      const db = dbService.getDb();
+      try {
+        const liste = db ? await db.listRecettes(etablissementId, { strict: true }) : [];
+        if (!vivant) return;
+        setNoms(new Map((liste || []).map((r) => [r.id, r.nom])));
+        setLecture('lue');
+      } catch (e) {
+        console.warn('[réglages caisse] recettes', e);
+        if (vivant) setLecture('echec');
+      }
+    })();
+    return () => { vivant = false; };
+  }, [etablissementId]);
+
+  async function detailler(plat) {
+    const db = dbService.getDb();
+    if (!db || enCours || !noms) return;
+    setEnCours(plat.id);
+    const recettes = { ...(regle[plat.id] || {}) };
+    const ids = new Set((tous || []).map((p) => p.id));
+    const crees = [];
+    let echec = false;
+    try {
+      for (const rid of recettesDuPlat(plat)) {
+        if (recettes[rid] && ids.has(recettes[rid])) continue;
+        const existant = platDeLaRecette(tous, rid);
+        if (existant) { recettes[rid] = existant.id; continue; }
+        const nom = String(noms.get(rid) || '').trim();
+        if (!nom) continue; // recette illisible : sautée, le plat reste complétable
+        try {
+          const cree = await db.upsertPlat({
+            etablissementId, nom, categorie: plat.categorie, prixVente: null,
+            notes: `Vendu à la caisse en détail de « ${plat.nom} ».`, actif: true,
+          });
+          await db.linkRecetteToPlat(cree.id, rid, 'composant', 0);
+          recettes[rid] = cree.id;
+          crees.push(cree.id);
+        } catch (e) {
+          console.warn('[réglages caisse] plat de recette', e);
+          echec = true;
+          break;
+        }
+      }
+      // Ce qui a été créé est gardé, même après un échec : rien ne se recrée.
+      if (Object.keys(recettes).length) await regler({ plats_detailles: { ...regle, [plat.id]: recettes } });
+      // Les produits créés se rangent dans la catégorie de caisse du plat entier
+      // (sinon ils tomberaient dans celle de plats.categorie, ailleurs dans la grille).
+      const categorie = boutons?.[plat.id]?.categorie_id;
+      if (crees.length && categorie) {
+        const { error } = await caisse.rangerProduits(etablissementId, crees, categorie);
+        if (error) notify(error, 'error');
+        await onChange?.();
+      }
+      await onPlatsChange?.();
+      if (echec) notify("Une partie des produits n'a pas pu être créée. Réessayez avec « Compléter ».", 'error');
+    } finally {
+      setEnCours(null);
+    }
+  }
+
+  async function remettreEntier(plat) {
+    if (enCours) return;
+    setEnCours(plat.id);
+    try {
+      const reste = { ...regle };
+      delete reste[plat.id];
+      await regler({ plats_detailles: Object.keys(reste).length ? reste : null });
+    } finally {
+      setEnCours(null);
+    }
+  }
+
+  return (
+    <div style={st.bloc}>
+      <div style={st.sousTitre}>Plats vendus recette par recette</div>
+      <p style={st.aide}>
+        La caisse montre un produit par recette à la place du plat entier. La carte ne change pas.
+      </p>
+      {lecture === 'echec' && <p style={st.aide}>Les recettes n'ont pas pu être lues. Rouvrez cette section pour réessayer.</p>}
+      {!plats.length && <p style={st.aide}>Aucun plat en vente ne regroupe plusieurs recettes.</p>}
+      <div style={st.listeSimple}>
+        {plats.map((p) => {
+          const detaille = Boolean(regle[p.id]);
+          const recettes = recettesDuPlat(p);
+          const manquantes = detaille ? recettesSansPlat(p, regle[p.id], tous).length : 0;
+          const liste = noms ? recettes.map((rid) => noms.get(rid)).filter(Boolean).join(', ') : '';
+          return (
+            <div key={p.id} style={st.rangSimple} data-caisse-detail={p.id}>
+              <label style={st.produit}>
+                <input
+                  type="checkbox" checked={detaille} disabled={Boolean(enCours) || (!detaille && lecture !== 'lue')}
+                  onChange={() => (detaille ? remettreEntier(p) : detailler(p))} style={st.case}
+                />
+                <span style={st.detailTexte}>
+                  <span style={st.produitNom} data-no-translate>{p.nom}</span>
+                  <span style={st.detailRecettes}>
+                    <span style={st.num}>{recettes.length}</span> <span>recettes</span>
+                    {liste && <>{' · '}<span data-no-translate>{liste}</span></>}
+                  </span>
+                </span>
+              </label>
+              {detaille && manquantes > 0 && (
+                <Btn variant="ghost" onClick={() => detailler(p)} disabled={Boolean(enCours) || lecture !== 'lue'} style={st.btn44}>
+                  Compléter
+                </Btn>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {enCours && <p style={st.aide} role="status">Création des produits…</p>}
+      <p style={st.aide}>Chaque produit est créé sans prix, avec sa seule recette : la cuisine, la mise en place et les rapports le lisent comme un plat.</p>
+    </div>
+  );
+}
+
 // ── Mode test (v6) ───────────────────────────────────────────────────────────
 // Le réglage « Envoyer les tests en cuisine », la purge des tickets de test
 // et, pour consultant et patron (la base ne le rend qu'à eux), le journal du
@@ -688,9 +841,82 @@ const ACTIONS_JOURNAL = {
   entree: 'Entrée en mode test',
   sortie: 'Sortie du mode test',
   purge: 'Tickets de test vidés',
+  formation_debut: 'Maison mise en formation',
+  formation_fin: 'Formation terminée',
 };
 
-function SectionTest({ etablissementId, reglages, regler, poste, peutLireJournal, onTestsVides }) {
+// ── Mode formation (03.12.2026) ──────────────────────────────────────────────
+// Toute la maison s'exerce sur la caisse, en doublon de l'ancien système,
+// jusqu'au vrai démarrage : chaque ticket est un ticket de test (la base le
+// garantit), sans coordonnées légales ni rappel de clôture. Tout le monde voit
+// l'état ; le consultant seul l'ouvre et le termine (la base refuse les
+// autres). Terminer vide les tickets d'exercice de la maison.
+function BlocFormation({ etablissementId, role, onChange }) {
+  // undefined : en lecture ; null : hors formation ; objet : en formation.
+  const [formation, setFormation] = React.useState(undefined);
+  const [erreur, setErreur] = React.useState(null);
+  const [enCours, setEnCours] = React.useState(false);
+  const peutRegler = role === 'consultant';
+
+  const lire = React.useCallback(async () => {
+    const { data, error } = await caisse.lireFormation(etablissementId);
+    if (error) { setErreur(error); return; }
+    setErreur(null);
+    setFormation(data);
+  }, [etablissementId]);
+  React.useEffect(() => { lire(); }, [lire]);
+
+  async function regler(actif) {
+    if (enCours || !peutRegler) return;
+    const question = actif
+      ? "Mettre toute la maison en formation ? Sur tous les postes, chaque ticket devient un exercice : il ne compte dans aucun chiffre, ne demande ni numéro de TVA ni coordonnées, et s'efface au bout de 24 heures."
+      : "Terminer la formation ? Les tickets d'exercice de la maison sont supprimés et la caisse vend de nouveau pour de vrai. Le numéro de TVA et les coordonnées de la maison seront alors demandés à l'encaissement.";
+    if (!window.confirm(question)) return;
+    setEnCours(true);
+    try {
+      const { error } = await caisse.reglerFormation(etablissementId, actif);
+      if (error) { notify(error, 'error'); return; }
+      notify(actif ? 'La maison est en formation' : 'Formation terminée : la caisse vend pour de vrai', 'success');
+      await lire();
+      onChange?.();
+    } finally {
+      setEnCours(false);
+    }
+  }
+
+  const depuis = formation ? zurichDateHeure(formation.depuis) : null;
+  return (
+    <div style={st.bloc} data-caisse-formation={formation ? 'oui' : 'non'}>
+      <div style={st.sousTitre}>Formation de la maison</div>
+      {erreur && <p style={st.aide}>{erreur}</p>}
+      {formation === undefined && !erreur && <p style={st.aide}>Chargement…</p>}
+      {formation && (
+        <p style={st.aide}>
+          <span>La maison est en formation depuis le</span> <span style={st.num}>{depuis.date}</span>
+          {formation.par_nom && <>{' '}<span>(</span><span data-no-translate>{formation.par_nom}</span><span>)</span></>}.
+          {' '}<span>Sur tous les postes, chaque ticket est un exercice : il ne compte dans aucun chiffre et s'efface au bout de 24 heures.</span>
+          {' '}<span>Ni le numéro de TVA ni les coordonnées de la maison ne sont demandés, et le rappel de clôture ne s'affiche pas.</span>
+        </p>
+      )}
+      {formation === null && (
+        <p style={st.aide}>
+          Pour apprendre la caisse à côté de l'ancien système, avant le vrai démarrage : tous les postes vendent pour s'exercer et rien ne compte dans les chiffres.
+        </p>
+      )}
+      {formation !== undefined && !erreur && (peutRegler ? (
+        <div>
+          {formation
+            ? <Btn variant="danger" disabled={enCours} onClick={() => regler(false)} style={st.btn44}>Terminer la formation</Btn>
+            : <Btn variant="primary" disabled={enCours} onClick={() => regler(true)} style={st.btn44}>Mettre la maison en formation</Btn>}
+        </div>
+      ) : (
+        <p style={st.aide}>Le consultant ouvre et termine la formation.</p>
+      ))}
+    </div>
+  );
+}
+
+function SectionTest({ etablissementId, reglages, regler, poste, peutLireJournal, onTestsVides, role = null }) {
   const [journal, setJournal] = React.useState(null);
   const [enCours, setEnCours] = React.useState(false);
   // L'entrée en mode test est revenue à la caisse le 18.11.2026 (menu
@@ -721,6 +947,8 @@ function SectionTest({ etablissementId, reglages, regler, poste, peutLireJournal
 
   return (
     <div style={st.bloc}>
+      <BlocFormation etablissementId={etablissementId} role={role} onChange={() => { onTestsVides?.(); lireJournal(); }} />
+      <div style={st.sousTitre}>Mode test d'un poste</div>
       <p style={st.aide}>Un poste passe en mode test depuis la caisse, par le menu « Plus ».</p>
       <div style={st.sousTitre}>Envoyer les tests en cuisine</div>
       <div style={st.rang}>
@@ -753,8 +981,12 @@ function SectionTest({ etablissementId, reglages, regler, poste, peutLireJournal
                     <span style={st.journalDetail}>
                       {j.auteur_nom ? <span data-no-translate>{j.auteur_nom}</span> : <span>Purge automatique</span>}
                       {nomPoste && <span><span>poste</span> <span style={st.num} data-no-translate>{nomPoste}</span></span>}
-                      <span><span style={st.num}>{j.nombre}</span> <span>{Number(j.nombre) > 1 ? 'tickets de test' : 'ticket de test'}</span></span>
-                      <span><span style={st.num}>{chf(j.montant)}</span> <span>CHF</span></span>
+                      {!String(j.action).startsWith('formation') && (
+                        <>
+                          <span><span style={st.num}>{j.nombre}</span> <span>{Number(j.nombre) > 1 ? 'tickets de test' : 'ticket de test'}</span></span>
+                          <span><span style={st.num}>{chf(j.montant)}</span> <span>CHF</span></span>
+                        </>
+                      )}
                     </span>
                   </span>
                 </div>
@@ -994,4 +1226,6 @@ const st = {
   produit: { display: 'flex', alignItems: 'center', gap: 12, minHeight: 48, flex: 1, minWidth: 0, cursor: 'pointer' },
   case: { width: 24, height: 24, flexShrink: 0, accentColor: 'var(--accent)' },
   produitNom: { flex: 1, minWidth: 0, fontSize: 15, color: 'var(--text)', overflowWrap: 'anywhere' },
+  detailTexte: { display: 'flex', flexDirection: 'column', gap: 2, flex: 1, minWidth: 0, padding: '6px 0' },
+  detailRecettes: { fontSize: 13, color: 'var(--text2)', lineHeight: 1.4, overflowWrap: 'anywhere' },
 };

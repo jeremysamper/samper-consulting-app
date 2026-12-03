@@ -51,6 +51,9 @@ function parRubrique(lignes) {
 
 export default function ChoixGroupe({
   groupe, menu, complements, menus, canEdit = false, voirPrix = false, onSave,
+  // Menu ajusté au devis (menuEffectif) : `menu` est alors le menu vendu,
+  // sans ses plats retirés ; le prix est celui du devis.
+  ajuste = null,
 }) {
   const [brouillon, setBrouillon] = useState(() => brouillonDe(groupe));
   const [modifie, setModifie] = useState(false);
@@ -80,7 +83,8 @@ export default function ChoixGroupe({
   });
   const saison = saisonDeDate(groupe.dateEvenement);
   const conseille = menu?.regles?.aperitifConseille || null;
-  const prix = voirPrix ? tarif({ menu, rubriques, choix, menus }) : null;
+  const prix = voirPrix && !ajuste ? tarif({ menu, rubriques, choix, menus }) : null;
+  const retires = useMemo(() => new Set((ajuste?.retires || []).map((l) => l.id)), [ajuste]);
 
   // ── Écritures dans le brouillon ──────────────────────────────────────────
   const appliquer = (nouveau) => { setBrouillon((b) => ({ ...b, choix: nouveau })); setModifie(true); };
@@ -286,6 +290,7 @@ export default function ChoixGroupe({
           ctx={ctx}
           canEdit={canEdit}
           voirPrix={voirPrix}
+          retires={retires}
           dateISO={groupe.dateEvenement}
           conseille={rub.id === 'aperitif' && (conseille?.[saison] || []).length ? conseille : null}
           onBasculer={(l) => basculer(rub, l)}
@@ -300,6 +305,14 @@ export default function ChoixGroupe({
       ))}
 
       {/* ── Tarif ── */}
+      {voirPrix && ajuste && (
+        <div>
+          <div style={st.rubriqueTitre}>Tarif par personne</div>
+          <div style={st.ligneTarif}>
+            <span>Prix au devis <span data-no-translate>{ajuste.devisNumero}</span></span>
+          </div>
+        </div>
+      )}
       {prix && prix.lignes.length > 0 && (
         <div>
           <div style={st.rubriqueTitre}>Tarif par personne</div>
@@ -356,7 +369,7 @@ export default function ChoixGroupe({
 }
 
 function Rubrique({
-  rub, choix, menus, ctx, canEdit, voirPrix, dateISO, conseille,
+  rub, choix, menus, ctx, canEdit, voirPrix, dateISO, conseille, retires,
   onBasculer, onQuantite, onFormule, onVege, onConseille, onEmprunter, onRetirerEmprunt, onSupplement,
 }) {
   const r = rub.regle;
@@ -491,7 +504,9 @@ function Rubrique({
             <div key={s.cle} style={{ ...st.option, ...st.optionAncienne }} data-cadre>
               <span style={{ minWidth: 0, flex: '1 1 auto' }}>
                 <span style={st.libelle}>{s.ligne.libelle}</span>
-                <span style={st.detail}>Choisi plus tôt, pas servi à cette date : à remplacer</span>
+                <span style={st.detail}>
+                  {retires?.has(s.ligne.id) ? 'Retiré au devis : à remplacer' : 'Choisi plus tôt, pas servi à cette date : à remplacer'}
+                </span>
               </span>
               {canEdit && (
                 <button type="button" onClick={() => onBasculer(s.ligne)} style={st.retirer}>Retirer</button>

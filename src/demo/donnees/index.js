@@ -4,6 +4,8 @@ import { ETABLISSEMENT, EQUIPE, ETAB, aujourdhui, instant } from './base.js';
 import { zurichAjouterJours } from '../../utils/zurichTime.js';
 import { FOURNISSEURS, PRODUITS, PRODUIT_FOURNISSEURS, PRODUIT_PRIX_HISTORIQUE } from './catalogue.js';
 import { RECETTES, PLATS, PLAT_RECETTES, CARTES, CARTE_PLATS, FICHES_SALLE, CARTE_FICHES_SALLE } from './cuisine.js';
+import { carteDemoGraphique, traductionsDemo } from '../../carte/demo.js';
+import { genererConsultationsCarte } from './carteConsultations.js';
 import {
   SALLES, SALLE_TABLES, SALLE_ELEMENTS, RESA_CLIENTS, GROUPE_MENUS, RESERVATION_EN_LIGNE_PARAMETRES,
   genererReservations, genererGroupes, genererPrevisions,
@@ -24,6 +26,9 @@ import {
 import { genererHotel } from './hotel.js';
 import { genererSpa } from './spa.js';
 import { genererFacturation } from './facturation.js';
+import { versionsDeDepart } from '../versionsDevis.js';
+import { TVA_TAUX } from './tvaTaux.js';
+import { genererCatalogueDevis } from './devisCatalogue.js';
 import { empreinteDemo } from '../rpc.js';
 import { ETABLISSEMENT_2, ETAB_2, reglagesSecondeMaison } from './secondeMaison.js';
 import { alertesCuisine, commandesCadeaux, executionsDuJour, fichesEnBrouillon, procedures } from './bureau.js';
@@ -52,6 +57,20 @@ function reglagesUtilisateurs() {
       value: { numero: 'FAC-20261031-01', date: '2026-10-31', prestation: 'Mission de consulting culinaire, octobre 2026', montant: '2900', devise: 'CHF', htOuTtc: 'HT', referenceContratDevis: '20260224' },
     },
   ]);
+}
+
+// Carte interactive dans la démo de l'app (lot 4) : sur la carte d'automne en
+// français, seules les entrées ont leur zone ; « Relire le PDF » propose celles
+// des plats (cartePdfDemo.js), avec une alerte de prix. Les autres versions
+// (anglais, midi) gardent leurs zones, comme la page publique /carte/demo
+// (carteDemoPublique).
+const ZONES_DEMO_APPLI = 4;
+const PAGE_RELUE_DEMO = 'cgp-demo-automne-1';
+function carteGraphiqueAppli() {
+  const tables = carteDemoGraphique();
+  const relue = tables.cartes_graphiques_zones.filter((z) => z.page_id === PAGE_RELUE_DEMO).slice(0, ZONES_DEMO_APPLI);
+  const autres = tables.cartes_graphiques_zones.filter((z) => z.page_id !== PAGE_RELUE_DEMO);
+  return { ...tables, cartes_graphiques_zones: [...relue, ...autres] };
 }
 
 // options.maisons === 2 (lot 02 du panel, ?maisons=2) : la base d'une maison,
@@ -102,6 +121,7 @@ function baseUneMaison() {
   const mep = mepLot4a(MEP_LISTES, MEP_ITEMS);
   const pos = genererPos();
   const facturation = genererFacturation();
+  const catalogueDevis = genererCatalogueDevis();
   const shifts = genererShifts();
   return {
     etablissements: [ETABLISSEMENT],
@@ -126,6 +146,9 @@ function baseUneMaison() {
     // Lot 5 : deux fiches en brouillon, à publier en un geste.
     fiches_salle: fichesEnBrouillon(FICHES_SALLE),
     carte_fiches_salle: CARTE_FICHES_SALLE,
+    // Carte interactive : la carte d'automne, dessinée, publiée à l'adresse
+    // « demo » (même carte que la page publique /carte/demo).
+    ...carteGraphiqueAppli(),
     salles: SALLES,
     salle_tables: SALLE_TABLES,
     salle_elements: SALLE_ELEMENTS,
@@ -142,8 +165,17 @@ function baseUneMaison() {
     groupe_devis: facturation.devis,
     groupe_factures: facturation.factures,
     groupe_paiements: facturation.paiements,
+    // Lot 5a des devis : version 1 de chaque devis envoyé ou accepté, comme la
+    // reprise de la migration 20261204_devis_versions.
+    groupe_devis_versions: versionsDeDepart(facturation.devis),
     facturation_reglages: facturation.reglages,
     groupe_docs_compteurs: facturation.compteurs,
+    // Lot 1 des devis : taux de TVA datés, mêmes lignes que la migration.
+    tva_taux: TVA_TAUX.map((t) => ({ ...t })),
+    // Lot 4a des devis : catégories, catalogue et modèles par établissement.
+    devis_categories: catalogueDevis.categories,
+    devis_catalogue: catalogueDevis.catalogue,
+    devis_modeles: catalogueDevis.modeles,
     previsions_jour: genererPrevisions(reservations),
     planning_groupes: PLANNING_GROUPES,
     planning_groupe_membres: PLANNING_GROUPE_MEMBRES,
@@ -196,7 +228,12 @@ function baseUneMaison() {
     alert_instances: alertesCuisine(),
     alert_reads: [],
     push_abonnements: [],
+    // Cache du traducteur de l'interface : vide dans la démo.
     traductions: [],
+    // Lot 4 de la carte par QR : les plats de la carte d'automne en anglais
+    // (version demo-en de la carte interactive) et les consultations anonymes.
+    carte_traductions: traductionsDemo(),
+    carte_consultations: genererConsultationsCarte(),
     temps_gagne: [],
     reglages_maison: [],
     reglages_modules: REGLAGES_MODULES,

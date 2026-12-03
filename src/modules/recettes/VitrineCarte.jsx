@@ -65,7 +65,7 @@ export default function VitrineCarte({
   };
 
   return (
-    <GrilleFiches>
+    <GrilleFiches colonne>
       {categories.map((cat) => {
         const platsCat = plats.filter((p) => categorieDuPlat(p) === cat);
         if (!platsCat.length) return null;

@@ -4,7 +4,7 @@
   "cleanUrls": true,
   "headers": [
     {
-      "source": "/((?!reserver/|table/|components/|index.html|demo$|demo\\.html$).*)",
+      "source": "/((?!reserver/|table/|carte/|components/|index.html|demo$|demo\\.html$).*)",
       "headers": [
         { "key": "X-Content-Type-Options", "value": "nosniff" },
         { "key": "X-Frame-Options", "value": "DENY" },
@@ -54,6 +54,23 @@
         { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=(), payment=()" },
         { "key": "Strict-Transport-Security", "value": "max-age=63072000; includeSubDomains; preload" },
         { "key": "Content-Security-Policy", "value": "frame-ancestors https: http://localhost:* http://127.0.0.1:*" }
+      ]
+    },
+    {
+      "source": "/carte/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+        { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=(), payment=()" },
+        { "key": "Strict-Transport-Security", "value": "max-age=63072000; includeSubDomains; preload" },
+        { "key": "Content-Security-Policy", "value": "frame-ancestors https: http://localhost:* http://127.0.0.1:*" }
+      ]
+    },
+    {
+      "source": "/widget-carte.js",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=3600, must-revalidate" },
+        { "key": "Access-Control-Allow-Origin", "value": "*" }
       ]
     },
     {
@@ -110,6 +127,7 @@
     { "source": "/reserver/:adresse/integrer", "destination": "/reserver" },
     { "source": "/table/:adresse", "destination": "/reserver" },
     { "source": "/commande/:adresse", "destination": "/commande" },
+    { "source": "/carte/:adresse", "destination": "/carte" },
     { "source": "/chambre/:jeton", "destination": "/chambre" },
     { "source": "/(.*)", "destination": "/index.html" }
   ],

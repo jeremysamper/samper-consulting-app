@@ -6,7 +6,9 @@ import * as caisse from '../../services/caisseService.js';
 import * as tpe from '../../services/caisseTpeService.js';
 import ReglagesCaisse from './ReglagesCaisse.jsx';
 import { idPoste } from './modeTest.js';
+import { effacerSectionCaisseDemandee, lireSectionCaisseDemandee } from './demandeSectionCaisse.js';
 import { articlesDeCaisse, cartesEtArticlesEnVente, fusionnerReglages } from './reglages.js';
+import { detaillerArticles, platsDetaillables } from './platsDetailles.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Section « Caisse » de la page des réglages : monte ReglagesCaisse tel quel
@@ -26,6 +28,10 @@ export default function SectionReglagesCaisse({ user, etablissement, signaler })
   const etabId = etablissement?.id;
   const role = user?.role;
   const poste = React.useMemo(() => idPoste(), []);
+  // Section demandée depuis Connexions (« Relier un terminal ») : lue ici,
+  // effacée par l'effet, jamais dans l'initialiseur.
+  const [sectionInitiale] = React.useState(() => lireSectionCaisseDemandee());
+  React.useEffect(() => { effacerSectionCaisseDemandee(); }, []);
 
   // 'lecture' | 'lue' | 'echec' : état de la première lecture.
   const [etat, setEtat] = React.useState('lecture');
@@ -85,10 +91,29 @@ export default function SectionReglagesCaisse({ user, etablissement, signaler })
   React.useEffect(() => { lire(); }, [lire]);
 
   const reglages = React.useMemo(() => fusionnerReglages(config), [config]);
-  const { cartesActives, articles } = React.useMemo(
-    () => cartesEtArticlesEnVente({ plats: articlesDeCaisse({ plats, cartes: cartesLues }), cartes: cartesLues, cartesIds: reglages.cartes_ids }),
-    [plats, cartesLues, reglages.cartes_ids],
-  );
+  // Les articles comme la caisse les montre (plats vendus en détail remplacés
+  // par leurs recettes), et les plats qu'on peut vendre en détail.
+  const { cartesActives, articles, tous, detaillables } = React.useMemo(() => {
+    const tousPlats = articlesDeCaisse({ plats, cartes: cartesLues });
+    const vente = cartesEtArticlesEnVente({ plats: tousPlats, cartes: cartesLues, cartesIds: reglages.cartes_ids });
+    return {
+      cartesActives: vente.cartesActives,
+      articles: detaillerArticles(vente.articles, tousPlats, reglages.plats_detailles),
+      tous: tousPlats,
+      detaillables: platsDetaillables(vente.articles, tousPlats, reglages.plats_detailles),
+    };
+  }, [plats, cartesLues, reglages.cartes_ids, reglages.plats_detailles]);
+
+  // Relecture des plats seuls (plats de recette créés) : l'écran reste monté.
+  const rechargerPlats = React.useCallback(async () => {
+    const db = dbService.getDb();
+    if (!db || !etabId) return;
+    try {
+      setPlats((await db.listPlats(etabId, { strict: true })) || []);
+    } catch (e) {
+      console.warn('[réglages caisse] relecture des plats', e);
+    }
+  }, [etabId]);
 
   const surChangement = React.useCallback(async () => { await rechargerGrille(); signaler?.(); }, [rechargerGrille, signaler]);
   const surTerminaux = React.useCallback(async () => { await rechargerTerminaux(); signaler?.(); }, [rechargerTerminaux, signaler]);
@@ -107,7 +132,11 @@ export default function SectionReglagesCaisse({ user, etablissement, signaler })
   return (
     <ReglagesCaisse
       etablissementId={etabId}
+      sectionInitiale={sectionInitiale}
       articles={articles}
+      platsDetaillables={detaillables}
+      tousPlats={tous}
+      onPlatsChange={rechargerPlats}
       boutons={boutons}
       categories={categories}
       cartes={cartesActives}

@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Minus, Plus, ShoppingBag } from 'lucide-react';
 import { envoyerCommande, idAppareil, lireCarte } from './api.js';
+import { MESSAGES_COMMANDE } from './messages.js';
 import {
   LIMITES, ajouter, chargeLignes, cleArticle, libellePlage, lignesPanier, nbArticles, nettoyerPanier, peutAjouter,
   quantiteDe, retirer, totalPanier, verifierEnvoi,
 } from './regles.js';
+import { jetonDepuisRecherche, libelleTable } from '../modules/recettes/carteGraphique/zones.js';
 import './commande.css';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -21,24 +23,16 @@ import './commande.css';
 // elle : la page n'embarque pas app.css. États et mouvements : commande.css.
 // Thème : celui du téléphone, ou ?theme=dark | light.
 // Le panier tient sur le téléphone le temps de l'onglet (sessionStorage).
+//
+// Lot 2 de la carte par QR : venue de la carte d'une table (?t=<jeton>), la
+// page connaît la table et ne la demande pas. Le jeton reste dans l'adresse,
+// jamais dans le stockage du téléphone. Un jeton que la base ne reconnaît
+// plus (QR changé) : la page redemande la table, comme avant.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const FINE = ' ';
-const MESSAGES = {
-  introuvable: "Cette adresse ne mène à aucune commande en ligne. Demandez au personnel.",
-  ferme: 'La commande en ligne vient de fermer. Commandez auprès du personnel.',
-  table: `Nous ne trouvons pas cette table. Vérifiez le numéro écrit sur la table, ou choisissez «${FINE}Au bar${FINE}».`,
-  prenom: `Indiquez votre prénom, en ${LIMITES.prenom} signes au plus.`,
-  panier: `Une commande en ligne porte au plus ${LIMITES.parProduit} fois le même produit et ${LIMITES.articles} articles.`,
-  rupture: "Un produit vient d'être épuisé. Nous l'avons retiré de votre panier.",
-  produit: 'La carte vient de changer. Votre panier a été mis à jour.',
-  format: 'Les formats d\'une boisson viennent de changer. Votre panier a été mis à jour.',
-  trop_vite: "Une commande vient de partir de ce téléphone. Patientez une minute avant d'en envoyer une autre.",
-  en_attente: "Vos commandes précédentes attendent encore l'équipe. Patientez un instant.",
-  occupe: 'Le bar reçoit beaucoup de commandes. Réessayez dans quelques minutes, ou commandez auprès du personnel.',
-  vide: 'Votre panier est vide.',
-  reseau: "L'envoi n'a pas abouti. Vérifiez la connexion, puis réessayez.",
-};
+const MESSAGES = MESSAGES_COMMANDE;
+
 
 const chf = (n) => (Math.round(Number(n || 0) * 100) / 100).toFixed(2);
 const articles = (n) => `${n} article${n > 1 ? 's' : ''}`;
@@ -48,7 +42,7 @@ function lireParametres() {
   const chemin = window.location.pathname.match(/\/commande\/([a-z0-9-]+)\/?$/i);
   const prefere = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches;
   const theme = q.get('theme') === 'dark' || q.get('theme') === 'light' ? q.get('theme') : (prefere ? 'dark' : 'light');
-  return { slug: (chemin?.[1] || '').toLowerCase(), theme };
+  return { slug: (chemin?.[1] || '').toLowerCase(), theme, jeton: jetonDepuisRecherche(window.location.search) };
 }
 
 // Jetons de la page : les valeurs de l'app (bloc :root et bloc sombre
@@ -103,6 +97,7 @@ export default function CommandeQr() {
   const [panier, setPanier] = useState(() => lirePanierGarde(slug));
   const [auBar, setAuBar] = useState(false);
   const [table, setTable] = useState('');
+  const [jeton, setJeton] = useState(parametres.jeton);
   const [prenom, setPrenom] = useState('');
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState(null);
@@ -116,17 +111,22 @@ export default function CommandeQr() {
 
   const charger = useCallback(async () => {
     if (!slug) { setEtat('introuvable'); return null; }
-    const c = await lireCarte(slug);
+    const c = await lireCarte(slug, jeton);
     if (c?.erreur === 'introuvable') { setEtat('introuvable'); return null; }
     if (!c || c.erreur) { setEtat('erreur'); return null; }
+    if (jeton && !c.table) setJeton('');
     setCarte(c);
     setEtat(c.ouvert ? 'pret' : 'ferme');
     setPanier((p) => nettoyerPanier(p, c.produits));
     setCategorie((x) => x || c.categories?.[0]?.id || null);
     return c;
-  }, [slug]);
+  }, [slug, jeton]);
 
-  useEffect(() => { charger(); }, [charger]);
+  // Premier chargement seulement : quitter le jeton ne relit pas la carte.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { charger(); }, [slug]);
+
+  const tableConnue = Boolean(jeton && carte?.table);
 
   const produits = useMemo(() => carte?.produits || [], [carte]);
   const lignes = useMemo(() => lignesPanier(panier, produits), [panier, produits]);
@@ -149,20 +149,29 @@ export default function CommandeQr() {
 
   async function envoyer() {
     if (envoi) return;
-    const manque = verifierEnvoi({ panier, produits, prenom, auBar, table });
+    const manque = verifierEnvoi({ panier, produits, prenom, auBar, table, tableConnue });
     if (manque) { setErreur(MESSAGES[manque] || MESSAGES.reseau); return; }
     setErreur(null);
     setEnvoi(true);
     try {
-      const r = await envoyerCommande({ slug, table, auBar, prenom, lignes: chargeLignes(panier), appareil });
+      const r = await envoyerCommande({
+        slug, table, auBar, prenom, lignes: chargeLignes(panier), appareil, jeton: tableConnue ? jeton : '',
+      });
       if (r?.ok) {
-        setResultat({ total: r.total, articles: r.articles, prenom: prenom.trim(), table: auBar ? null : table.trim() });
+        const pour = tableConnue ? carte.table : (auBar ? null : table.trim());
+        setResultat({ total: r.total, articles: r.articles, prenom: prenom.trim(), table: pour });
         setPanier({});
         setEtape('envoye');
         window.scrollTo({ top: 0 });
         return;
       }
       const code = r?.erreur || 'reseau';
+      if (code === 'table' && tableConnue) {
+        setJeton('');
+        setAuBar(false);
+        setErreur(MESSAGES.tableQr);
+        return;
+      }
       if (code === 'rupture' || code === 'produit' || code === 'format' || code === 'ferme') {
         const c = await charger();
         if (code === 'ferme' || (c && !c.ouvert)) { setEtape('carte'); return; }
@@ -345,12 +354,15 @@ export default function CommandeQr() {
             </section>
 
             <section className="cq-carte cq-bloc" aria-labelledby="cq-ou-titre">
-              <h2 id="cq-ou-titre" className="cq-bloc-titre">Où êtes-vous{FINE}?</h2>
-              <div className="cq-choix" role="group" aria-label="Où êtes-vous">
-                <button type="button" className="cq-pilule" data-actif={!auBar ? '1' : undefined} aria-pressed={!auBar} onClick={() => setAuBar(false)}>À une table</button>
-                <button type="button" className="cq-pilule" data-actif={auBar ? '1' : undefined} aria-pressed={auBar} onClick={() => setAuBar(true)}>Au bar</button>
-              </div>
-              {!auBar && (
+              <h2 id="cq-ou-titre" className="cq-bloc-titre">{tableConnue ? 'Votre table' : <>Où êtes-vous{FINE}?</>}</h2>
+              {tableConnue && <p className="cq-table-connue">{libelleTable(carte.table)}</p>}
+              {!tableConnue && (
+                <div className="cq-choix" role="group" aria-label="Où êtes-vous">
+                  <button type="button" className="cq-pilule" data-actif={!auBar ? '1' : undefined} aria-pressed={!auBar} onClick={() => setAuBar(false)}>À une table</button>
+                  <button type="button" className="cq-pilule" data-actif={auBar ? '1' : undefined} aria-pressed={auBar} onClick={() => setAuBar(true)}>Au bar</button>
+                </div>
+              )}
+              {!tableConnue && !auBar && (
                 <label className="cq-champ-bloc">
                   <span className="cq-label">Numéro de la table</span>
                   <input

@@ -10,11 +10,37 @@ import './fiches.css';
 // qu'une rangée (« Plats », un seul plat) se pose à côté de la précédente au
 // lieu d'ouvrir une rangée presque vide. Sur l'iPad en paysage, la première
 // rangée montre ainsi quatre plats, pas trois suivis d'un trou.
-export function GrilleFiches({ children }) {
+//
+// colonne (02.12.2026, plats de la carte au téléphone) : sous 520 px de
+// largeur réelle, une vignette par ligne, la photo en miniature à gauche, le
+// nom complet et les allergènes à droite ; les fiches d'un plat qui en a
+// plusieurs se rangent sous une commande dépliable (VignetteFiche lit
+// ContexteColonne). La grille revient dès que la place est là. La largeur est
+// mesurée (ResizeObserver) plutôt que lue par une requête de conteneur : le
+// dépli des fiches en dépend, pas seulement la feuille.
+export const ContexteColonne = React.createContext(false);
+const LARGEUR_COLONNE = 520;
+
+export function GrilleFiches({ children, colonne = false }) {
+  const ref = React.useRef(null);
+  const [etroite, setEtroite] = React.useState(false);
+  React.useLayoutEffect(() => {
+    const el = ref.current;
+    if (!colonne || !el) return undefined;
+    const mesurer = () => setEtroite(el.clientWidth > 0 && el.clientWidth < LARGEUR_COLONNE);
+    mesurer();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observateur = new ResizeObserver(mesurer);
+    observateur.observe(el);
+    return () => observateur.disconnect();
+  }, [colonne]);
+  const enColonne = colonne && etroite;
   return (
-    <div className="fv">
-      <div className="fv-vitrine">{children}</div>
-    </div>
+    <ContexteColonne.Provider value={enColonne}>
+      <div ref={ref} className="fv" data-colonne={enColonne ? '' : undefined}>
+        <div className="fv-vitrine">{children}</div>
+      </div>
+    </ContexteColonne.Provider>
   );
 }
 

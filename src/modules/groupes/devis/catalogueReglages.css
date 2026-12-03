@@ -1,0 +1,130 @@
+/* Catalogue des devis dans les réglages (lot 4b, D7). Préfixe cdv-.
+   Trois parties dans la carte de la section « Groupes : devis et factures »,
+   chacune une liste à filets doux ; un seul « Gérer » par ligne. */
+
+.cdv {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+
+.cdv-partie {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.cdv-tete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+}
+
+.cdv-barre {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.cdv-liste {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cdv-groupe {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cdv-groupe + .cdv-groupe {
+  margin-top: 12px;
+}
+
+.cdv-groupe-titre {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0 4px;
+  font-size: var(--t1);
+  font-weight: var(--g3);
+  color: var(--text2);
+}
+
+.cdv-ligne {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--ligne);
+  padding: 6px 0;
+  border-bottom-width: 1px;
+  border-bottom-style: solid;
+  border-bottom-color: var(--rule-soft);
+  min-width: 0;
+}
+
+.cdv-liste > .cdv-ligne:last-child,
+.cdv-groupe > .cdv-ligne:last-child {
+  border-bottom-width: 0;
+}
+
+.cdv-ligne-texte {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.cdv-ligne-titre {
+  font-size: var(--t2);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.cdv-ligne-detail {
+  font-size: var(--t1);
+  color: var(--text3);
+  overflow-wrap: anywhere;
+}
+
+/* Formulaire posé sur place, à la place de la ligne. */
+.cdv-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 6px 0;
+  padding: 14px;
+  border-radius: var(--r);
+  background: var(--piste);
+  container-type: inline-size;
+  container-name: facfen;
+}
+
+.cdv-form-boutons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.cdv-depart {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border-radius: var(--r);
+  background: var(--piste);
+}
+
+@media (max-width: 480px) {
+  .cdv-ligne {
+    align-items: flex-start;
+  }
+}

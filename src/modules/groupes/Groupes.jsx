@@ -36,6 +36,7 @@ import { ouvrirCompte } from '../../services/navigationService.js';
 import FacturationGroupes, { telechargerCsv } from './facturation/FacturationGroupes.jsx';
 import FacturationDuGroupe from './facturation/FacturationDuGroupe.jsx';
 import FenetresFacturation, { useFenetresFacturation } from './facturation/FenetresFacturation.jsx';
+import DevisEcran from './devis/DevisEcran.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // GROUPES - calendrier des événements de groupe.
@@ -183,7 +184,7 @@ export default function Groupes({ user, etablissement }) {
 
   const {
     groupes, status, reload, assurerDepuis, creer, modifier, changerStatut, annuler, supprimer, enregistrerChoix,
-    luHorsLigne, derniereLecture: luGroupesA,
+    appliquerDevis, revenirAuModele, luHorsLigne, derniereLecture: luGroupesA,
   } = useGroupes(etabId);
   const {
     menus, status: menusStatus, reload: reloadMenus, menuDe, menusDuType,
@@ -201,6 +202,7 @@ export default function Groupes({ user, etablissement }) {
   const peutCreer = canEdit && enLigne;
   const facturation = useFacturationGroupes(etabId, { actif: voirFacturation });
   const fenetresFacturation = useFenetresFacturation();
+  const memoireFacturation = useRef({});
   const [refCalendrier, largeurCalendrier] = useLargeur();
   const compact = largeurCalendrier > 0 && largeurCalendrier < LARGEUR_COMPACTE;
   const densite = compact ? 'compacte'
@@ -304,10 +306,14 @@ export default function Groupes({ user, etablissement }) {
     menus,
     menuDe,
     menusDuType,
+    // Plats et fiches de la cuisine : remplacer ou ajouter un plat au devis.
+    cuisine: { plats: cuisine.plats, recettes: cuisine.recettes },
     canEditGroupes: canEdit,
     creerGroupe: creer,
+    // Devis accepté : le groupe relié reçoit le menu ajusté et les convives.
+    appliquerDevisAuGroupe: appliquerDevis,
     ouvrirGroupe: (g) => { fermerFenetreFacturation(); ouvrirFiche(g); },
-  }), [facturation, etablissement, user, aujourdhui, groupes, menus, menuDe, menusDuType, canEdit, creer, fermerFenetreFacturation, ouvrirFiche]);
+  }), [facturation, etablissement, user, aujourdhui, groupes, menus, menuDe, menusDuType, cuisine.plats, cuisine.recettes, canEdit, creer, appliquerDevis, fermerFenetreFacturation, ouvrirFiche]);
 
   function tapJour(iso, duJour) {
     if (duJour.length === 1) { setFicheId(duJour[0].id); return; }
@@ -325,6 +331,15 @@ export default function Groupes({ user, etablissement }) {
       setFicheId(res.data.id);
     }
     return res;
+  }
+
+  // « Revenir au menu modèle » : le menu ajusté au devis part du groupe.
+  async function revenirModele(g) {
+    const numero = g.menuPersonnalise?.devisNumero || '';
+    if (!window.confirm(`Le groupe reprend le menu modèle n°${g.menuNumero || ''} : les ajustements du devis ${numero} ne seront plus lus par la cuisine. Continuer ?`)) return;
+    const { error } = await revenirAuModele(g.id);
+    if (error) { notify(error, 'error'); return; }
+    notify('Le groupe reprend le menu modèle.', 'success');
   }
 
   function fermerFiche() {
@@ -362,6 +377,27 @@ export default function Groupes({ user, etablissement }) {
         <div style={st.encartAttention}>
           Aucun établissement sélectionné. Sélectionnez un établissement pour voir ses groupes.
         </div>
+      </section>
+    );
+  }
+
+  // Un devis s'ouvre en écran plein, à la place du module (lot 2 des devis).
+  // La fiche du groupe qui l'a ouvert reste ouverte derrière : Retour, le
+  // geste retour et Échap y ramènent.
+  const devisOuvert = voirFacturation && fenetresFacturation.ouvert?.type === 'devis' ? fenetresFacturation.ouvert.doc : null;
+  if (devisOuvert) {
+    return (
+      <section style={st.page}>
+        <DevisEcran
+          key={devisOuvert.id || 'nouveau'}
+          devis={devisOuvert}
+          ctx={ctxFacturation}
+          onFermer={fenetresFacturation.fermer}
+          onRouvrir={fenetresFacturation.ouvrirDevis}
+          onFacturer={fenetresFacturation.ouvrirPlan}
+          onOuvrirFacture={fenetresFacturation.ouvrirFacture}
+        />
+        <FenetresFacturation fenetres={fenetresFacturation} ctx={ctxFacturation} />
       </section>
     );
   }
@@ -533,7 +569,7 @@ export default function Groupes({ user, etablissement }) {
         <div style={st.encartAttention}>Disponible avec le réseau.</div>
       )}
       {onglet === 'facturation' && voirFacturation && !horsLigne && (
-        <FacturationGroupes ctx={ctxFacturation} fenetres={fenetresFacturation} />
+        <FacturationGroupes ctx={ctxFacturation} fenetres={fenetresFacturation} memoire={memoireFacturation} />
       )}
 
       {/* ── Jour portant plusieurs groupes : on choisit lequel ouvrir ── */}
@@ -568,11 +604,13 @@ export default function Groupes({ user, etablissement }) {
           menu={fiche.menuNumero ? menuDe(fiche.typeGroupe, fiche.menuNumero) : null}
           complements={menuDe(fiche.typeGroupe, NUMERO_COMPLEMENTS)}
           menus={menus}
+          menuDe={menuDe}
           menusStatus={menusStatus}
           cuisine={cuisine}
           etablissement={etablissement}
           canEdit={canEdit}
           voirPrix={voirPrix}
+          onRevenirModele={revenirModele}
           onStatut={changerStatut}
           onEnregistrerChoix={enregistrerChoix}
           onEdit={(g) => setFormulaire({ groupe: g })}
@@ -586,7 +624,13 @@ export default function Groupes({ user, etablissement }) {
           ongletSupplementaire={voirFacturation ? {
             id: 'facturation',
             label: 'Devis et factures',
-            rendu: () => <FacturationDuGroupe groupe={fiche} ctx={ctxFacturation} fenetres={fenetresFacturation} />,
+            // Un devis ouvert depuis la fiche y revient sur cet onglet.
+            rendu: () => (
+              <FacturationDuGroupe
+                groupe={fiche} ctx={ctxFacturation}
+                fenetres={{ ...fenetresFacturation, ouvrirDevis: (d) => { setOngletFiche('facturation'); fenetresFacturation.ouvrirDevis(d); } }}
+              />
+            ),
           } : null}
         />
       )}

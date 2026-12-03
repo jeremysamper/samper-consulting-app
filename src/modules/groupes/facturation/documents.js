@@ -1,5 +1,7 @@
 import { construireQrFacture, formaterIban, parserAdresse, validerQrFacture } from '../../../services/qrFacture.js';
-import { chf, dateFr, etatFacture, labelMode, montantLigne, totaux, TYPES_FACTURE } from './calculs.js';
+import {
+  centimes, centimesLigne, chf, dateFr, ecartArrondiTva, etatFacture, francs, labelMode, modePrix, montantLigne, totaux, TYPES_FACTURE,
+} from './calculs.js';
 import { metaType } from '../typesGroupe.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -110,7 +112,7 @@ function lignesEmetteur(r) {
   return [rue, ville, r.telephone, r.email].filter(Boolean);
 }
 
-function lignesClient(doc) {
+export function lignesClient(doc) {
   const adresse = String(doc?.clientAdresse || '').split('\n').map((l) => l.trim()).filter(Boolean);
   return [doc?.clientContact && doc.clientContact !== doc.clientNom ? `À l'attention de ${doc.clientContact}` : '', ...adresse, doc?.clientEmail || ''];
 }
@@ -137,9 +139,46 @@ export function qrFacture(facture, reglages, reste) {
 }
 
 // ── Charges utiles des PDF ─────────────────────────────────────────────────
-const lignesPdf = (lignes) => (lignes || []).map((l) => ({ ...l, montant: montantLigne(l) }));
+// Une ligne par forfait mixte (lot 6) : ses composants (forfaitId) se
+// montrent en une ligne, au prix et à la quantité du forfait ; le
+// récapitulatif de la TVA garde leurs taux. Sans forfait, rien ne change.
+export function lignesPdf(lignes) {
+  const sortie = [];
+  const forfaits = new Map();
+  (lignes || []).forEach((l) => {
+    if (!l?.forfaitId) { sortie.push({ ...l, montant: montantLigne(l) }); return; }
+    let f = forfaits.get(l.forfaitId);
+    if (!f) {
+      f = { id: l.forfaitId, libelle: l.forfaitLibelle || l.libelle, quantite: l.forfaitQuantite, prixUnitaire: l.forfaitPrix, taux: [], cts: 0 };
+      forfaits.set(l.forfaitId, f);
+      sortie.push(f);
+    }
+    f.cts += centimesLigne(l);
+    const t = Number(l.tvaTaux) || 0;
+    if (!f.taux.includes(t)) f.taux.push(t);
+  });
+  return sortie.map((x) => {
+    if (!forfaits.has(x.id) || forfaits.get(x.id) !== x) return x;
+    // Composants retouchés sur une facture : la ligne dit leur somme.
+    const juste = centimesLigne({ quantite: x.quantite, prixUnitaire: x.prixUnitaire }) === x.cts;
+    return {
+      id: x.id,
+      libelle: x.libelle,
+      detail: '',
+      quantite: juste ? x.quantite : 1,
+      prixUnitaire: juste ? x.prixUnitaire : francs(x.cts),
+      tvaTaux: x.taux.length === 1 ? x.taux[0] : null,
+      ...(x.taux.length > 1 ? { tvaTexte: 'mixte' } : {}),
+      montant: francs(x.cts),
+    };
+  });
+}
 
-function emetteurPdf(reglages, etablissementNom) {
+// Champs d'un document en prix HT (lot 6) : rien pour un document TTC, qui
+// sort exactement comme avant.
+const champsMode = (mode, ecart = 0) => (mode === 'ht' ? { prixMode: 'ht', ecart: centimes(ecart) ? ecart : 0 } : {});
+
+export function emetteurPdf(reglages, etablissementNom) {
   return {
     nom: reglages?.raisonSociale || etablissementNom || '',
     lignes: lignesEmetteur(reglages || {}),
@@ -159,7 +198,8 @@ export function payloadDevis(devis, { reglages, etablissementNom }) {
     emetteur: emetteurPdf(reglages, etablissementNom),
     client: { nom: devis.clientNom, lignes: lignesClient(devis) },
     lignes: lignesPdf(devis.lignes),
-    totaux: totaux(devis.lignes),
+    totaux: totaux(devis.lignes, modePrix(devis.prixMode)),
+    ...champsMode(modePrix(devis.prixMode)),
     assujettiTva: reglages?.assujettiTva !== false,
     echeanceTexte: evenement,
     conditions: devis.conditions || reglages?.conditions || '',
@@ -178,7 +218,8 @@ export function payloadFacture(facture, { reglages, etablissementNom, paiements,
     emetteur: emetteurPdf(reglages, etablissementNom),
     client: { nom: facture.clientNom, lignes: lignesClient(facture) },
     lignes: lignesPdf(facture.lignes),
-    totaux: totaux(facture.lignes),
+    totaux: totaux(facture.lignes, modePrix(facture.prixMode)),
+    ...champsMode(modePrix(facture.prixMode), facture.type === 'solde' ? ecartArrondiTva(facture.lignes, modePrix(facture.prixMode)) : 0),
     assujettiTva: reglages?.assujettiTva !== false,
     dejaPaye: e.paye > 0 ? e.paye : 0,
     reste: e.reste,

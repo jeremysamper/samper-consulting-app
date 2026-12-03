@@ -50,6 +50,22 @@ export function CarteEquipe({ shifts, aujourdhui, maintenant, onOuvrir }) {
   const comptes = { en_poste: 0, attendu: 0, en_retard: 0, termine: 0 };
   equipe.forEach((p) => { const e = etatDeLaPersonne(p.shifts, maintenant); if (e in comptes) comptes[e] += 1; });
   const total = equipe.length;
+  // Personne au planning : la carte se compacte, le titre et la phrase sur
+  // une ligne, sans tuiles à zéro (data-vide : une demi-rangée de la grille).
+  if (total === 0) {
+    const sv = carteAvantStyles('neutre');
+    return (
+      <CarteAvant ton="neutre" data-carte="equipe" data-vide="">
+        <div style={s.tete}>
+          <div style={{ minWidth: 0, flex: '1 1 auto' }}>
+            <h2 style={{ ...sv.titre, ...s.titre }}>L&apos;équipe aujourd&apos;hui</h2>
+            <span style={{ ...sv.libelle, display: 'block', marginTop: 2 }}>Personne au planning aujourd&apos;hui</span>
+          </div>
+          <BoutonFleche onClick={onOuvrir} libelle="Ouvrir le planning" />
+        </div>
+      </CarteAvant>
+    );
+  }
   return (
     <CarteAvant ton="nuit" data-carte="equipe">
       <div style={s.tete}>
@@ -127,6 +143,22 @@ export function CarteCouverts({ couverts, aujourdhui, onOuvrir, compacte = false
   const c = couvertsDu(couverts, aujourdhui);
   const total = c.total || 0;
   const parts = SERVICES.filter((x) => c[x.id] > 0);
+  // Aucune réservation : la carte se compacte, le titre et la phrase sur une
+  // ligne, sans arc vide (data-vide : une demi-rangée de la grille).
+  if (total === 0) {
+    const sv = carteAvantStyles('neutre');
+    return (
+      <CarteAvant ton="neutre" data-carte="couverts" data-vide="">
+        <div style={s.tete}>
+          <div style={{ minWidth: 0, flex: '1 1 auto' }}>
+            <h2 style={{ ...sv.titre, ...s.titre }}>Réservations</h2>
+            <span style={{ ...sv.libelle, display: 'block', marginTop: 2 }}>Aucune réservation aujourd&apos;hui</span>
+          </div>
+          <BoutonFleche onClick={onOuvrir} libelle="Voir les réservations" />
+        </div>
+      </CarteAvant>
+    );
+  }
   // Demi-cercle : chaque service occupe sa part de l'arc, à sa couleur.
   return (
     <CarteAvant ton="ciel" data-carte="couverts">

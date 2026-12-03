@@ -103,13 +103,18 @@ export function mapGroupeFromDB(row) {
     choix: row.choix && typeof row.choix === 'object' && !Array.isArray(row.choix) ? row.choix : {},
     nbVegetariens: row.nb_vegetariens ?? null,
     nbEnfants: row.nb_enfants ?? null,
+    // Menu vendu au devis (lot 3 des devis) : nul = le menu modèle. Lu ici,
+    // écrit seulement par appliquerDevis et revenirAuModele (contrat commun).
+    menuPersonnalise: row.menu_personnalise && typeof row.menu_personnalise === 'object' && !Array.isArray(row.menu_personnalise)
+      ? row.menu_personnalise : null,
     createdBy: row.created_by || null,
     createdAt: row.created_at || null,
   };
 }
 
 // Seuls les champs de contenu partent en base : l'état et ses horodatages sont
-// posés par le trigger, jamais par le formulaire.
+// posés par le trigger, jamais par le formulaire. Le menu ajusté au devis
+// (menu_personnalise) n'en fait jamais partie.
 function contenuVersDB(g) {
   const texte = (v) => { const t = String(v ?? '').trim(); return t || null; };
   return {
@@ -136,6 +141,38 @@ const entierOuNull = (v) => {
   const n = Math.round(Number(v));
   return Number.isFinite(n) && n >= 0 ? n : null;
 };
+
+// Ce qu'un devis accepté écrit dans son groupe (ecritureGroupeDepuisDevis) :
+// seuls les champs présents partent. Prestataires et hébergés n'en sont pas.
+function champsDevisVersDB(c = {}) {
+  const db = {};
+  if ('menuPersonnalise' in c) db.menu_personnalise = c.menuPersonnalise && typeof c.menuPersonnalise === 'object' ? c.menuPersonnalise : null;
+  if ('menuNumero' in c) db.menu_numero = c.menuNumero || null;
+  if ('typeGroupe' in c && c.typeGroupe) db.type_groupe = c.typeGroupe;
+  if ('nbPax' in c) db.nb_pax = Math.round(Number(c.nbPax) || 0);
+  if ('nbEnfants' in c) db.nb_enfants = entierOuNull(c.nbEnfants);
+  if ('nbVegetariens' in c) db.nb_vegetariens = entierOuNull(c.nbVegetariens);
+  return db;
+}
+
+// Écriture venue d'un devis : une colonne absente (base pas encore migrée) ou
+// une ligne que la RLS ne laisse pas modifier (zéro ligne, PGRST116) ont leur
+// phrase ; le devis n'est alors pas accepté.
+function messageErreurDevis(error) {
+  if (String(error?.code) === 'PGRST204') {
+    console.error('[useGroupes] erreur Supabase', error);
+    return "La base n'accepte pas encore les menus ajustés : le groupe n'a pas été modifié.";
+  }
+  if (String(error?.code) === 'PGRST116' || String(error?.code) === '42501') {
+    console.error('[useGroupes] erreur Supabase', error);
+    return "Vous n'avez pas le droit de modifier les groupes.";
+  }
+  if (String(error?.code) === '23514') {
+    console.error('[useGroupes] erreur Supabase', error);
+    return 'Végétariens et enfants ne peuvent pas dépasser le nombre de convives du devis.';
+  }
+  return messageErreur(error);
+}
 
 const plancherParDefaut = () =>
   isoDate(addDays(parseLocalDate(zurichToday()), -JOURS_PASSES_PAR_DEFAUT));
@@ -229,21 +266,23 @@ export function useGroupes(etablissementId) {
       });
     };
 
-    async function creer(groupe) {
+    // `devis` : champs écrits par un devis accepté (champsDevisVersDB).
+    async function creer(groupe, devis = null) {
       const { data, error } = await supabase
         .from(TABLE)
-        .insert({ ...contenuVersDB(groupe), etablissement_id: etablissementId })
+        .insert({ ...contenuVersDB(groupe), ...(devis ? champsDevisVersDB(devis) : {}), etablissement_id: etablissementId })
         .select()
         .single();
-      if (error) return { data: null, error: messageErreur(error) };
+      if (error) return { data: null, error: devis ? messageErreurDevis(error) : messageErreur(error) };
       remplacer(data);
       return { data: mapGroupeFromDB(data), error: null };
     }
 
+    // `oublierMenuAjuste` : le menu change, le menu ajusté au devis part.
     async function modifier(id, groupe) {
       const { data, error } = await supabase
         .from(TABLE)
-        .update(contenuVersDB(groupe))
+        .update({ ...contenuVersDB(groupe), ...(groupe.oublierMenuAjuste ? { menu_personnalise: null } : {}) })
         .eq('id', id)
         .select()
         .single();
@@ -357,7 +396,27 @@ export function useGroupes(etablissementId) {
       return { data: mapGroupeFromDB(data), error: null };
     }
 
-    return { creer, modifier, changerStatut, annuler, supprimer, enregistrerChoix };
+    // Devis accepté relié à un groupe existant : écriture ciblée des champs
+    // que le devis change (menu ajusté, menu, convives), sans rien d'autre.
+    async function appliquerDevis(id, champs) {
+      const db = champsDevisVersDB(champs);
+      if (!Object.keys(db).length) return { data: groupesRef.current.find((g) => g.id === id) || null, error: null };
+      const { data, error } = await supabase.from(TABLE).update(db).eq('id', id).select().single();
+      if (error) return { data: null, error: messageErreurDevis(error) };
+      remplacer(data);
+      return { data: mapGroupeFromDB(data), error: null };
+    }
+
+    // « Revenir au menu modèle » : le menu ajusté au devis part, le groupe
+    // repasse au menu modèle de son numéro.
+    async function revenirAuModele(id) {
+      const { data, error } = await supabase.from(TABLE).update({ menu_personnalise: null }).eq('id', id).select().single();
+      if (error) return { data: null, error: messageErreurDevis(error) };
+      remplacer(data);
+      return { data: mapGroupeFromDB(data), error: null };
+    }
+
+    return { creer, modifier, changerStatut, annuler, supprimer, enregistrerChoix, appliquerDevis, revenirAuModele };
   }, [etablissementId]);
 
   return {

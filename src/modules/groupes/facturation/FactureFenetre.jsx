@@ -3,7 +3,7 @@ import { BoutonActions, Fenetre, st } from '../../../components/ui/Fenetres.jsx'
 import { notify } from '../../../components/toast/index.js';
 import {
   ETATS_FACTURE, MODES_PAIEMENT, MODES_PREVUS, TYPES_FACTURE, ajouterJours, centimes, chf, dateFr, etatFacture, joursEntre, labelMode,
-  normaliserPrix, paiementsDe, rafraichirDeductions, totaux,
+  ecartArrondiTva, modePrix, normaliserPrix, paiementsDe, rafraichirDeductions, totaux,
 } from './calculs.js';
 import { ouvrirBrouillon, pdfFacture } from './actions.js';
 import LignesEditeur, { lignesCalcul } from './LignesEditeur.jsx';
@@ -23,6 +23,8 @@ export default function FactureFenetre({ facture, ctx, onClose }) {
   const { facturation, reglages, aujourdhui } = ctx;
   const f = facturation.factures.find((x) => x.id === facture.id) || facture;
   const prevue = f.statut === 'prevue';
+  // Mode de prix (lot 6) : celui du devis, jamais changé ici.
+  const mode = modePrix(f.prixMode);
   const e = etatFacture(f, facturation.paiements, aujourdhui);
   const siens = paiementsDe(f.id, facturation.paiements).slice().sort((a, b) => String(a.datePaiement).localeCompare(String(b.datePaiement)));
 
@@ -65,7 +67,7 @@ export default function FactureFenetre({ facture, ctx, onClose }) {
       }
       contenu = { ...contenu, lignes };
     }
-    const montant = totaux(lignesCalcul(contenu.lignes)).total;
+    const montant = totaux(lignesCalcul(contenu.lignes), mode).total;
     if (montant <= 0 && !window.confirm(`Le montant de cette facture est de CHF ${chf(montant)}. L'émettre quand même ?`)) return;
     if (!window.confirm(`Émettre la facture de CHF ${chf(montant)}, datée du ${dateFr(contenu.dateFacture)} ? Elle reçoit son numéro et ne se modifie plus.`)) return;
     setEnCours(true);
@@ -200,11 +202,17 @@ export default function FactureFenetre({ facture, ctx, onClose }) {
                 </button>
               )}
             </div>
-            <LignesEditeur lignes={form.lignes} onChange={(l) => set('lignes', l)} assujettiTva={reglages.assujettiTva} />
+            <LignesEditeur
+              lignes={form.lignes} onChange={(l) => set('lignes', l)} assujettiTva={reglages.assujettiTva}
+              prixMode={mode} ecart={f.type === 'solde' ? ecartArrondiTva(lignesCalcul(form.lignes), mode) : 0}
+            />
           </>
         ) : (
           <>
-            <LignesEditeur lignes={f.lignes} lectureSeule assujettiTva={reglages.assujettiTva} />
+            <LignesEditeur
+              lignes={f.lignes} lectureSeule assujettiTva={reglages.assujettiTva}
+              prixMode={mode} ecart={f.type === 'solde' ? ecartArrondiTva(f.lignes, mode) : 0}
+            />
             {f.statut === 'emise' && (
               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: 8 }}>
                 <Champ label="À payer jusqu'au" style={{ width: 200 }}>

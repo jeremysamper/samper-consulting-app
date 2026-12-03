@@ -1,14 +1,13 @@
 import React from 'react';
-import { Building2, CreditCard, LayoutGrid, PencilLine, RotateCcw } from 'lucide-react';
+import { Building2, LayoutGrid, PencilLine, RotateCcw } from 'lucide-react';
 import { getDemoData } from '../../data/demoData.js';
 import { alertLegacy, notifyLegacy } from '../../legacy/legacyApi.js';
 import { dbService } from '../../services/dbService.js';
 import {
   navItems as NAV_ITEMS, defaultEtabModuleKeys, etabToggleableModules, optInModuleKeys,
-  TYPES_ETABLISSEMENT, estTypeSpa, estTypeHotel, modulesParDefautDuType,
+  TYPES_ETABLISSEMENT, estTypeSpa, estTypeHotel, modulesParDefautDuType, CATEGORIES_MENU,
 } from '../../modules/moduleConfig.js';
 import { useModuleLabels } from '../../hooks/useModuleLabels.js';
-import PosIntegrationsCard from './PosIntegrationsCard.jsx';
 import { BoutonActions } from '../../components/ui/Fenetres.jsx';
 import { messageErreur } from '../../utils/messageErreur.js';
 import AccueilModule from '../../components/parcours/AccueilModule.jsx';
@@ -28,7 +27,8 @@ import Interrupteur from '../roles/Interrupteur.jsx';
 // ─────────────────────────────────────────────────────
 
 const ALL_MODULE_KEYS = etabToggleableModules.map((item) => item.permKey);
-const MODULE_GROUPS = [...new Set(etabToggleableModules.map((item) => item.group))];
+// Les modules à cocher, rangés dans les catégories du menu.
+const MODULE_GROUPS = CATEGORIES_MENU.filter((c) => etabToggleableModules.some((item) => item.categorie === c.id));
 
 // Exactement les modules standard = null : les modules ajoutés plus tard à
 // l'app apparaîtront d'office pour cet établissement, comme avant le réglage.
@@ -107,10 +107,10 @@ const EtabModulesPicker = ({ value, onChange, getLabel, sansTableauDeBord = fals
         {sansTableauDeBord ? ' Vos outils consultant restent toujours affichés.' : ' Le tableau de bord et vos outils consultant restent toujours affichés.'}
       </div>
       {MODULE_GROUPS.map((group) => (
-        <div key={group} style={{ marginTop:6 }}>
-          <div style={{ fontSize: 'var(--t1)', color:'var(--text3)', marginBottom:6 }}>{group}</div>
+        <div key={group.id} style={{ marginTop:6 }}>
+          <div style={{ fontSize: 'var(--t1)', color:'var(--text3)', marginBottom:6 }}>{group.label}</div>
           <div style={ps.moduleGrid}>
-            {etabToggleableModules.filter((item) => item.group === group).map((item) => {
+            {etabToggleableModules.filter((item) => item.categorie === group.id).map((item) => {
               const checked = selected.includes(item.permKey);
               return (
                 <label key={item.id} style={{ ...ps.moduleChip, ...(checked ? ps.moduleChipOn : null) }}>
@@ -430,7 +430,6 @@ const Parametres = ({ user, etablissement }) => {
       id: 'noms', libelle: 'Les noms des modules', Icone: PencilLine, visible: canEditLabels, onClick: () => setEcran('noms'),
       etat: nbNomsPerso ? <><span>{nbNomsPerso}</span> <span>{nbNomsPerso > 1 ? 'personnalisés' : 'personnalisé'}</span></> : 'par défaut',
     },
-    { id: 'caisse', libelle: 'La caisse', Icone: CreditCard, onClick: () => setEcran('caisse') },
     { id: 'donnees', libelle: 'Remettre à zéro', Icone: RotateCcw, onClick: () => setEcran('donnees') },
   ];
 
@@ -465,9 +464,9 @@ const Parametres = ({ user, etablissement }) => {
             {estTypeSpa(etabModules.type) ? ' Vos outils consultant restent toujours affichés.' : ' Le tableau de bord et vos outils consultant restent toujours affichés.'}
           </div>
           {MODULE_GROUPS.map((group) => (
-            <div key={group}>
-              <div style={ps.groupeModules}>{group}</div>
-              {etabToggleableModules.filter((item) => item.group === group).map((item) => {
+            <div key={group.id}>
+              <div style={ps.groupeModules}>{group.label}</div>
+              {etabToggleableModules.filter((item) => item.categorie === group.id).map((item) => {
                 const label = getLabelForModule(item.id, item.label);
                 return (
                   <div key={item.id} style={ps.moduleLigne}>
@@ -589,13 +588,6 @@ const Parametres = ({ user, etablissement }) => {
           </div>
         </div>
       </div>
-      )}
-
-      {/* Intégrations POS */}
-      {ecran === 'caisse' && (
-        <EcranTache titre="La caisse" onRetour={retourAccueil}>
-          <PosIntegrationsCard etablissement={etablissement} user={user} />
-        </EcranTache>
       )}
 
       {/* Personnalisation des modules */}

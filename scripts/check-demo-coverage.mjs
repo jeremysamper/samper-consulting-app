@@ -48,6 +48,7 @@ const RELAIS = [
   { fichier: 'src/modules/demarrage/exempleService.js', type: 'table', motif: /\bORDRE_EFFACEMENT\s*=\s*\[([^\]]*)\]/g },
   { fichier: 'src/modules/hebergement/hotelData.js', type: 'table', partout: true, motif: /\buseTableHotel\(\s*('[a-z0-9_]+')/g },
   { fichier: 'src/modules/spa/spaData.js', type: 'table', partout: true, motif: /\buseSpaTable\(\s*('[a-z0-9_]+')/g },
+  { fichier: 'src/services/devisCatalogue.js', type: 'table', motif: /\bTABLE_[A-Z]+\s*=\s*('[a-z0-9_]+')/g },
   { fichier: 'src/services/personneService.js', type: 'rpc', motif: /\bappelerRpc\(\s*('[a-z0-9_]+')/g },
   { fichier: 'src/modules/planning/echanges.js', type: 'rpc', motif: /\bappeler\(\s*('[a-z0-9_]+')/g },
 ];

@@ -23,13 +23,14 @@
 import React from 'react';
 import './tableau.css';
 import { canManageModule, getDemoData, getPermissionsForRole } from '../../data/demoData.js';
-import { estEtablissementHotel, isModuleActiveForEtab, isPageActiveForEtab, navItems, peutOuvrirPage } from '../moduleConfig.js';
+import { estEtablissementHotel, isModuleActiveForEtab, isPageActiveForEtab, navItems, ordonnerParCategorie, peutOuvrirPage } from '../moduleConfig.js';
 import { applyNavOrder, parseNavOrder } from '../../hooks/useNavOrder.js';
 import { readJson } from '../../utils/storage.js';
 import { dbService } from '../../services/dbService.js';
 import { notify } from '../../components/toast/index.js';
 import { useIsMobile } from '../../hooks/useIsMobile.js';
 import { useShellMode } from '../../hooks/useShellMode.js';
+import { useShell } from '../../layouts/ShellContext.js';
 import { useAbsences } from '../../hooks/useAbsences.js';
 import { useUnreadPrivateMessages } from '../../hooks/useUnreadPrivateMessages.js';
 import { useTeamPhones } from '../../hooks/useTeamPhones.js';
@@ -88,6 +89,7 @@ export default function TableauDeBord({ user, etablissement, setPage }) {
   const { jour: aujourdhui, minutes: maintenant } = useMaintenant();
   const mobile = useIsMobile();
   const poste = useShellMode();
+  const shell = useShell();
   const etabId = etablissement?.id || null;
   const role = user?.role;
   const consultant = role === 'consultant';
@@ -323,16 +325,18 @@ export default function TableauDeBord({ user, etablissement, setPage }) {
   const enEchec = Object.entries(d.statuts).some(([source, statut]) => statut === 'error' && source !== 'parametres');
   const salutation = maintenant >= 18 * 60 ? 'Bonsoir' : 'Bonjour';
 
-  // Modules du menu de la personne (raccourcis) : le filtre du menu, sur
-  // l'ordre gardé en copie locale, sans lecture de plus.
+  // Modules du menu de la personne (raccourcis) : le filtre du menu, dans
+  // l'ordre du menu affiché par la coque (rangé par la maison ou par la
+  // personne) ; hors coque, l'ordre gardé en copie locale, sans lecture de plus.
+  const ordreCoque = shell?.visibleNav || null;
   const menu = React.useMemo(() => filtrerMenu({
     items: navItems,
-    ordre: applyNavOrder(navItems, parseNavOrder(readJson('sc_nav_order', null))),
+    ordre: ordreCoque || ordonnerParCategorie(applyNavOrder(navItems, parseNavOrder(readJson('sc_nav_order', null)))),
     role,
     perms,
     defautsRole: (getDemoData().permissions || {})[role] || {},
     actif: (permKey) => isModuleActiveForEtab(etablissement, permKey),
-  }), [role, perms, etablissement]);
+  }), [role, perms, etablissement, ordreCoque]);
 
   // Gardes des widgets : celles d'avant, une par brique, rassemblées.
   const releves = avecHaccp && d.statuts.haccp === 'ready' ? relevesDuJour(d.haccp, aujourdhui, maintenant) : null;

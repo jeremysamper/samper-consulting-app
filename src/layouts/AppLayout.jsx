@@ -17,28 +17,26 @@ import OfflineBanner from '../components/OfflineBanner.jsx';
 import HomeScreenIconBanner from '../components/HomeScreenIconBanner.jsx';
 import DemenagementJouanet from '../components/DemenagementJouanet.jsx';
 import LanguageToggle from '../components/LanguageToggle.jsx';
+import MenuAffichage from '../components/nav/MenuAffichage.jsx';
 import ChangePasswordModal from '../modules/auth/ChangePasswordModal.jsx';
 import EdgeSwipeBack, { isEdgeSwipeEnabled } from '../components/EdgeSwipeBack.jsx';
 import { CommandPalette, ShortcutsHelp, MOD_LABEL, buildPaletteEntries, useGlobalShortcuts } from '../components/shortcuts/KeyboardShortcuts.jsx';
 import { Bell, House, Moon, PanelLeftClose, PanelLeftOpen, Pencil, Search, Settings, Sun } from 'lucide-react';
 import { useCanGoBack } from '../hooks/useBackLayer.js';
 import { goBack, goHome as goHomeHistory } from '../services/historyNav.js';
-import NavOrganizer from '../components/nav/NavOrganizer.jsx';
 import EtabSwitcher from '../components/nav/EtabSwitcher.jsx';
 import AccountButton from '../components/nav/AccountButton.jsx';
-import CompteButton from '../components/nav/CompteButton.jsx';
 import TotpRappel from '../components/nav/TotpRappel.jsx';
-import { peutChangerLogo, peutOrganiserMenu, regleLaCoque } from '../components/nav/gardesCoque.js';
-import NavBadge from '../components/nav/NavBadge.jsx';
+import { peutChangerLogo, regleLaCoque } from '../components/nav/gardesCoque.js';
 import MessagerieBarre from '../components/nav/MessagerieBarre.jsx';
 import CarteAlertes from '../components/CarteAlertes.jsx';
 import { ShellProvider } from './ShellContext.js';
-import { applyNavOrder } from '../hooks/useNavOrder.js';
 import { navigateToPage, ouvrirCompte as ouvrirSection, ouvrirFilEquipe } from '../services/navigationService.js';
 import { Btn } from '../components/ui/index.jsx';
 import { confirmLegacy, notifyLegacy, readLegacyStorage, writeLegacyStorage } from '../legacy/legacyApi.js';
 import { readJson, readText, removeStorageKeys, writeText } from '../utils/storage.js';
-import { getModuleIcon } from '../modules/moduleIcons.js';
+import MenuCategories, { stylesBarre } from '../components/nav/MenuCategories.jsx';
+import { useCategorieOuverte } from '../hooks/useCategorieOuverte.js';
 import { dbService } from '../services/dbService.js';
 import { messageErreur } from '../utils/messageErreur.js';
 
@@ -61,8 +59,10 @@ const PAGES_PLEINE_LARGEUR = new Set(['caisse', 'kds']);
 
 // Barre latérale de la tablette, dans les deux orientations (26.11.2026, à la
 // demande de Jérémy : plus de grille de modules sur la tablette) : tous les
-// modules de la personne, rubrique par rubrique dans l'ordre du menu de
-// l'ordinateur, un cercle et son libellé court chacun, la liste qui défile ;
+// modules de la personne, rangés dans les cinq catégories du menu de
+// l'ordinateur (01.12.2026 : un cercle par catégorie, qui déplie ses modules
+// juste dessous, une catégorie à la fois), un cercle et son libellé court
+// chacun, la liste qui défile ;
 // les Réglages au pied, toujours en vue. Le passe du KDS et la caisse ne la
 // portent pas : ils gardent toute la largeur (une colonne de moins retirerait
 // des bons au KDS, des tables au plan). Le plein écran de la caisse retire en
@@ -236,24 +236,29 @@ export default function AppLayout({
     }
   }, [etablissement?.id]);
 
-  // Modules visibles, rangés par rubrique, avec leurs badges : useVisibleNav
-  // (filtres de rôle et d'établissement, ordre du consultant). La page
-  // d'accueil tactile lit la même liste par ShellContext.
-  const { visibleNav, groupedNav, navOrder, saveNavOrder, badges, points } = useVisibleNav({ user, etablissement, perms });
+  // Modules visibles, rangés par catégorie, avec leurs badges : useVisibleNav
+  // (filtres de rôle et d'établissement, menu rangé par la maison ou par la
+  // personne). La page d'accueil tactile lit la même liste par ShellContext.
+  const { visibleNav, menu, badges, points } = useVisibleNav({ user, etablissement, perms });
+  // Catégorie dépliée du menu, une à la fois, partagée par les trois menus et
+  // l'accueil tactile (ShellContext).
+  const { ouverte: categorieOuverte, basculer: basculerCategorie } = useCategorieOuverte(currentPage, menu);
   // Pilules de la barre du haut (tablette) : les modules de MODULES_BARRE_HAUT
   // que la personne a dans son menu ; la barre latérale ne les répète pas.
   const modulesBarreHaut = shellMode === 'tablette'
     ? MODULES_BARRE_HAUT.map((id) => visibleNav.find((item) => item.id === id)).filter(Boolean)
     : [];
-  const navRaccourcis = modulesBarreHaut.length
-    ? groupedNav
-      .map((groupe) => ({ ...groupe, items: groupe.items.filter((item) => !MODULES_BARRE_HAUT.includes(item.id)) }))
-      .filter((groupe) => groupe.items.length > 0)
-    : groupedNav;
+  const menuRaccourcis = React.useMemo(() => (modulesBarreHaut.length
+    ? {
+      tete: menu.tete,
+      categories: menu.categories
+        .map((categorie) => ({ ...categorie, items: categorie.items.filter((item) => !MODULES_BARRE_HAUT.includes(item.id)) }))
+        .filter((categorie) => categorie.items.length > 0),
+    }
+    : menu), [menu, modulesBarreHaut.length]);
   // Retour immédiat « +N points » : un seul abonnement, posé ici, seulement
   // quand le système est allumé et que la personne y participe.
   usePointsRetour({ etabId: etablissement?.id, userId: user?.id, actif: points.actif && points.participant });
-  const [organizing, setOrganizing] = React.useState(false);
   const isConsultant = user.role === 'consultant';
   // ─── Alertes configurables - Supabase (remplace DEMO_DATA) ──────
   const {
@@ -265,9 +270,6 @@ export default function AppLayout({
     loading: alertsLoading,
   } = useAlertInstances(etablissement?.id);
 
-  // Badge d'un module (messages non lus, groupes à préparer) : NavBadge, le
-  // même composant que sur la page d'accueil tactile.
-  const renderNavBadge = (itemId) => <NavBadge itemId={itemId} badges={badges} />;
 
   // ── Messagerie de la barre du haut ─────────────────────────────
   // Même garde que la tuile et l'entrée de menu : le module Messages est dans
@@ -325,82 +327,31 @@ export default function AppLayout({
     ? getLabelForModule(currentItem.id, currentItem.label)
     : (PAGES_HORS_MENU[currentPage] || 'Tableau de bord');
 
-  // ── Organiser le menu (consultant) ───────────────────────────────
-  // Ordinateur seulement : la coque tactile n'a pas de barre à ranger.
-  const startOrganizing = React.useCallback(() => {
-    setSidebarOpen(true);
-    setOrganizing(true);
-  }, []);
-  const handleSaveOrder = async (order, renames = {}) => {
-    try {
-      // Les modules que le consultant ne voit pas ici (inactifs dans cet
-      // établissement, réservés à un autre rôle) gardent leur place et suivent
-      // les rubriques renommées ou supprimées : sinon ils recréeraient, dans
-      // les autres établissements, une rubrique sous l'ancien nom.
-      const shown = new Set(order.map((o) => o.id));
-      const kept = applyNavOrder(NAV_ITEMS, navOrder)
-        .filter((item) => !shown.has(item.id))
-        .map((item) => ({ id: item.id, group: renames[item.group] || item.group }));
-      await saveNavOrder([...order, ...kept]);
-      setOrganizing(false);
-      notifyLegacy('Ordre du menu enregistré pour tous les comptes', 'success');
-    } catch (err) {
-      notifyLegacy('Enregistrement impossible. ' + messageErreur(err, 'menu'), 'error');
-    }
-  };
-  const handleResetOrder = async () => {
-    if (!confirmLegacy("Revenir à l'ordre par défaut du menu pour tous les comptes ?")) return;
-    try {
-      await saveNavOrder(null);
-      setOrganizing(false);
-      notifyLegacy('Ordre par défaut rétabli', 'success');
-    } catch (err) {
-      notifyLegacy('Enregistrement impossible. ' + messageErreur(err, 'menu'), 'error');
-    }
-  };
-  const renderOrganizer = () => (
-    <NavOrganizer
-      items={visibleNav}
-      getLabel={getLabelForModule}
-      onSave={handleSaveOrder}
-      onCancel={() => setOrganizing(false)}
-      onReset={handleResetOrder}
-    />
-  );
+  // ── Organiser le menu ─────────────────────────────────────────────
+  // Le rangement vit dans la page des réglages (sections « Mon menu » et
+  // « Menu de l'établissement », 02.12.2026), sur tous les appareils : la
+  // palette et Mon compte y mènent, sur « Mon menu ».
+  const organiserMenu = React.useCallback(() => ouvrirSection('menu_perso'), []);
 
   // ── Liste des modules, seul contenu du milieu de la barre ────────
-  // Plus d'intitulé de rubrique à l'écran : un filet sépare les rubriques, et
-  // leur nom reste annoncé aux lecteurs d'écran (role group + aria-label).
-  // En rail (rail = true) : le picto du module dans un cercle, son libellé en
-  // info-bulle et pour les lecteurs d'écran.
-  const renderNavGroups = ({ itemStyle, activeStyle, dividerStyle, rail = false }) => groupedNav.map((group, index) => (
-    <div key={group.label} role="group" aria-label={group.label}>
-      {index > 0 && <div style={dividerStyle} aria-hidden="true" />}
-      {group.items.map(item => {
-        // Page « accueil » sur ordinateur (iPad passé de tactile à clavier) :
-        // elle affiche le tableau de bord, c'est lui qui est surligné.
-        const active = currentPage === item.id || (currentPage === 'accueil' && item.id === 'dashboard');
-        const libelle = getLabelForModule(item.id, item.label);
-        const Icone = rail ? getModuleIcon(item.id) : null;
-        return (
-          <button
-            key={item.id}
-            type="button"
-            className="sc-nav-item"
-            style={{ ...itemStyle, ...(active ? activeStyle : {}) }}
-            aria-current={active ? 'page' : undefined}
-            title={rail ? libelle : undefined}
-            aria-label={rail ? libelle : undefined}
-            onClick={() => handleSetPage(item.id)}
-          >
-            {Icone ? <Icone size={20} strokeWidth={1.75} aria-hidden="true" /> : null}
-            <span key={rail ? 'cache' : 'libelle'} className={rail ? undefined : 'sc-nav-libelle'} style={rail ? ls.navLabelCache : ls.navLabel}>{libelle}</span>
-            {rail ? <NavBadge itemId={item.id} badges={badges} style={ls.railBadge} /> : renderNavBadge(item.id)}
-          </button>
-        );
-      })}
-    </div>
-  ));
+  // Les cinq catégories (MenuCategories) : menu de l'ordinateur (variante
+  // ordinateur, une structure pour le rail et le menu déplié) ou barre de la
+  // tablette (variante barre). Page « accueil » sur ordinateur (iPad passé de
+  // tactile à clavier) : elle affiche le tableau de bord, c'est lui qui est
+  // surligné.
+  const renderMenu = (variante, menuAffiche = menu, deplie = false) => (
+    <MenuCategories
+      variante={variante}
+      menu={menuAffiche}
+      currentPage={currentPage}
+      onNavigate={handleSetPage}
+      getLabel={getLabelForModule}
+      badges={badges}
+      ouverte={categorieOuverte}
+      basculer={basculerCategorie}
+      deplie={deplie}
+    />
+  );
 
   // ── Mon compte (clic sur son nom) ───────────────────────────────
   // Nom enregistré depuis le panneau : affiché tout de suite par surcharge
@@ -436,7 +387,7 @@ export default function AppLayout({
   // Ce que la page d'accueil tactile lit (ShellContext) : la même liste de
   // modules et les mêmes badges que la barre latérale, le compte, la navigation.
   const shellValue = {
-    mode: shellMode, visibleNav, groupedNav, badges, getLabelForModule,
+    mode: shellMode, visibleNav, menu, categorieOuverte, basculerCategorie, badges, getLabelForModule,
     setPage: handleSetPage, etablissement, etabs, accountUser,
     openAccount: ouvrirMonCompte,
     openCompte: ouvrirCompte, compteActif: currentPage === 'compte',
@@ -502,19 +453,20 @@ export default function AppLayout({
   const navRef = React.useRef(null);
   const navPiluleRef = React.useRef(null);
   usePiluleGlissante(navRef, navPiluleRef, {
-    selecteur: '.sc-nav-item[aria-current="page"]',
+    // Le module ouvert, ou la catégorie repliée qui le contient.
+    selecteur: '.sc-nav-item[aria-current="page"], .sc-nav-categorie[data-actif-replie]',
     cle: currentPage,
-    forme: `${sidebarOpen}|${organizing}|${visibleNav.length}|${tactile}`,
+    forme: `${sidebarOpen}|${visibleNav.length}|${tactile}|${categorieOuverte}`,
   });
-  // Barre latérale de la tablette : tous les modules dans l'ordre du menu de
-  // l'ordinateur (rubrique par rubrique), la même pilule qui glisse, posée sur
-  // le cercle du module ouvert.
+  // Barre latérale de la tablette : les catégories du menu de l'ordinateur, la
+  // même pilule qui glisse, posée sur le cercle du module ouvert ou sur celui
+  // de sa catégorie repliée.
   const raccourcisRef = React.useRef(null);
   const raccourcisPiluleRef = React.useRef(null);
   usePiluleGlissante(raccourcisRef, raccourcisPiluleRef, {
-    selecteur: '.sc-raccourci[aria-current="page"] .sc-raccourci-cercle',
+    selecteur: '.sc-raccourci[aria-current="page"] .sc-raccourci-cercle, .sc-raccourci[data-actif-replie] .sc-raccourci-cercle',
     cle: currentPage,
-    forme: `${avecRaccourcis}|${visibleNav.map((item) => item.id).join(',')}`,
+    forme: `${avecRaccourcis}|${visibleNav.map((item) => item.id).join(',')}|${categorieOuverte}`,
   });
   const mainRef = React.useRef(null);
   const positionsRef = React.useRef(new Map());
@@ -542,7 +494,7 @@ export default function AppLayout({
   // module (elle n'est pas dans visibleNav : pas un module, pas de permission).
   // L'espace Compte aussi, en fin de liste, pour qui peut l'ouvrir.
   const paletteNav = React.useMemo(() => {
-    const liste = tactile ? [{ id: 'accueil', label: 'Accueil', group: 'Général' }, ...visibleNav] : visibleNav;
+    const liste = tactile ? [{ id: 'accueil', label: 'Accueil' }, ...visibleNav] : visibleNav;
     return compteOuvrable ? [...liste, ENTREE_COMPTE] : liste;
   }, [tactile, visibleNav, compteOuvrable]);
   const paletteEntries = React.useMemo(() => (paletteOpen ? buildPaletteEntries({
@@ -560,8 +512,8 @@ export default function AppLayout({
     onOpenHelp: openHelp,
     onBack: goBack,
     canGoBack,
-    onOrganize: peutOrganiserMenu(user.role, shellMode) ? startOrganizing : null,
-  }) : []), [paletteOpen, paletteNav, currentPage, etabs, etablissement?.id, isDark, tactile, sidebarOpen, canGoBack, isConsultant, startOrganizing]);
+    onOrganize: organiserMenu,
+  }) : []), [paletteOpen, paletteNav, currentPage, etabs, etablissement?.id, isDark, tactile, sidebarOpen, canGoBack, isConsultant, organiserMenu]);
 
   const shortcutsLayer = (
     <>
@@ -644,7 +596,7 @@ export default function AppLayout({
       onChangePassword: () => setPasswordModalOpen(true),
       onLogout,
     },
-    organiserMenu: peutOrganiserMenu(user.role, shellMode) ? startOrganizing : null,
+    organiserMenu,
     // Menu déplié (section Menu et gestes) : le même état que le bouton à
     // gauche du titre ; la coque reste seule à écrire sc_menu_deplie.
     menu: tactile ? null : { deplie: sidebarOpen, basculer: toggleSidebar },
@@ -812,35 +764,10 @@ export default function AppLayout({
             iPad qu'on tourne ne remonte aucun module. */}
         <div style={mls.corps}>
         {avecRaccourcis ? (
-          <aside style={mls.barre} aria-label="Menu principal">
+          <aside style={mls.barre} className="sc-barre-laterale" aria-label="Menu principal">
             <nav ref={raccourcisRef} style={mls.raccourcis} className="sc-raccourcis" aria-label="Modules" data-nav-scroll>
               <span ref={raccourcisPiluleRef} className="mvt-pilule sc-nav-pilule" aria-hidden="true" />
-              {navRaccourcis.map((groupe, index) => (
-                <div key={groupe.label} role="group" aria-label={groupe.label} style={mls.raccourcisGroupe}>
-                  {index > 0 && <span style={mls.raccourcisFilet} aria-hidden="true" />}
-                  {groupe.items.map((item) => {
-                    const actif = currentPage === item.id;
-                    const Icone = getModuleIcon(item.id);
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        className="sc-raccourci"
-                        data-module-id={item.id}
-                        style={actif ? mls.raccourciActif : mls.raccourci}
-                        aria-current={actif ? 'page' : undefined}
-                        onClick={() => handleSetPage(item.id)}
-                      >
-                        <span className="sc-raccourci-cercle" style={actif ? mls.raccourciCercleActif : mls.raccourciCercle} aria-hidden="true">
-                          <Icone size={20} strokeWidth={1.75} />
-                        </span>
-                        <span className="sc-raccourci-libelle">{getLabelForModule(item.id, item.mobileLabel || item.label)}</span>
-                        <NavBadge itemId={item.id} badges={badges} style={mls.raccourciBadge} />
-                      </button>
-                    );
-                  })}
-                </div>
-              ))}
+              {renderMenu('barre', menuRaccourcis)}
             </nav>
             {/* Réglages au pied de la barre, comme à l'ordinateur : toujours
                 en vue, quelle que soit la longueur de la liste. */}
@@ -850,11 +777,11 @@ export default function AppLayout({
                   type="button"
                   className="sc-raccourci"
                   data-reglages=""
-                  style={currentPage === 'compte' ? mls.raccourciActif : mls.raccourci}
+                  style={currentPage === 'compte' ? stylesBarre.raccourciActif : stylesBarre.raccourci}
                   aria-current={currentPage === 'compte' ? 'page' : undefined}
                   onClick={ouvrirCompte}
                 >
-                  <span className="sc-raccourci-cercle" style={currentPage === 'compte' ? mls.raccourciCercleActif : mls.raccourciCercle} aria-hidden="true">
+                  <span className="sc-raccourci-cercle" style={currentPage === 'compte' ? stylesBarre.raccourciCercleActif : stylesBarre.raccourciCercle} aria-hidden="true">
                     <Settings size={20} strokeWidth={1.75} />
                   </span>
                   <span className="sc-raccourci-libelle">Réglages</span>
@@ -911,17 +838,26 @@ export default function AppLayout({
                   variant="pill"
                 />
               )}
-              <LanguageToggle compact etablissementId={etablissement?.id || null} />
-              <button
-                type="button"
-                className="app-bar-btn"
-                style={mls.iconBtn}
-                onClick={(e) => { e.stopPropagation(); toggleTheme(); }}
-                aria-label={isDark ? 'Mode clair' : 'Mode sombre'}
-                title={isDark ? 'Mode clair' : 'Mode sombre'}
-              >
-                {isDark ? <Sun size={20} strokeWidth={2} aria-hidden="true" /> : <Moon size={20} strokeWidth={2} aria-hidden="true" />}
-              </button>
+              {/* Téléphone : la langue et le thème dans un menu secondaire,
+                  pour laisser la place au titre et à l'établissement. La
+                  tablette les garde en ligne. */}
+              {shellMode === 'telephone' ? (
+                <MenuAffichage etablissementId={etablissement?.id || null} isDark={isDark} onToggleTheme={toggleTheme} style={mls.iconBtn} />
+              ) : (
+                <>
+                  <LanguageToggle compact etablissementId={etablissement?.id || null} />
+                  <button
+                    type="button"
+                    className="app-bar-btn"
+                    style={mls.iconBtn}
+                    onClick={(e) => { e.stopPropagation(); toggleTheme(); }}
+                    aria-label={isDark ? 'Mode clair' : 'Mode sombre'}
+                    title={isDark ? 'Mode clair' : 'Mode sombre'}
+                  >
+                    {isDark ? <Sun size={20} strokeWidth={2} aria-hidden="true" /> : <Moon size={20} strokeWidth={2} aria-hidden="true" />}
+                  </button>
+                </>
+              )}
               {renderMessagerie(mls.iconBtn, mls.notifDot, 20)}
               <button
                 type="button"
@@ -958,8 +894,7 @@ export default function AppLayout({
   // ════════════════════════════════
   // DESKTOP
   // ════════════════════════════════
-  // Le rangement du menu (« Organiser le menu ») a besoin des libellés.
-  const menuLarge = sidebarOpen || organizing;
+  const menuLarge = sidebarOpen;
   // --largeur-menu : place prise par la barre latérale, pour les barres fixes
   // en bas d'écran qui doivent commencer après elle (sélection du Planning).
   return (
@@ -969,29 +904,41 @@ export default function AppLayout({
       {/* Menu de l'ordinateur : le logo en haut, les modules, les réglages en
           bas. Replié, c'est un rail d'icônes de 76 px (un cercle par module,
           l'entrée choisie en aplat sombre) ; déplié, le menu à libellés de
-          234 px. L'établissement et le compte sont dans la barre du haut, le
-          bouton de la barre replie et déplie. */}
+          234 px. Les deux états partagent les mêmes lignes : seule la largeur
+          change, les cercles ne bougent pas, les libellés apparaissent quand
+          la place est là (.sc-menu, app.css). L'établissement et le compte
+          sont dans la barre du haut, le bouton de la barre replie et déplie.
+          Le rangement du menu garde sa liste à libellés. */}
       <aside
         id="app-sidebar"
         aria-label="Menu principal"
+        className="sc-menu"
+        data-deplie={menuLarge ? '' : undefined}
         style={{ ...ls.sidebar, width: menuLarge ? 234 : 76, ...(pleinEcran ? { display: 'none' } : null) }}
       >
-        <div style={menuLarge ? ls.sidebarTop : ls.sidebarTopRail}>
+        <div style={ls.sidebarTop}>
           <div style={{ position: 'relative' }}>
             {renderLogoMark(36, 13)}
           </div>
         </div>
 
-        <nav ref={navRef} style={menuLarge ? ls.nav : ls.navRail} className={menuLarge ? undefined : 'sc-nav-rail'} aria-label="Modules" data-nav-scroll>
+        <nav ref={navRef} style={ls.navMenu} className="sc-nav-rail" aria-label="Modules" data-nav-scroll>
           <span ref={navPiluleRef} className="mvt-pilule sc-nav-pilule" aria-hidden="true" />
-          {organizing ? renderOrganizer() : renderNavGroups(menuLarge
-            ? { itemStyle: ls.navItem, activeStyle: ls.navActive, dividerStyle: ls.navDivider }
-            : { itemStyle: ls.railItem, activeStyle: ls.navActive, dividerStyle: ls.railDivider, rail: true })}
+          {renderMenu('ordinateur', menu, menuLarge)}
         </nav>
 
         {ouvrirCompte ? (
-          <div style={menuLarge ? ls.userArea : ls.userAreaRail}>
-            <CompteButton onOpen={ouvrirCompte} actif={currentPage === 'compte'} rail={!menuLarge} />
+          <div style={ls.userArea}>
+            <button
+              type="button"
+              className="sc-menu-ligne sc-menu-reglages"
+              aria-current={currentPage === 'compte' ? 'page' : undefined}
+              title={menuLarge ? undefined : 'Réglages'}
+              onClick={(e) => { e.stopPropagation(); ouvrirCompte(); }}
+            >
+              <span className="sc-menu-cercle" aria-hidden="true"><Settings size={20} strokeWidth={1.75} /></span>
+              <span className="sc-menu-texte">Réglages</span>
+            </button>
           </div>
         ) : null}
       </aside>
@@ -1038,9 +985,11 @@ export default function AppLayout({
                 onSelect={setEtablissement}
               />
             </div>
-            {/* Recherche en pilule, langue, thème, messages, alertes, puis le
-                compte. La déconnexion est dans « Mon compte » (clic sur son
-                nom, à droite de la barre). */}
+            {/* Trois groupes séparés par un filet : les outils (recherche,
+                langue, thème), ce qui attend (messages, alertes), le compte.
+                Les boutons sont transparents au repos (.app-bar-btn). La
+                déconnexion est dans « Mon compte » (clic sur son nom, à droite
+                de la barre). */}
             <div style={ls.topbarRight} className="topbar-right">
               <button
                 type="button"
@@ -1065,6 +1014,7 @@ export default function AppLayout({
               >
                 {isDark ? <Sun size={18} strokeWidth={2} aria-hidden="true" /> : <Moon size={18} strokeWidth={2} aria-hidden="true" />}
               </button>
+              <span className="app-bar-sep" aria-hidden="true" />
               {renderMessagerie(ls.iconBtn, ls.notifDot, 18)}
               <div style={{ position: 'relative' }}>
                 <button
@@ -1081,7 +1031,8 @@ export default function AppLayout({
                 </button>
                 {notifOpen && renderAlertPanel(ls.notifPanel, ls.notifHeader, ls.notifItem)}
               </div>
-              {renderAccountButton('barre')}
+              <span className="app-bar-sep" aria-hidden="true" />
+              {renderAccountButton('barre', { marginLeft: 0 })}
             </div>
           </header>
 
@@ -1114,30 +1065,19 @@ const ls = {
   root: { display: 'flex', height: '100%', fontFamily: 'var(--font)', background: 'transparent', overflow: 'hidden' },
   // minWidth 0 + overflow hidden : la barre peut s'animer jusqu'à width 0 sans
   // être bloquée par la taille min-content de ses enfants flex.
-  sidebar: { background: 'var(--nav)', display: 'flex', flexDirection: 'column', flexShrink: 0, minWidth: 0, overflow: 'hidden', transition: 'width .2s cubic-bezier(.4,0,.2,1)' },
-  // Haut de barre : le logo seul, aligné sur le texte des modules.
-  sidebarTop: { display: 'flex', alignItems: 'center', padding: '18px 16px 12px', flexShrink: 0 },
-  sidebarTopRail: { display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '18px 0 12px', flexShrink: 0 },
+  // Largeur : --mvt-menu (app.css, 210 ms), que les animations réduites
+  // mettent à zéro.
+  sidebar: { background: 'var(--nav)', display: 'flex', flexDirection: 'column', flexShrink: 0, minWidth: 0, overflow: 'hidden', transition: 'width var(--mvt-menu) var(--courbe)' },
+  // Haut de barre : le logo seul, centré sur la colonne des cercles (20 px
+  // du bord, dans le rail comme dans le menu déplié).
+  sidebarTop: { display: 'flex', alignItems: 'center', padding: '18px 0 12px 20px', flexShrink: 0 },
   // position relative : le menu est le repère de la pilule qui glisse.
-  nav: { position: 'relative', flex: 1, display: 'flex', flexDirection: 'column', gap: 2, padding: '8px 7px 12px', overflowY: 'auto' },
-  // Rail d'icônes : un cercle de 44 px par module, à la couleur des cartes ;
-  // l'entrée choisie prend l'aplat sombre (navActive). Le libellé reste dans
-  // le bouton, hors de vue (navLabelCache), et en info-bulle.
-  navRail: { position: 'relative', flex: 1, display: 'flex', flexDirection: 'column', padding: '8px 0 12px', overflowY: 'auto', overflowX: 'hidden' },
-  railItem: { display: 'flex', alignItems: 'center', justifyContent: 'center', width: 44, height: 44, flexShrink: 0, margin: '0 auto 6px', padding: 0, borderRadius: '50%', border: 'none', background: 'var(--surface)', color: 'var(--nav-text)', cursor: 'pointer', position: 'relative', transition: 'background .15s,color .15s,scale var(--mvt-1) var(--courbe-ressort)' },
-  // Les rubriques du rail se séparent par un espace, sans filet.
-  railDivider: { height: 14 },
-  railBadge: { position: 'absolute', top: -4, right: -6, padding: '1px 5px' },
-  navLabelCache: { position: 'absolute', width: 1, height: 1, padding: 0, margin: -1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap', border: 0 },
-  // Filet entre deux rubriques, à la place de leur intitulé.
-  navDivider: { height: 1, background: 'var(--nav-border)', margin: '7px 10px' },
-  navItem: { display: 'flex', alignItems: 'center', gap: 9, padding: '9px 14px', borderRadius: 'var(--r-full)', border: 'none', background: 'none', color: 'var(--nav-text)', cursor: 'pointer', fontSize: 13, fontWeight: 'var(--g2)', position: 'relative', transition: 'background .15s,color .15s,box-shadow .15s,scale var(--mvt-1) var(--courbe-ressort)', fontFamily: 'var(--font)', width: '100%', textAlign: 'left', marginBottom: 1 },
-  navActive: { background: 'var(--nav-active)', color: 'var(--nav-text-active)', fontWeight: 'var(--g2)' },
-  navLabel: { flex: 1, minWidth: 0, textAlign: 'left', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
-  // Pied de barre : le nom de l'utilisateur (menu de compte, UserMenu.jsx).
-  // Pied du menu : les réglages (une pilule, ou un cercle dans le rail).
-  userArea: { padding: '8px 10px 12px', borderTop: '1px solid var(--nav-border)', flexShrink: 0 },
-  userAreaRail: { padding: '8px 0 12px', display: 'flex', justifyContent: 'center', borderTop: '1px solid var(--nav-border)', flexShrink: 0 },
+  // Menu de l'ordinateur (variante ordinateur de MenuCategories) : une
+  // colonne qui défile, la même dans le rail et déplié. 16 px de chaque côté :
+  // dans le rail, la ligne fait juste la largeur de son cercle (44 px).
+  navMenu: { position: 'relative', flex: 1, display: 'flex', flexDirection: 'column', padding: '8px 16px 12px', overflowY: 'auto', overflowX: 'hidden' },
+  // Pied du menu : les réglages, une ligne du menu (cercle et libellé).
+  userArea: { padding: '8px 16px 12px', display: 'flex', flexDirection: 'column', borderTop: '1px solid var(--nav-border)', flexShrink: 0 },
   main: { flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' },
   // Scène du header « verre » : il est posé en absolu, <main> défile dessous.
   // --app-header-h = hauteur du header, reprise par le padding haut de <main>.
@@ -1229,19 +1169,10 @@ const mls = {
     display: 'flex', flexDirection: 'column', gap: 8, padding: '8px 4px 12px',
     overflowY: 'auto', overflowX: 'hidden', overscrollBehavior: 'contain',
   },
-  raccourcisGroupe: { display: 'flex', flexDirection: 'column', gap: 8 },
-  raccourcisFilet: { alignSelf: 'center', width: 32, height: 1, margin: '2px 0', background: 'var(--nav-border)' },
   raccourcisPied: {
     flexShrink: 0, padding: '8px 4px 12px', display: 'flex', justifyContent: 'center',
     borderTopWidth: 1, borderTopStyle: 'solid', borderTopColor: 'var(--nav-border)',
   },
-  raccourci: {
-    position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, flexShrink: 0,
-    width: '100%', minHeight: 44, padding: 0, border: 'none', background: 'none', color: 'var(--nav-text)',
-    fontFamily: 'var(--font)', fontSize: 'var(--t1)', fontWeight: 'var(--g2)', lineHeight: 1.2, cursor: 'pointer',
-  },
-  raccourciCercle: { display: 'flex', alignItems: 'center', justifyContent: 'center', width: 44, height: 44, flexShrink: 0, borderRadius: '50%', background: 'var(--surface)' },
-  raccourciBadge: { position: 'absolute', top: -4, left: '50%', marginLeft: 8, padding: '1px 5px' },
 
   // Header « verre » posé en absolu sur la zone qui défile. Fond, flou et
   // filet : classe .app-glass-bar (app.css).
@@ -1277,9 +1208,6 @@ const mls = {
     scrollPaddingTop: 'var(--app-header-h)',
   },
 };
-// Entrée choisie : le cercle prend l'aplat sombre, le libellé l'encre du texte.
-mls.raccourciActif = { ...mls.raccourci, color: 'var(--text)' };
-mls.raccourciCercleActif = { ...mls.raccourciCercle, background: 'var(--nav-active)', color: 'var(--nav-text-active)' };
 // Module ouvert : la pilule prend l'aplat sombre.
 mls.moduleBarreActif = { ...mls.moduleBarre, background: 'var(--accent)', color: 'var(--on-accent)', borderColor: 'var(--accent)' };
 // Plein écran (pleinEcran) : la barre du haut part, <main> remonte (son

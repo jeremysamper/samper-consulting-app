@@ -51,6 +51,9 @@ import './recettes.css';
 // seulement, avec le lecteur Excel qu'il appelle.
 const ImportLauncher = React.lazy(() => import('./import/ImportLauncher.jsx'));
 const CartePourClient = React.lazy(() => import('./CartePourClient.jsx'));
+// Carte interactive par QR (Gérer > Carte interactive) : l'éditeur des zones,
+// chargé à l'ouverture de son écran seulement (pdf.js arrive avec l'import).
+const EditeurCarteGraphique = React.lazy(() => import('./carteGraphique/EditeurCarteGraphique.jsx'));
 // Chiffrage (droit d'action « chiffrage ») : chargé à l'ouverture de son
 // écran seulement, la brigade ne reçoit jamais ce code.
 const Chiffrage = React.lazy(() => import('./chiffrage/Chiffrage.jsx'));
@@ -2050,6 +2053,25 @@ const Recettes = ({ user, etablissement }) => {
     </>
   );
 
+  if (ecran === 'carte-qr' && canManageCartes && activeCarte) return (
+    <div style={rs.root}>
+      {fenetres}
+      <EcranTache titre="Carte interactive" etat={<span data-no-translate="">{activeCarte.nom}</span>} onRetour={retourAccueil} />
+      <React.Suspense fallback={<div style={{ padding: 24, color: 'var(--text2)', fontSize: 'var(--t2)' }}>Chargement…</div>}>
+        <EditeurCarteGraphique
+          key={activeCarte.id}
+          etablissement={etablissement}
+          carte={activeCarte}
+          platsCarte={platsCarte}
+          platsMaison={plats}
+          // Changer le QR d'une table : droit Modifier des Réservations, comme
+          // la policy salle_tables_update (peutGererReservations).
+          peutChangerQr={canManageModule(user.role, 'previsions')}
+        />
+      </React.Suspense>
+    </div>
+  );
+
   if (ecran === 'chiffrage' && canChiffrer) return (
     <div style={rs.root}>
       {fenetres}
@@ -2152,6 +2174,7 @@ const Recettes = ({ user, etablissement }) => {
                       { titre: 'Allergènes', detail: 'Trouver dans quelles recettes un ingrédient ou allergène apparaît', onClick: () => setShowIngredientSearch(true) },
                       { titre: 'Exporter', detail: 'Exporter une carte entière, des plats ou des recettes dans un seul PDF', onClick: () => setShowExportModal(true) },
                       canManageCartes && activeCarte && { titre: 'Imprimer pour le client', detail: 'La carte pour la table ou le tableau des allergènes, en PDF', onClick: () => setShowCarteClient(true) },
+                      canManageCartes && activeCarte && { titre: 'Carte interactive', detail: 'La vraie carte en ligne par QR code, chaque plat ouvre sa fiche', onClick: () => setEcran('carte-qr') },
                       canEtiqueter && { titre: 'Une étiquette', detail: "DLC d'une préparation", onClick: () => setEcran('etiquette') },
                     ] },
                     canManageCartes && { titre: 'Cartes', items: [

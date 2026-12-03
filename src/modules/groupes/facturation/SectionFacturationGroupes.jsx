@@ -6,6 +6,7 @@ import { estQrIban, formaterIban, ibanValide, nettoyerIban } from '../../../serv
 import { enregistrerReglagesFacturation, lireReglagesFacturation } from '../../../hooks/useFacturationGroupes.js';
 import { CLES_MAILS, MAILS_DEFAUT, VARIABLES_MAIL } from './documents.js';
 import { Champ, sf } from './ui.jsx';
+import CatalogueReglages from '../devis/CatalogueReglages.jsx';
 import './facturation.css';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -15,6 +16,8 @@ import './facturation.css';
 //   Écrite par le consultant et le patron seuls (RLS) ; les autres la lisent.
 //   Messages types des brouillons Gmail : propres à chaque personne
 //   (user_settings), variables {{...}}.
+//   Catalogue des devis (lot 4b) : catégories, prestations et modèles,
+//   écrits par qui a le droit factures_groupes (RLS des trois tables).
 // ─────────────────────────────────────────────────────────────────────────────
 
 const ROLES_IDENTITE = ['consultant', 'patron'];
@@ -132,6 +135,8 @@ export default function SectionFacturationGroupes({ user, etablissement }) {
           <button type="button" style={st.primaire} onClick={enregistrer} disabled={enCours || !modifie}>Enregistrer</button>
         </div>
       )}
+
+      <CatalogueReglages etablissement={etablissement} />
 
       <MessagesTypes />
     </div>

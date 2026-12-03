@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../services/supabase.js';
 import { toutesLesPages } from '../utils/lirePages.js';
 import { dbService } from '../services/dbService.js';
-import { lignesEnregistrables } from '../modules/groupes/facturation/calculs.js';
+import { lignesEnregistrables, modePrix } from '../modules/groupes/facturation/calculs.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // useFacturationGroupes : devis, factures et paiements des groupes d'un
@@ -68,6 +68,11 @@ export function mapDevisFromDB(r) {
     nbPax: r.nb_pax ?? null,
     menuNumero: r.menu_numero ?? null,
     lignes: Array.isArray(r.lignes) ? r.lignes : [],
+    // Contenu riche d'un devis v2 (lot 2 des devis) ; nul pour un devis v1.
+    contenu: r.contenu && typeof r.contenu === 'object' ? r.contenu : null,
+    // Mode de prix (lot 6) : 'ht', prix des lignes hors taxe ; total reste
+    // le total TTC dû.
+    prixMode: modePrix(r.prix_mode),
     total: Number(r.total) || 0,
     dateDevis: r.date_devis || '',
     valideJusqu: r.valide_jusqu || '',
@@ -75,13 +80,19 @@ export function mapDevisFromDB(r) {
     notes: r.notes || '',
     envoyeLe: r.envoye_le || null,
     accepteLe: r.accepte_le || null,
+    // Numéro de la version montrée et imprimée (lot 5) : posé par la base à
+    // chaque écriture, jamais écrit par l'app.
+    versionCourante: Number(r.version_courante) >= 1 ? Number(r.version_courante) : 1,
     refuseLe: r.refuse_le || null,
     createdAt: r.created_at || null,
+    updatedAt: r.updated_at || null,
   };
 }
 
+// `contenu` n'est envoyé que s'il est donné : l'éditeur v2 écrit le contenu
+// et les lignes projetées dans la même écriture (garde groupe_devis_garde).
 export function devisVersDB(d) {
-  return {
+  const sortie = {
     titre: texte(d.titre),
     client_nom: String(d.clientNom || '').trim(),
     client_contact: texte(d.clientContact),
@@ -99,6 +110,39 @@ export function devisVersDB(d) {
     conditions: texte(d.conditions),
     notes: texte(d.notes),
   };
+  if (d.contenu !== undefined) sortie.contenu = d.contenu;
+  // prix_mode suit le contenu à chaque écriture (la base ne lit que la
+  // colonne) ; sans contenu ni mode donné, la colonne ne bouge pas. Jamais
+  // autre chose que 'ttc' ou 'ht' (un mode inconnu est refusé, 22023).
+  const mode = d.contenu && typeof d.contenu === 'object' ? d.contenu.prixMode : d.prixMode;
+  if (mode !== undefined && mode !== null) sortie.prix_mode = modePrix(mode);
+  return sortie;
+}
+
+// Versions figées d'un devis (groupe_devis_versions, lot 5) : écrites par
+// déclencheur à l'envoi et à l'acceptation, lues avec le droit
+// factures_groupes. Hors temps réel : relire après un envoi ou une acceptation.
+export function mapVersionFromDB(r) {
+  if (!r) return null;
+  return {
+    id: r.id,
+    devisId: r.devis_id,
+    version: Number(r.version) || 1,
+    statut: r.statut === 'accepte' ? 'accepte' : 'envoye',
+    numero: r.numero || '',
+    contenu: r.contenu && typeof r.contenu === 'object' ? r.contenu : null,
+    lignes: Array.isArray(r.lignes) ? r.lignes : [],
+    total: Number(r.total) || 0,
+    creeLe: r.cree_le || null,
+  };
+}
+
+// Rend { data, error } ; une lecture en échec n'est jamais une liste vide.
+export async function lireVersionsDevis(devisId) {
+  const { data, error } = await supabase.from('groupe_devis_versions')
+    .select('*').eq('devis_id', devisId).order('version', { ascending: true });
+  if (error) return { data: null, error: messageErreur(error) };
+  return { data: (data || []).map(mapVersionFromDB), error: null };
 }
 
 export function mapFactureFromDB(r) {
@@ -119,6 +163,8 @@ export function mapFactureFromDB(r) {
     clientEmail: r.client_email || '',
     clientAdresse: r.client_adresse || '',
     lignes: Array.isArray(r.lignes) ? r.lignes : [],
+    // Mode de prix (lot 6) : celui du devis pour une facture qui en vient.
+    prixMode: modePrix(r.prix_mode),
     montant: Number(r.montant) || 0,
     dateFacture: r.date_facture || '',
     echeance: r.echeance || '',
@@ -149,6 +195,8 @@ export function factureVersDB(f) {
     client_email: texte(f.clientEmail),
     client_adresse: texte(f.clientAdresse),
     lignes: lignesEnregistrables(f.lignes),
+    // Une facture issue d'un devis porte son mode, sinon 23514.
+    prix_mode: modePrix(f.prixMode),
     date_facture: date(f.dateFacture),
     echeance: date(f.echeance),
     mode_prevu: f.modePrevu || 'virement',
@@ -343,6 +391,21 @@ export function useFacturationGroupes(etablissementId, { actif = true } = {}) {
       // statut et le lien vers le groupe.
       notesDevis: (id, notes) => ecrire(supabase.from('groupe_devis').update({ notes: texte(notes) }).eq('id', id), posDevis),
       changerStatutDevis: (id, statut) => ecrire(supabase.from('groupe_devis').update({ statut }).eq('id', id), posDevis),
+      // Chaque envoi repose envoye_le avec le statut : la base fige alors une
+      // version si le devis a changé depuis la dernière (lot 5).
+      envoyerDevis: (id) => ecrire(
+        supabase.from('groupe_devis').update({ statut: 'envoye', envoye_le: new Date().toISOString() }).eq('id', id),
+        posDevis,
+      ),
+      // Acceptation : le contenu définitif (variante retenue, options
+      // tranchées) et ses lignes, avec le statut, en une écriture ; sans
+      // contenu donné, le statut seul.
+      accepterDevis: (id, { contenu, lignes } = {}) => ecrire(
+        supabase.from('groupe_devis').update(contenu
+          ? { statut: 'accepte', contenu, lignes: lignesEnregistrables(lignes) }
+          : { statut: 'accepte' }).eq('id', id),
+        posDevis,
+      ),
       relierDevis: (id, groupeEvenementId) => ecrire(
         supabase.from('groupe_devis').update({ groupe_evenement_id: groupeEvenementId || null }).eq('id', id),
         posDevis,

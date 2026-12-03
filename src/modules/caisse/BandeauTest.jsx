@@ -7,19 +7,26 @@ import { Btn } from '../../components/ui/index.jsx';
 // tant que le poste est en mode test, collé en haut pendant le défilement.
 // Il se lit sans la couleur : un picto, le mot en capitales, un cadre en
 // tirets. La sortie est à un tap.
+// Mode formation (03.12.2026) : toute la maison s'exerce jusqu'au vrai
+// démarrage. Pas de sortie ici : le consultant termine la formation dans les
+// réglages de la caisse.
 // Chaque morceau de texte vit dans son propre noeud (traduction du DOM).
 // ─────────────────────────────────────────────────────────────────────────────
 
-export default function BandeauTest({ onQuitter, enCours = false }) {
+export default function BandeauTest({ onQuitter, enCours = false, formation = false }) {
   return (
-    <div style={st.rail} data-caisse-test="">
+    <div style={st.rail} data-caisse-test={formation ? 'formation' : ''}>
       <div style={st.bandeau} role="status">
         <FlaskConical size={22} strokeWidth={2} aria-hidden="true" style={{ flexShrink: 0 }} />
         <span style={st.texte}>
-          <span style={st.titre}>MODE TEST :</span>
-          <span style={st.detail}>rien n'est enregistré dans les chiffres</span>
+          <span style={st.titre}>{formation ? 'FORMATION :' : 'MODE TEST :'}</span>
+          <span style={st.detail}>
+            {formation
+              ? "les ventes sont des exercices, rien n'est enregistré dans les chiffres"
+              : "rien n'est enregistré dans les chiffres"}
+          </span>
         </span>
-        <Btn variant="ghost" onClick={onQuitter} disabled={enCours} style={st.btn}>Quitter le mode test</Btn>
+        {onQuitter && <Btn variant="ghost" onClick={onQuitter} disabled={enCours} style={st.btn}>Quitter le mode test</Btn>}
       </div>
     </div>
   );

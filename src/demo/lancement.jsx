@@ -9,6 +9,7 @@ import BandeauDemo from './BandeauDemo.jsx';
 import { installPreloadErrorRecovery } from '../utils/preloadErrorRecovery.js';
 import { installDefilementSouris } from '../utils/defilementSouris.js';
 import { installerAppui, installerRefus } from '../utils/mouvement.js';
+import { installerFocusFenetres } from '../utils/focusFenetres.js';
 import { installBrandPrintStyles } from '../design/installPrintStyles.js';
 import { appliquerPreferences } from '../services/preferencesAppareil.js';
 import { appliquerThemeInitial } from '../hooks/useTheme.js';
@@ -22,6 +23,7 @@ installBrandPrintStyles();
 installDefilementSouris();
 installerAppui();
 installerRefus();
+installerFocusFenetres();
 
 class Garde extends React.Component {
   constructor(props) {

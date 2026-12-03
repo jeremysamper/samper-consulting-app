@@ -117,13 +117,14 @@ export function tablePropre(texte) {
 }
 
 // Rend null quand l'envoi peut partir, sinon le code de ce qui manque
-// (mêmes codes que la réponse du serveur).
-export function verifierEnvoi({ panier, produits, prenom, auBar, table }) {
+// (mêmes codes que la réponse du serveur). tableConnue : la table vient du
+// QR de la table (lot 2 de la carte par QR), rien n'est à taper.
+export function verifierEnvoi({ panier, produits, prenom, auBar, table, tableConnue = false }) {
   const lignes = lignesPanier(panier, produits);
   if (!lignes.length) return 'vide';
   if (lignes.length > LIMITES.lignes || nbArticles(panier) > LIMITES.articles
       || lignes.some((l) => l.quantite < 1 || l.quantite > LIMITES.parProduit)) return 'panier';
-  if (!auBar) {
+  if (!auBar && !tableConnue) {
     const t = tablePropre(table);
     if (t.length < 1 || t.length > LIMITES.table) return 'table';
   }

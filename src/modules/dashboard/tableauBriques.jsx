@@ -28,10 +28,12 @@ import { duree } from './tableauLogique.js';
 // se voient d'un coup d'œil (tableau.css, .tdb-panneau). Sans panneau, seul
 // le titre la porte : « Ce qui vous attend », dont chaque colonne est un
 // panneau.
-export function Section({ id, titre, sousTitre, action, panneau = true, children, style }) {
+// vide : rien à montrer aujourd'hui ; le widget qui la porte se compacte à
+// une demi-rangée de la grille (data-vide, tableau.css).
+export function Section({ id, titre, sousTitre, action, panneau = true, vide = false, children, style }) {
   const h2 = <h2 id={`${id}-titre`} className="tdb-titre" style={b.titre}>{titre}</h2>;
   return (
-    <section id={id} aria-labelledby={`${id}-titre`} className={panneau ? 'tdb-panneau' : undefined} style={{ ...b.section, ...style }}>
+    <section id={id} aria-labelledby={`${id}-titre`} className={panneau ? 'tdb-panneau' : undefined} data-vide={vide ? '' : undefined} style={{ ...b.section, ...style }}>
       {sousTitre ? (
         <div className="tdb-tete" style={b.tete}>
           {h2}
@@ -118,15 +120,17 @@ export function Duree({ minutes, style }) {
 
 // Repère de l'en-tête : la carte de repère des primitives (CarteRepere), avec
 // les données du jour. Mène au module quand le rôle peut l'ouvrir. Vide ou en
-// échec, la phrase prend la place du chiffre (jamais un gros zéro). Le retrait
-// et le picto suivent la largeur du tableau de bord (.tdb-repere-carte,
-// tableau.css).
+// échec, la phrase prend la place du chiffre (jamais un gros zéro) et la
+// carte se compacte : le picto et la phrase sur une ligne, une demi-rangée de
+// la grille (data-vide). Le retrait et le picto suivent la largeur du tableau
+// de bord (.tdb-repere-carte, tableau.css).
 export function Repere({ repere, icone, onClick }) {
   const { id, valeur, libelle, detail, vide, echec, texte } = repere;
   const sansChiffre = vide || echec;
   return (
     <CarteRepere
       data-repere={id}
+      data-vide={sansChiffre ? '' : undefined}
       className={onClick ? 'tdb-lien tdb-repere tdb-repere-carte' : 'tdb-repere-carte'}
       Icone={icone}
       valeur={sansChiffre ? null : valeur.toLocaleString('fr-CH')}

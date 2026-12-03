@@ -11,14 +11,17 @@
 //   changements faits dans la démo.
 // - IA : jamais d'appel à ai-proxy.
 import { executer, erreurPg, uuid } from './postgrest.js';
-import { decompterPortions, executerRpc, portionsDeLigne } from './rpc.js';
+import { decompterPortions, executerRpc, jetonTableDemo, portionsDeLigne } from './rpc.js';
 import { creerBase } from './donnees/index.js';
 import EMPREINTE_JEU from 'virtual:demo-empreinte';
 import { ETAB, EQUIPE, ROLES_DEMO, aujourdhui, jour, instant } from './donnees/base.js';
 import { STOCKAGE, PREFIXE } from './isolation.js';
 import { defaultPermissions } from '../modules/moduleConfig.js';
-import { totaux } from '../modules/groupes/facturation/calculs.js';
 import { ROLES_POURBOIRES, REFUS_POURBOIRES, changementPourboiresRefuse } from '../modules/caisse/gardesCaisse.js';
+import { modePrix, refusDevisAncienBundle, refusDevisPrix, refusFacturePrix, totalLignesDemo } from './gardesDevis.js';
+import { ROLES_GERER_GROUPES, poserEtatGroupe, refusMajGroupe } from './gardesGroupes.js';
+import { TABLES_CATALOGUE, refusCatalogue } from './gardesCatalogue.js';
+import { REFUS_VERSIONS, TABLE_VERSIONS, versionnerDevis } from './versionsDevis.js';
 
 export const DEMO_URL = 'https://demo.invalid';
 const DEMO_HOTE = new URL(DEMO_URL).hostname;
@@ -137,6 +140,8 @@ const DEFAUTS = {
   recettes: { statut: 'brouillon', version: 1, portions: 4, prix_vente: 0, allergenes_ids: [], ingredients: [], etapes: [], masquee: false, created_by: () => sessionUid },
   plats: { categorie: 'Plats', ordre: 0, actif: true },
   salles: { ordre: 0, actif: true, echelle_tables: 1 },
+  // Lot 2 de la carte par QR : la base tire le jeton du QR de chaque table neuve.
+  salle_tables: { jeton_qr: () => jetonTableDemo() },
   cartes: { plats: [], archive: false, masquee: false, ordre: 0, genre: 'mets' },
   plat_formats: { ordre: 0 },
   produits: { categorie: 'Autres', unite_ref: 'g', actif: true, allergenes: [], strategie_prix: 'max', prix_verrouille: false },
@@ -145,7 +150,10 @@ const DEFAUTS = {
   documents: { roles_visibles: null },
   private_messages: { read_at: null, sender_id: () => sessionUid },
   caisse_tickets: { statut: 'ouvert', test: false, a_emporter: false, ouvert_par: () => sessionUid, retrait_nom: null, retrait_heure: null, retrait_numero: null },
-  caisse_lignes: { quantite: 1, prix_unitaire: 0, suite: 1, statut: 'en_attente', options: [], a_emporter: false, remise_montant: 0, offert: false, formule_id: null, formule_groupe: null, formule_nom: null },
+  caisse_lignes: { quantite: 1, prix_unitaire: 0, suite: 1, statut: 'en_attente', options: [], a_emporter: false, remise_montant: 0, offert: false, formule_id: null, formule_groupe: null, formule_nom: null, envoye_at: null, envoye_par: null, annonce_at: null, reclame_at: null, pret_at: null, servi_at: null },
+  // Bons au passe posés par les envois de la caisse (rpc.js, bonDemo).
+  kds_orders: { status: 'open', completed_at: null, completed_by: null, couverts: null },
+  kds_order_items: { active: true, a_suivre: false, bump_status: 'pending', bumped_at: null, bumped_by: null, modifiers: [] },
   // Lot 12 du panel (migration 20261126_panel_lot12_caisse_disponibilite).
   caisse_boutons: { epuise_durable: false, portions_le: null, portions_restantes: null, portions_posees_a: null },
   // Lot 09 du panel (migration 20261125_panel_lot09_caisse_formules).
@@ -198,9 +206,23 @@ const DEFAUTS = {
   spa_clients: { consentement_marketing: false, archive: false },
   spa_reservations: { duree_min: 60, statut: 'prevue', origine: 'equipe' },
   spa_bons: { motif: 'cadeau' },
-  groupe_devis: { statut: 'brouillon', lignes: [], total: 0, date_devis: () => aujourdhui() },
-  groupe_factures: { statut: 'prevue', type: 'totale', ordre: 1, lignes: [], relances: [], montant: 0, mode_prevu: 'virement' },
+  // Défauts des colonnes de groupe_evenements ; menu_personnalise : lot 3a des
+  // devis (migration 20261202_groupes_menu_personnalise), nul = le menu modèle.
+  groupe_evenements: { statut: 'a_lire', annule: false, allergenes_ids: [], choix: {}, menu_personnalise: null, created_by: () => sessionUid },
+  // version_courante : lot 5a des devis (migration 20261204_devis_versions),
+  // reposée par versionnerDevis à chaque écriture.
+  // Lot 6a : prix_mode, défaut 'ttc' de la colonne (20261205_devis_prix_ht).
+  groupe_devis: { statut: 'brouillon', lignes: [], total: 0, date_devis: () => aujourdhui(), contenu: null, version_courante: 1, prix_mode: 'ttc' },
+  groupe_factures: { statut: 'prevue', type: 'totale', ordre: 1, lignes: [], relances: [], montant: 0, mode_prevu: 'virement', prix_mode: 'ttc' },
   groupe_paiements: { mode: 'virement', date_paiement: () => aujourdhui(), updated_at: null },
+  // Lot 4a des devis (migration 20261203_devis_catalogue) : aucun taux par
+  // défaut, un code de TVA nul reste nul.
+  devis_categories: { tva_code_defaut: null, ordre: 0, actif: true },
+  devis_catalogue: {
+    categorie_id: null, description: null, prix_indicatif: null, quantite_lien: null,
+    genre: 'prestation', tva_code: null, actif: true, ordre: 0,
+  },
+  devis_modeles: { type_groupe: null, actif: true },
 };
 
 const CLES_PRIMAIRES = {
@@ -261,6 +283,46 @@ function majBouton(b, valeurs) {
 // « pourboires » de caisse_reglages, consultant et patron actifs seulement
 // (trg_caisse_reglages_garde_pourboires), même message que la production.
 function gardeEcriture(type, table, nouvelle, ancienne) {
+  // Lot 5a des devis : groupe_devis_versions n'est écrite que par le
+  // déclencheur des devis ; l'API n'a que la lecture, même message que la base.
+  if (table === TABLE_VERSIONS) throw Object.assign(new Error(REFUS_VERSIONS), { code: '42501' });
+  // Lot 4a des devis : déclencheurs, contraintes et clé étrangère du catalogue.
+  if (TABLES_CATALOGUE.includes(table)) {
+    const refus = refusCatalogue(type, table, nouvelle, ancienne, db);
+    if (refus) throw Object.assign(new Error(refus.message), { code: refus.code });
+    return;
+  }
+  // Lot 1 des devis : refus de l'ancien bundle (groupe_devis_garde), posé ici
+  // et non dans avantEcriture parce que la garde passe avant toute écriture :
+  // un refus ne laisse aucune ligne à moitié copiée.
+  // Lot 6a : mode de prix figé sur un devis accepté, puis le total à deux
+  // modes (ligne sans taux en HT, mode inconnu), dans l'ordre de la garde :
+  // contenu figé, ancien bundle, total.
+  if (table === 'groupe_devis' && (type === 'INSERT' || type === 'UPDATE')) {
+    const ancienBundle = type === 'UPDATE' ? refusDevisAncienBundle(nouvelle, ancienne) : null;
+    const prix = refusDevisPrix(type, nouvelle, ancienne);
+    const refus = (prix?.code === '42501' ? prix : null)
+      || (ancienBundle ? { message: ancienBundle, code: '42501' } : null)
+      || prix;
+    if (refus) throw Object.assign(new Error(refus.message), { code: refus.code });
+    return;
+  }
+  // Lot 6a : groupe_factures_garde, mode figé d'une facture émise ou annulée,
+  // mode de la facture égal à celui de son devis, total à deux modes.
+  if (table === 'groupe_factures' && (type === 'INSERT' || type === 'UPDATE')) {
+    const refus = refusFacturePrix(type, nouvelle, ancienne, (id) => (db.groupe_devis || []).find((d) => d.id === id));
+    if (refus) throw Object.assign(new Error(refus.message), { code: refus.code });
+    return;
+  }
+  // Déclencheur groupe_evenements_avant_maj : le contenu d'un groupe (menu
+  // ajusté au devis compris) demande le droit Modifier des groupes.
+  if (table === 'groupe_evenements' && type === 'UPDATE') {
+    const profil = (db.profiles || []).find((p) => p.id === sessionUid);
+    const peutGerer = Boolean(profil && profil.actif !== false && ROLES_GERER_GROUPES.includes(profil.role));
+    const refus = refusMajGroupe(nouvelle, ancienne, { connecte: Boolean(sessionUid), peutGerer });
+    if (refus) throw Object.assign(new Error(refus), { code: '42501' });
+    return;
+  }
   if (table !== 'caisse_reglages') return;
   const profil = (db.profiles || []).find((p) => p.id === sessionUid);
   const estDirection = (etab) => Boolean(profil && profil.actif !== false
@@ -282,6 +344,13 @@ function avantEcriture(type, table, ligne, avant) {
     ligne.statut_menage_at = ligne.statut_menage !== avant?.statut_menage ? maintenant : (avant?.statut_menage_at ?? null);
   }
   if (table === 'caisse_lignes') {
+    // Migration 20261202 (trg_caisse_ligne_servi_at) : servi_at suit le statut,
+    // jamais ce que l'écran écrit. Posée au passage à « servi », retirée au
+    // retour à « envoyé ». Aucun autre chemin ne la pose.
+    if (type === 'INSERT') ligne.servi_at = null;
+    else if (ligne.statut === 'servi' && avant?.statut !== 'servi') ligne.servi_at = maintenant;
+    else if (ligne.statut !== 'servi') ligne.servi_at = null;
+    else ligne.servi_at = avant?.servi_at ?? null;
     const delta = portionsDeLigne(ligne.quantite) - (type === 'INSERT' ? 0 : portionsDeLigne(avant?.quantite));
     try {
       decompterPortions(db, [{ plat_id: ligne.plat_id, ticket_id: ligne.ticket_id, delta, created_at: avant?.created_at ?? ligne.created_at }], majBouton);
@@ -298,11 +367,15 @@ function avantEcriture(type, table, ligne, avant) {
       if (ligne.statut === 'envoye' && !ligne.envoye_le) ligne.envoye_le = maintenant;
       ligne.refuse_le = ligne.statut === 'refuse' ? maintenant : null;
     }
-    ligne.total = totaux(ligne.lignes).total;
+    ligne.total = totalLignesDemo(ligne.lignes, modePrix(ligne));
+    // Lot 5a : déclencheur groupe_devis_versionner, après le total posé.
+    versionnerDevis(db, type, ligne, avant, { id: uuid(), uid: sessionUid, maintenant });
   }
   if (table === 'groupe_factures') {
     if (type === 'INSERT') ligne.created_by = sessionUid;
-    if (!avant || avant.statut === 'prevue') ligne.montant = totaux(ligne.lignes).total;
+    // Comme groupe_factures_garde : le montant suit les lignes à la création,
+    // en prévue et en émise (lignes figées, une valeur forgée est reprise).
+    if (!avant || avant.statut !== 'annulee') ligne.montant = totalLignesDemo(ligne.lignes, modePrix(ligne));
     if (ligne.statut === 'emise' && (!avant || avant.statut === 'prevue')) {
       if (!ligne.date_facture) ligne.date_facture = aujourdhui();
       ligne.emise_le = maintenant;
@@ -312,6 +385,11 @@ function avantEcriture(type, table, ligne, avant) {
     if (ligne.statut === 'annulee' && avant?.statut !== 'annulee') ligne.annulee_le = maintenant;
   }
   if (table === 'groupe_paiements' && type === 'INSERT') ligne.created_by = sessionUid;
+  // set_updated_at des trois tables du catalogue des devis (lot 4a).
+  if (TABLES_CATALOGUE.includes(table) && type === 'UPDATE') ligne.updated_at = maintenant;
+  // Déclencheur groupe_evenements_avant_maj : à relire, horodatages de l'état
+  // et colonnes système (le refus est passé par gardeEcriture).
+  if (table === 'groupe_evenements' && type === 'UPDATE' && avant) poserEtatGroupe(ligne, avant, { uid: sessionUid, maintenant });
 }
 
 // Lecture filtrée comme la RLS : messages privés des seuls participants,
@@ -409,6 +487,10 @@ function apresEcriture(evt) {
   if (evt.type === 'DELETE' && evt.table === 'caisse_lignes' && evt.old_record) {
     const o = evt.old_record;
     decompterPortions(db, [{ plat_id: o.plat_id, ticket_id: o.ticket_id, delta: -portionsDeLigne(o.quantite), created_at: o.created_at }], majBouton);
+  }
+  // Lot 5a : les versions d'un devis supprimé partent avec lui (on delete cascade).
+  if (evt.type === 'DELETE' && evt.table === 'groupe_devis' && evt.old_record && db[TABLE_VERSIONS]) {
+    db[TABLE_VERSIONS] = db[TABLE_VERSIONS].filter((v) => v.devis_id !== evt.old_record.id);
   }
   journaliser(evt);
   diffuser(evt);
@@ -625,6 +707,11 @@ async function repondreFonction(nom, corps) {
   if (nom === 'spa-mailer') return reponse(200, { ok: true, demo: true });
   if (nom === 'caisse-tpe') return reponse(400, { error: 'Aucun terminal de paiement n\'est relié dans la démo.' });
   // Envoi par Brevo : jamais relié dans la démo, le bouton « Envoyer » ne s'affiche pas.
+  if (nom === 'connexions') {
+    return corps?.action === 'etat'
+      ? reponse(200, { brevo: null, terminaux: [] })
+      : reponse(400, { error: 'Les comptes ne se relient pas dans la démo.' });
+  }
   if (nom === 'envoi-documents') return reponse(200, corps?.action === 'etat' ? { configure: false } : { error: 'L\'envoi par e-mail n\'est pas disponible dans la démo.' });
   return reponse(200, { error: 'Ce service n\'est pas disponible dans la démo.' });
 }
@@ -686,9 +773,11 @@ async function servir(url, input, init) {
       return reponse(r.status, r.corps, r.entetes);
     } catch (e) {
       // Refus levé par un déclencheur simulé (compteur de portions, lot 12 ;
-      // règle des pourboires, lot 19). PostgREST rend 403 pour un 42501.
+      // règle des pourboires, lot 19). PostgREST rend 403 pour un 42501 et
+      // 409 pour une clé étrangère (catégorie de devis qui sert, lot 4a).
       if (!e?.code) throw e;
-      return reponse(e.code === '42501' ? 403 : 400, { code: e.code, message: e.message, details: null, hint: null });
+      const statut = e.code === '42501' ? 403 : (e.code === '23503' ? 409 : 400);
+      return reponse(statut, { code: e.code, message: e.message, details: null, hint: null });
     }
   }
   const e = erreurPg(404, 'Chemin inconnu de la démo : ' + chemin);

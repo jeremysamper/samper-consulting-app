@@ -14,6 +14,8 @@ import { zurichAjouterJours, zurichDateHeure, zurichNowMinutes, zurichToday } fr
 import * as caisse from '../../services/caisseService.js';
 import * as tpe from '../../services/caisseTpeService.js';
 import PlanTables, { etatTicket } from './PlanTables.jsx';
+import DetailPrets from './DetailPrets.jsx';
+import { quantiteLisible } from './alertesPretes.js';
 import TicketEcran from './TicketEcran.jsx';
 import QuiEstLa from './QuiEstLa.jsx';
 import QuiRetire, { ReperesRetrait } from './QuiRetire.jsx';
@@ -25,7 +27,7 @@ import Cloture from './Cloture.jsx';
 import FinDeJournee from './FinDeJournee.jsx';
 import BonsCadeaux from './bonsCadeaux/BonsCadeaux.jsx';
 import { bonEnAttente, oublierBonEnAttente } from './bonsCadeaux/bonEnAttente.js';
-import { ROLES_MODE_TEST, idPoste, lireModeTest, oublierModeTest, retenirModeTest } from './modeTest.js';
+import { CLE_FORMATION, ROLES_MODE_TEST, idPoste, lireModeTest, oublierModeTest, retenirModeTest } from './modeTest.js';
 import { peutHabillerCaisse } from './gardesCaisse.js';
 import { ticketsHorsFile } from './horsLigne.js';
 import VentesEnAttente from './VentesEnAttente.jsx';
@@ -34,12 +36,14 @@ import { heureCourte, minutesDe, nomsParTable, reservationsAttachables } from '.
 import BandeauService from './BandeauService.jsx';
 import { reservationsDuService } from './accueilCaisse.js';
 import { articlesDeCaisse, cartesEtArticlesEnVente, fusionnerReglages, manquesLegaux } from './reglages.js';
+import { detaillerArticles } from './platsDetailles.js';
 import ListeManques from './ListeManques.jsx';
 import { isModuleActiveForEtab } from '../moduleConfig.js';
 import { listFormats } from '../../services/formatsService.js';
 import { formatsParPlat } from '../../utils/formatsBoisson.js';
 import { useMaintenant } from './mesures.js';
 import { useCommandesQr } from './commandeQr/useCommandesQr.js';
+import { useAppelsTable } from './commandeQr/useAppelsTable.js';
 import BandeauCommandesQr from './commandeQr/BandeauCommandesQr.jsx';
 import { peutGererReservations } from '../previsions/gardeEnLigne.js';
 import {
@@ -205,12 +209,24 @@ export default function Caisse({ user, etablissement, legacyVersion }) {
   // Mode test (v6) : la clé du poste gardée sur l'appareil, ou null. Un
   // responsable seul l'active ; la proposition de vider suit la sortie.
   const poste = React.useMemo(() => idPoste(), []);
-  const [cleTest, setCleTest] = React.useState(() => lireModeTest(etabId));
+  const [clePoste, setCleTest] = React.useState(() => lireModeTest(etabId));
+  // Mode formation (03.12.2026) : la maison entière est en mode test jusqu'au
+  // vrai démarrage (caisse_formation, réglée par le consultant). La clé de
+  // formation remplace alors celle du poste. Tant que la formation n'est pas
+  // lue, ni le bandeau des coordonnées légales ni celui de la clôture ne
+  // s'affichent : une maison en formation ne les voit jamais.
+  const [formation, setFormation] = React.useState(null);
+  const [formationLue, setFormationLue] = React.useState(false);
+  const cleTest = formation ? CLE_FORMATION : clePoste;
   const modeTest = Boolean(cleTest);
   const peutActiverTest = ROLES_MODE_TEST.includes(user?.role);
   // L3 : commandes de boissons par QR en attente (temps réel). Un poste en
   // mode test ne les lit pas : elles deviendraient de vrais tickets.
   const commandesQr = useCommandesQr(etabId, { actif: !modeTest });
+  // Lot 3 de la carte par QR : appels des tables (serveur, addition), dans
+  // « À faire maintenant » et sur la table du plan. Un poste en mode test ne
+  // les lit pas.
+  const appelsTable = useAppelsTable(etabId, { actif: !modeTest });
   // Bon cadeau ouvert depuis son QR (bonEnAttente, App.jsx) : l'écran des bons
   // s'ouvre sur sa fiche. Jamais en mode test, qui ne montre aucun vrai bon.
   const [bonAOuvrir, setBonAOuvrir] = React.useState(null);
@@ -241,17 +257,19 @@ export default function Caisse({ user, etablissement, legacyVersion }) {
     setCategories([]); setConfig({}); setConfigLue(false);
     setReservations([]); setQuiTable(null); setPlats([]); setCartesLues([]); setFormats(new Map());
     setTickets([]); setCleTest(lireModeTest(etabId)); setProposerVider(false);
+    setFormation(null); setFormationLue(false);
     setTerminaux([]);
   }, [etabId]);
   // Cartes en vente et articles vendables : fermé par défaut (une carte
   // archivée ou cachée ne vend jamais), sans réglage tout vend comme avant.
   // Chaque article porte ses formats et dit s'il vient d'une carte de boissons.
-  const { cartesEnVente, articles } = React.useMemo(
-    () => cartesEtArticlesEnVente({
-      plats: articlesDeCaisse({ plats, cartes: cartesLues, formats }), cartes: cartesLues, cartesIds: reglages.cartes_ids,
-    }),
-    [plats, cartesLues, formats, reglages.cartes_ids],
-  );
+  // Un plat vendu en détail (platsDetailles.js) cède sa place au plat de
+  // chacune de ses recettes.
+  const { cartesEnVente, articles } = React.useMemo(() => {
+    const tous = articlesDeCaisse({ plats, cartes: cartesLues, formats });
+    const vente = cartesEtArticlesEnVente({ plats: tous, cartes: cartesLues, cartesIds: reglages.cartes_ids });
+    return { ...vente, articles: detaillerArticles(vente.articles, tous, reglages.plats_detailles) };
+  }, [plats, cartesLues, formats, reglages.cartes_ids, reglages.plats_detailles]);
   // Formules à prix fixe (lot 09) : lues avec les réglages. Une lecture en
   // échec n'empêche pas la caisse de s'ouvrir : les formules ne s'affichent
   // pas et un message le dit une fois.
@@ -334,6 +352,26 @@ export default function Caisse({ user, etablissement, legacyVersion }) {
     setErreurTickets(null);
     setTickets(data);
   }, [etabId, modeTest]);
+
+  // Mode formation : lu à l'ouverture et à chaque réglage de la caisse. Le
+  // passage d'un monde à l'autre vide l'écran, comme l'entrée en mode test.
+  // Une lecture en échec garde l'état connu : la base, elle, fait de tout
+  // ticket d'une maison en formation un ticket de test.
+  const enFormation = Boolean(formation);
+  const lireFormationMaison = React.useCallback(async () => {
+    if (!etabId) return;
+    const { data, error } = await caisse.lireFormation(etabId);
+    if (error) { setFormationLue(true); return; }
+    if (Boolean(data) !== enFormation) {
+      lectureTickets.current += 1;
+      setTickets([]);
+      setTicketId(null);
+      setQuiTable(null);
+    }
+    setFormation(data);
+    setFormationLue(true);
+  }, [etabId, enFormation]);
+  React.useEffect(() => { lireFormationMaison(); }, [lireFormationMaison, legacyVersion]);
 
   // Plan de salle : tables, salles, décor et écarts du service du jour, tels
   // que Réservations les a posés. Une lecture en échec garde le plan connu.
@@ -422,12 +460,12 @@ export default function Caisse({ user, etablissement, legacyVersion }) {
   // 'caisse') : ce qui y change s'applique ici sans recharger l'app, même sans
   // temps réel (terminaux, tickets de test vidés).
   useReglageModifie('caisse', () => {
-    rechargerGrille(); rechargerTerminaux();
+    rechargerGrille(); rechargerTerminaux(); lireFormationMaison();
     // Poste passé en mode test depuis la page des réglages : l'écran repart
     // sans ticket, sur la clé que la base vient de rendre ; les tickets de
     // test se lisent au rendu suivant.
     const cle = lireModeTest(etabId);
-    if (cle && cle !== cleTest) {
+    if (cle && cle !== clePoste && !formation) {
       lectureTickets.current += 1;
       setTickets([]);
       setTicketId(null);
@@ -512,6 +550,7 @@ export default function Caisse({ user, etablissement, legacyVersion }) {
     setTicketId(null);
     setQuiTable(null);
     setCleTest(null);
+    setFormation(null);
     retourAccueil();
     if (message) notify(message, 'info');
   }, [retourAccueil]);
@@ -525,10 +564,12 @@ export default function Caisse({ user, etablissement, legacyVersion }) {
     let vivant = true;
     caisse.testEtat(etabId, poste, cleTest).then(({ data, error }) => {
       if (!vivant || error || data?.actif !== false) return;
-      sortirDuTestIci('Le mode test a pris fin sur ce poste. Il vend de nouveau pour de vrai.');
+      sortirDuTestIci(enFormation
+        ? 'La formation est terminée. La caisse vend de nouveau pour de vrai.'
+        : 'Le mode test a pris fin sur ce poste. Il vend de nouveau pour de vrai.');
     });
     return () => { vivant = false; };
-  }, [etabId, cleTest, poste, sortirDuTestIci]);
+  }, [etabId, cleTest, poste, sortirDuTestIci, enFormation]);
 
   // L'écran « Réservations sans ticket » n'existe plus (26.11.2026) : un poste
   // qui s'y trouvait revient à l'accueil, où le bandeau du service le remplace.
@@ -563,7 +604,7 @@ export default function Caisse({ user, etablissement, legacyVersion }) {
   // Sortie en un tap. Les tickets de test restent en base jusqu'à leur purge :
   // un responsable se voit proposer de les vider tout de suite.
   async function quitterModeTest() {
-    if (testEnCours || !modeTest) return;
+    if (testEnCours || !modeTest || enFormation) return;
     setTestEnCours(true);
     try {
       const { error } = await caisse.testSortir(etabId, poste, cleTest, false);
@@ -781,7 +822,9 @@ export default function Caisse({ user, etablissement, legacyVersion }) {
   // mènent plus.
 
   // Bandeau du mode test : en tête de chaque écran de la caisse, sans exception.
-  const bandeauTest = modeTest ? <BandeauTest onQuitter={quitterModeTest} enCours={testEnCours} /> : null;
+  const bandeauTest = modeTest
+    ? <BandeauTest formation={enFormation} onQuitter={enFormation ? null : quitterModeTest} enCours={testEnCours} />
+    : null;
 
   // ── Le plan de salle, écran d'arrivée (17.11.2026) ──
   // Toutes les actions en barre au-dessus du plan, qui prend la hauteur qui
@@ -834,12 +877,17 @@ export default function Caisse({ user, etablissement, legacyVersion }) {
       actionsResa={!modeTest}
       delaiNoShow={reglages.delai_no_show_min}
       boissons={boissonsEnVente}
+      appels={deplacement ? [] : appelsTable.appels}
+      onTraiterAppel={appelsTable.traiter}
+      appelEnCours={appelsTable.enCours}
+      maintenantAppels={appelsTable.maintenant}
+      reglagesCaisse={reglages}
       rendreBandeau={deplacement ? null : rendreBandeau}
     />
   );
 
   if (ecran === ECRAN_ACCUEIL || ecran === 'sans_ticket' || (ecran === 'tables' && !deplacement)) {
-    const enRetard = !modeTest && peutHabiller ? (etatJour?.a_cloturer || []) : [];
+    const enRetard = !modeTest && formationLue && peutHabiller ? (etatJour?.a_cloturer || []) : [];
     const choixModeTest = peutActiverTest && !modeTest && {
       titre: 'Passer ce poste en mode test',
       detail: 'Les tickets de ce poste ne comptent plus dans les chiffres.',
@@ -924,7 +972,7 @@ export default function Caisse({ user, etablissement, legacyVersion }) {
         )}
         {/* Coordonnées légales : à compléter avant le premier vrai ticket,
             l'encaissement les réclame (Encaissement.jsx). */}
-        {!modeTest && manquesLegal.length > 0 && (
+        {!modeTest && formationLue && manquesLegal.length > 0 && (
           <div style={st.propositionVider} data-cadre="" data-caisse-legal-manquant="">
             <p style={st.propositionTexte}>
               <span>Avant le premier vrai ticket, complétez les coordonnées de la maison imprimées sur la quittance.</span>
@@ -1062,7 +1110,7 @@ export default function Caisse({ user, etablissement, legacyVersion }) {
         <div className="caisse-liste" data-cadre="" style={st.listeTickets}>
           {tickets.map((t) => {
             const nom = nomTable(t);
-            const e = etatTicket(t, maintenant);
+            const e = etatTicket(t, maintenant, { boissons: boissonsEnVente, rangerTourReclame: reglages.ranger_tour_reclame === true });
             // Lot 01 : un ticket sans table dit son numéro de retrait, le nom,
             // l'heure promise et « À emporter » ; sans rien, « Direct ».
             const rep = t.table_id ? null : reperesRetrait(t);
@@ -1093,9 +1141,10 @@ export default function Caisse({ user, etablissement, legacyVersion }) {
                   {e.prets > 0 && (
                     <span style={st.ticketPret} data-caisse-prets="">
                       <ConciergeBell size={15} strokeWidth={2} aria-hidden="true" style={{ flexShrink: 0 }} />
-                      <span style={st.num}>{e.prets}</span> <span>{e.prets > 1 ? 'prêts en cuisine' : 'prêt en cuisine'}</span>
+                      <span style={st.num}>{quantiteLisible(e.pretsQuantite)}</span> <span>{e.pretsQuantite > 1 ? 'prêts en cuisine' : 'prêt en cuisine'}</span>
                     </span>
                   )}
+                  {e.prets > 0 && <DetailPrets groupes={e.groupesPrets} reglages={reglages} />}
                 </span>
                 <span style={st.ticketHeure}>{zurichDateHeure(t.created_at).heure}</span>
                 <span style={st.ticketTotal}><span>{chf(totalTicket(t))}</span> <span>CHF</span></span>

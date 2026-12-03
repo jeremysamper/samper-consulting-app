@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, FileText, HandCoins, Wallet } from 'lucide-react';
 import { CarteRepere, Panneau, SegmentedTabs } from '../../../components/ui/index.jsx';
 import SearchToggle from '../../../components/ui/SearchToggle.jsx';
@@ -47,12 +47,19 @@ export function telechargerCsv(facturation, aujourdhui, nomEtab) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export default function FacturationGroupes({ ctx, fenetres }) {
+// memoire : ref tenue par Groupes. Un devis s'ouvre en écran plein à la place
+// de l'onglet, qui est démonté ; il revient sur la même vue, les mêmes filtres
+// et la même recherche.
+export default function FacturationGroupes({ ctx, fenetres, memoire }) {
   const { facturation, aujourdhui, reglages } = ctx;
-  const [vue, setVue] = useState('factures');
-  const [filtreDevis, setFiltreDevis] = useState('en_cours');
-  const [filtreFactures, setFiltreFactures] = useState('a_encaisser');
-  const [recherche, setRecherche] = useState('');
+  const m = memoire?.current || {};
+  const [vue, setVue] = useState(m.vue || 'factures');
+  const [filtreDevis, setFiltreDevis] = useState(m.filtreDevis || 'en_cours');
+  const [filtreFactures, setFiltreFactures] = useState(m.filtreFactures || 'a_encaisser');
+  const [recherche, setRecherche] = useState(m.recherche || '');
+  useEffect(() => {
+    if (memoire) memoire.current = { vue, filtreDevis, filtreFactures, recherche };
+  }, [memoire, vue, filtreDevis, filtreFactures, recherche]);
   const correspond = useMemo(() => makeSearchMatcher(recherche), [recherche]);
 
   const reperes = useMemo(

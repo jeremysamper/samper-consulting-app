@@ -75,23 +75,28 @@
   --glass-hover: rgba(10, 30, 40, 0.06);
   /* Rayons, du plus petit au plus grand : petits éléments (case, pastille
      carrée), champs et tuiles intérieures, cartes et tuiles d'accueil,
-     fenêtres et cartes de mise en avant. La pilule (--r-full) est la forme
-     des boutons, des onglets et des étiquettes. Ils ne changent pas avec le
-     thème ; une vue capturée en PDF garde les 8 px d'avant (règle
-     .pdf-render-root, en fin de feuille). */
-  --r-sm: 10px;
-  --r: 14px;
-  --r-lg: 20px;
-  --r-xl: 24px;
+     fenêtres flottantes. Depuis le 02.12.2026 : 8 px pour les fiches, les
+     panneaux, les champs et les tuiles, 12 px pour une fenêtre. La pilule
+     (--r-full) reste la forme des boutons, des onglets et des étiquettes. Ils
+     ne changent pas avec le thème ; une vue capturée en PDF garde ses 8 px
+     (règle .pdf-render-root, en fin de feuille). La barre latérale, le KDS et
+     les tables du plan de la caisse gardent leurs rayons d'avant. */
+  --r-sm: 6px;
+  --r: 8px;
+  --r-lg: 8px;
+  --r-xl: 12px;
   --r-full: 999px;
 
   /* ─── Échelle d'élévation (teintée pétrole-ardoise, jamais noir pur) ──
-     --sh est l'ombre douce d'une carte posée sur la page ; --sh-lg celle de
-     ce qui flotte (fenêtre, menu, tiroir). Une ombre ne s'écrit que par ces
-     deux jetons. --sh-xs et --sh-sm restent déclarés, vides. */
+     --sh-lg est l'ombre de ce qui flotte (fenêtre, menu, tiroir). Une carte
+     posée sur la page n'a plus d'ombre (02.12.2026) : son fond et son filet
+     --rule-soft la délimitent ; --sh reste déclaré, transparent, pour ses
+     lecteurs (il entre dans des listes d'ombres, « none » les casserait).
+     Une ombre ne s'écrit que par ces jetons. --sh-xs et --sh-sm restent
+     déclarés, vides. */
   --sh-xs: none;
   --sh-sm: none;
-  --sh: 0 1px 2px rgba(9, 30, 40, 0.04), 0 8px 24px rgba(9, 30, 40, 0.06);
+  --sh: 0 0 0 0 transparent;
   --sh-lg: 0 24px 64px rgba(9, 30, 40, 0.18);
 
   /* ─── Mise en avant ───────────────────────────────────────────────────
@@ -147,6 +152,9 @@
   --mvt-1: 140ms;
   --mvt-2: 260ms;
   --mvt-3: 420ms;
+  /* Menu de l'ordinateur : largeur du rail au menu déplié, libellés,
+     chevron et dépli d'une catégorie (210 ms, entre 180 et 220 ms). */
+  --mvt-menu: calc(var(--mvt-1) * 1.5);
   --courbe: cubic-bezier(0.2, 0.8, 0.2, 1);
   --courbe-depart: cubic-bezier(0.4, 0, 1, 1);
   --courbe-ressort: cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -366,22 +374,22 @@
        cartes sont à la surface, un ton au-dessus du fond de page ; le menu est
        posé sur le fond de page ; l'aplat du choix est l'aqua de l'accent. Ce
        bloc et html[data-theme="dark"] restent identiques, jeton pour jeton. */
-    --bg: #071319;
-    --bg2: #0c1c24;
-    --surface: #11252e;
-    --surface2: #11252e;
-    --piste: #0c1c24;
-    --border: #38525e;
-    --border2: #38525e;
-    --rule-soft: #223a45;
-    --text: oklch(94% 0.007 210);
-    --text2: #b5c5cc;
-    --text3: #95a9b1;
-    --accent: #74aec3;
-    --accent2: #90bfd0;
-    --accent-light: #1b3540;
-    --accent-bd: #38525e;
-    --on-accent: #06202b;
+    --bg: #0e1619;
+    --bg2: #121d22;
+    --surface: #172429;
+    --surface2: #172429;
+    --piste: #25353a;
+    --border: #41555c;
+    --border2: #41555c;
+    --rule-soft: #2c3d44;
+    --text: #eceeec;
+    --text2: #b1bdc1;
+    --text3: #97a6ab;
+    --accent: #87b6bc;
+    --accent2: #9cc3c8;
+    --accent-light: #1f373e;
+    --accent-bd: #374950;
+    --on-accent: #142022;
     --nav: #071319;
     --nav-grad: var(--nav);
     --nav-text: #b5c5cc;
@@ -390,26 +398,26 @@
     --nav-border: #223a45;
     --nav-accent: #e9f1f4;
     --nav-glow: none;
-    --glass-bg: #071319;
-    --glass-border: #223a45;
+    --glass-bg: #0e1619;
+    --glass-border: #2c3d44;
     --glass-hover: rgba(255, 255, 255, 0.08);
     --sh-xs: none;
     --sh-sm: none;
-    --sh: 0 2px 8px rgba(0, 0, 0, 0.5);
+    --sh: 0 0 0 0 transparent;
     --sh-lg: 0 12px 32px rgba(0, 0, 0, 0.6);
     --glow-accent: 0 0 0 1px rgba(116, 174, 195, 0.30);
     --glow-soft: none;
-    --focus-ring: #74aec3;
-    --btn-fond: #11252e;
-    --btn-texte: #e9f1f4;
-    --btn-bord: #4f6d79;
-    --selection: #1b3540;
-    --zone: #11252e;
-    --champ-bord: #66838f;
-    --onglet: #e9f1f4;
-    --lien: #e9f1f4;
-    --icone: #b5c5cc;
-    --coche: #e9f1f4;
+    --focus-ring: #87b6bc;
+    --btn-fond: #1f2d32;
+    --btn-texte: #eceeec;
+    --btn-bord: #576d74;
+    --selection: #24353c;
+    --zone: #172429;
+    --champ-bord: #697f86;
+    --onglet: #eceeec;
+    --lien: #eceeec;
+    --icone: #b1bdc1;
+    --coche: #eceeec;
     --nav-marque: #e9f1f4;
     --toast-fond: #e9f1f4;
     --toast-texte: #0b181e;
@@ -429,15 +437,15 @@
     --carte-soleil-texte: #f3e7b5;
     --carte-ciel: #1c3146;
     --carte-ciel-texte: #d6e3f2;
-    --degrade-nuit: linear-gradient(135deg, #1b4859 0%, #17404f 75%);
-    --degrade-soleil: linear-gradient(135deg, #4a411f 0%, #3a3216 70%);
-    --degrade-ciel: linear-gradient(135deg, #263f58 0%, #1c3146 70%);
+    --degrade-nuit: var(--carte-nuit);
+    --degrade-soleil: var(--carte-soleil);
+    --degrade-ciel: var(--carte-ciel);
     --medaille-or: #c99b34;
     --medaille-argent: #a3aeb6;
     --medaille-bronze: #b07a50;
     --medaille-texte: #10161a;
     --medaille-ruban: #6f93a6;
-    --ambient: radial-gradient(70vw 60vh at 100% 0%, rgba(23, 92, 130, 0.26), rgba(23, 92, 130, 0) 70%), radial-gradient(60vw 50vh at 0% 0%, rgba(201, 188, 163, 0.05), rgba(201, 188, 163, 0) 70%);
+    --ambient: none;
     --success-bg: oklch(28% 0.06 150);
     --success-bg-soft: oklch(22% 0.04 150);
     --success-text: #86d6a0;
@@ -516,22 +524,22 @@
 
 html[data-theme="dark"] {
   /* Contenu identique au bloc @media ci-dessus, voir le commentaire là-haut. */
-  --bg: #071319;
-  --bg2: #0c1c24;
-  --surface: #11252e;
-  --surface2: #11252e;
-  --piste: #0c1c24;
-  --border: #38525e;
-  --border2: #38525e;
-  --rule-soft: #223a45;
-  --text: oklch(94% 0.007 210);
-  --text2: #b5c5cc;
-  --text3: #95a9b1;
-  --accent: #74aec3;
-  --accent2: #90bfd0;
-  --accent-light: #1b3540;
-  --accent-bd: #38525e;
-  --on-accent: #06202b;
+  --bg: #0e1619;
+  --bg2: #121d22;
+  --surface: #172429;
+  --surface2: #172429;
+  --piste: #25353a;
+  --border: #41555c;
+  --border2: #41555c;
+  --rule-soft: #2c3d44;
+  --text: #eceeec;
+  --text2: #b1bdc1;
+  --text3: #97a6ab;
+  --accent: #87b6bc;
+  --accent2: #9cc3c8;
+  --accent-light: #1f373e;
+  --accent-bd: #374950;
+  --on-accent: #142022;
   --nav: #071319;
   --nav-grad: var(--nav);
   --nav-text: #b5c5cc;
@@ -540,26 +548,26 @@ html[data-theme="dark"] {
   --nav-border: #223a45;
   --nav-accent: #e9f1f4;
   --nav-glow: none;
-  --glass-bg: #071319;
-  --glass-border: #223a45;
+  --glass-bg: #0e1619;
+  --glass-border: #2c3d44;
   --glass-hover: rgba(255, 255, 255, 0.08);
   --sh-xs: none;
   --sh-sm: none;
-  --sh: 0 2px 8px rgba(0, 0, 0, 0.5);
+  --sh: 0 0 0 0 transparent;
   --sh-lg: 0 12px 32px rgba(0, 0, 0, 0.6);
   --glow-accent: 0 0 0 1px rgba(116, 174, 195, 0.30);
   --glow-soft: none;
-  --focus-ring: #74aec3;
-  --btn-fond: #11252e;
-  --btn-texte: #e9f1f4;
-  --btn-bord: #4f6d79;
-  --selection: #1b3540;
-  --zone: #11252e;
-  --champ-bord: #66838f;
-  --onglet: #e9f1f4;
-  --lien: #e9f1f4;
-  --icone: #b5c5cc;
-  --coche: #e9f1f4;
+  --focus-ring: #87b6bc;
+  --btn-fond: #1f2d32;
+  --btn-texte: #eceeec;
+  --btn-bord: #576d74;
+  --selection: #24353c;
+  --zone: #172429;
+  --champ-bord: #697f86;
+  --onglet: #eceeec;
+  --lien: #eceeec;
+  --icone: #b1bdc1;
+  --coche: #eceeec;
   --nav-marque: #e9f1f4;
   --toast-fond: #e9f1f4;
   --toast-texte: #0b181e;
@@ -579,15 +587,15 @@ html[data-theme="dark"] {
   --carte-soleil-texte: #f3e7b5;
   --carte-ciel: #1c3146;
   --carte-ciel-texte: #d6e3f2;
-  --degrade-nuit: linear-gradient(135deg, #1b4859 0%, #17404f 75%);
-  --degrade-soleil: linear-gradient(135deg, #4a411f 0%, #3a3216 70%);
-  --degrade-ciel: linear-gradient(135deg, #263f58 0%, #1c3146 70%);
+  --degrade-nuit: var(--carte-nuit);
+  --degrade-soleil: var(--carte-soleil);
+  --degrade-ciel: var(--carte-ciel);
   --medaille-or: #c99b34;
   --medaille-argent: #a3aeb6;
   --medaille-bronze: #b07a50;
   --medaille-texte: #10161a;
   --medaille-ruban: #6f93a6;
-  --ambient: radial-gradient(70vw 60vh at 100% 0%, rgba(23, 92, 130, 0.26), rgba(23, 92, 130, 0) 70%), radial-gradient(60vw 50vh at 0% 0%, rgba(201, 188, 163, 0.05), rgba(201, 188, 163, 0) 70%);
+  --ambient: none;
 
   /* ─── Tokens sémantiques (dark mode) ─────────────────────────────────
      Fonds nettement plus sombres (saturation faible, luminosité ~22-26%)
@@ -672,6 +680,81 @@ html[data-theme="dark"] {
   color-scheme: dark;
 }
 
+/* ─── Barre latérale : rendu figé (02.12.2026) ─────────────────────────────
+   Le logo et la barre latérale (menu de l'ordinateur .sc-menu, barre de la
+   tablette .sc-barre-laterale) gardent leurs couleurs, leurs rayons et leur
+   ombre d'avant l'affinage du mode sombre : ils relisent ici les valeurs
+   d'origine des jetons partagés avec le contenu. Une préférence de
+   l'appareil (couleur des actions, contraste renforcé) garde la main, comme
+   avant. */
+:is(.sc-menu, .sc-barre-laterale) {
+  --r-sm: 10px;
+  --r: 14px;
+  --r-lg: 20px;
+  --r-xl: 24px;
+  --sh: 0 1px 2px rgba(9, 30, 40, 0.04), 0 8px 24px rgba(9, 30, 40, 0.06);
+}
+html[data-theme="dark"] :is(.sc-menu, .sc-barre-laterale) {
+  --bg: #071319;
+  --bg2: #0c1c24;
+  --surface: #11252e;
+  --surface2: #11252e;
+  --zone: #11252e;
+  --piste: #0c1c24;
+  --text: oklch(94% 0.007 210);
+  --accent-light: #1b3540;
+  --glass-bg: #071319;
+  --glass-border: #223a45;
+  --sh: 0 2px 8px rgba(0, 0, 0, 0.5);
+  --btn-fond: #11252e;
+  --btn-texte: #e9f1f4;
+  --selection: #1b3540;
+  --onglet: #e9f1f4;
+  --lien: #e9f1f4;
+  --icone: #b5c5cc;
+  --coche: #e9f1f4;
+  /* L'encre héritée du corps de page est déjà résolue : la barre la relit. */
+  color: var(--text);
+}
+html[data-theme="dark"]:not([data-contraste]) :is(.sc-menu, .sc-barre-laterale) {
+  --text2: #b5c5cc;
+  --text3: #95a9b1;
+  --border: #38525e;
+  --border2: #38525e;
+  --rule-soft: #223a45;
+  --accent-bd: #38525e;
+  --champ-bord: #66838f;
+  --btn-bord: #4f6d79;
+}
+html[data-theme="dark"][data-contraste="renforce"] :is(.sc-menu, .sc-barre-laterale) {
+  --text2: #d6e1e6;
+  --text3: #c4d2d8;
+  --rule-soft: #38525e;
+  --border: #58737f;
+  --border2: #58737f;
+  --champ-bord: #7f9ba6;
+  --btn-bord: #6a8793;
+}
+html[data-theme="dark"]:not([data-accent]) :is(.sc-menu, .sc-barre-laterale) {
+  --accent: #74aec3;
+  --accent2: #90bfd0;
+  --on-accent: #06202b;
+  --focus-ring: #74aec3;
+}
+
+/* ─── Fenêtres au premier plan, thème sombre ──────────────────────────────
+   Une fenêtre modale (et un menu flottant) se pose un ton au-dessus des
+   fiches : sa surface, ses champs et ses lignes relisent ces valeurs. Le Spa
+   et le KDS gardent leur système. */
+html[data-theme="dark"] :is([role="dialog"], [role="alertdialog"], [role="menu"], .modal-sheet, .modal-full):not(.spa, .spa *, .kds *, .pdf-render-root *) {
+  --surface: #1f2d32;
+  --surface2: #1f2d32;
+  --zone: #1f2d32;
+  --piste: #26363c;
+  --btn-fond: #26363c;
+  --selection: #2a3b40;
+}
+
 /* ─── Préférences de l'appareil ────────────────────────────────────────────
    Réglages > Cet appareil > Apparence (services/preferencesAppareil.js). Les
    attributs ne sont posés sur <html> que lorsqu'une préférence diffère de
@@ -725,7 +808,7 @@ html[data-theme="dark"][data-accent="graphite"] { --accent: #c2cacf; --accent2: 
 .pref-teinte[data-teinte="brique"] { background-color: #8c3519; }
 .pref-teinte[data-teinte="prune"] { background-color: #5b2a63; }
 .pref-teinte[data-teinte="graphite"] { background-color: #2b3135; }
-html[data-theme="dark"] .pref-teinte[data-teinte="petrole"] { background-color: #74aec3; }
+html[data-theme="dark"] .pref-teinte[data-teinte="petrole"] { background-color: #87b6bc; }
 html[data-theme="dark"] .pref-teinte[data-teinte="bleu"] { background-color: #8db6ea; }
 html[data-theme="dark"] .pref-teinte[data-teinte="vert"] { background-color: #86c6a0; }
 html[data-theme="dark"] .pref-teinte[data-teinte="brique"] { background-color: #eea486; }
@@ -736,7 +819,7 @@ html[data-theme="dark"] .pref-teinte[data-teinte="graphite"] { background-color:
    sombre), filets et contours plus marqués. text2 sur la carte : 11,7 en
    clair, 11,9 en sombre. */
 html[data-contraste="renforce"] { --text2: #2f3a40; --text3: #3a464c; --rule-soft: #b7c1c7; --border: #8d9aa1; --border2: #8d9aa1; --champ-bord: #7d8a91; --btn-bord: #8d9aa1; }
-html[data-theme="dark"][data-contraste="renforce"] { --text2: #d6e1e6; --text3: #c4d2d8; --rule-soft: #38525e; --border: #58737f; --border2: #58737f; --champ-bord: #7f9ba6; --btn-bord: #6a8793; }
+html[data-theme="dark"][data-contraste="renforce"] { --text2: #d5dde0; --text3: #c4ced1; --rule-soft: #41555c; --border: #62777e; --border2: #62777e; --champ-bord: #859aa1; --btn-bord: #728890; }
 
 /* Animations réduites, comme la préférence du système (durées quasi nulles
    plutôt qu'absentes : les fins d'animation attendues par le code arrivent). */
@@ -768,10 +851,10 @@ html[data-theme="dark"][data-contraste] .pdf-render-root { --rule-soft: #223a45;
    - une vue capturée en PDF : html2canvas photographie l'instant, une
      animation en cours sortirait à moitié jouée. */
 @media (prefers-reduced-motion: reduce) {
-  :root { --mvt-1: 0.01ms; --mvt-2: 0.01ms; --mvt-3: 0.01ms; --mvt-enfonce: 1; --mvt-trajet: 0px; }
+  :root { --mvt-1: 0.01ms; --mvt-2: 0.01ms; --mvt-3: 0.01ms; --mvt-menu: 0.01ms; --mvt-enfonce: 1; --mvt-trajet: 0px; }
 }
 html[data-mouvement="reduit"],
-.pdf-render-root { --mvt-1: 0.01ms; --mvt-2: 0.01ms; --mvt-3: 0.01ms; --mvt-enfonce: 1; --mvt-trajet: 0px; }
+.pdf-render-root { --mvt-1: 0.01ms; --mvt-2: 0.01ms; --mvt-3: 0.01ms; --mvt-menu: 0.01ms; --mvt-enfonce: 1; --mvt-trajet: 0px; }
 
 /* Entrées et sorties : une classe posée sur un élément qui vient d'être
    monté (entrée) ou qui va être retiré (sortie). Ce qui se rejoue sur un
@@ -1106,6 +1189,54 @@ html[data-mouvement="reduit"],
 .modal-full { animation: mvt-fenetre var(--mvt-3) var(--courbe-ressort) backwards; }
 .modal-sheet-overlay[data-sortie] { animation: mvt-voile-sort var(--mvt-1) var(--courbe-depart) forwards; pointer-events: none; }
 .modal-sheet-overlay[data-sortie] > .modal-sheet { animation: mvt-depart var(--mvt-1) var(--courbe-depart) forwards; }
+
+/* Voile des fenêtres bloquantes (02.12.2026, à la demande de Jérémy) : le
+   fond de la palette « Aller à » pour toutes, l'arrière-plan légèrement
+   assombri et flouté, la fenêtre nette par-dessus. Une seule règle : les
+   classes partagées (.modal-sheet-overlay, .modal-full-overlay, .voile-fenetre
+   pour un voile écrit à la main), et les voiles d'avant écrits en ligne avec
+   leurs fonds sombres d'origine (de 0,4 à 0,6), que la règle reprend sans une
+   ligne dans les modules. Les visionneuses de photo (fond presque noir), le
+   Spa et le KDS gardent leur fond. Sans backdrop-filter, le voile fonce un
+   peu pour garder la même séparation. Les menus, les infobulles et les
+   éditeurs posés dans la page n'ont pas de voile. */
+:is(
+  .cmdk-overlay,
+  .voile-fenetre,
+  .modal-sheet-overlay,
+  .modal-full-overlay,
+  [style*="position: fixed"][style*="inset: 0px"]:is(
+    [style*="background: rgba(0, 0, 0, 0.4"],
+    [style*="background: rgba(0, 0, 0, 0.5"],
+    [style*="background: rgba(20, 16, 12, 0.5"],
+    [style*="background: rgba(20, 16, 12, 0.6)"],
+    [style*="background: rgba(0, 22, 32, 0.45)"]
+  )
+):not(.spa-voile, .spa *, .kds *, .pdf-render-root *) {
+  background: rgba(0, 22, 32, 0.45) !important;
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :is(
+    .cmdk-overlay,
+    .voile-fenetre,
+    .modal-sheet-overlay,
+    .modal-full-overlay,
+    [style*="position: fixed"][style*="inset: 0px"]:is(
+      [style*="background: rgba(0, 0, 0, 0.4"],
+      [style*="background: rgba(0, 0, 0, 0.5"],
+      [style*="background: rgba(20, 16, 12, 0.5"],
+      [style*="background: rgba(20, 16, 12, 0.6)"],
+      [style*="background: rgba(0, 22, 32, 0.45)"]
+    )
+  ):not(.spa-voile, .spa *, .kds *, .pdf-render-root *) {
+    background: rgba(0, 22, 32, 0.6) !important;
+  }
+}
+/* La fenêtre qui reçoit le focus à son ouverture (focusFenetres.js) ne se
+   cerne pas : le contour reste aux contrôles qu'elle contient. */
+[data-focus-fenetre]:focus { outline: none; }
 
 @media (max-width: 767px) {
   /* ── Pattern A - bottom sheet ─────────────────────────────────────────── */
@@ -2224,27 +2355,31 @@ html[data-mouvement="reduit"] .ui-card--clickable:active,
 }
 
 /* Boutons du header (langue, recherche, thème, messages, alertes, repli,
-   accueil) : chaque picto dans un cercle à la couleur des cartes. La cible
-   reste le carré de 44 px du bouton ; le cercle de 40 px est son fond, peint
-   dans la boîte de contenu (2 px de retrait, 1 px quand le bouton porte une
-   bordure d'un pixel). !important : fond, retrait et rayon sont inline ;
-   .is-active (langue traduite) garde son fond d'état, peint dans le même
-   cercle. */
+   accueil, menu d'affichage du téléphone) : transparents au repos (02.12.2026,
+   à la demande de Jérémy : plus de pastille permanente). Le survol peint un
+   cercle de 40 px dans la cible de 44 px du bouton (2 px de retrait, 1 px
+   quand le bouton porte une bordure d'un pixel) ; le clavier le cerne d'un
+   contour net. !important : fond, retrait et rayon sont inline ; .is-active
+   (langue traduite) garde son fond d'état, peint dans le même cercle. */
 .app-bar-btn {
   padding: 2px !important;
   border-radius: 50% !important;
   background-clip: content-box !important;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition: background-color var(--mvt-1) var(--courbe), color var(--mvt-1) var(--courbe), scale var(--mvt-1) var(--courbe-ressort);
 }
 .app-bar-btn[style*="border-width: 1px"] { padding: 1px !important; }
-.app-bar-btn:not(.is-active) { background-color: var(--surface) !important; }
+.app-bar-btn:not(.is-active) { background-color: transparent !important; }
+.app-bar-btn[aria-expanded="true"]:not(.is-active) { background-color: var(--selection) !important; color: var(--text) !important; }
 @media (hover: hover) {
   .app-bar-btn:not(.is-active):hover {
     background-color: var(--selection) !important;
     color: var(--text) !important;
   }
 }
-.app-bar-btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+.app-bar-btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 0; }
+/* Séparateur entre deux groupes d'outils de la barre du haut : un trait
+   vertical d'un pixel, discret. */
+.app-bar-sep { display: block; flex-shrink: 0; width: 1px; height: 18px; margin: 0 6px; background: var(--border); }
 
 /* Pilules des modules du service à côté de l'Accueil (tablette) : 40 px vus,
    44 px au doigt ; survol et focus hors de l'aplat sombre. */
@@ -2254,10 +2389,10 @@ html[data-mouvement="reduit"] .ui-card--clickable:active,
 }
 .app-bar-module:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
-/* Recherche de la barre du haut (ordinateur) : une pilule à la couleur des
-   cartes, la loupe, « Aller à un module » et son raccourci. Sous 1180 px de
-   large, la pilule se replie en cercle, comme les autres boutons. Elle ouvre
-   la palette (Ctrl ou Cmd + K), rien d'autre. */
+/* Recherche de la barre du haut (ordinateur) : la loupe, « Aller à un
+   module » et son raccourci, transparents au repos comme les autres outils,
+   une pilule claire au survol. Sous 1180 px de large, elle se replie en
+   cercle. Elle ouvre la palette (Ctrl ou Cmd + K), rien d'autre. */
 .app-bar-recherche {
   display: inline-flex;
   align-items: center;
@@ -2268,16 +2403,17 @@ html[data-mouvement="reduit"] .ui-card--clickable:active,
   flex-shrink: 0;
   border: none;
   border-radius: var(--r-full);
-  background: var(--surface);
+  background: transparent;
   color: var(--text3);
   font-family: var(--font);
   font-size: var(--t2);
   font-weight: var(--g1);
   white-space: nowrap;
   cursor: pointer;
+  transition: background-color var(--mvt-1) var(--courbe), color var(--mvt-1) var(--courbe), scale var(--mvt-1) var(--courbe-ressort);
 }
 .app-bar-recherche svg { color: var(--text2); flex-shrink: 0; }
-.app-bar-recherche:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+.app-bar-recherche:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 0; }
 @media (hover: hover) {
   .app-bar-recherche:hover { background: var(--selection); color: var(--text); }
 }
@@ -2285,9 +2421,18 @@ html[data-mouvement="reduit"] .ui-card--clickable:active,
   .app-bar-recherche { width: 40px; margin-right: 2px; padding: 0; justify-content: center; }
   .app-bar-recherche > span { display: none; }
 }
-/* Nom du compte dans la barre du haut : il cède sa place avant le titre. */
+/* Nom du compte dans la barre du haut : il cède sa place avant le titre.
+   Masqué à l'œil seulement : il reste le nom accessible du bouton.
+   !important : son affichage est écrit en ligne (AccountButton). */
 @media (max-width: 1279.98px) {
-  .app-bar-compte-nom { display: none; }
+  .app-bar-compte-nom {
+    position: absolute !important;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 /* Rail d'icônes du menu : pas de barre de défilement visible. */
 .sc-nav-rail { scrollbar-width: none; }
@@ -2301,9 +2446,8 @@ html[data-mouvement="reduit"] .ui-card--clickable:active,
   align-items: flex-start;
   justify-content: center;
   padding: max(12vh, 16px) 16px 16px;
-  background: rgba(0, 22, 32, 0.45);
-  backdrop-filter: blur(3px);
-  -webkit-backdrop-filter: blur(3px);
+  /* Fond et flou : la règle commune des voiles (« Voile des fenêtres
+     bloquantes »). */
   animation: cmdkFade 0.12s ease-out;
 }
 
@@ -2488,9 +2632,6 @@ html[data-mouvement="reduit"] .ui-card--clickable:active,
    consultant).
    (hover: hover) : pas d'état survolé qui reste collé après un tap sur iPad. */
 @media (hover: hover) {
-  /* Le survol d'une entrée se pose sur --selection : --nav-active est
-     l'aplat sombre de l'entrée choisie, il ne sert pas au survol. */
-  .sc-nav-item:not([aria-current="page"]):hover,
   .sc-nav-account:hover {
     background: var(--selection) !important;
     color: var(--text) !important;
@@ -2498,17 +2639,143 @@ html[data-mouvement="reduit"] .ui-card--clickable:active,
   .sc-pop-item:not([aria-checked="true"]):hover,
   .sc-title-switch:hover { background: var(--selection) !important; }
 }
-/* Mouvement de la coque. La pilule du menu porte l'aplat de l'entrée choisie
-   et glisse de l'une à l'autre ; dans le rail, elle passe devant les cercles
-   et sous le picto de l'entrée choisie. Les libellés du menu arrivent quand
-   il se déplie ; le titre de la barre du haut arrive à chaque changement de
-   page. */
+/* ─── Menu de l'ordinateur (MenuCategories, variante ordinateur ; AppLayout)
+   Une seule structure pour le rail (76 px) et le menu déplié (234 px), que
+   .sc-menu[data-deplie] distingue (02.12.2026, à la demande de Jérémy :
+   continuité entre les deux). Chaque ligne fait 44 px de haut ; dans le rail,
+   elle fait juste la largeur de son cercle. Le cercle reste à la même place
+   dans les deux états : seule la largeur de la colonne change, en
+   --mvt-menu. Le libellé, sur une ligne, apparaît en fondu une fois la place
+   presque là (60 % de la durée, la courbe a alors fait plus de 90 % du
+   chemin) et disparaît d'un coup au repli : aucun fragment de mot ne passe.
+   Position, échelle et opacité seules ; les coupe-circuits mettent les
+   durées à zéro. */
+.sc-menu-ligne {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  margin: 0 0 4px;
+  padding: 0;
+  border: none;
+  border-radius: var(--r-full);
+  background: transparent;
+  color: var(--nav-text);
+  font-family: var(--font);
+  font-size: var(--t2);
+  font-weight: var(--g2);
+  line-height: 1.2;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--mvt-1) var(--courbe), color var(--mvt-1) var(--courbe), scale var(--mvt-1) var(--courbe-ressort);
+}
+.sc-menu-ligne--titre { cursor: default; }
+.sc-menu-reglages { margin-bottom: 0; }
+.sc-menu-cercle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: var(--surface);
+  color: inherit;
+  transition: background-color var(--mvt-1) var(--courbe), border-color var(--mvt-menu) var(--courbe);
+}
+/* Cercle d'une catégorie : sur --piste, un contour transparent qui devient
+   l'anneau de la catégorie dépliée, au rythme de son chevron. */
+.sc-menu-cercle--categorie { background: var(--piste); border: 2px solid transparent; }
+.sc-menu-ligne--categorie[aria-expanded="true"] .sc-menu-cercle--categorie { border-color: var(--nav-active); }
+.sc-menu-texte {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity var(--mvt-1) var(--courbe-depart);
+}
+.sc-menu[data-deplie] .sc-menu-texte {
+  opacity: 1;
+  text-overflow: ellipsis;
+  transition: opacity var(--mvt-1) var(--courbe) calc(var(--mvt-menu) * 0.6);
+}
+/* Nom d'une catégorie sous son cercle, dans le rail seulement. Sa place est
+   gardée dans le menu déplié : aucune ligne ne bouge en hauteur quand le menu
+   change de largeur. */
+.sc-menu-ligne--categorie,
+.sc-menu-ligne--titre { margin-bottom: 22px; }
+.sc-menu-nom-rail {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: -16px;
+  width: 76px;
+  overflow: hidden;
+  color: var(--text3);
+  font-size: var(--t1);
+  font-weight: var(--g2);
+  line-height: 16px;
+  text-align: center;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  transition: opacity var(--mvt-1) var(--courbe) calc(var(--mvt-menu) * 0.6);
+}
+.sc-menu[data-deplie] .sc-menu-nom-rail { opacity: 0; transition: opacity var(--mvt-1) var(--courbe-depart); }
+/* Chevron d'une catégorie (menu déplié) : deux pictos superposés qui
+   s'échangent en fondu, à la durée et à la courbe du dépli de la liste. */
+.sc-menu-chevron {
+  position: relative;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  margin-right: 14px;
+  color: var(--text3);
+  opacity: 0;
+  transition: opacity var(--mvt-1) var(--courbe-depart);
+}
+.sc-menu[data-deplie] .sc-menu-chevron { opacity: 1; transition: opacity var(--mvt-1) var(--courbe) calc(var(--mvt-menu) * 0.6); }
+.sc-menu-chevron svg { position: absolute; inset: 0; transition: opacity var(--mvt-menu) var(--courbe); }
+.sc-menu-chevron-ouvert,
+[aria-expanded="true"] > .sc-menu-chevron .sc-menu-chevron-ferme { opacity: 0; }
+[aria-expanded="true"] > .sc-menu-chevron .sc-menu-chevron-ouvert { opacity: 1; }
+/* Fin d'une catégorie dépliée : un filet court, sous la colonne des cercles. */
+.sc-menu-filet { display: block; flex-shrink: 0; width: 32px; height: 1px; margin: 2px 6px 10px; background: var(--nav-border); }
+/* Entrée choisie, et catégorie repliée qui contient le module ouvert :
+   l'aplat --nav-active, un cercle dans le rail, une pilule dans le menu
+   déplié. --nav-active ne sert pas au survol, posé sur --selection. */
+.sc-menu-ligne[aria-current="page"],
+.sc-menu-ligne[data-actif-replie] { background: var(--nav-active); color: var(--nav-text-active); }
+.sc-menu-ligne[aria-current="page"] .sc-menu-cercle,
+.sc-menu-ligne[data-actif-replie] .sc-menu-cercle { background: transparent; border-color: transparent; }
+@media (hover: hover) {
+  .sc-menu-ligne:is(button):not([aria-current="page"]):not([data-actif-replie]):hover,
+  .sc-menu-ligne:is(button):not([aria-current="page"]):not([data-actif-replie]):hover .sc-menu-cercle {
+    background: var(--selection);
+    color: var(--text);
+  }
+}
+.sc-menu-ligne:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+/* Pilule qui glisse : elle porte l'aplat de l'entrée choisie et passe d'une
+   ligne à l'autre, devant les cercles et sous le picto choisi ; elle suit la
+   largeur de la ligne pendant que le menu se déplie. */
 .sc-nav-pilule { background: var(--nav-active); }
-[data-pilule] .sc-nav-item[aria-current="page"] { background: transparent !important; }
+[data-pilule] .sc-menu-ligne[aria-current="page"],
+[data-pilule] .sc-menu-ligne[data-actif-replie] { background: transparent; }
 .sc-nav-rail .sc-nav-pilule { z-index: 1; }
-.sc-nav-rail .sc-nav-item[aria-current="page"] { z-index: 2; }
-@keyframes sc-nav-libelle { from { opacity: 0; transform: translateX(calc(var(--mvt-trajet) * -0.5)); } }
-.sc-nav-libelle { animation: sc-nav-libelle var(--mvt-2) var(--courbe) backwards; }
+.sc-nav-rail .sc-menu-ligne[aria-current="page"],
+.sc-nav-rail .sc-menu-ligne[data-actif-replie] { z-index: 2; }
+/* Dépli d'une catégorie : ses modules entrent ensemble, d'un léger
+   glissement vers le bas, à la durée et à la courbe du chevron. Une entrée
+   ne garde rien après sa fin (backwards). Même dépli dans la barre de la
+   tablette. */
+@keyframes sc-nav-deplie { from { opacity: 0; transform: translateY(calc(var(--mvt-trajet) * -0.5)); } }
+.sc-nav-deplie { animation: sc-nav-deplie var(--mvt-menu) var(--courbe) backwards; }
 .sc-titre-page { display: inline-block; animation: mvt-naissance var(--mvt-2) var(--courbe) backwards; }
 
 /* Barre latérale de la tablette (AppLayout) : tous les modules, Réglages au
@@ -2519,8 +2786,10 @@ html[data-mouvement="reduit"] .ui-card--clickable:active,
 .sc-raccourcis { scrollbar-width: none; }
 .sc-raccourcis::-webkit-scrollbar { display: none; }
 .sc-raccourcis .sc-nav-pilule { z-index: 1; }
-.sc-raccourci[aria-current="page"] { z-index: 2; }
-.sc-raccourcis[data-pilule] .sc-raccourci[aria-current="page"] .sc-raccourci-cercle { background: transparent !important; }
+.sc-raccourci[aria-current="page"],
+.sc-raccourci[data-actif-replie] { z-index: 2; }
+.sc-raccourcis[data-pilule] .sc-raccourci[aria-current="page"] .sc-raccourci-cercle,
+.sc-raccourcis[data-pilule] .sc-raccourci[data-actif-replie] .sc-raccourci-cercle { background: transparent !important; }
 .sc-raccourci-cercle { transition: background-color var(--mvt-1) var(--courbe), color var(--mvt-1) var(--courbe); }
 .sc-raccourci-libelle {
   display: -webkit-box;
@@ -2532,7 +2801,7 @@ html[data-mouvement="reduit"] .ui-card--clickable:active,
   overflow-wrap: anywhere;
 }
 @media (hover: hover) {
-  .sc-raccourci:not([aria-current="page"]):hover .sc-raccourci-cercle {
+  .sc-raccourci:not([aria-current="page"]):not([data-actif-replie]):hover .sc-raccourci-cercle {
     background: var(--selection) !important;
     color: var(--text);
   }
@@ -2541,106 +2810,132 @@ html[data-mouvement="reduit"] .ui-card--clickable:active,
 
 /* Anneau hors de la pilule : posé dedans, il se perdrait sur l'aplat sombre
    de l'entrée choisie. */
-.sc-nav-item:focus-visible,
 .sc-nav-account:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+/* Ligne d'une catégorie sur l'accueil tactile (AccueilTactile). */
+.accueil-categorie:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .sc-pop-item:focus-visible,
 .sc-title-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
-/* ─── Organiser le menu (NavOrganizer, consultant) ──────────────────────────
-   Posé dans le menu latéral, lui-même posé sur le fond de page : les lignes
-   à ranger sont des cartes blanches, les titres de rubrique sont en --t1 et
-   --text3, le survol se pose sur --selection, le champ de renommage est un
-   champ (--champ-bord sur --surface), « Terminé » est l'action principale
-   (--accent), les deux autres boutons sont des secondaires (--btn-*), tous en
-   pilule. --nav-text-active et --nav-active ne s'y lisent plus : ils sont
-   l'encre et l'aplat de l'entrée choisie du menu. On y entre par la page des
-   réglages (« Ordre du menu ») ou la palette Ctrl/⌘+K, à l'ordinateur
-   seulement. */
-.nav-organizer button:focus-visible { outline: 2px solid var(--nav-accent); outline-offset: 1px; }
-
-.nav-organizer { display: flex; flex-direction: column; gap: 2px; padding: 0 2px; }
-.nav-organizer-intro {
-  font-size: var(--t1);
-  line-height: 1.45;
-  color: var(--nav-text);
-  padding: 6px 6px 8px;
-}
-.nav-organizer-group { padding-bottom: 4px; }
+/* ─── Ranger le menu (NavOrganizer, 02.12.2026) ─────────────────────────────
+   Monté dans la page des réglages (« Mon menu », « Menu de l'établissement »),
+   dans la carte de la section : jetons de page, jamais --nav*. Une liste plate
+   (têtes de catégorie, sélecteur de picto, lignes de module) que
+   useGlissement fait glisser. Les lignes de module sont des tuiles
+   intérieures (--piste, --r), la tête d'une catégorie porte son picto dans un
+   cercle de 40 px, les gestes sont des cercles de 40 px dans une cible de
+   44 px. « Enregistrer » est l'action principale (--accent), les autres sont
+   des secondaires en pilule. */
+.nav-organizer-page { display: flex; flex-direction: column; gap: 12px; max-width: 640px; }
+.nav-organizer-intro { margin: 0; font-size: var(--t2); line-height: 1.5; color: var(--text2); }
+.nav-organizer { display: flex; flex-direction: column; gap: 6px; }
+.nav-organizer button { font-family: var(--font); }
+.nav-organizer button:focus-visible,
+.nav-organizer-page button:focus-visible,
+.nav-organizer-input:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .nav-organizer-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 8px 4px 4px 8px;
-  font-size: var(--t1);
-  font-weight: var(--g2);
-  letter-spacing: 0;
-  color: var(--text3);
+  gap: 10px;
+  min-height: var(--ligne);
+  margin-top: 10px;
+  padding: 0 2px;
+  font-size: var(--t2);
+  font-weight: var(--g3);
+  color: var(--text);
 }
+.nav-organizer-header:first-child { margin-top: 0; }
 .nav-organizer-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Renommage d'une rubrique : un champ, comme les autres. */
+.nav-organizer-picto {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  padding: 0;
+  border-width: 2px;
+  border-style: solid;
+  border-color: transparent;
+  border-radius: 50%;
+  background: var(--piste);
+  color: var(--text);
+  cursor: pointer;
+  transition: background .15s, border-color .15s, scale var(--mvt-1) var(--courbe-ressort);
+}
+.nav-organizer-picto:hover { background: var(--selection); }
+.nav-organizer-picto[aria-expanded="true"] { border-color: var(--text3); }
+.nav-organizer-picto[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.nav-organizer-pictos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px;
+  border-radius: var(--r);
+  background: var(--surface);
+  border: 1px solid var(--rule-soft);
+}
+/* Renommage d'une catégorie : un champ, comme les autres. */
 .nav-organizer-input {
   flex: 1;
   min-width: 0;
-  height: 30px;
-  padding: 0 8px;
+  height: var(--controle);
+  padding: 0 12px;
   border: 1px solid var(--champ-bord);
-  border-radius: var(--r-sm);
+  border-radius: var(--r);
   background: var(--surface);
   color: var(--text);
   font-family: var(--font);
-  font-size: 13px;
+  font-size: var(--t2);
   font-weight: var(--g2);
-  letter-spacing: 0;
-  text-transform: none;
   outline: none;
 }
 .nav-organizer-input[aria-invalid="true"] { border-color: var(--warning-strong); }
-.nav-organizer-error { font-size: var(--t1); color: var(--warning-text); padding: 2px 8px 6px; }
-.nav-organizer-add {
-  margin: 6px 2px 2px;
-  padding: 9px 10px;
-  border: 1px dashed var(--btn-bord);
-  border-radius: var(--r-full);
-  background: transparent;
-  color: var(--text);
-  font-family: var(--font);
-  font-size: var(--t1);
-  font-weight: var(--g2);
-  cursor: pointer;
-}
-.nav-organizer-add:hover:not(:disabled) { border-style: solid; background: var(--selection); }
-.nav-organizer-add:focus-visible,
-.nav-organizer-input:focus-visible { outline: 2px solid var(--nav-accent); outline-offset: 1px; }
+.nav-organizer-error { font-size: var(--t1); color: var(--warning-text); padding: 0 2px 4px 52px; }
 .nav-organizer-row {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 4px;
-  min-height: 38px;
+  gap: 6px;
+  min-height: var(--ligne);
   padding: 0 2px 0 0;
   border-radius: var(--r);
-  background: var(--surface);
-  border: 1px solid var(--nav-border);
-  margin-bottom: 4px;
+  background: var(--piste);
   color: var(--text);
-  font-size: 13px;
+  font-size: var(--t2);
   font-weight: var(--g2);
   transition: opacity 0.12s ease;
 }
 .nav-organizer-row.is-dragging { opacity: 0.4; }
+/* Place de dépôt pendant le glisser : un trait avant ou après la ligne. */
+.nav-organizer-row.is-drop-avant::before,
+.nav-organizer-row.is-drop-apres::after,
+.nav-organizer-header.is-drop-apres::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.nav-organizer-row.is-drop-avant::before { top: -5px; }
+.nav-organizer-row.is-drop-apres::after { bottom: -5px; }
+.nav-organizer-header { position: relative; }
+.nav-organizer-header.is-drop-apres::after { bottom: -4px; }
 .nav-organizer-grip {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   flex-shrink: 0;
+  padding: 0;
   background: none;
   border: none;
-  color: var(--nav-text);
+  border-radius: var(--r);
+  color: var(--text3);
   cursor: grab;
   touch-action: none;
-  border-radius: var(--r-sm);
 }
 .nav-organizer-grip:active { cursor: grabbing; }
 .nav-organizer-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2649,68 +2944,68 @@ html[data-mouvement="reduit"] .ui-card--clickable:active,
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
+  width: 40px;
+  height: 40px;
   padding: 0;
   background: none;
   border: none;
-  border-radius: var(--r-sm);
-  color: var(--nav-text);
+  border-radius: 50%;
+  color: var(--text2);
   cursor: pointer;
+  transition: background .15s, color .15s, scale var(--mvt-1) var(--courbe-ressort);
 }
 .nav-organizer-arrows button:hover:not(:disabled) { background: var(--selection); color: var(--text); }
-.nav-organizer-arrows button:disabled { opacity: 0.25; cursor: default; }
+.nav-organizer-arrows button:disabled { opacity: 0.3; cursor: default; }
 .nav-organizer-empty {
   font-size: var(--t1);
-  color: var(--nav-text);
-  padding: 10px;
+  color: var(--text2);
+  padding: 12px;
   border: 1px dashed var(--btn-bord);
   border-radius: var(--r);
-  margin-bottom: 4px;
   text-align: center;
 }
-.nav-organizer-drop {
-  height: 3px;
-  margin: -2px 4px 2px;
-  border-radius: 2px;
-  background: var(--nav-accent);
+.nav-organizer-add {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px dashed var(--btn-bord);
+  border-radius: var(--r-full);
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font);
+  font-size: var(--t2);
+  font-weight: var(--g2);
+  cursor: pointer;
 }
-.nav-organizer-actions {
-  position: sticky;
-  bottom: -12px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 10px 2px 12px;
-  background: var(--nav);
-}
+.nav-organizer-add:hover:not(:disabled) { border-style: solid; background: var(--selection); }
+.nav-organizer-add:disabled { opacity: 0.65; cursor: default; }
+.nav-organizer-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 4px; }
 .nav-organizer-save {
-  flex: 1 1 100%;
-  padding: 9px 12px;
+  min-height: 44px;
+  padding: 0 22px;
   border: none;
   border-radius: var(--r-full);
   background: var(--accent);
   color: var(--on-accent);
   font-family: var(--font);
-  font-size: 13px;
+  font-size: var(--t2);
   font-weight: var(--g3);
   cursor: pointer;
 }
 .nav-organizer-ghost {
-  flex: 1 1 0;
-  padding: 7px 8px;
+  min-height: 44px;
+  padding: 0 18px;
   border: 1px solid var(--btn-bord);
   border-radius: var(--r-full);
   background: var(--btn-fond);
   color: var(--btn-texte);
   font-family: var(--font);
-  font-size: var(--t1);
+  font-size: var(--t2);
   font-weight: var(--g2);
   cursor: pointer;
-  white-space: nowrap;
 }
 .nav-organizer-save:disabled,
-.nav-organizer-ghost:disabled { opacity: 0.6; cursor: default; }
+.nav-organizer-ghost:disabled { opacity: 0.65; cursor: default; }
 @media (prefers-reduced-motion: reduce) {
   .nav-organizer-row { transition: none; }
 }

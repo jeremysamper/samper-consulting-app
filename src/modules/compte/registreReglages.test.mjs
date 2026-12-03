@@ -31,7 +31,11 @@ const DIRECTION = ['consultant', 'patron'];
 const AVANT = {
   parametres: ['consultant'],
   logo: ['consultant'],
-  ordre_menu: ['consultant'],
+  // 02.12.2026 : le menu se range dans les réglages, sur tous les appareils :
+  // le sien pour tout compte, celui de la maison pour la direction (RLS de
+  // reglages_maison). Avant : l'ordre global, consultant seul.
+  menu_perso: ROLES,
+  menu_maison: DIRECTION,
   alertes: ['consultant'],
   caisse: ['consultant', 'patron', 'resp_cuisine'],
   // 27.11.2026 : la gouvernante gère le planning par défaut (rôles hôtel).
@@ -75,6 +79,9 @@ const AVANT = {
   // reglages_maison : consultant et patron).
   horaires_fermetures: DIRECTION,
   objectifs: DIRECTION,
+  // 01.12.2026 : comptes reliés par la maison (Brevo, Lightspeed, terminal),
+  // consultant et patron comme la fonction connexions_acces.
+  connexions: DIRECTION,
   planning_pointage: DIRECTION,
   // 18.11.2026 : seuil des hausses de prix fournisseur, réglage neuf, pour qui
   // voit les hausses (Factures & achats et droit « Régler les factures »).
@@ -155,13 +162,16 @@ test('un établissement jamais réglé (modules_actifs absent) n\'a pas les rég
   assert.ok(vues.includes('caisse') && vues.includes('reservation_en_ligne') && vues.includes('comptabilite'));
 });
 
-test('ordre du menu et logo : à l\'ordinateur seulement, comme la barre latérale', () => {
+test('logo : à l\'ordinateur seulement, comme la barre latérale ; le menu se range partout', () => {
   for (const shellMode of ['tablette', 'telephone']) {
     const vues = visibles('consultant', { shellMode });
-    assert.equal(vues.includes('ordre_menu'), false, shellMode);
     assert.equal(vues.includes('logo'), false, shellMode);
     assert.ok(vues.includes('parametres'), shellMode);
+    assert.ok(vues.includes('menu_perso') && vues.includes('menu_maison'), shellMode);
   }
+  const sansMaison = visibles('patron', { etablissement: null });
+  assert.equal(sansMaison.includes('menu_perso'), false);
+  assert.equal(sansMaison.includes('menu_maison'), false);
 });
 
 test('un droit personnel qui diffère du rôle : la section suit la personne, comme le module', () => {

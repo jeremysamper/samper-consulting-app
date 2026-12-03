@@ -20,11 +20,14 @@ const RACCOURCIS = [
   { libelle: 'Remise', tvaTaux: 8.1, prixUnitaire: '' },
 ];
 
-export default function LignesEditeur({ lignes, onChange, lectureSeule = false, assujettiTva = true }) {
+// prixMode 'ht' (lot 6) : prix et montants hors taxe, TVA ajoutée par taux,
+// total TTC dû ; ecart : l'écart d'arrondi de TVA d'une facture de solde.
+export default function LignesEditeur({ lignes, onChange, lectureSeule = false, assujettiTva = true, prixMode = 'ttc', ecart = 0 }) {
   const maj = (id, champ, valeur) => onChange(lignes.map((l) => (l.id === id ? { ...l, [champ]: valeur } : l)));
   const retirer = (id) => onChange(lignes.filter((l) => l.id !== id));
   const ajouter = (partiel) => onChange([...lignes, nouvelleLigne(partiel)]);
-  const t = totaux(lignesCalcul(lignes));
+  const ht = prixMode === 'ht';
+  const t = totaux(lignesCalcul(lignes), ht ? 'ht' : 'ttc');
 
   return (
     <div className="fac-lignes">
@@ -32,9 +35,9 @@ export default function LignesEditeur({ lignes, onChange, lectureSeule = false, 
         <div className="fac-ligne-entete" aria-hidden="true">
           <span style={st.label}>Désignation</span>
           <span style={{ ...st.label, textAlign: 'right' }}>Quantité</span>
-          <span style={{ ...st.label, textAlign: 'right' }}>Prix TTC</span>
+          <span style={{ ...st.label, textAlign: 'right' }}>{ht ? 'Prix HT' : 'Prix TTC'}</span>
           <span style={st.label}>TVA</span>
-          <span style={{ ...st.label, textAlign: 'right' }}>Montant</span>
+          <span style={{ ...st.label, textAlign: 'right' }}>{ht ? 'Montant HT' : 'Montant'}</span>
           <span />
         </div>
       )}
@@ -66,7 +69,7 @@ export default function LignesEditeur({ lignes, onChange, lectureSeule = false, 
             onBlur={(e) => maj(l.id, 'quantite', normaliserQuantite(e.target.value))}
           />
           <input
-            data-zone="prix" style={sf.nombre} inputMode="decimal" value={l.prixUnitaire} aria-label="Prix unitaire TTC"
+            data-zone="prix" style={sf.nombre} inputMode="decimal" value={l.prixUnitaire} aria-label={ht ? 'Prix unitaire HT' : 'Prix unitaire TTC'}
             onChange={(e) => maj(l.id, 'prixUnitaire', e.target.value)}
             onBlur={(e) => maj(l.id, 'prixUnitaire', normaliserPrix(e.target.value))}
           />
@@ -93,11 +96,36 @@ export default function LignesEditeur({ lignes, onChange, lectureSeule = false, 
       )}
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4, paddingTop: 12, marginLeft: 'auto', maxWidth: 360 }}>
-        <div style={sf.total}>
-          <span>Total TTC</span>
-          <span style={sf.chiffre} data-no-translate>CHF {chf(t.total)}</span>
-        </div>
-        {assujettiTva ? t.parTaux.filter((g) => g.taux).map((g) => (
+        {ht ? (
+          <>
+            <div style={sf.ligneTotal}>
+              <span>Total HT</span>
+              <span style={sf.chiffre} data-no-translate>{chf(t.totalHt)}</span>
+            </div>
+            {t.parTaux.filter((g) => g.taux).map((g) => (
+              <div key={g.taux} style={sf.ligneTotal}>
+                <span>TVA <span data-no-translate>{libelleTaux(g.taux)}</span> sur <span data-no-translate>{chf(g.ht)}</span></span>
+                <span style={sf.chiffre} data-no-translate>{chf(g.tva)}</span>
+              </div>
+            ))}
+            <div style={sf.total}>
+              <span>Total TTC</span>
+              <span style={sf.chiffre} data-no-translate>CHF {chf(t.total)}</span>
+            </div>
+            {ecart !== 0 && (
+              <div style={sf.ligneTotal}>
+                <span>Écart d'arrondi de TVA</span>
+                <span style={sf.chiffre} data-no-translate>{ecart.toFixed(2)}</span>
+              </div>
+            )}
+          </>
+        ) : (
+          <div style={sf.total}>
+            <span>Total TTC</span>
+            <span style={sf.chiffre} data-no-translate>CHF {chf(t.total)}</span>
+          </div>
+        )}
+        {ht ? null : assujettiTva ? t.parTaux.filter((g) => g.taux).map((g) => (
           <div key={g.taux} style={sf.ligneTotal}>
             <span>dont TVA <span data-no-translate>{libelleTaux(g.taux)}</span></span>
             <span style={sf.chiffre} data-no-translate>{chf(g.tva)}</span>

@@ -6,6 +6,7 @@ import { initPwa } from './pwa/registerPwa.js';
 import { installPreloadErrorRecovery } from './utils/preloadErrorRecovery.js';
 import { installDefilementSouris } from './utils/defilementSouris.js';
 import { installerAppui, installerRefus } from './utils/mouvement.js';
+import { installerFocusFenetres } from './utils/focusFenetres.js';
 import { installBrandPrintStyles } from './design/installPrintStyles.js';
 import { appliquerPreferences } from './services/preferencesAppareil.js';
 import { appliquerThemeInitial } from './hooks/useTheme.js';
@@ -35,6 +36,9 @@ installDefilementSouris();
 installerAppui();
 // Un champ refusé à l'envoi d'un formulaire se secoue une fois.
 installerRefus();
+// Fenêtres bloquantes : focus posé à l'ouverture, gardé dedans, rendu au
+// contrôle qui l'a ouverte.
+installerFocusFenetres();
 
 class RootErrorBoundary extends React.Component {
   constructor(props) {

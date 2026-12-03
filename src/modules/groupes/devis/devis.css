@@ -1,0 +1,555 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   Éditeur de devis en plein écran (lot 2 des devis, 01.12.2026), direction
+   Galet. Couleurs, rayons, tailles et ombres par les jetons d'app.css.
+   Deux colonnes quand l'écran a la place (DevisEcran mesure sa largeur) ; les
+   lignes du devis suivent la largeur de leur tableau (requêtes de conteneur
+   sur .dv-blocs), jamais celle de la fenêtre.
+   ───────────────────────────────────────────────────────────────────────────── */
+.dv-page {
+  min-width: 0;
+  margin-top: 16px;
+}
+.dv-bandeau {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.dv-grille { min-width: 0; }
+/* Colonnes et gouttière posées par DevisEcran : le récapitulatif cède
+   jusqu'à 280 px, jamais la rangée unique du tableau. */
+.dv-grille--deux {
+  display: grid;
+  align-items: start;
+}
+.dv-principal {
+  border-width: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+/* Le récapitulatif reste en vue pendant le défilement du devis. */
+.dv-cote {
+  position: sticky;
+  top: 16px;
+  align-self: start;
+  min-width: 0;
+}
+
+/* ── Sections repliables ── */
+.dv-section { min-width: 0; }
+.dv-section-tete {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 10px var(--dv-retrait, 18px);
+  background: transparent;
+  border-width: 0;
+  border-radius: var(--r-lg);
+  cursor: pointer;
+  text-align: left;
+  font-family: var(--font);
+  color: var(--text);
+}
+.dv-section-titre {
+  flex: 0 0 auto;
+  font-size: var(--t3);
+  font-weight: var(--g3);
+  white-space: nowrap;
+}
+.dv-section-resume {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--t1);
+  color: var(--text2);
+}
+.dv-section-chevron { flex: 0 0 auto; color: var(--text2); }
+.dv-section-tete[aria-expanded="true"] .dv-section-chevron { transform: rotate(180deg); }
+.dv-section-corps {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 0 var(--dv-retrait, 18px) var(--dv-retrait, 18px);
+  min-width: 0;
+}
+.dv-champs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 10px;
+  min-width: 0;
+}
+.dv-convives {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 10px;
+  min-width: 0;
+}
+.dv-liste > :last-child { border-bottom-width: 0 !important; }
+
+/* ── Tableau du devis ── */
+.dv-blocs {
+  container-type: inline-size;
+  container-name: dvblocs;
+  min-width: 0;
+}
+.dv-bloc { min-width: 0; }
+.dv-bloc + .dv-bloc {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule-soft);
+}
+/* En-tête d'un bloc : titre et « Gérer », puis famille et sous-total au
+   téléphone ; tout sur une rangée dès que le tableau a la place. */
+.dv-bloc-tete {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "titre gerer"
+    "meta  meta";
+  align-items: center;
+  gap: 2px 8px;
+  min-width: 0;
+  padding-bottom: 4px;
+}
+.dv-bloc-tete > [data-zone="titre"] { grid-area: titre; }
+.dv-bloc-tete > [data-zone="meta"] { grid-area: meta; }
+.dv-bloc-tete > [data-zone="gerer"] { grid-area: gerer; }
+.dv-bloc-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding-left: 6px;
+}
+.dv-entete { display: none; }
+
+/* Une ligne au téléphone : désignation et « Gérer », le détail, puis
+   quantité et unité, puis prix, TVA et montant ; remise et offert dessous.
+   Le lien de la quantité est dans « Gérer », la TVA montre son libellé court. */
+.dv-ligne {
+  position: relative;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr);
+  grid-template-areas:
+    "poi lib  lib  gerer"
+    ".   det  det  det"
+    ".   qte  uni  uni"
+    ".   prix tva  mont"
+    ".   sous sous sous";
+  gap: 6px;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule-soft);
+  min-width: 0;
+}
+.dv-ligne > [data-zone="poi"] { grid-area: poi; align-self: start; }
+.dv-ligne > [data-zone="lib"] { grid-area: lib; }
+.dv-ligne > [data-zone="det"] { grid-area: det; }
+.dv-ligne > [data-zone="qte"] { grid-area: qte; }
+.dv-ligne > [data-zone="uni"] { grid-area: uni; }
+.dv-ligne > [data-zone="prix"] { grid-area: prix; }
+.dv-ligne > [data-zone="tva"] { grid-area: tva; }
+.dv-ligne > [data-zone="mont"] { grid-area: mont; justify-self: end; }
+.dv-ligne > [data-zone="gerer"] { grid-area: gerer; justify-self: end; align-self: start; }
+.dv-ligne > [data-zone="sous"] { grid-area: sous; }
+.dv-ligne select, .dv-ligne input { min-width: 0; width: 100%; }
+/* Champ de TVA : le libellé court est affiché, la liste native (invisible,
+   par-dessus) garde les libellés longs et le clavier. */
+.dv-tva:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+.dv-det:focus, .dv-det:hover {
+  border-color: var(--champ-bord) !important;
+  background: var(--surface) !important;
+}
+.dv-ligne.est-souleve { background: var(--selection); }
+.dv-ligne.est-cible::before,
+.dv-bloc-fin.est-cible::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -2px;
+  height: 3px;
+  border-radius: var(--r-full);
+  background: var(--accent);
+}
+.dv-bloc-fin {
+  position: relative;
+  min-height: 12px;
+  padding: 6px 0;
+  font-size: var(--t1);
+  color: var(--text3);
+}
+.dv-blocs[data-glisse] { user-select: none; }
+.dv-ligne-lecture {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--rule-soft);
+  min-width: 0;
+}
+/* Rangée du bas (lot 4b) : le champ « Ajouter » et « Ajouter un bloc » sur
+   une seule ligne ; la liste des résultats flotte sous le champ, ou au-dessus
+   quand la place manque (data-haut, posé par AjoutDevis.jsx). */
+/* La liste prend la largeur de la rangée (champ et bouton) : au téléphone,
+   le champ seul ne laisserait que la moitié de l'écran aux résultats. */
+.dv-ajout {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 14px;
+  min-width: 0;
+}
+.dv-ajout-champ {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.dv-ajout-liste {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 40;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px 0;
+  background: var(--surface);
+  border: 1px solid var(--rule-soft);
+  border-radius: var(--r);
+  box-shadow: var(--sh-lg);
+}
+/* Au-dessus : 6 px au-dessus du champ, retrait haut de la rangée déduit. */
+.dv-ajout-liste[data-haut] {
+  top: auto;
+  bottom: calc(100% - 8px);
+}
+.dv-ajout-liste:not(.pdf-render-root *) {
+  transform-origin: top center;
+  animation: mvt-menu var(--mvt-1) var(--courbe) backwards;
+}
+.dv-ajout-liste[data-haut]:not(.pdf-render-root *) { transform-origin: bottom center; }
+.dv-ajout-groupe {
+  padding: 10px 14px 4px;
+  font-size: var(--t1);
+  font-weight: var(--g2);
+  color: var(--text3);
+}
+.dv-ajout-attente {
+  padding: 10px 14px;
+  font-size: var(--t1);
+  color: var(--text2);
+}
+.dv-ajout-option {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-height: 44px;
+  padding: 6px 14px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.dv-ajout-option[aria-selected="true"] { background: var(--selection); }
+.dv-ajout-option[data-libre] { border-top: 1px solid var(--rule-soft); margin-top: 4px; }
+.dv-ajout-titre { font-size: var(--t2); color: var(--text); }
+.dv-ajout-detail { font-size: var(--t1); color: var(--text2); }
+
+/* État vide d'un devis : les modèles du type de groupe, sans fenêtre. */
+.dv-depart-modeles {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 0 12px;
+  border-bottom: 1px solid var(--rule-soft);
+  margin-bottom: 8px;
+}
+.dv-depart-modeles-titre {
+  font-size: var(--t2);
+  font-weight: var(--g3);
+  color: var(--text);
+}
+.dv-depart-modeles-aide {
+  font-size: var(--t1);
+  color: var(--text2);
+  margin: 0;
+}
+
+/* Variantes (lot 5) : la rangée de pilules et le total de la variante
+   affichée, sur une ligne ; au téléphone, le total passe dessous. */
+.dv-variantes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 0 0 12px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--rule-soft);
+  min-width: 0;
+}
+/* La rangée prend sa largeur réelle : au téléphone, deux ou trois pilules
+   et le total tiennent sur une ligne. Une longue liste de variantes prend
+   sa ligne et coulisse ; le total passe alors dessous. */
+.dv-variantes > .segmented-tabs,
+.dv-variantes > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+/* Une seule proposition (mariage, lot 6) : le mot, puis « Ajouter une
+   proposition » sur la même ligne. */
+.dv-variantes-seule {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--t2);
+  color: var(--text2);
+}
+/* Le libellé au-dessus du chiffre, calé à droite. */
+.dv-variantes-total {
+  flex: 0 0 auto;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  margin-left: auto;
+  font-size: var(--t1);
+  color: var(--text3);
+  white-space: nowrap;
+}
+.dv-variantes-chiffre {
+  font-family: var(--font-num);
+  font-size: var(--t2);
+  color: var(--text);
+}
+
+/* Document client : quatre réglages, côte à côte quand la place le permet. */
+.dv-document {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+.dv-document-reglage {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: var(--t2);
+  color: var(--text);
+  cursor: pointer;
+}
+
+/* Tablette en portrait : deux rangées par ligne, la désignation avec la
+   quantité et le montant, le détail avec l'unité, le prix et la TVA. */
+@container dvblocs (min-width: 520px) {
+  .dv-bloc-tete {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas: "titre meta gerer";
+  }
+  .dv-bloc-meta { justify-content: flex-end; padding-left: 0; }
+  .dv-ligne {
+    grid-template-columns: 28px minmax(0, 1.7fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr) 44px;
+    grid-template-areas:
+      "poi lib  lib  qte  mont gerer"
+      ".   det  uni  prix tva  tva"
+      ".   sous sous sous sous sous";
+  }
+}
+
+/* Une rangée par ligne dès que le tableau mesure 700 px (décision du
+   02.12.2026, « une rangée d'abord ») : poignée, désignation, quantité,
+   unité, prix, TVA, montant, « Gérer », 56 px de haut, 692 px au plus juste
+   (champs de 16 px au doigt compris). Le détail prend une
+   rangée dessous s'il est rempli ou qu'on l'écrit ; intitulés en tête du
+   tableau, dans ce mode seulement. */
+@container dvblocs (min-width: 700px) {
+  .dv-ligne,
+  .dv-entete {
+    grid-template-columns: 28px minmax(160px, 1fr) 66px 106px 72px 94px 80px 44px;
+    column-gap: 6px;
+  }
+  .dv-ligne {
+    grid-template-areas:
+      "poi lib qte uni prix tva mont gerer"
+      ".   det det det det det .    ."
+      ".   sous sous sous sous sous sous sous";
+    row-gap: 0;
+    padding: 7px 0 8px;
+  }
+  .dv-ligne > [data-zone="poi"],
+  .dv-ligne > [data-zone="gerer"] { align-self: center; }
+  .dv-ligne > [data-zone="det"],
+  .dv-ligne > [data-zone="sous"] { margin-top: 4px; }
+  .dv-ligne[data-detail="ferme"] > [data-zone="det"] { display: none; }
+  .dv-entete {
+    display: grid;
+    align-items: end;
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--rule-soft);
+  }
+  /* Au doigt, champs et boutons montent à 44 px (app.css) : la ligne garde
+     ses 56 px en serrant sa marge. */
+  @media (pointer: coarse) {
+    .dv-ligne { padding: 5px 0 6px; }
+  }
+}
+
+/* ── Bloc menu (lot 3) ──
+   La rangée de prix suit la grille des lignes ; les plats, rangés par
+   rubrique, s'alignent sur la désignation (poignée de 28 px et gouttière de
+   6 px) et gardent leur prix, en mode détaillé, sous la colonne des prix. */
+.dv-rubrique { min-width: 0; }
+.dv-rubrique-tete {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 0 2px 34px;
+}
+.dv-plat {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 88px 44px;
+  grid-template-areas: "lib prix gerer";
+  gap: 6px;
+  align-items: center;
+  min-height: 48px;
+  padding: 4px 0 4px 34px;
+  border-bottom: 1px solid var(--rule-soft);
+  min-width: 0;
+}
+.dv-plat > [data-zone="lib"] { grid-area: lib; min-width: 0; }
+.dv-plat > [data-zone="prix"] { grid-area: prix; min-width: 0; }
+.dv-plat > [data-zone="gerer"] { grid-area: gerer; justify-self: end; }
+.dv-plat-lecture { grid-template-columns: minmax(0, 1fr) 88px; grid-template-areas: "lib prix"; }
+@container dvblocs (min-width: 700px) {
+  .dv-plat {
+    grid-template-columns: 28px minmax(160px, 1fr) 66px 106px 72px 94px 80px 44px;
+    grid-template-areas: ". lib lib lib prix . . gerer";
+    column-gap: 6px;
+    padding-left: 0;
+  }
+  .dv-plat-lecture { grid-template-columns: minmax(0, 1fr) 88px; grid-template-areas: "lib prix"; padding-left: 34px; }
+}
+
+/* ── Forfait mixte (lot 6) ──
+   Sous la rangée de prix, un composant par rangée : désignation, part (en CHF
+   ou en %), taux de TVA, montant réparti, croix. Au téléphone, la désignation
+   et la croix, puis la part, le taux et le montant ; une rangée dès 520 px ;
+   dès 700 px, la part sous la colonne des prix et le taux sous la TVA. */
+.dv-composant {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 76px minmax(72px, auto) 32px;
+  grid-template-areas:
+    "lib  lib  mont gerer"
+    "part type tva  tva";
+  gap: 6px;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--rule-soft);
+  min-width: 0;
+}
+.dv-composant > [data-zone="lib"] { grid-area: lib; }
+.dv-composant > [data-zone="type"] { grid-area: type; }
+.dv-composant > [data-zone="part"] { grid-area: part; }
+.dv-composant > [data-zone="tva"] { grid-area: tva; }
+.dv-composant > [data-zone="mont"] { grid-area: mont; justify-self: end; }
+.dv-composant > [data-zone="gerer"] { grid-area: gerer; justify-self: end; }
+.dv-composant select, .dv-composant input { min-width: 0; width: 100%; }
+.dv-forfait-pied {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 0 2px;
+}
+@container dvblocs (min-width: 520px) {
+  .dv-composant {
+    grid-template-columns: minmax(0, 1fr) 76px 88px 94px 80px 32px;
+    grid-template-areas: "lib type part tva mont gerer";
+    padding-left: 34px;
+  }
+  .dv-forfait-pied { padding-left: 34px; }
+}
+@container dvblocs (min-width: 700px) {
+  .dv-composant {
+    grid-template-columns: 28px minmax(160px, 1fr) 66px 106px 72px 94px 80px 44px;
+    grid-template-areas: ". lib . type part tva mont gerer";
+    column-gap: 6px;
+    padding: 6px 0;
+  }
+}
+
+/* ── Barre du bas (sans colonne de droite) ── */
+.dv-barre {
+  container-type: inline-size;
+  container-name: dvbarre;
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  margin-top: 16px;
+  background: var(--zone);
+  border: 1px solid var(--rule-soft);
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+  box-shadow: var(--sh-lg);
+  min-width: 0;
+}
+.dv-barre-recap {
+  max-height: min(60vh, 520px);
+  overflow-y: auto;
+  padding: 16px 16px 6px;
+  border-bottom: 1px solid var(--rule-soft);
+}
+.dv-barre-bouton {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 16px;
+  background: transparent;
+  border-width: 0;
+  border-radius: var(--r-lg);
+  cursor: pointer;
+  font-family: var(--font);
+  color: var(--text);
+  text-align: left;
+}
+.dv-barre-libelle { font-size: var(--t1); color: var(--text3); }
+.dv-barre-total {
+  font-family: var(--font-num);
+  font-weight: var(--g-chiffre);
+  font-size: var(--t4);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.dv-barre-alerte {
+  padding: 3px 10px;
+  border-radius: var(--r-full);
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  font-size: var(--t1);
+  font-weight: var(--g2);
+  white-space: nowrap;
+}
+.dv-barre-action { font-size: var(--t1); color: var(--text2); }
+@container dvbarre (max-width: 440px) {
+  .dv-barre-action { display: none; }
+}
+.dv-barre:not([data-ouvert]) .dv-section-chevron { transform: rotate(180deg); }
+
+/* Au doigt, les listes passent à 16 px (app.css, contre le zoom d'iOS) : le
+   libellé court de la TVA suit, pour rester de la taille de ses voisins. */
+@media (pointer: coarse) {
+  .dv-tva { font-size: 16px !important; }
+}
