@@ -24,7 +24,9 @@ export default function SectionMonCompte({ user, etablissement }) {
         onOrganize={shell.reglages.organiserMenu}
         onLogout={coque.onLogout}
       />
-      <CodePointage etablissement={etablissement} />
+      <div data-reglage-ancre="code-pointage">
+        <CodePointage etablissement={etablissement} />
+      </div>
     </>
   );
 }

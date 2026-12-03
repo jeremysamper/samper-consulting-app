@@ -24,13 +24,16 @@ import { detaillerArticles, platsDetaillables } from './platsDetailles.js';
 // appliquent la nouvelle valeur sans recharger l'app (reglagesSignal.js).
 // ─────────────────────────────────────────────────────────────────────────────
 
-export default function SectionReglagesCaisse({ user, etablissement, signaler }) {
+export default function SectionReglagesCaisse({ user, etablissement, signaler, cible = null }) {
   const etabId = etablissement?.id;
   const role = user?.role;
   const poste = React.useMemo(() => idPoste(), []);
-  // Section demandée depuis Connexions (« Relier un terminal ») : lue ici,
-  // effacée par l'effet, jamais dans l'initialiseur.
-  const [sectionInitiale] = React.useState(() => lireSectionCaisseDemandee());
+  // Section demandée depuis Connexions (« Relier un terminal ») ou par une
+  // destination précise des réglages (cible : « pourboires », « no_show »,
+  // « qr ») : lue ici, effacée par l'effet, jamais dans l'initialiseur. La
+  // page remonte la section à chaque destination précise : la cible
+  // l'emporte sur l'onglet ouvert avant.
+  const [sectionInitiale] = React.useState(() => cible || lireSectionCaisseDemandee());
   React.useEffect(() => { effacerSectionCaisseDemandee(); }, []);
 
   // 'lecture' | 'lue' | 'echec' : état de la première lecture.

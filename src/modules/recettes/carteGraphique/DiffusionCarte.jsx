@@ -96,7 +96,7 @@ export default function DiffusionCarte({ etablissement, adresse, peutChangerQr =
 
   return (
     <>
-      <div style={ds.section}>
+      <div style={ds.section} data-reglage-ancre="qr-tables">
         <div style={ds.titre}>QR des tables</div>
         <p style={ds.texte}>
           Chaque table a son QR : la carte sait à quelle table elle est lue. Les QR restent les mêmes quand vous publiez une nouvelle carte.

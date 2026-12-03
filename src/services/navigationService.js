@@ -46,13 +46,33 @@ export function navigateToPage(page, options) {
 // ouvrirCompte('<section>'), le geste retour ramène au module. parDessus : à
 // passer quand le raccourci part d'un écran de travail (un ticket ouvert), pour
 // que cet écran garde son entrée d'historique.
-export function ouvrirCompte(onglet, { parDessus = false } = {}) {
+//
+// cible (03.12.2026, facultatif) : un repère dans la section (« pourboires »
+// dans Caisse, « theme » dans Apparence), gardé en mémoire le temps que la
+// page le lise. Une page rechargée faute de gestionnaire ouvre la section
+// sans repère : rien ne se perd, on arrive un cran plus haut.
+let cibleCompte = null;
+export const lireCibleCompte = () => cibleCompte;
+export function effacerCibleCompte() { cibleCompte = null; }
+
+export function ouvrirCompte(onglet, { parDessus = false, cible = null } = {}) {
   if (onglet) {
+    cibleCompte = cible || null;
     writeText(UI_STORAGE_KEYS.compteTab, onglet);
     const browserWindow = getBrowserWindow();
-    browserWindow?.dispatchEvent(new browserWindow.CustomEvent('sc:compte-tab', { detail: { tab: onglet, raccourci: true } }));
+    browserWindow?.dispatchEvent(new browserWindow.CustomEvent('sc:compte-tab', { detail: { tab: onglet, raccourci: true, cible: cible || null } }));
   }
   navigateToPage('compte', parDessus ? { parDessus: true } : undefined);
+}
+
+// Carte interactive d'une carte de Cartes & Recettes, sur un repère de son
+// éditeur (« publication », « qr-tables ») : Réglages > QR codes et liens y
+// mène après le choix de la carte. Clé ponctuelle lue au montage, événement
+// pour un module déjà monté, puis la page. Le module garde sa garde (droit
+// « Modifier » des cartes) : le lien n'ouvre rien de plus.
+export function ouvrirCarteInteractive({ carteId, ancres = [] } = {}) {
+  if (!carteId) return;
+  ouvrirAvec(UI_STORAGE_KEYS.recettesCarteQr, 'sc:recettes-carte-qr', 'cartes', { carteId, ancres: (ancres || []).slice(0, 4) });
 }
 
 // Fiche d'un groupe dans Groupes (réservation tenue à jour par un groupe) :

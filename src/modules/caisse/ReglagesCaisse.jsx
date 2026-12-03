@@ -88,10 +88,13 @@ export default function ReglagesCaisse({
   role = null, terminaux = [], lectureTerminaux = 'lue', onTerminauxChange, nomEtablissement = '',
   formules = [], lectureFormules = 'lue', groupes = [], statutGroupes = 'ready', sectionInitiale = null,
 }) {
-  const [section, setSection] = React.useState(() => (
-    SECTIONS.some((x) => x.id === sectionInitiale) ? sectionInitiale : 'categories'
-  ));
+  // Sous-section demandée (Réglages : « Pourboires », « No-show »), validée
+  // contre les onglets que le rôle voit : un onglet réservé à la direction
+  // n'est jamais choisi pour un autre rôle (l'écran resterait vide).
   const sections = React.useMemo(() => SECTIONS.filter((x) => !x.direction || peutReglerPourboires(role)), [role]);
+  const [section, setSection] = React.useState(() => (
+    sections.some((x) => x.id === sectionInitiale) ? sectionInitiale : 'categories'
+  ));
   // Copie locale de la config : l'écran suit le geste sans attendre la base.
   const [brouillon, setBrouillon] = React.useState(config || {});
   React.useEffect(() => { setBrouillon(config || {}); }, [config]);
@@ -162,7 +165,7 @@ export default function ReglagesCaisse({
       <div role="region" aria-label="Réglages de la caisse" data-reglages-caisse="" style={st.section}>
         <SegmentedTabs className="caisse-onglets" tabs={sections} active={section} onChange={setSection} retourLigne />
 
-        <div style={st.corps}>
+        <div style={st.corps} data-reglage-ancre={section}>
           {section === 'categories' && (
             <SectionCategories
               rangement={rangement}
