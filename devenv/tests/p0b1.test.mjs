@@ -52,15 +52,19 @@ end $essai$;`;
 });
 
 // ---------------------------------------------------------------------------
-// P0-B-02 : affectations entre maisons (en plus du todo de shifts_insert)
+// P0-B-02 : affectations entre maisons
 // ---------------------------------------------------------------------------
 
-test('P0-B : un horaire ne devrait pas pouvoir être réattribué à une personne d\'une autre maison', { todo: 'P0-B-02, policy shifts_update (aucun contrôle de la personne visée)' }, async () => {
+// Corrigé par P0-B-02 (déclencheur trg_shifts_verif_affectation) : la policy
+// shifts_update ne contrôle toujours pas la personne visée, le déclencheur le
+// fait pour tous les chemins. Détail : affectations.test.mjs.
+test('affectations : un horaire ne peut pas être réattribué à une personne d\'une autre maison (P0-B-02)', async () => {
   const { data } = await c.patron_alpha.from('shifts').select('id, user_id').eq('etablissement_id', A).eq('user_id', persona('cuisinier_alpha').id).order('id').limit(1);
   assert.equal(data?.length, 1, 'un horaire du cuisinier d\'Alpha existe');
   const { id, user_id: titulaire } = data[0];
   try {
-    await c.patron_alpha.from('shifts').update({ user_id: persona('cuisinier_beta').id }).eq('id', id);
+    const { error } = await c.patron_alpha.from('shifts').update({ user_id: persona('cuisinier_beta').id }).eq('id', id);
+    assert.equal(error?.details, 'HORAIRE_HORS_ETABLISSEMENT', `réattribution à une personne de Bêta : ${JSON.stringify(error)}`);
     // La base fait foi : une ligne absente du retour de l'API n'est pas une écriture refusée.
     const enBase = psql(`select user_id from public.shifts where id = ${sqlTexte(id)};`);
     assert.equal(enBase, titulaire, `horaire ${id} réattribué à une personne de Bêta`);

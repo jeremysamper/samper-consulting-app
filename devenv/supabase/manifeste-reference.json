@@ -384,6 +384,79 @@
         "contrainte:public.shifts.shifts_user_id_fkey",
         "fonction:public.handle_user_delete"
       ]
+    },
+    {
+      "id": "20261203_horaires_affectation_garde",
+      "source": {
+        "gitCommit": "bc74eabf913a5470faaf7d30ca1917913c55ef66",
+        "gitRef": "hi-p0b-02 (branche locale, non poussée)",
+        "chemin": "supabase/migrations/20261203_horaires_affectation_garde.sql",
+        "blob": "072bfc098648e483f3fa4b447cce137a23368f4a"
+      },
+      "sha256": "3ebcc3b2813248d2ffca6c1931f17a9e8ea929377f777f918c5c1948ab68757e",
+      "sha256Local": "3ebcc3b2813248d2ffca6c1931f17a9e8ea929377f777f918c5c1948ab68757e",
+      "fichierLocal": "20261202100008_app_20261203_horaires_affectation_garde.sql",
+      "dependances": [],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-03",
+        "par": "lot P0-B-02",
+        "constats": [
+          "Changement de comportement, pas une migration additive : la base devient plus stricte. Un déclencheur AFTER INSERT OR UPDATE OF user_id, etablissement_id, date, debut, fin, par ligne, sur shifts refuse un horaire dont la personne n'a pas la maison dans etablissement_ids ou dont le compte est désactivé.",
+          "Contrôle à l'ajout, au changement de personne ou de maison, et au changement de date ou d'heures qui place le début dans le futur (heure du serveur, Europe/Zurich). Correction d'un horaire passé, personne et maison inchangées, permise.",
+          "SECURITY DEFINER, search_path vide, références qualifiées, aucun droit d'exécution hors propriétaire. Refus explicite (23514, code dans DETAIL), aucune ligne ignorée. Part après les policies : un compte sans accès reçoit leur refus, inchangé. S'applique au rôle de service et aux fonctions SECURITY DEFINER (42501 pour un compte connecté sans accès à la maison).",
+          "Aucune donnée modifiée ni supprimée ; relevé NOTICE des horaires existants hors règle. Gardes sur les colonnes et le nom du déclencheur ; idempotente ; begin et commit dans le fichier ; lock_timeout 3 s. Essayée en local : application, rejeu, retour arrière, rejeu du retour, reprise, dans une transaction annulée.",
+          "Prérequis de production : la proposition front du planning (branche hi-p0b-02-planning-front) revue, acceptée par Jérémy et en ligne avant elle ; sans elle, la duplication de semaine échoue en entier quand la semaine source contient un horaire d'une personne partie."
+        ]
+      },
+      "production": {
+        "statut": "non-appliquee",
+        "preuves": [
+          "Écrite dans le lot local P0-B-02 le 03.12.2026, branche hi-p0b-02 non poussée ; application en production par Jérémy seulement, après la proposition front en ligne."
+        ]
+      },
+      "effets": [
+        "declencheur:public.shifts.trg_shifts_verif_affectation",
+        "fonction:public.shifts_verif_affectation"
+      ]
+    },
+    {
+      "id": "20261203_hotel_affectation_garde",
+      "source": {
+        "gitCommit": "bc74eabf913a5470faaf7d30ca1917913c55ef66",
+        "gitRef": "hi-p0b-02 (branche locale, non poussée)",
+        "chemin": "supabase/migrations/20261203_hotel_affectation_garde.sql",
+        "blob": "c39da130c32cfdebfde7eb8bde599234d1700dca"
+      },
+      "sha256": "146976a5ed239d1c789489d2eea06b86fd373d8c1f884063203544a613943af0",
+      "sha256Local": "146976a5ed239d1c789489d2eea06b86fd373d8c1f884063203544a613943af0",
+      "fichierLocal": "20261202100009_app_20261203_hotel_affectation_garde.sql",
+      "dependances": [],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-03",
+        "par": "lot P0-B-02",
+        "constats": [
+          "Changement de comportement, distinct de celui des horaires : chambres.attribuee_a, demandes.assignee_a, ordres_travail.assigne_a et activites.responsable ne reçoivent qu'une personne active de la maison, à l'ajout et au changement ; vide permis ; personne inchangée non contrôlée ; aucune règle de date.",
+          "Une fonction SECURITY DEFINER commune, une branche explicite par table, un déclencheur AFTER par ligne et par table, après les déclencheurs BEFORE en place et les policies ; search_path vide ; aucun droit d'exécution hors propriétaire. Colonnes d'auteur non touchées (P0-B-19).",
+          "Aucune donnée modifiée ni supprimée ; relevé NOTICE des affectations existantes hors règle. Gardes sur les colonnes et les noms de déclencheurs ; idempotente ; begin et commit dans le fichier ; lock_timeout 3 s. Essayée en local : application, rejeu, retour arrière, rejeu du retour, reprise."
+        ]
+      },
+      "production": {
+        "statut": "non-appliquee",
+        "preuves": [
+          "Écrite dans le lot local P0-B-02 le 03.12.2026, branche hi-p0b-02 non poussée ; application en production par Jérémy seulement."
+        ]
+      },
+      "effets": [
+        "declencheur:public.activites.trg_activites_verif_affectation",
+        "declencheur:public.chambres.trg_chambres_verif_affectation",
+        "declencheur:public.demandes.trg_demandes_verif_affectation",
+        "declencheur:public.ordres_travail.trg_ordres_travail_verif_affectation",
+        "fonction:public.hotel_verif_affectation"
+      ]
     }
   ],
   "sandboxOverlays": [

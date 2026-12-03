@@ -5,7 +5,7 @@
 // visible dans le rapport, il n'est ni masqué ni corrigé ici.
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { connecter, clientAnonyme, persona } from './outils.mjs';
+import { connecter, clientAnonyme, persona, psql, sqlTexte } from './outils.mjs';
 import { PERSONAS } from '../scripts/generer-donnees.mjs';
 
 const A = 'etab-alpha';
@@ -114,9 +114,16 @@ test('P0-B : le motif d\'une absence acceptée ne devrait pas être lisible par 
   assert.equal(data.length, 0, `motif visible par un collègue : ${JSON.stringify(data)}`);
 });
 
-test('P0-B : un shift ne devrait pas pouvoir viser une personne d\'une autre maison', { todo: 'défaut connu, annexe B de l\'audit Phase 0 (policy shifts_insert)' }, async () => {
+// Corrigé par P0-B-02 (déclencheur trg_shifts_verif_affectation, annexe B de
+// l'audit Phase 0) : la personne visée doit être active dans la maison de
+// l'horaire. Détail : affectations.test.mjs.
+test('affectations : un horaire ne peut pas viser une personne d\'une autre maison (P0-B-02)', async () => {
   const id = 'essai-p0b-shift-autre-maison';
-  const { error } = await c.patron_alpha.from('shifts').insert({ id, etablissement_id: A, user_id: persona('cuisinier_beta').id, date: '2026-12-31', debut: '09:00', fin: '12:00' });
-  await c.patron_alpha.from('shifts').delete().eq('id', id);
-  assert.ok(error, 'insertion acceptée pour une personne de Bêta');
+  try {
+    const { error } = await c.patron_alpha.from('shifts').insert({ id, etablissement_id: A, user_id: persona('cuisinier_beta').id, date: '2026-12-31', debut: '09:00', fin: '12:00' });
+    assert.equal(error?.details, 'HORAIRE_HORS_ETABLISSEMENT', `insertion pour une personne de Bêta : ${JSON.stringify(error)}`);
+    assert.equal(psql(`select count(*) from public.shifts where id = ${sqlTexte(id)};`), '0', 'rien en base');
+  } finally {
+    await c.patron_alpha.from('shifts').delete().eq('id', id);
+  }
 });
