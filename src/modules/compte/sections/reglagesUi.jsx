@@ -8,9 +8,11 @@ import React from 'react';
 // radio : on choisit une valeur, on ne change pas d'onglet.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export function Ligne({ titre, aide, children, colonne = false, derniere = false }) {
+// ancre : repère que la page des réglages atteint depuis une recherche ou une
+// ligne précise (data-reglage-ancre, utils/ancreReglage.js).
+export function Ligne({ titre, aide, children, colonne = false, derniere = false, ancre }) {
   return (
-    <div style={{ ...ui.ligne, ...(colonne ? ui.ligneColonne : null), ...(derniere ? ui.ligneDerniere : null) }}>
+    <div style={{ ...ui.ligne, ...(colonne ? ui.ligneColonne : null), ...(derniere ? ui.ligneDerniere : null) }} data-reglage-ancre={ancre || undefined}>
       {/* En colonne, la base de 240 px deviendrait une hauteur : le texte prend la sienne. */}
       <div style={colonne ? ui.texteColonne : ui.texte}>
         <div style={ui.titre}>{titre}</div>

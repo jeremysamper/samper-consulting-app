@@ -103,10 +103,10 @@ export default function BlocDemandesQr({ etablissement, categories, categoriesRe
   }
 
   if (!etabId) return null;
-  if (etat === 'lecture') return <Ligne titre="Demandes par QR dans la chambre" aide="Chargement des réglages" />;
+  if (etat === 'lecture') return <Ligne ancre="qr-chambres" titre="Demandes par QR dans la chambre" aide="Chargement des réglages" />;
   if (etat === 'echec') {
     return (
-      <Ligne titre="Demandes par QR dans la chambre" aide="Les réglages des QR ne se lisent pas.">
+      <Ligne ancre="qr-chambres" titre="Demandes par QR dans la chambre" aide="Les réglages des QR ne se lisent pas.">
         <Btn variant="ghost" style={s.btn} onClick={lire}>Réessayer</Btn>
       </Ligne>
     );
@@ -118,7 +118,7 @@ export default function BlocDemandesQr({ etablissement, categories, categoriesRe
 
   return (
     <>
-      <Ligne titre="Demandes par QR dans la chambre" aide="Les hôtes scannent le QR de leur chambre et envoient une demande sans compte. Elle arrive ici, au bon pôle, avec sa priorité et son échéance.">
+      <Ligne ancre="qr-chambres" titre="Demandes par QR dans la chambre" aide="Les hôtes scannent le QR de leur chambre et envoient une demande sans compte. Elle arrive ici, au bon pôle, avec sa priorité et son échéance.">
         <ChoixPilules
           label="Demandes par QR dans la chambre"
           valeur={reglages.actif ? 'on' : 'off'}

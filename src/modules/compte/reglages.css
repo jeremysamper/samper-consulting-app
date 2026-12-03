@@ -1,5 +1,5 @@
 /* ─────────────────────────────────────────────────────────────────────────────
-   Page des réglages (direction Galet, lot 6). La section ouverte est une carte
+   Page des réglages (direction Galet). La section ouverte est une carte
    blanche (Compte.jsx, st.section) ; l'écran d'origine qu'elle monte peut
    poser ses propres cartes (Panneau, data-cadre) : elles gardent leur filet et
    perdent leur ombre, pour ne pas empiler deux ombres l'une dans l'autre
@@ -16,8 +16,53 @@ input[data-reglages-recherche]:focus { box-shadow: none; }
 
 .reglages-section [data-cadre]:not(button):not([role="button"]):not(.pdf-render-root *) { box-shadow: none !important; }
 
-/* Tuile d'un réglage (grille de la page) : carte blanche en bouton. Le fond
-   vit ici et non en ligne, pour que le survol le change. */
-.reglages-tuile { background: var(--zone); transition: background-color .12s ease; }
-.reglages-tuile:hover { background: var(--selection); }
-.reglages-tuile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Navigation (03.12.2026) : index, sujet, choix de la carte, résultats. Le
+   conteneur de requêtes est l'enveloppe de ces niveaux, jamais la racine de
+   la page : une section montée y ouvre parfois une fenêtre en position fixe,
+   qu'un conteneur rattacherait à lui. */
+.reglages-index {
+  container-type: inline-size; container-name: reglages;
+  display: flex; flex-direction: column; gap: 16px; min-width: 0;
+}
+
+/* Les sujets de l'index : une colonne, deux dès 640 px de contenu. L'ordre
+   de lecture reste celui du DOM et du clavier (ligne par ligne). */
+.reglages-sujets { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 24px; }
+@container reglages (min-width: 640px) {
+  .reglages-sujets { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .reglages-sujets > li:nth-child(2) { border-top-color: transparent; }
+}
+
+/* Filets doux entre les lignes d'une liste ; la première n'en a pas. */
+.reglages-sujets > li,
+.reglages-lignes > li { border-top: 1px solid var(--rule-soft); min-width: 0; }
+.reglages-sujets > li:first-child,
+.reglages-lignes > li:first-child { border-top-color: transparent; }
+
+/* Une ligne : un bouton sur toute la largeur. Le fond vit ici pour que le
+   survol le change ; l'enfoncement (scale) garde sa transition. */
+.reglages-ligne,
+.reglages-lien,
+.reglages-fil { background: transparent; transition: background-color var(--mvt-1) var(--courbe), scale var(--mvt-1) var(--courbe-ressort); }
+.reglages-ligne:hover,
+.reglages-lien:hover,
+.reglages-fil:hover { background: var(--selection); }
+.reglages-ligne:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.reglages-lien:focus-visible,
+.reglages-fil:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Le repère atteint par une recherche ou une ligne précise : l'anneau dit
+   où l'on est arrivé, y compris pour un focus posé par le code. */
+[data-reglage-ancre]:focus { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: var(--r); }
+
+/* Liste étroite (téléphone de 320 à 440 px de contenu) : le libellé d'action
+   passe sous le texte de la ligne, qui garde toute la largeur ; le chevron
+   reste sur la première ligne, le picto aussi. !important : la ligne pose sa mise en page en
+   style en ligne. */
+@container reglages (max-width: 440px) {
+  .reglages-ligne { flex-wrap: wrap; row-gap: 4px; }
+  .reglages-ligne > .reglages-chevron { order: 2; }
+  .reglages-ligne > .reglages-action { order: 3; flex-basis: 100%; max-width: none !important; text-align: left !important; }
+  /* Le libellé d'action s'aligne sur le texte, après le picto (20 px et 14 px d'écart). */
+  .reglages-ligne:has(> .reglages-picto) > .reglages-action { padding-left: 34px; box-sizing: border-box; }
+}

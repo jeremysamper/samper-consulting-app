@@ -1,0 +1,253 @@
+// node --test : la navigation des réglages par sujet (03.12.2026). Elle ne
+// fait que présenter le registre : aucune section n'y gagne ni n'y perd de
+// garde, chaque section a un domicile, et la recherche range les requêtes
+// du brief dans l'ordre attendu. Fonctions pures : aucun appel réseau.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { ID_COMPTE, SUJETS, _pourTests, chercher, fratrieDe, navigationVisible, scoreDe, motsDe } from './navigationReglages.js';
+import { RENVOIS, SECTIONS, sectionsVisibles } from './registreReglages.js';
+import { navItems, roles } from '../moduleConfig.js';
+import { getPermissionsForRole } from '../../data/demoData.js';
+
+const { PRESENTATION, PRECISES, ENTREES, PRESENTATION_RENVOIS } = _pourTests;
+const ROLES = Object.keys(roles);
+const TOUS = [...new Set(navItems.map((n) => n.permKey))];
+const HOTEL = ['hebergement', 'etages', 'demandes', 'activites', 'passations', 'repas', 'technique', 'spa'];
+const etab = (modulesActifs = TOUS) => ({ id: 'etab-test', nom: 'Maison', modulesActifs });
+const ctxDe = (role, { etablissement = etab(), shellMode = 'ordinateur' } = {}) => (
+  { user: { id: 'u', role }, permissions: getPermissionsForRole(role), etablissement, shellMode }
+);
+const idsDe = (nav) => nav.sujets.flatMap((s) => s.groupes.flatMap((g) => g.items.map((d) => d.id)));
+const premiers = (nav, requete, n = 3) => chercher(nav.index, requete).flatMap((g) => g.items).slice(0, n).map((d) => d.id);
+
+// Toute référence d'un sujet nomme une section, une entrée commune, une
+// destination précise ou un renvoi du registre : pas de faute de frappe.
+test('chaque référence des sujets existe', () => {
+  const connus = new Set([...SECTIONS.map((s) => s.id), ...Object.keys(ENTREES), ...Object.keys(PRECISES), ...RENVOIS.map((r) => r.id)]);
+  for (const s of SUJETS) {
+    for (const g of s.groupes) for (const id of g.items) assert.ok(connus.has(id), `${s.id} > ${g.id} : ${id}`);
+    for (const id of s.recherche || []) assert.ok(connus.has(id), `${s.id} (recherche) : ${id}`);
+    for (const [mot, ids] of s.exemples) for (const id of ids) assert.ok(connus.has(id), `${s.id} exemple « ${mot} » : ${id}`);
+  }
+  for (const id of Object.keys(PRESENTATION)) assert.ok(SECTIONS.some((s) => s.id === id), `présentation sans section : ${id}`);
+  for (const id of Object.keys(PRESENTATION_RENVOIS)) assert.ok(RENVOIS.some((r) => r.id === id), `présentation sans renvoi : ${id}`);
+  for (const [id, d] of Object.entries(PRECISES)) if (d.section) assert.ok(SECTIONS.some((s) => s.id === d.section), `${id} vise ${d.section}`);
+});
+
+// Chaque section du registre a un domicile (une ligne, ou une entrée commune
+// rangée dans un sujet), sauf Mon compte, qui a son accès direct. Chaque
+// renvoi est rangé aussi.
+test('chaque section et chaque renvoi a un domicile', () => {
+  const ranges = new Set(SUJETS.flatMap((s) => s.groupes.flatMap((g) => g.items)));
+  for (const s of SECTIONS) {
+    if (s.id === ID_COMPTE) continue;
+    const entree = PRESENTATION[s.id]?.entree;
+    assert.ok(ranges.has(s.id) || (entree && ranges.has(entree)), `section sans domicile : ${s.id}`);
+  }
+  for (const r of RENVOIS) assert.ok(ranges.has(r.id), `renvoi sans domicile : ${r.id}`);
+});
+
+// La navigation ne montre que ce que le registre ouvre déjà : les sections
+// atteignables (une ligne, ou une pilule de l'entrée qu'elle ouvre) sont
+// exactement les sections visibles, pour chaque rôle et chaque poste.
+test('ni plus ni moins de sections que le registre, pour chaque rôle', () => {
+  for (const role of ROLES) {
+    for (const shellMode of ['ordinateur', 'tablette', 'telephone']) {
+      const ctx = ctxDe(role, { shellMode });
+      const nav = navigationVisible(ctx);
+      const sections = sectionsVisibles(ctx);
+      const attendues = new Set(sections.map((s) => s.id));
+      const atteintes = new Set(nav.index.filter((d) => d.section).flatMap((d) => fratrieDe(d.section, sections).map((s) => s.id)));
+      for (const id of atteintes) assert.ok(attendues.has(id), `${role}/${shellMode} atteint ${id} sans y avoir droit`);
+      for (const id of attendues) {
+        if (id === ID_COMPTE) { assert.ok(nav.compte, `${role}/${shellMode} : Mon compte`); continue; }
+        assert.ok(atteintes.has(id), `${role}/${shellMode} perd ${id}`);
+      }
+    }
+  }
+});
+
+test('huit sujets au plus, aucun sujet vide', () => {
+  assert.ok(SUJETS.length <= 8);
+  for (const role of ROLES) {
+    const nav = navigationVisible(ctxDe(role));
+    assert.ok(nav.sujets.length <= 8, role);
+    for (const s of nav.sujets) {
+      assert.ok(s.groupes.length > 0, `${role} : ${s.id}`);
+      for (const g of s.groupes) assert.ok(g.items.length > 0, `${role} : ${s.id} > ${g.id}`);
+    }
+  }
+});
+
+// Un exemple de l'index ne nomme jamais ce que la personne ne peut pas
+// ouvrir : chacun a une destination visible dans son sujet.
+test('les exemples ne nomment que des destinations visibles', () => {
+  for (const role of ROLES) {
+    for (const modules of [TOUS, TOUS.filter((m) => !HOTEL.includes(m))]) {
+      const nav = navigationVisible(ctxDe(role, { etablissement: etab(modules) }));
+      const visibles = new Set(nav.index.map((d) => d.id));
+      for (const s of nav.sujets) {
+        assert.ok(s.exemples.length <= 4, `${role} : ${s.id} a trop d'exemples`);
+        const source = SUJETS.find((x) => x.id === s.id);
+        const [premier = ''] = s.exemples;
+        assert.equal(premier, premier.charAt(0).toUpperCase() + premier.slice(1), `${role} : ${s.id} commence par une minuscule`);
+        for (const mot of s.exemples) {
+          const ids = source.exemples.find(([m]) => m.toLowerCase() === mot.toLowerCase())[1];
+          assert.ok(ids.some((id) => visibles.has(id)), `${role} : « ${mot} » (${s.id}) sans destination visible`);
+        }
+      }
+    }
+  }
+});
+
+test('QR codes et liens : six usages pour le consultant, du plus courant au plus rare', () => {
+  const nav = navigationVisible(ctxDe('consultant'));
+  const qr = nav.sujets.find((s) => s.id === 'qr');
+  assert.deepEqual(qr.groupes[0].items.map((d) => d.id), ['qr_carte', 'qr_chevalet', 'qr_commande', 'qr_resa_table', 'qr_resa_spa', 'qr_chambre']);
+  for (const d of qr.groupes[0].items) {
+    assert.ok(d.scan, `${d.id} dit ce que le client obtient`);
+    assert.ok(d.action, `${d.id} porte son libellé d'action`);
+  }
+  // Ouvrir la carte demande de la choisir : rien n'est publié ni créé ici.
+  assert.equal(nav.destination('qr_carte').type, 'carte');
+  assert.deepEqual(nav.destination('qr_chevalet').ancres, ['qr-tables', 'publication']);
+  assert.equal(nav.destination('qr_chambre').cible, 'qr-chambres');
+});
+
+test('une maison sans hôtel ni spa ne voit ni le sujet hôtel ni leurs QR', () => {
+  const nav = navigationVisible(ctxDe('consultant', { etablissement: etab(TOUS.filter((m) => !HOTEL.includes(m))) }));
+  assert.ok(!nav.sujets.some((s) => s.id === 'hotel'));
+  const ids = idsDe(nav);
+  for (const id of ['qr_resa_spa', 'qr_chambre', 'spa_en_ligne', 'demandes']) assert.ok(!ids.includes(id), id);
+  const qr = nav.sujets.find((s) => s.id === 'qr');
+  assert.ok(!qr.exemples.includes('chambres'));
+});
+
+test('gardes fines : pourboires et double authentification', () => {
+  for (const role of ROLES) {
+    const nav = navigationVisible(ctxDe(role));
+    const ids = new Set(nav.index.map((d) => d.id));
+    if (role !== 'consultant') assert.ok(!ids.has('qr_connexion'), `${role} voit la double authentification`);
+    if (!['consultant', 'patron'].includes(role)) assert.ok(!ids.has('caisse_pourboires'), `${role} voit les pourboires`);
+  }
+  assert.ok(navigationVisible(ctxDe('consultant')).index.some((d) => d.id === 'qr_connexion'));
+  const resp = navigationVisible(ctxDe('resp_cuisine'));
+  assert.ok(resp.index.some((d) => d.id === 'caisse'), 'resp_cuisine règle la caisse');
+  assert.ok(!resp.index.some((d) => d.id === 'caisse_pourboires'));
+});
+
+test('serveur et cuisinier : seulement leurs réglages personnels', () => {
+  for (const role of ['serveur', 'cuisinier']) {
+    const nav = navigationVisible(ctxDe(role));
+    const sujets = nav.sujets.map((s) => s.id);
+    assert.ok(sujets.includes('apparence'), role);
+    for (const id of ['finances', 'hotel']) assert.ok(!sujets.includes(id), `${role} voit ${id}`);
+    assert.ok(nav.compte, `${role} : Mon compte`);
+  }
+});
+
+test('Apparence : trois portées, de la plus proche à la plus large', () => {
+  const nav = navigationVisible(ctxDe('consultant'));
+  const ap = nav.sujets.find((s) => s.id === 'apparence');
+  assert.deepEqual(ap.groupes.map((g) => g.portee), ['appareil', 'personne', 'maison']);
+  const serveur = navigationVisible(ctxDe('serveur')).sujets.find((s) => s.id === 'apparence');
+  assert.ok(!serveur.groupes.some((g) => g.portee === 'maison'), "le serveur ne règle rien pour toute l'équipe");
+});
+
+// Requêtes du brief, consultant, tous les modules : la première destination
+// attendue, et les variantes d'écriture qui doivent mener au même endroit.
+test('recherche : requêtes du brief', () => {
+  const nav = navigationVisible(ctxDe('consultant'));
+  const tete = (q) => chercher(nav.index, q)[0];
+  for (const q of ['QR', 'code QR', 'QR code', 'qrcode', 'QR-code', 'qr codes']) {
+    // Le sujet d'abord (sa ligne ouvre la liste entière), puis les six usages.
+    assert.equal(tete(q).id, 'qr', q);
+    assert.deepEqual(tete(q).items.slice(0, 7).map((d) => d.id), ['qr', 'qr_carte', 'qr_chevalet', 'qr_commande', 'qr_resa_table', 'qr_resa_spa', 'qr_chambre'], q);
+  }
+  // Ambiguïté dite : « QR table » propose le chevalet et la réservation.
+  assert.deepEqual(premiers(nav, 'QR table', 2).sort(), ['qr_chevalet', 'qr_resa_table']);
+  assert.deepEqual(premiers(nav, 'chevalet table', 1), ['qr_chevalet']);
+  assert.deepEqual(premiers(nav, 'QR réservation table', 1), ['qr_resa_table']);
+  assert.deepEqual(premiers(nav, 'QR spa', 1), ['qr_resa_spa']);
+  assert.deepEqual(premiers(nav, 'QR chambre', 1), ['qr_chambre']);
+  for (const q of ['Pourboire', 'pourboires', 'POURBOIRES']) assert.deepEqual(premiers(nav, q, 1), ['caisse_pourboires'], q);
+  for (const q of ['no show', 'no-show', 'noshow', 'client absent']) assert.deepEqual(premiers(nav, q, 1), ['caisse_no_show'], q);
+  assert.deepEqual(premiers(nav, 'mode sombre', 1), ['apparence_theme']);
+  assert.deepEqual(premiers(nav, 'contraste', 1), ['apparence_contraste']);
+  assert.deepEqual(premiers(nav, 'agrandir le texte', 1), ['apparence_texte']);
+  assert.deepEqual(premiers(nav, 'logo', 1), ['logo']);
+  assert.equal(tete('Visuel').id, 'apparence');
+  assert.deepEqual(premiers(nav, 'paramètres', 1), ['parametres']);
+  assert.deepEqual(chercher(nav.index, 'xyz'), []);
+  assert.deepEqual(chercher(nav.index, '   '), []);
+});
+
+test('recherche : « menu » réunit les quatre sens, « code » ne mène pas aux QR', () => {
+  const nav = navigationVisible(ctxDe('consultant'));
+  const exacts = chercher(nav.index, 'menu').flatMap((g) => g.items).filter((d) => d.score === 100).map((d) => d.id);
+  assert.deepEqual(exacts.sort(), ['cartes', 'menu_maison', 'menu_perso', 'renvoi_groupes_menus']);
+  const code = chercher(nav.index, 'code').flatMap((g) => g.items.map((d) => d.id));
+  assert.ok(!code.some((id) => id.startsWith('qr_')), code.join(', '));
+  assert.ok(code.includes('mon_compte_code'));
+});
+
+test('recherche : un même écran au même endroit ne sort qu’une fois', () => {
+  const nav = navigationVisible(ctxDe('consultant'));
+  for (const q of ['QR', 'menu', 'caisse', 'planning', 'réservation']) {
+    const cles = chercher(nav.index, q).flatMap((g) => g.items.map((d) => d.cle));
+    assert.equal(new Set(cles).size, cles.length, q);
+  }
+  // La commande par QR est rangée sous QR et sous la caisse : un seul résultat.
+  const ids = chercher(nav.index, 'commande par qr').flatMap((g) => g.items.map((d) => d.id));
+  assert.equal(ids.filter((id) => id === 'qr_commande').length, 1);
+});
+
+test('chaque résultat porte son chemin', () => {
+  const nav = navigationVisible(ctxDe('consultant'));
+  const theme = chercher(nav.index, 'mode sombre')[0].items[0];
+  assert.deepEqual(theme.chemin, ['Apparence et navigation', 'Thème']);
+  assert.equal(theme.portee, 'appareil');
+  const pourboires = chercher(nav.index, 'pourboires')[0].items[0];
+  assert.deepEqual(pourboires.chemin, ['Salle et caisse', 'Caisse', 'Pourboires']);
+});
+
+test('score : exact, titre, alias, détail, chemin', () => {
+  const d = { titre: 'Moyens de paiement', resultat: 'Régler les moyens de paiement', alias: ['paiement twint'], detail: "Les moyens proposés à l'encaissement", chemin: ['Salle et caisse'] };
+  assert.equal(scoreDe(d, motsDe('moyens de paiement')), 100);
+  assert.equal(scoreDe(d, motsDe('paiement')), 80);
+  assert.equal(scoreDe(d, motsDe('twint')), 60);
+  assert.equal(scoreDe(d, motsDe('encaissement')), 40);
+  assert.equal(scoreDe(d, motsDe('salle')), 20);
+  assert.equal(scoreDe({ ...d, secondaire: true }, motsDe('paiement')), 75);
+  assert.equal(scoreDe(d, motsDe('pourboire')), 0);
+});
+
+test('aucun appel réseau pour construire ni pour chercher', () => {
+  const avant = globalThis.fetch;
+  globalThis.fetch = () => { throw new Error('appel réseau'); };
+  try {
+    for (const role of ROLES) {
+      const nav = navigationVisible(ctxDe(role));
+      for (const q of ['QR', 'menu', 'pourboires', 'mode sombre']) chercher(nav.index, q);
+    }
+  } finally {
+    globalThis.fetch = avant;
+  }
+});
+
+// Chaque sujet et chaque ligne a son picto : attitré, ou celui du module de
+// sa section. La grille (picto de repli) ne sert qu'aux modules de
+// l'établissement, où elle est voulue.
+test('chaque sujet et chaque destination a son picto', async () => {
+  const { PICTOS_SUJETS, pictoDe } = await import('./pictosReglages.js');
+  const { LayoutGrid } = await import('lucide-react');
+  for (const s of SUJETS) assert.ok(PICTOS_SUJETS[s.id], `sujet sans picto : ${s.id}`);
+  for (const role of ROLES) {
+    const nav = navigationVisible(ctxDe(role));
+    for (const d of nav.index) {
+      const picto = pictoDe(d);
+      assert.ok(picto, `${role} : ${d.id} sans picto`);
+      if (d.id !== 'parametres') assert.notEqual(picto, LayoutGrid, `${role} : ${d.id} tombe sur la grille`);
+    }
+  }
+});

@@ -60,16 +60,16 @@ export default function SectionApparence({ shellMode = 'ordinateur' }) {
 
   return (
     <div style={ui.liste}>
-      <Ligne colonne titre="Thème" aide="Comme l'appareil suit le réglage clair ou sombre du téléphone, de la tablette ou de l'ordinateur. Le bouton de la barre du haut bascule entre clair et sombre.">
+      <Ligne colonne ancre="theme" titre="Thème" aide="Comme l'appareil suit le réglage clair ou sombre du téléphone, de la tablette ou de l'ordinateur. Le bouton de la barre du haut bascule entre clair et sombre.">
         <ChoixPilules label="Thème" valeur={preference} options={THEMES} onChange={setTheme} />
       </Ligne>
-      <Ligne colonne titre="Taille du texte" aide="Le texte de l'app sur cet appareil. Les exports PDF ne changent pas.">
+      <Ligne colonne ancre="texte" titre="Taille du texte" aide="Le texte de l'app sur cet appareil. Les exports PDF ne changent pas.">
         <ChoixPilules label="Taille du texte" valeur={prefs.texte} options={TAILLES} onChange={(v) => ecrirePreference('texte', v)} />
       </Ligne>
-      <Ligne colonne titre="Densité" aide="Hauteur des lignes, des boutons et des champs, et marges de la page. Compacte se règle à la souris : au doigt, chaque cible garde 44 px.">
+      <Ligne colonne ancre="densite" titre="Densité" aide="Hauteur des lignes, des boutons et des champs, et marges de la page. Compacte se règle à la souris : au doigt, chaque cible garde 44 px.">
         <ChoixPilules label="Densité" valeur={prefs.densite} options={densites} onChange={(v) => ecrirePreference('densite', v)} />
       </Ligne>
-      <Ligne colonne titre="Couleur des actions" aide="Le bouton principal, la pilule choisie et l'entrée choisie du menu. Pétrole est la couleur de la marque.">
+      <Ligne colonne ancre="couleur" titre="Couleur des actions" aide="Le bouton principal, la pilule choisie et l'entrée choisie du menu. Pétrole est la couleur de la marque.">
         <div style={st.teintes}>
           <div role="radiogroup" aria-label="Couleur des actions" style={st.pastilles}>
             {TEINTES.map((t) => {
@@ -98,14 +98,14 @@ export default function SectionApparence({ shellMode = 'ordinateur' }) {
           <span style={st.nomTeinte}>{teinte.label}</span>
         </div>
       </Ligne>
-      <Ligne titre="Réduire les animations" aide="Plus de fondus ni de glissements : les écrans changent d'un coup.">
+      <Ligne ancre="animations" titre="Réduire les animations" aide="Plus de fondus ni de glissements : les écrans changent d'un coup.">
         <Interrupteur
           checked={prefs.mouvement === 'reduit'}
           onChange={() => ecrirePreference('mouvement', prefs.mouvement === 'reduit' ? 'normal' : 'reduit')}
           label="Réduire les animations"
         />
       </Ligne>
-      <Ligne derniere titre="Contraste renforcé" aide="Textes secondaires plus foncés, filets et contours plus marqués.">
+      <Ligne derniere ancre="contraste" titre="Contraste renforcé" aide="Textes secondaires plus foncés, filets et contours plus marqués.">
         <Interrupteur
           checked={prefs.contraste === 'renforce'}
           onChange={() => ecrirePreference('contraste', prefs.contraste === 'renforce' ? 'normal' : 'renforce')}

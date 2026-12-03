@@ -347,7 +347,7 @@ export default function ReglagesEnLigne({ etablissement, soins, praticiens, onMo
             )}
 
             {/* ── Le lien : rien à installer ── */}
-            <div style={s.bloc}>
+            <div style={s.bloc} data-reglage-ancre="diffusion">
               <div style={s.blocTitre}><Link2 size={16} strokeWidth={1.8} aria-hidden="true" style={{ color: 'var(--spa-mizu)' }} /> Le lien de réservation</div>
               <div style={s.blocTexte}>
                 Copiez ce lien et collez-le sur le bouton « Réserver » de votre site, dans votre bio Instagram ou sur Google. Rien à installer.

@@ -1139,7 +1139,7 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
         {carteTraductions}
 
         <Card style={es.carte}>
-          <div style={es.titre}>Publication</div>
+          <div style={es.titre} data-reglage-ancre="publication">Publication</div>
           <p style={es.texte}>
             {publiee
               ? 'La carte est en ligne. Le QR code reste le même quand vous modifiez les zones ou remplacez une page.'

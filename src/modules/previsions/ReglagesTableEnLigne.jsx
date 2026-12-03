@@ -521,7 +521,7 @@ export default function ReglagesTableEnLigne({ etablissement, consultant = false
         </div>
 
         {/* ── Partager ── */}
-        <div style={s.carte}>
+        <div style={s.carte} data-reglage-ancre="diffusion">
           <div style={s.titre}>Mettre la réservation sur votre site</div>
           {!publie && <div style={{ ...s.info, marginBottom: 10 }}>Vous pouvez déjà partager le lien. Tant que la réservation n'est pas ouverte, la page indique qu'elle est fermée.</div>}
           {slugModifie && <div style={{ ...s.attention, marginBottom: 10 }}>Adresse modifiée : enregistrez les réglages avant de partager le lien.</div>}

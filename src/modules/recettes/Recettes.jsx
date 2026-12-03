@@ -36,7 +36,8 @@ import { useSelection } from '../../hooks/useSelection.js';
 import { SelectionToolbar } from '../../components/ui/SelectionToolbar.jsx';
 import { copieRecette, effacerBrouillon, peutSupprimerRecette } from '../../utils/brouillonRecette.js';
 import { quandRetoursArrives } from '../../services/historyNav.js';
-import { readText, removeStorageKeys, UI_STORAGE_KEYS } from '../../utils/storage.js';
+import { readJson, readText, removeStorageKeys, UI_STORAGE_KEYS } from '../../utils/storage.js';
+import { allerAncre } from '../../utils/ancreReglage.js';
 import { confirmLegacy, getBrowserWindow } from '../../legacy/legacyApi.js';
 import { useShellMode, estTactile } from '../../hooks/useShellMode.js';
 import PhotoFiche from '../../components/fiches/PhotoFiche.jsx';
@@ -1873,6 +1874,39 @@ const Recettes = ({ user, etablissement }) => {
     setActiveTab(saved && cartes.some(c => c.id === saved) ? saved : cartes[0].id);
   }, [cartes, etabId, activeTab]);
 
+  // Réglages > QR codes et liens (03.12.2026) : la carte interactive d'une
+  // carte choisie, sur un repère de son éditeur (publication, QR des tables).
+  // Clé ponctuelle ou événement, appliqué une fois les cartes lues. Sans le
+  // droit de gérer les cartes, rien ne s'ouvre (même garde que l'écran).
+  // Rien n'est publié ni créé : l'éditeur ne lit que ce qui existe.
+  const [demandeCarteQr, setDemandeCarteQr] = React.useState(() => readJson(UI_STORAGE_KEYS.recettesCarteQr, null));
+  React.useEffect(() => {
+    removeStorageKeys([UI_STORAGE_KEYS.recettesCarteQr]);
+    const w = getBrowserWindow();
+    if (!w) return undefined;
+    const surEvenement = (e) => { removeStorageKeys([UI_STORAGE_KEYS.recettesCarteQr]); setDemandeCarteQr(e?.detail || null); };
+    w.addEventListener('sc:recettes-carte-qr', surEvenement);
+    return () => w.removeEventListener('sc:recettes-carte-qr', surEvenement);
+  }, []);
+  const ancresCarteQr = React.useRef(null);
+  React.useEffect(() => {
+    if (!demandeCarteQr?.carteId || cartesStatus !== 'ready') return;
+    const demande = demandeCarteQr;
+    setDemandeCarteQr(null);
+    if (!canManageCartes) return;
+    if (!cartes.some(c => c.id === demande.carteId)) { notifyLegacy("Cette carte n'est plus disponible.", 'warning'); return; }
+    setActiveTab(demande.carteId);
+    ancresCarteQr.current = Array.isArray(demande.ancres) ? demande.ancres : null;
+    setEcran('carte-qr');
+  }, [demandeCarteQr, cartesStatus, cartes, canManageCartes, setEcran]);
+  const racineCarteQr = React.useRef(null);
+  React.useEffect(() => {
+    if (ecran !== 'carte-qr' || !ancresCarteQr.current) return undefined;
+    const ancres = ancresCarteQr.current;
+    ancresCarteQr.current = null;
+    return allerAncre(racineCarteQr.current, ancres);
+  }, [ecran, activeTab]);
+
   // Plats de la carte active (M2M via carteIds). Les plats sans recette
   // rattachée s'affichent quand même sur la carte.
   const platsCarte = activeCarte
@@ -2054,7 +2088,7 @@ const Recettes = ({ user, etablissement }) => {
   );
 
   if (ecran === 'carte-qr' && canManageCartes && activeCarte) return (
-    <div style={rs.root}>
+    <div style={rs.root} ref={racineCarteQr}>
       {fenetres}
       <EcranTache titre="Carte interactive" etat={<span data-no-translate="">{activeCarte.nom}</span>} onRetour={retourAccueil} />
       <React.Suspense fallback={<div style={{ padding: 24, color: 'var(--text2)', fontSize: 'var(--t2)' }}>Chargement…</div>}>
