@@ -582,6 +582,67 @@
       "effets": [
         "fonction:public.absences_motif_neutre"
       ]
+    },
+    {
+      "id": "20261203_comptes_desactives",
+      "source": {
+        "gitCommit": "83b4da511b7b1c3310b12e9189667825ad619d69",
+        "gitRef": "hi-p0b-20 (branche locale, non poussée)",
+        "chemin": "supabase/migrations/20261203_comptes_desactives.sql",
+        "blob": "ba19b998454c89aeca3dfd39ff0c8a6201b057b3"
+      },
+      "sha256": "93824947294de80d19aeaa614b48e0b3e2a49aac70b4802e85864c685f1a28cf",
+      "sha256Local": "93824947294de80d19aeaa614b48e0b3e2a49aac70b4802e85864c685f1a28cf",
+      "fichierLocal": "20261202100013_app_20261203_comptes_desactives.sql",
+      "dependances": [],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-03",
+        "par": "lot P0-B-20",
+        "constats": [
+          "Changement de comportement, pas une migration additive : plus strict pour les seuls comptes désactivés (profiles.actif = false) ou retirés d'une maison, sans effet sur un compte actif dans sa maison. Vingt policies sont remplacées (drop puis create, mêmes noms, rôles et commandes), jamais doublées ; six fonctions sont redéfinies par CREATE OR REPLACE (mêmes signatures, même propriétaire, mêmes droits d'exécution, relevés avant et après).",
+          "« Compte actif » s'écrit (select public.current_user_role()) <> '', l'idiome de pm_insert et messages_vocaux_insert. Policies : contrats_travail_select (branche personnelle), pm_select, pm_update_read, pm_delete, appels_select, users_can_write_own_settings, profile_contacts (lecture personnelle, ajout, modification, suppression), profiles_self_update, pointages_offline_select_own, les six policies des journaux d'inventaire hors ligne, messages_vocaux_select et messages_vocaux_delete. La lecture de sa propre fiche reste ouverte (écran du compte désactivé) ; la direction garde sa lecture des historiques.",
+          "Fonctions : peut_pointer_pour, pointer_arrivee et pointer_depart réservent ses propres horaires à un compte actif rattaché à la maison de l'horaire ; pointer_offline suit la même règle et garde le geste refusé au journal pointages_offline avec la maison de l'horaire ; echange_retirer refuse un compte désactivé (42501) ; appel_battement refuse comme appel_repondre (42501 appel_compte_inactif). appel_terminer et appel_refuser restent ouverts.",
+          "Remplace la décision de 20261027_securite_compte_inactif.sql (L0), qui laissait à un compte inactif ses messages, ses réglages, sa fiche et le pointage de ses propres horaires jusqu'au bannissement automatique (L7a). Défaut démontré avant le correctif par devenv/tests/desactivation.test.mjs (commit 1c2587ac, six tests rouges sur de vrais comptes locaux) ; vert après.",
+          "Aucune donnée modifiée ni supprimée. Gardes sur les tables, les fonctions et la lecture de profiles.actif par current_user_role() et user_can_access_etab() ; idempotente ; begin et commit dans le fichier ; lock_timeout 3 s. Retour arrière 20261203_comptes_desactives.rollback.sql, définitions relevées dans pg_policy et pg_get_functiondef de la base synchronisée ; essayé en local : application, rejeu, retour arrière, rejeu du retour, reprise, dans une transaction annulée, puis retour appliqué et comparé à l'état relevé (policies, corps et droits identiques).",
+          "Aucune livraison front nécessaire : un refus arrive au front en ligne comme une lecture vide ou une erreur déjà gérée. Un profil actif sans rôle compterait comme désactivé : relevé en lecture seule de ce nombre en production, sur accord écrit de Jérémy, avant application."
+        ]
+      },
+      "production": {
+        "statut": "non-appliquee",
+        "preuves": [
+          "Écrite dans le lot local P0-B-20 le 03.12.2026, branche hi-p0b-20 non poussée ; application en production par Jérémy seulement, hors service, après le relevé en lecture seule décrit dans la livraison (docs/human-intelligence/P0-B-20-LIVRAISON-2026-12-03.md)."
+        ]
+      },
+      "effets": [
+        "fonction:public.appel_battement",
+        "fonction:public.echange_retirer",
+        "fonction:public.peut_pointer_pour",
+        "fonction:public.pointer_arrivee",
+        "fonction:public.pointer_depart",
+        "fonction:public.pointer_offline",
+        "policy:public.appels.appels_select",
+        "policy:public.contrats_travail.contrats_travail_select",
+        "policy:public.inventaire_modifs_offline.inventaire_modifs_offline_insert_own",
+        "policy:public.inventaire_modifs_offline.inventaire_modifs_offline_select_own",
+        "policy:public.inventaire_modifs_offline.inventaire_modifs_offline_update_own",
+        "policy:public.inventaire_saisies_offline.inventaire_saisies_offline_insert_own",
+        "policy:public.inventaire_saisies_offline.inventaire_saisies_offline_select_own",
+        "policy:public.inventaire_saisies_offline.inventaire_saisies_offline_update_own",
+        "policy:public.pointages_offline.pointages_offline_select_own",
+        "policy:public.private_messages.pm_delete",
+        "policy:public.private_messages.pm_select",
+        "policy:public.private_messages.pm_update_read",
+        "policy:public.profile_contacts.profile_contacts_delete_own",
+        "policy:public.profile_contacts.profile_contacts_insert_own",
+        "policy:public.profile_contacts.profile_contacts_read",
+        "policy:public.profile_contacts.profile_contacts_update_own",
+        "policy:public.profiles.profiles_self_update",
+        "policy:storage.objects.messages_vocaux_delete",
+        "policy:storage.objects.messages_vocaux_select",
+        "policy:public.user_settings.users_can_write_own_settings"
+      ]
     }
   ],
   "sandboxOverlays": [
