@@ -228,9 +228,11 @@ function baseUneMaison() {
     alert_instances: alertesCuisine(),
     alert_reads: [],
     push_abonnements: [],
+    // Cache du traducteur de l'interface : vide dans la démo.
+    traductions: [],
     // Lot 4 de la carte par QR : les plats de la carte d'automne en anglais
     // (version demo-en de la carte interactive) et les consultations anonymes.
-    traductions: traductionsDemo(),
+    carte_traductions: traductionsDemo(),
     carte_consultations: genererConsultationsCarte(),
     temps_gagne: [],
     reglages_maison: [],

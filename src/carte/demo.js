@@ -14,7 +14,7 @@
 // Lot 4 : la carte d'automne a sa version anglaise (adresse demo-en, même
 // groupe). Son image est dessinée en anglais ; le nom et la description des
 // plats viennent des traductions de la démo, comme la base les lirait dans
-// la table traductions.
+// la table carte_traductions.
 // ─────────────────────────────────────────────────────────────────────────────
 import { ETAB, ETABLISSEMENT } from '../demo/donnees/base.js';
 import { PLATS, PLAT_RECETTES, RECETTES, CARTE_PLATS, FICHES_SALLE } from '../demo/donnees/cuisine.js';
@@ -69,7 +69,7 @@ function platEnLangue(p, langue) {
   return { ...p, nom: en?.[0] || p.nom, description: en?.[1] || p.description || null };
 }
 
-// Lignes de la table traductions pour la démo de l'app : la clé est le texte
+// Lignes de la table carte_traductions pour la démo de l'app : la clé est le texte
 // français sans ses blancs de bord, comme carte_publique la cherche.
 export function traductionsDemo() {
   const lignes = [];

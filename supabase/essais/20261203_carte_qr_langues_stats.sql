@@ -28,6 +28,7 @@ end $f$;
 
 \set serveur  'c0000000-0000-4000-a000-000000000001'
 \set etranger 'c0000000-0000-4000-a000-000000000003'
+\set patron   'c0000000-0000-4000-a000-000000000004'
 \set groupe   'b0000000-0000-4000-a000-000000000001'
 
 create schema essai;
@@ -115,7 +116,8 @@ $f$;
 insert into public.etablissements (id, nom) values ('etab-essai', 'Maison Essai'), ('etab-autre', 'Maison Autre');
 insert into public.profiles (id, email, prenom, role, etablissement_ids, actif) values
   (:'serveur',  'serveur@essai.invalid',  'Serveur',  'serveur', array['etab-essai'], true),
-  (:'etranger', 'etranger@essai.invalid', 'Etranger', 'serveur', array['etab-autre'], true);
+  (:'etranger', 'etranger@essai.invalid', 'Etranger', 'serveur', array['etab-autre'], true),
+  (:'patron',   'patron@essai.invalid',   'Patron',   'patron',  array['etab-essai'], true);
 insert into public.salle_tables (id, etablissement_id, nom) values
   ('tb-1', 'etab-essai', 'Table 1'), ('tb-autre', 'etab-autre', 'Table A');
 insert into public.plats (id, etablissement_id, nom, prix_vente, description, actif) values
@@ -138,14 +140,11 @@ insert into public.cartes_graphiques_zones (page_id, etablissement_id, x, y, lar
   ('a1000000-0000-4000-a000-000000000001', 'etab-essai', 0.1, 0.2, 0.5, 0.05, 'pl-2'),
   ('a1000000-0000-4000-a000-000000000001', 'etab-essai', 0.1, 0.3, 0.5, 0.05, 'pl-3'),
   ('a1000000-0000-4000-a000-000000000099', 'etab-autre', 0.1, 0.1, 0.5, 0.05, 'pl-autre');
--- Traductions : la maison (anglais, allemand), une entrée vide, une entrée
--- d'une autre maison qui ne doit jamais sortir.
+-- Le cache du traducteur de l'interface (table traductions, écrite par toute
+-- l'équipe) : la carte publique ne doit jamais le lire.
 insert into public.traductions (etablissement_id, langue, source, cible) values
-  ('etab-essai', 'en', 'Filet de bœuf', 'Beef fillet'),
-  ('etab-essai', 'en', 'Jus corsé.', 'Rich jus.'),
-  ('etab-essai', 'en', 'Tarte fine', '   '),
-  ('etab-essai', 'de', 'Tarte fine', 'Feine Tarte'),
-  ('etab-autre', 'en', 'Soupe', 'Soup from elsewhere');
+  ('etab-essai', 'en', 'Soupe', 'Soup from the interface cache'),
+  ('etab-essai', 'en', 'Filet de bœuf', 'Beef from the interface cache');
 
 select jeton_qr as j1 from public.salle_tables where id = 'tb-1' \gset
 select jeton_qr as jautre from public.salle_tables where id = 'tb-autre' \gset
@@ -188,6 +187,15 @@ select essai.verifier('compteurs : RLS, une policy de lecture, clé unique (nuls
   and exists (select 1 from pg_constraint c join pg_index i on i.indexrelid = c.conindid
                where c.conname = 'carte_consultations_cle' and i.indnullsnotdistinct)
   and exists (select 1 from pg_constraint where conname = 'carte_consultations_carte_fk' and array_length(conkey, 1) = 2)) \g /dev/null
+select essai.verifier('traductions de la carte : RLS, lecture équipe, écriture avec le droit de gérer les fiches, rien pour anon',
+  (select relrowsecurity from pg_class where oid = 'public.carte_traductions'::regclass)
+  and (select string_agg(polcmd::text, '' order by polcmd) from pg_policy where polrelid = 'public.carte_traductions'::regclass) = 'adrw'
+  and (select count(*) from pg_policy where polrelid = 'public.carte_traductions'::regclass and polcmd <> 'r'
+         and coalesce(pg_get_expr(polqual, polrelid), '') || coalesce(pg_get_expr(polwithcheck, polrelid), '') like '%user_peut_gerer(''recettes''%') = 3
+  and not has_table_privilege('anon', 'public.carte_traductions', 'select, insert, update, delete, truncate')
+  and has_table_privilege('authenticated', 'public.carte_traductions', 'select, insert, update, delete')
+  and not has_table_privilege('authenticated', 'public.carte_traductions', 'truncate')
+  and exists (select 1 from pg_constraint where conname = 'carte_traductions_cle' and contype = 'u')) \g /dev/null
 select essai.verifier('compteurs : anon n''a rien, authenticated lit seulement',
   not has_table_privilege('anon', 'public.carte_consultations', 'select, insert, update, delete, truncate')
   and has_table_privilege('authenticated', 'public.carte_consultations', 'select')
@@ -224,6 +232,26 @@ select essai.verifier('carte française : les noms restent en français (traduct
 -- ----------------------------------------------------------------------------
 -- 4. La version anglaise, reliée à la française.
 -- ----------------------------------------------------------------------------
+-- Traductions de la carte : le patron les écrit (anglais, allemand, une entrée
+-- vide) ; une entrée d'une autre maison ne doit jamais sortir.
+select essai.essayer(:'patron', $q$insert into public.carte_traductions (etablissement_id, langue, source, cible) values
+  ('etab-essai', 'en', 'Filet de bœuf', 'Beef fillet'),
+  ('etab-essai', 'en', 'Jus corsé.', 'Rich jus.'),
+  ('etab-essai', 'en', 'Tarte fine', '   '),
+  ('etab-essai', 'de', 'Tarte fine', 'Feine Tarte')$q$) as ecrit_patron \gset
+insert into public.carte_traductions (etablissement_id, langue, source, cible) values
+  ('etab-autre', 'en', 'Soupe', 'Soup from elsewhere');
+select essai.verifier('traductions de la carte : le patron écrit',
+  :'ecrit_patron' = 'ok' and (select count(*) from public.carte_traductions where etablissement_id = 'etab-essai') = 4,
+  :'ecrit_patron') \g /dev/null
+select essai.verifier('traductions de la carte : un serveur n''écrit, ne corrige ni n''efface rien ; anon rien ; l''autre maison ne lit rien',
+  essai.essayer(:'serveur', $q$insert into public.carte_traductions (etablissement_id, langue, source, cible) values ('etab-essai', 'en', 'Soupe', 'Planted soup')$q$) = '42501'
+  and essai.essayer(:'serveur', $q$update public.carte_traductions set cible = 'Planted beef' where source = 'Filet de bœuf'$q$) = 'ok'
+  and essai.essayer(:'serveur', 'delete from public.carte_traductions') = 'ok'
+  and essai.essayer(null, 'select count(*) from public.carte_traductions') = '42501'
+  and (select cible from public.carte_traductions where etablissement_id = 'etab-essai' and langue = 'en' and source = 'Filet de bœuf') = 'Beef fillet'
+  and (select count(*) from public.carte_traductions where etablissement_id = 'etab-essai') = 4
+  and essai.essayer(:'etranger', $q$do $d$ begin if (select count(*) from public.carte_traductions where etablissement_id = 'etab-essai') > 0 then raise exception 'lu'; end if; end $d$$q$) = 'ok') \g /dev/null
 update public.cartes_graphiques set groupe = :'groupe' where adresse = 'essai-carte';
 insert into public.cartes_graphiques (id, etablissement_id, nom, adresse, statut, langue, groupe, created_at) values
   ('a0000000-0000-4000-a000-000000000002', 'etab-essai', 'Menu', 'essai-carte-en', 'publiee', 'en', :'groupe', now() - interval '2 days');
@@ -249,9 +277,9 @@ select essai.verifier('carte anglaise : nom et description traduits (blancs de b
   :'r_en'::jsonb ->> 'plats') \g /dev/null
 select essai.verifier('carte anglaise : entrée vide et entrée d''une autre langue : le français en repli',
   :'r_en'::jsonb -> 'plats' @> '[{"id": "pl-2", "nom": "Tarte fine", "description": null}]'::jsonb) \g /dev/null
-select essai.verifier('carte anglaise : la traduction d''une autre maison ne sort jamais',
+select essai.verifier('carte anglaise : la traduction d''une autre maison et le cache de l''interface ne sortent jamais',
   :'r_en'::jsonb -> 'plats' @> '[{"id": "pl-4", "nom": "Soupe"}]'::jsonb
-  and position('elsewhere' in :'r_en') = 0) \g /dev/null
+  and position('elsewhere' in :'r_en') = 0 and position('interface cache' in :'r_en') = 0) \g /dev/null
 select essai.verifier('carte anglaise : prix, recettes, rupture et table comme la française',
   (select p ->> 'prix' from jsonb_array_elements(:'r_en'::jsonb -> 'plats') p where p ->> 'id' = 'pl-1') = '46.00'
   and :'r_en'::jsonb ->> 'table' = 'Table 1') \g /dev/null
@@ -434,9 +462,11 @@ update public.cartes_graphiques set groupe = null;
 begin;
 \i :inverse
 commit;
-select essai.verifier('inverse : carte_compter, compteurs, langue et groupe retirés',
+select essai.verifier('inverse : carte_compter, compteurs, traductions de la carte, langue et groupe retirés ; traductions intacte',
   to_regprocedure('public.carte_compter(text, text, jsonb)') is null
   and to_regclass('public.carte_consultations') is null
+  and to_regclass('public.carte_traductions') is null
+  and (select count(*) from public.traductions where etablissement_id = 'etab-essai') = 2
   and to_regclass('public.uq_cartes_graphiques_groupe_langue') is null
   and not exists (select 1 from information_schema.columns where table_schema = 'public'
                    and table_name = 'cartes_graphiques' and column_name in ('langue', 'groupe'))) \g /dev/null

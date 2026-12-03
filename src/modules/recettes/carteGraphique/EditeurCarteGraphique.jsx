@@ -55,7 +55,7 @@ import { translateTexts } from '../../../services/translationService.js';
 // version à l'autre. Pour une version autre que le français, la carte
 // « Traductions » prépare le nom et la description des plats (traducteur de
 // l'app) et permet de les corriger ; la page publique les lit dans la table
-// traductions de l'établissement, le français en repli.
+// carte_traductions de l'établissement, le français en repli.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const TRADUCTION_REPLI = 'La traduction a échoué. Réessayez.';

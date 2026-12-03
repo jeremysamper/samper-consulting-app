@@ -2,7 +2,7 @@
 -- Carte interactive par QR code, lot 4, phase 2 : langues et statistiques
 -- (03.12.2026). Brief : briefs/BRIEF-CARTE-QR-LOT4-2026-12-02.md, points 5 à 7.
 --
--- Trois ajouts, tous en expand : rien de ce que le front en ligne lit n'est
+-- Quatre ajouts, tous en expand : rien de ce que le front en ligne lit n'est
 -- retiré ni renommé.
 --
 -- 1. Les versions d'une carte par langue : cartes_graphiques.langue (fr, en,
@@ -11,6 +11,14 @@
 --    carte. Une maison publie sa carte anglaise imprimée comme une carte à
 --    part, reliée à la française. Au plus une version par langue et par
 --    groupe dans une maison.
+--
+-- 1 bis. Les traductions de la carte publique : carte_traductions (maison,
+--    langue, texte français, traduction). Lecture par l'équipe ; écriture
+--    seulement avec le droit de gérer les fiches (user_peut_gerer('recettes'),
+--    comme les cartes interactives). La table traductions, cache du
+--    traducteur de l'interface que toute l'équipe écrit, n'est jamais lue par
+--    la carte publique : un compte sans ce droit ne peut rien changer à ce
+--    que le client lit.
 --
 -- 2. Les consultations anonymes : carte_consultations, des compteurs agrégés.
 --    Une ligne par maison, carte, jour de Zurich, plat (nul pour une
@@ -34,8 +42,8 @@
 --      groupe    son groupe (null sans groupe) ;
 --      cartes    chaque carte publiée porte aussi sa langue et son groupe ;
 --      plats     pour une carte qui n'est pas en français, le nom et la
---                description viennent de traductions (même maison, langue de
---                la carte), le français en repli.
+--                description viennent de carte_traductions (même maison,
+--                langue de la carte), le français en repli.
 --    La carte à servir selon l'heure préfère, à plage égale, une carte de la
 --    même langue que la carte demandée.
 --
@@ -75,9 +83,63 @@ create unique index if not exists uq_cartes_graphiques_groupe_langue
   on public.cartes_graphiques(etablissement_id, groupe, langue) where groupe is not null;
 
 comment on column public.cartes_graphiques.langue is
-  'Carte par QR (lot 4) : langue de la carte imprimée (fr, en, de, it, es, pt). Hors du français, la fiche d''un plat prend son nom et sa description dans traductions.';
+  'Carte par QR (lot 4) : langue de la carte imprimée (fr, en, de, it, es, pt). Hors du français, la fiche d''un plat prend son nom et sa description dans carte_traductions.';
 comment on column public.cartes_graphiques.groupe is
   'Carte par QR (lot 4) : relie les versions d''une même carte dans plusieurs langues (une par langue). Nul : carte seule.';
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- 1 bis. Les traductions de la carte publique
+-- ─────────────────────────────────────────────────────────────────────────────
+
+-- La clé est le md5 du texte français sans ses blancs de bord, comme
+-- l'éditeur l'écrit et comme carte_publique le cherche.
+create table if not exists public.carte_traductions (
+  id               uuid        primary key default gen_random_uuid(),
+  etablissement_id text        not null references public.etablissements(id) on delete cascade,
+  langue           text        not null,
+  source           text        not null,
+  source_hash      text        generated always as (md5(source)) stored,
+  cible            text        not null,
+  created_at       timestamptz not null default now(),
+  updated_at       timestamptz not null default now(),
+  constraint carte_traductions_langue check (langue in ('en', 'de', 'it', 'es', 'pt')),
+  constraint carte_traductions_taille check (char_length(source) between 1 and 4000 and char_length(cible) <= 4000),
+  -- Couvre aussi la clé étrangère vers la maison (première colonne).
+  constraint carte_traductions_cle unique (etablissement_id, langue, source_hash)
+);
+
+alter table public.carte_traductions enable row level security;
+
+drop policy if exists carte_traductions_lecture on public.carte_traductions;
+drop policy if exists carte_traductions_ajout on public.carte_traductions;
+drop policy if exists carte_traductions_modif on public.carte_traductions;
+drop policy if exists carte_traductions_suppr on public.carte_traductions;
+
+create policy carte_traductions_lecture on public.carte_traductions
+  for select to authenticated
+  using (public.user_can_access_etab(etablissement_id));
+create policy carte_traductions_ajout on public.carte_traductions
+  for insert to authenticated
+  with check (public.user_can_access_etab(etablissement_id)
+    and (select public.user_peut_gerer('recettes', array['consultant', 'patron', 'resp_cuisine'])));
+create policy carte_traductions_modif on public.carte_traductions
+  for update to authenticated
+  using (public.user_can_access_etab(etablissement_id)
+    and (select public.user_peut_gerer('recettes', array['consultant', 'patron', 'resp_cuisine'])))
+  with check (public.user_can_access_etab(etablissement_id)
+    and (select public.user_peut_gerer('recettes', array['consultant', 'patron', 'resp_cuisine'])));
+create policy carte_traductions_suppr on public.carte_traductions
+  for delete to authenticated
+  using (public.user_can_access_etab(etablissement_id)
+    and (select public.user_peut_gerer('recettes', array['consultant', 'patron', 'resp_cuisine'])));
+
+-- Les droits par défaut du projet (TRUNCATE compris) sont retirés : lecture
+-- et écriture sous les policies, rien pour anon.
+revoke all on table public.carte_traductions from anon, authenticated;
+grant select, insert, update, delete on table public.carte_traductions to authenticated;
+
+comment on table public.carte_traductions is
+  'Carte par QR (lot 4) : nom et description des plats traduits pour la carte publique, par maison et par langue (clé : md5 du texte français sans ses blancs de bord). Écriture avec le droit de gérer les fiches seulement. Distincte de traductions, le cache du traducteur de l''interface.';
 
 -- ─────────────────────────────────────────────────────────────────────────────
 -- 2. Les consultations anonymes
@@ -338,12 +400,12 @@ begin
              coalesce(nullif(btrim(td.cible), ''), p.description) as description,
              p.prix_vente, p.photo_url
         from public.plats p
-        left join public.traductions tn
+        left join public.carte_traductions tn
           on v_langue <> 'fr'
          and tn.etablissement_id = v_c.etablissement_id
          and tn.langue = v_langue
          and tn.source_hash = md5(btrim(p.nom, E' \t\r\n'))
-        left join public.traductions td
+        left join public.carte_traductions td
           on v_langue <> 'fr'
          and td.etablissement_id = v_c.etablissement_id
          and td.langue = v_langue
@@ -452,7 +514,7 @@ end;
 $$;
 
 comment on function public.carte_publique(text, text) is
-  'Carte interactive publique (/carte/<adresse>?t=<jeton>) : pages, zones, plats (nom, description, prix de vente, photo, recettes, rupture du jour), allergènes des recettes non archivées, accords des fiches salle, nom de la table du jeton, et avec ce jeton seulement l''adresse de la commande par QR ouverte et les gestes permis. Rend aussi les cartes publiées de la maison avec leur langue et leur groupe, la carte à servir à cette heure (servir), la langue de la carte, et hors du français les noms et descriptions traduits (table traductions, le français en repli). Liste blanche, introuvable sinon.';
+  'Carte interactive publique (/carte/<adresse>?t=<jeton>) : pages, zones, plats (nom, description, prix de vente, photo, recettes, rupture du jour), allergènes des recettes non archivées, accords des fiches salle, nom de la table du jeton, et avec ce jeton seulement l''adresse de la commande par QR ouverte et les gestes permis. Rend aussi les cartes publiées de la maison avec leur langue et leur groupe, la carte à servir à cette heure (servir), la langue de la carte, et hors du français les noms et descriptions traduits (table carte_traductions, le français en repli). Liste blanche, introuvable sinon.';
 
 -- ─────────────────────────────────────────────────────────────────────────────
 -- 5. Droits d'exécution et signatures uniques

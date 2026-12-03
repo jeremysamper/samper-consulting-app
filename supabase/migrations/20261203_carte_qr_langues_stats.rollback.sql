@@ -5,7 +5,8 @@
 -- Rend à carte_publique(text, text) son corps du lot 3 (repris mot pour mot
 -- de 20261202b_carte_qr_service.sql, même signature), retire carte_compter,
 -- les compteurs de consultation, puis la langue et le groupe des cartes. Les
--- compteurs sont perdus ; les traductions restent (table d'avant ce lot).
+-- compteurs et les traductions de la carte (carte_traductions) sont perdus ;
+-- la table traductions, d'avant ce lot, n'est pas touchée.
 -- Une maison qui a publié une version dans une autre langue la garde comme
 -- carte publiée : retirez-la d'abord dans l'éditeur si elle ne doit plus
 -- être en ligne.
@@ -227,6 +228,7 @@ grant execute on function public.carte_publique(text, text) to anon, authenticat
 drop function if exists public.carte_compter(text, text, jsonb);
 
 drop table if exists public.carte_consultations;
+drop table if exists public.carte_traductions;
 
 drop index if exists public.uq_cartes_graphiques_groupe_langue;
 alter table public.cartes_graphiques drop constraint if exists cartes_graphiques_langue_liste;

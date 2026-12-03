@@ -8,7 +8,8 @@
 --            migration (catalogue, droits, appels de carte_publique, qui ne
 --            fait que lire). Chaque ligne rendue doit porter ok = true.
 --            carte_compter écrit : elle n'est jamais appelée en partie A.
--- Partie B : écrit (maisons, plats, cartes, traductions et compteurs d'essai,
+-- Partie B : écrit (maisons, plats, cartes, traductions de la carte et
+--            compteurs d'essai,
 --            droits par request.jwt.claims). Base locale ou base jetable
 --            seulement, JAMAIS en production (décision de Jérémy du
 --            02.12.2026). Elle refuse de tourner si elle reconnaît la base de
@@ -20,6 +21,8 @@
 --   langue (liste, fr par défaut) et groupe des cartes ....... A1, B1
 --   une version par langue dans un groupe .................... A1, B1
 --   fiches traduites, français en repli, maison et langue .... B2
+--   traductions de la carte : lues par l'équipe, écrites avec
+--   le droit de gérer les fiches, cache de l'interface ignoré  A2b, B2, B5
 --   carte_publique garde sa signature, corps attendu ......... A3
 --   compteurs : clé unique, aucune donnée de personne ........ A2
 --   compteurs : RLS équipe, aucune écriture directe .......... A2, B4
@@ -65,6 +68,20 @@ select 'A2 compteurs' as controle,
              where table_schema = 'public' and table_name = 'carte_consultations')
            = 'carte_graphique_id,etablissement_id,jour,type,source,plat_id,compte' as ok;
 
+-- A2b. Traductions de la carte : RLS, quatre policies (lecture équipe,
+--      écriture avec le droit de gérer les fiches), rien pour anon, pas de
+--      TRUNCATE, clé unique par maison, langue et texte.
+select 'A2b traductions de la carte' as controle,
+       (select count(*) from public.carte_traductions) as lignes,
+       (select relrowsecurity from pg_class where oid = 'public.carte_traductions'::regclass)
+       and (select string_agg(polcmd::text, '' order by polcmd) from pg_policy where polrelid = 'public.carte_traductions'::regclass) = 'adrw'
+       and (select count(*) from pg_policy where polrelid = 'public.carte_traductions'::regclass and polcmd <> 'r'
+              and coalesce(pg_get_expr(polqual, polrelid), '') || coalesce(pg_get_expr(polwithcheck, polrelid), '') like '%user_peut_gerer(''recettes''%') = 3
+       and not has_table_privilege('anon', 'public.carte_traductions', 'select, insert, update, delete, truncate')
+       and has_table_privilege('authenticated', 'public.carte_traductions', 'select, insert, update, delete')
+       and not has_table_privilege('authenticated', 'public.carte_traductions', 'truncate')
+       and exists (select 1 from pg_constraint where conname = 'carte_traductions_cle' and contype = 'u') as ok;
+
 -- A3. Une seule signature par fonction ; carte_publique garde la sienne ;
 --     droits d'exécution ; security definer et search_path fixé ; corps
 --     égaux à ceux du fichier de la migration (fins de ligne écartées).
@@ -81,7 +98,7 @@ select 'A3 fonctions' as controle,
               from pg_proc p where p.pronamespace = 'public'::regnamespace
                and p.proname in ('carte_publique', 'carte_compter'))
        and (select md5(replace(prosrc, E'\r', '')) from pg_proc
-             where pronamespace = 'public'::regnamespace and proname = 'carte_publique') = '85b2735cd63958f265fbbcf0f650cdcc'
+             where pronamespace = 'public'::regnamespace and proname = 'carte_publique') = '372171577e71301bc0d48d8285c9c401'
        and (select md5(replace(prosrc, E'\r', '')) from pg_proc
              where pronamespace = 'public'::regnamespace and proname = 'carte_compter') = 'e9b855feaf8ab641907af81321000c4e' as ok;
 
@@ -118,8 +135,8 @@ select 'A6 carte française non traduite' as controle, g.adresse,
 -- ─────────────────────────────────────────────────────────────────────────────
 -- Partie B : base locale ou jetable seulement. Écrit, puis annule tout.
 -- Suppose les migrations des lots 1, 2, 3 et de cette phase appliquées. Crée
--- ses propres maisons, personnes, tables, plats, cartes et traductions
--- (préfixe verif-l4).
+-- ses propres maisons, personnes, tables, plats, cartes et traductions de
+-- la carte (préfixe verif-l4).
 -- ─────────────────────────────────────────────────────────────────────────────
 
 begin;
@@ -131,6 +148,7 @@ declare
   e2 text := 'verif-l4-autre';
   u1 text := 'e1000000-0000-4000-a000-000000000001';
   u2 text := 'e1000000-0000-4000-a000-000000000002';
+  u3 text := 'e1000000-0000-4000-a000-000000000003';
   g1 uuid := 'e2000000-0000-4000-a000-000000000001';
   c_fr uuid := 'e3000000-0000-4000-a000-000000000001';
   c_en uuid := 'e3000000-0000-4000-a000-000000000002';
@@ -151,7 +169,8 @@ begin
   insert into public.etablissements (id, nom) values (e1, 'Vérif L4'), (e2, 'Vérif L4 autre');
   insert into public.profiles (id, email, prenom, role, etablissement_ids, actif) values
     (u1, 'serveur@verif.invalid', 'S', 'serveur', array[e1], true),
-    (u2, 'etranger@verif.invalid', 'E', 'serveur', array[e2], true);
+    (u2, 'etranger@verif.invalid', 'E', 'serveur', array[e2], true),
+    (u3, 'patron@verif.invalid', 'P', 'patron', array[e1], true);
   insert into public.salle_tables (id, etablissement_id, nom) values ('verif-l4-t1', e1, 'T1');
   select jeton_qr into j1 from public.salle_tables where id = 'verif-l4-t1';
   insert into public.plats (id, etablissement_id, nom, prix_vente, description, actif) values
@@ -167,9 +186,14 @@ begin
   insert into public.cartes_graphiques_zones (page_id, etablissement_id, x, y, largeur, hauteur, plat_id) values
     (p_fr, e1, 0.1, 0.1, 0.5, 0.05, 'verif-l4-p1'), (p_fr, e1, 0.1, 0.2, 0.5, 0.05, 'verif-l4-p2'),
     (p_en, e1, 0.1, 0.1, 0.5, 0.05, 'verif-l4-p1'), (p_en, e1, 0.1, 0.2, 0.5, 0.05, 'verif-l4-p2');
-  insert into public.traductions (etablissement_id, langue, source, cible) values
+  insert into public.carte_traductions (etablissement_id, langue, source, cible) values
     (e1, 'en', 'Filet de bœuf', 'Beef fillet'), (e1, 'en', 'Jus corsé.', 'Rich jus.'),
     (e1, 'de', 'Tarte fine', 'Feine Tarte'), (e2, 'en', 'Tarte fine', 'Elsewhere tart');
+  -- Le cache du traducteur de l'interface, que toute l'équipe écrit : jamais lu
+  -- par la carte publique.
+  insert into public.traductions (etablissement_id, langue, source, cible) values
+    (e1, 'en', 'Tarte fine', 'Interface tart')
+  on conflict do nothing;
 
   -- B1. Une seconde version anglaise du groupe et une langue hors liste
   --     sont refusées.
@@ -196,11 +220,12 @@ begin
   if r_en ->> 'langue' <> 'en' or r_en ->> 'groupe' <> g1::text
      or not (r_en -> 'plats' @> '[{"id": "verif-l4-p1", "nom": "Beef fillet", "description": "Rich jus."}]'::jsonb)
      or not (r_en -> 'plats' @> '[{"id": "verif-l4-p2", "nom": "Tarte fine"}]'::jsonb)
+     or position('Interface tart' in r_en::text) > 0
      or not (r_fr -> 'plats' @> '[{"id": "verif-l4-p1", "nom": "Filet de bœuf"}]'::jsonb)
      or not (r_en -> 'cartes' @> jsonb_build_array(jsonb_build_object('adresse', 'verif-l4-carte', 'langue', 'fr', 'groupe', g1))) then
     raise exception 'ECHEC B2 : % / %', r_en -> 'plats', r_en -> 'cartes';
   end if;
-  v_out := v_out || '[B2] carte anglaise traduite, repli français, autre maison et autre langue ignorées. ';
+  v_out := v_out || '[B2] carte anglaise traduite, repli français, autre maison, autre langue et cache de l''interface ignorés. ';
 
   -- B3. Compter : réponse neutre, plats de la carte, source, on conflict.
   execute 'set local role anon';
@@ -243,6 +268,44 @@ begin
   execute 'reset role';
   if v_n <> 3 or not v_ok then raise exception 'ECHEC B4 : lecture % ou écriture permise', v_n; end if;
   v_out := v_out || '[B4] l''équipe lit ses compteurs, l''autre maison rien, aucune écriture. ';
+
+  -- B5. Traductions de la carte : un serveur (sans le droit de gérer les
+  --     fiches) n'écrit rien, le patron écrit et corrige, l'autre maison ne
+  --     lit rien.
+  perform set_config('request.jwt.claims', json_build_object('sub', u1, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claim.sub', u1, true);
+  execute 'set local role authenticated';
+  select count(*) into v_n from public.carte_traductions where etablissement_id = e1;
+  v_ok := false;
+  begin
+    insert into public.carte_traductions (etablissement_id, langue, source, cible) values (e1, 'en', 'Tarte fine', 'Planted tart');
+  exception when insufficient_privilege then v_ok := true;
+  end;
+  update public.carte_traductions set cible = 'Planted beef' where etablissement_id = e1 and source = 'Filet de bœuf';
+  delete from public.carte_traductions where etablissement_id = e1;
+  execute 'reset role';
+  if v_n <> 3 or not v_ok
+     or (select cible from public.carte_traductions where etablissement_id = e1 and langue = 'en' and source = 'Filet de bœuf') <> 'Beef fillet'
+     or (select count(*) from public.carte_traductions where etablissement_id = e1) <> 3 then
+    raise exception 'ECHEC B5 : un serveur a écrit dans les traductions de la carte (lues %, refus %)', v_n, v_ok;
+  end if;
+  perform set_config('request.jwt.claims', json_build_object('sub', u3, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claim.sub', u3, true);
+  execute 'set local role authenticated';
+  insert into public.carte_traductions (etablissement_id, langue, source, cible) values (e1, 'en', 'Tarte fine', 'Thin tart');
+  update public.carte_traductions set cible = 'Beef tenderloin' where etablissement_id = e1 and langue = 'en' and source = 'Filet de bœuf';
+  execute 'reset role';
+  perform set_config('request.jwt.claims', json_build_object('sub', u2, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claim.sub', u2, true);
+  execute 'set local role authenticated';
+  select count(*) into v_n from public.carte_traductions where etablissement_id = e1;
+  execute 'reset role';
+  if v_n <> 0
+     or (select cible from public.carte_traductions where etablissement_id = e1 and langue = 'en' and source = 'Filet de bœuf') <> 'Beef tenderloin'
+     or not exists (select 1 from public.carte_traductions where etablissement_id = e1 and langue = 'en' and source = 'Tarte fine') then
+    raise exception 'ECHEC B5 : patron ou autre maison (%)', v_n;
+  end if;
+  v_out := v_out || '[B5] traductions de la carte : le serveur n''écrit rien, le patron écrit et corrige, l''autre maison ne lit rien. ';
 
   raise exception 'VERIFICATION OK, TOUT EST ANNULE. %', v_out;
 end

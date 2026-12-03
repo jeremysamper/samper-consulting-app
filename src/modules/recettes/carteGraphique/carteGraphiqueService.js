@@ -168,15 +168,18 @@ export async function supprimerVersion(carteGraphiqueId) {
   return supabase.from('cartes_graphiques').delete().eq('id', carteGraphiqueId);
 }
 
-// Traductions des plats : la table traductions de l'établissement, que la
-// page publique lit (carte_publique). La clé est le texte français sans ses
-// blancs de bord. Lecture par paquets : la liste part dans l'adresse.
+// Traductions des plats : la table carte_traductions de l'établissement, que
+// la page publique lit (carte_publique). Lecture par l'équipe, écriture avec
+// le droit de gérer les fiches (RLS) ; jamais la table traductions, cache du
+// traducteur de l'interface que toute l'équipe écrit. La clé est le texte
+// français sans ses blancs de bord. Lecture par paquets : la liste part dans
+// l'adresse.
 const PAQUET_LECTURE = 20;
 export async function lireTraductions(etabId, langue, sources) {
   const liste = [...new Set((sources || []).filter(Boolean))];
   const paires = new Map();
   for (let i = 0; i < liste.length; i += PAQUET_LECTURE) {
-    const { data, error } = await supabase.from('traductions')
+    const { data, error } = await supabase.from('carte_traductions')
       .select('source, cible')
       .eq('etablissement_id', etabId)
       .eq('langue', langue)
@@ -190,9 +193,9 @@ export async function lireTraductions(etabId, langue, sources) {
 // Écrit ou corrige des traductions : une correction remplace la cible.
 export async function ecrireTraductions(etabId, langue, paires) {
   const rows = (paires || []).filter(([source, cible]) => source && cible)
-    .map(([source, cible]) => ({ etablissement_id: etabId, langue, source, cible }));
+    .map(([source, cible]) => ({ etablissement_id: etabId, langue, source, cible, updated_at: new Date().toISOString() }));
   if (!rows.length) return { error: null };
-  return supabase.from('traductions').upsert(rows, { onConflict: 'etablissement_id,langue,source_hash' });
+  return supabase.from('carte_traductions').upsert(rows, { onConflict: 'etablissement_id,langue,source_hash' });
 }
 
 // ─── QR des tables (lot 2) ───────────────────────────────────────────────────
