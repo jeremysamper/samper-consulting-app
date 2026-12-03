@@ -9,11 +9,12 @@
 // etab-alpha et etab-beta. Chaque geste est essayé par l'API (REST, RPC,
 // Storage, Realtime) avec le jeton obtenu avant la désactivation, et son effet
 // relu en base. Les numéros de téléphone sont fictifs.
+import fs from 'node:fs';
 import { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
-import { clientAnonyme, clientService, configLocale, connecter, psql, sqlTexte, testComportement as test } from './outils.mjs';
+import { clientAnonyme, clientService, configLocale, connecter, psql, sqlTexte, testComportement as test, testSchema } from './outils.mjs';
 import { MOT_DE_PASSE_LOCAL } from '../scripts/generer-donnees.mjs';
 
 const A = 'etab-alpha';
@@ -540,4 +541,83 @@ test('P0-B : la borne devrait garder la personne d\'un geste refusé pour compte
   desactiver(x);
   await b.pointer({ p_client_uuid: randomUUID(), p_event_at: new Date(Date.now() - 60 * 1000).toISOString() });
   assert.match(b.journal(), new RegExp(x.id), `journal de la borne : ${b.journal()}`);
+});
+
+// ── Migration ───────────────────────────────────────────────────────────────
+
+const fichier = (nom) => new URL(`../../supabase/migrations/${nom}`, import.meta.url);
+const MIGRATION = fichier('20261203_comptes_desactives.sql');
+const RETOUR = fichier('20261203_comptes_desactives.rollback.sql');
+
+testSchema('migration : rejeu idempotent, retour arrière (l\'ancienne règle revient), rejeu du retour, reprise ; aucune donnée touchée', () => {
+  const sansTransaction = (f) => fs.readFileSync(f, 'utf8').split(/\r?\n/).filter((l) => !/^\s*(begin|commit)\s*;\s*$/i.test(l)).join('\n');
+  const POLICES = ['contrats_travail_select', 'pm_select', 'pm_update_read', 'pm_delete', 'appels_select',
+    'users_can_write_own_settings', 'profile_contacts_read', 'profile_contacts_insert_own', 'profile_contacts_update_own',
+    'profile_contacts_delete_own', 'profiles_self_update', 'pointages_offline_select_own',
+    'inventaire_saisies_offline_insert_own', 'inventaire_saisies_offline_select_own', 'inventaire_saisies_offline_update_own',
+    'inventaire_modifs_offline_insert_own', 'inventaire_modifs_offline_select_own', 'inventaire_modifs_offline_update_own',
+    'messages_vocaux_select', 'messages_vocaux_delete'];
+  const FONCTIONS = ['public.peut_pointer_pour(text,text)', 'public.pointer_arrivee(text)', 'public.pointer_depart(text)',
+    'public.pointer_offline(text,text,timestamp with time zone,uuid,text)', 'public.echange_retirer(uuid)', 'public.appel_battement(uuid)'];
+  // Policies qui exigent un compte actif, puis fonctions corrigées.
+  const ETAT = `(select count(*) from pg_policies where policyname in (${POLICES.map(L).join(', ')})
+      and (coalesce(qual, '') || coalesce(with_check, '')) like '%current_user_role() AS current_user_role) <> ''''::text%')
+    || ':' || (select count(*) from unnest(array[${FONCTIONS.map(L).join(', ')}]) as f
+      where pg_get_functiondef(f::regprocedure) ~ '(P0-B-20|s\\.user_id = current_user_id and user_can_access_etab)')`;
+  const DONNEES = `(select count(*) || ':' || md5(coalesce(string_agg(id::text || sender_id || recipient_id || coalesce(read_at::text, ''), ',' order by id), '')) from public.private_messages)
+    || '|' || (select count(*) || ':' || md5(coalesce(string_agg(id || user_id || coalesce(pointage_debut::text, '') || coalesce(pointage_fin::text, ''), ',' order by id), '')) from public.shifts)`;
+  const moi = randomUUID();
+  const autre = randomUUID();
+  const shift = nouvelId('migration');
+  // Ce que voit le compte désactivé : ses messages (RLS, rôle authenticated),
+  // puis s'il peut pointer son horaire (peut_pointer_pour n'est exécutable que
+  // par le propriétaire des fonctions : appelée après reset role, avec le même
+  // jeton simulé).
+  const vu = (etiquette) => `set local role authenticated;
+select set_config('request.jwt.claims', json_build_object('sub', ${L(moi)}, 'role', 'authenticated')::text, true);
+select '${etiquette}_messages=' || (select count(*) from public.private_messages where recipient_id = ${L(moi)});
+reset role;
+select '${etiquette}_pointe=' || public.peut_pointer_pour(${L(moi)}, ${L(A)});
+select set_config('request.jwt.claims', '', true);`;
+  const vuPar = (r, etiquette) => `${r[`${etiquette}_messages`]}:${r[`${etiquette}_pointe`]}`;
+  // Phase schéma (un fichier à la fois, après les tests comportementaux) : aucune
+  // relance, un verrou mortel (40P01) fait échouer le test.
+  const sortie = psql(`begin;
+insert into public.profiles (id, email, prenom, nom, role, etablissement_ids, actif) values
+  (${L(moi)}, ${L(`${MARQUE}-migration@essai.test`)}, 'Essai', 'migration', 'cuisinier', array[${L(A)}]::text[], true),
+  (${L(autre)}, ${L(`${MARQUE}-migration-autre@essai.test`)}, 'Essai', 'migration autre', 'cuisinier', array[${L(A)}]::text[], true);
+insert into public.private_messages (sender_id, recipient_id, message) values (${L(autre)}, ${L(moi)}, 'Essai migration');
+insert into public.shifts (id, etablissement_id, user_id, date, debut, fin) values (${L(shift)}, ${L(A)}, ${L(moi)}, current_date, '09:00', '17:00');
+update public.profiles set actif = false where id = ${L(moi)};
+select 'depart=' || ${ETAT};
+select 'donnees=' || ${DONNEES};
+${sansTransaction(MIGRATION)}
+select 'rejeu=' || ${ETAT};
+${vu('avec')}
+${sansTransaction(RETOUR)}
+select 'retour=' || ${ETAT};
+${vu('sans')}
+${sansTransaction(RETOUR)}
+select 'retour_rejeu=' || ${ETAT};
+${sansTransaction(MIGRATION)}
+select 'reprise=' || ${ETAT};
+${vu('reprise_vu')}
+update public.profiles set actif = true where id = ${L(moi)};
+${vu('reactive')}
+update public.profiles set actif = false where id = ${L(moi)};
+select 'donnees_fin=' || ${DONNEES};
+rollback;`);
+  const r = Object.fromEntries(sortie.split(/\r?\n/).map((l) => /^([a-z_]+)=(.*)$/.exec(l)).filter(Boolean).map((m) => [m[1], m[2]]));
+  assert.equal(r.depart, '20:6', 'migration installée dans la base locale');
+  assert.equal(r.rejeu, '20:6');
+  assert.equal(vuPar(r, 'avec'), '0:false', 'avec la migration, le compte désactivé ne lit plus ses messages et ne pointe plus');
+  assert.equal(r.retour, '0:0');
+  assert.equal(vuPar(r, 'sans'), '1:true', 'sans elle, il les lit et pointe (comportement d\'avant)');
+  assert.equal(r.retour_rejeu, '0:0');
+  assert.equal(r.reprise, '20:6');
+  assert.equal(vuPar(r, 'reprise_vu'), '0:false', 'reprise : la garde revient');
+  assert.equal(vuPar(r, 'reactive'), '1:true', 'réactivé, il retrouve ses messages et son pointage');
+  assert.equal(r.donnees_fin, r.donnees, 'ni l\'aller ni le retour ne touchent aux messages ni aux horaires');
+  assert.equal(psql(`select ${ETAT};`), r.depart, 'état d\'origine après l\'annulation');
+  assert.equal(psql(`select count(*) from public.profiles where id in (${L(moi)}, ${L(autre)});`), '0');
 });
