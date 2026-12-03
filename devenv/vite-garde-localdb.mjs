@@ -65,7 +65,7 @@ export function politiqueLocale(urlApi) {
 // Script posé en tête des pages en mode localdb : refuse toute navigation de la
 // page vers un hôte non local (Navigation API, clic sur un lien, window.open).
 // Les hôtes permis sont ceux de la liste blanche de garde-local.mjs.
-export function scriptNavigation() {
+export function scriptNavigation(etiquette = 'garde localdb') {
   const hotes = ['127.0.0.1', 'localhost', '::1', '[::1]'];
   return `(() => {
   const permis = ${JSON.stringify(hotes)};
@@ -77,7 +77,7 @@ export function scriptNavigation() {
       return permis.includes(u.hostname) || u.hostname.endsWith('.localhost');
     } catch { return false; }
   };
-  const refuser = (adresse) => { console.warn('[garde localdb] navigation vers un hôte non local refusée : ' + adresse); window.__navigationsRefusees = (window.__navigationsRefusees || []).concat(String(adresse)); };
+  const refuser = (adresse) => { console.warn('[${etiquette}] navigation vers un hôte non local refusée : ' + adresse); window.__navigationsRefusees = (window.__navigationsRefusees || []).concat(String(adresse)); };
   if (window.navigation) {
     navigation.addEventListener('navigate', (e) => { if (!local(e.destination.url) && e.cancelable) { e.preventDefault(); refuser(e.destination.url); } });
   }

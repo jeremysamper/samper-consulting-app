@@ -13,6 +13,7 @@ import path from 'node:path';
 import { DOSSIER_DEVENV } from './garde-local.mjs';
 import { PARAMETRES_TESTS } from './parametres-tests.mjs';
 import { inventaire, psql } from '../tests/outils.mjs';
+import { avecVerrou } from './verrou.mjs';
 
 const DONNEES = `
 select string_agg(t || '=' || n || ':' || h, ' ' order by t) from (
@@ -37,8 +38,8 @@ function reinitialiser() {
 
 try {
   const attendus = `graine=${PARAMETRES_TESTS.graine} reference=${PARAMETRES_TESTS.reference} taille=${PARAMETRES_TESTS.taille}`;
-  const a = reinitialiser();
-  const b = reinitialiser();
+  // Le verrou est tenu pendant les deux passages (lot P0-B1-E1) : aucune autre session ne remet la base à zéro entre les deux.
+  const [a, b] = avecVerrou('La vérification de reproductibilité', () => [reinitialiser(), reinitialiser()]);
   for (const [n, p] of [[1, a], [2, b]]) {
     console.log(`Passage ${n} : paramètres ${p.parametres}\n  structure ${p.structure}\n  données ${p.donnees}\n  stockage ${p.stockage}`);
   }

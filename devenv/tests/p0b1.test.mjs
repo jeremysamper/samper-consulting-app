@@ -13,6 +13,7 @@
 // pour les essais en SQL, remise en état immédiate pour les essais par l'API.
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { connecter, clientAnonyme, persona, psql, sqlTexte } from './outils.mjs';
 import { verdictPreview } from '../../scripts/garde-preview.mjs';
 
@@ -162,24 +163,20 @@ test('inventaire : fonctions SECURITY DEFINER ouvertes à anon dans le schéma d
 // P0-B-16 : environnements (previews et commandes de développement)
 // ---------------------------------------------------------------------------
 
-test('P0-B : une preview d\'une branche quelconque ne devrait pas se construire sur la base de production', { todo: 'P0-B-16, décision 01 de l\'architecte : la protection vaut pour toute l\'app' }, () => {
+// Lot B1-E1 : la logique de la garde est corrigée en local (scripts/garde-preview.mjs
+// refuse toute preview, devenv/tests/preview.test.mjs), mais elle n'est branchée
+// nulle part tant que vercel.json ne change pas (diffs A et B, décision de
+// Jérémy). Le défaut reste donc réel : ce test vérifie la logique ET son
+// branchement, et reste todo jusqu'au diff appliqué.
+test('P0-B : une preview d\'une branche quelconque ne devrait pas se construire sur la base de production', { todo: 'P0-B-16, décision 01 de l\'architecte : logique corrigée en local (lot B1-E1), branchement dans vercel.json en attente de Jérémy (diffs A et B)' }, () => {
   const preview = { VERCEL: '1', VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_REF: 'feat/branche-metier-quelconque' };
   assert.ok(verdictPreview({ ...preview, VITE_SUPABASE_URL: 'https://ppmtoiqgajwcdkbnrcll.supabase.co' }), 'preview sur la base de production acceptée');
   assert.ok(verdictPreview(preview), 'preview sans variable (repli de src/services/supabase.js, donc la production) acceptée');
+  const vercel = JSON.parse(fs.readFileSync('vercel.json', 'utf8'));
+  assert.match(vercel.buildCommand, /garde-preview\.mjs/, 'la commande de build de vercel.json ne lance pas la garde (diff B non appliqué)');
+  assert.deepEqual(vercel.git?.deploymentEnabled, { '**': false, main: true }, 'vercel.json ne limite pas les déploiements à main (diff A non appliqué)');
 });
 
-test('P0-B : Vite en développement ne devrait pas démarrer sans cible explicite (base locale, démo ou diagnostic)', { todo: 'P0-B-16 ; npm run dev, dev:vite et les entrées de .claude/launch.json qui lancent vite.js directement servent la production' }, async () => {
-  const { resolveConfig } = await import('vite');
-  const garde = ['VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY', 'VITE_CIBLE'];
-  const sauve = Object.fromEntries(garde.map((k) => [k, process.env[k]]));
-  for (const k of garde) delete process.env[k];
-  let refus = null;
-  try {
-    await resolveConfig({ configFile: 'vite.config.js', mode: 'development', logLevel: 'silent' }, 'serve');
-  } catch (e) {
-    refus = e;
-  } finally {
-    for (const [k, v] of Object.entries(sauve)) if (v !== undefined) process.env[k] = v;
-  }
-  assert.ok(refus, 'vite démarre en mode development sans base locale ni demande explicite');
-});
+// La garde de Vite (todo « Vite en développement ne devrait pas démarrer sans
+// cible explicite ») est corrigée en local par le lot B1-E1 : ses vrais tests
+// sont dans devenv/tests/cible.test.mjs.

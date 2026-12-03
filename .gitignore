@@ -20,6 +20,7 @@ node_modules/
 # === BUILDS & ARTEFACTS VITE ===
 dist/
 dist-vite/
+dist-demo/
 build/
 out/
 .next/

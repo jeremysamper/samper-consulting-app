@@ -11,6 +11,8 @@ import { defineConfig } from '@playwright/test';
 
 const RACINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ADRESSE = 'http://127.0.0.1:5175';
+export const PORT_DEMO_E2E = 5186;
+export const ADRESSE_DEMO = `http://127.0.0.1:${PORT_DEMO_E2E}`;
 
 export default defineConfig({
   testDir: '.',
@@ -32,11 +34,22 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
-  webServer: {
-    command: 'node devenv/scripts/garde-local.mjs && npx vite --mode localdb --host 127.0.0.1 --port 5175 --strictPort',
-    cwd: RACINE,
-    url: `${ADRESSE}/vite-index.html`,
-    reuseExistingServer: true,
-    timeout: 120_000,
-  },
+  webServer: [
+    {
+      command: 'node devenv/scripts/garde-local.mjs && npx vite --mode localdb --host 127.0.0.1 --port 5175 --strictPort',
+      cwd: RACINE,
+      url: `${ADRESSE}/vite-index.html`,
+      reuseExistingServer: true,
+      timeout: 120_000,
+    },
+    {
+      // Démo isolée (lot P0-B1-E1, garde de cible) : un port à part des ports de travail (5176), pour ne pas
+      // gêner une démo déjà ouverte par une session. Parcours : e2e/demo-isolee.e2e.mjs.
+      command: `npx vite --mode demo --host 127.0.0.1 --port ${PORT_DEMO_E2E} --strictPort`,
+      cwd: RACINE,
+      url: `${ADRESSE_DEMO}/demo.html`,
+      reuseExistingServer: true,
+      timeout: 120_000,
+    },
+  ],
 });

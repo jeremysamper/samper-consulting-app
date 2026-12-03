@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import { DOSSIER_DEVENV, PROJET_LOCAL, verifierTout, verifierAdresse, lireIdentiteBase, RefusGarde } from './garde-local.mjs';
 import { PARAMETRES_TESTS, GRAINE_DEMO, lundiCourant } from './parametres-tests.mjs';
+import { avecVerrou } from './verrou.mjs';
 
 export const VERSION_CLI = '3.5.0';
 
@@ -56,12 +57,16 @@ function option(nom) {
   return process.argv.find((a) => a.startsWith(`--${nom}=`))?.split('=')[1];
 }
 
+// Lot P0-B1-E1 : une remise à zéro prend le verrou de la base locale (devenv/scripts/verrou.mjs) ;
+// elle est refusée quand un autre dossier de travail le tient.
 function reinitialiser(parametres) {
-  verifierTout({ avantDestruction: true });
-  genererDonnees(parametres);
-  supabase(['db', 'reset', '--local']);
-  if (lireIdentiteBase() !== PROJET_LOCAL) throw new RefusGarde('après la remise à zéro, le marqueur de la base est introuvable.');
-  console.log(`Base locale ${PROJET_LOCAL} remise à zéro (référence ${parametres.reference}, graine ${parametres.graine}, taille ${parametres.taille}).`);
+  avecVerrou('La remise à zéro', () => {
+    verifierTout({ avantDestruction: true });
+    genererDonnees(parametres);
+    supabase(['db', 'reset', '--local']);
+    if (lireIdentiteBase() !== PROJET_LOCAL) throw new RefusGarde('après la remise à zéro, le marqueur de la base est introuvable.');
+    console.log(`Base locale ${PROJET_LOCAL} remise à zéro (référence ${parametres.reference}, graine ${parametres.graine}, taille ${parametres.taille}).`);
+  });
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -75,7 +80,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     } else if (commande === 'reinitialiser-tests') {
       reinitialiser(PARAMETRES_TESTS);
     } else if (commande === 'arreter') {
-      supabase(['stop']);
+      avecVerrou('L\'arrêt de la pile locale', () => supabase(['stop']));
     } else if (commande === 'etat') {
       supabase(['status']);
     } else {

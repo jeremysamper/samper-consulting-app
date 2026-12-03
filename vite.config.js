@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { gardeLocaldb } from './devenv/vite-garde-localdb.mjs';
+import { gardeCible } from './devenv/vite-garde-cible.mjs';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -120,11 +121,16 @@ function demoEmpreintePlugin() {
 }
 
 function productionIndexPlugin() {
+  // Dossier de sortie résolu : dist-vite pour le build de production (inchangé),
+  // dist-demo pour le build de démo, qui ne touche jamais dist-vite.
+  let distDir = path.join(rootDir, 'dist-vite');
   return {
     name: 'samper-production-index',
     apply: 'build',
+    configResolved(config) {
+      distDir = path.resolve(config.root, config.build.outDir);
+    },
     closeBundle() {
-      const distDir = path.join(rootDir, 'dist-vite');
       const viteHtml = path.join(distDir, 'vite-index.html');
       const indexHtml = path.join(distDir, 'index.html');
 
@@ -137,6 +143,11 @@ function productionIndexPlugin() {
 
 export default defineConfig({
   plugins: [
+    // Garde de cible (lot P0-B1-E1) : un serveur local vise la base locale
+    // (mode localdb) ou la démo isolée (mode demo), jamais la production ; elle
+    // couvre aussi les lancements directs de vite.js. Inerte pour `vite build`
+    // sans mode (Vercel). Voir devenv/README.md.
+    gardeCible(),
     // Inerte hors du mode localdb (npm run dev:localdb), voir devenv/README.md.
     gardeLocaldb(),
     legacyRawComponentsPlugin(),
