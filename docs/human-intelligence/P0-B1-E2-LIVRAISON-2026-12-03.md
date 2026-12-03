@@ -261,3 +261,15 @@ Sur `hi-p0b1-e2`, en local, rien de poussé :
 2. docs(hi) : livraison du lot P0-B1-E2 et prérequis E3 au backlog P0-B (ce document).
 
 Verrou de la base locale libéré à la fin du lot.
+
+## Addendum (03.12.2026, après la livraison) : relevé du catalogue de production
+
+Ajouté sur la branche `hi-p0b-01` à la demande du Product Architect (`P0-B1-E2-REVUE-CHATGPT-2026-12-03.md`, décisions D01 et D03). Le corps du document ci-dessus est laissé tel qu'il a été livré.
+
+**Le relevé.** Après la livraison, le 03.12.2026, le Lead Software Engineer (session de supervision) a relevé en lecture seule le catalogue de production pour trancher la décision 1. Résultat : `20261127_roles_hotel_droits` y est appliquée, version `20261203132420` dans `supabase_migrations.schema_migrations` (13:24:20 UTC) ; la fonction `chambre_remettre_en_service` est présente ; 51 policies citent `gouvernante`, 66 citent `receptionniste`. Aucune écriture, aucun appel de fonction. La session de ce lot n'a fait aucun relevé distant.
+
+**Ce qu'il établit, et ce qu'il n'établit pas.** La migration figure dans l'historique de production et certains de ses objets existent. Il n'établit pas que tous ses effets correspondent exactement au fichier Git, ni que la migration a précédé le déploiement du front : le commit de fusion `94f1ed5c` date de 13:17:27 UTC, la migration de 13:24:20 UTC, et l'heure du push comme celle du déploiement n'ont pas été relevées. Au manifeste, son statut de production passe à `appliquee` avec `deploymentOrderVerified: false` et ces limites écrites (commit de la branche `hi-p0b-01`). Le risque résiduel 1 et la décision 1 de ce document sont donc tranchés pour l'existence de la migration, pas pour l'ordre de déploiement.
+
+**L'écart de périmètre.** Le prompt de B1-E2 disait « Aucun nouveau relevé distant sans accord de Jérémy » ; la règle générale de gouvernance permet les audits en lecture seule de la production. Les deux pouvaient se lire différemment. Le Product Architect classe le relevé en écart de périmètre documenté, pas en incident : rien n'a été écrit ni appelé, il n'y a donc rien à vérifier ni à reproduire. Règle pour la suite : une autorisation générale d'audit ne sert pas à contourner une restriction propre au lot en cours. Le relevé est gardé comme preuve et n'est pas refait.
+
+**Lecture de ce document.** Là où il écrit « aucun nouveau relevé distant », cela vaut pour la session qui a fait le lot jusqu'à sa livraison ; le relevé ci-dessus est venu après, d'une autre session.

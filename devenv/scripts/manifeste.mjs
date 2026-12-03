@@ -45,7 +45,23 @@ export const empreinte = (t) => crypto.createHash('sha256').update(lf(t), 'utf8'
 const HEX40 = /^[0-9a-f]{40}$/;
 const HEX64 = /^[0-9a-f]{64}$/;
 const NOM_LOCAL = /^(\d{14})_[a-z0-9_]+\.sql$/;
-const STATUTS_PRODUCTION = new Set(['documentee', 'inconnue', 'verifiee']);
+// appliquee : relevée dans le catalogue de production (version, objets cités), sans
+// prétendre que tous les effets ni l'ordre de déploiement sont vérifiés ;
+// non-appliquee : écrite dans un lot local, jamais jouée en production.
+const STATUTS_PRODUCTION = new Set(['documentee', 'inconnue', 'verifiee', 'appliquee', 'non-appliquee']);
+const DATE_ISO = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Statut de production d'une migration : une preuve et ses limites, jamais plus que le relevé. */
+function verifierProduction(x) {
+  const p = x.production;
+  if (!STATUTS_PRODUCTION.has(p?.statut)) throw new RefusManifeste(`statut de production inconnu pour ${x.id}.`);
+  if (p.statut === 'appliquee') {
+    if (!DATE_ISO.test(p.verifiedOn || '') || !p.verification || !Array.isArray(p.preuves) || !p.preuves.length) {
+      throw new RefusManifeste(`${x.id} : un statut « appliquee » exige verification, verifiedOn (AAAA-MM-JJ) et des preuves.`);
+    }
+    if (typeof p.deploymentOrderVerified !== 'boolean') throw new RefusManifeste(`${x.id} : deploymentOrderVerified doit être vrai ou faux.`);
+  }
+}
 
 // ─── Chargement ─────────────────────────────────────────────────────────────
 
@@ -80,7 +96,7 @@ export function chargerManifeste(fichier = FICHIER_MANIFESTE) {
     vus.add(x.fichierLocal);
     if (!HEX64.test(x.sha256 || '') || !HEX64.test(x.sha256Local || '')) throw new RefusManifeste(`empreintes absentes pour ${x.id}.`);
     if (x.inspection?.statut !== 'approuvee') throw new RefusManifeste(`${x.id} n'est pas approuvée (inspection : ${x.inspection?.statut ?? 'absente'}).`);
-    if (!STATUTS_PRODUCTION.has(x.production?.statut)) throw new RefusManifeste(`statut de production inconnu pour ${x.id}.`);
+    verifierProduction(x);
     if (!Array.isArray(x.dependances) || !Array.isArray(x.effets) || !Array.isArray(x.adaptations || [])) throw new RefusManifeste(`dependances, effets ou adaptations mal formés pour ${x.id}.`);
   }
   return m;

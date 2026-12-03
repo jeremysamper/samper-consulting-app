@@ -151,6 +151,28 @@ test('synchronisation : source hors de supabase/migrations/, migration non appro
   }
 });
 
+test('synchronisation : un statut de production « appliquee » porte sa preuve et ses limites, sans plus', () => {
+  const preuve = { statut: 'appliquee', verification: 'catalogue-production-lecture-seule', verifiedOn: '2026-12-03', preuves: ['version relevée'], deploymentOrderVerified: false };
+  const bon = fabriquer(({ manifeste }) => { manifeste.migrations[0].production = { ...preuve }; manifeste.migrations[1].production = { statut: 'non-appliquee' }; });
+  try {
+    assert.doesNotThrow(() => chargerManifeste(bon.fichier));
+  } finally { bon.nettoyer(); }
+  for (const [production, attendu] of [
+    [{ statut: 'appliquee-et-verifiee' }, /statut de production inconnu/],
+    [{ ...preuve, verifiedOn: undefined }, /exige verification, verifiedOn/],
+    [{ ...preuve, preuves: [] }, /exige verification, verifiedOn/],
+    [{ ...preuve, deploymentOrderVerified: undefined }, /deploymentOrderVerified doit être vrai ou faux/],
+  ]) {
+    const f = fabriquer(({ manifeste }) => { manifeste.migrations[0].production = production; });
+    try {
+      assert.throws(() => chargerManifeste(f.fichier), attendu);
+    } finally { f.nettoyer(); }
+  }
+  const reel = chargerManifeste().migrations.find((x) => x.id === '20261127_roles_hotel_droits').production;
+  assert.equal(reel.statut, 'appliquee');
+  assert.equal(reel.deploymentOrderVerified, false, 'l\'ordre migration avant front n\'est pas établi');
+});
+
 test('synchronisation : production, secret, destination externe ou donnée réelle dans une migration : refus et revue', () => {
   const cas = [
     [`select '${REF_PROD}';`, /identifiant du projet de production/],

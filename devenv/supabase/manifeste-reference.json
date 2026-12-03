@@ -275,10 +275,24 @@
         ]
       },
       "production": {
-        "statut": "inconnue",
+        "statut": "appliquee",
+        "verification": "catalogue-production-lecture-seule",
+        "migrationVersion": "20261203132420",
+        "appliedAt": "2026-12-03T13:24:20Z",
+        "verifiedOn": "2026-12-03",
+        "releve": "relevé en lecture seule du catalogue de production par la session de supervision (Lead Software Engineer), après la livraison de B1-E2 ; écart de périmètre documenté (addendum de P0-B1-E2-LIVRAISON-2026-12-03.md), à ne pas refaire.",
         "preuves": [
+          "Historique supabase_migrations.schema_migrations : version 20261203132420 (13:24:20 UTC).",
+          "Fonction chambre_remettre_en_service présente.",
+          "51 policies mentionnent gouvernante.",
+          "66 policies mentionnent receptionniste.",
           "Non appliquée le 01.12.2026 à 21:47 UTC (docs/LOT0-DEVIS-GROUPES-2026-12-01.md) ; absente du snapshot du 02.12.2026 à 22:49.",
           "Fusionnée dans main le 03.12.2026 à 14:17 (94f1ed5c, premier parent 6787f3aa) ; aucune trace d'application relevée dans le dépôt ni dans la mémoire du projet."
+        ],
+        "deploymentOrderVerified": false,
+        "limites": [
+          "Effets non vérifiés un à un contre le fichier Git : seuls la version et les objets cités ont été relevés.",
+          "Ordre migration avant front non établi : commit de fusion 94f1ed5c à 13:17:27 UTC, migration enregistrée à 13:24:20 UTC ; l'heure du push et celle du déploiement du front n'ont pas été relevées."
         ]
       },
       "effets": [
@@ -397,7 +411,7 @@
     },
     {
       "objet": "20261127_roles_hotel_droits",
-      "detail": "appliquée en local parce qu'elle est dans la cible ; son application en production n'est pas établie."
+      "detail": "appliquée en production selon le relevé en lecture seule du 03.12.2026 (version 20261203132420) ; effets non vérifiés un à un, ordre de déploiement non établi."
     }
   ],
   "excludedMigrations": [
