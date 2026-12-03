@@ -197,7 +197,9 @@ export const droitsAction = [
   //   Vérifié en base par la RLS de absences_motifs, le déclencheur
   //   trg_absences_motif et la fonction absence_motif_corriger (user_peut_gerer,
   //   migration 20261203_absences_motifs_expand), mêmes rôles par défaut : les
-  //   tenir en phase. Chacun lit toujours ses propres motifs.
+  //   tenir en phase. Chacun lit toujours ses propres motifs. Corriger le motif
+  //   d'un autre ou lui réattribuer une absence demande en plus le droit de
+  //   gérer le planning, par la table comme par absence_motif_corriger.
   { id: 'absences_motifs', module: 'planning', label: 'Voir les motifs des absences', defaultRoles: ['consultant', 'patron'] },
 ];
 
