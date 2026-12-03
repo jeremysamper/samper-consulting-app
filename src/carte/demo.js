@@ -10,6 +10,11 @@
 // plages qui se partagent la journée (midi de 11 h à 15 h, l'automne le reste
 // du temps) : à toute heure, l'une des deux adresses sert l'autre carte. Les
 // deux gestes de la table sont allumés ; l'appel est simulé.
+//
+// Lot 4 : la carte d'automne a sa version anglaise (adresse demo-en, même
+// groupe). Son image est dessinée en anglais ; le nom et la description des
+// plats viennent des traductions de la démo, comme la base les lirait dans
+// la table traductions.
 // ─────────────────────────────────────────────────────────────────────────────
 import { ETAB, ETABLISSEMENT } from '../demo/donnees/base.js';
 import { PLATS, PLAT_RECETTES, RECETTES, CARTE_PLATS, FICHES_SALLE } from '../demo/donnees/cuisine.js';
@@ -20,18 +25,64 @@ import { zurichNowMinutes } from '../utils/zurichTime.js';
 const L = 1200;
 const H = 1700;
 const QUAND = '2026-11-20T08:00:00Z';
+export const GROUPE_AUTOMNE_DEMO = 'b6f3c2a1-4d5e-4f60-9a7b-8c9d0e1f2a3b';
 
-// Les deux cartes graphiques de la démo, dans l'ordre de la maison.
+// Les cartes graphiques de la démo, dans l'ordre de la maison.
 const CARTES_DEMO = [
   {
     adresse: 'demo', id: 'cg-demo-automne', page: 'cgp-demo-automne-1', carteId: 'carte-automne',
-    nom: 'Carte d\'automne', plages: [{ de: '15:00', a: '11:00' }], quand: QUAND,
+    nom: 'Carte d\'automne', plages: [{ de: '15:00', a: '11:00' }], quand: QUAND, langue: 'fr', groupe: GROUPE_AUTOMNE_DEMO,
   },
   {
     adresse: 'demo-midi', id: 'cg-demo-midi', page: 'cgp-demo-midi-1', carteId: 'carte-midi',
-    nom: 'Menu de midi', plages: [{ de: '11:00', a: '15:00' }], quand: '2026-11-21T08:00:00Z',
+    nom: 'Menu de midi', plages: [{ de: '11:00', a: '15:00' }], quand: '2026-11-21T08:00:00Z', langue: 'fr', groupe: null,
+  },
+  {
+    adresse: 'demo-en', id: 'cg-demo-automne-en', page: 'cgp-demo-automne-en-1', carteId: 'carte-automne',
+    nom: 'Autumn menu', plages: [{ de: '15:00', a: '11:00' }], quand: '2026-11-22T08:00:00Z', langue: 'en', groupe: GROUPE_AUTOMNE_DEMO,
   },
 ];
+
+// Les traductions anglaises de la démo : nom puis description, par plat.
+const ANGLAIS_DEMO = {
+  'pl-veloute': ['Butternut squash velouté, hazelnut cream', 'Butternut squash, roasted hazelnuts, chives.'],
+  'pl-salade': ['Autumn salad, warm goat cheese', 'Lamb\'s lettuce, mesclun, grilled goat cheese toasts, apple and walnuts.'],
+  'pl-tartare': ['Valais trout tartare', 'Hand-cut trout, green apple, capers.'],
+  'pl-terrine': ['Country terrine, pickles', 'House terrine, pickled vegetables, rye bread.'],
+  'pl-boeuf': ['Beef fillet, pepper sauce', 'Swiss beef fillet, pepper sauce, potato gratin.'],
+  'pl-volaille': ['Chicken supreme, risotto', 'Free-range chicken, rich jus, mushroom risotto.'],
+  'pl-fera': ['Féra fillet, beurre blanc', 'Lake Geneva féra meunière, beurre blanc, glazed vegetables.'],
+  'pl-croute': ['Cheese croûte', 'Rye bread, Fendant wine, Valais raclette cheese, fried egg.'],
+  'pl-risotto': ['Porcini risotto', 'Carnaroli rice, porcini and mushrooms, parmesan. Vegetarian.'],
+  'pl-burger': ['Swiss beef burger, fries', 'Swiss ground beef, raclette cheese, bacon, slow-cooked onions, house fries.'],
+  'pl-rosti': ['Rösti, fried egg and bacon', 'Butter-golden rösti, fried egg, grilled bacon.'],
+  'pl-tarte': ['Thin apple tart', 'Puff pastry, Valais apples, vanilla ice cream.'],
+  'pl-mousse': ['Dark chocolate mousse', 'Dark chocolate 64%, whipped cream.'],
+  'pl-creme-brulee': ['Vanilla crème brûlée', 'Madagascar vanilla, caramelised brown sugar.'],
+  'pl-meringues': ['Meringues, Gruyère double cream', 'House meringues, double cream, red berries.'],
+};
+const RUBRIQUES_EN = { Entrées: 'Starters', Plats: 'Mains', Desserts: 'Desserts' };
+
+// Le plat tel que la carte le montre dans sa langue : la traduction, sinon le français.
+function platEnLangue(p, langue) {
+  const en = langue === 'en' ? ANGLAIS_DEMO[p.id] : null;
+  return { ...p, nom: en?.[0] || p.nom, description: en?.[1] || p.description || null };
+}
+
+// Lignes de la table traductions pour la démo de l'app : la clé est le texte
+// français sans ses blancs de bord, comme carte_publique la cherche.
+export function traductionsDemo() {
+  const lignes = [];
+  Object.entries(ANGLAIS_DEMO).forEach(([id, [nom, description]]) => {
+    const p = PLATS.find((x) => x.id === id);
+    if (!p) return;
+    lignes.push({ id: `tr-demo-${id}-nom`, etablissement_id: ETAB, langue: 'en', source: String(p.nom).trim(), cible: nom, created_at: QUAND });
+    if (p.description) {
+      lignes.push({ id: `tr-demo-${id}-desc`, etablissement_id: ETAB, langue: 'en', source: String(p.description).trim(), cible: description, created_at: QUAND });
+    }
+  });
+  return lignes;
+}
 
 // Le plat épuisé de la démo, pour montrer la mention. La commande de la démo
 // ne le propose pas, comme la base.
@@ -54,19 +105,22 @@ function miseEnPage(carte = CARTES_DEMO[0]) {
   const zones = [];
   let y = 340;
   let rubrique = null;
-  for (const p of platsDeLaCarte(carte.carteId)) {
+  const anglais = carte.langue === 'en';
+  for (const original of platsDeLaCarte(carte.carteId)) {
+    const p = platEnLangue(original, carte.langue);
     const nouvelle = p.categorie !== rubrique;
     const besoin = (nouvelle ? 70 : 0) + 104;
     if (y + besoin > 1580) break;
     if (nouvelle) {
       rubrique = p.categorie;
-      lignes.push(`<text x="600" y="${y}" text-anchor="middle" font-size="30" letter-spacing="6" fill="#7a5a2f">${echapper(String(rubrique).toUpperCase())}</text>`);
+      const titre = anglais ? RUBRIQUES_EN[rubrique] || rubrique : rubrique;
+      lignes.push(`<text x="600" y="${y}" text-anchor="middle" font-size="30" letter-spacing="6" fill="#7a5a2f">${echapper(String(titre).toUpperCase())}</text>`);
       y += 70;
     }
     lignes.push(`<text x="90" y="${y}" font-size="31" fill="#2b2118">${echapper(p.nom)}</text>`);
     lignes.push(`<text x="1110" y="${y}" text-anchor="end" font-size="31" fill="#2b2118">${prix(p.prix_vente)}</text>`);
     if (p.description) lignes.push(`<text x="90" y="${y + 38}" font-size="22" font-style="italic" fill="#6d6257">${echapper(p.description)}</text>`);
-    const fiche = FICHES_SALLE.find((f) => f.nom === p.nom);
+    const fiche = FICHES_SALLE.find((f) => f.nom === original.nom);
     zones.push({
       id: carte.adresse === 'demo' ? `cgz-demo-${p.id}` : `cgz-${carte.adresse}-${p.id}`,
       x: 0.06, y: Number(((y - 40) / H).toFixed(4)), largeur: 0.88, hauteur: Number((92 / H).toFixed(4)),
@@ -81,7 +135,7 @@ function miseEnPage(carte = CARTES_DEMO[0]) {
     + `<text x="600" y="222" text-anchor="middle" font-size="34" font-style="italic" fill="#7a5a2f">${echapper(carte.nom)}</text>`
     + '<line x1="480" y1="262" x2="720" y2="262" stroke="#c9b48f" stroke-width="2"/>'
     + lignes.join('')
-    + `<text x="600" y="1640" text-anchor="middle" font-size="20" fill="#6d6257">Prix en CHF, service compris.</text>`
+    + `<text x="600" y="1640" text-anchor="middle" font-size="20" fill="#6d6257">${anglais ? 'Prices in CHF, service included.' : 'Prix en CHF, service compris.'}</text>`
     + '</svg>';
   return { image: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`, zones };
 }
@@ -93,6 +147,7 @@ export function carteDemoGraphique() {
     cartes_graphiques: CARTES_DEMO.map((c) => ({
       id: c.id, etablissement_id: ETAB, carte_id: c.carteId, nom: c.nom,
       adresse: c.adresse, statut: 'publiee', publiee_le: c.quand, created_at: c.quand, plages: c.plages,
+      langue: c.langue, groupe: c.groupe,
     })),
     cartes_graphiques_pages: pages.map(({ c, image }) => ({
       id: c.page, carte_graphique_id: c.id, etablissement_id: ETAB, ordre: 0,
@@ -136,13 +191,15 @@ export function carteDemoPublique(jeton = '', adresse = 'demo', minutes = zurich
     etablissement: ETABLISSEMENT.nom,
     nom: carte.nom,
     adresse: carte.adresse,
+    langue: carte.langue,
+    groupe: carte.groupe,
     servir: carteServie({ demandee: carte.adresse, cartes: CARTES_DEMO, minutes }),
-    cartes: CARTES_DEMO.map((c) => ({ adresse: c.adresse, nom: c.nom })),
+    cartes: CARTES_DEMO.map((c) => ({ adresse: c.adresse, nom: c.nom, langue: c.langue, groupe: c.groupe })),
     table,
     commande: table ? 'demo' : null,
     appels: table ? { serveur: true, addition: true } : null,
     pages: [{ id: carte.page, image, largeur: L, hauteur: H, zones }],
-    plats: plats.map((p) => ({
+    plats: plats.map((original) => platEnLangue(original, carte.langue)).map((p) => ({
       id: p.id,
       nom: p.nom,
       description: p.description || null,

@@ -22,18 +22,33 @@ export function messageErreur(error, repli = 'L\'enregistrement a échoué. Rée
   if (error?.code === '23514' && /plages/.test(String(error?.message || ''))) {
     return 'Heures refusées : 4 plages au plus, avec un début et une fin différents.';
   }
+  // Lot 4 : une seule version par langue pour une carte.
+  if (error?.code === '23505' && /groupe_langue/.test(String(error?.message || ''))) {
+    return 'Cette carte a déjà une version dans cette langue.';
+  }
   return MESSAGES[error?.code] || repli;
 }
 
-export async function lireCarteGraphique(etabId, carteId) {
+// Lot 4 : une carte de l'app peut avoir une version par langue (une ligne de
+// cartes_graphiques chacune, même groupe). Rend toutes les versions, la
+// version demandée (sinon la française, sinon la première) avec ses pages et
+// ses zones.
+export async function lireCarteGraphique(etabId, carteId, versionId = null) {
   const { data: cartes, error } = await supabase.from('cartes_graphiques')
     .select('*')
     .eq('etablissement_id', etabId)
     .eq('carte_id', carteId)
-    .order('created_at', { ascending: true })
-    .limit(1);
+    .order('created_at', { ascending: true });
   if (error) return { erreur: error };
-  const carte = (cartes || [])[0] || null;
+  const versions = cartes || [];
+  const carte = versions.find((c) => c.id === versionId)
+    || versions.find((c) => (c.langue || 'fr') === 'fr')
+    || versions[0] || null;
+  const r = await lirePagesEtZones(carte);
+  return r.erreur ? r : { ...r, versions };
+}
+
+async function lirePagesEtZones(carte) {
   if (!carte) return { carte: null, pages: [], zones: [] };
 
   const { data: pages, error: e2 } = await supabase.from('cartes_graphiques_pages')
@@ -115,6 +130,69 @@ export async function retirerPublication(carteGraphiqueId) {
     .eq('id', carteGraphiqueId)
     .select()
     .single();
+}
+
+// ─── Langues (lot 4) ─────────────────────────────────────────────────────────
+// Une version dans une autre langue : une carte graphique du même groupe, en
+// brouillon, avec ses propres pages, zones, adresse et heures. Le groupe est
+// posé sur la première version quand elle n'en a pas encore.
+export async function ajouterVersion({ etabId, carteId, nom, langue, groupe, plages }) {
+  return supabase.from('cartes_graphiques')
+    .insert({
+      etablissement_id: etabId, carte_id: carteId, langue, groupe,
+      nom: String(nom || 'Carte').trim().slice(0, 80) || 'Carte',
+      plages: Array.isArray(plages) ? plages : [],
+    })
+    .select()
+    .single();
+}
+
+export async function poserGroupe(carteGraphiqueId, groupe) {
+  return supabase.from('cartes_graphiques')
+    .update({ groupe })
+    .eq('id', carteGraphiqueId)
+    .select()
+    .single();
+}
+
+export async function renommerVersion(carteGraphiqueId, nom) {
+  return supabase.from('cartes_graphiques')
+    .update({ nom: String(nom || '').trim().slice(0, 80) })
+    .eq('id', carteGraphiqueId)
+    .select()
+    .single();
+}
+
+// Les pages, les zones et les compteurs de la version partent avec elle.
+export async function supprimerVersion(carteGraphiqueId) {
+  return supabase.from('cartes_graphiques').delete().eq('id', carteGraphiqueId);
+}
+
+// Traductions des plats : la table traductions de l'établissement, que la
+// page publique lit (carte_publique). La clé est le texte français sans ses
+// blancs de bord. Lecture par paquets : la liste part dans l'adresse.
+const PAQUET_LECTURE = 20;
+export async function lireTraductions(etabId, langue, sources) {
+  const liste = [...new Set((sources || []).filter(Boolean))];
+  const paires = new Map();
+  for (let i = 0; i < liste.length; i += PAQUET_LECTURE) {
+    const { data, error } = await supabase.from('traductions')
+      .select('source, cible')
+      .eq('etablissement_id', etabId)
+      .eq('langue', langue)
+      .in('source', liste.slice(i, i + PAQUET_LECTURE));
+    if (error) return { erreur: error };
+    (data || []).forEach((r) => paires.set(r.source, r.cible));
+  }
+  return { paires };
+}
+
+// Écrit ou corrige des traductions : une correction remplace la cible.
+export async function ecrireTraductions(etabId, langue, paires) {
+  const rows = (paires || []).filter(([source, cible]) => source && cible)
+    .map(([source, cible]) => ({ etablissement_id: etabId, langue, source, cible }));
+  if (!rows.length) return { error: null };
+  return supabase.from('traductions').upsert(rows, { onConflict: 'etablissement_id,langue,source_hash' });
 }
 
 // ─── QR des tables (lot 2) ───────────────────────────────────────────────────

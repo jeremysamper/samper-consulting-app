@@ -4,7 +4,8 @@ import { ETABLISSEMENT, EQUIPE, ETAB, aujourdhui, instant } from './base.js';
 import { zurichAjouterJours } from '../../utils/zurichTime.js';
 import { FOURNISSEURS, PRODUITS, PRODUIT_FOURNISSEURS, PRODUIT_PRIX_HISTORIQUE } from './catalogue.js';
 import { RECETTES, PLATS, PLAT_RECETTES, CARTES, CARTE_PLATS, FICHES_SALLE, CARTE_FICHES_SALLE } from './cuisine.js';
-import { carteDemoGraphique } from '../../carte/demo.js';
+import { carteDemoGraphique, traductionsDemo } from '../../carte/demo.js';
+import { genererConsultationsCarte } from './carteConsultations.js';
 import {
   SALLES, SALLE_TABLES, SALLE_ELEMENTS, RESA_CLIENTS, GROUPE_MENUS, RESERVATION_EN_LIGNE_PARAMETRES,
   genererReservations, genererGroupes, genererPrevisions,
@@ -58,14 +59,18 @@ function reglagesUtilisateurs() {
   ]);
 }
 
-// Carte interactive dans la démo de l'app (lot 4) : seules les entrées ont
-// leur zone ; « Relire le PDF » propose celles des plats (cartePdfDemo.js),
-// avec une alerte de prix. La page publique /carte/demo garde toutes ses
-// zones (carteDemoPublique).
+// Carte interactive dans la démo de l'app (lot 4) : sur la carte d'automne en
+// français, seules les entrées ont leur zone ; « Relire le PDF » propose celles
+// des plats (cartePdfDemo.js), avec une alerte de prix. Les autres versions
+// (anglais, midi) gardent leurs zones, comme la page publique /carte/demo
+// (carteDemoPublique).
 const ZONES_DEMO_APPLI = 4;
+const PAGE_RELUE_DEMO = 'cgp-demo-automne-1';
 function carteGraphiqueAppli() {
   const tables = carteDemoGraphique();
-  return { ...tables, cartes_graphiques_zones: tables.cartes_graphiques_zones.slice(0, ZONES_DEMO_APPLI) };
+  const relue = tables.cartes_graphiques_zones.filter((z) => z.page_id === PAGE_RELUE_DEMO).slice(0, ZONES_DEMO_APPLI);
+  const autres = tables.cartes_graphiques_zones.filter((z) => z.page_id !== PAGE_RELUE_DEMO);
+  return { ...tables, cartes_graphiques_zones: [...relue, ...autres] };
 }
 
 // options.maisons === 2 (lot 02 du panel, ?maisons=2) : la base d'une maison,
@@ -223,7 +228,10 @@ function baseUneMaison() {
     alert_instances: alertesCuisine(),
     alert_reads: [],
     push_abonnements: [],
-    traductions: [],
+    // Lot 4 de la carte par QR : les plats de la carte d'automne en anglais
+    // (version demo-en de la carte interactive) et les consultations anonymes.
+    traductions: traductionsDemo(),
+    carte_consultations: genererConsultationsCarte(),
     temps_gagne: [],
     reglages_maison: [],
     reglages_modules: REGLAGES_MODULES,

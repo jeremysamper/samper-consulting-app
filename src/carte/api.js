@@ -15,12 +15,13 @@ import { estAdresseDemo } from './regles.js';
 const URL_BASE = import.meta.env.VITE_SUPABASE_URL || 'https://ppmtoiqgajwcdkbnrcll.supabase.co';
 const CLE = import.meta.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_Vp4K1VX34PBe4lID0qFS1w_JD2sc5Ov';
 
-async function appeler(corps, nom = 'carte_publique') {
+async function appeler(corps, nom = 'carte_publique', keepalive = false) {
   try {
     return await fetch(`${URL_BASE}/rest/v1/rpc/${nom}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', apikey: CLE },
       body: JSON.stringify(corps),
+      keepalive,
     });
   } catch {
     return null;
@@ -44,4 +45,15 @@ export async function appelerTable({ adresse, jeton, type, appareil }) {
   const r = await appeler({ p_adresse: adresse, p_jeton: jeton, p_type: type, p_appareil: appareil }, 'carte_appeler');
   if (!r || !r.ok) return { erreur: 'reseau' };
   return r.json().catch(() => ({ erreur: 'reseau' }));
+}
+
+// Lot 4 : les consultations anonymes (ouverture, fiche d'un plat), par lots
+// de comptage.js. Rien n'est attendu ni montré : un échec reste muet et ne
+// retarde rien. keepalive laisse partir le dernier lot quand la page se ferme.
+// La démo ne compte rien.
+export function compterConsultations({ adresse, jeton, evenements, keepalive = false }) {
+  if (!adresse || estAdresseDemo(adresse) || !Array.isArray(evenements) || !evenements.length) return;
+  const corps = { p_adresse: adresse, p_evenements: evenements };
+  if (jeton) corps.p_jeton = jeton;
+  appeler(corps, 'carte_compter', keepalive).catch(() => {});
 }

@@ -18,8 +18,14 @@ import {
 import {
   lireCarteGraphique, creerCarteGraphique, ajouterPage, remplacerImagePage, supprimerPage,
   enregistrerZone, supprimerZone, publier, retirerPublication, messageErreur, enregistrerPlages,
+  ajouterVersion, poserGroupe, renommerVersion, supprimerVersion, lireTraductions, ecrireTraductions,
 } from './carteGraphiqueService.js';
+import {
+  adresseVersion, languesAjoutables, lotsATraduire, textesDesPlats, versionFrancaise, versionsEnOrdre,
+} from './versionsCarte.js';
 import { PLAGES_MAX, libellePlage, plageValide } from '../../../commande/regles.js';
+import { NOMS_LANGUES } from '../../../carte/langues.js';
+import { translateTexts } from '../../../services/translationService.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Carte interactive : l'éditeur, dans Cartes & Recettes (lots 0 et 1).
@@ -42,7 +48,17 @@ import { PLAGES_MAX, libellePlage, plageValide } from '../../../commande/regles.
 // jamais remplacée. Les prix imprimés qui diffèrent de ceux de l'app forment
 // la liste « Prix à vérifier » : une information, jamais une correction. Le
 // relevé vit dans l'état de l'écran, rien n'est gardé en base.
+//
+// Lot 4, langues : chaque langue est une version de la carte (une carte
+// graphique du même groupe), avec ses pages imprimées dans cette langue, ses
+// zones, son adresse et ses heures. Les pilules de langue passent d'une
+// version à l'autre. Pour une version autre que le français, la carte
+// « Traductions » prépare le nom et la description des plats (traducteur de
+// l'app) et permet de les corriger ; la page publique les lit dans la table
+// traductions de l'établissement, le français en repli.
 // ─────────────────────────────────────────────────────────────────────────────
+
+const TRADUCTION_REPLI = 'La traduction a échoué. Réessayez.';
 
 const pct = (v) => `${(Number(v) * 100).toFixed(3)}%`;
 const PROPOSES_MAX = 40;
@@ -337,24 +353,49 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
   const [releve, setReleve] = React.useState(null);
   const [propositionChoisie, setPropositionChoisie] = React.useState(null);
   const [acceptation, setAcceptation] = React.useState(false);
+  // Lot 4 : les versions de la carte (une par langue) et les traductions.
+  const [versions, setVersions] = React.useState([]);
+  const [traductions, setTraductions] = React.useState(null); // null | 'erreur' | Map
+  const [brouillons, setBrouillons] = React.useState({});
+  const [traduction, setTraduction] = React.useState(false);
+  const [nomVersion, setNomVersion] = React.useState('');
   const fichierAjout = React.useRef(null);
   const fichierRemplacement = React.useRef(null);
   const fichierRelecture = React.useRef(null);
 
-  const charger = React.useCallback(async () => {
+  // versionId : la version à ouvrir (sinon la française).
+  const charger = React.useCallback(async (versionId = null) => {
     if (!etabId || !carte?.id) return;
     setLecture('lecture');
-    const r = await lireCarteGraphique(etabId, carte.id);
+    const r = await lireCarteGraphique(etabId, carte.id, versionId);
     if (r.erreur) { setLecture('erreur'); return; }
+    const fr = versionFrancaise(r.versions);
+    const base = fr?.adresse || proposerAdresse(etablissement?.nom, carte?.nom);
+    setVersions(r.versions);
     setCg(r.carte);
     setPages(r.pages);
     setZones(r.zones);
-    setAdresse(r.carte?.adresse || proposerAdresse(etablissement?.nom, carte?.nom));
-    setPageIdx((i) => Math.min(i, Math.max(0, r.pages.length - 1)));
+    setSelection(null);
+    setReleve(null);
+    setPropositionChoisie(null);
+    setBrouillons({});
+    setNomVersion(r.carte?.nom || '');
+    setAdresse(r.carte?.adresse || adresseVersion(base, r.carte?.langue));
+    setPageIdx((i) => (versionId ? 0 : Math.min(i, Math.max(0, r.pages.length - 1))));
     setLecture('pret');
   }, [etabId, carte?.id, carte?.nom, etablissement?.nom]);
 
   React.useEffect(() => { charger(); }, [charger]);
+
+  const langueVersion = cg?.langue || 'fr';
+  const cgId = cg?.id || null;
+  const textesPlats = React.useMemo(() => textesDesPlats(platsCarte), [platsCarte]);
+  const lireLesTraductions = React.useCallback(async () => {
+    if (!cgId || langueVersion === 'fr') { setTraductions(null); return; }
+    const r = await lireTraductions(etabId, langueVersion, textesPlats.map((x) => x.source));
+    setTraductions(r.erreur ? 'erreur' : r.paires);
+  }, [cgId, langueVersion, etabId, textesPlats]);
+  React.useEffect(() => { lireLesTraductions(); }, [lireLesTraductions]);
 
   React.useEffect(() => {
     let vivant = true;
@@ -523,6 +564,8 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
         if (error) throw new Error(messageErreur(error));
         carteG = data;
         setCg(data);
+        setVersions([data]);
+        setNomVersion(data.nom || '');
       }
       if (remplacer) {
         setImportEnCours('Envoi de la nouvelle image…');
@@ -670,6 +713,98 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
     try { await navigator.clipboard.writeText(url); notify('Lien copié.', 'success'); } catch { notify('Le lien n\'a pas pu être copié.', 'error'); }
   };
 
+  // ─── Langues (lot 4) ───
+  const reference = versionFrancaise(versions);
+  const ajouterLangue = async (langue) => {
+    if (!langue || !reference || publication) return;
+    setPublication(true);
+    try {
+      let groupe = reference.groupe;
+      if (!groupe) {
+        groupe = nouvelId();
+        const { error } = await poserGroupe(reference.id, groupe);
+        if (error) throw error;
+      }
+      const { data, error } = await ajouterVersion({
+        etabId, carteId: carte.id, nom: reference.nom, langue, groupe, plages: reference.plages,
+      });
+      if (error) throw error;
+      notify('Version ajoutée. Importez la carte imprimée dans cette langue.', 'success');
+      await charger(data.id);
+    } catch (e) {
+      notify(messageErreur(e), 'error');
+    } finally {
+      setPublication(false);
+    }
+  };
+
+  const supprimerLangue = async () => {
+    if (!cg || langueVersion === 'fr' || publication) return;
+    const ok = window.confirm('Supprimer cette version de la carte ? Ses pages, ses zones et son adresse disparaissent. Les QR codes de cette version afficheront « Carte indisponible ». Cette action est définitive.');
+    if (!ok) return;
+    setPublication(true);
+    const { error } = await supprimerVersion(cg.id);
+    setPublication(false);
+    if (error) { notify(messageErreur(error), 'error'); return; }
+    notify('Version supprimée.', 'success');
+    charger();
+  };
+
+  const enregistrerNomVersion = async () => {
+    const nom = nomVersion.trim();
+    if (!cg || !nom || nom === cg.nom) { setNomVersion(cg?.nom || ''); return; }
+    const { data, error } = await renommerVersion(cg.id, nom);
+    if (error) { notify(messageErreur(error), 'error'); setNomVersion(cg.nom || ''); return; }
+    setCg(data);
+  };
+
+  // « Préparer les traductions » : les textes sans traduction partent au
+  // traducteur de l'app par lots de 40, puis s'écrivent dans la table
+  // traductions. Une traduction déjà là (corrigée à la main) n'est jamais
+  // remplacée. Le nom de la version suit, s'il est encore celui du français.
+  const preparerTraductions = async () => {
+    if (traduction || !cg || langueVersion === 'fr' || !(traductions instanceof Map)) return;
+    const manquants = textesPlats.map((x) => x.source).filter((src) => !traductions.get(src));
+    const nomFr = reference && reference.id !== cg.id && cg.nom === reference.nom ? reference.nom : '';
+    const lots = lotsATraduire(nomFr ? [...manquants, nomFr] : manquants);
+    if (!lots.length) { notify('Tous les textes de cette carte sont déjà traduits.', 'info'); return; }
+    setTraduction(true);
+    try {
+      const resultats = new Map();
+      for (const lot of lots) {
+        const sortie = await translateTexts(lot, langueVersion);
+        lot.forEach((src, i) => { if (sortie[i]) resultats.set(src, sortie[i]); });
+      }
+      const paires = manquants.filter((src) => resultats.has(src)).map((src) => [src, resultats.get(src)]);
+      const { error } = await ecrireTraductions(etabId, langueVersion, paires);
+      if (error) { notify(messageErreur(error, 'Les traductions n\'ont pas été enregistrées. Réessayez.'), 'error'); return; }
+      if (nomFr && resultats.get(nomFr)) {
+        const r = await renommerVersion(cg.id, resultats.get(nomFr));
+        if (r.data) { setCg(r.data); setNomVersion(r.data.nom || ''); }
+      }
+      const restent = manquants.length - paires.length;
+      notify(restent > 0
+        ? 'Une partie des textes reste en français : corrigez-la à la main ou réessayez.'
+        : 'Les textes de la carte sont traduits. Relisez-les avant de publier.', restent > 0 ? 'warning' : 'success');
+      await lireLesTraductions();
+    } catch {
+      notify(TRADUCTION_REPLI, 'error');
+    } finally {
+      setTraduction(false);
+    }
+  };
+
+  const corrigerTraduction = async (source) => {
+    if (!(traductions instanceof Map) || !(source in brouillons)) return;
+    const cible = String(brouillons[source] || '').trim();
+    const avant = traductions.get(source) || '';
+    setBrouillons((b) => { const suite = { ...b }; delete suite[source]; return suite; });
+    if (!cible || cible === avant) return;
+    const { error } = await ecrireTraductions(etabId, langueVersion, [[source, cible]]);
+    if (error) { notify(messageErreur(error, 'La traduction n\'a pas été enregistrée. Réessayez.'), 'error'); return; }
+    setTraductions((m) => new Map(m instanceof Map ? m : []).set(source, cible));
+  };
+
   // ─── Rendu ───
   const champsFichiers = (
     <>
@@ -776,36 +911,135 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
     </Card>
   );
 
+  // ─── Langues : une pilule par version, l'ajout d'une langue au bout ───
+  const ajoutables = languesAjoutables(versions);
+  const barreLangues = cg && (
+    <div style={es.barre} role="group" aria-label="Langue de la carte">
+      {versions.length > 1 && versionsEnOrdre(versions).map((v) => (
+        <button
+          key={v.id}
+          type="button"
+          style={es.pilule(v.id === cg.id)}
+          aria-pressed={v.id === cg.id}
+          disabled={publication}
+          onClick={() => { if (v.id !== cg.id) charger(v.id); }}
+          data-no-translate=""
+        >
+          {NOMS_LANGUES[v.langue || 'fr']}
+        </button>
+      ))}
+      {ajoutables.length > 0 && (
+        <select
+          style={{ ...es.select, width: 'auto', minHeight: 40, borderRadius: 999 }}
+          value=""
+          disabled={publication}
+          aria-label="Ajouter une langue"
+          onChange={(e) => ajouterLangue(e.target.value)}
+        >
+          <option value="">Ajouter une langue</option>
+          {ajoutables.map((l) => <option key={l} value={l} data-no-translate="">{NOMS_LANGUES[l]}</option>)}
+        </select>
+      )}
+    </div>
+  );
+
+  const nbTraduits = traductions instanceof Map ? textesPlats.filter((x) => traductions.get(x.source)).length : 0;
+  const carteTraductions = cg && langueVersion !== 'fr' && (
+    <Card style={es.carte}>
+      <div style={es.titre}>Traductions</div>
+      <p style={es.texte}>
+        Sur la carte en ligne, le nom et la description des plats s'affichent dans cette langue. Sans traduction, le français reste.
+      </p>
+      <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <span style={es.libelle}>Nom de la carte dans cette langue</span>
+        <Input
+          value={nomVersion}
+          onChange={(e) => setNomVersion(e.target.value.slice(0, 80))}
+          onBlur={enregistrerNomVersion}
+          aria-label="Nom de la carte dans cette langue"
+        />
+      </label>
+      {traductions === 'erreur' && (
+        <>
+          <p style={es.alerte}>Les traductions n'ont pas pu être lues. Vérifiez la connexion puis réessayez.</p>
+          <div><Btn small onClick={lireLesTraductions}>Réessayer</Btn></div>
+        </>
+      )}
+      {traductions === null && <p style={es.texte}>Lecture des traductions…</p>}
+      {traductions instanceof Map && (
+        <>
+          <p style={es.fort}>
+            Textes traduits : <span data-no-translate="">{nbTraduits} / {textesPlats.length}</span>
+          </p>
+          <div style={es.barre}>
+            <Btn small disabled={traduction || !textesPlats.length} onClick={preparerTraductions}>
+              {traduction ? 'Traduction en cours…' : 'Préparer les traductions'}
+            </Btn>
+          </div>
+          {textesPlats.length > 0 && (
+            <div style={{ ...es.liste, maxHeight: 420 }}>
+              {textesPlats.map((x) => {
+                const valeur = x.source in brouillons ? brouillons[x.source] : (traductions.get(x.source) || '');
+                return (
+                  <label key={x.source} style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: '8px 0', borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-soft)' }}>
+                    <span style={es.detail} data-no-translate="">{x.source}</span>
+                    <Input
+                      value={valeur}
+                      onChange={(e) => setBrouillons((b) => ({ ...b, [x.source]: e.target.value }))}
+                      onBlur={() => corrigerTraduction(x.source)}
+                      placeholder="Pas encore traduit"
+                      aria-label={x.champ === 'nom' ? 'Traduction du nom' : 'Traduction de la description'}
+                    />
+                  </label>
+                );
+              })}
+            </div>
+          )}
+        </>
+      )}
+      <div style={es.barre}>
+        <Btn small variant="danger" disabled={publication} onClick={supprimerLangue}>Supprimer cette version</Btn>
+      </div>
+    </Card>
+  );
+
   if (lecture === 'lecture') return <Card><p style={es.texte}>Chargement de la carte interactive…</p></Card>;
   if (lecture === 'erreur') return (
     <Card style={es.carte}>
       <p style={es.alerte}>La carte interactive n'a pas pu être lue. Vérifiez la connexion puis réessayez.</p>
-      <div><Btn onClick={charger}>Réessayer</Btn></div>
+      <div><Btn onClick={() => charger(cgId)}>Réessayer</Btn></div>
     </Card>
   );
 
   if (!pages.length) return (
-    <Card style={{ ...es.carte, maxWidth: 640 }}>
-      {champsFichiers}
-      <div style={es.titre}>Importer la vraie carte</div>
-      <p style={es.texte}>
-        Envoyez la carte telle qu'elle est imprimée : un PDF, ou une image par page (PNG ou JPG).
-        Chaque page devient une image. Vous posez ensuite une zone sur chaque plat, et le client
-        voit la fiche du plat en le touchant.
-      </p>
-      <div style={es.barre}>
-        <Btn variant="primary" disabled={!!importEnCours} onClick={() => fichierAjout.current?.click()}>
-          {importEnCours ? 'Import en cours…' : 'Choisir le fichier'}
-        </Btn>
+    <div style={es.racine}>
+      <div style={{ ...es.colPage, maxWidth: 640 }}>
+        {barreLangues}
+        <Card style={es.carte}>
+          {champsFichiers}
+          <div style={es.titre}>{langueVersion === 'fr' ? 'Importer la vraie carte' : 'Importer la carte dans cette langue'}</div>
+          <p style={es.texte}>
+            Envoyez la carte telle qu'elle est imprimée : un PDF, ou une image par page (PNG ou JPG).
+            Chaque page devient une image. Vous posez ensuite une zone sur chaque plat, et le client
+            voit la fiche du plat en le touchant.
+          </p>
+          <div style={es.barre}>
+            <Btn variant="primary" disabled={!!importEnCours} onClick={() => fichierAjout.current?.click()}>
+              {importEnCours ? 'Import en cours…' : 'Choisir le fichier'}
+            </Btn>
+          </div>
+          {importEnCours && <p style={es.texte} aria-live="polite">{importEnCours}</p>}
+        </Card>
       </div>
-      {importEnCours && <p style={es.texte} aria-live="polite">{importEnCours}</p>}
-    </Card>
+      {carteTraductions && <div style={es.colPanneau}>{carteTraductions}</div>}
+    </div>
   );
 
   return (
     <div style={es.racine}>
       {champsFichiers}
       <div style={es.colPage}>
+        {barreLangues}
         <div style={es.barre}>
           {pages.map((p, i) => (
             <button key={p.id} type="button" style={es.pilule(i === pageIdx)} onClick={() => { setPageIdx(i); setSelection(null); }}>
@@ -901,6 +1135,8 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
             </>
           )}
         </Card>
+
+        {carteTraductions}
 
         <Card style={es.carte}>
           <div style={es.titre}>Publication</div>

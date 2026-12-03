@@ -1,16 +1,18 @@
 import React from 'react';
 import { BellRing, Minus, Plus, ShoppingBag } from 'lucide-react';
-import { appelerTable, lireCartePublique } from './api.js';
+import { appelerTable, compterConsultations, lireCartePublique } from './api.js';
 import {
-  adresseDepuisChemin, articlesDuPlat, articlesLibelle, ficheClient, GESTES, gestesPermis, jetonDepuisRecherche,
-  libelleTable, lienCommande, modeDepuisRecherche, platsEnOrdre, produitsParPlat, reponseAppel, PHRASE_ALLERGIES_CARTE,
+  adresseDepuisChemin, articlesDuPlat, cartesAffichees, ficheClient, gestesPermis, jetonDepuisRecherche,
+  langueAppareil, langueDepuisRecherche, libelleTableLangue, lienCommande, modeDepuisRecherche, platsEnOrdre,
+  produitsParPlat, reponseAppel, versionVoulue, versionsDuGroupe,
 } from './regles.js';
+import { NOMS_LANGUES, textes } from './langues.js';
+import { creerCompteur } from './comptage.js';
 import { envoyerCommande, idAppareil, lireCarte } from '../commande/api.js';
 import {
-  LIMITES, ajouter, chargeLignes, lignesPanier, nbArticles, nettoyerPanier, peutAjouter, quantiteDe, retirer,
+  LIMITES, ajouter, articlesDe, chargeLignes, lignesPanier, nbArticles, nettoyerPanier, peutAjouter, quantiteDe, retirer,
   totalPanier, verifierEnvoi,
 } from '../commande/regles.js';
-import { MESSAGES_COMMANDE } from '../commande/messages.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Carte interactive publique (/carte/<adresse>).
@@ -44,12 +46,26 @@ import { MESSAGES_COMMANDE } from '../commande/messages.js';
 // - La carte selon l'heure : à la première lecture, la page suit « servir »
 //   (la carte dont une plage couvre l'heure). Les autres cartes publiées de
 //   la maison sont des pastilles sous l'en-tête ; le jeton de la table suit.
+//
+// Lot 4 :
+// - Les langues. Chaque langue d'une carte est sa propre version publiée, du
+//   même groupe. Quand le groupe en a plusieurs, des pilules de langue
+//   ouvrent la rangée, avant les cartes : au téléphone, un client étranger
+//   les voit sans faire défiler. Au premier chargement, la langue vient
+//   de l'adresse (?l=en), sinon du téléphone si le groupe l'a, sinon le
+//   français. Rien n'est gardé sur l'appareil ; le jeton de la table suit.
+//   Les phrases fixes viennent de langues.js, le nom et la description des
+//   plats arrivent traduits de la base.
+// - Les consultations anonymes (comptage.js) : une ouverture par chargement,
+//   chaque fiche une fois par plat. Elles partent par lots, sans rien
+//   attendre ; un échec reste muet.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const SOURCE_WIDGET = 'carte-interactive';
 const chf = (n) => (Math.round(Number(n || 0) * 100) / 100).toFixed(2);
 const BAS = 'max(20px, env(safe-area-inset-bottom))';
-const MESSAGE_TABLE_QR = 'Ce QR ne mène plus à une table. Demandez au personnel.';
+// Délai avant l'envoi des fiches vues : plusieurs fiches partent ensemble.
+const ATTENTE_ENVOI = 4000;
 
 const s = {
   entete: {
@@ -67,6 +83,8 @@ const s = {
     background: 'var(--surface)', color: 'var(--texte)', fontSize: 14, fontWeight: 500, cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0,
   },
   pastilleChoisie: { background: 'var(--fonce)', color: 'var(--sur-fonce)', borderColor: 'var(--fonce)' },
+  groupePastilles: { display: 'flex', gap: 8, flexShrink: 0 },
+  separateur: { width: 1, alignSelf: 'stretch', margin: '6px 4px', background: 'var(--filet)', flexShrink: 0 },
   fermerCarte: {
     width: 44, height: 44, borderRadius: 999, border: 'none', background: 'var(--fond)', color: 'var(--texte)',
     fontSize: 24, lineHeight: 1, cursor: 'pointer', flexShrink: 0,
@@ -230,52 +248,53 @@ function Feuille({ titreId, onFermer, libelleFermer, children }) {
 
 // Les boutons moins et plus d'un article ; « Ajouter » tant qu'il n'est pas
 // dans la commande et qu'il n'a pas de format.
-function Pas({ nom, quantite, peutPlus, onPlus, onMoins }) {
+function Pas({ t, nom, quantite, peutPlus, onPlus, onMoins }) {
   return (
     <div style={s.pas}>
       {quantite > 0 && (
         <>
-          <button type="button" style={{ ...s.rond, ...s.rondDoux }} onClick={onMoins} aria-label={`Retirer ${nom}`}>
+          <button type="button" style={{ ...s.rond, ...s.rondDoux }} onClick={onMoins} aria-label={t.retirer(nom)}>
             <Minus size={18} aria-hidden="true" />
           </button>
           <span style={s.quantite} aria-live="polite">{quantite}</span>
         </>
       )}
-      <button type="button" style={s.rond} onClick={onPlus} disabled={!peutPlus} aria-label={`Ajouter ${nom}`}>
+      <button type="button" style={s.rond} onClick={onPlus} disabled={!peutPlus} aria-label={t.ajouter(nom)}>
         <Plus size={18} aria-hidden="true" />
       </button>
     </div>
   );
 }
 
-function FicheClient({ fiche, articles, panier, onPlus, onMoins, onFermer }) {
+function FicheClient({ t, fiche, articles, panier, onPlus, onMoins, onFermer }) {
   const commandable = !fiche.rupture && articles.length > 0;
   const dans = articles.reduce((n, a) => n + quantiteDe(panier, a.id), 0);
   return (
-    <Feuille titreId="fiche-nom" onFermer={onFermer} libelleFermer="Fermer la fiche">
+    <Feuille titreId="fiche-nom" onFermer={onFermer} libelleFermer={t.fermerFiche}>
       {fiche.photo && <img src={fiche.photo} alt="" style={s.photo} />}
       <div style={s.ficheCorps}>
         <div style={s.ficheTete}>
           <h2 id="fiche-nom" style={s.ficheNom}>{fiche.nom}</h2>
           {fiche.prix && <span style={s.fichePrix}>{fiche.prix}</span>}
         </div>
-        {fiche.rupture && <div style={s.ficheRupture}>Épuisé pour aujourd'hui.</div>}
+        {fiche.rupture && <div style={s.ficheRupture}>{t.epuisePourAujourdhui}</div>}
         {commandable && (
-          <div style={s.ficheSection} aria-label="Commander ce plat" role="group">
+          <div style={s.ficheSection} aria-label={t.commanderCePlat} role="group">
             {articles.length === 1 && !articles[0].formatId && dans === 0 ? (
               // Le prix est déjà dans l'en-tête : le bouton tient sur une ligne.
               <button type="button" style={{ ...s.bouton, ...s.boutonPlein }} onClick={() => onPlus(articles[0].id)} disabled={!peutAjouter(panier, articles[0].id)}>
                 <Plus size={18} aria-hidden="true" />
-                <span>Ajouter à ma commande</span>
+                <span>{t.ajouterCommande}</span>
               </button>
             ) : articles.length === 1 && !articles[0].formatId ? (
               <div style={s.article}>
                 <span style={s.articleTexte}>
-                  <span style={s.articleNom}>Dans votre commande</span>
+                  <span style={s.articleNom}>{t.dansVotreCommande}</span>
                   <span style={s.articlePrix}>{chf(articles[0].prix)} CHF</span>
                 </span>
                 <Pas
-                  nom={articles[0].nom}
+                  t={t}
+                  nom={fiche.nom}
                   quantite={dans}
                   peutPlus={peutAjouter(panier, articles[0].id)}
                   onPlus={() => onPlus(articles[0].id)}
@@ -284,15 +303,16 @@ function FicheClient({ fiche, articles, panier, onPlus, onMoins, onFermer }) {
               </div>
             ) : (
               <>
-                <div style={s.ficheTitre}>Choisissez le format</div>
+                <div style={s.ficheTitre}>{t.choisirFormat}</div>
                 {articles.map((a) => (
                   <div key={a.id} style={s.article}>
                     <span style={s.articleTexte}>
-                      <span style={s.articleNom}>{a.format || a.nom}</span>
+                      <span style={s.articleNom}>{a.format || fiche.nom}</span>
                       <span style={s.articlePrix}>{chf(a.prix)} CHF</span>
                     </span>
                     <Pas
-                      nom={a.nom}
+                      t={t}
+                      nom={a.format ? `${fiche.nom}, ${a.format}` : fiche.nom}
                       quantite={quantiteDe(panier, a.id)}
                       peutPlus={peutAjouter(panier, a.id)}
                       onPlus={() => onPlus(a.id)}
@@ -306,13 +326,13 @@ function FicheClient({ fiche, articles, panier, onPlus, onMoins, onFermer }) {
         )}
         {fiche.description && <p style={s.ficheTexte}>{fiche.description}</p>}
         <div style={s.ficheSection}>
-          <div style={s.ficheTitre}>Allergènes</div>
+          <div style={s.ficheTitre}>{t.allergenes}</div>
           <p style={s.ficheTexte}>{fiche.allergenes}</p>
-          <p style={s.ficheNote}>{PHRASE_ALLERGIES_CARTE}</p>
+          <p style={s.ficheNote}>{t.allergiesCarte}</p>
         </div>
         {fiche.accords.length > 0 && (
           <div style={s.ficheSection}>
-            <div style={s.ficheTitre}>Accords proposés</div>
+            <div style={s.ficheTitre}>{t.accords}</div>
             {fiche.accords.map((a, i) => (
               <p key={i} style={s.accord}>
                 {a.type} : {a.nom}{a.region ? `, ${a.region}` : ''}
@@ -334,45 +354,44 @@ function Coche() {
   );
 }
 
-function FeuilleCommande({ table, panier, produits, setPanier, envoi, erreur, resultat, prenom, setPrenom, onEnvoyer, onFermer }) {
+function FeuilleCommande({ t, table, panier, produits, nomLigne, setPanier, envoi, erreur, resultat, prenom, setPrenom, onEnvoyer, onFermer }) {
   const lignes = lignesPanier(panier, produits);
   const total = totalPanier(panier, produits);
   if (resultat) {
     return (
-      <Feuille titreId="commande-titre" onFermer={onFermer} libelleFermer="Fermer">
+      <Feuille titreId="commande-titre" onFermer={onFermer} libelleFermer={t.fermer}>
         <div style={s.feuilleCorps}>
           <div style={s.envoye} aria-live="polite">
             <Coche />
-            <h2 id="commande-titre" style={{ ...s.feuilleTitre, paddingRight: 0 }}>Commande envoyée</h2>
-            <p style={s.ficheTexte}>
-              Merci {resultat.prenom}. L'équipe confirme votre commande au bar{table ? `, pour la ${table.toLowerCase()}` : ''}.
-            </p>
-            <p style={s.sousLigne}>{articlesLibelle(resultat.articles)}, {chf(resultat.total)} CHF, à payer à table ou au comptoir.</p>
-            <button type="button" style={s.bouton} onClick={onFermer}>Revenir à la carte</button>
+            <h2 id="commande-titre" style={{ ...s.feuilleTitre, paddingRight: 0 }}>{t.commandeEnvoyee}</h2>
+            <p style={s.ficheTexte}>{t.merci(resultat.prenom, table)}</p>
+            <p style={s.sousLigne}>{t.aPayer(t.articles(resultat.articles), chf(resultat.total))}</p>
+            <button type="button" style={s.bouton} onClick={onFermer}>{t.revenirCarte}</button>
           </div>
         </div>
       </Feuille>
     );
   }
   return (
-    <Feuille titreId="commande-titre" onFermer={onFermer} libelleFermer="Fermer ma commande">
+    <Feuille titreId="commande-titre" onFermer={onFermer} libelleFermer={t.fermerCommande}>
       <div style={s.feuilleCorps}>
         <div>
-          <h2 id="commande-titre" style={s.feuilleTitre}>Ma commande</h2>
+          <h2 id="commande-titre" style={s.feuilleTitre}>{t.maCommande}</h2>
           {table && <p style={s.sousLigne}>{table}</p>}
         </div>
-        {lignes.length === 0 ? <p style={s.ficheTexte}>{MESSAGES_COMMANDE.vide}</p> : (
+        {lignes.length === 0 ? <p style={s.ficheTexte}>{t.commande.vide}</p> : (
           <div style={s.lignes}>
             {lignes.map((l) => (
               <div key={l.id} style={{ ...s.article, ...s.ligneArticle }}>
                 <span style={s.articleTexte}>
-                  <span style={s.articleNom}>{l.nom}</span>
+                  <span style={s.articleNom}>{nomLigne(l)}</span>
                   <span style={s.articlePrix}>
                     {l.quantite > 1 ? `${l.quantite} × ${chf(l.prix)} = ${chf(l.prix * l.quantite)} CHF` : `${chf(l.prix)} CHF`}
                   </span>
                 </span>
                 <Pas
-                  nom={l.nom}
+                  t={t}
+                  nom={nomLigne(l)}
                   quantite={l.quantite}
                   peutPlus={peutAjouter(panier, l.id)}
                   onPlus={() => setPanier((x) => ajouter(x, l.id))}
@@ -384,12 +403,12 @@ function FeuilleCommande({ table, panier, produits, setPanier, envoi, erreur, re
         )}
         {lignes.length > 0 && (
           <div style={s.total}>
-            <span>Total</span>
+            <span>{t.total}</span>
             <span style={s.chiffre}>{chf(total)} CHF</span>
           </div>
         )}
         <label style={s.label}>
-          <span>Votre prénom</span>
+          <span>{t.prenom}</span>
           <input
             style={s.champ}
             value={prenom}
@@ -397,25 +416,26 @@ function FeuilleCommande({ table, panier, produits, setPanier, envoi, erreur, re
             maxLength={LIMITES.prenom}
             autoComplete="given-name"
             enterKeyHint="send"
-            placeholder="Pour vous retrouver"
+            placeholder={t.prenomAide}
           />
         </label>
-        <p style={s.avis}>L'équipe confirme votre commande au bar avant de la préparer. Vous payez à table ou au comptoir, comme d'habitude.</p>
-        {erreur && <p style={s.erreur} role="alert">{erreur}</p>}
+        <p style={s.avis}>{t.avis}</p>
+        {erreur && <p style={s.erreur} role="alert">{erreur === 'tableQr' ? t.tableQr : t.commande[erreur] || t.commande.reseau}</p>}
         <button
           type="button"
           style={{ ...s.bouton, ...s.boutonPlein }}
           onClick={onEnvoyer}
           disabled={envoi || lignes.length === 0}
         >
-          {envoi ? 'Envoi en cours' : 'Envoyer la commande'}
+          {envoi ? t.envoiEnCours : t.envoyerCommande}
         </button>
       </div>
     </Feuille>
   );
 }
 
-function FeuilleService({ gestes, table, onAppeler, onFermer }) {
+function FeuilleService({ t, gestes, table, onAppeler, onFermer }) {
+  const libelles = t.gestes;
   const [etape, setEtape] = React.useState(gestes.length === 1 ? { type: gestes[0] } : null);
   const [envoi, setEnvoi] = React.useState(false);
   const [reponse, setReponse] = React.useState(null);
@@ -429,18 +449,18 @@ function FeuilleService({ gestes, table, onAppeler, onFermer }) {
   }
 
   return (
-    <Feuille titreId="service-titre" onFermer={onFermer} libelleFermer="Fermer">
+    <Feuille titreId="service-titre" onFermer={onFermer} libelleFermer={t.fermer}>
       <div style={s.feuilleCorps}>
         {!etape && (
           <>
             <div>
-              <h2 id="service-titre" style={s.feuilleTitre}>Le service à votre table</h2>
+              <h2 id="service-titre" style={s.feuilleTitre}>{t.serviceTable}</h2>
               {table && <p style={s.sousLigne}>{table}</p>}
             </div>
             <div style={s.choix}>
               {gestes.map((type) => (
                 <button key={type} type="button" style={s.choixBouton} onClick={() => setEtape({ type })}>
-                  {GESTES[type].libelle}
+                  {libelles[type].libelle}
                 </button>
               ))}
             </div>
@@ -448,14 +468,14 @@ function FeuilleService({ gestes, table, onAppeler, onFermer }) {
         )}
         {etape && !reponse?.ok && (
           <>
-            <h2 id="service-titre" style={s.feuilleTitre}>{GESTES[etape.type].question(table)}</h2>
+            <h2 id="service-titre" style={s.feuilleTitre}>{libelles[etape.type].question(table)}</h2>
             {reponse && <p style={s.erreur} role="alert">{reponse.texte}</p>}
             <div style={s.rang}>
               <button type="button" style={s.bouton} onClick={confirmer} disabled={envoi}>
-                {envoi ? 'Envoi en cours' : GESTES[etape.type].oui}
+                {envoi ? t.envoiEnCours : libelles[etape.type].oui}
               </button>
               <button type="button" style={s.boutonDoux} onClick={gestes.length === 1 ? onFermer : () => { setEtape(null); setReponse(null); }}>
-                Annuler
+                {t.annuler}
               </button>
             </div>
           </>
@@ -464,7 +484,7 @@ function FeuilleService({ gestes, table, onAppeler, onFermer }) {
           <div style={s.envoye} aria-live="polite">
             <Coche />
             <h2 id="service-titre" style={{ ...s.feuilleTitre, paddingRight: 0 }}>{reponse.texte}</h2>
-            <button type="button" style={s.bouton} onClick={onFermer}>Revenir à la carte</button>
+            <button type="button" style={s.bouton} onClick={onFermer}>{t.revenirCarte}</button>
           </div>
         )}
       </div>
@@ -485,6 +505,20 @@ function garderPanier(slug, panier) {
   try { window.sessionStorage.setItem(`sc_commande_panier:${slug}`, JSON.stringify(panier)); } catch { /* stockage plein ou refusé */ }
 }
 
+// La langue choisie reste dans l'adresse (?l=), pas sur l'appareil : un
+// rechargement la retrouve, une nouvelle visite repart de l'adresse du QR.
+function poserLangueDansAdresse(langue) {
+  try {
+    const url = new URL(window.location.href);
+    url.searchParams.set('l', langue);
+    window.history.replaceState(window.history.state, '', url);
+  } catch { /* l'adresse reste telle quelle */ }
+}
+
+function langueDuTelephone() {
+  try { return langueAppareil(navigator.languages?.length ? navigator.languages : [navigator.language]); } catch { return ''; }
+}
+
 export default function CartePublique() {
   const adresse = React.useMemo(() => adresseDepuisChemin(window.location.pathname), []);
   const mode = React.useMemo(() => modeDepuisRecherche(window.location.search), []);
@@ -503,21 +537,60 @@ export default function CartePublique() {
   const [resultat, setResultat] = React.useState(null);
   const retourFocus = React.useRef(null);
   const appareil = React.useMemo(idAppareil, []);
+  const langueAdresse = React.useMemo(() => langueDepuisRecherche(window.location.search), []);
+  const langueTelephone = React.useMemo(langueDuTelephone, []);
+  const compteur = React.useRef(null);
+  if (!compteur.current) compteur.current = creerCompteur();
+  const minuteur = React.useRef(null);
 
-  // Première lecture : la page suit « servir », la carte de cette heure.
-  // Une pastille choisie (suivre = false) montre la carte demandée.
+  // Première lecture : la version dans la langue voulue, puis « servir », la
+  // carte de cette heure (dans cette langue quand elle existe). Une pastille
+  // choisie (suivre = false) montre la carte demandée.
   const charger = React.useCallback(async (adr = adresse, { suivre = true, jetonLu = jeton } = {}) => {
     if (!adr) { setEtat({ statut: 'introuvable' }); return; }
+    const lisible = (x) => x && !x.erreur && Array.isArray(x.pages);
     let r = await lireCartePublique(adr, jetonLu);
     if (r?.erreur === 'introuvable') { setEtat({ statut: 'introuvable' }); return; }
-    if (!r || r.erreur || !Array.isArray(r.pages)) { setEtat({ statut: 'reseau' }); return; }
-    if (suivre && r.servir && r.servir !== adr) {
-      const servie = await lireCartePublique(r.servir, jetonLu);
-      if (servie && !servie.erreur && Array.isArray(servie.pages)) r = servie;
+    if (!lisible(r)) { setEtat({ statut: 'reseau' }); return; }
+    if (suivre) {
+      const version = versionVoulue({ donnees: r, langueAdresse, langueTelephone });
+      if (version) {
+        const v = await lireCartePublique(version, jetonLu);
+        if (lisible(v)) r = v;
+      }
+      if (r.servir && r.servir !== (r.adresse || adr)) {
+        const servie = await lireCartePublique(r.servir, jetonLu);
+        if (lisible(servie)) r = servie;
+      }
     }
     document.title = [r.etablissement, r.nom].filter(Boolean).join(' : ') || 'Carte';
+    document.documentElement.lang = r.langue || 'fr';
     setEtat({ statut: 'pret', donnees: r });
-  }, [adresse, jeton]);
+  }, [adresse, jeton, langueAdresse, langueTelephone]);
+
+  // Les consultations attendues partent ensemble, sans rien retarder.
+  const envoyerComptes = React.useCallback((keepalive = false) => {
+    clearTimeout(minuteur.current);
+    minuteur.current = null;
+    compteur.current.prendre().forEach((lot) => {
+      compterConsultations({ adresse: lot.adresse, jeton, evenements: lot.evenements, keepalive });
+    });
+  }, [jeton]);
+  React.useEffect(() => {
+    if (etat.statut !== 'pret' || !etat.donnees?.adresse) return;
+    if (compteur.current.ouverture(etat.donnees.adresse)) envoyerComptes();
+  }, [etat, envoyerComptes]);
+  React.useEffect(() => {
+    const partir = () => { if (compteur.current.enAttente) envoyerComptes(true); };
+    const cachee = () => { if (document.visibilityState === 'hidden') partir(); };
+    document.addEventListener('visibilitychange', cachee);
+    window.addEventListener('pagehide', partir);
+    return () => {
+      document.removeEventListener('visibilitychange', cachee);
+      window.removeEventListener('pagehide', partir);
+    };
+  }, [envoyerComptes]);
+  React.useEffect(() => () => clearTimeout(minuteur.current), []);
 
   // Premier chargement seulement : les pastilles relisent elles-mêmes.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -535,6 +608,9 @@ export default function CartePublique() {
   }, [etat.statut]);
 
   const donnees = etat.donnees;
+  // Avant la carte, les messages suivent la langue voulue ; ensuite celle de la carte.
+  const langue = donnees ? donnees.langue || 'fr' : langueAdresse || langueTelephone || 'fr';
+  const t = textes(langue);
   const platsParId = React.useMemo(() => new Map((donnees?.plats || []).map((p) => [p.id, p])), [donnees]);
   const ordre = React.useMemo(() => platsEnOrdre(donnees), [donnees]);
   const enPage = mode === 'page';
@@ -557,6 +633,16 @@ export default function CartePublique() {
 
   const produits = React.useMemo(() => commande?.produits || [], [commande]);
   const parPlat = React.useMemo(() => produitsParPlat(produits), [produits]);
+  // Une ligne de la commande porte le nom du plat dans la langue de la carte ;
+  // le libellé d'un format reste celui de la maison.
+  const articlesParCle = React.useMemo(() => new Map(articlesDe(produits).map((a) => [a.id, a])), [produits]);
+  const nomLigne = React.useCallback((l) => {
+    if (langue === 'fr') return l.nom;
+    const a = articlesParCle.get(l.id);
+    const pl = a ? platsParId.get(a.platId) : null;
+    if (!pl?.nom) return l.nom;
+    return a.format ? `${pl.nom}, ${a.format}` : pl.nom;
+  }, [langue, articlesParCle, platsParId]);
   const nb = commande ? nbArticles(panier) : 0;
   const gestes = enPage ? gestesPermis(donnees) : [];
 
@@ -567,7 +653,10 @@ export default function CartePublique() {
     if (!plat) return;
     retourFocus.current = declencheur || null;
     setIndice(false);
-    setOuverte(ficheClient(plat, donnees.recettes, donnees.accords, ficheId));
+    setOuverte(ficheClient(plat, donnees.recettes, donnees.accords, ficheId, langue));
+    if (compteur.current.fiche(donnees.adresse, platId) && !minuteur.current) {
+      minuteur.current = setTimeout(() => envoyerComptes(), ATTENTE_ENVOI);
+    }
   };
   const rendreFocus = () => {
     const el = retourFocus.current;
@@ -595,10 +684,16 @@ export default function CartePublique() {
     window.scrollTo({ top: 0 });
   }
 
+  function choisirLangue(version) {
+    if (bascule || !version || version.adresse === donnees?.adresse) return;
+    poserLangueDansAdresse(version.langue || 'fr');
+    choisirCarte(version.adresse);
+  }
+
   async function envoyer() {
     if (envoi || !commande) return;
     const manque = verifierEnvoi({ panier, produits, prenom, auBar: false, table: '', tableConnue: true });
-    if (manque) { setErreur(MESSAGES_COMMANDE[manque] || MESSAGES_COMMANDE.reseau); return; }
+    if (manque) { setErreur(manque); return; }
     setErreur(null);
     setEnvoi(true);
     try {
@@ -613,16 +708,16 @@ export default function CartePublique() {
       const code = r?.erreur || 'reseau';
       if (code === 'table') {
         // Le QR a changé : la carte se relit sans table, sans commande.
-        setErreur(MESSAGE_TABLE_QR);
+        setErreur('tableQr');
         setJeton('');
         charger(donnees.adresse, { suivre: false, jetonLu: '' });
         return;
       }
       if (code === 'rupture' || code === 'produit' || code === 'format' || code === 'ferme') {
         const c = await lireProduits(commande.slug);
-        if (!c) { setErreur(MESSAGES_COMMANDE.ferme); return; }
+        if (!c) { setErreur('ferme'); return; }
       }
-      setErreur(MESSAGES_COMMANDE[code] || MESSAGES_COMMANDE.reseau);
+      setErreur(code);
     } finally {
       setEnvoi(false);
     }
@@ -630,7 +725,7 @@ export default function CartePublique() {
 
   async function appeler(type) {
     const r = await appelerTable({ adresse: donnees.adresse || adresse, jeton, type, appareil });
-    return reponseAppel(type, r);
+    return reponseAppel(type, r, langue);
   }
 
   // Fenêtre du widget : la page demande au site de la fermer.
@@ -650,33 +745,36 @@ export default function CartePublique() {
   }, [mode, ouverte]);
 
   if (etat.statut === 'lecture') {
-    return <div style={s.message} aria-live="polite"><p style={s.messageTexte}>Chargement de la carte…</p></div>;
+    return <div style={s.message} aria-live="polite" lang={langue}><p style={s.messageTexte}>{t.chargement}</p></div>;
   }
   if (etat.statut === 'introuvable') {
     return (
-      <div style={s.message}>
-        <div style={s.messageTitre}>Carte indisponible</div>
-        <p style={s.messageTexte}>Cette carte n'est pas en ligne pour le moment. Demandez la carte à l'équipe.</p>
+      <div style={s.message} lang={langue}>
+        <div style={s.messageTitre}>{t.indisponible}</div>
+        <p style={s.messageTexte}>{t.indisponibleDetail}</p>
       </div>
     );
   }
   if (etat.statut === 'reseau') {
     return (
-      <div style={s.message}>
-        <div style={s.messageTitre}>La carte n'a pas pu être chargée</div>
-        <p style={s.messageTexte}>Vérifiez la connexion, puis réessayez.</p>
-        <button type="button" style={s.bouton} onClick={() => { setEtat({ statut: 'lecture' }); charger(); }}>Réessayer</button>
+      <div style={s.message} lang={langue}>
+        <div style={s.messageTitre}>{t.reseau}</div>
+        <p style={s.messageTexte}>{t.reseauDetail}</p>
+        <button type="button" style={s.bouton} onClick={() => { setEtat({ statut: 'lecture' }); charger(); }}>{t.reessayer}</button>
       </div>
     );
   }
 
   // La table, discrète, à la suite du nom de la carte : « Carte d'automne, table 7 ».
-  const tableLue = donnees.table ? libelleTable(donnees.table) : '';
-  const sousTitre = [donnees.nom, tableLue.replace(/^Table\b/, 'table')].filter(Boolean).join(', ');
+  const tableLue = donnees.table ? libelleTableLangue(donnees.table, langue) : '';
+  const sousTitre = [donnees.nom, t.enPhrase(tableLue)].filter(Boolean).join(', ');
   // Lot 2 : sans article dans la commande, « Commander » mène à la page de
   // commande (les boissons). Avec des articles, « Ma commande » les montre.
   const lien = enPage ? lienCommande(donnees.commande, donnees.table ? jeton : '') : '';
-  const cartes = Array.isArray(donnees.cartes) ? donnees.cartes : [];
+  // Lot 4 : une pastille par carte (dans la langue ouverte), puis les langues
+  // de la carte ouverte, sur la même rangée.
+  const cartes = cartesAffichees(donnees.cartes, langue);
+  const versions = versionsDuGroupe(donnees.cartes, donnees.groupe);
   const barre = nb > 0 || lien || gestes.length > 0;
 
   return (
@@ -690,32 +788,58 @@ export default function CartePublique() {
           <div style={s.actions}>
             {ordre.length > 0 && (
               <button type="button" style={s.bascule} onClick={() => setTexte((v) => !v)} aria-pressed={texte}>
-                {texte ? 'Voir la carte' : 'Version texte'}
+                {texte ? t.voirCarte : t.versionTexte}
               </button>
             )}
             {mode === 'modal' && (
-              <button type="button" style={s.fermerCarte} onClick={fermerFenetre} aria-label="Fermer la carte">×</button>
+              <button type="button" style={s.fermerCarte} onClick={fermerFenetre} aria-label={t.fermerCarte}>×</button>
             )}
           </div>
         </div>
-        {cartes.length > 1 && (
-          <nav style={s.pastilles} aria-label="Nos cartes">
-            {cartes.map((c) => {
-              const choisie = c.adresse === donnees.adresse;
-              return (
-                <button
-                  key={c.adresse}
-                  type="button"
-                  style={choisie ? { ...s.pastille, ...s.pastilleChoisie } : s.pastille}
-                  aria-pressed={choisie}
-                  disabled={bascule}
-                  onClick={() => choisirCarte(c.adresse)}
-                >
-                  {c.nom}
-                </button>
-              );
-            })}
-          </nav>
+        {(cartes.length > 1 || versions.length > 1) && (
+          <div style={s.pastilles}>
+            {versions.length > 1 && (
+              <nav style={s.groupePastilles} aria-label={t.langue}>
+                {versions.map((v) => {
+                  const l = v.langue || 'fr';
+                  const choisie = v.adresse === donnees.adresse;
+                  return (
+                    <button
+                      key={v.adresse}
+                      type="button"
+                      lang={l}
+                      style={choisie ? { ...s.pastille, ...s.pastilleChoisie } : s.pastille}
+                      aria-pressed={choisie}
+                      disabled={bascule}
+                      onClick={() => choisirLangue(v)}
+                    >
+                      {NOMS_LANGUES[l]}
+                    </button>
+                  );
+                })}
+              </nav>
+            )}
+            {cartes.length > 1 && versions.length > 1 && <span style={s.separateur} aria-hidden="true" />}
+            {cartes.length > 1 && (
+              <nav style={s.groupePastilles} aria-label={t.nosCartes}>
+                {cartes.map((c) => {
+                  const choisie = c.adresse === donnees.adresse;
+                  return (
+                    <button
+                      key={c.adresse}
+                      type="button"
+                      style={choisie ? { ...s.pastille, ...s.pastilleChoisie } : s.pastille}
+                      aria-pressed={choisie}
+                      disabled={bascule}
+                      onClick={() => choisirCarte(c.adresse)}
+                    >
+                      {c.nom}
+                    </button>
+                  );
+                })}
+              </nav>
+            )}
+          </div>
         )}
       </header>
 
@@ -724,7 +848,7 @@ export default function CartePublique() {
           <div key={page.id} style={s.page}>
             <img
               src={page.image}
-              alt={`Carte, page ${i + 1}`}
+              alt={t.pageCarte(i + 1)}
               width={page.largeur}
               height={page.hauteur}
               style={s.image}
@@ -740,11 +864,11 @@ export default function CartePublique() {
                   key={z.id}
                   type="button"
                   className="carte-zone"
-                  aria-label={`${plat.nom}${plat.rupture ? ', épuisé pour aujourd\'hui' : ''}${n ? `, ${n} dans votre commande` : ''} : voir la fiche`}
+                  aria-label={t.zone(plat.nom, plat.rupture, n)}
                   style={{ ...s.zone, left: `${z.x * 100}%`, top: `${z.y * 100}%`, width: `${z.largeur * 100}%`, height: `${z.hauteur * 100}%` }}
                   onClick={(e) => ouvrir(z.plat, z.fiche, e.currentTarget)}
                 >
-                  {plat.rupture && <><span style={s.voileEpuise} /><span style={s.epuise}>Épuisé aujourd'hui</span></>}
+                  {plat.rupture && <><span style={s.voileEpuise} /><span style={s.epuise}>{t.epuiseAujourdhui}</span></>}
                   {n > 0 && <span style={s.dansCommande}>{n}</span>}
                 </button>
               );
@@ -755,11 +879,11 @@ export default function CartePublique() {
         {texte && (
           <div style={s.liste}>
             {ordre.map(({ plat, fiche }) => {
-              const f = ficheClient(plat, donnees.recettes, donnees.accords, fiche);
+              const f = ficheClient(plat, donnees.recettes, donnees.accords, fiche, langue);
               const n = f.rupture ? 0 : quantitePlat(plat.id);
               return (
                 <button key={plat.id} type="button" style={s.ligne} onClick={(e) => ouvrir(plat.id, fiche, e.currentTarget)}>
-                  <span style={s.ligneNom}>{f.nom}{f.rupture ? ' (épuisé)' : ''}{n ? ` (${n} dans votre commande)` : ''}</span>
+                  <span style={s.ligneNom}>{f.nom}{f.rupture ? ` ${t.epuiseCourt}` : ''}{n ? ` ${t.dansCommandeN(n)}` : ''}</span>
                   {f.prix && <span style={s.lignePrix}>{f.prix}</span>}
                 </button>
               );
@@ -767,7 +891,7 @@ export default function CartePublique() {
           </div>
         )}
 
-        <p style={s.pied}>Prix en CHF. {PHRASE_ALLERGIES_CARTE}</p>
+        <p style={s.pied}>{t.prixChf} {t.allergiesCarte}</p>
       </main>
 
       {indice && !texte && ordre.length > 0 && (
@@ -776,7 +900,7 @@ export default function CartePublique() {
           style={barre ? { ...s.indice, bottom: `calc(${BAS} + 64px)` } : s.indice}
           role="status"
         >
-          Touchez un plat pour voir sa fiche.
+          {t.indice}
         </div>
       )}
       {barre && (
@@ -784,7 +908,7 @@ export default function CartePublique() {
           {gestes.length > 0 && (
             <button type="button" className="carte-commander" style={s.service} onClick={(e) => ouvrirFeuille('service', e.currentTarget)}>
               <BellRing size={18} aria-hidden="true" />
-              <span>Service</span>
+              <span>{t.service}</span>
             </button>
           )}
           {nb > 0 && (
@@ -796,14 +920,15 @@ export default function CartePublique() {
               onClick={(e) => ouvrirFeuille('commande', e.currentTarget)}
             >
               <ShoppingBag size={18} aria-hidden="true" />
-              <span>Ma commande, {articlesLibelle(nb)}</span>
+              <span>{t.maCommandeArticles(t.articles(nb))}</span>
             </button>
           )}
-          {nb === 0 && lien && <a className="carte-commander" href={lien} style={s.commander}>Commander</a>}
+          {nb === 0 && lien && <a className="carte-commander" href={lien} style={s.commander}>{t.commander}</a>}
         </div>
       )}
       {ouverte && (
         <FicheClient
+          t={t}
           fiche={ouverte}
           articles={articlesDuPlat(parPlat.get(ouverte.id))}
           panier={panier}
@@ -814,9 +939,11 @@ export default function CartePublique() {
       )}
       {feuille === 'commande' && (commande || resultat) && (
         <FeuilleCommande
+          t={t}
           table={tableLue}
           panier={panier}
           produits={produits}
+          nomLigne={nomLigne}
           setPanier={setPanier}
           envoi={envoi}
           erreur={erreur}
@@ -828,7 +955,7 @@ export default function CartePublique() {
         />
       )}
       {feuille === 'service' && gestes.length > 0 && (
-        <FeuilleService gestes={gestes} table={tableLue} onAppeler={appeler} onFermer={fermerFeuille} />
+        <FeuilleService t={t} gestes={gestes} table={tableLue} onAppeler={appeler} onFermer={fermerFeuille} />
       )}
     </>
   );

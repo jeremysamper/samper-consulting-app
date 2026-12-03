@@ -192,7 +192,7 @@ test('démo : la carte selon l\'heure, les gestes avec une table, l\'appel déj�
   assert.equal(carteDemoPublique('', 'demo-midi', h(12)).nom, 'Menu de midi');
   assert.deepEqual(carteDemoPublique(sept, 'demo', h(20)).appels, { serveur: true, addition: true });
   assert.equal(carteDemoPublique('', 'demo', h(20)).appels, null);
-  assert.equal(carteDemoPublique('', 'demo', h(20)).cartes.length, 2);
+  assert.equal(carteDemoPublique('', 'demo', h(20)).cartes.length, 3);
   assert.deepEqual(await appelDemo({ jeton: sept, type: 'serveur' }), { ok: true });
   assert.deepEqual(await appelDemo({ jeton: sept, type: 'serveur' }), { ok: true, deja: true });
   assert.deepEqual(await appelDemo({ jeton: 'faux', type: 'serveur' }), { erreur: 'indisponible' });
@@ -205,4 +205,119 @@ test('démo : les plats de la carte se commandent, sauf le plat épuisé', () =>
   assert.ok(plats.includes(PLAT_EPUISE_DEMO));
   assert.ok(!ids.has(PLAT_EPUISE_DEMO));
   assert.ok(plats.filter((id) => id !== PLAT_EPUISE_DEMO).every((id) => ids.has(id)));
+});
+
+// ── Lot 4 : les langues ──
+import {
+  articlesLibelle, cartesAffichees, langueAppareil, langueDepuisRecherche, libelleTableLangue,
+  versionVoulue, versionsDuGroupe, LIBELLES_ACCORD, SANS_FICHE,
+} from './regles.js';
+
+const G = 'g-1';
+const VERSIONS = [
+  { adresse: 'soir', langue: 'fr', groupe: G, plages: [] },
+  { adresse: 'boissons', langue: 'fr', groupe: null, plages: [] },
+  { adresse: 'soir-en', langue: 'en', groupe: G, plages: [] },
+  { adresse: 'soir-de', langue: 'de', groupe: G, plages: [] },
+];
+
+test('lot 4 : le français de la page reste celui du lot 3', () => {
+  assert.equal(AUCUN_ALLERGENE, 'Aucun allergène déclaré sur nos fiches.');
+  assert.equal(SANS_FICHE, 'Demandez à l\'équipe avant de commander.');
+  assert.deepEqual(LIBELLES_ACCORD, { vin: 'Vin', cocktail: 'Cocktail', spiritueux: 'Spiritueux', the: 'Thé', sans_alcool: 'Sans alcool' });
+  assert.equal(articlesLibelle(1), '1 article');
+  assert.equal(articlesLibelle(3), '3 articles');
+  assert.equal(GESTES.addition.question('Table 7'), 'Voulez-vous demander l\'addition pour la table 7 ?');
+});
+
+test('lot 4 : la fiche dans la langue de la carte', () => {
+  const f = ficheClient({ id: 'p', nom: 'Beef fillet', recettes: ['r1'] }, recettes, { fs1: [{ type: 'vin', nom: 'Chasselas' }, { type: 'autre', nom: 'Jus' }] }, 'fs1', 'en');
+  assert.equal(f.nom, 'Beef fillet');
+  assert.equal(f.allergenes, 'Gluten, Milk');
+  assert.deepEqual(f.accords.map((a) => a.type), ['Wine', 'Pairing']);
+  const g = ficheClient({ id: 'p', nom: 'X', recettes: [] }, [], {}, null, 'de');
+  assert.equal(g.sansFiche, true);
+  assert.notEqual(g.allergenes, SANS_FICHE);
+  assert.equal(ficheClient({ id: 'p', nom: 'X', recettes: [] }, [], {}, null, 'xx').allergenes, SANS_FICHE);
+  assert.equal(articlesLibelle(2, 'en'), '2 items');
+});
+
+test('lot 4 : les gestes et leurs réponses dans la langue de la carte', () => {
+  assert.notEqual(reponseAppel('serveur', { ok: true }, 'en').texte, GESTES.serveur.fait);
+  assert.equal(reponseAppel('serveur', { erreur: 'inconnu' }, 'xx').texte, reponseAppel('serveur', null).texte);
+});
+
+test('lot 4 : le libellé de la table suit la langue, un nom de la maison reste tel quel', () => {
+  assert.equal(libelleTableLangue('7', 'fr'), 'Table 7');
+  assert.equal(libelleTableLangue('7', 'de'), 'Tisch 7');
+  assert.equal(libelleTableLangue('Table 12', 'it'), 'Tavolo 12');
+  assert.equal(libelleTableLangue('Table du chef', 'de'), 'Table du chef');
+  assert.equal(libelleTableLangue('Terrasse', 'es'), 'Table Terrasse');
+  assert.equal(libelleTableLangue('', 'en'), '');
+});
+
+test('lot 4 : langue de l\'adresse et du téléphone', () => {
+  assert.equal(langueDepuisRecherche('?l=en'), 'en');
+  assert.equal(langueDepuisRecherche('?t=abc&l=DE'), 'de');
+  assert.equal(langueDepuisRecherche('?l=ru'), '');
+  assert.equal(langueDepuisRecherche(''), '');
+  assert.equal(langueAppareil(['de-CH', 'fr-CH']), 'de');
+  assert.equal(langueAppareil(['ru-RU', 'en-GB']), '');
+  assert.equal(langueAppareil('pt-BR'), 'pt');
+  assert.equal(langueAppareil(null), '');
+});
+
+test('lot 4 : versions du groupe, dans l\'ordre des langues, une par langue', () => {
+  assert.deepEqual(versionsDuGroupe(VERSIONS, G).map((v) => v.adresse), ['soir', 'soir-en', 'soir-de']);
+  assert.deepEqual(versionsDuGroupe(VERSIONS, null), []);
+  assert.deepEqual(versionsDuGroupe([...VERSIONS, { adresse: 'soir-en2', langue: 'en', groupe: G }], G).length, 3);
+});
+
+test('lot 4 : la version voulue au premier chargement', () => {
+  const fr = { langue: 'fr', groupe: G, cartes: VERSIONS };
+  const en = { langue: 'en', groupe: G, cartes: VERSIONS };
+  assert.equal(versionVoulue({ donnees: fr, langueAdresse: 'en', langueTelephone: 'de' }), 'soir-en');
+  assert.equal(versionVoulue({ donnees: fr, langueAdresse: '', langueTelephone: 'de' }), 'soir-de');
+  assert.equal(versionVoulue({ donnees: fr, langueAdresse: 'it', langueTelephone: 'es' }), '');
+  assert.equal(versionVoulue({ donnees: en, langueAdresse: '', langueTelephone: '' }), 'soir');
+  assert.equal(versionVoulue({ donnees: en, langueAdresse: 'en', langueTelephone: 'fr' }), '');
+  assert.equal(versionVoulue({ donnees: { langue: 'fr', groupe: null, cartes: VERSIONS }, langueAdresse: 'en' }), '');
+  assert.equal(versionVoulue({ donnees: null, langueAdresse: 'en' }), '');
+});
+
+test('lot 4 : une pilule de carte par groupe, dans la langue ouverte', () => {
+  assert.deepEqual(cartesAffichees(VERSIONS, 'en').map((c) => c.adresse), ['soir-en', 'boissons']);
+  assert.deepEqual(cartesAffichees(VERSIONS, 'it').map((c) => c.adresse), ['soir', 'boissons']);
+  assert.deepEqual(cartesAffichees(null), []);
+});
+
+test('lot 4 : la carte selon l\'heure garde la langue de la carte demandée', () => {
+  const cartes = [
+    { adresse: 'soir', langue: 'fr', plages: [{ de: '18:00', a: '23:00' }] },
+    { adresse: 'midi', langue: 'fr', plages: [{ de: '11:00', a: '15:00' }] },
+    { adresse: 'soir-en', langue: 'en', plages: [{ de: '18:00', a: '23:00' }] },
+    { adresse: 'midi-en', langue: 'en', plages: [{ de: '11:00', a: '15:00' }] },
+  ];
+  assert.equal(carteServie({ demandee: 'soir-en', cartes, minutes: h(12) }), 'midi-en');
+  assert.equal(carteServie({ demandee: 'soir', cartes, minutes: h(12) }), 'midi');
+  assert.equal(carteServie({ demandee: 'soir-en', cartes: cartes.slice(0, 3), minutes: h(12) }), 'midi');
+});
+
+test('lot 4 : la démo a sa carte anglaise, du même groupe, plats traduits', () => {
+  const fr = carteDemoPublique('', 'demo', h(20));
+  const en = carteDemoPublique('', 'demo-en', h(20));
+  assert.equal(fr.langue, 'fr');
+  assert.equal(en.langue, 'en');
+  assert.equal(en.groupe, fr.groupe);
+  assert.deepEqual(versionsDuGroupe(en.cartes, en.groupe).map((v) => v.adresse), ['demo', 'demo-en']);
+  assert.equal(versionVoulue({ donnees: fr, langueAdresse: 'en' }), 'demo-en');
+  assert.equal(versionVoulue({ donnees: fr, langueTelephone: 'de' }), '');
+  assert.deepEqual(cartesAffichees(en.cartes, 'en').map((c) => c.adresse), ['demo-en', 'demo-midi']);
+  const boeufFr = fr.plats.find((p) => p.id === 'pl-boeuf');
+  const boeufEn = en.plats.find((p) => p.id === 'pl-boeuf');
+  assert.equal(boeufEn.nom, 'Beef fillet, pepper sauce');
+  assert.notEqual(boeufEn.description, boeufFr.description);
+  assert.equal(boeufEn.prix, boeufFr.prix);
+  assert.deepEqual(en.pages[0].zones.map((z) => z.plat), fr.pages[0].zones.map((z) => z.plat));
+  assert.equal(carteDemoPublique('', 'demo-en', h(12)).servir, 'demo-midi');
 });

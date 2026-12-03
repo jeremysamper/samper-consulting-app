@@ -35,9 +35,14 @@ import { dateComparable } from '../previsions/rapport/periodesRapport.js';
 import { ORDRE_ANALYSES, RACCOURCIS, demandeRaccourci } from './raccourcisStatistiques.js';
 import { QUESTIONS, demandeQuestion } from './questionsStatistiques.js';
 import { useReglagesModule } from '../../hooks/useReglagesModule.js';
+import { carteInteractiveActive } from './carteInteractiveLecture.js';
 
 // Le rapport complet de la caisse, chargé à sa première ouverture.
 const RapportCaisse = lazy(() => import('./RapportCaisse.jsx'));
+// Lot 4 de la carte par QR : la vue « Carte interactive », hors du catalogue
+// des mesures (compteurs anonymes de la carte en ligne), chargée à son ouverture.
+const CarteInteractive = lazy(() => import('./CarteInteractive.jsx'));
+const ANALYSE_CARTE = 'carte_interactive';
 
 // ═════════════════════════════════════════════════════════════════════
 // Statistiques : tous les chiffres que la personne voit ailleurs dans l'app,
@@ -368,6 +373,13 @@ export default function Statistiques({ user, etablissement }) {
   const [filtresOuverts, setFiltresOuverts] = useState(false);
   const [vuesOuvertes, setVuesOuvertes] = useState(false);
   const [pdfEnCours, setPdfEnCours] = useState(false);
+  // La pilule « Carte interactive » : seulement pour une maison qui en a une.
+  const [carteActive, setCarteActive] = useState(false);
+  useEffect(() => {
+    let vivant = true;
+    carteInteractiveActive(etabId).then((oui) => { if (vivant) setCarteActive(oui); });
+    return () => { vivant = false; };
+  }, [etabId]);
   const reglages = useUserSettings([CLE_VUE, CLE_VUES]);
   // Lot 5 : vue d'office de la maison (Réglages > Statistiques), pour qui n'a
   // pas encore de vue à lui.
@@ -728,11 +740,16 @@ export default function Statistiques({ user, etablissement }) {
   // pour qui voit sa famille et au moins une de ses mesures (D11).
   const analyses = useMemo(() => {
     const ouvertes = signatureFamilles ? signatureFamilles.split(',') : [];
-    return ORDRE_ANALYSES
+    const liste = ORDRE_ANALYSES
       .filter((id) => RACCOURCIS[id] && ouvertes.includes(RACCOURCIS[id].famille) && RACCOURCIS[id].vues.some((v) => vueVisible(id, v)))
       .map((id) => ({ id, label: RACCOURCIS[id].libelle }));
-  }, [signatureFamilles, vueVisible]);
+    return carteActive ? [...liste, { id: ANALYSE_CARTE, label: 'Carte interactive' }] : liste;
+  }, [signatureFamilles, vueVisible, carteActive]);
   const choisirAnalyse = (id) => {
+    if (id === ANALYSE_CARTE) {
+      setRaccourci({ id: ANALYSE_CARTE, vue: ANALYSE_CARTE });
+      return;
+    }
     if (id === 'libre') {
       setRaccourci(null);
       setVue(maVue.current || nettoyerVue(reglages.settings[CLE_VUE], mesures, aujourdhui));
@@ -809,7 +826,7 @@ export default function Statistiques({ user, etablissement }) {
         <>
           {analyses.length ? (
             <div data-stat-analyses="" style={{ minWidth: 0 }}>
-              <SegmentedTabs tabs={[{ id: 'libre', label: 'Ma vue' }, ...analyses]} active={raccourci && RACCOURCIS[raccourci.id] ? raccourci.id : (raccourci ? '' : 'libre')} onChange={choisirAnalyse} retourLigne />
+              <SegmentedTabs tabs={[{ id: 'libre', label: 'Ma vue' }, ...analyses]} active={raccourci && (RACCOURCIS[raccourci.id] || raccourci.id === ANALYSE_CARTE) ? raccourci.id : (raccourci ? '' : 'libre')} onChange={choisirAnalyse} retourLigne />
             </div>
           ) : null}
           {questions.length ? (
@@ -836,6 +853,10 @@ export default function Statistiques({ user, etablissement }) {
           {ecranMonte === 'rapport_caisse' ? (
             <Suspense fallback={<div style={st.etat}>Lecture en cours</div>}>
               <RapportCaisse etablissement={etablissement} onRetour={quitterEcranMonte} />
+            </Suspense>
+          ) : raccourci?.id === ANALYSE_CARTE ? (
+            <Suspense fallback={<div style={st.etat}>Lecture en cours</div>}>
+              <CarteInteractive etablissement={etablissement} etroit={etroit} />
             </Suspense>
           ) : (
           <>
