@@ -18,7 +18,7 @@
 import { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { connecter, clientAnonyme, clientService, persona, psql, sqlTexte, testComportement as test, testSchema } from './outils.mjs';
+import { connecter, clientAnonyme, clientService, persona, psql, psqlEnFond, sqlTexte, testComportement as test, testSchema } from './outils.mjs';
 import { MOT_DE_PASSE_LOCAL } from '../scripts/generer-donnees.mjs';
 
 const A = 'etab-alpha';
@@ -304,6 +304,118 @@ test('absences : la ligne confidentielle suit l\'absence (personne, maison, supp
   assert.throws(() => psql(`begin;
 insert into public.absences_motifs (absence_id, etablissement_id, user_id, motif) values (${L(nouvelId('orphelin'))}, ${L(A)}, ${L(u.salarie.id)}, 'conge');
 commit;`), /absences_motifs_absence_id_fkey/, 'un motif sans absence est refusé à la validation');
+});
+
+// ── Lecture et modification : droit planning et droit motifs ─────────────────
+// Réserve de la revue de P0-B-03 (partie 1, section 2.2) : lire les motifs ne
+// donne pas le droit de les corriger. Quatre comptes d'essai du même rôle
+// (cuisinier, sans aucun des deux droits par défaut), cases posées sur la
+// personne. Corriger le motif d'un collègue, par la fonction
+// absence_motif_corriger (SECURITY DEFINER) comme par une écriture sur
+// absences, et réattribuer une absence à une autre personne ou à une autre
+// maison exigent le droit de gérer le planning ET le droit sur les motifs.
+
+const MATRICE = [
+  { cle: 'ni-planning-ni-motifs', planning: false, motifs: false },
+  { cle: 'planning-seul', planning: true, motifs: false },
+  { cle: 'motifs-seuls', planning: false, motifs: true },
+  { cle: 'planning-et-motifs', planning: true, motifs: true },
+];
+
+test('lecture et modification : matrice droit planning et droit motifs ; corriger le motif d\'un collègue ou réattribuer exige les deux', async () => {
+  const collegue = await compteEssai('matrice-collegue', 'cuisinier', [A, B]);
+  const autre = await compteEssai('matrice-autre', 'cuisinier', [A, B]);
+  const constats = [];
+  for (const m of MATRICE) {
+    const x = await compteEssai(`matrice-${m.cle}`, 'cuisinier', [A, B], { 'manage:planning': m.planning, 'manage:absences_motifs': m.motifs });
+    const peut = m.planning && m.motifs;
+    const etat = (id) => psql(`select a.user_id || ':' || a.etablissement_id || ':' || m.user_id || ':' || m.etablissement_id || ':' || m.motif
+      from public.absences a join public.absences_motifs m on m.absence_id = a.id where a.id = ${L(id)};`);
+    const attendu = (id, userId, etab, motif) => `${userId}:${etab}:${userId}:${etab}:${motif}`;
+
+    // 1. Lecture confidentielle.
+    const lu = absence({ userId: collegue.id, motif: 'formation', s: `m-lu-${m.cle}` });
+    const lecture = await lireMotif(x.client, lu);
+    assert.ifError(lecture.error);
+    assert.deepEqual(lecture.data.map((r) => r.motif), m.motifs ? ['formation'] : [], `${m.cle} : lecture du motif d'un collègue`);
+    const neutre = await lireAbsence(x.client, lu, 'id, motif');
+    assert.deepEqual(neutre.data.map((r) => r.motif), [NEUTRE], `${m.cle} : absences ne rend que la valeur neutre`);
+
+    // 2. Correction par la fonction SECURITY DEFINER.
+    const viaFonction = absence({ userId: collegue.id, motif: 'formation', s: `m-rpc-${m.cle}` });
+    const rpc = await x.client.rpc('absence_motif_corriger', { p_absence_id: viaFonction, p_motif: 'vacances' });
+    constats.push(`${m.cle} : fonction ${rpc.error ? `refus ${rpc.error.code} ${rpc.error.details}` : 'acceptée'}`);
+    if (peut) assert.ifError(rpc.error);
+    else assert.equal(rpc.error?.details, 'ABSENCE_MOTIF_RESERVE', `${m.cle} : absence_motif_corriger doit refuser : ${JSON.stringify(rpc.error)}, état après l'appel ${etat(viaFonction)}`);
+    assert.equal(etat(viaFonction), attendu(viaFonction, collegue.id, A, peut ? 'vacances' : 'formation'), `${m.cle} : motif après la fonction`);
+
+    // 3. Correction par une écriture sur absences.
+    const viaTable = absence({ userId: collegue.id, motif: 'formation', s: `m-maj-${m.cle}` });
+    const maj = await x.client.from('absences').update({ motif: 'conge' }).eq('id', viaTable).select('id');
+    constats.push(`${m.cle} : écriture du motif ${maj.error ? `refus ${maj.error.code} ${maj.error.details}` : `${(maj.data || []).length} ligne(s)`}`);
+    if (peut) assert.equal(maj.data?.length, 1, `${m.cle} : ${JSON.stringify(maj.error)}`);
+    else if (m.planning) assert.equal(maj.error?.details, 'ABSENCE_MOTIF_RESERVE', `${m.cle} : ${JSON.stringify(maj)}`);
+    else assert.deepEqual([maj.error, maj.data], [null, []], `${m.cle} : sans le droit planning, aucune ligne modifiable`);
+    assert.equal(etat(viaTable), attendu(viaTable, collegue.id, A, peut ? 'conge' : 'formation'), `${m.cle} : motif après l'écriture`);
+
+    // 4. Réattribution à une autre personne de la maison.
+    const personne = absence({ userId: collegue.id, motif: 'formation', s: `m-pers-${m.cle}` });
+    const rp = await x.client.from('absences').update({ user_id: autre.id }).eq('id', personne).select('id');
+    constats.push(`${m.cle} : autre personne ${rp.error ? `refus ${rp.error.code} ${rp.error.details}` : `${(rp.data || []).length} ligne(s)`}`);
+    if (peut) assert.equal(rp.data?.length, 1, `${m.cle} : ${JSON.stringify(rp.error)}`);
+    else if (m.planning) assert.equal(rp.error?.details, 'ABSENCE_MOTIF_RESERVE', `${m.cle} : ${JSON.stringify(rp)}`);
+    else assert.deepEqual([rp.error, rp.data], [null, []], `${m.cle} : réattribution de personne`);
+    assert.equal(etat(personne), attendu(personne, peut ? autre.id : collegue.id, A, 'formation'), `${m.cle} : personne après réattribution`);
+
+    // 5. Réattribution à une autre maison de la même personne.
+    const maison = absence({ userId: collegue.id, motif: 'formation', s: `m-mais-${m.cle}` });
+    const rm = await x.client.from('absences').update({ etablissement_id: B }).eq('id', maison).select('id');
+    constats.push(`${m.cle} : autre maison ${rm.error ? `refus ${rm.error.code} ${rm.error.details}` : `${(rm.data || []).length} ligne(s)`}`);
+    if (peut) assert.equal(rm.data?.length, 1, `${m.cle} : ${JSON.stringify(rm.error)}`);
+    else if (m.planning) assert.equal(rm.error?.details, 'ABSENCE_MOTIF_RESERVE', `${m.cle} : ${JSON.stringify(rm)}`);
+    else assert.deepEqual([rm.error, rm.data], [null, []], `${m.cle} : réattribution de maison`);
+    assert.equal(etat(maison), attendu(maison, collegue.id, peut ? B : A, 'formation'), `${m.cle} : maison après réattribution`);
+  }
+  console.log(`matrice lecture et modification :\n  ${constats.join('\n  ')}`);
+});
+
+// ── Cohérence des identités (revue de P0-B-03, partie 1, section 2.4) ─────────
+
+const ECARTS_IDENTITE = `select count(*) from public.absences a full join public.absences_motifs m on m.absence_id = a.id
+  where a.id is null or m.absence_id is null or a.etablissement_id is distinct from m.etablissement_id or a.user_id is distinct from m.user_id`;
+
+test('identités : l\'identifiant d\'une absence change, sa ligne confidentielle le suit ; personne extérieure refusée', async () => {
+  const id = absence({ userId: u.salarie.id, motif: 'formation', s: 'ident' });
+  const nouvel = nouvelId('ident-renomme');
+  const r = await c.patron_alpha.from('absences').update({ id: nouvel }).eq('id', id).select('id');
+  assert.ifError(r.error);
+  assert.equal(r.data?.length, 1);
+  assert.equal(psql(`select count(*) from public.absences_motifs where absence_id = ${L(id)};`), '0', 'plus de ligne sous l\'ancien identifiant');
+  assert.equal(psql(`select user_id || ':' || etablissement_id || ':' || motif from public.absences_motifs where absence_id = ${L(nouvel)};`), `${u.salarie.id}:${A}:formation`);
+  // Personne d'une autre maison : refusée à la création comme à la réattribution.
+  const exterieur = await c.patron_alpha.from('absences').update({ user_id: persona('patron_beta').id }).eq('id', nouvel).select('id');
+  assert.equal(exterieur.error?.code, '42501', `réattribution à une personne d'une autre maison : ${JSON.stringify(exterieur)}`);
+  assert.equal(psql(`select user_id from public.absences_motifs where absence_id = ${L(nouvel)};`), u.salarie.id);
+  const creation = await c.patron_alpha.from('absences').insert({ id: nouvelId('ident-ext'), etablissement_id: A, user_id: u.fdc.id, motif: 'conge', date_debut: '2027-04-01', date_fin: '2027-04-01', statut: 'acceptee' }).select('id');
+  assert.equal(creation.error?.code, '42501', `création pour une personne d'une autre maison : ${JSON.stringify(creation)}`);
+});
+
+test('identités : deux créations concurrentes du même identifiant, la première gagne et garde son motif', async () => {
+  const id = nouvelId('concurrence');
+  const premiere = psqlEnFond(`begin;
+insert into public.absences (id, etablissement_id, user_id, motif, date_debut, date_fin, statut) values (${L(id)}, ${L(A)}, ${L(u.salarie.id)}, 'formation', '2027-05-03', '2027-05-03', 'acceptee');
+select pg_sleep(1.5);
+commit;`);
+  await attendre(400);
+  assert.throws(() => psql(`insert into public.absences (id, etablissement_id, user_id, motif, date_debut, date_fin, statut) values (${L(id)}, ${L(A)}, ${L(u.collegue.id)}, 'vacances', '2027-05-04', '2027-05-04', 'acceptee');`),
+    /absences_pkey|duplicate key/, 'la seconde création du même identifiant échoue');
+  await premiere;
+  assert.equal(psql(`select a.user_id || ':' || m.user_id || ':' || m.motif from public.absences a join public.absences_motifs m on m.absence_id = a.id where a.id = ${L(id)};`),
+    `${u.salarie.id}:${u.salarie.id}:formation`, 'la ligne confidentielle reste celle de la première création');
+});
+
+test('identités : chaque absence a exactement sa ligne confidentielle, même personne et même maison', () => {
+  assert.equal(psql(`${ECARTS_IDENTITE};`), '0');
 });
 
 // ── Temps réel ────────────────────────────────────────────────────────────────

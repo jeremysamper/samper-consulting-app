@@ -1,7 +1,7 @@
 // Outils communs des tests de la base locale (lot P0-A).
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { test as testNode } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { createClient } from '@supabase/supabase-js';
@@ -86,6 +86,20 @@ export const sqlTexte = (v) => (v === null || v === undefined ? 'null' : `'${Str
 export function psql(requete) {
   verifierAvantDestruction();
   return execFileSync('docker', ['exec', '-i', CONTENEUR_DB, 'psql', '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', '-tA'], { input: requete, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim();
+}
+
+/** psql sans attendre la fin : une session qui garde sa transaction ouverte pendant un autre essai. */
+export function psqlEnFond(requete) {
+  verifierAvantDestruction();
+  return new Promise((resolve, reject) => {
+    const p = spawn('docker', ['exec', '-i', CONTENEUR_DB, 'psql', '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', '-tA'], { stdio: ['pipe', 'pipe', 'pipe'] });
+    let sortie = '';
+    let erreur = '';
+    p.stdout.on('data', (d) => { sortie += d; });
+    p.stderr.on('data', (d) => { erreur += d; });
+    p.on('close', (code) => (code === 0 ? resolve(sortie.trim()) : reject(new Error(erreur || `psql ${code}`))));
+    p.stdin.end(requete);
+  });
 }
 
 // Phases du banc (P0-B-04-PRE). Un test qui exécute du DDL sur des objets partagés

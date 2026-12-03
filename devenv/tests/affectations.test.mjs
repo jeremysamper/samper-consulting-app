@@ -17,9 +17,7 @@ import { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
-import { spawn } from 'node:child_process';
-import { connecter, clientService, persona, psql, sqlTexte, testComportement as test, testSchema } from './outils.mjs';
-import { CONTENEUR_DB, verifierAvantDestruction } from '../scripts/garde-local.mjs';
+import { connecter, clientService, persona, psql, psqlEnFond, sqlTexte, testComportement as test, testSchema } from './outils.mjs';
 import { planReprendre } from '../../src/modules/planning/planningDuplication.js';
 
 const A = 'etab-alpha';
@@ -60,20 +58,6 @@ function releve(sortie) {
 /** Texte d'une migration sans ses lignes begin; et commit;, pour la jouer dans une transaction annulée. */
 const sansTransaction = (f) => fs.readFileSync(f, 'utf8').split(/\r?\n/)
   .filter((l) => !/^\s*(begin|commit)\s*;\s*$/i.test(l)).join('\n');
-
-/** psql sans attendre la fin : une session qui garde sa transaction ouverte pendant un autre essai. */
-function psqlEnFond(requete) {
-  verifierAvantDestruction();
-  return new Promise((resolve, reject) => {
-    const p = spawn('docker', ['exec', '-i', CONTENEUR_DB, 'psql', '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', '-tA'], { stdio: ['pipe', 'pipe', 'pipe'] });
-    let sortie = '';
-    let erreur = '';
-    p.stdout.on('data', (d) => { sortie += d; });
-    p.stderr.on('data', (d) => { erreur += d; });
-    p.on('close', (code) => (code === 0 ? resolve(sortie.trim()) : reject(new Error(erreur || `psql ${code}`))));
-    p.stdin.end(requete);
-  });
-}
 
 /**
  * Fonction d'essai de la session : exécute un ordre, sous un rôle si demandé,
