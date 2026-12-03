@@ -2214,6 +2214,7 @@ export const UI_GLOSSARY_DE = {
   "occupée": "besetzt",
   "occupées": "besetzt",
   "plats prêts": "Gerichte bereit",
+  "plat prêt": "Gericht bereit",
   "à commander": "zu bestellen",
   "Affichage du plan": "Anzeige des Plans",
   "Séparer la tablée": "Tischgruppe trennen",

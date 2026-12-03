@@ -882,27 +882,62 @@
   }
 }
 
-/* ── Direction Galet ─────────────────────────────────────────────────────────
-   Une fiche est une carte blanche, sa photo dedans (ou le visuel de
-   remplacement quand la fiche n'en a pas) ; la carte ouverte pose chaque
-   section dans sa carte (ingrédients, étapes, dressage, conservation, notes)
-   et les allergènes dans la leur. Une sous-section (congélation, durées de
-   vie) reste à plat dans sa carte. La fiche ouverte des Fiches salle
-   (.fv-fiche-cols--salle) garde sa page : le serveur la lit sans défiler.
-   Rien ici n'est lu par un export : les fiches en PDF sont dessinées depuis
-   les données. */
+/* ── Fiches en cartes (02.12.2026) ───────────────────────────────────────────
+   Une vignette est une carte : fond --zone, rayon --r-lg, filet --rule-soft,
+   sans ombre. Une vraie photo épouse ses angles du haut ; sans photo (ou
+   photo cassée), la carte commence par le nom du plat, sans visuel de
+   remplacement ni hauteur réservée. Le nom s'écrit en entier sous la photo.
+   La fiche ouverte range ses sections par l'espacement et un filet entre
+   deux sections, sans carte autour de chacune ; sans photo, elle commence
+   par son titre. Rien ici n'est lu par un export : les fiches en PDF sont
+   dessinées depuis les données. */
 .fv-vignette {
-  padding: 10px 10px 14px;
+  gap: 0;
+  padding: 0;
   border-radius: var(--r-lg);
   background: var(--zone);
-  box-shadow: inset 0 0 0 1px var(--rule-soft), var(--sh);
+  box-shadow: inset 0 0 0 1px var(--rule-soft);
+  overflow: hidden;
 }
+.fv-vignette .fv-ouvrir {
+  gap: 0;
+  border-radius: 0;
+}
+.fv-vignette .fv-ouvrir:focus-visible { outline-offset: -3px; }
 .fv-vignette .fv-cadre-photo {
-  border-radius: var(--r);
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--piste);
+}
+.fv-cadre-photo:has(> .fv-remplacement) { display: none; }
+.fv-vignette .fv-texte { gap: 6px; padding: 12px 14px; }
+.fv-vignette .fv-liens { padding: 0 14px 4px; }
+.fv-vignette .fv-actions { margin-top: auto; padding: 4px 14px 14px; }
+.fv-nom-ligne {
+  font-size: var(--t2);
+  font-weight: var(--g3);
+  line-height: 1.3;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+@container fv (min-width: 600px) {
+  .fv-nom-ligne { font-size: var(--t3); line-height: 1.25; }
+}
+.fv-texte .fv-pastille {
+  position: static;
+  align-self: flex-start;
+  background: var(--piste);
   box-shadow: none;
 }
-.fv-vignette .fv-texte,
-.fv-vignette .fv-actions { padding: 0 4px; }
+@media (hover: hover) and (pointer: fine) {
+  .fv-vignette .fv-ouvrir:not(.fv-ouvrir--inerte):hover .fv-cadre-photo { transform: none; }
+}
+.fv-vignette .fv-ouvrir:not(.fv-ouvrir--inerte):active .fv-cadre-photo { transform: none; }
+/* Sélection (Fiches salle) : la carte cochée porte l'anneau ; sans photo,
+   le nom laisse la place de la case. */
+.fv-vignette[data-coche] { box-shadow: inset 0 0 0 3px var(--accent); }
+.fv-vignette[data-coche] .fv-cadre-photo { outline: none; }
+.fv-vignette:has(> .fv-coche):not(:has(.fv-photo)) .fv-texte { padding-left: 46px; }
 
 /* ── Une colonne au téléphone (02.12.2026) ─────────────────────────────────
    Plats de la carte (VitrineCarte), data-colonne posé par GrilleFiches sous
@@ -913,26 +948,15 @@
 .fv[data-colonne] .fv-grille { grid-template-columns: minmax(0, 1fr); }
 .fv[data-colonne] .fv-vitrine > * { grid-column: 1 / -1; }
 .fv[data-colonne] .fv-grille { gap: 12px; }
-.fv[data-colonne] .fv-vignette { padding: 10px 10px 12px; }
-.fv[data-colonne] .fv-ouvrir {
+/* Une vraie photo se range en miniature à gauche, collée au bord de la
+   carte ; sans photo, le texte prend toute la largeur. */
+.fv[data-colonne] .fv-ouvrir:has(> .fv-cadre-photo > .fv-photo) {
   display: grid;
   grid-template-columns: 96px minmax(0, 1fr);
-  align-items: start;
-  column-gap: 12px;
+  align-items: stretch;
 }
-.fv[data-colonne] .fv-cadre-photo { width: 96px; aspect-ratio: 1 / 1; }
-.fv[data-colonne] .fv-nom,
-.fv[data-colonne] .fv-voile { display: none; }
-.fv[data-colonne] .fv-remplacement-picto { width: 46%; transform: none; }
-.fv[data-colonne] .fv-initiale { font-size: 36px; transform: none; }
-.fv[data-colonne] .fv-texte { padding: 2px 0 0; }
-.fv-nom-ligne {
-  font-size: var(--t3);
-  font-weight: var(--g3);
-  line-height: 1.25;
-  color: var(--text);
-  overflow-wrap: anywhere;
-}
+.fv[data-colonne] .fv-cadre-photo { width: 96px; height: auto; min-height: 96px; aspect-ratio: auto; }
+.fv[data-colonne] .fv-nom-ligne { font-size: var(--t3); }
 /* Fiches du plat, en colonne : la commande qui déplie la liste, avec le
    nombre réel de fiches. */
 .fv-liens-bascule {
@@ -972,15 +996,24 @@
 }
 .fv-liens-chevron { margin-left: auto; flex-shrink: 0; color: var(--text3); }
 .fv[data-colonne] .fv-liens-liste { padding: 0 4px; }
-.fv-fiche:not(:has(.fv-fiche-cols--salle)) section.fv-bloc,
-.fv-fiche:not(:has(.fv-fiche-cols--salle)) .fv-bandeau-allergenes {
-  padding: 18px 20px;
-  border-radius: var(--r-lg);
-  background: var(--zone);
-  box-shadow: inset 0 0 0 1px var(--rule-soft), var(--sh);
+.fv-col > section.fv-bloc + section.fv-bloc {
+  padding-top: 22px;
+  border-top: 1px solid var(--rule-soft);
 }
-.fv-fiche:not(:has(.fv-fiche-cols--salle)) .fv-bandeau-allergenes { border-bottom: 0; }
-@container fvfiche (max-width: 559.98px) {
-  .fv-fiche:not(:has(.fv-fiche-cols--salle)) section.fv-bloc,
-  .fv-fiche:not(:has(.fv-fiche-cols--salle)) .fv-bandeau-allergenes { padding: 14px; }
+/* Fiche sans photo : le titre ouvre la fiche, à plat sur la page. */
+.fv-heros:has(> .fv-remplacement) {
+  height: auto;
+  overflow: visible;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.fv-heros:has(> .fv-remplacement) > :is(.fv-remplacement, .fv-voile) { display: none; }
+.fv-heros:has(> .fv-remplacement) .fv-heros-texte { position: static; gap: 6px; }
+.fv-heros:has(> .fv-remplacement) .fv-heros-cat { color: var(--text3); }
+.fv-heros:has(> .fv-remplacement) .fv-heros-titre { color: var(--text); font-size: var(--t5); font-weight: var(--g2); }
+.fv-heros:has(> .fv-remplacement) .fv-heros-meta { color: var(--text2); }
+.fv-heros:has(> .fv-remplacement) .fv-pastille { position: static; display: inline-block; margin-bottom: 8px; background: var(--piste); box-shadow: none; }
+@container fvfiche (min-width: 760px) {
+  .fv-heros:has(> .fv-remplacement) .fv-heros-titre { font-size: var(--t6); }
 }

@@ -302,7 +302,11 @@ const repere = {
 // Carte de mise en avant : un résumé ou des chiffres, jamais un état (un état
 // garde ses jetons de statut). Trois tons : nuit (sombre), soleil (jaune
 // pastel), ciel (bleu pastel). Par écran : au plus une carte nuit et deux
-// cartes pastel. Rayon --r-xl, pas d'ombre, pas de filet. Elle ne porte pas
+// cartes pastel. Rayon --r-lg (celui des panneaux), pas d'ombre, pas de
+// filet. Un quatrième ton, neutre, habille la carte qui ne dit qu'une
+// absence d'activité (personne au planning, aucune réservation) : fond et
+// filet d'une carte, encres du texte courant ; la couleur reste à ce qui
+// porte une information. Elle ne porte pas
 // data-cadre (la règle des blocs lui donnerait le rayon des cartes) et son
 // fond n'est pas de ceux que « Plus de carrés » aplatit.
 //   carteAvantStyles(ton) rend les styles de ses pièces : carte, titre,
@@ -315,12 +319,13 @@ const TONS_AVANT = {
   nuit: { fond: 'var(--degrade-nuit, var(--carte-nuit))', texte: 'var(--carte-nuit-texte)', doux: 'var(--carte-nuit-doux)', tuile: 'var(--carte-nuit-tuile)' },
   soleil: { fond: 'var(--degrade-soleil, var(--carte-soleil))', texte: 'var(--carte-soleil-texte)', doux: 'var(--carte-soleil-texte)', tuile: 'transparent' },
   ciel: { fond: 'var(--degrade-ciel, var(--carte-ciel))', texte: 'var(--carte-ciel-texte)', doux: 'var(--carte-ciel-texte)', tuile: 'transparent' },
+  neutre: { fond: 'var(--zone)', texte: 'var(--text)', doux: 'var(--text2)', tuile: 'var(--piste)', filet: 'inset 0 0 0 1px var(--rule-soft)' },
 };
 
 export function carteAvantStyles(ton = 'nuit') {
   const t = TONS_AVANT[ton] || TONS_AVANT.nuit;
   return {
-    carte: { display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0, padding: '18px 20px', borderRadius: 'var(--r-xl)', background: t.fond, color: t.texte },
+    carte: { display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0, padding: '18px 20px', borderRadius: 'var(--r-lg)', background: t.fond, color: t.texte, ...(t.filet ? { boxShadow: t.filet } : null) },
     titre: { fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: t.texte, fontFamily: 'var(--font)' },
     libelle: { fontSize: 'var(--t1)', fontWeight: 'var(--g1)', color: t.doux },
     chiffre: { fontFamily: 'var(--font-num)', fontSize: 'var(--t6)', fontWeight: 'var(--g-chiffre)', lineHeight: 1, color: t.texte },

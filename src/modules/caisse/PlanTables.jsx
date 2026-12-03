@@ -698,6 +698,8 @@ export default function PlanTables({
                       transform: enDrag ? `translate(${drag.dx}px, ${drag.dy}px)` : undefined,
                       zIndex: enDrag ? 5 : 1,
                       opacity: pale ? PALE : undefined,
+                      // Rayons d'avant le 02.12.2026 : la forme d'une table ne suit pas l'échelle.
+                      '--r-sm': '10px', '--r': '14px', '--r-lg': '20px', '--r-xl': '24px',
                     }}
                   >
                     {chaises(t, w, h, k).map((c, i) => (
@@ -835,7 +837,7 @@ export default function PlanTables({
                     {a.type === 'pret' && (
                       <span style={st.rangPret} data-caisse-prets="">
                         <ConciergeBell size={15} strokeWidth={2} aria-hidden="true" style={{ flexShrink: 0 }} />
-                        <span style={st.num}>{quantiteLisible(e.pretsQuantite)}</span> <span>{e.pretsQuantite > 1 ? 'plats prêts à servir' : 'plat prêt à servir'}</span>
+                        <span style={st.num}>{quantiteLisible(e.pretsQuantite)}</span> <span>{e.pretsQuantite > 1 ? 'plats prêts' : 'plat prêt'}</span>
                       </span>
                     )}
                     {a.type === 'pret' && <DetailPrets groupes={e.groupesPrets} reglages={reglagesCaisse} />}

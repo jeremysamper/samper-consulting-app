@@ -2147,6 +2147,7 @@ export const UI_GLOSSARY_IT = {
   "occupée": "occupato",
   "occupées": "occupati",
   "plats prêts": "piatti pronti",
+  "plat prêt": "piatto pronto",
   "à commander": "da ordinare",
   "Affichage du plan": "Visualizzazione della pianta",
   "Séparer la tablée": "Separa la tavolata",

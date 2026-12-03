@@ -2221,6 +2221,7 @@ export const UI_GLOSSARY_ES = {
   'occupée': 'ocupada',
   'occupées': 'ocupadas',
   'plats prêts': 'platos listos',
+  'plat prêt': 'plato listo',
   'à commander': 'por pedir',
   'Affichage du plan': 'Visualización del plano',
   'Séparer la tablée': 'Separar el grupo de mesas',

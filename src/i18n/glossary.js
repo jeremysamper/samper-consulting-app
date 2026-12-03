@@ -2246,6 +2246,7 @@ export const UI_GLOSSARY = {
   'occupée': 'occupied',
   'occupées': 'occupied',
   'plats prêts': 'dishes ready',
+  'plat prêt': 'dish ready',
   'à commander': 'to order',
   'Affichage du plan': 'Floor plan display',
   'Séparer la tablée': 'Split the table group',

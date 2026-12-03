@@ -2154,6 +2154,7 @@ export const UI_GLOSSARY_PT = {
   "occupée": "ocupada",
   "occupées": "ocupadas",
   "plats prêts": "pratos prontos",
+  "plat prêt": "prato pronto",
   "à commander": "a pedir",
   "Affichage du plan": "Apresentação da planta",
   "Séparer la tablée": "Separar a mesa",
