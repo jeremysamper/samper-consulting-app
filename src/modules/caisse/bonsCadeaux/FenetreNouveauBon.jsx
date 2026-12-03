@@ -95,7 +95,7 @@ export default function FenetreNouveauBon({ etablissementId, reglages, maison, o
           </div>
         </div>
         <div style={s.rang}>
-          <Btn variant="ghost" onClick={() => imprimerEtiquetteBon(cree, maison)} style={s.btn}>Imprimer l'étiquette</Btn>
+          <Btn variant="ghost" onClick={() => imprimerEtiquetteBon(cree)} style={s.btn}>Imprimer l'étiquette</Btn>
           <Btn variant="ghost" onClick={() => envoyerSms(cree, maison)} style={s.btn}>Envoyer le code par SMS</Btn>
           {peutPartagerFichier() && <Btn variant="ghost" onClick={() => partagerBon(cree, maison)} style={s.btn}>Partager le PDF</Btn>}
         </div>

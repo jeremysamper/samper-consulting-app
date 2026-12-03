@@ -100,7 +100,7 @@ export default function FicheBonCadeau({ bon: bonInitial, reglages, maison, peut
   }
 
   const actionsPlus = [
-    bon.statut === 'actif' && { titre: "Imprimer l'étiquette", detail: DETAIL_ETIQUETTE, onClick: () => imprimerEtiquetteBon(bon, maison) },
+    bon.statut === 'actif' && { titre: "Imprimer l'étiquette", detail: DETAIL_ETIQUETTE, onClick: () => imprimerEtiquetteBon(bon) },
     bon.statut === 'actif' && peutPartagerFichier() && { titre: 'Partager le PDF', detail: 'Messages, WhatsApp, e-mail', onClick: () => partagerBon(bon, maison) },
     peutProlonger && { titre: 'Changer la validité', onClick: () => setMode('validite') },
     peutAnnuler && { titre: "Annuler le bon et rendre l'argent", detail: "Seulement un bon qui n'a jamais servi", danger: true, onClick: () => setMode('annuler') },

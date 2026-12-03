@@ -1,12 +1,13 @@
-// Gestes autour d'un bon : l'imprimer (PDF dans un onglet, ou étiquette QR sur
+// Gestes autour d'un bon : l'imprimer (PDF dans un onglet, ou QR seul sur
 // l'imprimante d'étiquettes), le partager (feuille
 // de partage de l'appareil : Messages, WhatsApp, e-mail, AirDrop), l'envoyer
 // par SMS avec son code.
 import { notify } from '../../../components/toast/index.js';
 import { construireBonCadeau, nomFichierBon } from './documentBon.js';
 import { lienSms, texteSms } from './codeBon.js';
-import { construireEtiquetteBonSync, etiquetteBonPrete, nomFichierEtiquette, prechargerEtiquetteBon } from './etiquetteBon.js';
-import { ETIQUETTE_MEDIA } from '../../../utils/etiquettesDlc.js';
+import {
+  ETIQUETTE_BON_MEDIA, construireEtiquetteBonSync, etiquetteBonPrete, nomFichierEtiquette, prechargerEtiquetteBon,
+} from './etiquetteBon.js';
 
 // La fenêtre s'ouvre avant le calcul : un bloqueur de fenêtres la refuserait
 // après un await.
@@ -24,22 +25,22 @@ export async function imprimerBon(bon, maison) {
   }
 }
 
-// L'étiquette QR du bon, pour l'imprimante d'étiquettes (Brother QL, rouleau
-// prédécoupé 62 x 29 mm). Sur un appareil tactile, la feuille de partage
+// Le QR du bon, seul, pour l'imprimante d'étiquettes (Brother QL, rouleau
+// prédécoupé 23 x 23 mm). Sur un appareil tactile, la feuille de partage
 // s'ouvre sur le PDF : Imprimer, puis l'imprimante d'étiquettes au format
 // annoncé par DETAIL_ETIQUETTE. Elle n'est permise que dans la tâche du geste :
 // aucun await avant elle, l'étiquette est construite sur place (préchargée à
 // l'ouverture de la fiche). Ailleurs, ou si rien n'est prêt, le PDF s'ouvre
 // dans un onglet ouvert avant le calcul, avec la demande d'impression.
-export const DETAIL_ETIQUETTE = `Rouleau ${ETIQUETTE_MEDIA.ref}, format ${ETIQUETTE_MEDIA.formatAirPrint}`;
+export const DETAIL_ETIQUETTE = `QR seul, rouleau ${ETIQUETTE_BON_MEDIA.ref}, format ${ETIQUETTE_BON_MEDIA.formatAirPrint}`;
 
 const auDoigt = () => {
   try { return !!window.matchMedia?.('(pointer: coarse)').matches; } catch { return false; }
 };
 
-export function imprimerEtiquetteBon(bon, maison) {
+export function imprimerEtiquetteBon(bon) {
   if (auDoigt() && typeof navigator.share === 'function') {
-    const doc = construireEtiquetteBonSync({ bon, maison });
+    const doc = construireEtiquetteBonSync({ bon });
     if (doc) {
       try {
         const fichier = new File([doc.output('blob')], nomFichierEtiquette(bon), { type: 'application/pdf' });
@@ -61,7 +62,7 @@ export function imprimerEtiquetteBon(bon, maison) {
   (async () => {
     try {
       if (!etiquetteBonPrete(bon.code)) await prechargerEtiquetteBon(bon.code);
-      const doc = construireEtiquetteBonSync({ bon, maison });
+      const doc = construireEtiquetteBonSync({ bon });
       if (!doc) throw new Error('étiquette non construite');
       // Avant output() : la demande d'impression est écrite dans le fichier.
       doc.autoPrint();
