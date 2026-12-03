@@ -25,7 +25,11 @@
 --    l'écran Documents applique déjà (canManageModule(role, 'documents')).
 --    Une ligne de public.documents ne pointe que vers un fichier de sa maison,
 --    hors des pièces d'achat. Un document ne change pas de maison
---    (déclencheur AFTER, 23514 DOCUMENTS_ETABLISSEMENT_FIXE).
+--    (déclencheur AFTER, 23514 DOCUMENTS_ETABLISSEMENT_FIXE). Dans le bucket,
+--    un remplacement (update, upsert) ne vise qu'un fichier suivi par une
+--    ligne de public.documents de la même maison : la destination d'un
+--    déplacement n'en a jamais, il est donc refusé, dans la maison comme vers
+--    une autre (l'écran ne déplace jamais un fichier : il change parent_id).
 --
 -- 2. Pièces d'achat (<maison>/achats/<id du document d'achat>/<fichier>,
 --    quatre segments exactement, sans ligne dans public.documents) : le flux
@@ -38,13 +42,15 @@
 --      - déposer : seulement pour un document d'achat pas encore enregistré
 --        (aucune ligne achats_documents de cet id, dans aucune maison) ; une
 --        pièce ne s'ajoute jamais à un document déjà enregistré ;
---      - remplacer ou déplacer : droit « Modifier » de l'Inventaire ; document
---        de la même maison s'il existe ; s'il est réglé, droit de régler les
---        factures (factures_achat), comme achats_documents_garde_reglement ;
---      - supprimer : mêmes conditions, ou, quand le document n'existe pas (ou
---        plus), la personne qui a déposé la pièce (storage.objects.owner_id),
---        pour le retour arrière d'un import, ou le droit « Modifier » de
---        l'Inventaire, pour le ménage après la suppression d'un document.
+--      - remplacer ou déplacer : jamais (une pièce est une preuve ; l'écran ne
+--        le fait pas) ;
+--      - supprimer : droit « Modifier » de l'Inventaire, document de la même
+--        maison s'il existe et, s'il est réglé, droit de régler les factures
+--        (factures_achat), comme achats_documents_garde_reglement ; quand le
+--        document n'existe pas (ou plus), la personne qui a déposé la pièce
+--        (storage.objects.owner_id), pour le retour arrière d'un import, ou le
+--        droit « Modifier » de l'Inventaire, pour le ménage après la
+--        suppression d'un document.
 --    Aucun privilège ne vient du préfixe `achats` : hors de cette forme
 --    exacte, rien ne s'écrit ; et ce chemin ne sert jamais un document.
 --
@@ -168,8 +174,9 @@ revoke all on function public.user_peut_ouvrir(text, text[]) from public, anon;
 grant execute on function public.user_peut_ouvrir(text, text[]) to authenticated, service_role;
 
 -- ── Écriture dans le bucket documents ───────────────────────────────────────
--- p_operation : insert, update (remplacer, déplacer : source et destination)
--- ou delete. p_proprietaire : storage.objects.owner_id, pour le seul retour
+-- p_operation : insert ; update (USING d'un remplacement ou d'un déplacement :
+-- l'objet existant) ; destination (WITH CHECK du même ordre : le nouveau nom) ;
+-- delete. p_proprietaire : storage.objects.owner_id, pour le seul retour
 -- arrière d'une pièce d'achat déposée par l'appelant.
 create or replace function public.documents_stockage_ecriture(p_chemin text, p_operation text, p_proprietaire text default null)
 returns boolean
@@ -188,17 +195,23 @@ declare
   v_gere_inventaire boolean;
 begin
   if v_moi is null or p_chemin is null or p_operation is null
-     or p_operation not in ('insert', 'update', 'delete') then
+     or p_operation not in ('insert', 'update', 'destination', 'delete') then
     return false;
   end if;
   if not coalesce(public.user_can_access_etab(v_etab), false) then
     return false;
   end if;
 
-  -- Documents de la maison : droit « Modifier » du module, fichier visible.
+  -- Documents de la maison : droit « Modifier » du module, fichier visible ;
+  -- un remplacement ne vise qu'un fichier suivi par une ligne de sa maison.
   if split_part(p_chemin, '/', 2) <> 'achats' then
     return coalesce(public.document_objet_visible(p_chemin), false)
-       and coalesce(public.user_peut_gerer('documents', array['consultant', 'patron']), false);
+       and coalesce(public.user_peut_gerer('documents', array['consultant', 'patron']), false)
+       and (p_operation <> 'destination'
+            or exists (select 1 from public.documents d
+                        where d.storage_path = p_chemin
+                          and d.type = 'file'
+                          and d.etablissement_id = v_etab));
   end if;
 
   -- Pièces d'achat : <maison>/achats/<document d'achat>/<fichier>, rien d'autre.
@@ -220,13 +233,17 @@ begin
     -- La pièce part avant le document : seulement pour un document à venir.
     return not v_existe;
   end if;
+  if p_operation <> 'delete' then
+    -- Une pièce ne se remplace ni ne se déplace.
+    return false;
+  end if;
 
   v_gere_inventaire := coalesce(public.user_peut_gerer('inventaire', array['consultant', 'patron', 'resp_cuisine']), false);
 
   if not v_existe then
     -- Retour arrière d'un import par la personne qui a déposé, ou ménage
     -- après la suppression du document.
-    return (p_operation = 'delete' and p_proprietaire is not null and p_proprietaire = v_moi)
+    return (p_proprietaire is not null and p_proprietaire = v_moi)
         or v_gere_inventaire;
   end if;
 
@@ -317,7 +334,7 @@ create policy documents_storage_update on storage.objects
   using (bucket_id = 'documents'
     and public.documents_stockage_ecriture(name, 'update'))
   with check (bucket_id = 'documents'
-    and public.documents_stockage_ecriture(name, 'update'));
+    and public.documents_stockage_ecriture(name, 'destination'));
 
 drop policy if exists documents_storage_delete on storage.objects;
 create policy documents_storage_delete on storage.objects
