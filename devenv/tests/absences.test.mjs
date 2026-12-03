@@ -446,12 +446,26 @@ async function attendreQue(condition, libelle, delaiMs = 15000) {
 
 // Absence témoin posée puis retirée : sa suppression arrive à tout abonné de la
 // table (le temps réel n'applique pas la RLS aux suppressions), ce qui prouve
-// que chaque abonnement de la liste est actif.
-async function temoin(listes) {
-  const t = absence({ userId: u.salarie.id, motif: 'conge', s: 'temoin' });
-  psql(`delete from public.absences where id = ${L(t)};`);
-  await attendreQue(() => listes.every((l) => recu(l, 'DELETE', t)), 'suppression témoin (abonnement actif)');
-  return t;
+// que chaque abonnement de la liste est actif. Après une remise à zéro de la
+// base, le service démarre à la première connexion et un abonnement peut
+// mettre plus de 15 s à s'ouvrir : un nouveau témoin part toutes les 3 s, 60 s
+// au plus. Ce n'est pas une relance du test : aucun événement compté n'est
+// attendu avant que chaque abonnement ait reçu un témoin.
+async function temoin(listes, delaiMs = 60000) {
+  const fin = Date.now() + delaiMs;
+  const poses = [];
+  const actifs = () => listes.every((l) => poses.some((t) => recu(l, 'DELETE', t)));
+  while (Date.now() < fin) {
+    const t = absence({ userId: u.salarie.id, motif: 'conge', s: 'temoin' });
+    psql(`delete from public.absences where id = ${L(t)};`);
+    poses.push(t);
+    const finEssai = Math.min(fin, Date.now() + 3000);
+    while (Date.now() < finEssai) {
+      if (actifs()) return poses;
+      await attendre(100);
+    }
+  }
+  throw new Error(`temps réel : suppression témoin (abonnement actif) non reçue en ${delaiMs} ms, ${poses.length} témoin(s) posé(s)`);
 }
 
 test('temps réel : INSERT, UPDATE et DELETE d\'absences ne portent jamais le motif ; absences_motifs n\'est pas publiée', async () => {
