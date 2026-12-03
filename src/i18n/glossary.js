@@ -247,6 +247,11 @@ export const UI_GLOSSARY = {
   "demande un congé": "requests leave",
   "demande des vacances": "requests holidays",
   "demande une formation": "requests a training day",
+  // P0-B-03 : motif confidentiel des absences.
+  "demande une absence": "requests an absence",
+  "Voir les motifs des absences": "See absence reasons",
+  "Les soldes des autres sont réservés au droit « Voir les motifs des absences ».": "Other people's balances are reserved for the “See absence reasons” right.",
+  "Réservé au droit « Voir les motifs des absences »": "Reserved for the “See absence reasons” right",
   "Absences ces jours-là :": "Absences on those days:",
   "Aucune autre absence ces jours-là.": "No other absence on those days.",
   "services prévus ces jours-là, à pourvoir si vous acceptez.": "shifts planned on those days, to be filled if you accept.",
@@ -5416,8 +5421,8 @@ export const UI_GLOSSARY = {
   "Durée entre l'arrivée et le départ pointés, pause déduite ; un horaire sans départ pointé ne compte pas.": "Time between clocked arrival and departure, break deducted; a shift without a clocked departure does not count.",
   "Horaires pointés plus de cinq minutes après le début prévu.": "Shifts clocked in more than five minutes after the scheduled start.",
   "Somme des minutes de retard au-delà de la tolérance de cinq minutes.": "Total minutes late beyond the five-minute tolerance.",
-  "Heures pointées moins heures dues selon le contrat, absences créditées déduites ; n/a sans contrat sur la période. Réservé à la direction.": "Clocked hours less hours due under the contract, credited absences deducted; n/a without a contract over the period. Management only.",
-  "Jours couverts par une absence saisie au planning, par personne et par jour, tous motifs.": "Days covered by an absence entered in the planning, per person and per day, all reasons.",
+  "Heures pointées moins heures dues selon le contrat, absences créditées déduites ; n/a sans contrat sur la période, ou quand le motif d'une absence est réservé au droit « Voir les motifs des absences ». Réservé à la direction.": "Clocked hours less hours due under the contract, credited absences deducted; n/a without a contract over the period, or when an absence reason is reserved for the “See absence reasons” right. Management only.",
+  "Jours couverts par une absence saisie au planning, par personne et par jour, tous motifs. Le détail par motif est réservé au droit « Voir les motifs des absences ».": "Days covered by an absence entered in the planning, per person and per day, all reasons. The breakdown by reason is reserved for the “See absence reasons” right.",
   // ── Statistiques (S2) : HACCP ──
   "Relevés de température": "Temperature readings",
   "Relevés hors plage": "Readings out of range",

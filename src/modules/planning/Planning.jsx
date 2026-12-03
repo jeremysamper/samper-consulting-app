@@ -16,7 +16,7 @@ import { peutOuvrirSection } from '../../components/ui/BoutonRegler.jsx';
 import { punchOnlineOrQueue } from '../../services/offline/punchSync.js';
 import { useResumeRefresh } from '../../hooks/useResumeRefresh.js';
 import { useAbsences } from '../../hooks/useAbsences.js';
-import { absenceDe, absencesDuJour, metaMotif, resteAbsence } from '../../utils/absences.js';
+import { MOTIF_RESERVE, absenceDe, absencesDuJour, metaMotif, resteAbsence, sansMotif } from '../../utils/absences.js';
 import { zurichClock, zurichLundi, zurichNowMinutes, zurichToday } from '../../utils/zurichTime.js';
 import { useEchanges } from './echanges.js';
 import AbsencesModal from './AbsencesModal.jsx';
@@ -303,7 +303,11 @@ const Planning = ({ user, etablissement, initialTab }) => {
   // Absences de l'équipe (congé, formation, absence), posées par la direction
   // ou demandées par l'employé puis acceptées (lot L5). absencesEtab.absences
   // ne porte que les acceptées ; demandes, les demandes en attente.
-  const absencesEtab = useAbsences(etabId);
+  // Motif confidentiel (P0-B-03) : lu pour la gestion des absences, les
+  // demandes et les soldes (null sans le droit absences_motifs) ; les vues de
+  // l'équipe (grille, jour au téléphone, exports du planning, dépôt) disent
+  // « Absent », sans motif ni couleur de motif, quel que soit le droit.
+  const absencesEtab = useAbsences(etabId, { avecMotifs: true });
   const [showAbsences, setShowAbsences] = React.useState(false);
   // Personnes masquées (18.11.2026) : petit réglage rendu au module, dans le
   // menu « Gérer », direction seule ; il a quitté la page des réglages.
@@ -852,7 +856,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
     evaluer: (horaire, cle, copie) => {
       const cible = lireCase(cle);
       const a = cible && absenceDe(absencesVisibles, cible.userId, cible.date);
-      return regleDepot({ horaire, cible, copie, existants: planningEtab, absence: a ? metaMotif(a.motif).label : null });
+      return regleDepot({ horaire, cible, copie, existants: planningEtab, absence: a ? MOTIF_RESERVE.label : null });
     },
     onDeposer: ecritures.deposer,
   });
@@ -1275,7 +1279,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
 
           {/* Absents du jour (congé, formation, absence) */}
           {absencesDuJour(absencesVisibles, mobileDate).map(a => {
-            const m = metaMotif(a.motif);
+            const m = MOTIF_RESERVE;
             return (
               <div key={a.id} style={{ ...pls.mobileCoverage, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: '8px 12px', borderRadius: 'var(--r)', background: m.fond, color: m.texte }}>
                 <strong data-no-translate>{userDisplay(a.userId).name}</strong>
@@ -1726,7 +1730,8 @@ const Planning = ({ user, etablissement, initialTab }) => {
                   // Heures prévues sur les jours affichés, rapportées aux heures
                   // du contrat (sinon à la durée CCNT de l'établissement, dite
                   // comme telle) : gris sous 80 %, lien jusqu'à 100 %, alerte
-                  // au-delà (heures supplémentaires).
+                  // au-delà (heures supplémentaires). Motif réservé sur un jour
+                  // du contrat (P0-B-03) : aucun « sur », jamais un chiffre faux.
                   const dues = duesDe(emp.id);
                   return (
                     <React.Fragment key={emp.id}>
@@ -1737,7 +1742,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
                           {role?.label && <div style={pls.ligneSous}>{role.label}</div>}
                           <div style={pls.ligneHeures} data-heures-contrat={dues?.base || ''}>
                             <span style={{ ...pls.heuresPrevues, color: teinteHeures(totalHours, dues?.heures) }} data-no-translate>{dureeLisible(totalHours)}</span>
-                            {dues && (
+                            {dues && dues.heures != null && (
                               <> <span>sur</span> <span data-no-translate>{dureeLisible(dues.heures)}</span>{dues.base === 'ccnt' && <> <span data-no-translate>CCNT</span></>}</>
                             )}
                           </div>
@@ -1753,7 +1758,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
                         const vise = glisser.glisse && glisser.glisse.cle === cle ? glisser.glisse.etat : null;
                         return (
                           <div key={d.date} data-planning-case={cle} data-etat-depot={vise || undefined} style={vise ? { ...pls.dayCell, ...pls.caseVisee[vise] } : pls.dayCell}>
-                            <ShiftCell key={`${emp.id}-${d.date}`} userId={emp.id} date={d.date} getShiftsDay={getShiftsDay} canWrite={canWrite} openAddPrefill={openAddPrefill} openEditShift={openEditShift} calcHeures={calcHeures} selectionMode={selectionMode} selectedIds={selectedIds} toggleShiftSelected={toggleShiftSelected} absence={absenceDe(absencesVisibles, emp.id, d.date)} onRemplir={remplissage && canWrite ? remplirCase : null} glisser={glisserCase} pied={<MarqueCcnt constats={constatsCcntCase.get(cleCaseCcnt(emp.id, d.date))} />}/>
+                            <ShiftCell key={`${emp.id}-${d.date}`} userId={emp.id} date={d.date} getShiftsDay={getShiftsDay} canWrite={canWrite} openAddPrefill={openAddPrefill} openEditShift={openEditShift} calcHeures={calcHeures} selectionMode={selectionMode} selectedIds={selectedIds} toggleShiftSelected={toggleShiftSelected} absence={sansMotif(absenceDe(absencesVisibles, emp.id, d.date))} onRemplir={remplissage && canWrite ? remplirCase : null} glisser={glisserCase} pied={<MarqueCcnt constats={constatsCcntCase.get(cleCaseCcnt(emp.id, d.date))} />}/>
                           </div>
                         );
                       })}
@@ -2295,7 +2300,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
           groupeDe={groupeDeId}
           groupeNomDe={(uid) => groupesEtab.groupes.find(g => g.id === groupeDeId(uid))?.nom || ''}
           shifts={canExport ? planningVisible : planningEtab.filter(s => s.userId === user.id)}
-          absenceDe={(uid, d) => { const a = absenceDe(absencesVisibles, uid, d); return a ? metaMotif(a.motif).label : null; }}
+          absenceDe={(uid, d) => (absenceDe(absencesVisibles, uid, d) ? MOTIF_RESERVE.label : null)}
           nomDe={nomDe}
           etablissement={etablissement}
           contrats={contratsEtab.status === 'ready' ? contratsEtab.contrats : null}

@@ -22,6 +22,7 @@ import { modePrix, refusDevisAncienBundle, refusDevisPrix, refusFacturePrix, tot
 import { ROLES_GERER_GROUPES, poserEtatGroupe, refusMajGroupe } from './gardesGroupes.js';
 import { TABLES_CATALOGUE, refusCatalogue } from './gardesCatalogue.js';
 import { REFUS_VERSIONS, TABLE_VERSIONS, versionnerDevis } from './versionsDevis.js';
+import { ecrireMotif, motifsVisibles, refusAbsence, retirerMotif } from './gardesAbsences.js';
 
 export const DEMO_URL = 'https://demo.invalid';
 const DEMO_HOTE = new URL(DEMO_URL).hostname;
@@ -224,6 +225,7 @@ const CLES_PRIMAIRES = {
   user_settings: ['user_id', 'key'],
   permissions: ['role_key'],
   permissions_utilisateurs: ['user_id'],
+  absences_motifs: ['absence_id'],
   planning_groupe_membres: ['etablissement_id', 'user_id'],
   planning_masques: ['etablissement_id', 'user_id'],
   pointage_postes: ['etablissement_id', 'user_id'],
@@ -281,6 +283,14 @@ function gardeEcriture(type, table, nouvelle, ancienne) {
   // Lot 5a des devis : groupe_devis_versions n'est écrite que par le
   // déclencheur des devis ; l'API n'a que la lecture, même message que la base.
   if (table === TABLE_VERSIONS) throw Object.assign(new Error(REFUS_VERSIONS), { code: '42501' });
+  // P0-B-03 : absences_motifs n'a que la lecture par l'API ; le déclencheur
+  // trg_absences_motif refuse motif, personne ou maison changés sans le droit.
+  if (table === 'absences_motifs') throw Object.assign(new Error('permission denied for table absences_motifs'), { code: '42501' });
+  if (table === 'absences') {
+    const refus = refusAbsence(db, type, nouvelle, ancienne, sessionUid);
+    if (refus) throw Object.assign(new Error(refus), { code: '42501', details: 'ABSENCE_MOTIF_RESERVE' });
+    return;
+  }
   // Lot 4a des devis : déclencheurs, contraintes et clé étrangère du catalogue.
   if (TABLES_CATALOGUE.includes(table)) {
     const refus = refusCatalogue(type, table, nouvelle, ancienne, db);
@@ -333,6 +343,8 @@ function gardeEcriture(type, table, nouvelle, ancienne) {
 
 function avantEcriture(type, table, ligne, avant) {
   const maintenant = new Date().toISOString();
+  // P0-B-03 : déclencheur trg_absences_motif.
+  if (table === 'absences') ecrireMotif(db, type, ligne, avant);
   // Lot 23 : déclencheur trg_chambres_statut_at. Une écriture directe qui
   // change le statut l'horodate ; personne ne pose cette heure à la main.
   if (table === 'chambres' && type === 'UPDATE') {
@@ -384,6 +396,8 @@ function avantEcriture(type, table, ligne, avant) {
 // droits pour toute la maison.
 function avantLecture(table, lignes) {
   if (table === 'private_messages') return lignes.filter((m) => m.sender_id === sessionUid || m.recipient_id === sessionUid);
+  // P0-B-03 : policy absences_motifs_select (la personne, ou le droit).
+  if (table === 'absences_motifs') return motifsVisibles(db, sessionUid, lignes);
   if (table === 'permissions' && !lignes.length) {
     return Object.entries(defaultPermissions).map(([role_key, perms]) => ({ role_key, perms, updated_at: '2026-11-01T08:00:00Z' }));
   }
@@ -476,6 +490,8 @@ function apresEcriture(evt) {
     const o = evt.old_record;
     decompterPortions(db, [{ plat_id: o.plat_id, ticket_id: o.ticket_id, delta: -portionsDeLigne(o.quantite), created_at: o.created_at }], majBouton);
   }
+  // P0-B-03 : le motif confidentiel part avec l'absence (on delete cascade).
+  if (evt.type === 'DELETE' && evt.table === 'absences') retirerMotif(db, evt.old_record);
   // Lot 5a : les versions d'un devis supprimé partent avec lui (on delete cascade).
   if (evt.type === 'DELETE' && evt.table === 'groupe_devis' && evt.old_record && db[TABLE_VERSIONS]) {
     db[TABLE_VERSIONS] = db[TABLE_VERSIONS].filter((v) => v.devis_id !== evt.old_record.id);

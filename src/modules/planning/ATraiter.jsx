@@ -2,7 +2,7 @@ import React from 'react';
 import { Btn, Panneau } from '../../components/ui/index.jsx';
 import { notify } from '../../components/toast/index.js';
 import { periodeAbsence } from '../../utils/absences.js';
-import { contexteDemande, demandesATraiter, PHRASE_DEMANDE } from './demandesConge.js';
+import { contexteDemande, demandesATraiter, PHRASE_DEMANDE, PHRASE_DEMANDE_RESERVEE } from './demandesConge.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // « À traiter » (lot L5) : ce qui attend la décision de qui gère le planning.
@@ -34,7 +34,7 @@ function CarteDemande({ demande, absences, shifts, nomDe, occupe, onDecider }) {
   return (
     <div style={st.item} data-demande-conge={demande.id}>
       <div style={st.titre}>
-        <span data-no-translate>{nomDe(demande.userId)}</span> <span>{PHRASE_DEMANDE[demande.motif] || PHRASE_DEMANDE.conge}</span>
+        <span data-no-translate>{nomDe(demande.userId)}</span> <span>{demande.motif ? PHRASE_DEMANDE[demande.motif] || PHRASE_DEMANDE.conge : PHRASE_DEMANDE_RESERVEE}</span>
       </div>
       <div style={st.detail}>
         <span>{majuscule(periodeAbsence(demande))}</span>, <span data-no-translate>{c.jours}</span> <span>{c.jours > 1 ? 'jours' : 'jour'}</span>.

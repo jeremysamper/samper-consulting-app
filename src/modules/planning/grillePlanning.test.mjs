@@ -77,6 +77,17 @@ test('heures dues : contrat (taux, jours d\'absence créditée déduits), sinon 
   const ccnt = heuresDues({ userId: 'u2', debut: '2026-11-23', fin: '2026-12-06', contrats, heuresSemaineEtab: 42 });
   assert.deepEqual(ccnt, { heures: 84, base: 'ccnt' });
   assert.equal(heuresDues({ userId: 'u2', ...semaine, contrats, heuresSemaineEtab: null }), null);
+  // Motif réservé (P0-B-03) : ni le chiffre du contrat, ni un repli CCNT.
+  const reserve = heuresDues({
+    userId: 'u1', ...semaine, contrats, heuresSemaineEtab: 42,
+    absences: [{ userId: 'u1', motif: null, dateDebut: '2026-11-23', dateFin: '2026-11-23', statut: 'acceptee' }],
+  });
+  assert.deepEqual(reserve, { heures: null, base: 'reserve' });
+  const reserveSansContrat = heuresDues({
+    userId: 'u2', ...semaine, contrats, heuresSemaineEtab: 42,
+    absences: [{ userId: 'u2', motif: null, dateDebut: '2026-11-23', dateFin: '2026-11-23', statut: 'acceptee' }],
+  });
+  assert.equal(reserveSansContrat.base, 'ccnt', 'sans contrat, la durée CCNT ne dépend pas du motif');
 });
 
 test('teinte du total : sous 80 %, jusqu\'à 100 %, au-delà', () => {

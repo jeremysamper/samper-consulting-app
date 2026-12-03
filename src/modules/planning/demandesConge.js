@@ -24,6 +24,9 @@ export const PHRASE_DEMANDE = {
   vacances: 'demande des vacances',
   formation: 'demande une formation',
 };
+// Motif réservé (P0-B-03) : qui décide sans le droit absences_motifs voit la
+// période, pas le motif.
+export const PHRASE_DEMANDE_RESERVEE = 'demande une absence';
 
 export const LIBELLE_STATUT = {
   demande: 'En attente',

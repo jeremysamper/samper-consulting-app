@@ -59,10 +59,13 @@ export function heuresParJour({ shifts = [], userIds = null, dates = [] }) {
 }
 
 // Heures dues d'une personne sur [debut, fin].
-// → { heures, base: 'contrat' | 'ccnt' } ou null (ni contrat ni durée CCNT)
+// → { heures, base: 'contrat' | 'ccnt' } ou null (ni contrat ni durée CCNT) ;
+// { heures: null, base: 'reserve' } quand une absence au motif réservé tombe
+// sur un jour du contrat (P0-B-03) : ni chiffre du contrat ni repli CCNT.
 export function heuresDues({ userId, debut, fin, contrats = [], absences = [], heuresSemaineEtab = null }) {
   if (!debut || !fin) return null;
   const s = soldePersonne({ userId, debut, fin, contrats, shifts: [], absences: (absences || []).filter(estAcceptee) });
+  if (s.reserve) return { heures: null, base: 'reserve' };
   if (s.avecContrat) return { heures: s.heuresDues, base: 'contrat' };
   const h = Number(heuresSemaineEtab);
   const jours = joursEntre(debut, fin).length;

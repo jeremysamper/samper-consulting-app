@@ -7,8 +7,11 @@
 // d'heures selon le contrat reste à la direction (`reserve`), comme les
 // chiffres de la direction et l'export salaires.
 // Une tranche sans horaire vaut « n/a » pour les heures, jamais 0.
+// Motif confidentiel (P0-B-03) : sans le droit absences_motifs, les motifs des
+// autres ne sont pas lus. Le solde vaut alors « n/a », la ventilation par
+// motif tient en une part « motif réservé » ; le nombre de jours reste juste.
 
-import { serieHeures } from '../../planning/soldesHeures.js';
+import { TEXTE_SOLDE_RESERVE, serieHeures } from '../../planning/soldesHeures.js';
 import { MOTIFS_ABSENCE } from '../../../utils/absences.js';
 
 const sauf = (p, f) => (p.vide ? null : f(p));
@@ -59,13 +62,18 @@ export const famillePlanning = {
         id: 'personne', libelle: 'Par personne',
         parts: (p) => Object.entries(p.soldes || {}).map(([userId, v]) => ({ cle: userId, libelle: p.noms?.[userId] || 'Personne inconnue', donnee: true, valeur: v })),
       }],
-      phrase: 'Heures pointées moins heures dues selon le contrat, absences créditées déduites ; n/a sans contrat sur la période. Réservé à la direction.',
+      phrase: 'Heures pointées moins heures dues selon le contrat, absences créditées déduites ; n/a sans contrat sur la période, ou quand le motif d\'une absence est réservé au droit « Voir les motifs des absences ». Réservé à la direction.',
     },
     {
       id: 'planning.absences', libelle: 'Jours d\'absence', unite: 'jour', nature: 'flux',
-      valeur: (p) => (p.absences ? Object.values(p.absences).reduce((s, n) => s + n, 0) : null),
-      ventilations: [{ id: 'motif', libelle: 'Par motif', parts: (p) => Object.entries(p.absences || {}).map(([m, n]) => ({ cle: m, libelle: libelleMotif(m), valeur: n })) }],
-      phrase: 'Jours couverts par une absence saisie au planning, par personne et par jour, tous motifs.',
+      valeur: (p) => p.joursAbsence ?? null,
+      ventilations: [{
+        id: 'motif', libelle: 'Par motif',
+        parts: (p) => (p.absences
+          ? Object.entries(p.absences).map(([m, n]) => ({ cle: m, libelle: libelleMotif(m), valeur: n }))
+          : p.joursAbsence ? [{ cle: 'reserve', libelle: TEXTE_SOLDE_RESERVE, valeur: p.joursAbsence }] : []),
+      }],
+      phrase: 'Jours couverts par une absence saisie au planning, par personne et par jour, tous motifs. Le détail par motif est réservé au droit « Voir les motifs des absences ».',
     },
   ],
 };

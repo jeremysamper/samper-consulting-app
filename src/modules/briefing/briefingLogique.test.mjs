@@ -20,7 +20,7 @@ test('briefing complet du soir', () => {
       { nb_couverts: 2, nom: 'Annulé', heure_arrivee: '20:00:00', statut: 'annule' },
     ],
     equipe: [{ nom: 'Carl', debut: '10:00', fin: '15:00' }, { nom: 'Rita', debut: '17:00', fin: '23:30' }],
-    absents: [{ nom: 'Paul', motif: 'Maladie' }],
+    absents: [{ nom: 'Paul', motif: 'vacances' }],
     relevesHors: [{ zoneNom: 'Chambre froide 2', valeur: 7.5, unite: '°C', heure: '14:10:00' }],
     importantes: ['Le lave-vaisselle fuit'],
   });
@@ -31,7 +31,7 @@ test('briefing complet du soir', () => {
     'Groupe Dupont : 12 personnes à 19 h 00.',
     'Martin, 19 h 30 : Allergie aux arachides.',
   ]);
-  assert.deepEqual(b.sections[1].lignes, ['Au service : Rita (17 h 00 à 23 h 30).', "Absents aujourd'hui : Paul (maladie)."]);
+  assert.deepEqual(b.sections[1].lignes, ['Au service : Rita (17 h 00 à 23 h 30).', "Absents aujourd'hui : Paul."], 'aucun motif, même passé par erreur (P0-B-03)');
   assert.deepEqual(b.sections[2].lignes, [
     'Chambre froide 2 était à 7,5 °C à 14 h 10. Vérifiez-le avant le service.',
     'Passation importante : Le lave-vaisselle fuit.',

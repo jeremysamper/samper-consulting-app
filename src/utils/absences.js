@@ -6,8 +6,15 @@
 // ajouter un ici sans toucher à la base ferait échouer l'enregistrement.
 //
 // « Absence » couvre volontairement maladie, accident ou raison personnelle sans
-// la nommer : la ligne est lue par toute l'équipe. C'est le seul motif qui ne
-// crédite pas d'heures au solde (soldesHeures.js).
+// la nommer. C'est le seul motif qui ne crédite pas d'heures au solde
+// (soldesHeures.js).
+//
+// Motif confidentiel (P0-B-03, migrations 20261203_absences_motifs_*) : le
+// motif réel vit dans la table absences_motifs, lue par la personne concernée
+// et par le droit absences_motifs (« Voir les motifs des absences »).
+// absences.motif ne porte plus que la valeur neutre 'absence' : le front ne la
+// lit jamais et ne calcule rien dessus. Un motif non communiqué vaut null :
+// l'écran dit « Absent », un solde n'est pas calculé (soldesHeures.js).
 // ═══════════════════════════════════════════════════════════════════════════
 
 import { parseLocalDate } from './dateHelpers.js';
@@ -21,7 +28,28 @@ export const MOTIFS_ABSENCE = [
 ];
 
 const PAR_ID = MOTIFS_ABSENCE.reduce((acc, m) => { acc[m.id] = m; return acc; }, {});
-export const metaMotif = (id) => PAR_ID[id] || PAR_ID.absence;
+
+// Ce que montrent les vues de l'équipe (grille, tableau de bord, exports du
+// planning) : la personne est absente, sans dire pourquoi ni le laisser
+// deviner par une couleur.
+export const MOTIF_RESERVE = { id: null, label: 'Absent', etat: 'absent', fond: 'var(--surface2)', texte: 'var(--text2)', bordure: 'var(--border2)' };
+export const metaMotif = (id) => (id == null ? MOTIF_RESERVE : PAR_ID[id] || PAR_ID.absence);
+
+// Colonnes lues dans absences : jamais motif (valeur neutre), jamais '*'.
+export const COLONNES_ABSENCES = 'id, etablissement_id, user_id, date_debut, date_fin, statut, created_by, created_at, updated_at';
+// Le motif confidentiel, par la relation absences_motifs (même RLS que la
+// table : la personne concernée ou le droit). Une ligne sans motif lisible
+// arrive avec absences_motifs à null.
+export const COLONNES_ABSENCES_MOTIFS = `${COLONNES_ABSENCES}, absences_motifs(motif)`;
+// Relation absente (Expand pas encore appliqué) : PostgREST rend PGRST200 ;
+// on relit alors sans motif (« Absent » partout, aucun solde calculé).
+export const RELATION_MOTIFS_ABSENTE = new Set(['PGRST200']);
+
+function motifConfidentiel(row) {
+  const rel = Array.isArray(row?.absences_motifs) ? row.absences_motifs[0] : row?.absences_motifs;
+  const m = rel?.motif;
+  return PAR_ID[m] ? m : null;
+}
 
 // Statut d'une ligne (migration 20261122) : 'demande' (posée par l'employé,
 // en attente), 'acceptee' (une absence), 'refusee'. Une ligne sans statut,
@@ -32,13 +60,16 @@ export const STATUTS_ABSENCE = ['demande', 'acceptee', 'refusee'];
 export const estAcceptee = (a) => Boolean(a) && (a.statut || 'acceptee') === 'acceptee';
 export const estDemande = (a) => Boolean(a) && a.statut === 'demande';
 
-export function mapAbsenceFromDB(row) {
+// motif : celui de absences_motifs, ou celui que l'écran vient d'écrire
+// (options.motif) ; null sinon. row.motif n'est jamais lu.
+export function mapAbsenceFromDB(row, options = {}) {
   if (!row) return null;
+  const motif = options.motif !== undefined ? options.motif : motifConfidentiel(row);
   return {
     id: row.id,
     etablissementId: row.etablissement_id,
     userId: row.user_id,
-    motif: row.motif || 'absence',
+    motif: PAR_ID[motif] ? motif : null,
     dateDebut: row.date_debut,
     dateFin: row.date_fin,
     statut: STATUTS_ABSENCE.includes(row.statut) ? row.statut : 'acceptee',
@@ -47,6 +78,9 @@ export function mapAbsenceFromDB(row) {
     updatedAt: row.updated_at || null,
   };
 }
+
+// Vue de l'équipe d'une absence : sans motif.
+export const sansMotif = (a) => (a && a.motif != null ? { ...a, motif: null } : a);
 
 // L'absence couvre-t-elle ce jour ? (dates ISO, bornes incluses)
 export const couvre = (a, dateISO) => Boolean(a && dateISO && a.dateDebut <= dateISO && a.dateFin >= dateISO);

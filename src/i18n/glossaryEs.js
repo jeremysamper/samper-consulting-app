@@ -241,6 +241,11 @@ export const UI_GLOSSARY_ES = {
   "demande un congé": "solicita un permiso",
   "demande des vacances": "solicita vacaciones",
   "demande une formation": "solicita una formación",
+  // P0-B-03 : motif confidentiel des absences.
+  "demande une absence": "solicita una ausencia",
+  "Voir les motifs des absences": "Ver los motivos de las ausencias",
+  "Les soldes des autres sont réservés au droit « Voir les motifs des absences ».": "Los saldos de los demás están reservados al derecho «Ver los motivos de las ausencias».",
+  "Réservé au droit « Voir les motifs des absences »": "Reservado al derecho «Ver los motivos de las ausencias»",
   "Absences ces jours-là :": "Ausencias esos días:",
   "Aucune autre absence ces jours-là.": "Ninguna otra ausencia esos días.",
   "services prévus ces jours-là, à pourvoir si vous acceptez.": "turnos previstos esos días, por cubrir si acepta.",
@@ -5391,8 +5396,8 @@ export const UI_GLOSSARY_ES = {
   "Durée entre l'arrivée et le départ pointés, pause déduite ; un horaire sans départ pointé ne compte pas.": "Tiempo entre la llegada y la salida fichadas, pausa descontada; un horario sin salida fichada no cuenta.",
   "Horaires pointés plus de cinq minutes après le début prévu.": "Horarios fichados más de cinco minutos después del inicio previsto.",
   "Somme des minutes de retard au-delà de la tolérance de cinq minutes.": "Suma de los minutos de retraso más allá de la tolerancia de cinco minutos.",
-  "Heures pointées moins heures dues selon le contrat, absences créditées déduites ; n/a sans contrat sur la période. Réservé à la direction.": "Horas fichadas menos horas debidas según el contrato, ausencias acreditadas descontadas; n/a sin contrato en el periodo. Reservado a la dirección.",
-  "Jours couverts par une absence saisie au planning, par personne et par jour, tous motifs.": "Días cubiertos por una ausencia registrada en la planificación, por persona y por día, todos los motivos.",
+  "Heures pointées moins heures dues selon le contrat, absences créditées déduites ; n/a sans contrat sur la période, ou quand le motif d'une absence est réservé au droit « Voir les motifs des absences ». Réservé à la direction.": "Horas fichadas menos horas debidas según el contrato, ausencias acreditadas descontadas; n/a sin contrato en el periodo, o cuando el motivo de una ausencia está reservado al derecho «Ver los motivos de las ausencias». Reservado a la dirección.",
+  "Jours couverts par une absence saisie au planning, par personne et par jour, tous motifs. Le détail par motif est réservé au droit « Voir les motifs des absences ».": "Días cubiertos por una ausencia registrada en la planificación, por persona y por día, todos los motivos. El detalle por motivo está reservado al derecho «Ver los motivos de las ausencias».",
   // ── Statistiques (S2) : HACCP ──
   "Relevés de température": "Registros de temperatura",
   "Relevés hors plage": "Registros fuera de rango",

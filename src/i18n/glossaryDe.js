@@ -246,6 +246,11 @@ export const UI_GLOSSARY_DE = {
   "demande un congé": "beantragt Urlaub",
   "demande des vacances": "beantragt Ferien",
   "demande une formation": "beantragt eine Weiterbildung",
+  // P0-B-03 : motif confidentiel des absences.
+  "demande une absence": "beantragt eine Abwesenheit",
+  "Voir les motifs des absences": "Abwesenheitsgründe sehen",
+  "Les soldes des autres sont réservés au droit « Voir les motifs des absences ».": "Die Salden der anderen sind dem Recht «Abwesenheitsgründe sehen» vorbehalten.",
+  "Réservé au droit « Voir les motifs des absences »": "Dem Recht «Abwesenheitsgründe sehen» vorbehalten",
   "Absences ces jours-là :": "Abwesenheiten an diesen Tagen:",
   "Aucune autre absence ces jours-là.": "Keine andere Abwesenheit an diesen Tagen.",
   "services prévus ces jours-là, à pourvoir si vous acceptez.": "Schichten an diesen Tagen geplant, neu zu besetzen, wenn Sie annehmen.",
@@ -5342,8 +5347,8 @@ export const UI_GLOSSARY_DE = {
   "Durée entre l'arrivée et le départ pointés, pause déduite ; un horaire sans départ pointé ne compte pas.": "Dauer zwischen gestempelter Ankunft und gestempeltem Weggang, Pause abgezogen; ein Dienst ohne gestempelten Weggang zählt nicht.",
   "Horaires pointés plus de cinq minutes après le début prévu.": "Dienste, die mehr als fünf Minuten nach dem geplanten Beginn gestempelt wurden.",
   "Somme des minutes de retard au-delà de la tolérance de cinq minutes.": "Summe der Verspätungsminuten über die Toleranz von fünf Minuten hinaus.",
-  "Heures pointées moins heures dues selon le contrat, absences créditées déduites ; n/a sans contrat sur la période. Réservé à la direction.": "Gestempelte Stunden minus Sollstunden gemäss Vertrag, gutgeschriebene Abwesenheiten abgezogen; n/a ohne Vertrag im Zeitraum. Der Leitung vorbehalten.",
-  "Jours couverts par une absence saisie au planning, par personne et par jour, tous motifs.": "Durch eine im Dienstplan erfasste Abwesenheit abgedeckte Tage, pro Person und Tag, alle Gründe.",
+  "Heures pointées moins heures dues selon le contrat, absences créditées déduites ; n/a sans contrat sur la période, ou quand le motif d'une absence est réservé au droit « Voir les motifs des absences ». Réservé à la direction.": "Gestempelte Stunden minus Sollstunden gemäss Vertrag, gutgeschriebene Abwesenheiten abgezogen; n/a ohne Vertrag im Zeitraum oder wenn der Grund einer Abwesenheit dem Recht «Abwesenheitsgründe sehen» vorbehalten ist. Der Leitung vorbehalten.",
+  "Jours couverts par une absence saisie au planning, par personne et par jour, tous motifs. Le détail par motif est réservé au droit « Voir les motifs des absences ».": "Durch eine im Dienstplan erfasste Abwesenheit abgedeckte Tage, pro Person und Tag, alle Gründe. Die Aufteilung nach Grund ist dem Recht «Abwesenheitsgründe sehen» vorbehalten.",
   // ── Statistiques (S2) : HACCP ──
   "Relevés de température": "Temperaturmessungen",
   "Relevés hors plage": "Messungen ausserhalb des Bereichs",

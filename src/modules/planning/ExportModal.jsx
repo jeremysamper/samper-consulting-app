@@ -6,7 +6,7 @@ import { pdfUtils } from '../../services/pdf.js';
 import { notifyLegacy } from '../../legacy/legacyApi.js';
 import { messageErreur } from '../../utils/messageErreur.js';
 import { lireAbsences } from './contratsService.js';
-import { soldePersonne } from './soldesHeures.js';
+import { TEXTE_SOLDES_RESERVES, soldePersonne } from './soldesHeures.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Exporter : un seul endroit pour tous les documents du planning. On choisit
@@ -91,6 +91,7 @@ export default function ExportModal({
         const res = await exporterExcel({ nomFichier: `heures-${base}.xlsx`, debut, fin, personnes: choisis, shifts, nomDe, groupeNomDe, soldes });
         if (!res.lignes) notifyLegacy('Aucun horaire sur cette période : le classeur est vide.', 'warning');
         if (!soldes) notifyLegacy('Contrats pas encore lus : le classeur part sans la feuille des soldes.', 'warning');
+        else if (soldes.some(r => r.reserve)) notifyLegacy(TEXTE_SOLDES_RESERVES, 'warning');
       }
       onClose();
     } catch (err) {

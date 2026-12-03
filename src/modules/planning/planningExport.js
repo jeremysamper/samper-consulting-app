@@ -6,6 +6,7 @@
 import { ajouterJours, formatDuree, heuresSegment, typeHoraire } from './planningModeles.js';
 import { heuresPointees as heuresPointeesRetenues } from './pointageRegles.js';
 import { MOTIFS_ABSENCE } from '../../utils/absences.js';
+import { TEXTE_SOLDE_RESERVE } from './soldesHeures.js';
 
 export const datesEntre = (debut, fin) => {
   const out = [];
@@ -128,6 +129,8 @@ export function payloadPointages({ titre, sousTitre, debut, fin, personnesIds, s
 // ─── Classeur Excel : le détail et les totaux, pour les salaires ───────────
 // soldes (facultatif) : un soldePersonne par personne (soldesHeures.js), rangé
 // dans une troisième feuille « Soldes ». Les deux premières ne changent pas.
+// Un solde réservé (motif non communiqué, P0-B-03) ne porte aucun chiffre qui
+// dépend du motif : ni heures dues, ni solde, ni jours par motif.
 export async function exporterExcel({ nomFichier, debut, fin, personnes, shifts, nomDe, groupeNomDe, soldes }) {
   const XLSX = await import('xlsx'); // chargé à la demande (hors bundle du module)
   const ids = new Set(personnes.map(p => p.id));
@@ -179,15 +182,15 @@ export async function exporterExcel({ nomFichier, debut, fin, personnes, shifts,
     const lignesSoldes = soldes.map(r => ({
       Personne: nomDe(r.userId),
       'Taux (%)': r.contrat ? r.contrat.taux : '',
-      'Heures dues': r.avecContrat ? arrondi(r.heuresDues) : '',
+      'Heures dues': r.heuresDues != null ? arrondi(r.heuresDues) : '',
       'Heures faites': arrondi(r.heuresFaites),
-      Solde: r.avecContrat ? arrondi(r.solde) : 'Pas de contrat',
+      Solde: r.reserve ? TEXTE_SOLDE_RESERVE : r.avecContrat ? arrondi(r.solde) : 'Pas de contrat',
       Retards: r.retards.nombre,
       'Minutes de retard': r.retards.minutes,
-      ...Object.fromEntries(MOTIFS_ABSENCE.map(m => [`${m.label} (jours)`, r.joursParMotif[m.id] || 0])),
+      ...Object.fromEntries(MOTIFS_ABSENCE.map(m => [`${m.label} (jours)`, r.joursReserves > 0 ? '' : r.joursParMotif[m.id] || 0])),
     }));
     const feuilleSoldes = XLSX.utils.json_to_sheet(lignesSoldes);
-    feuilleSoldes['!cols'] = [{ wch: 26 }, { wch: 9 }, { wch: 12 }, { wch: 13 }, { wch: 15 }, { wch: 8 }, { wch: 17 }, ...MOTIFS_ABSENCE.map(() => ({ wch: 18 }))];
+    feuilleSoldes['!cols'] = [{ wch: 26 }, { wch: 9 }, { wch: 12 }, { wch: 13 }, { wch: 46 }, { wch: 8 }, { wch: 17 }, ...MOTIFS_ABSENCE.map(() => ({ wch: 18 }))];
     XLSX.utils.book_append_sheet(wb, feuilleSoldes, 'Soldes');
   }
   XLSX.writeFile(wb, nomFichier);

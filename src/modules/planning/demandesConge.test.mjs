@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { contexteDemande, demandesATraiter, mesDemandes, verifierDemande } from './demandesConge.js';
-import { absenceDe, absencesDuJour, estAcceptee, mapAbsenceFromDB } from '../../utils/absences.js';
+import { COLONNES_ABSENCES, COLONNES_ABSENCES_MOTIFS, absenceDe, absencesDuJour, estAcceptee, mapAbsenceFromDB, metaMotif, sansMotif } from '../../utils/absences.js';
 
 const ligne = (extra = {}) => ({ id: 'a1', userId: 'u1', motif: 'conge', dateDebut: '2026-12-10', dateFin: '2026-12-12', statut: 'demande', createdAt: '2026-11-20T10:00:00Z', ...extra });
 
@@ -13,6 +13,22 @@ test('une ligne sans statut (avant la migration) est une absence acceptée', () 
   assert.ok(estAcceptee(a));
   assert.equal(mapAbsenceFromDB({ statut: 'bizarre', date_debut: 'x', date_fin: 'x' }).statut, 'acceptee');
   assert.equal(mapAbsenceFromDB({ statut: 'demande', date_debut: 'x', date_fin: 'x' }).statut, 'demande');
+});
+
+test('motif confidentiel (P0-B-03) : jamais lu dans absences.motif', () => {
+  assert.equal(mapAbsenceFromDB({ id: 'x', motif: 'conge', date_debut: 'x', date_fin: 'x' }).motif, null, 'absences.motif ignoré');
+  assert.equal(mapAbsenceFromDB({ id: 'x', motif: 'absence', absences_motifs: { motif: 'formation' } }).motif, 'formation', 'relation un à un');
+  assert.equal(mapAbsenceFromDB({ id: 'x', absences_motifs: [{ motif: 'vacances' }] }).motif, 'vacances', 'relation en tableau');
+  assert.equal(mapAbsenceFromDB({ id: 'x', motif: 'conge', absences_motifs: null }).motif, null, 'motif réservé');
+  assert.equal(mapAbsenceFromDB({ id: 'x', absences_motifs: { motif: 'maladie' } }).motif, null, 'motif inconnu');
+  assert.equal(mapAbsenceFromDB({ id: 'x', motif: 'absence' }, { motif: 'ferie' }).motif, 'ferie', 'motif que l\'écran vient d\'écrire');
+  assert.equal(metaMotif(null).label, 'Absent');
+  assert.equal(metaMotif(null).id, null);
+  assert.equal(metaMotif('inconnu').id, 'absence');
+  assert.equal(sansMotif(ligne()).motif, null);
+  assert.equal(ligne().motif, 'conge', 'sansMotif ne modifie pas l\'original');
+  assert.ok(!COLONNES_ABSENCES.includes('motif') && !COLONNES_ABSENCES.includes('*'));
+  assert.ok(COLONNES_ABSENCES_MOTIFS.endsWith('absences_motifs(motif)'));
 });
 
 test('une demande ou un refus ne compte pas comme absence dans la grille', () => {
