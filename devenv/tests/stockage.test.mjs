@@ -120,6 +120,17 @@ test('documents, état effectif : tout rôle de la maison remplace et supprime u
   assert.equal(existe('documents', chemin), false);
 });
 
+// Lot P0-B1 : l'état attendu du test précédent. Le jour du correctif, ce todo
+// devient un vrai test et le test « état effectif » ci-dessus s'inverse.
+test('P0-B : un serveur ou un cuisinier ne devrait pas pouvoir remplacer ni supprimer un document de la maison', { todo: 'P0-B-11, policies documents_storage_update et documents_storage_delete sans garde de rôle' }, async () => {
+  const chemin = `${A}/${ESSAI}-equipe-attendu.pdf`;
+  assert.equal((await poser(c.patron_alpha, 'documents', chemin, PDF, 'application/pdf')).error, null);
+  const remplace = await c.serveur_alpha.storage.from('documents').update(chemin, Buffer.from('%PDF-1.4 remplacé par un serveur'), { contentType: 'application/pdf' });
+  const retires = (await retirer(c.cuisinier_alpha, 'documents', chemin)).retires;
+  assert.ok(remplace.error, 'un serveur remplace le document');
+  assert.equal(retires, 0, 'un cuisinier supprime le document');
+});
+
 test('documents : un fichier d\'un dossier réservé à la direction ne se lit, ne se signe ni ne se supprime par l\'équipe', async () => {
   const dossier = `${ESSAI}-dossier`;
   const doc = `${ESSAI}-doc`;
