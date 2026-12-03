@@ -7993,6 +7993,8 @@ export const UI_GLOSSARY = {
   "Choisissez le PDF de la carte.": "Choose the PDF of the menu.",
   "Ce PDF n'a pas pu être lu. Exportez-le à nouveau, puis réessayez.": "This PDF could not be read. Export it again, then try again.",
   "Le PDF n'a pas pu être lu. Réessayez.": "The PDF could not be read. Try again.",
+  // Carte interactive : relevé du PDF après un tri (lot 4).
+  "Toutes les zones proposées ont été gardées ou écartées.": "All the suggested areas have been kept or dismissed.",
 };
 
 // Chaînes à ne JAMAIS traduire : marques, sigles métier, unités.

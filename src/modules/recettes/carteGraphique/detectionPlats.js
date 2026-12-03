@@ -103,7 +103,7 @@ export function ressemblance(a, b) {
 // « 14 », « 14.50 », « 14,50 », « 14.- », « CHF 14 », « 14 CHF ». Un nombre
 // suivi d'une unité (180 g, 5 dl, 2 pièces) n'est pas un prix, ni une année
 // (Cornalin 2019), ni un nombre collé à une lettre ou à une fraction.
-const NOMBRE_RE = /(\d{1,4})(?:[.,](\d{2}|-{1,2}|–|—))?/g;
+const NOMBRE_RE = /(\d{1,4})(?:[.,](\d{2}|-{1,2}|\u2013|\u2014))?/g;
 const UNITE_RE = /^\s*(?:(?:g|gr|kg|mg|cl|dl|ml|l|lt|cm|mm|pces?|pcs|pc|pi[eè]ces?|pers|personnes?|min|ans?|x)(?!\p{L})|[%°])/iu;
 const DEVISE_AVANT_RE = /(?:chf|sfr|fr)\.?\s*$/i;
 const DEVISE_APRES_RE = /^\s*(?:chf|sfr|fr\b)/i;
@@ -159,7 +159,7 @@ function estTitre(texte) {
 // rangée en segments (deux colonnes, ou un nom et son prix posé à droite). Un
 // segment fait seulement d'un prix s'attache au segment de gauche : c'est le
 // prix de cette ligne.
-const BORNES_RE = /\s*(?:[,;:(\[]|\s[-–—]\s|\.{2,}|…|_{2,}|\s\/\s)\s*/g;
+const BORNES_RE = /\s*(?:[,;:(\[]|\s[-\u2013\u2014]\s|\.{2,}|…|_{2,}|\s\/\s)\s*/g;
 
 export function lignesDePage(page) {
   const L = Number(page?.largeur) || 1;

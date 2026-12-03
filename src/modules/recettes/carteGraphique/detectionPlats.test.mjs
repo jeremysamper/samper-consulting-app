@@ -56,6 +56,14 @@ test('prix imprimés : formes suisses, unités et années écartées', () => {
   assert.ok(!seulementPrix('Velouté 14.00'));
 });
 
+// Tirets typographiques écrits par leur code : la charte les refuse en clair.
+test('tiret long : prix « 28.- » en tiret et nom séparé de sa description par un tiret', () => {
+  const tiret = String.fromCharCode(0x2013);
+  assert.deepEqual(prixDansTexte(`Tartare 28.${tiret}`).map((p) => p.valeur), [28]);
+  const r = detecterPlats([page(mot(`Velouté de courge ${tiret} crème de noisette 14.00`, 40, 100, 14))], [VELOUTE]);
+  assert.deepEqual(trouve(r, VELOUTE.id).prix, [14]);
+});
+
 test('morceaux pdf.js : ramenés en fractions de la page, texte tourné écarté', () => {
   const viewport = { width: L, height: H, transform: [1, 0, 0, -1, 0, H] };
   const r = morceauxDePage([

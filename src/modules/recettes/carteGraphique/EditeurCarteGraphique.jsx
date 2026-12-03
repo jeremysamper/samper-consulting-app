@@ -102,9 +102,12 @@ const es = {
   qr: { display: 'flex', justifyContent: 'center', padding: 12, borderRadius: 'var(--r)', background: 'var(--surface)', color: 'var(--text)' },
   lien: { fontSize: 'var(--t2)', color: 'var(--lien)', overflowWrap: 'anywhere', fontFamily: 'var(--font)' },
   alerte: { fontSize: 'var(--t1)', color: 'var(--danger-strong)', lineHeight: 1.45, margin: 0 },
-  // Zone proposée par la lecture du PDF : en pointillé, rien n'est écrit.
+  // Zone proposée par la lecture du PDF : en pointillé, rien n'est écrit. Un
+  // liseré de la surface entoure le pointillé : en thème sombre, l'encre claire
+  // se perdrait sur le papier clair de la carte, le liseré sombre reste visible.
   proposition: (choisie) => ({
     position: 'absolute', boxSizing: 'border-box', borderRadius: 6,
+    outlineWidth: 2, outlineStyle: 'solid', outlineColor: 'var(--surface)',
     borderWidth: 3, borderStyle: 'dotted', borderColor: choisie ? 'var(--accent)' : 'var(--lien)',
     background: choisie ? 'color-mix(in srgb, var(--accent) 16%, transparent)' : 'color-mix(in srgb, var(--lien) 10%, transparent)',
     cursor: 'pointer',
@@ -396,6 +399,8 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
       prix: error ? null : prixAVerifier(trouves, plats, formatsParPlat),
       prixLus: trouves.filter((t) => t.prix.length).length,
       trouves: trouves.length,
+      // Toutes les pages lues sont sans texte : la phrase de ces pages suffit.
+      toutSansTexte: textes.length > 0 && pagesSansTexte.length === textes.length,
       sansTexte: pagesSansTexte.map((i) => numeros[i]),
       formeDifferente,
       horsCarte,
@@ -458,7 +463,7 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
   };
 
   const ecarter = (p) => {
-    setReleve((r) => (r ? { ...r, propositions: r.propositions.filter((x) => x.id !== p.id) } : r));
+    setReleve((r) => (r ? { ...r, propositions: r.propositions.filter((x) => x.id !== p.id), ecartes: (r.ecartes || 0) + 1 } : r));
     if (propositionChoisie === p.id) setPropositionChoisie(null);
   };
 
@@ -674,17 +679,15 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
               </div>
             ))}
           </div>
-          <div style={es.barre}>
-            <Btn small disabled={acceptation} onClick={toutAccepter}>
-              {acceptation ? 'Enregistrement…' : 'Tout accepter'}
-            </Btn>
-          </div>
         </>
       )}
-      {!propositions.length && releve.trouves > 0 && (
+      {!propositions.length && releve.trouves > 0 && !releve.ecartes && (
         <p style={es.texte}>Les plats repérés ont tous une zone. Aucune zone n'est proposée.</p>
       )}
-      {!propositions.length && !releve.trouves && (
+      {!propositions.length && releve.trouves > 0 && releve.ecartes > 0 && (
+        <p style={es.texte}>Toutes les zones proposées ont été gardées ou écartées.</p>
+      )}
+      {!propositions.length && !releve.trouves && !releve.toutSansTexte && (
         <p style={es.texte}>Aucun plat de la carte n'a été reconnu dans le texte du PDF.</p>
       )}
       {releve.sansTexte.length > 0 && (
@@ -715,6 +718,11 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
         <p style={es.alerte}>Les prix n'ont pas pu être comparés. Relisez le PDF pour réessayer.</p>
       )}
       <div style={es.barre}>
+        {propositions.length > 0 && (
+          <Btn small disabled={acceptation} onClick={toutAccepter}>
+            {acceptation ? 'Enregistrement…' : 'Tout accepter'}
+          </Btn>
+        )}
         <Btn small onClick={() => { setReleve(null); setPropositionChoisie(null); }}>Fermer le relevé</Btn>
       </div>
     </Card>

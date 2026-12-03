@@ -7716,4 +7716,6 @@ export const UI_GLOSSARY_PT = {
   "Choisissez le PDF de la carte.": "Escolha o PDF da carta.",
   "Ce PDF n'a pas pu être lu. Exportez-le à nouveau, puis réessayez.": "Não foi possível ler este PDF. Exporte-o de novo e tente outra vez.",
   "Le PDF n'a pas pu être lu. Réessayez.": "Não foi possível ler o PDF. Tente de novo.",
+  // Carte interactive : relevé du PDF après un tri (lot 4).
+  "Toutes les zones proposées ont été gardées ou écartées.": "Todas as zonas propostas foram mantidas ou descartadas.",
 };
