@@ -32,16 +32,23 @@ const lignesChiffrees = (sortie) => sortie.split(/\r?\n/).filter((l) => /^\d+(,\
 // P0-B-01 : historiques RH à la suppression d'un compte
 // ---------------------------------------------------------------------------
 
-test('P0-B : supprimer un compte ne devrait pas effacer ses horaires, pointages, absences ni contrats', { todo: 'P0-B-01, 19 clés on delete cascade vers profiles (relevé local et production du 03.12.2026)' }, () => {
+// Corrigé par P0-B-01 (migration 20261203_historiques_rh_restrict) : la
+// suppression est refusée, l'historique reste. Détail : cycle-de-vie.test.mjs.
+test('supprimer un compte qui a un historique est refusé : horaires, pointages, absences et contrats restent (P0-B-01)', () => {
   const id = sqlTexte(persona('cuisinier_alpha').id);
   const compte = `select (select count(*) from public.shifts where user_id = ${id})
     || ',' || (select count(*) from public.shifts where user_id = ${id} and pointage_debut is not null)
     || ',' || (select count(*) from public.absences where user_id = ${id})
-    || ',' || (select count(*) from public.contrats_travail where profile_id = ${id});`;
-  const [avant, apres] = lignesChiffrees(psql(`begin;\n${compte}\ndelete from public.profiles where id = ${id};\n${compte}\nrollback;`));
+    || ',' || (select count(*) from public.contrats_travail where profile_id = ${id})
+    || ',' || (select count(*) from public.profiles where id = ${id});`;
+  const essai = `do $essai$ begin
+  delete from public.profiles where id = ${id};
+exception when foreign_key_violation then null;
+end $essai$;`;
+  const [avant, apres] = lignesChiffrees(psql(`begin;\n${compte}\n${essai}\n${compte}\nrollback;`));
   assert.ok(avant && apres, 'deux relevés attendus');
   assert.ok(avant.split(',').every((n) => Number(n) > 0), `le persona a un historique : ${avant}`);
-  assert.equal(apres, avant, `horaires, pointages, absences, contrats avant ${avant}, après la suppression ${apres}`);
+  assert.equal(apres, avant, `horaires, pointages, absences, contrats, profil avant ${avant}, après l'essai de suppression ${apres}`);
 });
 
 // ---------------------------------------------------------------------------

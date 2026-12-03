@@ -343,6 +343,47 @@
         "policy:public.shifts.shifts_insert",
         "policy:public.shifts.shifts_update"
       ]
+    },
+    {
+      "id": "20261203_historiques_rh_restrict",
+      "source": {
+        "gitCommit": "b364e9ae18e065a6d6cc14a7466094d7deb94281",
+        "gitRef": "hi-p0b-01 (branche locale, non poussée)",
+        "chemin": "supabase/migrations/20261203_historiques_rh_restrict.sql",
+        "blob": "64ac9c36c7fe7e6aa305b6fe9dc78c0b0677a84d"
+      },
+      "sha256": "5ae4c76560d7b8bb0662813e76a63899c24f1e3af2952fc0adcf98792b3c931a",
+      "sha256Local": "5ae4c76560d7b8bb0662813e76a63899c24f1e3af2952fc0adcf98792b3c931a",
+      "fichierLocal": "20261202100007_app_20261203_historiques_rh_restrict.sql",
+      "dependances": [],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-03",
+        "par": "lot P0-B-01",
+        "constats": [
+          "Changement de comportement des contraintes, pas une migration additive : sept clés vers profiles passent de CASCADE à RESTRICT (shifts, absences, contrats_travail, salaires_estimes, points_mouvements, points_commandes, passation_lectures).",
+          "handle_user_delete : un refus de clé étrangère remonte (23503) et annule la suppression du compte Auth ; les autres erreurs restent un avertissement. Droits d'exécution inchangés (create or replace).",
+          "Gardes sur les définitions en place (clés, corps de fonction ramené à LF) ; idempotente ; begin et commit dans le fichier ; lock_timeout 3 s.",
+          "Aucune donnée écrite ni effacée, aucun appel HTTP, aucun secret. Essayée en local : application, rejeu, retour arrière, rejeu du retour arrière, dans une transaction annulée."
+        ]
+      },
+      "production": {
+        "statut": "non-appliquee",
+        "preuves": [
+          "Écrite dans le lot local P0-B-01 le 03.12.2026, branche hi-p0b-01 non poussée ; application en production par Jérémy seulement, hors service, après un contrôle de parité."
+        ]
+      },
+      "effets": [
+        "contrainte:public.absences.absences_user_id_fkey",
+        "contrainte:public.contrats_travail.contrats_travail_profile_id_fkey",
+        "contrainte:public.passation_lectures.passation_lectures_user_id_fkey",
+        "contrainte:public.points_commandes.points_commandes_user_id_fkey",
+        "contrainte:public.points_mouvements.points_mouvements_user_id_fkey",
+        "contrainte:public.salaires_estimes.salaires_estimes_profile_id_fkey",
+        "contrainte:public.shifts.shifts_user_id_fkey",
+        "fonction:public.handle_user_delete"
+      ]
     }
   ],
   "sandboxOverlays": [
@@ -417,7 +458,7 @@
   "excludedMigrations": [
     {
       "motif": "supabase/migrations/*.rollback.sql",
-      "raison": "retours arrière : jamais rejoués automatiquement."
+      "raison": "retours arrière : jamais rejoués automatiquement (celui de 20261203_historiques_rh_restrict s'essaie en transaction annulée par devenv/tests/cycle-de-vie.test.mjs)."
     },
     {
       "motif": "supabase/migrations/data-*/",
