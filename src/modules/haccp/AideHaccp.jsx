@@ -5,7 +5,8 @@ import { Btn, Encadre, Panneau } from '../../components/ui/index.jsx';
 import { AIDE_HACCP_CLE } from './HACCP.constants.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Aide « Première fois ici ? » : trois phrases pour qui ouvre HACCP sans
+// Aide « Première fois ici ? » : à quoi sert le registre, les deux gestes
+// courants et la conduite à tenir hors plage, pour qui ouvre HACCP sans
 // formation. Sous la carte « Maintenant », jamais au-dessus : le gros bouton
 // reste visible sans défiler, même à la première visite.
 //
@@ -30,12 +31,12 @@ export default function AideHaccp({ onFermer }) {
       <Panneau style={st.aide}>
         <div style={st.tete}>
           <Encadre ton="info" titre="Première fois ici ?" style={st.encadre}>
-            <p style={st.texte}>HACCP, c'est la preuve que la cuisine garde les aliments au bon froid et au bon chaud, et qu'elle est propre.</p>
+            <p style={st.texte}>Le registre HACCP prouve, en cas de contrôle, que la cuisine garde les aliments à la bonne température et travaille proprement.</p>
             <ol style={st.liste}>
-              <li>Plusieurs fois par jour, relevez la température des frigos : la carte du haut dit quand et lequel.</li>
+              <li>Plusieurs fois par jour, relevez la température des frigos. L'heure et les frigos à faire sont affichés en haut de l'écran.</li>
               <li>Quand vous mettez une préparation en boîte, imprimez son étiquette avec la date limite.</li>
-              <li>Si un chiffre est trop chaud ou trop froid, l'app dit quoi faire. Prévenez toujours le chef.</li>
             </ol>
+            <p style={st.texte}>Si une température est trop haute ou trop basse, notez ce que vous avez fait parmi les choix proposés. Prévenez le chef dans tous les cas.</p>
           </Encadre>
           <button type="button" data-cadre="" aria-label="Fermer l'aide" style={st.fermer} onClick={onFermer}>
             <X size={20} strokeWidth={2} aria-hidden="true" />
