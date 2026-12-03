@@ -40,18 +40,21 @@
 --   <TABLE>_COMPTE_DESACTIVE    (23514) compte désactivé, dans la maison
 --   où <TABLE> vaut CHAMBRE_ATTRIBUTION, DEMANDE_ASSIGNATION,
 --   ORDRE_ASSIGNATION ou ACTIVITE_RESPONSABLE. La maison est contrôlée avant
---   l'état du compte. Un compte connecté sans accès à la maison de la ligne
---   reçoit d'abord <TABLE>_ETABLISSEMENT_NON_AUTORISE (42501), quelle que
---   soit la personne visée (le déclencheur part avant les policies). Pour les trois colonnes déjà contrôlées, le déclencheur
---   voisin (qui part avant, ordre alphabétique) garde son propre refus de
---   maison (ASSIGNEE_INCONNU, ASSIGNE_INCONNU, RESPONSABLE_INCONNU).
+--   l'état du compte. Le déclencheur part après les policies : un compte
+--   connecté sans accès à la maison de la ligne reçoit leur refus, inchangé.
+--   Dans une fonction SECURITY DEFINER, où les policies ne s'appliquent pas,
+--   il reçoit <TABLE>_ETABLISSEMENT_NON_AUTORISE (42501), quelle que soit la
+--   personne visée. Pour les trois colonnes déjà contrôlées, le déclencheur
+--   BEFORE voisin garde son propre refus de maison, qui part le premier
+--   (ASSIGNEE_INCONNU, ASSIGNE_INCONNU, RESPONSABLE_INCONNU).
 --
 -- Sécurité : une fonction SECURITY DEFINER commune, une branche explicite par
 -- table (chaque colonne et son code sont nommés, une table non prévue est
 -- refusée), search_path vide, références qualifiées, aucun droit d'exécution
 -- pour PUBLIC, anon, authenticated ni service_role. Un déclencheur par table,
--- BEFORE INSERT OR UPDATE OF la colonne, nommé pour partir après les
--- déclencheurs en place : il contrôle la valeur finale.
+-- AFTER INSERT OR UPDATE OF la colonne, par ligne : il part après les
+-- déclencheurs BEFORE en place et après les policies, contrôle la valeur
+-- finale, et son refus annule toute l'écriture.
 --
 -- Données existantes : aucune n'est modifiée. Un relevé (NOTICE) compte les
 -- affectations déjà portées par une personne partie ou désactivée.
@@ -145,9 +148,10 @@ begin
     return new;
   end if;
 
-  -- Un compte connecté sans accès à la maison de la ligne reçoit le même
-  -- refus d'accès quelle que soit la personne visée (le déclencheur part avant
-  -- les policies, il ne doit pas renseigner sur une autre maison).
+  -- Par l'API, les policies ont déjà refusé un compte sans accès à la maison.
+  -- Dans une fonction SECURITY DEFINER, elles ne s'appliquent pas : un compte
+  -- connecté sans accès reçoit le même refus quelle que soit la personne
+  -- visée (rien n'est dit d'une autre maison).
   if (select auth.uid()) is not null and not public.user_can_access_etab(new.etablissement_id) then
     raise exception '%_ETABLISSEMENT_NON_AUTORISE: vous n''avez pas accès à cet établissement', v_code
       using errcode = '42501';
@@ -179,22 +183,22 @@ revoke all on function public.hotel_verif_affectation() from public, anon, authe
 
 drop trigger if exists trg_chambres_verif_affectation on public.chambres;
 create trigger trg_chambres_verif_affectation
-  before insert or update of attribuee_a on public.chambres
+  after insert or update of attribuee_a on public.chambres
   for each row execute function public.hotel_verif_affectation();
 
 drop trigger if exists trg_demandes_verif_affectation on public.demandes;
 create trigger trg_demandes_verif_affectation
-  before insert or update of assignee_a on public.demandes
+  after insert or update of assignee_a on public.demandes
   for each row execute function public.hotel_verif_affectation();
 
 drop trigger if exists trg_ordres_travail_verif_affectation on public.ordres_travail;
 create trigger trg_ordres_travail_verif_affectation
-  before insert or update of assigne_a on public.ordres_travail
+  after insert or update of assigne_a on public.ordres_travail
   for each row execute function public.hotel_verif_affectation();
 
 drop trigger if exists trg_activites_verif_affectation on public.activites;
 create trigger trg_activites_verif_affectation
-  before insert or update of responsable on public.activites
+  after insert or update of responsable on public.activites
   for each row execute function public.hotel_verif_affectation();
 
 -- Relevé, sans rien changer : affectations déjà portées par une personne partie ou désactivée.

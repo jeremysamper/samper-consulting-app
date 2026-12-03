@@ -12,8 +12,8 @@
 -- désactivé ou un profil sans maison ; le rôle de service et les fonctions
 -- SECURITY DEFINER ne contrôlaient rien non plus.
 --
--- Après : un déclencheur BEFORE INSERT OR UPDATE sur public.shifts, qui
--- s'applique à tous les chemins (API, rôle de service, fonctions), refuse
+-- Après : un déclencheur AFTER INSERT OR UPDATE par ligne sur public.shifts,
+-- qui s'applique à tous les chemins (API, rôle de service, fonctions), refuse
 -- l'horaire quand la personne visée n'a pas la maison de l'horaire dans
 -- profiles.etablissement_ids (personne inconnue ou sans maison comprise), ou
 -- quand son compte est désactivé (profiles.actif = false). Le contrôle porte :
@@ -35,9 +35,12 @@
 --   HORAIRE_HORS_ETABLISSEMENT  personne inconnue, sans maison ou d'une autre maison
 --   HORAIRE_COMPTE_DESACTIVE    compte désactivé, dans la maison
 -- La maison est contrôlée avant l'état du compte : un refus ne dit pas si un
--- compte d'une autre maison est désactivé. Le déclencheur part avant les
--- policies : un compte connecté (auth.uid()) qui n'a pas accès à la maison de
--- l'horaire reçoit d'abord un refus d'accès (42501,
+-- compte d'une autre maison est désactivé. Le déclencheur part après les
+-- policies : un compte connecté sans accès à la maison de l'horaire, ou sans
+-- le droit Modifier du planning, reçoit le refus des policies, inchangé, et
+-- n'apprend rien de la personne visée. Dans une fonction SECURITY DEFINER, où
+-- les policies ne s'appliquent pas, un compte connecté (auth.uid()) sans
+-- accès à la maison reçoit un refus d'accès (42501,
 -- HORAIRE_ETABLISSEMENT_NON_AUTORISE), le même quelle que soit la personne
 -- visée ; sans session (rôle de service, borne, tâches planifiées), le
 -- contrôle de la personne s'applique seul.
@@ -60,8 +63,9 @@
 -- la policy de lecture de l'appelant ; search_path vide, références
 -- qualifiées ; aucun droit d'exécution pour PUBLIC, anon, authenticated ni
 -- service_role (une fonction de déclencheur ne s'appelle pas en RPC). Le
--- déclencheur part après trg_shifts_fin_auto et trg_shifts_updated (ordre
--- alphabétique) : il contrôle la ligne finale.
+-- déclencheur AFTER part après les déclencheurs BEFORE (trg_shifts_fin_auto,
+-- trg_shifts_updated) et après les policies : il contrôle la ligne finale,
+-- et son refus annule toute l'écriture.
 --
 -- Prérequis de production : la proposition front de P0-B-02 (planning, la
 -- duplication écarte les personnes qui ne sont plus actives dans la maison)
@@ -141,10 +145,10 @@ begin
     return new;
   end if;
 
-  -- Un compte connecté qui n'a pas accès à la maison de l'horaire reçoit le
-  -- même refus d'accès quelle que soit la personne visée : le déclencheur part
-  -- avant les policies, il ne doit pas dire si une personne d'une autre maison
-  -- y est active. Vaut aussi dans une fonction SECURITY DEFINER.
+  -- Par l'API, les policies ont déjà refusé un compte sans accès à la maison.
+  -- Dans une fonction SECURITY DEFINER, elles ne s'appliquent pas : un compte
+  -- connecté sans accès reçoit le même refus quelle que soit la personne
+  -- visée (rien n'est dit d'une personne d'une autre maison).
   if (select auth.uid()) is not null and not public.user_can_access_etab(new.etablissement_id) then
     raise exception using
       errcode = '42501',
@@ -182,7 +186,7 @@ revoke all on function public.shifts_verif_affectation() from public, anon, auth
 
 drop trigger if exists trg_shifts_verif_affectation on public.shifts;
 create trigger trg_shifts_verif_affectation
-  before insert or update of user_id, etablissement_id, date, debut, fin on public.shifts
+  after insert or update of user_id, etablissement_id, date, debut, fin on public.shifts
   for each row execute function public.shifts_verif_affectation();
 
 -- Relevé, sans rien changer : horaires existants qui ne passeraient plus.
