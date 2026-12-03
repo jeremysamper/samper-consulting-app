@@ -67,7 +67,7 @@ Mot de passe de tous les comptes : `local-test-2026`. Il n'existe que dans la ba
 | sans.etablissement@samper.test | cuisinier, sans maison | aucune |
 | sans.profil@samper.test | compte sans profil | aucune |
 
-Maison Alpha est un restaurant, Maison Bêta un hôtel. Chaque maison a aussi une équipe de remplissage sans compte, avec ses horaires sur quatre semaines, ses contrats et quelques absences.
+Maison Alpha est un restaurant, Maison Bêta un hôtel. Les horaires couvrent quatre semaines autour de la semaine en cours, avec les contrats et quelques absences. Aux tailles supérieures à 8, chaque maison est complétée par une équipe sans compte de connexion.
 
 Pour une équipe plus grande (8, 20, 40, 80 ou 150 personnes par maison) :
 
