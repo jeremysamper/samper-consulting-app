@@ -575,6 +575,12 @@ test('multisite : quitter Alpha ferme Alpha (données et borne) et garde Bêta ;
 
   assert.equal(historiqueAlpha(), alphaAvant, 'historique d\'Alpha intact');
   assert.equal(`${await compter(c.patron_alpha, 'shifts', { user_id: m.id })}`, alphaAvant.split(':')[0], 'lu par le patron d\'Alpha');
+  // Le patron d'Alpha corrige encore un horaire passé de la personne partie
+  // (à garder vert par P0-B-02 : contrôler la personne visée seulement quand elle change).
+  const { data: passes } = await c.patron_alpha.from('shifts').select('id').eq('user_id', m.id).lt('date', new Date().toISOString().slice(0, 10)).order('id').limit(1);
+  const correction = await c.patron_alpha.from('shifts').update({ note: 'corrigé après le départ d\'Alpha' }).eq('id', passes?.[0]?.id).select('id');
+  assert.equal(correction.data?.length, 1, `correction après le départ : ${JSON.stringify(correction.error)}`);
+  assert.equal(psql(`select note from public.shifts where id = ${sqlTexte(passes[0].id)};`), 'corrigé après le départ d\'Alpha');
 
   // Départ complet : désactivation, la borne de Bêta refuse aussi.
   await c.consultant.from('profiles').update({ actif: false }).eq('id', m.id);
