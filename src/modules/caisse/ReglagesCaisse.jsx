@@ -21,7 +21,7 @@ import {
 import {
   DELAIS_NO_SHOW, FAMILLES_PAIEMENT, HEURES_BASCULE, HEURES_FIN_JOURNEE, LIBELLES_FAMILLES,
   MODES_SUIVRE_MAX, REGLAGES_DEFAUT, fusionnerReglages, libelleModeDefaut,
-  manquesLegaux, normaliserNumeroTva, numeroTvaValable,
+  manquesLegauxCaisse, normaliserNumeroTva, numeroTvaValable,
 } from './reglages.js';
 import ListeManques from './ListeManques.jsx';
 
@@ -233,7 +233,7 @@ export default function ReglagesCaisse({
             />
           )}
           {section === 'tva' && (
-            <SectionTva rangement={rangement} reglages={reglages} regler={regler} ecrire={ecrire} idReel={idReel} />
+            <SectionTva rangement={rangement} reglages={reglages} regler={regler} ecrire={ecrire} idReel={idReel} role={role} />
           )}
           {section === 'grille' && (
             <div style={st.bloc}>
@@ -1066,13 +1066,13 @@ function SectionPaiement({ reglages, regler }) {
 // chaque ligne), arrondi des espèces, fin de la journée, bascule midi et
 // soir, coordonnées imprimées sur la quittance. Rien n'est inventé : un champ
 // vide n'est pas imprimé.
-function SectionTva({ rangement, reglages, regler, ecrire, idReel }) {
+function SectionTva({ rangement, reglages, regler, ecrire, idReel, role = null }) {
   const categories = rangement.categories.filter((c) => !estCategorieVirtuelle(c.id));
   const [legal, setLegal] = React.useState(reglages.legal);
   React.useEffect(() => { setLegal(reglages.legal); }, [reglages.legal]);
   const modifie = JSON.stringify(legal) !== JSON.stringify(reglages.legal);
   const numeroDouteux = legal.numero_tva.trim() !== '' && !numeroTvaValable(legal.numero_tva);
-  const manquesEnregistres = manquesLegaux(reglages.legal);
+  const manquesEnregistres = manquesLegauxCaisse(reglages);
 
   const majCategorie = (c, partiel) => ecrire(async () => {
     const id = await idReel(c);
@@ -1148,6 +1148,23 @@ function SectionTva({ rangement, reglages, regler, ecrire, idReel }) {
           </Btn>
         ))}
       </div>
+
+      {/* All-inclusive (03.12.2026) : la maison ne remet aucune quittance,
+          l'encaissement ne demande pas les coordonnées légales. Une
+          déclaration sur la maison : le consultant seul la change. */}
+      <div style={st.sousTitre}>All-inclusive</div>
+      {role === 'consultant' ? (
+        <div style={st.rang} data-reglage-all-inclusive="">
+          <Btn variant={reglages.all_inclusive ? 'ghost' : 'primary'} onClick={() => regler({ all_inclusive: null })} style={st.btnChoix}>Non</Btn>
+          <Btn variant={reglages.all_inclusive ? 'primary' : 'ghost'} onClick={() => regler({ all_inclusive: true })} style={st.btnChoix}>Oui</Btn>
+        </div>
+      ) : (
+        <p style={st.aide} data-reglage-all-inclusive={reglages.all_inclusive ? 'oui' : 'non'}>
+          {reglages.all_inclusive ? <span>Oui, la maison est en all-inclusive.</span> : <span>Non.</span>}
+          {' '}<span>Le consultant change ce réglage.</span>
+        </p>
+      )}
+      <p style={st.aide}>Les clients ont tout compris dans leur séjour. La caisse ne leur remet pas de quittance et ne demande pas les coordonnées légales pour encaisser.</p>
 
       <div style={st.sousTitre}>Coordonnées imprimées sur la quittance</div>
       <Input value={legal.raison_sociale} onChange={(e) => setLegal({ ...legal, raison_sociale: e.target.value })} placeholder="Raison sociale" style={st.champ} />

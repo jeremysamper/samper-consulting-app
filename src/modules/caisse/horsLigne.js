@@ -14,7 +14,7 @@
 // ni nom de retrait) : seulement de quoi rejouer la vente et la reconnaître.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { manquesLegaux } from './reglages.js';
+import { manquesLegauxCaisse } from './reglages.js';
 import { estSimule } from './tpe/ecranTpe.js';
 import { totalLigne, totalLignes } from './tva.js';
 
@@ -50,7 +50,7 @@ export function peutEncaisserHorsLigne({ reglages, ticket, paiements, terminaux,
   if (!ticket || ticket.test) return refus('test');
   if (!(ticket.lignes || []).length) return refus('vide');
   if (!(paiements || []).every(estEspecesSeules)) return refus('moyen');
-  if (manquesLegaux(reglages.legal).length) return refus('legal');
+  if (manquesLegauxCaisse(reglages).length) return refus('legal');
   // Une carte acceptée ne doit pas être oubliée : avec un vrai terminal, les
   // paiements par carte du ticket doivent avoir été lus avant la coupure.
   const reels = (terminaux || []).filter((t) => t && t.actif && !estSimule(t));

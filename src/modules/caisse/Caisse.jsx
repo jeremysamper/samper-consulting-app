@@ -35,7 +35,7 @@ import { listEncaissementsAppareil, subscribePendingEncaissements } from '../../
 import { heureCourte, minutesDe, nomsParTable, reservationsAttachables } from './clients.js';
 import BandeauService from './BandeauService.jsx';
 import { reservationsDuService } from './accueilCaisse.js';
-import { articlesDeCaisse, cartesEtArticlesEnVente, fusionnerReglages, manquesLegaux } from './reglages.js';
+import { articlesDeCaisse, cartesEtArticlesEnVente, fusionnerReglages, manquesLegauxCaisse } from './reglages.js';
 import { detaillerArticles } from './platsDetailles.js';
 import ListeManques from './ListeManques.jsx';
 import { isModuleActiveForEtab } from '../moduleConfig.js';
@@ -205,7 +205,7 @@ export default function Caisse({ user, etablissement, legacyVersion }) {
   // légales sont inconnues, ni le bandeau ni l'encaissement ne les réclament.
   const [configLue, setConfigLue] = React.useState(false);
   const reglages = React.useMemo(() => ({ ...fusionnerReglages(config), reglagesLus: configLue }), [config, configLue]);
-  const manquesLegal = React.useMemo(() => (configLue ? manquesLegaux(reglages.legal) : []), [configLue, reglages.legal]);
+  const manquesLegal = React.useMemo(() => (configLue ? manquesLegauxCaisse(reglages) : []), [configLue, reglages]);
   // Mode test (v6) : la clé du poste gardée sur l'appareil, ou null. Un
   // responsable seul l'active ; la proposition de vider suit la sortie.
   const poste = React.useMemo(() => idPoste(), []);

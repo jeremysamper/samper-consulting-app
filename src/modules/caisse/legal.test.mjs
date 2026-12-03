@@ -8,7 +8,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { manquesLegaux, normaliserNumeroTva, numeroTvaValable } from './reglages.js';
+import { fusionnerReglages, manquesLegaux, manquesLegauxCaisse, normaliserNumeroTva, numeroTvaValable } from './reglages.js';
 
 test('le numéro se remet à la forme officielle', () => {
   assert.equal(normaliserNumeroTva('CHE-109.030.864 TVA'), 'CHE-109.030.864 TVA');
@@ -44,4 +44,14 @@ test('ce qui manque pour encaisser', () => {
   assert.deepEqual(manquesLegaux({ raison_sociale: 'Maison SA', localite: '1950 Sion', numero_tva: 'che123456788tva' }), []);
   // L'adresse reste facultative : la loi demande le nom et le lieu.
   assert.deepEqual(manquesLegaux({ raison_sociale: 'Maison SA', adresse: '', localite: '1950 Sion', numero_tva: 'CHE-123.456.788 TVA' }), []);
+});
+
+test('all-inclusive : rien n’est demandé, et seul true allume', () => {
+  assert.equal(fusionnerReglages(null).all_inclusive, false);
+  assert.equal(fusionnerReglages({ all_inclusive: 'oui' }).all_inclusive, false);
+  assert.equal(fusionnerReglages({ all_inclusive: true }).all_inclusive, true);
+  assert.deepEqual(manquesLegauxCaisse(fusionnerReglages({})), ['raison sociale', 'localité', 'numéro de TVA']);
+  assert.deepEqual(manquesLegauxCaisse(fusionnerReglages({ all_inclusive: true })), []);
+  assert.deepEqual(manquesLegauxCaisse(fusionnerReglages({ all_inclusive: true, legal: { numero_tva: 'CHE-123.456.789 TVA' } })), []);
+  assert.deepEqual(manquesLegauxCaisse(undefined), ['raison sociale', 'localité', 'numéro de TVA']);
 });

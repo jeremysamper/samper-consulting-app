@@ -57,6 +57,13 @@ import { lirePlatsDetailles } from './platsDetailles.js';
 //   legal           : { raison_sociale, adresse, localite, numero_tva } : les
 //                     coordonnées de la maison imprimées sur la quittance
 //                     (v7). Jamais inventées : un champ vide n'est pas imprimé.
+//   all_inclusive   : true = maison en all-inclusive (03.12.2026, le Rucher
+//                     d'Evolène) : les clients ont tout compris dans leur
+//                     séjour, aucune quittance ne leur est remise, et
+//                     l'encaissement ne demande pas les coordonnées légales.
+//                     Absente ou autre valeur = éteint. Garde d'écran, comme
+//                     le contrôle des coordonnées : la base ne lit pas cette
+//                     clé. Seul le consultant la change à l'écran.
 //   pourboires      : { mode, groupes: [{ id, part }] }, la règle de partage des
 //                     pourboires (lot 11 du panel, pourboires.js). Absente ou
 //                     mal formée = null : aucun partage, jamais une règle
@@ -92,6 +99,7 @@ export const REGLAGES_DEFAUT = {
   fin_journee: '04:00',
   bascule_service: '15:00',
   legal: { raison_sociale: '', adresse: '', localite: '', numero_tva: '' },
+  all_inclusive: false,
   // Suppléments proposés dans la fiche d'une ligne (supplements.js).
   supplements: [],
   // Règle de partage des pourboires (pourboires.js) : aucune par défaut.
@@ -138,6 +146,14 @@ export function manquesLegaux(legal) {
   if (!String(l.numero_tva ?? '').trim()) manques.push('numéro de TVA');
   else if (!numeroTvaValable(l.numero_tva)) manques.push('numéro de TVA valable');
   return manques;
+}
+
+// Ce qui manque pour encaisser un vrai ticket dans cette maison (réglages
+// complets, fusionnerReglages). Une maison en all-inclusive ne remet aucune
+// quittance : rien n'est demandé.
+export function manquesLegauxCaisse(reglages) {
+  if (reglages?.all_inclusive === true) return [];
+  return manquesLegaux(reglages?.legal);
 }
 
 // Une heure 'HH:MM' entre deux bornes, sinon le défaut (même règle que la base).
@@ -209,6 +225,7 @@ export function fusionnerReglages(config) {
       localite: String(c.legal?.localite ?? '').trim().slice(0, 80),
       numero_tva: String(c.legal?.numero_tva ?? '').trim().slice(0, 24),
     },
+    all_inclusive: c.all_inclusive === true,
     supplements: lireSupplements(c.supplements),
     pourboires: lireReglePourboires(c.pourboires),
     plats_detailles: lirePlatsDetailles(c.plats_detailles),

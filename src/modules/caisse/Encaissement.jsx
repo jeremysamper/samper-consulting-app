@@ -11,7 +11,7 @@ import { ROLES_TERMINAL, ROLES_TRANCHER, choisirTerminal, enRoute, paiementDe, r
 import { SEUIL_NOM_CLIENT, arrondiCinqCentimes, centimes, detailTvaPrevu, numeroTicket, preparerPaiements, totalLigne, totalLignes } from './tva.js';
 import { PARTS_MAX, PARTS_MIN, POURBOIRES_POURCENT, partParPlat, partsEgales, pourboireDe } from './partage.js';
 import FeuilleBonCadeau from './bonsCadeaux/FeuilleBonCadeau.jsx';
-import { manquesLegaux } from './reglages.js';
+import { manquesLegauxCaisse } from './reglages.js';
 import ListeManques from './ListeManques.jsx';
 import ChoixSejour from '../hebergement/ChoixSejour.jsx';
 import { LIBELLE_CHAMBRE, boutonChambreVisible } from './noteChambre.js';
@@ -118,8 +118,9 @@ export default function Encaissement({
   const enLigne = useEnLigne();
   // Un vrai ticket ne s'encaisse pas sans les coordonnées légales de la
   // maison : sa quittance doit les porter (LTVA art. 26). Le ticket de test
-  // passe, et des réglages pas encore lus ne bloquent rien.
-  const manquesLegal = ticket?.test || reglages.reglagesLus === false ? [] : manquesLegaux(reglages.legal);
+  // passe, et des réglages pas encore lus ne bloquent rien. Une maison en
+  // all-inclusive ne remet pas de quittance : rien n'est demandé.
+  const manquesLegal = ticket?.test || reglages.reglagesLus === false ? [] : manquesLegauxCaisse(reglages);
   // Un envoi en ligne qui vient d'échouer par le réseau (Wi-Fi sans Internet) :
   // pour une maison au réglage allumé, l'écran passe en « sans réseau ».
   const [echecReseau, setEchecReseau] = React.useState(false);

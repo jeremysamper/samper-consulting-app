@@ -4740,6 +4740,11 @@ export const UI_GLOSSARY_PT = {
   "Quitter le mode test": "Sair do modo de teste",
   "FORMATION": "FORMAÇÃO",
   "les ventes sont des exercices, rien n'est enregistré dans les chiffres": "as vendas são exercícios, nada é registado nos números",
+  // Caisse : maison en all-inclusive (03.12.2026).
+  "All-inclusive": "Tudo incluído",
+  "Oui, la maison est en all-inclusive.": "Sim, a casa funciona em tudo incluído.",
+  "Le consultant change ce réglage.": "O consultor altera esta definição.",
+  "Les clients ont tout compris dans leur séjour. La caisse ne leur remet pas de quittance et ne demande pas les coordonnées légales pour encaisser.": "Os clientes têm tudo incluído na estadia. A caixa não lhes entrega recibo e não pede os dados legais para cobrar.",
   "Mode test activé sur ce poste": "Modo de teste ativado neste posto",
   "Mode test quitté. Ce poste vend de nouveau pour de vrai.": "Saiu do modo de teste. Este posto volta a vender a sério.",
   "Le mode test a pris fin sur ce poste. Il vend de nouveau pour de vrai.": "O modo de teste terminou neste posto. Volta a vender a sério.",

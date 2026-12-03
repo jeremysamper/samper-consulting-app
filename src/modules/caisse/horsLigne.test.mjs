@@ -172,3 +172,10 @@ test('ticketsHorsFile : retire le ticket en attente, garde les autres et le refu
   assert.deepEqual(ticketsHorsFile(null, file), []);
   assert.deepEqual(ticketsHorsFile(tickets, null), tickets);
 });
+
+test('peutEncaisserHorsLigne : une maison en all-inclusive n’attend pas les coordonnées légales', () => {
+  const sansLegal = { ...fusionnerReglages({ especes_hors_ligne: true, all_inclusive: true }), reglagesLus: true };
+  assert.equal(peutEncaisserHorsLigne(base({ reglages: sansLegal })).ok, true);
+  const sansLegalNiReglage = { ...fusionnerReglages({ especes_hors_ligne: true }), reglagesLus: true };
+  assert.equal(peutEncaisserHorsLigne(base({ reglages: sansLegalNiReglage })).code, 'legal');
+});
