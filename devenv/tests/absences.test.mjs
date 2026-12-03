@@ -611,6 +611,8 @@ testSchema('migration : défaut d\'avant reproduit, Expand seul, Contract, rejeu
   const sansTransaction = (f) => `${fs.readFileSync(f, 'utf8').split(/\r?\n/).filter((l) => !/^\s*(begin|commit)\s*;\s*$/i.test(l)).join('\n')}\n${FRONTIERE}`;
   const sujet = persona('cuisiniere_b_alpha').id;
   const id = nouvelId('migration');
+  const ecrite = nouvelId('migration-ecrite');
+  const corrigee = nouvelId('migration-corrigee');
   const ETAT = `(to_regclass('public.absences_motifs') is not null)
     || ':' || coalesce((select case when prosrc ~ '''absence''' then 'absence' else 'null' end from pg_proc where oid = to_regprocedure('public.absences_motif_neutre()')), 'null')
     || ':' || (select count(*) from pg_trigger where tgname = 'trg_absences_motif')`;
@@ -626,6 +628,7 @@ select set_config('request.jwt.claims', '', true);`;
   const sortie = psql(`begin isolation level repeatable read;
 set local lock_timeout = '5s';
 insert into public.absences (id, etablissement_id, user_id, motif, date_debut, date_fin, statut) values (${L(id)}, ${L(A)}, ${L(sujet)}, 'formation', '2027-09-01', '2027-09-02', 'acceptee');
+insert into public.absences (id, etablissement_id, user_id, motif, date_debut, date_fin, statut) values (${L(corrigee)}, ${L(A)}, ${L(sujet)}, 'formation', '2027-09-05', '2027-09-05', 'acceptee');
 ${FRONTIERE}
 select 'depart=' || ${ETAT};
 select 'reels_depart=' || ${REELS};
@@ -642,8 +645,13 @@ ${collegue('collegue_avant')}
 select 'reels_avant=' || ${REELS_AVANT};
 ${sansTransaction(EXPAND_RETOUR)}
 ${sansTransaction(EXPAND)}
+insert into public.absences (id, etablissement_id, user_id, motif, date_debut, date_fin, statut) values (${L(ecrite)}, ${L(A)}, ${L(sujet)}, 'vacances', '2027-09-03', '2027-09-03', 'acceptee');
+update public.absences set motif = 'conge' where id = ${L(corrigee)};
+${FRONTIERE}
 ${sansTransaction(EXPAND)}
 select 'expand=' || ${ETAT};
+select 'rejeu_apres_ecritures=' || (select string_agg(m.motif, ',' order by m.absence_id) from public.absences_motifs m where m.absence_id in (${L(ecrite)}, ${L(corrigee)}));
+select 'ecarts_apres_rejeu=' || (${ECARTS_IDENTITE});
 ${sansTransaction(CONTRACT)}
 select 'fin=' || ${ETAT};
 ${collegue('collegue_fin')}
@@ -659,6 +667,8 @@ rollback;`);
   assert.equal(r.avant, 'false:null:0', 'retour à l\'état d\'avant le lot');
   assert.equal(r.collegue_avant, 'formation', 'défaut d\'avant reproduit : le motif est lisible par un collègue');
   assert.equal(r.expand, 'true:null:1', 'Expand rejoué deux fois');
+  assert.equal(r.rejeu_apres_ecritures, [[ecrite, 'vacances'], [corrigee, 'conge']].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map((x) => x[1]).join(','), 'rejeu de l\'Expand après une création et une modification : motifs gardés');
+  assert.equal(r.ecarts_apres_rejeu, '0', 'rejeu de l\'Expand : chaque absence garde sa ligne confidentielle, même personne et même maison');
   assert.equal(r.fin, 'true:absence:1');
   assert.equal(r.collegue_fin, NEUTRE);
   assert.equal(r.motif_fin, 'formation');
