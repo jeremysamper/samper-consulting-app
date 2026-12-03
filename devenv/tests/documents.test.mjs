@@ -13,11 +13,11 @@
 // refusée. Les droits personnalisés se règlent sur des comptes d'essai, jamais
 // sur les personas, que d'autres fichiers de test relèvent en même temps ; le
 // droit d'un rôle (table permissions) s'essaie dans une transaction annulée.
-import { test, before, after } from 'node:test';
+import { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
-import { connecter, clientAnonyme, clientService, persona, psql, sqlTexte } from './outils.mjs';
+import { connecter, clientAnonyme, clientService, persona, psql, sqlTexte, testComportement as test, testSchema } from './outils.mjs';
 import { MOT_DE_PASSE_LOCAL } from '../scripts/generer-donnees.mjs';
 
 const A = 'etab-alpha';
@@ -423,7 +423,7 @@ rollback;`);
   assert.match(r, /role=true:true/, 'case du rôle lue');
 });
 
-test('migration : rejeu idempotent, retour arrière (l\'ancienne règle revient), rejeu du retour, reprise ; aucune donnée touchée', () => {
+testSchema('migration : rejeu idempotent, retour arrière (l\'ancienne règle revient), rejeu du retour, reprise ; aucune donnée touchée', () => {
   const sansTransaction = (f) => fs.readFileSync(f, 'utf8').split(/\r?\n/).filter((l) => !/^\s*(begin|commit)\s*;\s*$/i.test(l)).join('\n');
   const doc = nom('migration');
   const ETAT = `(select count(*) from pg_policies where policyname in ('documents_insert', 'documents_update', 'documents_delete', 'documents_storage_insert', 'documents_storage_update', 'documents_storage_delete')
@@ -435,10 +435,9 @@ test('migration : rejeu idempotent, retour arrière (l\'ancienne règle revient)
 select set_config('request.jwt.claims', json_build_object('sub', ${L(id(cle))}, 'role', 'authenticated')::text, true);
 with u as (update public.documents set nom = 'renommé' where id = ${L(doc)} returning 1) select '${etiquette}=' || count(*) from u;
 reset role;`;
-  let sortie = '';
-  for (let essai = 1; ; essai += 1) {
-    try {
-      sortie = psql(`begin;
+  // Phase schéma (un fichier à la fois, après les tests comportementaux) : aucune
+  // relance, un verrou mortel (40P01) fait échouer le test.
+  const sortie = psql(`begin;
 insert into public.documents (id, etablissement_id, type, nom) values (${L(doc)}, ${L(A)}, 'folder', 'Essai migration');
 select 'depart=' || ${ETAT};
 select 'donnees=' || ${DONNEES};
@@ -456,12 +455,6 @@ ${renommer('cuisinier_alpha', 'reprise_cuisinier')}
 ${renommer('patron_alpha', 'reprise_patron')}
 select 'donnees_fin=' || ${DONNEES};
 rollback;`);
-      break;
-    } catch (e) {
-      if (essai < 3 && /deadlock detected|lock timeout/.test(String(e.stderr || e.message))) continue;
-      throw e;
-    }
-  }
   const r = Object.fromEntries(sortie.split(/\r?\n/).map((l) => /^([a-z_]+)=(.*)$/.exec(l)).filter(Boolean).map((m) => [m[1], m[2]]));
   assert.equal(r.depart, '6:true:1', 'migration installée dans la base locale');
   assert.equal(r.rejeu, '6:true:1');

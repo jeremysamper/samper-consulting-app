@@ -13,12 +13,12 @@
 // de la base est relu : une ligne absente du retour de l'API n'est pas une
 // écriture refusée. Aucun horaire d'un persona n'est validé en base : les
 // autres fichiers de test, qui tournent en même temps, relèvent les leurs.
-import { test, before, after } from 'node:test';
+import { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
-import { connecter, clientService, persona, psql, sqlTexte } from './outils.mjs';
+import { connecter, clientService, persona, psql, sqlTexte, testComportement as test, testSchema } from './outils.mjs';
 import { CONTENEUR_DB, verifierAvantDestruction } from '../scripts/garde-local.mjs';
 import { planReprendre } from '../../src/modules/planning/planningDuplication.js';
 
@@ -60,18 +60,6 @@ function releve(sortie) {
 /** Texte d'une migration sans ses lignes begin; et commit;, pour la jouer dans une transaction annulée. */
 const sansTransaction = (f) => fs.readFileSync(f, 'utf8').split(/\r?\n/)
   .filter((l) => !/^\s*(begin|commit)\s*;\s*$/i.test(l)).join('\n');
-
-/** psql pour les transactions qui changent le schéma : un verrou pris par un autre fichier de test se réessaie. */
-function psqlSchema(requete) {
-  for (let n = 1; ; n += 1) {
-    try {
-      return psql(requete);
-    } catch (e) {
-      if (n < 3 && /deadlock detected|lock timeout/.test(String(e.stderr || e.message))) continue;
-      throw e;
-    }
-  }
-}
 
 /** psql sans attendre la fin : une session qui garde sa transaction ouverte pendant un autre essai. */
 function psqlEnFond(requete) {
@@ -591,13 +579,13 @@ test('fonctions des gardes : SECURITY DEFINER, search_path vide, aucun droit d\'
   }
 });
 
-test('migrations : rejeu idempotent, retour arrière (la garde disparaît, l\'ajout hors maison repasse), rejeu du retour, reprise ; aucune donnée touchée', () => {
+testSchema('migrations : rejeu idempotent, retour arrière (la garde disparaît, l\'ajout hors maison repasse), rejeu du retour, reprise ; aucune donnée touchée', () => {
   const k = `${MARQUE}-migration`;
   const ETAT = `(select count(*) from pg_trigger where tgname in ('trg_shifts_verif_affectation', 'trg_chambres_verif_affectation', 'trg_demandes_verif_affectation', 'trg_ordres_travail_verif_affectation', 'trg_activites_verif_affectation'))
     || ':' || (to_regprocedure('public.shifts_verif_affectation()') is not null) || ':' || (to_regprocedure('public.hotel_verif_affectation()') is not null)`;
   // Horaires du jeu de données (les autres fichiers de test écrivent les leurs en parallèle).
   const DONNEES = `(select count(*) || ':' || md5(string_agg(id || user_id || date || debut || fin, ',' order by id)) from public.shifts where id like 'shift-%')`;
-  const r = releve(psqlSchema(`begin;
+  const r = releve(psql(`begin;
 ${ESSAI}
 select 'depart=' || ${ETAT};
 select 'donnees=' || ${DONNEES};

@@ -147,6 +147,8 @@ node devenv/scripts/supabase-local.mjs reinitialiser --taille=40
 
 `test:rls` et `test:e2e` finissent par un bilan : réussis, échoués, ignorés, todo. Un test ignoré fait échouer la commande. Les tests marqués « todo » (préfixe « P0-B : ») sont des défauts connus, gardés visibles pour le lot P0-B jusqu'à leur correctif réel ; tout autre todo fait échouer la commande. Les parcours qui dépendent du jour (pointage, absences en cours) posent leur propre ligne, datée par le serveur, et la retirent à la fin.
 
+`test:rls` passe en trois phases (`devenv/scripts/tests-securite.mjs`, lot P0-B-04-PRE). Comportement : tous les fichiers en parallèle, sans aucun test qui change le schéma partagé. Schéma : les tests déclarés par `testSchema` (`devenv/tests/outils.mjs` : rejeu, application et retour arrière de migrations, table ou politique créée puis retirée, DDL refusé), un fichier à la fois. Intégrité : `comparer-schema` sur le schéma final. Aucun test n'est relancé ; un verrou mortel (`deadlock detected`, au journal du conteneur Postgres ou dans la sortie) fait échouer la commande. Un test neuf qui exécute du DDL sur un objet partagé se déclare par `testSchema` ; un fichier lancé seul (`node --test devenv/tests/x.test.mjs`) joue ses deux phases à la suite.
+
 ## Synchroniser avec les migrations de l'application (lot P0-B1-E2)
 
 La structure de référence est figée au 02.12.2026 (`supabase/migrations/20261202000000_schema_reference.sql` et `20261202000001_reglages_roles.sql`) : on ne la régénère jamais depuis la base locale. Les migrations de l'application écrites depuis sont listées dans `supabase/manifeste-reference.json`, avec le commit cible où elles se relisent, leur empreinte, leurs dépendances, leur inspection et leurs effets attendus sur le schéma.

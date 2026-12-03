@@ -39,7 +39,7 @@
     "simulacre:nettoyer": "node devenv/simulacre/simulacre.mjs nettoyer",
     "simulacre:etat": "node devenv/simulacre/simulacre.mjs etat",
     "dev:localdb": "node devenv/scripts/garde-local.mjs && node devenv/scripts/verrou.mjs verifier && vite --mode localdb --host 127.0.0.1 --open /vite-index.html",
-    "test:rls": "node devenv/scripts/synchroniser.mjs verifier && node devenv/scripts/verrou.mjs verifier && node --import ./devenv/scripts/reseau-local.mjs --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./devenv/tests/bilan-rapporteur.mjs --test-reporter-destination=stdout \"devenv/tests/*.test.mjs\"",
+    "test:rls": "node devenv/scripts/synchroniser.mjs verifier && node devenv/scripts/verrou.mjs verifier && node devenv/scripts/tests-securite.mjs",
     "test:e2e": "node devenv/scripts/synchroniser.mjs verifier && node devenv/scripts/verrou.mjs verifier && playwright test -c e2e/playwright.config.mjs",
     "test:all": "npm run lint && npm run test:unit && npm run db:reset:tests && npm run test:rls && npm run test:e2e && npm run build"
   },

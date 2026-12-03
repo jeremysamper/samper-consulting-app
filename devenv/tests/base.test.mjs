@@ -2,9 +2,8 @@
 // sans laisser de trace, et aucune fonction ni valeur par défaut du schéma ne
 // vise un hôte hors de la machine. Tout se passe dans le conteneur local, après
 // contrôle du marqueur de la base (psql de outils.mjs).
-import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { connecter, psql, inventaire } from './outils.mjs';
+import { connecter, psql, inventaire, testComportement as test, testSchema } from './outils.mjs';
 import { hotesExternes } from '../scripts/garde-local.mjs';
 
 const TABLE = 'essai_p0a_migration';
@@ -40,7 +39,7 @@ async function attendreTableVisible(client, visible) {
   throw new Error(`la table ${TABLE} ${visible ? 'reste invisible' : 'reste visible'} pour l'API après rechargement du schéma`);
 }
 
-test('migration additive puis retour arrière : structure identique avant et après', async () => {
+testSchema('migration additive puis retour arrière : structure identique avant et après', async () => {
   psql(RETOUR);
   const avant = inventaire();
   const alpha = await connecter('patron_alpha');

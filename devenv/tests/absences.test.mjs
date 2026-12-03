@@ -15,10 +15,10 @@
 // voit. Ce que le client reçoit est relu, pas ce qu'un écran afficherait. Les
 // droits personnalisés se règlent sur des comptes d'essai ; le droit d'un rôle
 // (table permissions) s'essaie dans une transaction annulée.
-import { test, before, after } from 'node:test';
+import { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { connecter, clientAnonyme, clientService, persona, psql, sqlTexte } from './outils.mjs';
+import { connecter, clientAnonyme, clientService, persona, psql, sqlTexte, testComportement as test, testSchema } from './outils.mjs';
 import { MOT_DE_PASSE_LOCAL } from '../scripts/generer-donnees.mjs';
 
 const A = 'etab-alpha';
@@ -322,6 +322,26 @@ async function abonner(client, table, recus, nom) {
   });
 }
 
+const recu = (liste, type, idLigne) => liste.some((e) => e.type === type && (e.new?.id ?? e.old?.id) === idLigne);
+
+async function attendreQue(condition, libelle, delaiMs = 15000) {
+  const fin = Date.now() + delaiMs;
+  while (!condition()) {
+    if (Date.now() > fin) throw new Error(`temps réel : ${libelle}, événements attendus non reçus en ${delaiMs} ms`);
+    await attendre(100);
+  }
+}
+
+// Absence témoin posée puis retirée : sa suppression arrive à tout abonné de la
+// table (le temps réel n'applique pas la RLS aux suppressions), ce qui prouve
+// que chaque abonnement de la liste est actif.
+async function temoin(listes) {
+  const t = absence({ userId: u.salarie.id, motif: 'conge', s: 'temoin' });
+  psql(`delete from public.absences where id = ${L(t)};`);
+  await attendreQue(() => listes.every((l) => recu(l, 'DELETE', t)), 'suppression témoin (abonnement actif)');
+  return t;
+}
+
 test('temps réel : INSERT, UPDATE et DELETE d\'absences ne portent jamais le motif ; absences_motifs n\'est pas publiée', async () => {
   assert.equal(psql(`select count(*) from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'absences_motifs';`), '0', 'absences_motifs hors publication');
   assert.equal(psql(`select relreplident from pg_class where oid = 'public.absences'::regclass;`), 'd', 'anciennes valeurs : la clé seule');
@@ -331,28 +351,37 @@ test('temps réel : INSERT, UPDATE et DELETE d\'absences ne portent jamais le mo
   await abonner(u.chef.client, 'absences_motifs', recus.motifs, 'chef-motifs');
   await abonner(c.desactive_alpha, 'absences', recus.desactive, 'desactive');
   await abonner(c.patron_beta, 'absences', recus.beta, 'beta');
-  await attendre(1500);
+  // Aucun délai fixe (P0-B-04-PRE) : un abonnement n'est tenu pour actif
+  // qu'une fois reçue la suppression d'une absence témoin, et chaque étape
+  // attend les événements qu'elle produit. Un événement attendu qui n'arrive
+  // pas fait échouer le test au bout de 15 s.
+  const temoins = [await temoin([recus.collegue, recus.patron, recus.desactive, recus.beta])];
   const id = absence({ userId: u.salarie.id, motif: 'formation', s: 'temps-reel' });
   const demande = absence({ userId: u.salarie.id, motif: 'vacances', statut: 'demande', s: 'temps-reel-demande' });
-  await attendre(800);
+  await attendreQue(() => recu(recus.collegue, 'INSERT', id) && recu(recus.patron, 'INSERT', id) && recu(recus.patron, 'INSERT', demande), 'création de l\'absence et de la demande');
   psql(`update public.absences set date_fin = '2027-03-05' where id = ${L(id)};`);
-  await attendre(800);
+  await attendreQue(() => recu(recus.collegue, 'UPDATE', id) && recu(recus.patron, 'UPDATE', id), 'changement de dates');
   // Réabonnement après un changement de droit : la case ne change rien à ce que
   // le temps réel envoie (la valeur neutre pour tous).
   droits(u.chef.id, { 'manage:absences_motifs': false });
-  await abonner(u.chef.client, 'absences', recus.chef, 'chef-reabonne');
-  await attendre(1000);
-  psql(`update public.absences set statut = 'acceptee' where id = ${L(demande)};`);
-  await attendre(800);
-  psql(`delete from public.absences where id in (${L(id)}, ${L(demande)});`);
+  try {
+    await abonner(u.chef.client, 'absences', recus.chef, 'chef-reabonne');
+    temoins.push(await temoin([recus.chef]));
+    psql(`update public.absences set statut = 'acceptee' where id = ${L(demande)};`);
+    await attendreQue(() => recu(recus.collegue, 'UPDATE', demande) && recu(recus.patron, 'UPDATE', demande) && recu(recus.chef, 'UPDATE', demande), 'demande acceptée');
+    psql(`delete from public.absences where id in (${L(id)}, ${L(demande)});`);
+    await attendreQue(() => [recus.collegue, recus.patron, recus.chef, recus.desactive, recus.beta].every((l) => recu(l, 'DELETE', id) && recu(l, 'DELETE', demande)), 'suppressions');
+  } finally {
+    droits(u.chef.id, { 'manage:absences_motifs': true });
+  }
   // Les autres fichiers de test tournent en même temps et écrivent aussi des
-  // absences : les comptes ne portent que sur les deux absences de ce test.
-  // Le contrôle des motifs et des clés, lui, porte sur tous les événements.
+  // absences : les comptes ne portent que sur les deux absences de ce test
+  // (les témoins exclus). Le contrôle des motifs et des clés, lui, porte sur
+  // tous les événements.
+  assert.ok(temoins.every(Boolean));
   const nos = (liste) => liste.filter((e) => [id, demande].includes(e.new?.id ?? e.old?.id));
   const types = (liste) => nos(liste).map((e) => e.type);
   const compte = (liste, t) => types(liste).filter((x) => x === t).length;
-  for (let i = 0; i < 30 && (compte(recus.collegue, 'DELETE') < 2 || compte(recus.patron, 'DELETE') < 2 || compte(recus.chef, 'DELETE') < 2); i += 1) await attendre(300);
-  droits(u.chef.id, { 'manage:absences_motifs': true });
 
   const tout = [...recus.collegue, ...recus.patron, ...recus.chef];
   const motifs = tout.flatMap((e) => [e.new?.motif, e.old?.motif]).filter((m) => m !== undefined);
@@ -379,7 +408,7 @@ test('temps réel : INSERT, UPDATE et DELETE d\'absences ne portent jamais le mo
 
 // ── Architecture A écartée ────────────────────────────────────────────────────
 
-test('architecture A (privilèges de colonnes) écartée : un ancien bundle échoue en 42501 sur select(\'*\') et insert().select()', async () => {
+testSchema('architecture A (privilèges de colonnes) écartée : un ancien bundle échoue en 42501 sur select(\'*\') et insert().select()', async () => {
   // Table d'essai, jamais absences : les autres fichiers de test la lisent en
   // même temps. Même forme, la colonne motif retirée des privilèges de lecture.
   const T = `essai_p0b03_a_${Date.now().toString(36)}`;
@@ -448,7 +477,7 @@ test('rôle de service : lit et écrit tout, le déclencheur garde la règle (mo
 
 // ── Migration ─────────────────────────────────────────────────────────────────
 
-test('migration : défaut d\'avant reproduit, Expand seul, Contract, rejeux, retours arrière ; données préservées', () => {
+testSchema('migration : défaut d\'avant reproduit, Expand seul, Contract, rejeux, retours arrière ; données préservées', () => {
   // Chaque fichier se joue comme dans sa propre transaction : les contrôles
   // différés (clé étrangère de absences_motifs) partent à la frontière, comme à
   // la validation.
@@ -466,10 +495,9 @@ select set_config('request.jwt.claims', json_build_object('sub', ${L(persona('cu
 select '${etiquette}=' || coalesce((select motif from public.absences where id = ${L(id)}), '-');
 reset role;
 select set_config('request.jwt.claims', '', true);`;
-  let sortie = '';
-  for (let essai = 1; ; essai += 1) {
-    try {
-      sortie = psql(`begin isolation level repeatable read;
+  // Phase schéma (un fichier à la fois, après les tests comportementaux) : aucune
+  // relance, un verrou mortel (40P01) fait échouer le test.
+  const sortie = psql(`begin isolation level repeatable read;
 set local lock_timeout = '5s';
 insert into public.absences (id, etablissement_id, user_id, motif, date_debut, date_fin, statut) values (${L(id)}, ${L(A)}, ${L(sujet)}, 'formation', '2027-09-01', '2027-09-02', 'acceptee');
 ${FRONTIERE}
@@ -496,12 +524,6 @@ ${collegue('collegue_fin')}
 select 'reels_fin=' || ${REELS};
 select 'motif_fin=' || (select motif from public.absences_motifs where absence_id = ${L(id)});
 rollback;`);
-      break;
-    } catch (e) {
-      if (essai < 4 && /deadlock detected|lock timeout|canceling statement due to lock|could not serialize/.test(String(e.stderr || e.message))) continue;
-      throw e;
-    }
-  }
   const r = Object.fromEntries(sortie.split(/\r?\n/).map((l) => /^([a-z_]+)=(.*)$/.exec(l)).filter(Boolean).map((m) => [m[1], m[2]]));
   assert.equal(r.depart, 'true:absence:1', 'Expand et Contract installés dans la base locale');
   assert.equal(r.collegue_contract, NEUTRE, 'après le Contract : le collègue ne lit que la valeur neutre');

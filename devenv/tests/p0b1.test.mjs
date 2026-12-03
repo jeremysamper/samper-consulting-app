@@ -11,10 +11,10 @@
 //
 // Les écritures passent par la base locale seulement : transaction annulée
 // pour les essais en SQL, remise en état immédiate pour les essais par l'API.
-import { test, before } from 'node:test';
+import { before } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { connecter, clientAnonyme, persona, psql, sqlTexte } from './outils.mjs';
+import { connecter, clientAnonyme, persona, psql, sqlTexte, testComportement as test, testSchema } from './outils.mjs';
 import { verdictPreview } from '../../scripts/garde-preview.mjs';
 
 const A = 'etab-alpha';
@@ -151,7 +151,7 @@ test('pg_net : seuls deux déclencheurs SECURITY DEFINER de postgres appellent n
   assert.equal(sqlDynamique, '0', 'aucune fonction SECURITY INVOKER ouverte à l\'API n\'exécute de SQL dynamique');
 });
 
-test('pg_net : postgres ne peut ni retirer ni désactiver un déclencheur posé sur la file (seul son corps se remplace)', () => {
+testSchema('pg_net : postgres ne peut ni retirer ni désactiver un déclencheur posé sur la file (seul son corps se remplace)', () => {
   assert.throws(() => psql('begin; alter table net.http_request_queue disable trigger pg_net_liste_blanche; rollback;'), /must be owner/);
   assert.throws(() => psql('begin; drop trigger pg_net_liste_blanche on net.http_request_queue; rollback;'), /must be owner/);
   assert.equal(psql(`select pg_get_userbyid(relowner) from pg_class where oid = 'net.http_request_queue'::regclass;`), 'supabase_admin');

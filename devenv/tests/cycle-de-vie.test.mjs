@@ -12,11 +12,11 @@
 // dépendances par le réseau. Ses appels sont rejoués dans le même ordre avec
 // le client de service local (test de contrat) ; le parcours réel de la
 // fonction n'est pas vérifié ici.
-import { test, before, after } from 'node:test';
+import { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
-import { connecter, clientAnonyme, clientService, persona, psql, sqlTexte } from './outils.mjs';
+import { connecter, clientAnonyme, clientService, persona, psql, sqlTexte, testComportement as test, testSchema } from './outils.mjs';
 import { MOT_DE_PASSE_LOCAL } from '../scripts/generer-donnees.mjs';
 
 const A = 'etab-alpha';
@@ -105,18 +105,6 @@ end $f$;`;
 /** Texte d'une migration sans ses lignes begin; et commit;, pour la jouer dans une transaction annulée. */
 const sansTransaction = (fichier) => fs.readFileSync(fichier, 'utf8').split(/\r?\n/)
   .filter((l) => !/^\s*(begin|commit)\s*;\s*$/i.test(l)).join('\n');
-
-/** psql pour les transactions qui changent le schéma : un verrou pris par un autre fichier de test se réessaie. */
-function psqlSchema(requete) {
-  for (let n = 1; ; n += 1) {
-    try {
-      return psql(requete);
-    } catch (e) {
-      if (n < 3 && /deadlock detected|lock timeout/.test(String(e.stderr || e.message))) continue;
-      throw e;
-    }
-  }
-}
 
 /** Garde des essais par l'API : sans les clés en RESTRICT, une suppression partirait pour de bon. */
 function exigerRestrict() {
@@ -312,9 +300,9 @@ rollback;`));
   }
 });
 
-test('témoin : avec les clés en CASCADE (état d\'avant la migration), la même suppression effaçait l\'historique', () => {
+testSchema('témoin : avec les clés en CASCADE (état d\'avant la migration), la même suppression effaçait l\'historique', () => {
   const id = sqlTexte(persona('cuisinier_alpha').id);
-  const r = releve(psqlSchema(`begin;
+  const r = releve(psql(`begin;
 ${FONCTIONS_ESSAI}
 ${sansTransaction(RETOUR)}
 select 'types=' || ${TYPES};
@@ -330,8 +318,8 @@ rollback;`));
   assert.equal(empreinte(persona('cuisinier_alpha').id), r.avant, 'historique du persona intact après l\'annulation');
 });
 
-test('retour arrière local : rejeu idempotent, retour à CASCADE et au corps du snapshot, reprise ; aucune donnée rendue', () => {
-  const r = releve(psqlSchema(`begin;
+testSchema('retour arrière local : rejeu idempotent, retour à CASCADE et au corps du snapshot, reprise ; aucune donnée rendue', () => {
+  const r = releve(psql(`begin;
 select 'depart=' || ${TYPES} || ':' || ${CORPS};
 ${sansTransaction(MIGRATION)}
 select 'rejeu=' || ${TYPES};
@@ -361,12 +349,12 @@ rollback;`));
 
 const declencheur = (moment) => `create trigger on_auth_user_deleted ${moment} delete on auth.users for each row execute function public.handle_user_delete();`;
 
-test('compte Auth supprimé directement : refusé s\'il porte un historique, accepté sinon (déclencheur avant ou après)', () => {
+testSchema('compte Auth supprimé directement : refusé s\'il porte un historique, accepté sinon (déclencheur avant ou après)', () => {
   // Le déclencheur n'existe pas dans la base reconstruite (il est documenté en
   // production) : il est posé dans la transaction annulée, aux deux moments possibles.
   const cuisinier = persona('cuisinier_alpha').id;
   for (const moment of ['before', 'after']) {
-    const r = releve(psqlSchema(`begin;
+    const r = releve(psql(`begin;
 ${FONCTIONS_ESSAI}
 ${declencheur(moment)}
 select 'avant=' || ${empreinteSql(sqlTexte(cuisinier))};
@@ -383,11 +371,11 @@ rollback;`));
   assert.match(empreinte(essai.libre.id), / profil:1 auth:1$/, 'transaction annulée');
 });
 
-test('témoin : sans le changement de handle_user_delete, le compte Auth partait et le profil restait seul', () => {
+testSchema('témoin : sans le changement de handle_user_delete, le compte Auth partait et le profil restait seul', () => {
   const ancienCorps = /create or replace function public\.handle_user_delete\(\)[\s\S]*?\$\$;/i.exec(fs.readFileSync(RETOUR, 'utf8'))?.[0];
   assert.ok(ancienCorps, 'corps du snapshot lu dans le retour arrière');
   const cuisinier = sqlTexte(persona('cuisinier_alpha').id);
-  const r = releve(psqlSchema(`begin;
+  const r = releve(psql(`begin;
 ${FONCTIONS_ESSAI}
 ${ancienCorps}
 ${declencheur('after')}

@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { test as testNode } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { createClient } from '@supabase/supabase-js';
 import { verifierAdresse, CONTENEUR_DB, verifierAvantDestruction } from '../scripts/garde-local.mjs';
@@ -86,3 +87,16 @@ export function psql(requete) {
   verifierAvantDestruction();
   return execFileSync('docker', ['exec', '-i', CONTENEUR_DB, 'psql', '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', '-tA'], { input: requete, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim();
 }
+
+// Phases du banc (P0-B-04-PRE). Un test qui exécute du DDL sur des objets partagés
+// (rejeu, application ou retour arrière d'une migration, table, politique ou
+// déclencheur créés puis retirés) se déclare par testSchema : il passe dans une
+// phase à part, un fichier à la fois, après les tests comportementaux. Les tests
+// comportementaux (testComportement) tournent en parallèle sans DDL concurrent.
+// SAMPER_PHASE_TESTS choisit la phase : « comportement », « schema », ou rien
+// (les deux à la suite, pour un fichier lancé seul). Aucune relance sur 40P01.
+export const PHASES_TESTS = ['toutes', 'comportement', 'schema'];
+const PHASE = process.env.SAMPER_PHASE_TESTS || 'toutes';
+if (!PHASES_TESTS.includes(PHASE)) throw new Error(`SAMPER_PHASE_TESTS inconnu : ${PHASE} (attendu : ${PHASES_TESTS.join(', ')})`);
+export const testComportement = (...args) => (PHASE === 'schema' ? undefined : testNode(...args));
+export const testSchema = (...args) => (PHASE === 'comportement' ? undefined : testNode(...args));

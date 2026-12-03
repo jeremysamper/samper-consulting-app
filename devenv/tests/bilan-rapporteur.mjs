@@ -7,6 +7,11 @@
 // ignoré n'est jamais une réussite : il fait échouer la commande. Un « todo »
 // n'est admis que s'il porte le préfixe « P0-B : » (défaut connu, gardé
 // visible pour le lot P0-B) ; tout autre « todo » fait échouer la commande.
+//
+// SAMPER_BILAN_FICHIER (posé par devenv/scripts/tests-securite.mjs) : le bilan
+// y est aussi écrit en JSON, pour l'agréger entre les phases du banc.
+import fs from 'node:fs';
+
 export default async function* bilan(source) {
   const compte = { reussis: 0, echoues: 0, ignores: [], todo: [], todoInattendus: [] };
   for await (const ev of source) {
@@ -31,5 +36,6 @@ export default async function* bilan(source) {
     lignes.push('  ÉCHEC : un test ignoré ou un todo hors P0-B ne compte pas comme réussi.');
     process.exitCode = 1;
   }
+  if (process.env.SAMPER_BILAN_FICHIER) fs.writeFileSync(process.env.SAMPER_BILAN_FICHIER, JSON.stringify(compte));
   yield lignes.join('\n') + '\n';
 }
