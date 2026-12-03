@@ -1,0 +1,64 @@
+-- =============================================================================
+-- Retour arrière de 20261203_documents_ecriture_droits.sql (P0-B-11).
+--
+-- Remet exactement les policies d'avant (texte relevé sur la base locale
+-- reconstruite, identique à 20261122_lot5_bureau.sql pour public.documents et
+-- pour documents_storage_update et documents_storage_delete, et au relevé de
+-- production du 03.12.2026 pour documents_storage_insert), puis retire le
+-- déclencheur et les trois fonctions. Les policies d'avant ne lisent aucune
+-- des fonctions retirées : elles sont remises d'abord. Aucune donnée n'est
+-- touchée. documents_select et documents_storage_select n'ont pas changé.
+--
+-- Attention : rend à tout compte actif de la maison qui voit un document le
+-- droit de le remplacer, de le déplacer et de le supprimer (défaut P0-B-11).
+-- Idempotent.
+-- =============================================================================
+
+begin;
+
+set local lock_timeout = '3s';
+
+drop policy if exists documents_insert on public.documents;
+create policy documents_insert on public.documents
+  for insert to authenticated
+  with check (user_can_access_etab(etablissement_id)
+    and (parent_id is null or document_visible(parent_id)));
+
+drop policy if exists documents_update on public.documents;
+create policy documents_update on public.documents
+  for update to authenticated
+  using (user_can_access_etab(etablissement_id) and document_visible(id))
+  with check (user_can_access_etab(etablissement_id)
+    and (parent_id is null or document_visible(parent_id)));
+
+drop policy if exists documents_delete on public.documents;
+create policy documents_delete on public.documents
+  for delete to authenticated
+  using (user_can_access_etab(etablissement_id) and document_visible(id));
+
+drop policy if exists documents_storage_insert on storage.objects;
+create policy documents_storage_insert on storage.objects
+  for insert to authenticated
+  with check (bucket_id = 'documents'
+    and user_can_access_etab(split_part(name, '/', 1)));
+
+drop policy if exists documents_storage_update on storage.objects;
+create policy documents_storage_update on storage.objects
+  for update to authenticated
+  using (bucket_id = 'documents'
+    and user_can_access_etab(split_part(name, '/', 1))
+    and document_objet_visible(name));
+
+drop policy if exists documents_storage_delete on storage.objects;
+create policy documents_storage_delete on storage.objects
+  for delete to authenticated
+  using (bucket_id = 'documents'
+    and user_can_access_etab(split_part(name, '/', 1))
+    and document_objet_visible(name));
+
+drop trigger if exists trg_documents_garde_etablissement on public.documents;
+drop function if exists public.documents_garde_etablissement();
+drop function if exists public.documents_stockage_ecriture(text, text, text);
+drop function if exists public.user_peut_ouvrir(text, text[]);
+
+commit;
