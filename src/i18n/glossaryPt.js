@@ -4573,6 +4573,8 @@ export const UI_GLOSSARY_PT = {
   "Mode test": "Modo de teste",
   "rien n'est enregistré dans les chiffres": "nada é registado nos números",
   "Quitter le mode test": "Sair do modo de teste",
+  "FORMATION": "FORMAÇÃO",
+  "les ventes sont des exercices, rien n'est enregistré dans les chiffres": "as vendas são exercícios, nada é registado nos números",
   "Mode test activé sur ce poste": "Modo de teste ativado neste posto",
   "Mode test quitté. Ce poste vend de nouveau pour de vrai.": "Saiu do modo de teste. Este posto volta a vender a sério.",
   "Le mode test a pris fin sur ce poste. Il vend de nouveau pour de vrai.": "O modo de teste terminou neste posto. Volta a vender a sério.",

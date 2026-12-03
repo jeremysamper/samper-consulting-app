@@ -921,6 +921,7 @@ const RPC = {
   caisse_test_entrer() { throw new ErreurRpc('Le mode test de la caisse n\'est pas ouvert dans la démo.'); },
   caisse_test_sortir() { return { actif: false }; },
   caisse_vider_tests() { return { supprimes: 0 }; },
+  caisse_formation_regler() { throw new ErreurRpc('La formation de la caisse ne s\'ouvre pas dans la démo.'); },
   caisse_corriger_reservation(ctx, a) {
     const r = ctx.db.reservations.find((x) => x.id === a.p_reservation_id);
     // Libérer la table (20261126_caisse_liberer_table.sql) : depuis arrive,

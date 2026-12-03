@@ -24,6 +24,12 @@ const CLE_MODE = 'sc_caisse_test';
 
 export const ROLES_MODE_TEST = ['consultant', 'patron', 'resp_cuisine'];
 
+// Mode formation (03.12.2026) : toute la maison est en mode test, sans
+// échéance, jusqu'au vrai démarrage. La base accepte alors un ticket de test
+// de n'importe quel poste de la maison ; l'écran présente cette clé à la
+// place de celle du poste, sans la garder sur l'appareil.
+export const CLE_FORMATION = 'formation';
+
 function hexAleatoire(octets) {
   const tab = new Uint8Array(octets);
   if (typeof crypto !== 'undefined' && crypto.getRandomValues) crypto.getRandomValues(tab);

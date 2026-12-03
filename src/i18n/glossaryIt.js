@@ -4566,6 +4566,8 @@ export const UI_GLOSSARY_IT = {
   "Mode test": "Modalità test",
   "rien n'est enregistré dans les chiffres": "nulla viene registrato nelle cifre",
   "Quitter le mode test": "Esci dalla modalità test",
+  "FORMATION": "FORMAZIONE",
+  "les ventes sont des exercices, rien n'est enregistré dans les chiffres": "le vendite sono esercizi, nulla viene registrato nelle cifre",
   "Mode test activé sur ce poste": "Modalità test attivata su questa postazione",
   "Mode test quitté. Ce poste vend de nouveau pour de vrai.": "Modalità test chiusa. Questa postazione vende di nuovo davvero.",
   "Le mode test a pris fin sur ce poste. Il vend de nouveau pour de vrai.": "La modalità test è terminata su questa postazione. Vende di nuovo davvero.",

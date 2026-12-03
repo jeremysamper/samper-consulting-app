@@ -4732,6 +4732,8 @@ export const UI_GLOSSARY_ES = {
   'Mode test': 'Modo de prueba',
   "rien n'est enregistré dans les chiffres": 'nada se registra en las cifras',
   'Quitter le mode test': 'Salir del modo de prueba',
+  "FORMATION": "FORMACIÓN",
+  "les ventes sont des exercices, rien n'est enregistré dans les chiffres": "las ventas son ejercicios, nada se registra en las cifras",
   'Mode test activé sur ce poste': 'Modo de prueba activado en este puesto',
   'Mode test quitté. Ce poste vend de nouveau pour de vrai.': 'Modo de prueba desactivado. Este puesto vuelve a vender de verdad.',
   'Le mode test a pris fin sur ce poste. Il vend de nouveau pour de vrai.': 'El modo de prueba ha terminado en este puesto. Vuelve a vender de verdad.',

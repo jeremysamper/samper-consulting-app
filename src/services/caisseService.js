@@ -62,6 +62,7 @@ const MESSAGES_RPC = {
   'caisse: poste invalide': 'Ce poste est mal identifié. Rechargez la page.',
   "caisse: un ticket de test s'ouvre depuis un poste en mode test": "Un ticket de test s'ouvre depuis un poste en mode test.",
   "caisse: le drapeau de test d'un ticket ne change jamais": "Un ticket de test reste un ticket de test.",
+  'caisse: formation reservee au consultant': 'Seul le consultant ouvre ou termine la formation de la caisse.',
   'caisse: un ticket de test et un ticket reel ne se reunissent pas': 'Un ticket de test et un vrai ticket ne se réunissent pas.',
   "caisse: l'etat cuisine d'une ligne ne s'ecrit pas depuis l'ecran": "L'état cuisine d'une ligne ne se change pas ici.",
   "caisse: une ligne annoncee ne part que par l'envoi du bon": "Une ligne annoncée en cuisine ne part que par l'envoi du bon.",
@@ -291,6 +292,30 @@ export async function testEtat(etablissementId, poste, cle) {
     p_etablissement_id: etablissementId, p_poste: poste, p_cle: cle || null,
   });
   if (error) return { data: null, error: mapError(error, 'État du mode test illisible.') };
+  return { data, error: null };
+}
+
+// ── Mode formation (migration 20261203_caisse_formation) ──
+// Toute la maison en mode test, sans échéance, jusqu'au vrai démarrage : la
+// base fait de chaque ticket un ticket de test et accepte la clé de formation
+// sur tous les postes. Lecture : toute personne de la maison ; ouverture et
+// fermeture : le consultant seul (la fermeture vide les tickets de test).
+// Rend { depuis, par_nom }, ou null hors formation.
+export async function lireFormation(etablissementId) {
+  const { data, error } = await supabase
+    .from('caisse_formation')
+    .select('depuis, par_nom')
+    .eq('etablissement_id', etablissementId)
+    .maybeSingle();
+  if (error) return { data: null, error: mapError(error, 'Formation de la caisse illisible.') };
+  return { data: data || null, error: null };
+}
+
+export async function reglerFormation(etablissementId, actif) {
+  const { data, error } = await supabase.rpc('caisse_formation_regler', {
+    p_etablissement_id: etablissementId, p_actif: Boolean(actif),
+  });
+  if (error) return { data: null, error: mapError(error, "La formation n'a pas pu être réglée. Réessayez.") };
   return { data, error: null };
 }
 
