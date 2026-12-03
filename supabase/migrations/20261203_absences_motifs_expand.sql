@@ -192,8 +192,19 @@ begin
     end if;
   end if;
 
+  -- Changer la personne ou la maison d'une absence change qui lit son motif
+  -- (la personne concernée lit le sien) : réservé au même droit, sans quoi un
+  -- gestionnaire du planning s'attribuerait l'absence d'un collègue pour lire
+  -- son motif.
   if new.etablissement_id is distinct from old.etablissement_id
      or new.user_id is distinct from old.user_id then
+    if (select auth.uid()) is not null
+       and not public.user_peut_gerer('absences_motifs', array['consultant', 'patron']) then
+      raise exception using
+        errcode = '42501',
+        message = 'Seule une personne habilitée peut attribuer une absence à une autre personne ou à une autre maison.',
+        detail = 'ABSENCE_MOTIF_RESERVE';
+    end if;
     update public.absences_motifs
        set etablissement_id = new.etablissement_id, user_id = new.user_id, updated_at = now()
      where absence_id = old.id;
