@@ -40,8 +40,9 @@
 --    corriger un motif (correction administrative), droit absences_motifs,
 --    droit de gérer le planning et maison de l'absence exigés. Lire les motifs
 --    ne donne pas le droit de les corriger (réserve de la revue de P0-B-03,
---    corrigée dans P0-B-04) : la même correction par une écriture sur
---    absences demande déjà les deux droits (policy absences_update, puis le
+--    corrigée dans P0-B-04, rôles par défaut du planning alignés sur la
+--    policy dans P0-B-20) : la même correction par une écriture sur absences
+--    demande déjà les deux droits (policy absences_update, puis le
 --    déclencheur).
 --
 -- Données : chaque absence existante reçoit sa ligne confidentielle (copie de
@@ -239,11 +240,13 @@ begin
     raise exception using errcode = '42501', message = 'Connexion requise.', detail = 'ABSENCE_MOTIF_RESERVE';
   end if;
   select a.etablissement_id into v_etab from public.absences a where a.id = p_absence_id;
-  -- Droit planning : même expression que la policy absences_update. Sans lui,
-  -- le droit absences_motifs ne fait que lire (réserve de P0-B-03).
+  -- Droit planning : même expression que la policy absences_update, rôles par
+  -- défaut relus dans pg_policy de la base synchronisée (gouvernante comprise
+  -- depuis 20261127_roles_hotel_droits, correctif de la revue de P0-B-04).
+  -- Sans lui, le droit absences_motifs ne fait que lire (réserve de P0-B-03).
   if v_etab is null
      or not public.user_can_access_etab(v_etab)
-     or not public.user_peut_gerer('planning', array['consultant', 'patron', 'resp_cuisine'])
+     or not public.user_peut_gerer('planning', array['consultant', 'patron', 'resp_cuisine', 'gouvernante'])
      or not public.user_peut_gerer('absences_motifs', array['consultant', 'patron']) then
     raise exception using
       errcode = '42501',

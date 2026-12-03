@@ -20,6 +20,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { connecter, clientAnonyme, clientService, persona, psql, psqlEnFond, sqlTexte, testComportement as test, testSchema } from './outils.mjs';
 import { MOT_DE_PASSE_LOCAL } from '../scripts/generer-donnees.mjs';
+import { roles } from '../../src/modules/moduleConfig.js';
 
 const A = 'etab-alpha';
 const B = 'etab-beta';
@@ -377,6 +378,106 @@ test('lecture et modification : matrice droit planning et droit motifs ; corrige
     assert.equal(etat(maison), attendu(maison, collegue.id, peut ? B : A, 'formation'), `${m.cle} : maison après réattribution`);
   }
   console.log(`matrice lecture et modification :\n  ${constats.join('\n  ')}`);
+});
+
+// ── Rôles par défaut (revue de P0-B-04, partie 2, section 2) ─────────────────
+// La matrice précédente ne posait que des cases sur des cuisiniers : elle ne
+// voyait pas les rôles par défaut. Dix profils de la revue, cases par défaut
+// sauf mention : la correction par absence_motif_corriger et la même correction
+// par une écriture sur absences doivent avoir le même sort.
+
+const PROFILS = [
+  { cle: 'patron', role: 'patron', etabs: [A, B], peut: true },
+  { cle: 'consultant', role: 'consultant', etabs: [A, B], peut: true },
+  { cle: 'resp-cuisine', role: 'resp_cuisine', etabs: [A, B], peut: false },
+  { cle: 'resp-cuisine-motifs', role: 'resp_cuisine', etabs: [A, B], perms: { 'manage:absences_motifs': true }, peut: true },
+  { cle: 'gouvernante', role: 'gouvernante', etabs: [A, B], peut: false },
+  { cle: 'gouvernante-motifs', role: 'gouvernante', etabs: [A, B], perms: { 'manage:absences_motifs': true }, peut: true },
+  { cle: 'gouvernante-sans-planning', role: 'gouvernante', etabs: [A, B], perms: { 'manage:planning': false, 'manage:absences_motifs': true }, peut: false },
+  { cle: 'cuisinier-motifs', role: 'cuisinier', etabs: [A, B], perms: { 'manage:absences_motifs': true }, peut: false },
+  { cle: 'desactive', role: 'patron', etabs: [A, B], desactiver: true, peut: false },
+  { cle: 'hors-maison', role: 'patron', etabs: [B], peut: false },
+];
+
+test('rôles par défaut : dix profils, la correction du motif d\'un collègue a le même sort par absence_motif_corriger et par une écriture sur absences (revue de P0-B-04)', async () => {
+  const collegue = await compteEssai('profils-collegue', 'cuisinier', [A, B]);
+  const constats = [];
+  for (const p of PROFILS) {
+    const x = await compteEssai(`profils-${p.cle}`, p.role, p.etabs, p.perms || null);
+    // Jeton obtenu avant la désactivation : il reste valable, la base refuse.
+    if (p.desactiver) psql(`update public.profiles set actif = false where id = ${L(x.id)};`);
+
+    const viaFonction = absence({ userId: collegue.id, motif: 'formation', s: `p-rpc-${p.cle}` });
+    const rpc = await x.client.rpc('absence_motif_corriger', { p_absence_id: viaFonction, p_motif: 'vacances' });
+    const viaTable = absence({ userId: collegue.id, motif: 'formation', s: `p-maj-${p.cle}` });
+    const maj = await x.client.from('absences').update({ motif: 'conge' }).eq('id', viaTable).select('id');
+    const rpcOk = !rpc.error;
+    const tableOk = !maj.error && maj.data?.length === 1;
+    constats.push(`${p.cle} : fonction ${rpcOk ? 'acceptée' : `refus ${rpc.error.code} ${rpc.error.details}`}, table ${tableOk ? 'acceptée' : maj.error ? `refus ${maj.error.code} ${maj.error.details}` : '0 ligne'}`);
+    assert.equal(rpcOk, p.peut, `${p.cle} : absence_motif_corriger ${JSON.stringify(rpc.error)}`);
+    assert.equal(tableOk, p.peut, `${p.cle} : écriture sur absences ${JSON.stringify(maj)}`);
+    if (!p.peut) assert.equal(rpc.error?.details, 'ABSENCE_MOTIF_RESERVE', `${p.cle} : refus de la fonction`);
+    assert.equal(motifReel(viaFonction), p.peut ? 'vacances' : 'formation', `${p.cle} : motif après la fonction`);
+    assert.equal(motifReel(viaTable), p.peut ? 'conge' : 'formation', `${p.cle} : motif après l'écriture`);
+  }
+  console.log(`rôles par défaut :\n  ${constats.join('\n  ')}`);
+});
+
+// Contrôle contre une divergence future : pour chaque rôle de l'application,
+// avec le seul droit motifs posé sur la personne et les cases du rôle retirées
+// (les rôles par défaut décident), la policy absences_update et la fonction
+// absence_motif_corriger doivent donner le même résultat. Essai en transaction
+// annulée, sur la base locale seulement.
+test('rôles par défaut : pour chaque rôle de l\'application, la policy absences_update et absence_motif_corriger donnent le même droit planning (revue de P0-B-04)', () => {
+  const liste = Object.keys(roles);
+  const sortie = psql(`begin;
+do $roles$
+declare r text; uid uuid; abs_id text; n int; d text; f text; resultat text := '';
+begin
+  insert into public.profiles (id, email, prenom, nom, role, etablissement_ids, actif)
+  values ('essai-p0b20-roles-collegue', 'essai-p0b20-roles-collegue@essai.test', 'Essai', 'collegue', 'cuisinier', array[${L(A)}], true);
+  foreach r in array array[${liste.map(L).join(', ')}]::text[] loop
+    uid := gen_random_uuid();
+    abs_id := 'essai-p0b20-roles-' || r;
+    d := 'non'; f := 'non';
+    begin
+      delete from public.permissions where role_key = r;
+      insert into public.profiles (id, email, prenom, nom, role, etablissement_ids, actif)
+      values (uid::text, 'essai-p0b20-roles-' || r || '@essai.test', 'Essai', r, r, array[${L(A)}], true);
+      insert into public.permissions_utilisateurs (user_id, perms) values (uid::text, '{"manage:absences_motifs": true}');
+      insert into public.absences (id, etablissement_id, user_id, motif, date_debut, date_fin, statut)
+      values (abs_id, ${L(A)}, 'essai-p0b20-roles-collegue', 'formation', '2027-04-01', '2027-04-02', 'acceptee');
+      perform set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
+      perform set_config('request.jwt.claim.sub', uid::text, true);
+      set local role authenticated;
+      begin
+        update public.absences set motif = 'conge' where id = abs_id;
+        get diagnostics n = row_count;
+        if n = 1 then d := 'oui'; end if;
+      exception when others then d := 'non';
+      end;
+      begin
+        perform public.absence_motif_corriger(abs_id, 'vacances');
+        f := 'oui';
+      exception when others then f := 'non';
+      end;
+      reset role;
+      raise exception using errcode = 'ZZ001', message = 'essai annulé';
+    exception when sqlstate 'ZZ001' then null;
+    end;
+    resultat := resultat || r || ':' || d || ':' || f || ' ';
+  end loop;
+  perform set_config('essai.roles', resultat, false);
+end $roles$;
+select current_setting('essai.roles');
+rollback;`);
+  const lignes = sortie.split(/\r?\n/).find((l) => /:(oui|non):/.test(l))?.trim().split(' ') || [];
+  assert.equal(lignes.length, liste.length, `un résultat par rôle : ${sortie}`);
+  const ecarts = lignes.filter((l) => { const [, d, f] = l.split(':'); return d !== f; });
+  console.log(`rôles par défaut, policy et fonction : ${lignes.join(' ')}`);
+  assert.deepEqual(ecarts, [], 'rôles dont la policy et la fonction divergent (rôle:policy:fonction)');
+  assert.ok(lignes.includes('gouvernante:oui:oui'), 'la gouvernante habilitée aux motifs corrige par les deux voies');
+  assert.ok(lignes.includes('cuisinier:non:non'), 'le cuisinier habilité aux seuls motifs ne corrige par aucune voie');
 });
 
 // ── Cohérence des identités (revue de P0-B-03, partie 1, section 2.4) ─────────
