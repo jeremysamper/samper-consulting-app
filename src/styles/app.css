@@ -374,21 +374,21 @@
        cartes sont à la surface, un ton au-dessus du fond de page ; le menu est
        posé sur le fond de page ; l'aplat du choix est l'aqua de l'accent. Ce
        bloc et html[data-theme="dark"] restent identiques, jeton pour jeton. */
-    --bg: #141819;
-    --bg2: #181d1f;
-    --surface: #1c2224;
-    --surface2: #1c2224;
-    --piste: #2a3335;
-    --border: #4a5759;
-    --border2: #4a5759;
-    --rule-soft: #354043;
+    --bg: #0e1619;
+    --bg2: #121d22;
+    --surface: #172429;
+    --surface2: #172429;
+    --piste: #25353a;
+    --border: #41555c;
+    --border2: #41555c;
+    --rule-soft: #2c3d44;
     --text: #eceeec;
-    --text2: #acb6b7;
-    --text3: #98a3a4;
+    --text2: #b1bdc1;
+    --text3: #97a6ab;
     --accent: #87b6bc;
     --accent2: #9cc3c8;
-    --accent-light: #22383b;
-    --accent-bd: #354043;
+    --accent-light: #1f373e;
+    --accent-bd: #374950;
     --on-accent: #142022;
     --nav: #071319;
     --nav-grad: var(--nav);
@@ -398,8 +398,8 @@
     --nav-border: #223a45;
     --nav-accent: #e9f1f4;
     --nav-glow: none;
-    --glass-bg: #141819;
-    --glass-border: #354043;
+    --glass-bg: #0e1619;
+    --glass-border: #2c3d44;
     --glass-hover: rgba(255, 255, 255, 0.08);
     --sh-xs: none;
     --sh-sm: none;
@@ -408,15 +408,15 @@
     --glow-accent: 0 0 0 1px rgba(116, 174, 195, 0.30);
     --glow-soft: none;
     --focus-ring: #87b6bc;
-    --btn-fond: #242b2d;
+    --btn-fond: #1f2d32;
     --btn-texte: #eceeec;
-    --btn-bord: #5e6c6f;
-    --selection: #2b3538;
-    --zone: #1c2224;
-    --champ-bord: #6b7a7d;
+    --btn-bord: #576d74;
+    --selection: #24353c;
+    --zone: #172429;
+    --champ-bord: #697f86;
     --onglet: #eceeec;
     --lien: #eceeec;
-    --icone: #acb6b7;
+    --icone: #b1bdc1;
     --coche: #eceeec;
     --nav-marque: #e9f1f4;
     --toast-fond: #e9f1f4;
@@ -524,21 +524,21 @@
 
 html[data-theme="dark"] {
   /* Contenu identique au bloc @media ci-dessus, voir le commentaire là-haut. */
-  --bg: #141819;
-  --bg2: #181d1f;
-  --surface: #1c2224;
-  --surface2: #1c2224;
-  --piste: #2a3335;
-  --border: #4a5759;
-  --border2: #4a5759;
-  --rule-soft: #354043;
+  --bg: #0e1619;
+  --bg2: #121d22;
+  --surface: #172429;
+  --surface2: #172429;
+  --piste: #25353a;
+  --border: #41555c;
+  --border2: #41555c;
+  --rule-soft: #2c3d44;
   --text: #eceeec;
-  --text2: #acb6b7;
-  --text3: #98a3a4;
+  --text2: #b1bdc1;
+  --text3: #97a6ab;
   --accent: #87b6bc;
   --accent2: #9cc3c8;
-  --accent-light: #22383b;
-  --accent-bd: #354043;
+  --accent-light: #1f373e;
+  --accent-bd: #374950;
   --on-accent: #142022;
   --nav: #071319;
   --nav-grad: var(--nav);
@@ -548,8 +548,8 @@ html[data-theme="dark"] {
   --nav-border: #223a45;
   --nav-accent: #e9f1f4;
   --nav-glow: none;
-  --glass-bg: #141819;
-  --glass-border: #354043;
+  --glass-bg: #0e1619;
+  --glass-border: #2c3d44;
   --glass-hover: rgba(255, 255, 255, 0.08);
   --sh-xs: none;
   --sh-sm: none;
@@ -558,15 +558,15 @@ html[data-theme="dark"] {
   --glow-accent: 0 0 0 1px rgba(116, 174, 195, 0.30);
   --glow-soft: none;
   --focus-ring: #87b6bc;
-  --btn-fond: #242b2d;
+  --btn-fond: #1f2d32;
   --btn-texte: #eceeec;
-  --btn-bord: #5e6c6f;
-  --selection: #2b3538;
-  --zone: #1c2224;
-  --champ-bord: #6b7a7d;
+  --btn-bord: #576d74;
+  --selection: #24353c;
+  --zone: #172429;
+  --champ-bord: #697f86;
   --onglet: #eceeec;
   --lien: #eceeec;
-  --icone: #acb6b7;
+  --icone: #b1bdc1;
   --coche: #eceeec;
   --nav-marque: #e9f1f4;
   --toast-fond: #e9f1f4;
@@ -747,12 +747,12 @@ html[data-theme="dark"]:not([data-accent]) :is(.sc-menu, .sc-barre-laterale) {
    fiches : sa surface, ses champs et ses lignes relisent ces valeurs. Le Spa
    et le KDS gardent leur système. */
 html[data-theme="dark"] :is([role="dialog"], [role="alertdialog"], [role="menu"], .modal-sheet, .modal-full):not(.spa, .spa *, .kds *, .pdf-render-root *) {
-  --surface: #242b2d;
-  --surface2: #242b2d;
-  --zone: #242b2d;
-  --piste: #2b3437;
-  --btn-fond: #2b3437;
-  --selection: #2f393b;
+  --surface: #1f2d32;
+  --surface2: #1f2d32;
+  --zone: #1f2d32;
+  --piste: #26363c;
+  --btn-fond: #26363c;
+  --selection: #2a3b40;
 }
 
 /* ─── Préférences de l'appareil ────────────────────────────────────────────
@@ -819,7 +819,7 @@ html[data-theme="dark"] .pref-teinte[data-teinte="graphite"] { background-color:
    sombre), filets et contours plus marqués. text2 sur la carte : 11,7 en
    clair, 11,9 en sombre. */
 html[data-contraste="renforce"] { --text2: #2f3a40; --text3: #3a464c; --rule-soft: #b7c1c7; --border: #8d9aa1; --border2: #8d9aa1; --champ-bord: #7d8a91; --btn-bord: #8d9aa1; }
-html[data-theme="dark"][data-contraste="renforce"] { --text2: #d3d9da; --text3: #c3cacb; --rule-soft: #4a5759; --border: #6b7a7d; --border2: #6b7a7d; --champ-bord: #8a989b; --btn-bord: #7a898c; }
+html[data-theme="dark"][data-contraste="renforce"] { --text2: #d5dde0; --text3: #c4ced1; --rule-soft: #41555c; --border: #62777e; --border2: #62777e; --champ-bord: #859aa1; --btn-bord: #728890; }
 
 /* Animations réduites, comme la préférence du système (durées quasi nulles
    plutôt qu'absentes : les fins d'animation attendues par le code arrivent). */
