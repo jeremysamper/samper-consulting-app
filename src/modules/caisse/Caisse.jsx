@@ -14,6 +14,8 @@ import { zurichAjouterJours, zurichDateHeure, zurichNowMinutes, zurichToday } fr
 import * as caisse from '../../services/caisseService.js';
 import * as tpe from '../../services/caisseTpeService.js';
 import PlanTables, { etatTicket } from './PlanTables.jsx';
+import DetailPrets from './DetailPrets.jsx';
+import { quantiteLisible } from './alertesPretes.js';
 import TicketEcran from './TicketEcran.jsx';
 import QuiEstLa from './QuiEstLa.jsx';
 import QuiRetire, { ReperesRetrait } from './QuiRetire.jsx';
@@ -845,6 +847,7 @@ export default function Caisse({ user, etablissement, legacyVersion }) {
       onTraiterAppel={appelsTable.traiter}
       appelEnCours={appelsTable.enCours}
       maintenantAppels={appelsTable.maintenant}
+      reglagesCaisse={reglages}
       rendreBandeau={deplacement ? null : rendreBandeau}
     />
   );
@@ -1073,7 +1076,7 @@ export default function Caisse({ user, etablissement, legacyVersion }) {
         <div className="caisse-liste" data-cadre="" style={st.listeTickets}>
           {tickets.map((t) => {
             const nom = nomTable(t);
-            const e = etatTicket(t, maintenant);
+            const e = etatTicket(t, maintenant, { boissons: boissonsEnVente, rangerTourReclame: reglages.ranger_tour_reclame === true });
             // Lot 01 : un ticket sans table dit son numéro de retrait, le nom,
             // l'heure promise et « À emporter » ; sans rien, « Direct ».
             const rep = t.table_id ? null : reperesRetrait(t);
@@ -1104,9 +1107,10 @@ export default function Caisse({ user, etablissement, legacyVersion }) {
                   {e.prets > 0 && (
                     <span style={st.ticketPret} data-caisse-prets="">
                       <ConciergeBell size={15} strokeWidth={2} aria-hidden="true" style={{ flexShrink: 0 }} />
-                      <span style={st.num}>{e.prets}</span> <span>{e.prets > 1 ? 'prêts en cuisine' : 'prêt en cuisine'}</span>
+                      <span style={st.num}>{quantiteLisible(e.pretsQuantite)}</span> <span>{e.pretsQuantite > 1 ? 'prêts en cuisine' : 'prêt en cuisine'}</span>
                     </span>
                   )}
+                  {e.prets > 0 && <DetailPrets groupes={e.groupesPrets} reglages={reglages} />}
                 </span>
                 <span style={st.ticketHeure}>{zurichDateHeure(t.created_at).heure}</span>
                 <span style={st.ticketTotal}><span>{chf(totalTicket(t))}</span> <span>CHF</span></span>

@@ -22,6 +22,11 @@ if (theme === 'dark' || theme === 'light') window.localStorage.setItem('sc_theme
 // des réglages d'un autre établissement. Sans lui, la démo ne change pas.
 installerFauxSupabase(params.get('maisons') === '2' ? { maisons: 2 } : {});
 writeLegacyGlobal('SAMPER_DEMO_SUPABASE', { url: DEMO_URL, anonKey: 'demo-cle-publique' });
+// « Relire le PDF » de la carte interactive (lot 4) : le visiteur n'a pas le
+// PDF de la carte de démo, il est écrit à la demande.
+writeLegacyGlobal('SAMPER_DEMO_CARTE_PDF', (carteId) => (
+  carteId === 'carte-automne' ? import('./cartePdfDemo.js').then((m) => m.fichierCarteDemo()) : null
+));
 
 // Session de la personne du rôle choisi, dans le stockage isolé de la démo.
 window.localStorage.setItem('samper-auth', JSON.stringify(sessionDemo()));

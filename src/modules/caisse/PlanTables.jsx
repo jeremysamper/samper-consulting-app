@@ -12,6 +12,8 @@ import {
 } from './accueilCaisse.js';
 import { GestesRetard } from './BandeauService.jsx';
 import { LIBELLES_APPEL, appelsParTablee, minutesDepuis, pastilleAppels } from './appelsTable.js';
+import DetailPrets from './DetailPrets.jsx';
+import { quantiteLisible } from './alertesPretes.js';
 import { zurichNowMinutes } from '../../utils/zurichTime.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -120,6 +122,9 @@ export default function PlanTables({
   appels = [], onTraiterAppel = null, appelEnCours = null, maintenantAppels = null,
   // Ids des plats vendus depuis une carte de boissons (etatTicket).
   boissons = null,
+  // Réglages de la caisse fusionnés : noms des modes et rangement par la
+  // suite réclamée (ranger_tour_reclame, éteint par défaut).
+  reglagesCaisse = null,
   // (colonne) => le bandeau du service ; colonne vrai en deux colonnes.
   rendreBandeau = null,
   // { avant, apres } : les actions de la caisse (Vente directe, Tickets
@@ -372,7 +377,7 @@ export default function PlanTables({
   principales.forEach((p) => {
     const ticket = ticketsParTable?.[p.id] || null;
     if (ticket) {
-      const e = etatTicket(ticket, maintenant, { boissons });
+      const e = etatTicket(ticket, maintenant, { boissons, rangerTourReclame: reglagesCaisse?.ranger_tour_reclame === true });
       etatsParTablee.set(p.id, { table: p, ticket, e, etat: etatOccupee(e) });
     } else {
       const l = etatLibre(attendues[p.id], minutesZurich);
@@ -701,6 +706,8 @@ export default function PlanTables({
                       transform: enDrag ? `translate(${drag.dx}px, ${drag.dy}px)` : undefined,
                       zIndex: enDrag ? 5 : 1,
                       opacity: pale ? PALE : undefined,
+                      // Rayons d'avant le 02.12.2026 : la forme d'une table ne suit pas l'échelle.
+                      '--r-sm': '10px', '--r': '14px', '--r-lg': '20px', '--r-xl': '24px',
                     }}
                   >
                     {chaises(t, w, h, k).map((c, i) => (
@@ -747,7 +754,7 @@ export default function PlanTables({
                     {estPrincipale && e && e.prets > 0 && (
                       <span style={{ ...st.pastille, ...st.pastillePrets, left: -6, top: 0, transform: 'translateY(-70%)' }} data-table-prets="">
                         <ConciergeBell size={13} strokeWidth={2.25} aria-hidden="true" />
-                        <span>{e.prets}</span>
+                        <span>{quantiteLisible(e.pretsQuantite)}</span>
                       </span>
                     )}
                     {estPrincipale && appelsTablee.has(principale.id) && (
@@ -868,9 +875,10 @@ export default function PlanTables({
                     {a.type === 'pret' && (
                       <span style={st.rangPret} data-caisse-prets="">
                         <ConciergeBell size={15} strokeWidth={2} aria-hidden="true" style={{ flexShrink: 0 }} />
-                        <span style={st.num}>{e.prets}</span> <span>{e.prets > 1 ? 'plats prêts à servir' : 'plat prêt à servir'}</span>
+                        <span style={st.num}>{quantiteLisible(e.pretsQuantite)}</span> <span>{e.pretsQuantite > 1 ? 'plats prêts' : 'plat prêt'}</span>
                       </span>
                     )}
+                    {a.type === 'pret' && <DetailPrets groupes={e.groupesPrets} reglages={reglagesCaisse} />}
                     {a.type === 'commander' && (
                       <span style={st.rangLigne}><span>Rien d'envoyé depuis</span> <span style={st.num}>{e.sansEnvoi}</span> <span>min</span></span>
                     )}

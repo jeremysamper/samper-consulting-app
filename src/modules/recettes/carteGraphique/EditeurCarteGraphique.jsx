@@ -4,12 +4,17 @@ import { notify } from '../../../components/toast/index.js';
 import { dbService } from '../../../services/dbService.js';
 import { matriceQr } from '../../../services/qrFacture.js';
 import { makeSearchMatcher } from '../../../utils/searchText.js';
+import { listFormats } from '../../../services/formatsService.js';
+import { readLegacyGlobal } from '../../../legacy/legacyApi.js';
 import QrLien from '../../caisse/commandeQr/QrLien.jsx';
 import DiffusionCarte from './DiffusionCarte.jsx';
 import {
   adresseValide, proposerAdresse, urlCarte, zoneDepuisPoints, deplacee, agrandie, dupliquee,
   ficheProposee, bilanZones, platsProposes,
 } from './zones.js';
+import {
+  detecterPlats, propositionsDeZones, prixAVerifier, libellePrixApp, montant,
+} from './detectionPlats.js';
 import {
   lireCarteGraphique, creerCarteGraphique, ajouterPage, remplacerImagePage, supprimerPage,
   enregistrerZone, supprimerZone, publier, retirerPublication, messageErreur, enregistrerPlages,
@@ -29,6 +34,14 @@ import { PLAGES_MAX, libellePlage, plageValide } from '../../../commande/regles.
 // défile : « Tracer une zone » arme un seul tracé. Une zone choisie se déplace
 // en la glissant et s'agrandit par sa poignée en bas à droite. Chaque geste
 // s'écrit en base à sa fin.
+//
+// Lot 4 : à l'import d'un PDF, et par « Relire le PDF », le texte des pages
+// est lu (detectionPlats.js, sans IA). Les plats de la carte reconnus
+// reçoivent une zone proposée, en pointillé : rien n'est écrit avant
+// « Garder » ou « Tout accepter », et une zone déjà posée pour un plat n'est
+// jamais remplacée. Les prix imprimés qui diffèrent de ceux de l'app forment
+// la liste « Prix à vérifier » : une information, jamais une correction. Le
+// relevé vit dans l'état de l'écran, rien n'est gardé en base.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const pct = (v) => `${(Number(v) * 100).toFixed(3)}%`;
@@ -100,6 +113,44 @@ const es = {
     borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)', background: 'var(--surface)',
     color: 'var(--text)', fontFamily: 'var(--font-num)', fontSize: 'var(--t2)',
   },
+  // Zone proposée par la lecture du PDF : en pointillé, rien n'est écrit. Un
+  // liseré de la surface entoure le pointillé : en thème sombre, l'encre claire
+  // se perdrait sur le papier clair de la carte, le liseré sombre reste visible.
+  proposition: (choisie) => ({
+    position: 'absolute', boxSizing: 'border-box', borderRadius: 6,
+    outlineWidth: 2, outlineStyle: 'solid', outlineColor: 'var(--surface)',
+    borderWidth: 3, borderStyle: 'dotted', borderColor: choisie ? 'var(--accent)' : 'var(--lien)',
+    background: choisie ? 'color-mix(in srgb, var(--accent) 16%, transparent)' : 'color-mix(in srgb, var(--lien) 10%, transparent)',
+    cursor: 'pointer',
+  }),
+  ligneReleve: {
+    display: 'flex', alignItems: 'center', gap: 8, minHeight: 44, padding: '4px 0',
+    borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-soft)',
+  },
+  nomReleve: (actif) => ({
+    flex: '1 1 auto', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2, padding: '6px 8px',
+    borderRadius: 'var(--r)', borderWidth: 0, borderStyle: 'solid', borderColor: 'transparent', textAlign: 'left',
+    background: actif ? 'var(--selection)' : 'transparent', color: 'var(--text)', fontFamily: 'var(--font)',
+    fontSize: 'var(--t2)', cursor: 'pointer',
+  }),
+  detail: { fontSize: 'var(--t1)', color: 'var(--text3)', lineHeight: 1.4 },
+  prixLigne: { display: 'flex', flexWrap: 'wrap', gap: '2px 12px', fontSize: 'var(--t1)', color: 'var(--text2)' },
+  chiffre: { fontFamily: 'var(--font-num)', color: 'var(--text)' },
+};
+
+// Liste de numéros de page, en toutes lettres : « 2 », « 2 et 3 », « 2, 3 et 5 ».
+function numerosEnMots(liste) {
+  const n = liste.map(String);
+  if (n.length < 2) return n.join('');
+  return `${n.slice(0, -1).join(', ')} et ${n[n.length - 1]}`;
+}
+
+// Le PDF et l'image d'une page ont la même forme quand leurs proportions
+// diffèrent de moins de 3 % : les fractions du texte tombent alors juste.
+const memeForme = (texte, page) => {
+  const a = Number(texte?.largeur) / Number(texte?.hauteur);
+  const b = Number(page?.largeur) / Number(page?.hauteur);
+  return a > 0 && b > 0 && Math.abs(a / b - 1) <= 0.03;
 };
 
 async function telechargerQr(texte, nom) {
@@ -130,7 +181,10 @@ function nouvelId() {
 }
 
 // ─── Une page et ses zones ───────────────────────────────────────────────────
-function PageEditable({ page, zones, platsParId, selection, trace, onChoisir, onCreer, onModifier }) {
+function PageEditable({
+  page, zones, platsParId, selection, trace, onChoisir, onCreer, onModifier,
+  propositions = [], propositionChoisie = null, onChoisirProposition,
+}) {
   const ref = React.useRef(null);
   const [apercu, setApercu] = React.useState(null);
   const nettoyage = React.useRef(null);
@@ -210,6 +264,25 @@ function PageEditable({ page, zones, platsParId, selection, trace, onChoisir, on
       onClick={(e) => { if (e.target === ref.current && Date.now() - finTrace.current > 350) onChoisir(null); }}
     >
       <img src={page.image_url} alt="" width={page.largeur} height={page.hauteur} style={es.image} draggable={false} />
+      {propositions.map((p) => {
+        const plat = platsParId.get(p.platId);
+        const choisie = p.id === propositionChoisie;
+        return (
+          <div
+            key={p.id}
+            role="button"
+            tabIndex={0}
+            aria-label={`Zone proposée : ${plat?.nom || ''}`}
+            aria-pressed={choisie}
+            style={{ ...es.proposition(choisie), left: pct(p.x), top: pct(p.y), width: pct(p.largeur), height: pct(p.hauteur) }}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => { e.stopPropagation(); onChoisirProposition?.(p.id); }}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onChoisirProposition?.(p.id); } }}
+          >
+            <span style={es.etiquette} data-no-translate="">{plat?.nom || ''}</span>
+          </div>
+        );
+      })}
       {zones.map((z0) => {
         const enGeste = apercu?.id === z0.id;
         const z = enGeste ? apercu.zone : z0;
@@ -260,8 +333,13 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
   const [recherche, setRecherche] = React.useState('');
   const [publication, setPublication] = React.useState(false);
   const [nouvellePlage, setNouvellePlage] = React.useState({ de: '11:00', a: '15:00' });
+  // Dernier relevé du texte du PDF (lot 4), gardé dans l'écran seulement.
+  const [releve, setReleve] = React.useState(null);
+  const [propositionChoisie, setPropositionChoisie] = React.useState(null);
+  const [acceptation, setAcceptation] = React.useState(false);
   const fichierAjout = React.useRef(null);
   const fichierRemplacement = React.useRef(null);
+  const fichierRelecture = React.useRef(null);
 
   const charger = React.useCallback(async () => {
     if (!etabId || !carte?.id) return;
@@ -304,6 +382,126 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
   const url = cg?.adresse ? urlCarte(cg.adresse, window.location.origin) : '';
   const publiee = cg?.statut === 'publiee';
 
+  // Propositions encore ouvertes : un plat qui a reçu une zone depuis le
+  // relevé, ou une page supprimée, retire la sienne.
+  const propositions = React.useMemo(() => {
+    if (!releve?.propositions?.length) return [];
+    const places = new Set(zones.map((z) => z.plat_id).filter(Boolean));
+    const ids = new Set(pages.map((p) => p.id));
+    return releve.propositions.filter((p) => !places.has(p.platId) && ids.has(p.pageId));
+  }, [releve, zones, pages]);
+  const propositionsPage = React.useMemo(() => (page ? propositions.filter((p) => p.pageId === page.id) : []), [propositions, page]);
+
+  // ─── Lecture du texte du PDF (lot 4) ───
+  // textes[i] : couche texte de la page i du PDF ; pageIds[i] : la page de la
+  // carte qui lui correspond (null : aucune zone proposée sur cette page, ses
+  // prix sont tout de même comparés) ; numeros[i] : son numéro, pour les
+  // phrases.
+  const analyser = async (textes, pageIds, numeros, { formeDifferente = [], horsCarte = 0 } = {}) => {
+    const plats = (platsCarte || []).filter((p) => p && p.actif !== false);
+    const { trouves, pagesSansTexte } = detecterPlats(textes, plats);
+    const { data: formats, error } = etabId ? await listFormats(etabId) : { data: [], error: null };
+    const formatsParPlat = new Map();
+    for (const f of formats || []) {
+      if (!formatsParPlat.has(f.plat_id)) formatsParPlat.set(f.plat_id, []);
+      formatsParPlat.get(f.plat_id).push(f);
+    }
+    setReleve({
+      propositions: propositionsDeZones(trouves, pageIds, zones),
+      prix: error ? null : prixAVerifier(trouves, plats, formatsParPlat),
+      prixLus: trouves.filter((t) => t.prix.length).length,
+      trouves: trouves.length,
+      // Toutes les pages lues sont sans texte : la phrase de ces pages suffit.
+      toutSansTexte: textes.length > 0 && pagesSansTexte.length === textes.length,
+      sansTexte: pagesSansTexte.map((i) => numeros[i]),
+      formeDifferente,
+      horsCarte,
+    });
+    setPropositionChoisie(null);
+  };
+
+  const relirePdf = async (file) => {
+    if (!file || importEnCours) return;
+    setImportEnCours('Lecture du texte du PDF…');
+    try {
+      const { lireTextePdf } = await import('./importCarte.js');
+      const { textes, total } = await lireTextePdf(file);
+      const pageIds = textes.map((t, i) => (pages[i] && memeForme(t, pages[i]) ? pages[i].id : null));
+      const formeDifferente = textes.map((t, i) => (pages[i] && !pageIds[i] ? i + 1 : null)).filter(Boolean);
+      await analyser(textes, pageIds, textes.map((_, i) => i + 1), {
+        formeDifferente, horsCarte: Math.max(0, total - pages.length),
+      });
+    } catch (e) {
+      notify(e?.message || 'Le PDF n\'a pas pu être lu. Réessayez.', 'error');
+    } finally {
+      setImportEnCours('');
+    }
+  };
+
+  // La démo de l'app fournit le PDF de sa carte de démonstration ; ailleurs,
+  // la maison choisit son PDF (il n'est pas gardé à l'import).
+  const lancerRelecture = async () => {
+    const pdfDemo = readLegacyGlobal('SAMPER_DEMO_CARTE_PDF');
+    if (typeof pdfDemo === 'function') {
+      const file = await Promise.resolve(pdfDemo(carte?.id)).catch(() => null);
+      if (file) { relirePdf(file); return; }
+    }
+    fichierRelecture.current?.click();
+  };
+
+  // Une proposition gardée devient une zone, par le chemin d'enregistrement
+  // des zones. Rend true quand la zone est écrite.
+  const garder = async (p, { seul = true } = {}) => {
+    if (zones.some((z) => z.plat_id === p.platId)) {
+      if (seul) notify('Ce plat a déjà une zone. Elle n\'est pas remplacée.', 'info');
+      return false;
+    }
+    const plat = platsParId.get(p.platId);
+    const fiche = plat ? ficheProposee(plat, fiches) : null;
+    const nouvelle = {
+      id: nouvelId(), page_id: p.pageId, etablissement_id: etabId,
+      x: p.x, y: p.y, largeur: p.largeur, hauteur: p.hauteur,
+      plat_id: p.platId, fiche_salle_id: fiche ? fiche.id : null,
+    };
+    setZones((l) => [...l, nouvelle]);
+    if (propositionChoisie === p.id) setPropositionChoisie(null);
+    const { error } = await enregistrerZone(nouvelle);
+    if (error) {
+      setZones((l) => l.filter((x) => x.id !== nouvelle.id));
+      if (seul) notify(messageErreur(error, 'La zone n\'a pas été enregistrée. Réessayez.'), 'error');
+      return false;
+    }
+    return true;
+  };
+
+  const ecarter = (p) => {
+    setReleve((r) => (r ? { ...r, propositions: r.propositions.filter((x) => x.id !== p.id), ecartes: (r.ecartes || 0) + 1 } : r));
+    if (propositionChoisie === p.id) setPropositionChoisie(null);
+  };
+
+  const toutAccepter = async () => {
+    if (acceptation || !propositions.length) return;
+    setAcceptation(true);
+    let ecrites = 0;
+    try {
+      for (const p of propositions) if (await garder(p, { seul: false })) ecrites += 1;
+    } finally {
+      setAcceptation(false);
+    }
+    const ratees = propositions.length - ecrites;
+    if (!ratees) notify(ecrites > 1 ? `${ecrites} zones ajoutées.` : 'Zone ajoutée.', 'success');
+    else notify(`${ecrites} zone${ecrites > 1 ? 's' : ''} ajoutée${ecrites > 1 ? 's' : ''}, ${ratees} non enregistrée${ratees > 1 ? 's' : ''}. Réessayez.`, 'warning');
+  };
+
+  const choisirProposition = (id) => {
+    const p = propositions.find((x) => x.id === id);
+    if (!p) return;
+    setPropositionChoisie(id);
+    setSelection(null);
+    const i = pages.findIndex((x) => x.id === p.pageId);
+    if (i >= 0 && i !== pageIdx) setPageIdx(i);
+  };
+
   // ─── Import ───
   const envoyerImage = async (carteG, blob, rang) => {
     const ext = blob.type === 'image/webp' ? 'webp' : 'jpg';
@@ -318,7 +516,7 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
     setImportEnCours('Lecture du fichier…');
     try {
       const { preparerPages, PAGES_MAX } = await import('./importCarte.js');
-      const { pages: prepa, coupees } = await preparerPages(fichiers, (n, t) => setImportEnCours(`Préparation de la page ${n} sur ${t}…`));
+      const { pages: prepa, coupees, textes } = await preparerPages(fichiers, (n, t) => setImportEnCours(`Préparation de la page ${n} sur ${t}…`));
       let carteG = cg;
       if (!carteG) {
         const { data, error } = await creerCarteGraphique({ etabId, carteId: carte.id, nom: carte.nom });
@@ -334,6 +532,7 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
         if (error) throw new Error(messageErreur(error));
         setPages((l) => l.map((x) => (x.id === data.id ? data : x)));
         notify('Image remplacée. Les zones sont gardées : vérifiez qu\'elles tombent toujours sur les plats.', 'success');
+        if (textes?.length) await analyser(textes.slice(0, 1), [data.id], [remplacer.ordre + 1]);
         return;
       }
       const depart = pages.length;
@@ -350,6 +549,10 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
       setPageIdx(depart);
       if (coupees) notify(`Seules les ${PAGES_MAX} premières pages ont été importées.`, 'warning');
       notify(ajoutees.length > 1 ? `${ajoutees.length} pages importées. Tracez une zone sur chaque plat.` : 'Page importée. Tracez une zone sur chaque plat.', 'success');
+      if (textes?.length) {
+        setImportEnCours('Lecture des plats de la carte…');
+        await analyser(textes, ajoutees.map((p) => p.id), ajoutees.map((_, i) => depart + i + 1));
+      }
     } catch (e) {
       notify(e?.message || 'L\'import a échoué. Réessayez.', 'error');
     } finally {
@@ -474,7 +677,103 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
         onChange={(e) => { const f = e.target.files; importer(f ? Array.from(f) : []); e.target.value = ''; }} />
       <input ref={fichierRemplacement} type="file" accept="application/pdf,image/png,image/jpeg" hidden
         onChange={(e) => { const f = e.target.files; if (page) importer(f ? Array.from(f) : [], { remplacer: page }); e.target.value = ''; }} />
+      <input ref={fichierRelecture} type="file" accept="application/pdf" hidden
+        onChange={(e) => { const f = e.target.files?.[0]; if (f) relirePdf(f); e.target.value = ''; }} />
     </>
+  );
+
+  // ─── Relevé du PDF : propositions et prix à vérifier ───
+  const nomPlat = (id) => platsParId.get(id)?.nom || '';
+  const carteReleve = releve && (
+    <Card style={es.carte}>
+      <div style={es.titre}>Plats repérés dans le PDF</div>
+      {propositions.length > 0 && (
+        <>
+          <p style={es.texte}>
+            Les zones en pointillé sont proposées d'après le texte du PDF. Gardez celles qui tombent juste : rien n'est enregistré avant.
+          </p>
+          <div>
+            {propositions.map((p) => (
+              <div key={p.id} style={es.ligneReleve}>
+                <button type="button" style={es.nomReleve(p.id === propositionChoisie)} onClick={() => choisirProposition(p.id)}>
+                  <span data-no-translate="" style={{ overflowWrap: 'anywhere' }}>{nomPlat(p.platId)}</span>
+                  <span style={es.detail}>
+                    Page <span data-no-translate="">{pages.findIndex((x) => x.id === p.pageId) + 1}</span>
+                    {p.approche && <span>, nom proche : vérifiez</span>}
+                  </span>
+                </button>
+                <Btn small variant="success" disabled={acceptation} onClick={() => garder(p)}>Garder</Btn>
+                <Btn small disabled={acceptation} onClick={() => ecarter(p)}>Écarter</Btn>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+      {!propositions.length && releve.trouves > 0 && !releve.ecartes && (
+        <p style={es.texte}>Les plats repérés ont tous une zone. Aucune zone n'est proposée.</p>
+      )}
+      {!propositions.length && releve.trouves > 0 && releve.ecartes > 0 && (
+        <p style={es.texte}>Toutes les zones proposées ont été gardées ou écartées.</p>
+      )}
+      {!propositions.length && !releve.trouves && !releve.toutSansTexte && (
+        <p style={es.texte}>Aucun plat de la carte n'a été reconnu dans le texte du PDF.</p>
+      )}
+      {releve.sansTexte.length > 0 && (
+        <p style={es.texte}>
+          {releve.sansTexte.length > 1 ? 'Les pages ' : 'La page '}
+          <span data-no-translate="">{numerosEnMots(releve.sansTexte)}</span>
+          {releve.sansTexte.length > 1
+            ? ' n\'ont pas de texte lisible (image ou PDF scanné) : tracez leurs zones à la main.'
+            : ' n\'a pas de texte lisible (image ou PDF scanné) : tracez ses zones à la main.'}
+        </p>
+      )}
+      {releve.formeDifferente.length > 0 && (
+        <p style={es.texte}>
+          {releve.formeDifferente.length > 1 ? 'Les pages ' : 'La page '}
+          <span data-no-translate="">{numerosEnMots(releve.formeDifferente)}</span>
+          {releve.formeDifferente.length > 1
+            ? ' du PDF n\'ont pas la forme des pages de la carte : aucune zone n\'y est proposée.'
+            : ' du PDF n\'a pas la forme de la page de la carte : aucune zone n\'y est proposée.'}
+        </p>
+      )}
+      {releve.horsCarte > 0 && (
+        <p style={es.texte}>Le PDF a plus de pages que la carte : les pages en trop servent seulement aux prix.</p>
+      )}
+      {releve.prix && releve.prixLus > 0 && releve.prix.length === 0 && (
+        <p style={es.texte}>Les prix lus sur la carte sont ceux de l'app.</p>
+      )}
+      {!releve.prix && (
+        <p style={es.alerte}>Les prix n'ont pas pu être comparés. Relisez le PDF pour réessayer.</p>
+      )}
+      <div style={es.barre}>
+        {propositions.length > 0 && (
+          <Btn small disabled={acceptation} onClick={toutAccepter}>
+            {acceptation ? 'Enregistrement…' : 'Tout accepter'}
+          </Btn>
+        )}
+        <Btn small onClick={() => { setReleve(null); setPropositionChoisie(null); }}>Fermer le relevé</Btn>
+      </div>
+    </Card>
+  );
+
+  const cartePrix = releve?.prix?.length > 0 && (
+    <Card style={es.carte}>
+      <div style={es.titre}>Prix à vérifier</div>
+      <p style={es.texte}>
+        Le prix imprimé diffère du prix de l'app. Rien n'est corrigé : changez la carte imprimée ou le prix du plat.
+      </p>
+      <div>
+        {releve.prix.map((l) => (
+          <div key={l.platId} style={{ ...es.ligneReleve, flexDirection: 'column', alignItems: 'stretch', padding: '8px 0' }}>
+            <span data-no-translate="" style={{ ...es.fort, fontWeight: 'var(--g2)' }}>{l.nom}</span>
+            <span style={es.prixLigne}>
+              <span>Imprimé : <span data-no-translate="" style={es.chiffre}>{l.imprimes.map(montant).join(', ')}</span></span>
+              <span>Dans l'app : {l.app.length ? <span data-no-translate="" style={es.chiffre}>{libellePrixApp(l.app)}</span> : 'aucun prix'}</span>
+            </span>
+          </div>
+        ))}
+      </div>
+    </Card>
   );
 
   if (lecture === 'lecture') return <Card><p style={es.texte}>Chargement de la carte interactive…</p></Card>;
@@ -525,19 +824,25 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
             platsParId={platsParId}
             selection={selection}
             trace={trace}
-            onChoisir={(id) => { setSelection(id); setRecherche(''); }}
+            onChoisir={(id) => { setSelection(id); setRecherche(''); if (id) setPropositionChoisie(null); }}
             onCreer={creerZone}
             onModifier={modifierZone}
+            propositions={propositionsPage}
+            propositionChoisie={propositionChoisie}
+            onChoisirProposition={choisirProposition}
           />
         )}
         <div style={es.barre}>
           <Btn small disabled={!!importEnCours} onClick={() => fichierAjout.current?.click()}>Ajouter des pages</Btn>
           <Btn small disabled={!!importEnCours || !page} onClick={() => fichierRemplacement.current?.click()}>Remplacer l'image de la page</Btn>
+          <Btn small disabled={!!importEnCours} onClick={lancerRelecture}>Relire le PDF</Btn>
           <Btn small variant="danger" disabled={!!importEnCours || !page} onClick={retirerPage}>Supprimer la page</Btn>
         </div>
       </div>
 
       <div style={es.colPanneau}>
+        {carteReleve}
+        {cartePrix}
         <Card style={es.carte}>
           <div style={es.titre}>{zone ? 'La zone choisie' : 'Les zones'}</div>
           {!zone && (

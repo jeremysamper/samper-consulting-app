@@ -26,7 +26,8 @@ const boutonNu = { border: 'none', background: 'transparent', cursor: 'pointer',
 
 export const s = {
   // Dans la coque : toute la largeur du module, plus de colonne centrée.
-  root: { display: 'flex', flexDirection: 'column', gap: 12, padding: '12px 14px 32px', minWidth: 0, maxWidth: '100%', boxSizing: 'border-box' },
+  // Le KDS garde ses rayons d'avant l'affinage du 02.12.2026 (son système).
+  root: { display: 'flex', flexDirection: 'column', gap: 12, padding: '12px 14px 32px', minWidth: 0, maxWidth: '100%', boxSizing: 'border-box', '--r-sm': '10px', '--r': '14px', '--r-lg': '20px', '--r-xl': '24px' },
   // Plein écran : calque au-dessus de la coque (sous les fenêtres et les
   // toasts), marges de sécurité des appareils à encoche.
   plein: {

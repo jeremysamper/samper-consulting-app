@@ -764,7 +764,7 @@ export default function AppLayout({
             iPad qu'on tourne ne remonte aucun module. */}
         <div style={mls.corps}>
         {avecRaccourcis ? (
-          <aside style={mls.barre} aria-label="Menu principal">
+          <aside style={mls.barre} className="sc-barre-laterale" aria-label="Menu principal">
             <nav ref={raccourcisRef} style={mls.raccourcis} className="sc-raccourcis" aria-label="Modules" data-nav-scroll>
               <span ref={raccourcisPiluleRef} className="mvt-pilule sc-nav-pilule" aria-hidden="true" />
               {renderMenu('barre', menuRaccourcis)}

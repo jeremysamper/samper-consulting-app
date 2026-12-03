@@ -14,6 +14,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { serviceAffiche } from '../previsions/statutsReservation.js';
 import { ATTENTE_COMMANDE_MIN, FENETRE_ARRIVEE_MIN } from './planService.js';
+import { alertesDuTicket } from './alertesPretes.js';
 
 export const ETATS_TABLE = ['pret', 'commander', 'cuisine', 'suite', 'servi', 'reservee', 'libre'];
 
@@ -45,12 +46,15 @@ export function estPret(ligne) {
 // `boissons` : ids des plats vendus depuis une carte de boissons. Une boisson
 // partie ne tient pas la table « en cuisine » : le bar la sert sans toujours
 // la marquer faite au KDS.
-export function etatTicket(ticket, maintenant = Date.now(), { boissons = null } = {}) {
+// `rangerTourReclame` : réglage de la maison (éteint par défaut), voir
+// lignesRangees d'alertesPretes.js.
+export function etatTicket(ticket, maintenant = Date.now(), { boissons = null, rangerTourReclame = false } = {}) {
   const lignes = ticket?.lignes || [];
   const envois = lignes.map((l) => (l.envoye_at ? new Date(l.envoye_at).getTime() : 0)).filter(Boolean);
   const dernier = envois.length ? Math.max(...envois) : null;
   const enAttente = lignes.filter((l) => l.statut === 'en_attente');
   const ouvert = ticket?.created_at ? new Date(ticket.created_at).getTime() : null;
+  const alertes = alertesDuTicket(ticket, { boissons, rangerTourReclame });
   return {
     articles: lignes.reduce((s, l) => s + Number(l.quantite || 0), 0),
     montant: lignes.reduce((s, l) => s + Number(l.quantite) * Number(l.prix_unitaire), 0),
@@ -63,7 +67,13 @@ export function etatTicket(ticket, maintenant = Date.now(), { boissons = null } 
     enCuisine: lignes.filter((l) => l.statut === 'envoye' && !l.pret_at && !boissons?.has(l.plat_id)).length,
     // v6 : plats que la cuisine a marqués faits au KDS et que la salle n'a
     // pas encore notés servis. Posé par la base (caisse_lignes.pret_at).
-    prets: lignes.filter(estPret).length,
+    // 02.12.2026 : lignes en alerte d'un ticket ouvert (alertesDuTicket),
+    // groupées par tour, avec les unités qu'elles portent. Confirmer « Servi »
+    // reste facultatif : la clôture du ticket retire ses alertes.
+    prets: alertes.lignes,
+    pretsQuantite: alertes.quantite,
+    groupesPrets: alertes.groupes,
+    pretsRanges: alertes.rangees,
   };
 }
 

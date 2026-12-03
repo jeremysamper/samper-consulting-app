@@ -1055,7 +1055,7 @@ export default function TicketEcran({
                       <button
                         type="button"
                         style={st.ligneBouton}
-                        title={attenteLigne ? undefined : (l.statut === 'servi' ? 'Toucher pour remettre en envoyé' : 'Toucher pour marquer servi')}
+                        title={attenteLigne ? undefined : (l.statut === 'servi' ? 'Toucher pour remettre en envoyé' : 'Toucher pour marquer servi, si vous le souhaitez')}
                         onClick={() => (attenteLigne ? setFicheLigneId(l.id) : basculerServi(l))}
                       >
                         <span style={st.ligneQte}>{q}</span>

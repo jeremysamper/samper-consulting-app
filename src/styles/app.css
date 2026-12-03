@@ -75,23 +75,28 @@
   --glass-hover: rgba(10, 30, 40, 0.06);
   /* Rayons, du plus petit au plus grand : petits éléments (case, pastille
      carrée), champs et tuiles intérieures, cartes et tuiles d'accueil,
-     fenêtres et cartes de mise en avant. La pilule (--r-full) est la forme
-     des boutons, des onglets et des étiquettes. Ils ne changent pas avec le
-     thème ; une vue capturée en PDF garde les 8 px d'avant (règle
-     .pdf-render-root, en fin de feuille). */
-  --r-sm: 10px;
-  --r: 14px;
-  --r-lg: 20px;
-  --r-xl: 24px;
+     fenêtres flottantes. Depuis le 02.12.2026 : 8 px pour les fiches, les
+     panneaux, les champs et les tuiles, 12 px pour une fenêtre. La pilule
+     (--r-full) reste la forme des boutons, des onglets et des étiquettes. Ils
+     ne changent pas avec le thème ; une vue capturée en PDF garde ses 8 px
+     (règle .pdf-render-root, en fin de feuille). La barre latérale, le KDS et
+     les tables du plan de la caisse gardent leurs rayons d'avant. */
+  --r-sm: 6px;
+  --r: 8px;
+  --r-lg: 8px;
+  --r-xl: 12px;
   --r-full: 999px;
 
   /* ─── Échelle d'élévation (teintée pétrole-ardoise, jamais noir pur) ──
-     --sh est l'ombre douce d'une carte posée sur la page ; --sh-lg celle de
-     ce qui flotte (fenêtre, menu, tiroir). Une ombre ne s'écrit que par ces
-     deux jetons. --sh-xs et --sh-sm restent déclarés, vides. */
+     --sh-lg est l'ombre de ce qui flotte (fenêtre, menu, tiroir). Une carte
+     posée sur la page n'a plus d'ombre (02.12.2026) : son fond et son filet
+     --rule-soft la délimitent ; --sh reste déclaré, transparent, pour ses
+     lecteurs (il entre dans des listes d'ombres, « none » les casserait).
+     Une ombre ne s'écrit que par ces jetons. --sh-xs et --sh-sm restent
+     déclarés, vides. */
   --sh-xs: none;
   --sh-sm: none;
-  --sh: 0 1px 2px rgba(9, 30, 40, 0.04), 0 8px 24px rgba(9, 30, 40, 0.06);
+  --sh: 0 0 0 0 transparent;
   --sh-lg: 0 24px 64px rgba(9, 30, 40, 0.18);
 
   /* ─── Mise en avant ───────────────────────────────────────────────────
@@ -369,22 +374,22 @@
        cartes sont à la surface, un ton au-dessus du fond de page ; le menu est
        posé sur le fond de page ; l'aplat du choix est l'aqua de l'accent. Ce
        bloc et html[data-theme="dark"] restent identiques, jeton pour jeton. */
-    --bg: #071319;
-    --bg2: #0c1c24;
-    --surface: #11252e;
-    --surface2: #11252e;
-    --piste: #0c1c24;
-    --border: #38525e;
-    --border2: #38525e;
-    --rule-soft: #223a45;
-    --text: oklch(94% 0.007 210);
-    --text2: #b5c5cc;
-    --text3: #95a9b1;
-    --accent: #74aec3;
-    --accent2: #90bfd0;
-    --accent-light: #1b3540;
-    --accent-bd: #38525e;
-    --on-accent: #06202b;
+    --bg: #0e1619;
+    --bg2: #121d22;
+    --surface: #172429;
+    --surface2: #172429;
+    --piste: #25353a;
+    --border: #41555c;
+    --border2: #41555c;
+    --rule-soft: #2c3d44;
+    --text: #eceeec;
+    --text2: #b1bdc1;
+    --text3: #97a6ab;
+    --accent: #87b6bc;
+    --accent2: #9cc3c8;
+    --accent-light: #1f373e;
+    --accent-bd: #374950;
+    --on-accent: #142022;
     --nav: #071319;
     --nav-grad: var(--nav);
     --nav-text: #b5c5cc;
@@ -393,26 +398,26 @@
     --nav-border: #223a45;
     --nav-accent: #e9f1f4;
     --nav-glow: none;
-    --glass-bg: #071319;
-    --glass-border: #223a45;
+    --glass-bg: #0e1619;
+    --glass-border: #2c3d44;
     --glass-hover: rgba(255, 255, 255, 0.08);
     --sh-xs: none;
     --sh-sm: none;
-    --sh: 0 2px 8px rgba(0, 0, 0, 0.5);
+    --sh: 0 0 0 0 transparent;
     --sh-lg: 0 12px 32px rgba(0, 0, 0, 0.6);
     --glow-accent: 0 0 0 1px rgba(116, 174, 195, 0.30);
     --glow-soft: none;
-    --focus-ring: #74aec3;
-    --btn-fond: #11252e;
-    --btn-texte: #e9f1f4;
-    --btn-bord: #4f6d79;
-    --selection: #1b3540;
-    --zone: #11252e;
-    --champ-bord: #66838f;
-    --onglet: #e9f1f4;
-    --lien: #e9f1f4;
-    --icone: #b5c5cc;
-    --coche: #e9f1f4;
+    --focus-ring: #87b6bc;
+    --btn-fond: #1f2d32;
+    --btn-texte: #eceeec;
+    --btn-bord: #576d74;
+    --selection: #24353c;
+    --zone: #172429;
+    --champ-bord: #697f86;
+    --onglet: #eceeec;
+    --lien: #eceeec;
+    --icone: #b1bdc1;
+    --coche: #eceeec;
     --nav-marque: #e9f1f4;
     --toast-fond: #e9f1f4;
     --toast-texte: #0b181e;
@@ -432,15 +437,15 @@
     --carte-soleil-texte: #f3e7b5;
     --carte-ciel: #1c3146;
     --carte-ciel-texte: #d6e3f2;
-    --degrade-nuit: linear-gradient(135deg, #1b4859 0%, #17404f 75%);
-    --degrade-soleil: linear-gradient(135deg, #4a411f 0%, #3a3216 70%);
-    --degrade-ciel: linear-gradient(135deg, #263f58 0%, #1c3146 70%);
+    --degrade-nuit: var(--carte-nuit);
+    --degrade-soleil: var(--carte-soleil);
+    --degrade-ciel: var(--carte-ciel);
     --medaille-or: #c99b34;
     --medaille-argent: #a3aeb6;
     --medaille-bronze: #b07a50;
     --medaille-texte: #10161a;
     --medaille-ruban: #6f93a6;
-    --ambient: radial-gradient(70vw 60vh at 100% 0%, rgba(23, 92, 130, 0.26), rgba(23, 92, 130, 0) 70%), radial-gradient(60vw 50vh at 0% 0%, rgba(201, 188, 163, 0.05), rgba(201, 188, 163, 0) 70%);
+    --ambient: none;
     --success-bg: oklch(28% 0.06 150);
     --success-bg-soft: oklch(22% 0.04 150);
     --success-text: #86d6a0;
@@ -519,22 +524,22 @@
 
 html[data-theme="dark"] {
   /* Contenu identique au bloc @media ci-dessus, voir le commentaire là-haut. */
-  --bg: #071319;
-  --bg2: #0c1c24;
-  --surface: #11252e;
-  --surface2: #11252e;
-  --piste: #0c1c24;
-  --border: #38525e;
-  --border2: #38525e;
-  --rule-soft: #223a45;
-  --text: oklch(94% 0.007 210);
-  --text2: #b5c5cc;
-  --text3: #95a9b1;
-  --accent: #74aec3;
-  --accent2: #90bfd0;
-  --accent-light: #1b3540;
-  --accent-bd: #38525e;
-  --on-accent: #06202b;
+  --bg: #0e1619;
+  --bg2: #121d22;
+  --surface: #172429;
+  --surface2: #172429;
+  --piste: #25353a;
+  --border: #41555c;
+  --border2: #41555c;
+  --rule-soft: #2c3d44;
+  --text: #eceeec;
+  --text2: #b1bdc1;
+  --text3: #97a6ab;
+  --accent: #87b6bc;
+  --accent2: #9cc3c8;
+  --accent-light: #1f373e;
+  --accent-bd: #374950;
+  --on-accent: #142022;
   --nav: #071319;
   --nav-grad: var(--nav);
   --nav-text: #b5c5cc;
@@ -543,26 +548,26 @@ html[data-theme="dark"] {
   --nav-border: #223a45;
   --nav-accent: #e9f1f4;
   --nav-glow: none;
-  --glass-bg: #071319;
-  --glass-border: #223a45;
+  --glass-bg: #0e1619;
+  --glass-border: #2c3d44;
   --glass-hover: rgba(255, 255, 255, 0.08);
   --sh-xs: none;
   --sh-sm: none;
-  --sh: 0 2px 8px rgba(0, 0, 0, 0.5);
+  --sh: 0 0 0 0 transparent;
   --sh-lg: 0 12px 32px rgba(0, 0, 0, 0.6);
   --glow-accent: 0 0 0 1px rgba(116, 174, 195, 0.30);
   --glow-soft: none;
-  --focus-ring: #74aec3;
-  --btn-fond: #11252e;
-  --btn-texte: #e9f1f4;
-  --btn-bord: #4f6d79;
-  --selection: #1b3540;
-  --zone: #11252e;
-  --champ-bord: #66838f;
-  --onglet: #e9f1f4;
-  --lien: #e9f1f4;
-  --icone: #b5c5cc;
-  --coche: #e9f1f4;
+  --focus-ring: #87b6bc;
+  --btn-fond: #1f2d32;
+  --btn-texte: #eceeec;
+  --btn-bord: #576d74;
+  --selection: #24353c;
+  --zone: #172429;
+  --champ-bord: #697f86;
+  --onglet: #eceeec;
+  --lien: #eceeec;
+  --icone: #b1bdc1;
+  --coche: #eceeec;
   --nav-marque: #e9f1f4;
   --toast-fond: #e9f1f4;
   --toast-texte: #0b181e;
@@ -582,15 +587,15 @@ html[data-theme="dark"] {
   --carte-soleil-texte: #f3e7b5;
   --carte-ciel: #1c3146;
   --carte-ciel-texte: #d6e3f2;
-  --degrade-nuit: linear-gradient(135deg, #1b4859 0%, #17404f 75%);
-  --degrade-soleil: linear-gradient(135deg, #4a411f 0%, #3a3216 70%);
-  --degrade-ciel: linear-gradient(135deg, #263f58 0%, #1c3146 70%);
+  --degrade-nuit: var(--carte-nuit);
+  --degrade-soleil: var(--carte-soleil);
+  --degrade-ciel: var(--carte-ciel);
   --medaille-or: #c99b34;
   --medaille-argent: #a3aeb6;
   --medaille-bronze: #b07a50;
   --medaille-texte: #10161a;
   --medaille-ruban: #6f93a6;
-  --ambient: radial-gradient(70vw 60vh at 100% 0%, rgba(23, 92, 130, 0.26), rgba(23, 92, 130, 0) 70%), radial-gradient(60vw 50vh at 0% 0%, rgba(201, 188, 163, 0.05), rgba(201, 188, 163, 0) 70%);
+  --ambient: none;
 
   /* ─── Tokens sémantiques (dark mode) ─────────────────────────────────
      Fonds nettement plus sombres (saturation faible, luminosité ~22-26%)
@@ -675,6 +680,81 @@ html[data-theme="dark"] {
   color-scheme: dark;
 }
 
+/* ─── Barre latérale : rendu figé (02.12.2026) ─────────────────────────────
+   Le logo et la barre latérale (menu de l'ordinateur .sc-menu, barre de la
+   tablette .sc-barre-laterale) gardent leurs couleurs, leurs rayons et leur
+   ombre d'avant l'affinage du mode sombre : ils relisent ici les valeurs
+   d'origine des jetons partagés avec le contenu. Une préférence de
+   l'appareil (couleur des actions, contraste renforcé) garde la main, comme
+   avant. */
+:is(.sc-menu, .sc-barre-laterale) {
+  --r-sm: 10px;
+  --r: 14px;
+  --r-lg: 20px;
+  --r-xl: 24px;
+  --sh: 0 1px 2px rgba(9, 30, 40, 0.04), 0 8px 24px rgba(9, 30, 40, 0.06);
+}
+html[data-theme="dark"] :is(.sc-menu, .sc-barre-laterale) {
+  --bg: #071319;
+  --bg2: #0c1c24;
+  --surface: #11252e;
+  --surface2: #11252e;
+  --zone: #11252e;
+  --piste: #0c1c24;
+  --text: oklch(94% 0.007 210);
+  --accent-light: #1b3540;
+  --glass-bg: #071319;
+  --glass-border: #223a45;
+  --sh: 0 2px 8px rgba(0, 0, 0, 0.5);
+  --btn-fond: #11252e;
+  --btn-texte: #e9f1f4;
+  --selection: #1b3540;
+  --onglet: #e9f1f4;
+  --lien: #e9f1f4;
+  --icone: #b5c5cc;
+  --coche: #e9f1f4;
+  /* L'encre héritée du corps de page est déjà résolue : la barre la relit. */
+  color: var(--text);
+}
+html[data-theme="dark"]:not([data-contraste]) :is(.sc-menu, .sc-barre-laterale) {
+  --text2: #b5c5cc;
+  --text3: #95a9b1;
+  --border: #38525e;
+  --border2: #38525e;
+  --rule-soft: #223a45;
+  --accent-bd: #38525e;
+  --champ-bord: #66838f;
+  --btn-bord: #4f6d79;
+}
+html[data-theme="dark"][data-contraste="renforce"] :is(.sc-menu, .sc-barre-laterale) {
+  --text2: #d6e1e6;
+  --text3: #c4d2d8;
+  --rule-soft: #38525e;
+  --border: #58737f;
+  --border2: #58737f;
+  --champ-bord: #7f9ba6;
+  --btn-bord: #6a8793;
+}
+html[data-theme="dark"]:not([data-accent]) :is(.sc-menu, .sc-barre-laterale) {
+  --accent: #74aec3;
+  --accent2: #90bfd0;
+  --on-accent: #06202b;
+  --focus-ring: #74aec3;
+}
+
+/* ─── Fenêtres au premier plan, thème sombre ──────────────────────────────
+   Une fenêtre modale (et un menu flottant) se pose un ton au-dessus des
+   fiches : sa surface, ses champs et ses lignes relisent ces valeurs. Le Spa
+   et le KDS gardent leur système. */
+html[data-theme="dark"] :is([role="dialog"], [role="alertdialog"], [role="menu"], .modal-sheet, .modal-full):not(.spa, .spa *, .kds *, .pdf-render-root *) {
+  --surface: #1f2d32;
+  --surface2: #1f2d32;
+  --zone: #1f2d32;
+  --piste: #26363c;
+  --btn-fond: #26363c;
+  --selection: #2a3b40;
+}
+
 /* ─── Préférences de l'appareil ────────────────────────────────────────────
    Réglages > Cet appareil > Apparence (services/preferencesAppareil.js). Les
    attributs ne sont posés sur <html> que lorsqu'une préférence diffère de
@@ -728,7 +808,7 @@ html[data-theme="dark"][data-accent="graphite"] { --accent: #c2cacf; --accent2: 
 .pref-teinte[data-teinte="brique"] { background-color: #8c3519; }
 .pref-teinte[data-teinte="prune"] { background-color: #5b2a63; }
 .pref-teinte[data-teinte="graphite"] { background-color: #2b3135; }
-html[data-theme="dark"] .pref-teinte[data-teinte="petrole"] { background-color: #74aec3; }
+html[data-theme="dark"] .pref-teinte[data-teinte="petrole"] { background-color: #87b6bc; }
 html[data-theme="dark"] .pref-teinte[data-teinte="bleu"] { background-color: #8db6ea; }
 html[data-theme="dark"] .pref-teinte[data-teinte="vert"] { background-color: #86c6a0; }
 html[data-theme="dark"] .pref-teinte[data-teinte="brique"] { background-color: #eea486; }
@@ -739,7 +819,7 @@ html[data-theme="dark"] .pref-teinte[data-teinte="graphite"] { background-color:
    sombre), filets et contours plus marqués. text2 sur la carte : 11,7 en
    clair, 11,9 en sombre. */
 html[data-contraste="renforce"] { --text2: #2f3a40; --text3: #3a464c; --rule-soft: #b7c1c7; --border: #8d9aa1; --border2: #8d9aa1; --champ-bord: #7d8a91; --btn-bord: #8d9aa1; }
-html[data-theme="dark"][data-contraste="renforce"] { --text2: #d6e1e6; --text3: #c4d2d8; --rule-soft: #38525e; --border: #58737f; --border2: #58737f; --champ-bord: #7f9ba6; --btn-bord: #6a8793; }
+html[data-theme="dark"][data-contraste="renforce"] { --text2: #d5dde0; --text3: #c4ced1; --rule-soft: #41555c; --border: #62777e; --border2: #62777e; --champ-bord: #859aa1; --btn-bord: #728890; }
 
 /* Animations réduites, comme la préférence du système (durées quasi nulles
    plutôt qu'absentes : les fins d'animation attendues par le code arrivent). */
