@@ -4798,6 +4798,8 @@ export const UI_GLOSSARY = {
   'Mode test': 'Test mode',
   "rien n'est enregistré dans les chiffres": 'nothing is recorded in the figures',
   'Quitter le mode test': 'Leave test mode',
+  "FORMATION": "TRAINING",
+  "les ventes sont des exercices, rien n'est enregistré dans les chiffres": "sales are practice, nothing is recorded in the figures",
   'Mode test activé sur ce poste': 'Test mode on for this device',
   'Mode test quitté. Ce poste vend de nouveau pour de vrai.': 'Test mode off. This device is selling for real again.',
   'Le mode test a pris fin sur ce poste. Il vend de nouveau pour de vrai.': 'Test mode has ended on this device. It is selling for real again.',

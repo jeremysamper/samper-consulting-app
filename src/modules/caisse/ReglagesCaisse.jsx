@@ -297,6 +297,7 @@ export default function ReglagesCaisse({
               poste={poste}
               peutLireJournal={peutLireJournalTests}
               onTestsVides={onTestsVides}
+              role={role}
             />
           )}
         </div>
@@ -840,9 +841,82 @@ const ACTIONS_JOURNAL = {
   entree: 'Entrée en mode test',
   sortie: 'Sortie du mode test',
   purge: 'Tickets de test vidés',
+  formation_debut: 'Maison mise en formation',
+  formation_fin: 'Formation terminée',
 };
 
-function SectionTest({ etablissementId, reglages, regler, poste, peutLireJournal, onTestsVides }) {
+// ── Mode formation (03.12.2026) ──────────────────────────────────────────────
+// Toute la maison s'exerce sur la caisse, en doublon de l'ancien système,
+// jusqu'au vrai démarrage : chaque ticket est un ticket de test (la base le
+// garantit), sans coordonnées légales ni rappel de clôture. Tout le monde voit
+// l'état ; le consultant seul l'ouvre et le termine (la base refuse les
+// autres). Terminer vide les tickets d'exercice de la maison.
+function BlocFormation({ etablissementId, role, onChange }) {
+  // undefined : en lecture ; null : hors formation ; objet : en formation.
+  const [formation, setFormation] = React.useState(undefined);
+  const [erreur, setErreur] = React.useState(null);
+  const [enCours, setEnCours] = React.useState(false);
+  const peutRegler = role === 'consultant';
+
+  const lire = React.useCallback(async () => {
+    const { data, error } = await caisse.lireFormation(etablissementId);
+    if (error) { setErreur(error); return; }
+    setErreur(null);
+    setFormation(data);
+  }, [etablissementId]);
+  React.useEffect(() => { lire(); }, [lire]);
+
+  async function regler(actif) {
+    if (enCours || !peutRegler) return;
+    const question = actif
+      ? "Mettre toute la maison en formation ? Sur tous les postes, chaque ticket devient un exercice : il ne compte dans aucun chiffre, ne demande ni numéro de TVA ni coordonnées, et s'efface au bout de 24 heures."
+      : "Terminer la formation ? Les tickets d'exercice de la maison sont supprimés et la caisse vend de nouveau pour de vrai. Le numéro de TVA et les coordonnées de la maison seront alors demandés à l'encaissement.";
+    if (!window.confirm(question)) return;
+    setEnCours(true);
+    try {
+      const { error } = await caisse.reglerFormation(etablissementId, actif);
+      if (error) { notify(error, 'error'); return; }
+      notify(actif ? 'La maison est en formation' : 'Formation terminée : la caisse vend pour de vrai', 'success');
+      await lire();
+      onChange?.();
+    } finally {
+      setEnCours(false);
+    }
+  }
+
+  const depuis = formation ? zurichDateHeure(formation.depuis) : null;
+  return (
+    <div style={st.bloc} data-caisse-formation={formation ? 'oui' : 'non'}>
+      <div style={st.sousTitre}>Formation de la maison</div>
+      {erreur && <p style={st.aide}>{erreur}</p>}
+      {formation === undefined && !erreur && <p style={st.aide}>Chargement…</p>}
+      {formation && (
+        <p style={st.aide}>
+          <span>La maison est en formation depuis le</span> <span style={st.num}>{depuis.date}</span>
+          {formation.par_nom && <>{' '}<span>(</span><span data-no-translate>{formation.par_nom}</span><span>)</span></>}.
+          {' '}<span>Sur tous les postes, chaque ticket est un exercice : il ne compte dans aucun chiffre et s'efface au bout de 24 heures.</span>
+          {' '}<span>Ni le numéro de TVA ni les coordonnées de la maison ne sont demandés, et le rappel de clôture ne s'affiche pas.</span>
+        </p>
+      )}
+      {formation === null && (
+        <p style={st.aide}>
+          Pour apprendre la caisse à côté de l'ancien système, avant le vrai démarrage : tous les postes vendent pour s'exercer et rien ne compte dans les chiffres.
+        </p>
+      )}
+      {formation !== undefined && !erreur && (peutRegler ? (
+        <div>
+          {formation
+            ? <Btn variant="danger" disabled={enCours} onClick={() => regler(false)} style={st.btn44}>Terminer la formation</Btn>
+            : <Btn variant="primary" disabled={enCours} onClick={() => regler(true)} style={st.btn44}>Mettre la maison en formation</Btn>}
+        </div>
+      ) : (
+        <p style={st.aide}>Le consultant ouvre et termine la formation.</p>
+      ))}
+    </div>
+  );
+}
+
+function SectionTest({ etablissementId, reglages, regler, poste, peutLireJournal, onTestsVides, role = null }) {
   const [journal, setJournal] = React.useState(null);
   const [enCours, setEnCours] = React.useState(false);
   // L'entrée en mode test est revenue à la caisse le 18.11.2026 (menu
@@ -873,6 +947,8 @@ function SectionTest({ etablissementId, reglages, regler, poste, peutLireJournal
 
   return (
     <div style={st.bloc}>
+      <BlocFormation etablissementId={etablissementId} role={role} onChange={() => { onTestsVides?.(); lireJournal(); }} />
+      <div style={st.sousTitre}>Mode test d'un poste</div>
       <p style={st.aide}>Un poste passe en mode test depuis la caisse, par le menu « Plus ».</p>
       <div style={st.sousTitre}>Envoyer les tests en cuisine</div>
       <div style={st.rang}>
@@ -905,8 +981,12 @@ function SectionTest({ etablissementId, reglages, regler, poste, peutLireJournal
                     <span style={st.journalDetail}>
                       {j.auteur_nom ? <span data-no-translate>{j.auteur_nom}</span> : <span>Purge automatique</span>}
                       {nomPoste && <span><span>poste</span> <span style={st.num} data-no-translate>{nomPoste}</span></span>}
-                      <span><span style={st.num}>{j.nombre}</span> <span>{Number(j.nombre) > 1 ? 'tickets de test' : 'ticket de test'}</span></span>
-                      <span><span style={st.num}>{chf(j.montant)}</span> <span>CHF</span></span>
+                      {!String(j.action).startsWith('formation') && (
+                        <>
+                          <span><span style={st.num}>{j.nombre}</span> <span>{Number(j.nombre) > 1 ? 'tickets de test' : 'ticket de test'}</span></span>
+                          <span><span style={st.num}>{chf(j.montant)}</span> <span>CHF</span></span>
+                        </>
+                      )}
                     </span>
                   </span>
                 </div>

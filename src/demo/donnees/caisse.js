@@ -392,6 +392,9 @@ export function genererCaisse() {
     caisse_encaissements_hors_ligne: [],
     caisse_clotures: clotures,
     caisse_tests_journal: [],
+    // Mode formation (20261203_caisse_formation.sql) : aucune maison de la
+    // démo n'est en formation.
+    caisse_formation: [],
     caisse_bons_cadeaux: [],
     caisse_bons_cadeaux_mouvements: [],
     caisse_tpe_terminaux: [],
