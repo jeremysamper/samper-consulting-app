@@ -7,7 +7,10 @@ import { annulerBonCadeau, listMouvementsBon, prolongerBonCadeau } from '../../.
 import { LIBELLES_ETAT, LIBELLES_MOUVEMENT, VALIDITES, dateCH, etatBon, validiteDepuis } from './codeBon.js';
 import { numeroTicket } from '../tva.js';
 import QrBon from './QrBon.jsx';
-import { envoyerSms, imprimerBon, partagerBon, peutPartagerFichier } from './actionsBon.js';
+import {
+  DETAIL_ETIQUETTE, envoyerSms, imprimerBon, imprimerEtiquetteBon, partagerBon, peutPartagerFichier,
+} from './actionsBon.js';
+import { prechargerEtiquetteBon } from './etiquetteBon.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // La fiche d'un bon : QR et code, solde, la personne, la validité, et tout son
@@ -49,6 +52,8 @@ export default function FicheBonCadeau({ bon: bonInitial, reglages, maison, peut
     setMouvements(data);
   }, [bon.id]);
   React.useEffect(() => { charger(); }, [charger]);
+  // L'étiquette se construit au geste, sans attente : tout est chargé d'avance.
+  React.useEffect(() => { if (bon.statut === 'actif') prechargerEtiquetteBon(bon.code); }, [bon.code, bon.statut]);
 
   const vente = (mouvements || []).find((m) => m.genre === 'emission');
   const jamaisUtilise = mouvements != null && !mouvements.some((m) => m.genre === 'utilisation')
@@ -95,6 +100,7 @@ export default function FicheBonCadeau({ bon: bonInitial, reglages, maison, peut
   }
 
   const actionsPlus = [
+    bon.statut === 'actif' && { titre: "Imprimer l'étiquette", detail: DETAIL_ETIQUETTE, onClick: () => imprimerEtiquetteBon(bon, maison) },
     bon.statut === 'actif' && peutPartagerFichier() && { titre: 'Partager le PDF', detail: 'Messages, WhatsApp, e-mail', onClick: () => partagerBon(bon, maison) },
     peutProlonger && { titre: 'Changer la validité', onClick: () => setMode('validite') },
     peutAnnuler && { titre: "Annuler le bon et rendre l'argent", detail: "Seulement un bon qui n'a jamais servi", danger: true, onClick: () => setMode('annuler') },

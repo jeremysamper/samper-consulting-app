@@ -8,7 +8,8 @@ import {
   MONTANTS_RAPIDES, VALIDITES, VALIDITE_DEFAUT, dateCH, montantValide, telephoneValide, validiteDepuis,
 } from './codeBon.js';
 import QrBon from './QrBon.jsx';
-import { envoyerSms, imprimerBon, partagerBon, peutPartagerFichier } from './actionsBon.js';
+import { envoyerSms, imprimerBon, imprimerEtiquetteBon, partagerBon, peutPartagerFichier } from './actionsBon.js';
+import { prechargerEtiquetteBon } from './etiquetteBon.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Vendre un bon cadeau sur mesure : le montant (raccourcis ou montant libre),
@@ -33,6 +34,8 @@ export default function FenetreNouveauBon({ etablissementId, reglages, maison, o
   const [enCours, setEnCours] = React.useState(false);
   const [cree, setCree] = React.useState(null);
   const verrou = React.useRef(false);
+  // L'étiquette se construit au geste, sans attente : tout est chargé d'avance.
+  React.useEffect(() => { if (cree?.code) prechargerEtiquetteBon(cree.code); }, [cree?.code]);
 
   const montant = libre !== '' ? montantValide(libre) : rapide;
   const nomOk = nom.trim().length > 0 && nom.trim().length <= 80;
@@ -92,6 +95,7 @@ export default function FenetreNouveauBon({ etablissementId, reglages, maison, o
           </div>
         </div>
         <div style={s.rang}>
+          <Btn variant="ghost" onClick={() => imprimerEtiquetteBon(cree, maison)} style={s.btn}>Imprimer l'étiquette</Btn>
           <Btn variant="ghost" onClick={() => envoyerSms(cree, maison)} style={s.btn}>Envoyer le code par SMS</Btn>
           {peutPartagerFichier() && <Btn variant="ghost" onClick={() => partagerBon(cree, maison)} style={s.btn}>Partager le PDF</Btn>}
         </div>
