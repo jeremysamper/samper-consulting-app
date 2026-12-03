@@ -343,11 +343,23 @@ function commandesQr() {
     lignes, total: deuxDec(lignes.reduce((s, l) => s + l.quantite * l.prix_unitaire, 0)),
     created_at: ilYA(min), ...champs,
   });
+  const appel = (n, tableId, tableNom, type, min) => ({
+    id: uid('8006', n), etablissement_id: ETAB, table_id: tableId, table_nom: tableNom, type,
+    created_at: ilYA(min), traite_at: null, traite_par: null, expire: false,
+  });
   return {
     caisse_commande_qr_parametres: [{
       etablissement_id: ETAB, actif: true, slug: 'demo', categories: boissons ? [boissons.id] : [], plages: [],
+      // Lot 3 de la carte par QR : les deux gestes de la table sont allumés.
+      appel_serveur: true, demande_addition: true,
       created_at: '2026-11-22T08:00:00Z', updated_at: '2026-11-22T08:00:00Z',
     }],
+    // Lot 3 : deux tables ont appelé depuis leur carte, quelques minutes avant
+    // la visite ; l'accueil de la caisse les montre dans « À faire maintenant ».
+    caisse_appels_table: [
+      appel(1, 'tb-11', '11', 'addition', 3),
+      appel(2, 'tb-10', '10', 'serveur', 1),
+    ],
     caisse_commandes_qr: [
       commande(1, { table_id: 'tb-4', table_nom: '4', prenom: 'Léa' }, [ligne('biere', 2), ligne('fendant-verre', 1)], 6),
       commande(2, { au_bar: true, prenom: 'Marc' }, [ligne('pinot-verre', 2), ligneFormat('cornalin-btl', '75 cl', 1)], 2),

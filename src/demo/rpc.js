@@ -993,6 +993,18 @@ const RPC = {
     return { ok: true };
   },
 
+  // Lot 3 de la carte par QR : « C'est fait » sur un appel de table, mêmes
+  // réponses que caisse_appel_traiter.
+  caisse_appel_traiter(ctx, a) {
+    if (!ctx.uid) throw new ErreurRpc('caisse: acces refuse', '42501');
+    const ap = (ctx.db.caisse_appels_table || []).find((x) => x.id === a.p_appel_id);
+    if (!ap) throw new ErreurRpc('appel: introuvable');
+    if (!peutCaisseDemo(ctx)) throw new ErreurRpc('caisse: acces refuse', '42501');
+    if (ap.traite_at) return { deja: true, expire: Boolean(ap.expire) };
+    ctx.maj('caisse_appels_table', ap, { traite_at: maintenant(), traite_par: ctx.uid });
+    return { ok: true };
+  },
+
   // Lot 17 du panel : jetons des QR de chambre, mêmes réponses que
   // demandes_qr_preparer et demandes_qr_renouveler (direction seule).
   demandes_qr_preparer(ctx, a) {

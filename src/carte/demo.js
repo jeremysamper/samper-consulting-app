@@ -4,18 +4,38 @@
 // Une seule source pour les deux usages : la démo publique de l'app (/demo,
 // tables cartes_graphiques*) et la page publique /carte/demo, qui ne touche
 // jamais la base. La « vraie carte » est une page dessinée en SVG depuis les
-// plats de la carte d'automne de la démo ; les zones tombent sur ses lignes.
+// plats d'une carte de la démo ; les zones tombent sur ses lignes.
+//
+// Lot 3 : une seconde carte, « Menu de midi » (adresse demo-midi), et des
+// plages qui se partagent la journée (midi de 11 h à 15 h, l'automne le reste
+// du temps) : à toute heure, l'une des deux adresses sert l'autre carte. Les
+// deux gestes de la table sont allumés ; l'appel est simulé.
 // ─────────────────────────────────────────────────────────────────────────────
 import { ETAB, ETABLISSEMENT } from '../demo/donnees/base.js';
 import { PLATS, PLAT_RECETTES, RECETTES, CARTE_PLATS, FICHES_SALLE } from '../demo/donnees/cuisine.js';
 import { tableDemoDuJeton } from '../demo/donnees/salle.js';
+import { carteServie } from './regles.js';
+import { zurichNowMinutes } from '../utils/zurichTime.js';
 
 const L = 1200;
 const H = 1700;
-const CARTE_ID = 'carte-automne';
-const CG_ID = 'cg-demo-automne';
-const PAGE_ID = 'cgp-demo-automne-1';
 const QUAND = '2026-11-20T08:00:00Z';
+
+// Les deux cartes graphiques de la démo, dans l'ordre de la maison.
+const CARTES_DEMO = [
+  {
+    adresse: 'demo', id: 'cg-demo-automne', page: 'cgp-demo-automne-1', carteId: 'carte-automne',
+    nom: 'Carte d\'automne', plages: [{ de: '15:00', a: '11:00' }], quand: QUAND,
+  },
+  {
+    adresse: 'demo-midi', id: 'cg-demo-midi', page: 'cgp-demo-midi-1', carteId: 'carte-midi',
+    nom: 'Menu de midi', plages: [{ de: '11:00', a: '15:00' }], quand: '2026-11-21T08:00:00Z',
+  },
+];
+
+// Le plat épuisé de la démo, pour montrer la mention. La commande de la démo
+// ne le propose pas, comme la base.
+export const PLAT_EPUISE_DEMO = 'pl-tartare';
 
 const echapper = (s) => String(s ?? '')
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -23,18 +43,18 @@ const echapper = (s) => String(s ?? '')
 
 const prix = (v) => (Number(v) > 0 ? Number(v).toFixed(2) : '');
 
-function platsDeLaCarte() {
-  const ids = CARTE_PLATS.filter((cp) => cp.carte_id === CARTE_ID).sort((a, b) => a.ordre - b.ordre).map((cp) => cp.plat_id);
+function platsDeLaCarte(carteId) {
+  const ids = CARTE_PLATS.filter((cp) => cp.carte_id === carteId).sort((a, b) => a.ordre - b.ordre).map((cp) => cp.plat_id);
   return ids.map((id) => PLATS.find((p) => p.id === id)).filter((p) => p && p.actif !== false);
 }
 
 // Mise en page : rubriques dans l'ordre de la carte, lignes de 104 px.
-function miseEnPage() {
+function miseEnPage(carte = CARTES_DEMO[0]) {
   const lignes = [];
   const zones = [];
   let y = 340;
   let rubrique = null;
-  for (const p of platsDeLaCarte()) {
+  for (const p of platsDeLaCarte(carte.carteId)) {
     const nouvelle = p.categorie !== rubrique;
     const besoin = (nouvelle ? 70 : 0) + 104;
     if (y + besoin > 1580) break;
@@ -48,7 +68,7 @@ function miseEnPage() {
     if (p.description) lignes.push(`<text x="90" y="${y + 38}" font-size="22" font-style="italic" fill="#6d6257">${echapper(p.description)}</text>`);
     const fiche = FICHES_SALLE.find((f) => f.nom === p.nom);
     zones.push({
-      id: `cgz-demo-${p.id}`,
+      id: carte.adresse === 'demo' ? `cgz-demo-${p.id}` : `cgz-${carte.adresse}-${p.id}`,
       x: 0.06, y: Number(((y - 40) / H).toFixed(4)), largeur: 0.88, hauteur: Number((92 / H).toFixed(4)),
       plat: p.id, fiche: fiche ? fiche.id : null,
     });
@@ -58,7 +78,7 @@ function miseEnPage() {
     + `<rect width="${L}" height="${H}" fill="#f7f1e6"/>`
     + `<rect x="40" y="40" width="${L - 80}" height="${H - 80}" fill="none" stroke="#c9b48f" stroke-width="2"/>`
     + `<text x="600" y="160" text-anchor="middle" font-size="64" fill="#2b2118">${echapper(ETABLISSEMENT.nom)}</text>`
-    + `<text x="600" y="222" text-anchor="middle" font-size="34" font-style="italic" fill="#7a5a2f">Carte d&#39;automne</text>`
+    + `<text x="600" y="222" text-anchor="middle" font-size="34" font-style="italic" fill="#7a5a2f">${echapper(carte.nom)}</text>`
     + '<line x1="480" y1="262" x2="720" y2="262" stroke="#c9b48f" stroke-width="2"/>'
     + lignes.join('')
     + `<text x="600" y="1640" text-anchor="middle" font-size="20" fill="#6d6257">Prix en CHF, service compris.</text>`
@@ -68,29 +88,44 @@ function miseEnPage() {
 
 // Lignes des tables cartes_graphiques* pour la base de la démo de l'app.
 export function carteDemoGraphique() {
-  const { image, zones } = miseEnPage();
+  const pages = CARTES_DEMO.map((c) => ({ c, ...miseEnPage(c) }));
   return {
-    cartes_graphiques: [{
-      id: CG_ID, etablissement_id: ETAB, carte_id: CARTE_ID, nom: 'Carte d\'automne',
-      adresse: 'demo', statut: 'publiee', publiee_le: QUAND, created_at: QUAND,
-    }],
-    cartes_graphiques_pages: [{
-      id: PAGE_ID, carte_graphique_id: CG_ID, etablissement_id: ETAB, ordre: 0,
-      image_url: image, largeur: L, hauteur: H, created_at: QUAND,
-    }],
-    cartes_graphiques_zones: zones.map((z) => ({
-      id: z.id, page_id: PAGE_ID, etablissement_id: ETAB, x: z.x, y: z.y,
-      largeur: z.largeur, hauteur: z.hauteur, plat_id: z.plat, fiche_salle_id: z.fiche, created_at: QUAND,
+    cartes_graphiques: CARTES_DEMO.map((c) => ({
+      id: c.id, etablissement_id: ETAB, carte_id: c.carteId, nom: c.nom,
+      adresse: c.adresse, statut: 'publiee', publiee_le: c.quand, created_at: c.quand, plages: c.plages,
     })),
+    cartes_graphiques_pages: pages.map(({ c, image }) => ({
+      id: c.page, carte_graphique_id: c.id, etablissement_id: ETAB, ordre: 0,
+      image_url: image, largeur: L, hauteur: H, created_at: c.quand,
+    })),
+    cartes_graphiques_zones: pages.flatMap(({ c, zones }) => zones.map((z) => ({
+      id: z.id, page_id: c.page, etablissement_id: ETAB, x: z.x, y: z.y,
+      largeur: z.largeur, hauteur: z.hauteur, plat_id: z.plat, fiche_salle_id: z.fiche, created_at: c.quand,
+    }))),
   };
 }
 
+// Les plats posés sur les cartes de la démo, chacun une fois : la commande
+// de la démo les propose, sauf le plat épuisé.
+export function platsDesCartesDemo() {
+  const vus = new Set();
+  return CARTES_DEMO.flatMap((c) => miseEnPage(c).zones.map((z) => z.plat))
+    .filter((id) => {
+      if (vus.has(id)) return false;
+      vus.add(id);
+      return true;
+    })
+    .map((id) => PLATS.find((p) => p.id === id))
+    .filter(Boolean);
+}
 
-// Réponse de carte_publique('demo', jeton), même forme que la base. La
+// Réponse de carte_publique(adresse, jeton), même forme que la base. La
 // commande par QR de la démo (/commande/demo) est toujours ouverte ; comme
-// la base, son adresse ne sort qu'avec le jeton d'une table.
-export function carteDemoPublique(jeton = '') {
-  const { image, zones } = miseEnPage();
+// la base, son adresse et les gestes ne sortent qu'avec le jeton d'une table.
+// minutes : l'heure de Zurich depuis minuit (les tests la fixent).
+export function carteDemoPublique(jeton = '', adresse = 'demo', minutes = zurichNowMinutes()) {
+  const carte = CARTES_DEMO.find((c) => c.adresse === adresse) || CARTES_DEMO[0];
+  const { image, zones } = miseEnPage(carte);
   const idsPlats = new Set(zones.map((z) => z.plat));
   const plats = PLATS.filter((p) => idsPlats.has(p.id));
   const liens = PLAT_RECETTES.filter((l) => idsPlats.has(l.plat_id));
@@ -99,11 +134,15 @@ export function carteDemoPublique(jeton = '') {
   const table = tableDemoDuJeton(jeton);
   return {
     etablissement: ETABLISSEMENT.nom,
-    nom: 'Carte d\'automne',
+    nom: carte.nom,
+    adresse: carte.adresse,
+    servir: carteServie({ demandee: carte.adresse, cartes: CARTES_DEMO, minutes }),
+    cartes: CARTES_DEMO.map((c) => ({ adresse: c.adresse, nom: c.nom })),
     table,
     commande: table ? 'demo' : null,
-    pages: [{ id: PAGE_ID, image, largeur: L, hauteur: H, zones }],
-    plats: plats.map((p, i) => ({
+    appels: table ? { serveur: true, addition: true } : null,
+    pages: [{ id: carte.page, image, largeur: L, hauteur: H, zones }],
+    plats: plats.map((p) => ({
       id: p.id,
       nom: p.nom,
       description: p.description || null,
@@ -111,7 +150,7 @@ export function carteDemoPublique(jeton = '') {
       photo: p.photo_url || null,
       recettes: liens.filter((l) => l.plat_id === p.id).sort((a, b) => a.ordre - b.ordre).map((l) => l.recette_id),
       // Un plat en rupture, pour montrer la mention.
-      rupture: i === 2,
+      rupture: p.id === PLAT_EPUISE_DEMO,
     })),
     recettes: RECETTES
       .filter((r) => idsRecettes.has(r.id) && r.statut !== 'archivée')
@@ -120,4 +159,17 @@ export function carteDemoPublique(jeton = '') {
       .filter((f) => idsFiches.has(f.id))
       .map((f) => [f.id, (f.accords || []).map((a) => ({ type: a.type, nom: a.nom, region: a.region || null }))])),
   };
+}
+
+// Réponse de carte_appeler pour la démo : la table du jeton, un appel ouvert
+// par table et par type le temps de la visite (le second rend « deja »).
+const appelsDemo = new Set();
+export async function appelDemo({ jeton, type }) {
+  await new Promise((r) => setTimeout(r, 500));
+  const table = tableDemoDuJeton(jeton);
+  if (!table || !['serveur', 'addition'].includes(type)) return { erreur: 'indisponible' };
+  const cle = `${table}:${type}`;
+  if (appelsDemo.has(cle)) return { ok: true, deja: true };
+  appelsDemo.add(cle);
+  return { ok: true };
 }

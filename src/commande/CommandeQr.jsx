@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Minus, Plus, ShoppingBag } from 'lucide-react';
 import { envoyerCommande, idAppareil, lireCarte } from './api.js';
+import { MESSAGES_COMMANDE } from './messages.js';
 import {
   LIMITES, ajouter, chargeLignes, cleArticle, libellePlage, lignesPanier, nbArticles, nettoyerPanier, peutAjouter,
   quantiteDe, retirer, totalPanier, verifierEnvoi,
@@ -30,22 +31,8 @@ import './commande.css';
 // ─────────────────────────────────────────────────────────────────────────────
 
 const FINE = ' ';
-const MESSAGES = {
-  introuvable: "Cette adresse ne mène à aucune commande en ligne. Demandez au personnel.",
-  ferme: 'La commande en ligne vient de fermer. Commandez auprès du personnel.',
-  table: `Nous ne trouvons pas cette table. Vérifiez le numéro écrit sur la table, ou choisissez «${FINE}Au bar${FINE}».`,
-  tableQr: `Ce QR ne mène plus à une table. Indiquez le numéro écrit sur la table, ou choisissez «${FINE}Au bar${FINE}».`,
-  prenom: `Indiquez votre prénom, en ${LIMITES.prenom} signes au plus.`,
-  panier: `Une commande en ligne porte au plus ${LIMITES.parProduit} fois le même produit et ${LIMITES.articles} articles.`,
-  rupture: "Un produit vient d'être épuisé. Nous l'avons retiré de votre panier.",
-  produit: 'La carte vient de changer. Votre panier a été mis à jour.',
-  format: 'Les formats d\'une boisson viennent de changer. Votre panier a été mis à jour.',
-  trop_vite: "Une commande vient de partir de ce téléphone. Patientez une minute avant d'en envoyer une autre.",
-  en_attente: "Vos commandes précédentes attendent encore l'équipe. Patientez un instant.",
-  occupe: 'Le bar reçoit beaucoup de commandes. Réessayez dans quelques minutes, ou commandez auprès du personnel.',
-  vide: 'Votre panier est vide.',
-  reseau: "L'envoi n'a pas abouti. Vérifiez la connexion, puis réessayez.",
-};
+const MESSAGES = MESSAGES_COMMANDE;
+
 
 const chf = (n) => (Math.round(Number(n || 0) * 100) / 100).toFixed(2);
 const articles = (n) => `${n} article${n > 1 ? 's' : ''}`;

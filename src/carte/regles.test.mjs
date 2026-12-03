@@ -115,3 +115,94 @@ test('démo : le jeton d\'une table la nomme, un autre jeton ne nomme rien', () 
   assert.equal(carteDemoPublique('court').table, null);
   assert.equal(carteDemoPublique(jetonDemoTable('21')).table, '21');
 });
+
+// ── Lot 3 ──
+import {
+  articlesDuPlat, carteServie, gestesPermis, produitsParPlat, reponseAppel, GESTES,
+} from './regles.js';
+import { appelDemo, PLAT_EPUISE_DEMO } from './demo.js';
+import { carteDemo } from '../commande/demo.js';
+
+const CARTES = [
+  { adresse: 'midi', plages: [{ de: '11:00', a: '15:00' }] },
+  { adresse: 'soir', plages: [{ de: '18:00', a: '23:00' }] },
+  { adresse: 'boissons', plages: [] },
+];
+const h = (hh, mm = 0) => hh * 60 + mm;
+
+test('carte servie : celle dont une plage couvre l\'heure', () => {
+  assert.equal(carteServie({ demandee: 'soir', cartes: CARTES, minutes: h(12) }), 'midi');
+  assert.equal(carteServie({ demandee: 'midi', cartes: CARTES, minutes: h(19, 30) }), 'soir');
+  assert.equal(carteServie({ demandee: 'midi', cartes: CARTES, minutes: h(12) }), 'midi');
+});
+
+test('carte servie : la carte demandée sans plage, ou quand aucune plage ne couvre', () => {
+  assert.equal(carteServie({ demandee: 'boissons', cartes: CARTES, minutes: h(12) }), 'boissons');
+  assert.equal(carteServie({ demandee: 'midi', cartes: CARTES, minutes: h(16) }), 'midi');
+  assert.equal(carteServie({ demandee: 'soir', cartes: CARTES, minutes: h(9) }), 'soir');
+  assert.equal(carteServie({ demandee: 'inconnue', cartes: CARTES, minutes: h(12) }), 'inconnue');
+  assert.equal(carteServie({ demandee: 'midi', cartes: null, minutes: h(12) }), 'midi');
+});
+
+test('carte servie : une plage qui passe minuit, la première carte de la maison d\'abord', () => {
+  const cartes = [
+    { adresse: 'nuit', plages: [{ de: '22:00', a: '02:00' }] },
+    { adresse: 'tard', plages: [{ de: '23:00', a: '03:00' }] },
+    { adresse: 'jour', plages: [{ de: '08:00', a: '20:00' }] },
+  ];
+  assert.equal(carteServie({ demandee: 'jour', cartes, minutes: h(1) }), 'nuit');
+  assert.equal(carteServie({ demandee: 'jour', cartes, minutes: h(2, 30) }), 'tard');
+  assert.equal(carteServie({ demandee: 'nuit', cartes, minutes: h(23, 30) }), 'nuit');
+});
+
+test('produits par plat et articles d\'un plat : un par format', () => {
+  const m = produitsParPlat([
+    { id: 'p1', nom: 'Velouté', prix: 14, formats: [] },
+    { id: 'p2', nom: 'Cornalin', prix: 9, formats: [{ id: 'f1', libelle: '1 dl', prix: 9 }, { id: 'f2', libelle: '75 cl', prix: 58 }] },
+    null,
+  ]);
+  assert.equal(m.size, 2);
+  assert.deepEqual(articlesDuPlat(m.get('p1')).map((a) => [a.id, a.prix]), [['p1', 14]]);
+  assert.deepEqual(articlesDuPlat(m.get('p2')).map((a) => [a.id, a.format, a.prix]), [['p2~f1', '1 dl', 9], ['p2~f2', '75 cl', 58]]);
+  assert.deepEqual(articlesDuPlat(m.get('absent')), []);
+});
+
+test('gestes permis : avec une table et la réponse de la base seulement', () => {
+  assert.deepEqual(gestesPermis({ table: '7', appels: { serveur: true, addition: true } }), ['serveur', 'addition']);
+  assert.deepEqual(gestesPermis({ table: '7', appels: { serveur: false, addition: true } }), ['addition']);
+  assert.deepEqual(gestesPermis({ table: null, appels: { serveur: true, addition: true } }), []);
+  assert.deepEqual(gestesPermis({ table: '7', appels: null }), []);
+  assert.deepEqual(gestesPermis(null), []);
+});
+
+test('réponse d\'un appel : prévenu, déjà prévenu, refus en phrase', () => {
+  assert.deepEqual(reponseAppel('serveur', { ok: true }), { ok: true, texte: GESTES.serveur.fait });
+  assert.deepEqual(reponseAppel('addition', { ok: true, deja: true }), { ok: true, texte: GESTES.addition.deja });
+  assert.equal(reponseAppel('serveur', { erreur: 'indisponible' }).ok, false);
+  assert.match(reponseAppel('serveur', { erreur: 'trop_vite' }).texte, /Patientez/);
+  assert.match(reponseAppel('serveur', null).texte, /connexion/);
+  assert.equal(GESTES.serveur.question('Table 7'), 'Voulez-vous appeler le serveur à la table 7 ?');
+});
+
+test('démo : la carte selon l\'heure, les gestes avec une table, l\'appel déjà prévenu', async () => {
+  const sept = jetonDemoTable('7');
+  assert.equal(carteDemoPublique(sept, 'demo', h(12)).servir, 'demo-midi');
+  assert.equal(carteDemoPublique(sept, 'demo', h(20)).servir, 'demo');
+  assert.equal(carteDemoPublique('', 'demo-midi', h(23)).servir, 'demo');
+  assert.equal(carteDemoPublique('', 'demo-midi', h(12)).nom, 'Menu de midi');
+  assert.deepEqual(carteDemoPublique(sept, 'demo', h(20)).appels, { serveur: true, addition: true });
+  assert.equal(carteDemoPublique('', 'demo', h(20)).appels, null);
+  assert.equal(carteDemoPublique('', 'demo', h(20)).cartes.length, 2);
+  assert.deepEqual(await appelDemo({ jeton: sept, type: 'serveur' }), { ok: true });
+  assert.deepEqual(await appelDemo({ jeton: sept, type: 'serveur' }), { ok: true, deja: true });
+  assert.deepEqual(await appelDemo({ jeton: 'faux', type: 'serveur' }), { erreur: 'indisponible' });
+});
+
+test('démo : les plats de la carte se commandent, sauf le plat épuisé', () => {
+  const d = carteDemoPublique(jetonDemoTable('7'), 'demo', h(20));
+  const ids = new Set(carteDemo().produits.map((p) => p.id));
+  const plats = d.plats.map((p) => p.id);
+  assert.ok(plats.includes(PLAT_EPUISE_DEMO));
+  assert.ok(!ids.has(PLAT_EPUISE_DEMO));
+  assert.ok(plats.filter((id) => id !== PLAT_EPUISE_DEMO).every((id) => ids.has(id)));
+});

@@ -18,6 +18,10 @@ const MESSAGES = {
 };
 
 export function messageErreur(error, repli = 'L\'enregistrement a échoué. Réessayez.') {
+  // Lot 3 : la contrainte des heures de service dit 23514 comme l'adresse.
+  if (error?.code === '23514' && /plages/.test(String(error?.message || ''))) {
+    return 'Heures refusées : 4 plages au plus, avec un début et une fin différents.';
+  }
   return MESSAGES[error?.code] || repli;
 }
 
@@ -89,6 +93,17 @@ export async function supprimerZone(id) {
 export async function publier(carteGraphiqueId, adresse) {
   return supabase.from('cartes_graphiques')
     .update({ adresse, statut: 'publiee', publiee_le: new Date().toISOString() })
+    .eq('id', carteGraphiqueId)
+    .select()
+    .single();
+}
+
+// Lot 3 : heures de service de la carte (plages de tous les jours, heure de
+// Zurich). L'adresse d'une carte de la maison sert celle dont une plage couvre
+// l'heure (carte_publique) ; sans plage, la carte ne se sert que demandée.
+export async function enregistrerPlages(carteGraphiqueId, plages) {
+  return supabase.from('cartes_graphiques')
+    .update({ plages })
     .eq('id', carteGraphiqueId)
     .select()
     .single();

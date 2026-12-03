@@ -12,8 +12,9 @@ import {
 } from './zones.js';
 import {
   lireCarteGraphique, creerCarteGraphique, ajouterPage, remplacerImagePage, supprimerPage,
-  enregistrerZone, supprimerZone, publier, retirerPublication, messageErreur,
+  enregistrerZone, supprimerZone, publier, retirerPublication, messageErreur, enregistrerPlages,
 } from './carteGraphiqueService.js';
+import { PLAGES_MAX, libellePlage, plageValide } from '../../../commande/regles.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Carte interactive : l'éditeur, dans Cartes & Recettes (lots 0 et 1).
@@ -89,6 +90,16 @@ const es = {
   qr: { display: 'flex', justifyContent: 'center', padding: 12, borderRadius: 'var(--r)', background: 'var(--surface)', color: 'var(--text)' },
   lien: { fontSize: 'var(--t2)', color: 'var(--lien)', overflowWrap: 'anywhere', fontFamily: 'var(--font)' },
   alerte: { fontSize: 'var(--t1)', color: 'var(--danger-strong)', lineHeight: 1.45, margin: 0 },
+  plage: {
+    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 44,
+    borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-soft)',
+  },
+  heure: { display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 'var(--t2)', color: 'var(--text2)' },
+  champHeure: {
+    minHeight: 44, minWidth: 110, padding: '0 10px', borderRadius: 'var(--r)', boxSizing: 'border-box',
+    borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)', background: 'var(--surface)',
+    color: 'var(--text)', fontFamily: 'var(--font-num)', fontSize: 'var(--t2)',
+  },
 };
 
 async function telechargerQr(texte, nom) {
@@ -248,6 +259,7 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
   const [adresse, setAdresse] = React.useState('');
   const [recherche, setRecherche] = React.useState('');
   const [publication, setPublication] = React.useState(false);
+  const [nouvellePlage, setNouvellePlage] = React.useState({ de: '11:00', a: '15:00' });
   const fichierAjout = React.useRef(null);
   const fichierRemplacement = React.useRef(null);
 
@@ -435,6 +447,22 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
     notify('Carte retirée.', 'success');
   };
 
+  // ─── Heures de service (lot 3) ───
+  const ecrirePlages = async (plages) => {
+    if (!cg || publication) return;
+    const avant = cg;
+    setCg({ ...cg, plages });
+    setPublication(true);
+    const { data, error } = await enregistrerPlages(cg.id, plages);
+    setPublication(false);
+    if (error) { setCg(avant); notify(messageErreur(error), 'error'); return; }
+    setCg(data);
+  };
+  const ajouterPlage = () => {
+    if (!plageValide(nouvellePlage)) { notify('Le début et la fin doivent différer.', 'warning'); return; }
+    ecrirePlages([...(cg?.plages || []), { ...nouvellePlage }]);
+  };
+
   const copierLien = async () => {
     try { await navigator.clipboard.writeText(url); notify('Lien copié.', 'success'); } catch { notify('Le lien n\'a pas pu être copié.', 'error'); }
   };
@@ -595,6 +623,31 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
             )}
             {publiee && <Btn disabled={publication} onClick={arreterPublication}>Retirer la carte</Btn>}
           </div>
+          <div style={es.libelle}>Heures de service</div>
+          <p style={es.texte}>
+            {(cg?.plages || []).length
+              ? 'Pendant ces heures, le QR d\'une autre carte de la maison montre celle-ci. Les clients passent d\'une carte à l\'autre en haut de la page.'
+              : 'Sans heure, la carte ne s\'affiche que par son adresse. Avec des heures, le QR des autres cartes la montre pendant ce temps.'}
+          </p>
+          {(cg?.plages || []).map((p, i) => (
+            <div key={`${p.de}-${p.a}-${i}`} style={es.plage} data-plage-carte="">
+              <span style={es.fort} data-no-translate="">{libellePlage(p)}</span>
+              <Btn small disabled={publication} onClick={() => ecrirePlages(cg.plages.filter((_, j) => j !== i))}>Retirer</Btn>
+            </div>
+          ))}
+          {(cg?.plages || []).length < PLAGES_MAX && (
+            <div style={es.barre}>
+              <label style={es.heure}>
+                <span>De</span>
+                <input type="time" value={nouvellePlage.de} onChange={(e) => setNouvellePlage((n) => ({ ...n, de: e.target.value }))} style={es.champHeure} />
+              </label>
+              <label style={es.heure}>
+                <span>à</span>
+                <input type="time" value={nouvellePlage.a} onChange={(e) => setNouvellePlage((n) => ({ ...n, a: e.target.value }))} style={es.champHeure} />
+              </label>
+              <Btn small disabled={publication || !cg} onClick={ajouterPlage}>Ajouter</Btn>
+            </div>
+          )}
           {publiee && url && (
             <>
               <div style={es.qr}><QrLien texte={url} taille={176} label={`QR code de la carte ${cg.nom}`} /></div>

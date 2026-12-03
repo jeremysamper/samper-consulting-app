@@ -10,6 +10,7 @@ import { allergenesDuPlat } from '../components/fiches/rangementFiches.js';
 import { labelAllergene } from '../utils/allergenes.js';
 import { prixCarte, PHRASE_ALLERGIES_CARTE } from '../modules/recettes/carteClient.js';
 import { jetonDepuisRecherche, jetonValide, libelleTable } from '../modules/recettes/carteGraphique/zones.js';
+import { articlesDe, ouvertMaintenant } from '../commande/regles.js';
 
 export { PHRASE_ALLERGIES_CARTE };
 
@@ -98,4 +99,75 @@ export function platsEnOrdre(donnees) {
     });
   });
   return liste;
+}
+
+// ── Lot 3 : commander depuis la carte, appeler, la carte selon l'heure ──
+
+// Les produits de la commande par QR, rangés par plat : la fiche d'un plat ne
+// propose « Ajouter » que si le plat est parmi eux (catégorie ouverte au QR,
+// pas en rupture). Le prix reste celui de la base : l'envoi ne porte que des
+// identifiants et des quantités (chargeLignes).
+export function produitsParPlat(produits) {
+  return new Map((produits || []).filter((p) => p && p.id).map((p) => [p.id, p]));
+}
+
+// Les articles d'un plat pour sa fiche : un sans format, un par format sinon.
+export function articlesDuPlat(produit) {
+  return produit ? articlesDe([produit]) : [];
+}
+
+export const articlesLibelle = (n) => `${n} article${n > 1 ? 's' : ''}`;
+
+// La carte à montrer à cette heure, miroir de carte_publique : la carte
+// demandée quand elle n'a pas de plage, ou qu'une des siennes couvre l'heure ;
+// sinon la première autre carte (dans l'ordre de la maison) dont une plage
+// couvre l'heure ; sinon la carte demandée. Aucune plage ne veut pas dire « à
+// toute heure » ici : une carte sans plage ne réclame aucun moment.
+// cartes : [{ adresse, plages }] ; minutes : l'heure de Zurich depuis minuit.
+export function carteServie({ demandee, cartes, minutes }) {
+  const plages = (c) => (Array.isArray(c?.plages) ? c.plages : []);
+  const liste = Array.isArray(cartes) ? cartes : [];
+  const d = liste.find((c) => c.adresse === demandee);
+  if (!d || !plages(d).length || ouvertMaintenant(plages(d), minutes)) return demandee;
+  const autre = liste.find((c) => c.adresse !== demandee && plages(c).length && ouvertMaintenant(plages(c), minutes));
+  return autre ? autre.adresse : demandee;
+}
+
+// Les gestes de la table : libellés, question de confirmation, réponses.
+export const GESTES = {
+  serveur: {
+    libelle: 'Appeler le serveur',
+    question: (table) => `Voulez-vous appeler le serveur${table ? ` à la ${table.toLowerCase()}` : ''} ?`,
+    oui: "Oui, l'appeler",
+    fait: 'Le serveur est prévenu. Il arrive à votre table.',
+    deja: 'Le serveur est déjà prévenu. Il arrive à votre table.',
+  },
+  addition: {
+    libelle: "Demander l'addition",
+    question: (table) => `Voulez-vous demander l'addition${table ? ` pour la ${table.toLowerCase()}` : ''} ?`,
+    oui: 'Oui, la demander',
+    fait: "L'addition est demandée. Le serveur vous l'apporte.",
+    deja: "L'addition est déjà demandée. Le serveur vous l'apporte.",
+  },
+};
+
+const ERREURS_APPEL = {
+  indisponible: "Ce service n'est pas disponible depuis la carte. Faites signe à l'équipe.",
+  trop_vite: 'Un appel vient de partir de ce téléphone. Patientez une minute avant de rappeler.',
+  occupe: "L'équipe reçoit beaucoup d'appels. Faites signe à l'équipe.",
+  reseau: "L'appel n'est pas parti. Vérifiez la connexion, puis réessayez.",
+};
+
+// Gestes permis par la réponse de carte_publique (avec le jeton d'une table).
+export function gestesPermis(donnees) {
+  if (!donnees?.table || !donnees.appels) return [];
+  return ['serveur', 'addition'].filter((type) => donnees.appels[type] === true);
+}
+
+// La réponse de carte_appeler, en phrase pour le client.
+// Rend { ok, texte } : ok faux garde le geste ouvert pour réessayer.
+export function reponseAppel(type, r) {
+  const g = GESTES[type];
+  if (r?.ok) return { ok: true, texte: r.deja ? g.deja : g.fait };
+  return { ok: false, texte: ERREURS_APPEL[r?.erreur] || ERREURS_APPEL.reseau };
 }

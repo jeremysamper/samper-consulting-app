@@ -145,13 +145,19 @@ export function reservationsDuService(reservations, { jour, service, tickets = [
 }
 
 // « À faire maintenant », du plus pressant au moins pressant :
+//   0. appels des tables depuis leur carte (lot 3 de la carte par QR) : un
+//      client attend, le plus ancien d'abord
 //   1. tablées dont des plats sont prêts (le plus de plats d'abord)
 //   2. réservations en retard qu'on peut marquer arrivées ou no-show
 //   3. tablées ouvertes depuis 10 minutes sans rien d'envoyé (la plus longue d'abord)
 //   4. tablées dont la suite attend d'être réclamée (le plus long silence d'abord)
 // `tablees` : [{ table, ticket, e, etat }], une entrée par tablée.
 // `retards` : reservationsDuService(...).retard.
-export function aFaireMaintenant({ tablees = [], retards = [] } = {}) {
+// `appels` : appels ouverts ({ id, table_id, table_nom, type, created_at }).
+export function aFaireMaintenant({ tablees = [], retards = [], appels = [] } = {}) {
+  const tables = [...appels]
+    .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))
+    .map((a) => ({ type: 'appel', cle: 'a-' + a.id, appel: a }));
   const prets = tablees.filter((x) => x.etat === 'pret')
     .sort((a, b) => b.e.prets - a.e.prets || parNom(a, b))
     .map((x) => ({ type: 'pret', cle: 'p-' + x.ticket.id, ...x }));
@@ -163,7 +169,7 @@ export function aFaireMaintenant({ tablees = [], retards = [] } = {}) {
   const suites = tablees.filter((x) => x.etat === 'suite')
     .sort((a, b) => (b.e.minutes ?? 0) - (a.e.minutes ?? 0) || parNom(a, b))
     .map((x) => ({ type: 'suite', cle: 's-' + x.ticket.id, ...x }));
-  return [...prets, ...resas, ...commander, ...suites];
+  return [...tables, ...prets, ...resas, ...commander, ...suites];
 }
 
 function parNom(a, b) {

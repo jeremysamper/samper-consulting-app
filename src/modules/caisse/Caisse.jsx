@@ -41,6 +41,7 @@ import { listFormats } from '../../services/formatsService.js';
 import { formatsParPlat } from '../../utils/formatsBoisson.js';
 import { useMaintenant } from './mesures.js';
 import { useCommandesQr } from './commandeQr/useCommandesQr.js';
+import { useAppelsTable } from './commandeQr/useAppelsTable.js';
 import BandeauCommandesQr from './commandeQr/BandeauCommandesQr.jsx';
 import { peutGererReservations } from '../previsions/gardeEnLigne.js';
 import {
@@ -212,6 +213,10 @@ export default function Caisse({ user, etablissement, legacyVersion }) {
   // L3 : commandes de boissons par QR en attente (temps réel). Un poste en
   // mode test ne les lit pas : elles deviendraient de vrais tickets.
   const commandesQr = useCommandesQr(etabId, { actif: !modeTest });
+  // Lot 3 de la carte par QR : appels des tables (serveur, addition), dans
+  // « À faire maintenant » et sur la table du plan. Un poste en mode test ne
+  // les lit pas.
+  const appelsTable = useAppelsTable(etabId, { actif: !modeTest });
   // Bon cadeau ouvert depuis son QR (bonEnAttente, App.jsx) : l'écran des bons
   // s'ouvre sur sa fiche. Jamais en mode test, qui ne montre aucun vrai bon.
   const [bonAOuvrir, setBonAOuvrir] = React.useState(null);
@@ -836,6 +841,10 @@ export default function Caisse({ user, etablissement, legacyVersion }) {
       actionsResa={!modeTest}
       delaiNoShow={reglages.delai_no_show_min}
       boissons={boissonsEnVente}
+      appels={deplacement ? [] : appelsTable.appels}
+      onTraiterAppel={appelsTable.traiter}
+      appelEnCours={appelsTable.enCours}
+      maintenantAppels={appelsTable.maintenant}
       rendreBandeau={deplacement ? null : rendreBandeau}
     />
   );

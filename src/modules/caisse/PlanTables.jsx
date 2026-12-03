@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowLeftRight, ChevronsRight, Clock, ConciergeBell, Maximize2, Minimize2, Minus, Move, Plus, SlidersHorizontal } from 'lucide-react';
+import { ArrowLeftRight, BellRing, ChevronsRight, Clock, ConciergeBell, Maximize2, Minimize2, Minus, Move, Plus, SlidersHorizontal } from 'lucide-react';
 import { PLAN_W, PLAN_H } from '../../hooks/planSalleCanevas.js';
 import { Btn, Panneau } from '../../components/ui/index.jsx';
 import { ElementDecor } from '../previsions/planDecor.jsx';
@@ -11,6 +11,7 @@ import {
   ETATS_TABLE, LIBELLES_ETAT, aFaireMaintenant, commandeEnRetard, compterEtats, estPret, etatLibre, etatOccupee, etatTicket,
 } from './accueilCaisse.js';
 import { GestesRetard } from './BandeauService.jsx';
+import { LIBELLES_APPEL, appelsParTablee, minutesDepuis, pastilleAppels } from './appelsTable.js';
 import { zurichNowMinutes } from '../../utils/zurichTime.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -36,8 +37,9 @@ import { zurichNowMinutes } from '../../utils/zurichTime.js';
 //                   plus lointaine
 // Toucher un filtre met ses tables en avant, les autres pâlissent ; un second
 // toucher les rend toutes. À droite du plan, « À faire maintenant » range ce
-// qui presse (aFaireMaintenant) : plats prêts, retards à trancher, commandes
-// qui attendent, suites à réclamer.
+// qui presse (aFaireMaintenant) : appels des tables (lot 3 de la carte par
+// QR, pastille bleue sur la table), plats prêts, retards à trancher,
+// commandes qui attendent, suites à réclamer.
 //
 // Gestes :
 //   toucher            ouvre le ticket, ou la table (Caisse.jsx), inchangé
@@ -113,6 +115,9 @@ export default function PlanTables({
   // « À faire maintenant » : réservations en retard (reservationsDuService)
   // et leurs deux gestes, que Caisse.jsx pose. actionsResa faux en mode test.
   retards = [], onPoserStatut = null, statutEnCours = null, actionsResa = true, delaiNoShow = 30,
+  // Appels ouverts des tables (useAppelsTable) et leur « C'est fait » ;
+  // onTraiterAppel null : l'appel se lit, sans geste (mode test).
+  appels = [], onTraiterAppel = null, appelEnCours = null, maintenantAppels = null,
   // Ids des plats vendus depuis une carte de boissons (etatTicket).
   boissons = null,
   // (colonne) => le bandeau du service ; colonne vrai en deux colonnes.
@@ -379,7 +384,10 @@ export default function PlanTables({
   const aFaire = aFaireMaintenant({
     tablees: [...etatsParTablee.values()].filter((x) => x.ticket),
     retards: actionsResa ? retards : [],
+    appels,
   });
+  // Un appel posé sur une table réunie revient à sa principale.
+  const appelsTablee = appelsParTablee(appels, (id) => tablees?.get(id)?.principale?.id || id);
 
   // ── Gestes au pointeur ────────────────────────────────────────────────────
   const point = (e) => {
@@ -742,6 +750,12 @@ export default function PlanTables({
                         <span>{e.prets}</span>
                       </span>
                     )}
+                    {estPrincipale && appelsTablee.has(principale.id) && (
+                      <span style={{ ...st.pastille, ...st.pastilleAppel, left: -6, bottom: 0, transform: 'translateY(70%)' }} data-table-appel="">
+                        <BellRing size={13} strokeWidth={2.25} aria-hidden="true" />
+                        <span>{pastilleAppels(appelsTablee.get(principale.id))}</span>
+                      </span>
+                    )}
                     {estPrincipale && commander && (
                       <span style={{ ...st.pastille, ...st.pastilleCommander, right: -6, top: 0, transform: 'translateY(-70%)' }} data-table-commander="">
                         <Clock size={13} strokeWidth={2.25} aria-hidden="true" />
@@ -797,6 +811,30 @@ export default function PlanTables({
             <div style={st.listeTitre}>À faire maintenant</div>
             {!aFaire.length && <p style={st.listeVide}>Rien ne presse pour le moment.</p>}
             {aFaire.map((a) => {
+              if (a.type === 'appel') {
+                const ap = a.appel;
+                const min = minutesDepuis(ap, maintenantAppels || Date.now());
+                return (
+                  <div key={a.cle} style={{ ...st.rang, cursor: 'default' }} data-a-faire="appel" data-appel-type={ap.type}>
+                    <span aria-hidden="true" style={{ ...st.point, background: 'var(--info-strong)' }} />
+                    <span style={st.rangNom} data-no-translate>{ap.table_nom}</span>
+                    <span style={st.rangInfos}>
+                      <span style={st.rangAppel}>
+                        <BellRing size={15} strokeWidth={2} aria-hidden="true" style={{ flexShrink: 0 }} />
+                        <span>{LIBELLES_APPEL[ap.type]}</span>
+                      </span>
+                      <span style={st.rangLigne}>
+                        {min < 1 ? <span>À l'instant</span> : <><span>Il y a</span> <span style={st.num}>{min}</span> <span>min</span></>}
+                      </span>
+                    </span>
+                    {onTraiterAppel && (
+                      <Btn variant="ghost" onClick={() => onTraiterAppel(ap.id)} disabled={appelEnCours === ap.id} style={{ flexShrink: 0 }}>
+                        C'est fait
+                      </Btn>
+                    )}
+                  </div>
+                );
+              }
               if (a.type === 'retard') {
                 const r = a.resa;
                 return (
@@ -1146,6 +1184,7 @@ const st = {
   },
   pastillePrets: { background: 'var(--success-fill)', color: 'var(--on-success)', borderColor: 'var(--success-fill)' },
   pastilleCommander: { background: 'var(--warning-bg)', color: 'var(--warning-text)', borderColor: 'var(--warning-bd)' },
+  pastilleAppel: { background: 'var(--info-bg)', color: 'var(--info-text)', borderColor: 'var(--info-strong)', fontFamily: 'var(--font)' },
   reglages: { display: 'flex', flexWrap: 'wrap', gap: '14px 28px', alignItems: 'flex-start', padding: '14px 18px' },
   reglagesGroupe: { display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 },
   reglagesTitre: { fontSize: 'var(--t1)', fontWeight: 'var(--g3)', color: 'var(--text2)' },
@@ -1179,6 +1218,7 @@ const st = {
   rangInfos: { display: 'flex', flexDirection: 'column', gap: 2, flex: 1, minWidth: 0 },
   rangClient: { fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)', overflowWrap: 'anywhere' },
   rangLigne: { color: 'var(--text2)', fontSize: 'var(--t1)' },
+  rangAppel: { display: 'inline-flex', alignItems: 'center', gap: 5, color: 'var(--info-text)', fontSize: 'var(--t1)', fontWeight: 'var(--g3)' },
   rangSuivre: { display: 'inline-flex', alignItems: 'center', gap: 5, color: 'var(--text)', fontSize: 'var(--t1)', fontWeight: 'var(--g3)' },
   num: { fontFamily: 'var(--font-num)' },
 };

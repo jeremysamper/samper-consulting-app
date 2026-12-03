@@ -21,10 +21,20 @@ import QrLien from './QrLien.jsx';
 // route, tirée du nom de la maison et d'un suffixe au hasard. « Changer
 // l'adresse » en tire une autre : les QR déjà imprimés ne marchent plus.
 // Les noms de catégories et l'adresse sont des données : data-no-translate.
+//
+// Lot 3 de la carte par QR (02.12.2026) : deux gestes de la carte ouverte par
+// le QR d'une table, « Appel du serveur » et « Demande d'addition », éteints
+// d'origine. L'appel arrive à l'accueil de la caisse.
 // ─────────────────────────────────────────────────────────────────────────────
 
 // « 17 h 00 » : l'heure d'une plage, dans son propre nœud.
 const heureLisible = (hhmm) => `${Number(String(hhmm).slice(0, 2))} h ${String(hhmm).slice(3, 5)}`;
+
+// Les deux gestes de la table, dans l'ordre de la carte.
+const GESTES_CARTE = [
+  { cle: 'appel_serveur', libelle: 'Appel du serveur depuis la carte' },
+  { cle: 'demande_addition', libelle: "Demande d'addition depuis la carte" },
+];
 
 export default function SectionCommandeQr({ etablissementId, nomEtablissement, categories = [], role }) {
   const peutEcrire = estDirection(role);
@@ -152,7 +162,7 @@ export default function SectionCommandeQr({ etablissementId, nomEtablissement, c
               </Btn>
             ))}
           </div>
-          <p style={s.aide}>Les produits en rupture du jour et les produits épuisés ne sont pas proposés. Ouvrez les boissons et les alcools, jamais les plats.</p>
+          <p style={s.aide}>Les produits en rupture du jour et les produits épuisés ne sont pas proposés. Ouvrez les boissons. Ouvrez aussi les plats pour qu'ils se commandent depuis la carte interactive d'une table.</p>
         </>
       )}
 
@@ -186,6 +196,18 @@ export default function SectionCommandeQr({ etablissementId, nomEtablissement, c
         </div>
       )}
       <p style={s.aide}>Chaque jour, heure de Zurich. Une plage peut passer minuit, de 18 h à 1 h par exemple.</p>
+
+      <div style={s.sousTitre}>Gestes depuis la carte</div>
+      <p style={s.aide}>Sur la carte ouverte par le QR d'une table, le client peut appeler le serveur ou demander l'addition. L'appel arrive en caisse, dans « À faire maintenant » et sur la table du plan.</p>
+      {GESTES_CARTE.map((g) => (
+        <div key={g.cle} style={s.geste} data-geste-carte={g.cle}>
+          <span style={s.gesteNom}>{g.libelle}</span>
+          <div style={s.rang} role="group" aria-label={g.libelle}>
+            <Btn variant={reglages[g.cle] ? 'primary' : 'ghost'} onClick={() => ecrire({ [g.cle]: true })} disabled={!peutEcrire || occupe} style={s.btn}>Actif</Btn>
+            <Btn variant={!reglages[g.cle] ? 'primary' : 'ghost'} onClick={() => ecrire({ [g.cle]: false })} disabled={!peutEcrire || occupe} style={s.btn}>Éteint</Btn>
+          </div>
+        </div>
+      ))}
 
       <div style={s.sousTitre}>QR de l'établissement</div>
       {adresse ? (
@@ -238,6 +260,11 @@ const s = {
   rang: { display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
   btn: { minHeight: 44, flexShrink: 0 },
   aide: { margin: 0, fontSize: 'var(--t2)', color: 'var(--text2)' },
+  geste: {
+    display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 'var(--ligne)',
+    paddingBottom: 8, borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-soft)', maxWidth: 560,
+  },
+  gesteNom: { fontSize: 'var(--t2)', color: 'var(--text)' },
   plages: { listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column' },
   plage: {
     display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 'var(--ligne)',

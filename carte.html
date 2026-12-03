@@ -24,6 +24,9 @@
         --sur-fonce: #ffffff;
         --alerte: #8a3b12;
         --alerte-fond: #fbeee4;
+        --ok: #116530;
+        --ok-fond: #dcfce7;
+        --champ: #b4bdc4;
         --r: 16px;
         --ombre: 0 1px 2px rgba(20, 24, 31, 0.06), 0 8px 24px rgba(20, 24, 31, 0.08);
       }
@@ -37,10 +40,19 @@
       .carte-voile { animation: carte-voile 200ms ease-out backwards; }
       .carte-feuille { animation: carte-feuille 260ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
       .carte-indice { animation: carte-indice 260ms cubic-bezier(0.2, 0.8, 0.2, 1) 600ms backwards; }
-      .carte-commander { animation: carte-indice 260ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+      /* Lot 3 : la barre du bas (Service, Ma commande, Commander) monte ; la
+         commande bat quand un article s'ajoute ; la coche se trace. */
+      @keyframes carte-monte { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
+      @keyframes carte-battement { 0% { scale: 1; } 40% { scale: 1.06; } 100% { scale: 1; } }
+      @keyframes carte-trace { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+      .carte-commander { animation: carte-monte 260ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+      .carte-battement { animation: carte-battement 320ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+      .carte-coche path { stroke-dasharray: 1; animation: carte-trace 420ms cubic-bezier(0.2, 0.8, 0.2, 1) 120ms backwards; }
+      button:disabled { opacity: 0.65; cursor: default; }
+      button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid var(--fonce); outline-offset: 2px; }
       .carte-commander:focus-visible { outline: 3px solid var(--fonce); outline-offset: 3px; }
       @media (prefers-reduced-motion: reduce) {
-        .carte-voile, .carte-feuille, .carte-indice, .carte-commander { animation: none; }
+        .carte-voile, .carte-feuille, .carte-indice, .carte-commander, .carte-battement, .carte-coche path { animation: none; }
       }
     </style>
   </head>
