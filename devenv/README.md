@@ -170,6 +170,15 @@ Ordre de reconstruction (`supabase/migrations/`) :
 | `20261202100001_app_*` et suivants | copies des migrations de l'application, dans l'ordre du manifeste, identiques octet pour octet à leur source |
 | `20261203000001_*` | protection de la sandbox (liste blanche `pg_net`), après les migrations de l'application |
 
+Cinq catégories, à ne pas confondre (revue de P0-B-11, D3) :
+- **Snapshot** : l'état initial de la production au 02.12.2026, immuable, jamais régénéré.
+- **Reconstitution de référence** : des objets de la production absents du dump (règles du stockage), relevés en lecture seule et rejoués tels quels, juste après le snapshot. Ce n'est pas une protection : c'est l'état historique, et son relevé (`supabase/stockage-production-2026-12-03.json`) ne se modifie jamais pour faire passer une comparaison.
+- **Migrations de l'application** : les évolutions métier, copies exactes des fichiers de `supabase/migrations/` du dépôt, dans l'ordre du manifeste.
+- **Protections de la sandbox** : les différences volontaires de sécurité locale (droits par défaut avant le snapshot, liste blanche `pg_net` après les migrations). Elles n'existent pas en production et passent après tout ce qu'elles doivent couvrir.
+- **Fixtures** : les données synthétiques semées par `generer-donnees.mjs` après la reconstruction, jamais des données réelles.
+
+Dans le manifeste, la position (`avant-snapshot`, `apres-snapshot`, `apres-migrations`) dit où un fichier se joue ; sa catégorie se lit dans son rôle. Une attribution d'écart à une migration ne prouve pas que la règle est juste : chaque correctif garde ses tests de comportement.
+
 Refus, sans rien écrire : un fichier de la séquence absent du manifeste, un fichier de retour arrière (`rollback`), une empreinte qui a changé (source, copie ou snapshot), une source hors de `supabase/migrations/` (dossiers `data-*`, essais, vérifications), une migration non approuvée, une dépendance manquante, une cible distante, un verrou tenu par un autre dossier, et dans le contenu : l'identifiant du projet de production, une clé ou un jeton, une destination externe, une adresse électronique, un numéro de téléphone, une écriture de données réelles au premier niveau, un vidage de table.
 
 `db:comparer-schema` confronte en plus le snapshot à l'export brut du 02.12.2026 (hors dépôt, `exportBrut.emplacementPoste` du manifeste) : si cet export n'est pas sur le poste, il l'écrit « NON VÉRIFIÉ ». La parité avec la production actualisée n'est jamais vérifiée par ces commandes : il faudrait un nouvel export, fait par Jérémy.
