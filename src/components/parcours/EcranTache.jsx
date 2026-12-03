@@ -19,10 +19,14 @@ export default function EcranTache({ titre, etat, onRetour, actions, children })
     <>
       <div style={st.enTete} className="no-print">
         <div style={st.gauche}>
-          <Btn variant="ghost" onClick={onRetour} style={st.retour}>
-            <ArrowLeft size={18} strokeWidth={1.75} aria-hidden="true" />
-            <span>Retour</span>
-          </Btn>
+          {/* Sans onRetour, l'écran est l'accueil de son module (Bons cadeaux) :
+              le retour est celui de la coque. */}
+          {onRetour && (
+            <Btn variant="ghost" onClick={onRetour} style={st.retour}>
+              <ArrowLeft size={18} strokeWidth={1.75} aria-hidden="true" />
+              <span>Retour</span>
+            </Btn>
+          )}
           <div style={{ minWidth: 0 }}>
             <div style={st.titre}>{titre}</div>
             {etat && <div style={st.etat}>{etat}</div>}

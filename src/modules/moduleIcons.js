@@ -2,7 +2,7 @@ import {
   BedDouble, BookOpen, Briefcase, ChefHat, ClipboardList, Hotel, UtensilsCrossed, Gift, BrushCleaning, ChartLine, Croissant, NotebookPen, Ticket, CalendarCheck, CalendarClock, CircleQuestionMark, ConciergeBell, CookingPot, Flower2, FolderOpen,
   LayoutDashboard, LayoutGrid, ListChecks, MessageSquare, Monitor, Package, Receipt, ReceiptSwissFranc, ScrollText,
   ShieldCheck, ShoppingCart, Tags, Trash2, Users, Utensils, Wallet, Wine, Wrench,
-  Coffee, Star, Sparkles, Folder, CalendarDays, Calculator,
+  Coffee, Star, Sparkles, Folder, CalendarDays, Calculator, TicketPercent,
 } from 'lucide-react';
 
 // Pictogramme au trait (lucide) de chaque module, pour les gros boutons de la
@@ -43,6 +43,7 @@ const ICONES = {
   technique: Wrench,
   faq: CircleQuestionMark,
   points: Gift,
+  bons_cadeaux: TicketPercent,
 };
 
 // Module sans pictogramme attitré (ajouté au code après cette table) : grille.

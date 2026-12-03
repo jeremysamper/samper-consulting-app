@@ -13,6 +13,7 @@ import { bilanDuMois, dateCH, enCirculation, etatBon } from './codeBon.js';
 import FenetreNouveauBon from './FenetreNouveauBon.jsx';
 import FicheBonCadeau, { PastilleEtat } from './FicheBonCadeau.jsx';
 import LecteurBon from './LecteurBon.jsx';
+import RegistreBons from './RegistreBons.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Bons cadeaux (caisse) : vendre un bon sur mesure, le retrouver par le nom, le
@@ -21,9 +22,17 @@ import LecteurBon from './LecteurBon.jsx';
 // la maison doit encore en repas), et ce qui s'est vendu et dépensé ce mois.
 // Le paiement par bon se fait à l'encaissement d'un ticket (Encaissement.jsx).
 // Hors mode test : l'écran ne montre que de vrais bons.
+// Hors caisse (module Bons cadeaux d'une maison qui encaisse sur sa propre
+// caisse) : la vente se note après l'encaissement sur la caisse de la maison,
+// un bon se débite depuis sa fiche avec le numéro du ticket, et le registre
+// du mois sert à la fiduciaire (consultant et patron, comme la base).
 // ─────────────────────────────────────────────────────────────────────────────
 
 const chf = (n) => (Math.round(Number(n || 0) * 100) / 100).toFixed(2);
+const VUES = [
+  { id: 'bons', label: 'Liste des bons' },
+  { id: 'registre', label: 'Registre du mois' },
+];
 const FILTRES = [
   { id: 'actifs', label: 'Actifs' },
   { id: 'epuises', label: 'Épuisés' },
@@ -32,7 +41,11 @@ const FILTRES = [
 ];
 
 // codeAOuvrir : un bon ouvert depuis son QR (Caisse.jsx) ; sa fiche s'ouvre une fois.
-export default function BonsCadeaux({ etablissement, reglages, role, codeAOuvrir = null, onCodeOuvert, onRetour }) {
+// horsCaisse : maison sans Caisse Jouanet (module Bons cadeaux). peutVendre :
+// faux pour un compte sans droit caisse dans une maison qui a la Caisse.
+export default function BonsCadeaux({
+  etablissement, reglages, role, horsCaisse = false, peutVendre = true, codeAOuvrir = null, onCodeOuvert, onRetour,
+}) {
   const etabId = etablissement?.id;
   const maison = React.useMemo(() => coordonneesMaison(etablissement, reglages), [etablissement, reglages]);
   const peutGerer = ['consultant', 'patron'].includes(role);
@@ -45,6 +58,7 @@ export default function BonsCadeaux({ etablissement, reglages, role, codeAOuvrir
   const [lecture, setLecture] = React.useState(false);
   const [recherchant, setRecherchant] = React.useState(false);
   const [fiche, setFiche] = React.useState(null);
+  const [vue, setVue] = React.useState('bons');
   const aujourdhui = zurichToday();
   const mois = aujourdhui.slice(0, 7);
 
@@ -102,15 +116,21 @@ export default function BonsCadeaux({ etablissement, reglages, role, codeAOuvrir
   return (
     <EcranTache
       titre="Bons cadeaux"
-      etat="Vendre un bon sur mesure, le retrouver, suivre ce qu'il reste à honorer"
+      etat={horsCaisse
+        ? "Vendre un bon, le débiter quand il paie un repas, suivre ce qu'il reste à honorer"
+        : "Vendre un bon sur mesure, le retrouver, suivre ce qu'il reste à honorer"}
       onRetour={onRetour}
       actions={(
         <>
+          {peutGerer && <SegmentedTabs tabs={VUES} active={vue} onChange={setVue} size="sm" />}
           <Btn onClick={() => setLecture(true)} style={s.btn44}>Lire un bon</Btn>
-          <Btn variant="primary" onClick={() => setNouveau(true)} style={s.btn44}>Nouveau bon cadeau</Btn>
+          {peutVendre && <Btn variant="primary" onClick={() => setNouveau(true)} style={s.btn44}>Nouveau bon cadeau</Btn>}
         </>
       )}
     >
+      {vue === 'registre' && peutGerer ? (
+        <RegistreBons etablissement={etablissement} bons={bons} horsCaisse={horsCaisse} />
+      ) : (
       <div style={s.page} data-bons-cadeaux="">
         {erreur && (
           <Panneau style={s.alerte}>
@@ -137,7 +157,7 @@ export default function BonsCadeaux({ etablissement, reglages, role, codeAOuvrir
               Icone={HandCoins}
               valeur={<span><span>{chf(bilan.depenses.montant)}</span> <span style={s.devise}>CHF</span></span>}
               libelle="dépensés ce mois"
-              detail="réglés à la caisse par des bons"
+              detail={horsCaisse ? 'débités sur la caisse de la maison' : 'réglés à la caisse par des bons'}
             />
           </div>
         )}
@@ -149,7 +169,9 @@ export default function BonsCadeaux({ etablissement, reglages, role, codeAOuvrir
           </div>
           {bons == null && !erreur && <p style={s.vide}>Lecture des bons.</p>}
           {bons && bons.length === 0 && (
-            <p style={s.vide}>Aucun bon cadeau pour l'instant. « Nouveau bon cadeau » en crée un sur mesure : le montant, le nom et le téléphone, et la caisse l'encaisse.</p>
+            <p style={s.vide}>{horsCaisse
+              ? "Aucun bon cadeau pour l'instant. « Nouveau bon cadeau » en crée un sur mesure, une fois l'argent encaissé sur la caisse de la maison : le montant, le nom et le téléphone."
+              : "Aucun bon cadeau pour l'instant. « Nouveau bon cadeau » en crée un sur mesure : le montant, le nom et le téléphone, et la caisse l'encaisse."}</p>
           )}
           {bons && bons.length > 0 && visibles.length === 0 && (
             <p style={s.vide}>{match.active ? 'Aucun bon ne correspond à cette recherche.' : 'Aucun bon dans ce filtre.'}</p>
@@ -176,12 +198,14 @@ export default function BonsCadeaux({ etablissement, reglages, role, codeAOuvrir
           </div>
         </Panneau>
       </div>
+      )}
 
       {nouveau && (
         <FenetreNouveauBon
           etablissementId={etabId}
           reglages={reglages}
           maison={maison}
+          horsCaisse={horsCaisse}
           onClose={() => setNouveau(false)}
           onCree={(b) => { setBons((liste) => [b, ...(liste || [])]); charger(); }}
         />
@@ -198,6 +222,7 @@ export default function BonsCadeaux({ etablissement, reglages, role, codeAOuvrir
           reglages={reglages}
           maison={maison}
           peutGerer={peutGerer}
+          horsCaisse={horsCaisse}
           onClose={() => setFiche(null)}
           onChange={bonChange}
         />

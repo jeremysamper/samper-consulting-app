@@ -1049,13 +1049,84 @@ const RPC = {
   },
   caisse_bon_cadeau_annuler(ctx, a) {
     const b = ctx.db.caisse_bons_cadeaux.find((x) => x.id === a.p_bon_id);
-    if (b) ctx.maj('caisse_bons_cadeaux', b, { statut: 'annule', annule_par: ctx.uid, annule_at: maintenant(), annule_motif: a.p_motif || null });
+    if (b) ctx.maj('caisse_bons_cadeaux', b, { statut: 'annule', solde: 0, annule_par: ctx.uid, annule_at: maintenant(), annule_motif: a.p_motif || null });
+    // Bon vendu hors caisse (20261206) : le rendu s'inscrit hors caisse, sans jour.
+    const vente = b && ctx.db.caisse_bons_cadeaux_mouvements.find((m) => m.bon_id === b.id && m.genre === 'emission');
+    if (vente?.externe) {
+      ctx.inserer('caisse_bons_cadeaux_mouvements', {
+        bon_id: b.id, etablissement_id: b.etablissement_id, genre: 'annulation', montant: b.montant_initial, moyen: 'autre',
+        libelle: 'Caisse de la maison', detail: a.p_motif || null, externe: true, ref_externe: null, origine_id: null, jour_exploitation: null, par: ctx.uid,
+      });
+    }
     return b ? { ...b } : null;
   },
   caisse_bon_cadeau_prolonger(ctx, a) {
     const b = ctx.db.caisse_bons_cadeaux.find((x) => x.id === a.p_bon_id);
     if (b) ctx.maj('caisse_bons_cadeaux', b, { valable_jusqu_au: a.p_valable_jusqu_au });
     return b ? { ...b } : null;
+  },
+  // Bons cadeaux hors caisse (migration 20261206_bons_cadeaux_hors_caisse) :
+  // mêmes refus que la base ; les lignes du registre portent externe, la
+  // référence du ticket de la maison et aucun jour d'exploitation.
+  bon_cadeau_vendre_hors_caisse(ctx, a) {
+    gardeBonsHorsCaisse(ctx, a.p_etablissement_id);
+    const c = Math.round(Number(a.p_montant || 0) * 100);
+    if (!(c > 0 && c <= 500000 && c % 5 === 0)) throw new ErreurRpc('caisse: bon cadeau, montant invalide');
+    const nom = String(a.p_nom || '').replace(/\s+/g, ' ').trim();
+    if (!nom || nom.length > 80) throw new ErreurRpc('caisse: bon cadeau, nom invalide');
+    const tel = String(a.p_telephone || '').replace(/\s+/g, ' ').trim();
+    if (!/^\+?[0-9][0-9 ]{5,22}$/.test(tel) || tel.replace(/[^0-9]/g, '').length < 6) throw new ErreurRpc('caisse: bon cadeau, telephone invalide');
+    const ref = refTicketDemo(a.p_ref_externe);
+    const message = String(a.p_message || '').trim() || null;
+    if (message && message.length > 160) throw new ErreurRpc('caisse: bon cadeau, message trop long');
+    if (a.p_valable_jusqu_au && a.p_valable_jusqu_au < jourZurich()) throw new ErreurRpc('caisse: bon cadeau, validite invalide');
+    const bon = ctx.inserer('caisse_bons_cadeaux', {
+      etablissement_id: a.p_etablissement_id, code: codeBonDemo(ctx), montant_initial: c / 100, solde: c / 100, nom, telephone: tel,
+      message, valable_jusqu_au: a.p_valable_jusqu_au || null, statut: 'actif', emis_par: ctx.uid, emis_at: maintenant(),
+      annule_par: null, annule_at: null, annule_motif: null,
+    });
+    const mvt = ctx.inserer('caisse_bons_cadeaux_mouvements', {
+      bon_id: bon.id, etablissement_id: bon.etablissement_id, genre: 'emission', montant: c / 100, moyen: 'autre', libelle: 'Caisse de la maison',
+      externe: true, ref_externe: ref, origine_id: null, jour_exploitation: null, ticket_id: null, detail: null, par: ctx.uid,
+    });
+    return { ...bon, mouvement_id: mvt.id, externe: true };
+  },
+  bon_cadeau_utiliser_hors_caisse(ctx, a) {
+    const b = ctx.db.caisse_bons_cadeaux.find((x) => x.id === a.p_bon_id);
+    gardeBonsHorsCaisse(ctx, b?.etablissement_id);
+    const ref = refTicketDemo(a.p_ref_externe);
+    if (!ref) throw new ErreurRpc('bons: reference du ticket obligatoire');
+    if (b.statut === 'annule') throw new ErreurRpc('caisse: bon cadeau annule');
+    if (b.statut === 'epuise' || Number(b.solde) <= 0) throw new ErreurRpc('caisse: bon cadeau epuise');
+    if (b.valable_jusqu_au && b.valable_jusqu_au < jourZurich()) throw new ErreurRpc('caisse: bon cadeau echu');
+    const c = Math.round(Number(a.p_montant || 0) * 100);
+    const solde = Math.round(Number(b.solde) * 100);
+    if (c <= 0 || c > solde) throw new ErreurRpc('caisse: bon cadeau, solde insuffisant');
+    ctx.maj('caisse_bons_cadeaux', b, { solde: (solde - c) / 100, statut: solde - c === 0 ? 'epuise' : b.statut });
+    const mvt = ctx.inserer('caisse_bons_cadeaux_mouvements', {
+      bon_id: b.id, etablissement_id: b.etablissement_id, genre: 'utilisation', montant: c / 100, moyen: null, libelle: null,
+      externe: true, ref_externe: ref, origine_id: null, jour_exploitation: null, ticket_id: null, detail: null, par: ctx.uid,
+    });
+    return { ...b, mouvement_id: mvt.id, montant: c / 100 };
+  },
+  bon_cadeau_annuler_utilisation(ctx, a) {
+    const u = ctx.db.caisse_bons_cadeaux_mouvements.find((m) => m.id === a.p_mouvement_id);
+    if (!u || !accesEtab(ctx, u.etablissement_id) || !['consultant', 'patron'].includes(profilDe(ctx)?.role)) {
+      throw new ErreurRpc('caisse: acces refuse', '42501');
+    }
+    if (u.genre !== 'utilisation' || !u.externe || u.ticket_id) throw new ErreurRpc("bons: seule une utilisation hors caisse s'annule ici");
+    const motif = String(a.p_motif || '').trim();
+    if (motif.length < 3 || motif.length > 300) throw new ErreurRpc('caisse: motif invalide (3 a 300 caracteres)');
+    const b = ctx.db.caisse_bons_cadeaux.find((x) => x.id === u.bon_id);
+    if (!b) throw new ErreurRpc('caisse: bon cadeau introuvable');
+    if (b.statut === 'annule') throw new ErreurRpc('caisse: bon cadeau annule');
+    if (ctx.db.caisse_bons_cadeaux_mouvements.some((m) => m.origine_id === u.id)) throw new ErreurRpc('bons: utilisation deja annulee');
+    ctx.maj('caisse_bons_cadeaux', b, { solde: (Math.round(Number(b.solde) * 100) + Math.round(Number(u.montant) * 100)) / 100, statut: b.statut === 'epuise' ? 'actif' : b.statut });
+    const mvt = ctx.inserer('caisse_bons_cadeaux_mouvements', {
+      bon_id: b.id, etablissement_id: b.etablissement_id, genre: 'recredit', montant: u.montant, moyen: null, libelle: null,
+      externe: true, ref_externe: u.ref_externe, origine_id: u.id, jour_exploitation: null, ticket_id: null, detail: motif, par: ctx.uid,
+    });
+    return { ...b, mouvement_id: mvt.id, montant: u.montant };
   },
 
   // Carte par QR, lot 2 (migration 20261202_carte_qr_tables) : même règle que
@@ -1323,6 +1394,34 @@ const RPC = {
 
 const OUVERTS = ['propose', 'repris'];
 const accesEtab = (ctx, etab) => (profilDe(ctx)?.etablissement_ids || []).includes(etab);
+
+// Bons cadeaux hors caisse : droit bons_cadeaux (défauts du code), module
+// coché dans la maison, Caisse Jouanet absente (bons_cadeaux_hors_caisse).
+function gardeBonsHorsCaisse(ctx, etab) {
+  const etabRow = (ctx.db.etablissements || []).find((e) => e.id === etab);
+  const modules = etabRow?.modules_actifs;
+  const role = profilDe(ctx)?.role;
+  if (!etabRow || !accesEtab(ctx, etab) || !['consultant', 'patron', 'resp_cuisine', 'serveur'].includes(role)
+      || !Array.isArray(modules) || !modules.includes('bons_cadeaux')) {
+    throw new ErreurRpc('caisse: acces refuse', '42501');
+  }
+  if (modules.includes('caisse')) throw new ErreurRpc('bons: la maison encaisse avec la caisse Jouanet');
+}
+function refTicketDemo(v) {
+  const r = String(v ?? '').replace(/\s+/g, ' ').trim();
+  if (r.length > 40) throw new ErreurRpc('bons: reference du ticket trop longue');
+  return r || null;
+}
+// Code de huit signes de l'alphabet des bons (codeBon.js), unique dans la base.
+function codeBonDemo(ctx) {
+  const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  for (;;) {
+    let c = '';
+    for (let i = 0; i < 8; i += 1) c += A[Math.floor(Math.random() * A.length)];
+    const code = `${c.slice(0, 4)}-${c.slice(4)}`;
+    if (!ctx.db.caisse_bons_cadeaux.some((b) => b.code === code)) return code;
+  }
+}
 
 function echangeDe(ctx, id) {
   const e = (ctx.db.echanges_horaires || []).find((x) => x.id === id);

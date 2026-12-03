@@ -1,6 +1,7 @@
 import { supabase } from './supabase.js';
 import { toutesLesPages } from '../utils/lirePages.js';
 import { MESSAGES_BONS_CADEAUX, normaliserCode } from '../modules/caisse/bonsCadeaux/codeBon.js';
+import { zurichAjouterJours, zurichDateHeure, zurichMinuitIso } from '../utils/zurichTime.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Bons cadeaux de la caisse (migration 20261119_caisse_bons_cadeaux).
@@ -39,7 +40,7 @@ export async function listBonsCadeaux(etablissementId) {
 export async function listMouvementsDepuis(etablissementId, depuisIso) {
   const { data, error } = await supabase
     .from('caisse_bons_cadeaux_mouvements')
-    .select('id, bon_id, genre, montant, moyen, libelle, jour_exploitation, created_at')
+    .select('id, bon_id, genre, montant, moyen, libelle, jour_exploitation, created_at, externe, ref_externe, origine_id')
     .eq('etablissement_id', etablissementId)
     .gte('created_at', depuisIso)
     .order('created_at', { ascending: false })
@@ -48,27 +49,33 @@ export async function listMouvementsDepuis(etablissementId, depuisIso) {
   return { data: data || [], error: null };
 }
 
-// Le registre d'argent des bons jusqu'à un jour d'exploitation compris, pour
-// les rapports de la caisse : ventes, rendus, dépenses et recrédits ; « en
-// circulation » se rejoue depuis le premier mouvement. Toutes les pages, ou
-// une erreur : jamais un registre tronqué.
+// Le registre d'argent des bons jusqu'à un jour compris, pour les rapports de
+// la caisse et le registre du module Bons cadeaux : ventes, rendus, dépenses
+// et recrédits ; « en circulation » se rejoue depuis le premier mouvement.
+// Une ligne hors caisse n'a pas de jour d'exploitation : elle compte au jour
+// de Zurich de sa date, posé ici dans jour_exploitation pour que les calculs
+// la lisent comme les autres. Toutes les pages, ou une erreur : jamais un
+// registre tronqué.
 export async function listMouvementsRapport(etablissementId, fin) {
+  const avant = zurichMinuitIso(zurichAjouterJours(fin, 1));
   const { data, error } = await toutesLesPages((de, a) => supabase
     .from('caisse_bons_cadeaux_mouvements')
-    .select('id, genre, montant, moyen, libelle, jour_exploitation')
+    .select('id, bon_id, genre, montant, moyen, libelle, jour_exploitation, created_at, externe, ref_externe, origine_id')
     .eq('etablissement_id', etablissementId)
     .in('genre', ['emission', 'annulation', 'utilisation', 'recredit'])
-    .lte('jour_exploitation', fin)
+    .or(`jour_exploitation.lte.${fin},and(jour_exploitation.is.null,created_at.lt.${avant})`)
     .order('id', { ascending: true })
     .range(de, a));
   if (error) return { data: null, error: mapError(error, 'Le registre des bons ne se lit pas.') };
-  return { data: data || [], error: null };
+  return { data: (data || []).map(avecJour), error: null };
 }
+
+const avecJour = (m) => (m.jour_exploitation || !m.created_at ? m : { ...m, jour_exploitation: zurichDateHeure(m.created_at).jour });
 
 export async function listMouvementsBon(bonId) {
   const { data, error } = await supabase
     .from('caisse_bons_cadeaux_mouvements')
-    .select('id, genre, montant, moyen, libelle, jour_exploitation, detail, created_at, ticket:caisse_tickets(annee, numero)')
+    .select('id, genre, montant, moyen, libelle, jour_exploitation, detail, created_at, externe, ref_externe, origine_id, ticket:caisse_tickets(annee, numero)')
     .eq('bon_id', bonId)
     .order('created_at', { ascending: true });
   if (error) return { data: null, error: mapError(error, "L'historique du bon ne se lit pas.") };
@@ -117,5 +124,46 @@ export async function prolongerBonCadeau(bonId, valableJusquAu) {
     p_bon_id: bonId, p_valable_jusqu_au: valableJusquAu,
   });
   if (error) return { data: null, error: mapError(error, "La validité n'a pas pu changer. Réessayez.") };
+  return { data, error: null };
+}
+
+// ── Hors caisse (migration 20261206_bons_cadeaux_hors_caisse) ──
+// Une maison qui encaisse sur sa propre caisse vend et débite ses bons par
+// trois RPC. Ces lignes du registre portent externe, la référence du ticket
+// de la maison et aucun jour d'exploitation : elles n'entrent dans aucune
+// clôture de la Caisse Jouanet.
+
+// Vendre un bon : l'argent est déjà encaissé sur la caisse de la maison. La
+// référence de son ticket est facultative.
+export async function vendreBonHorsCaisse({ etablissementId, montant, nom, telephone, refExterne = null, valableJusquAu = null, message = null }) {
+  const { data, error } = await supabase.rpc('bon_cadeau_vendre_hors_caisse', {
+    p_etablissement_id: etablissementId,
+    p_montant: montant,
+    p_nom: nom,
+    p_telephone: telephone,
+    p_ref_externe: refExterne,
+    p_valable_jusqu_au: valableJusquAu,
+    p_message: message,
+  });
+  if (error) return { data: null, error: mapError(error, "Le bon n'a pas pu être créé. Réessayez.") };
+  return { data, error: null };
+}
+
+// Débiter un bon d'un montant réglé sur la caisse de la maison : la référence
+// du ticket est obligatoire (le seul lien entre le débit et la vente).
+export async function utiliserBonHorsCaisse({ bonId, montant, refExterne }) {
+  const { data, error } = await supabase.rpc('bon_cadeau_utiliser_hors_caisse', {
+    p_bon_id: bonId, p_montant: montant, p_ref_externe: refExterne,
+  });
+  if (error) return { data: null, error: mapError(error, "Le bon n'a pas pu être débité. Réessayez.") };
+  return { data, error: null };
+}
+
+// Annuler un débit hors caisse (consultant et patron) : le montant revient au bon.
+export async function annulerUtilisationBon({ mouvementId, motif }) {
+  const { data, error } = await supabase.rpc('bon_cadeau_annuler_utilisation', {
+    p_mouvement_id: mouvementId, p_motif: motif,
+  });
+  if (error) return { data: null, error: mapError(error, "Le débit n'a pas pu être annulé. Réessayez.") };
   return { data, error: null };
 }

@@ -39,6 +39,10 @@ export const GARDES_ECRANS = {
     && permissions?.comptabilite === true && (estDirection(role) || peutReglerFactures(role)),
   // Meilleures ventes de Ventes POS : qui ouvre le module.
   pos: (ctx) => ecranOuvert('pos', ctx),
+  // Registre des bons cadeaux hors caisse : le module Bons cadeaux, la
+  // direction (onglet « Registre du mois »), dans une maison sans Caisse
+  // Jouanet (sinon la famille Caisse porte déjà les bons).
+  bons: (ctx) => ecranOuvert('bons_cadeaux', ctx) && !isModuleActiveForEtab(ctx.etablissement, 'caisse') && estDirection(ctx.role),
 };
 
 // Familles dont l'écran d'analyse est devenu un raccourci (S3), puis une

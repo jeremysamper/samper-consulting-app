@@ -22,6 +22,7 @@ import { canManageModule } from '../../data/demoData.js';
 import { lireContrats, lirePeriode } from '../planning/contratsService.js';
 import { userDisplayName } from '../../utils/userDisplay.js';
 import { lireGroupes } from '../../hooks/useGroupes.js';
+import { listMouvementsRapport } from '../../services/caisseBonsCadeauxService.js';
 import { supabase } from '../../services/supabase.js';
 import { toutesLesPages } from '../../utils/lirePages.js';
 import { zurichAjouterJours, zurichMinuitIso, zurichToday } from '../../utils/zurichTime.js';
@@ -151,6 +152,17 @@ export const LECTURES = {
     async lire(etabId) {
       const db = pont();
       return { inventaires: await db.listInventaires(etabId, { strict: true }) };
+    },
+  },
+  // Bons cadeaux hors caisse : le registre des bons jusqu'à la fin de la
+  // fenêtre (la circulation se rejoue depuis le premier mouvement), comme
+  // l'onglet « Registre du mois » du module.
+  bons: {
+    visible: GARDES_ECRANS.bons,
+    async lire(etabId, debut, fin) {
+      const { data, error } = await listMouvementsRapport(etabId, fin);
+      if (error) throw echec(error, 'Le registre des bons ne se lit pas.');
+      return { mouvements: data, jour_courant: zurichToday() };
     },
   },
   // Groupes : le calendrier des groupes, les groupes de la fenêtre.

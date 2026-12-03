@@ -10,6 +10,8 @@
 // code seul des premiers bons.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { zurichDateHeure } from '../../../utils/zurichTime.js';
+
 export const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const SIGNE = '[A-HJKMNP-Z2-9]';
 const CODE_DANS_TEXTE = new RegExp(`(${SIGNE}{4})[\\s-]?(${SIGNE}{4})`);
@@ -122,6 +124,30 @@ export const LIBELLES_MOUVEMENT = {
   prolongation: 'Validité changée',
 };
 
+// Libellé d'une ligne du registre : un recrédit qui annule un débit hors
+// caisse (origine_id) ne vient pas d'un ticket annulé.
+export function libelleMouvement(m) {
+  if (m?.genre === 'recredit' && m.origine_id) return 'Débit annulé, rendu au bon';
+  return LIBELLES_MOUVEMENT[m?.genre] || m?.genre || '';
+}
+
+// Le jour (Zurich) d'un mouvement d'argent : son jour d'exploitation (celui de
+// la clôture qui le compte), sinon le jour de sa date (ligne hors caisse).
+export function jourDuMouvement(m) {
+  if (m?.jour_exploitation) return String(m.jour_exploitation).slice(0, 10);
+  return m?.created_at ? zurichDateHeure(m.created_at).jour : '';
+}
+
+// Montant d'un débit tapé à la main : positif, au centime, au plus le solde.
+// Rend le nombre arrondi au centime, ou null.
+export function montantDebit(v, solde) {
+  const n = Number(String(v ?? '').replace(',', '.').trim());
+  if (!Number.isFinite(n)) return null;
+  const c = Math.round(n * 100);
+  if (c <= 0 || c > Math.round(Number(solde || 0) * 100)) return null;
+  return c / 100;
+}
+
 // La part d'un ticket qu'un bon peut régler : son solde, sans dépasser le reste.
 export function montantUtilisable(bon, reste) {
   const solde = Math.round(Number(bon?.solde || 0) * 100);
@@ -140,10 +166,9 @@ export function enCirculation(bons) {
 }
 
 // Mouvements d'un mois (« 2026-11 ») : vendus et dépensés, nets des annulations.
-// Le mois d'un mouvement d'argent est celui de son jour d'exploitation (celui
-// de la clôture qui le compte) ; à défaut, celui de sa date.
+// Le mois d'un mouvement d'argent est celui de son jour (jourDuMouvement).
 export function bilanDuMois(mouvements, mois) {
-  const du = (mouvements || []).filter((m) => String(m.jour_exploitation || m.created_at || '').slice(0, 7) === mois);
+  const du = (mouvements || []).filter((m) => jourDuMouvement(m).slice(0, 7) === mois);
   const somme = (genre) => Math.round(du.filter((m) => m.genre === genre).reduce((s, m) => s + Number(m.montant) * 100, 0)) / 100;
   const compte = (genre) => du.filter((m) => m.genre === genre).length;
   return {
@@ -191,4 +216,10 @@ export const MESSAGES_BONS_CADEAUX = {
   'caisse: bon cadeau deja annule': 'Ce bon cadeau est déjà annulé.',
   "caisse: bon cadeau deja utilise, il ne s'annule plus": "Ce bon a déjà servi : il ne s'annule plus.",
   'caisse: bon cadeau epuise ou annule': 'Ce bon est épuisé ou annulé : sa validité ne change plus.',
+  // Hors caisse (20261206_bons_cadeaux_hors_caisse).
+  'bons: la maison encaisse avec la caisse Jouanet': "Cette maison encaisse avec la Caisse Jouanet : les bons s'y vendent et s'y dépensent à l'encaissement.",
+  'bons: reference du ticket obligatoire': 'Le numéro du ticket de la caisse de la maison est obligatoire.',
+  'bons: reference du ticket trop longue': 'Le numéro du ticket tient en 40 caractères.',
+  "bons: seule une utilisation hors caisse s'annule ici": "Seul un débit fait hors caisse s'annule ici. Un bon posé sur un ticket se rend en annulant le ticket.",
+  'bons: utilisation deja annulee': 'Ce débit est déjà annulé.',
 };
