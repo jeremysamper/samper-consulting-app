@@ -99,11 +99,14 @@ test('appel direct de fonctions sans droit : refusé', async () => {
   assert.ok(clore.error, 'clore_pointages_oublies réservée au rôle de service');
   assert.match(clore.error.message, /permission denied/i);
 
-  const aujourdhui = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Zurich' }).format(new Date());
-  const { data: shiftsDuJour } = await c.patron_alpha.from('shifts').select('id, user_id').eq('etablissement_id', A).eq('date', aujourdhui).neq('user_id', persona('cuisinier_alpha').id).limit(1);
-  assert.ok(shiftsDuJour.length === 1, 'un collègue travaille aujourd\'hui dans les données générées');
-  const pointer = await c.cuisinier_alpha.rpc('pointer_arrivee', { shift_id: shiftsDuJour[0].id });
+  // pointer_arrivee ne regarde pas la date : un shift non pointé d'un collègue,
+  // quel que soit son jour, suffit. Le test ne dépend donc pas du jour où il tourne.
+  const { data: shiftsCollegue } = await c.patron_alpha.from('shifts').select('id, user_id').eq('etablissement_id', A).is('pointage_debut', null).neq('user_id', persona('cuisinier_alpha').id).order('id').limit(1);
+  assert.ok(shiftsCollegue.length === 1, 'un shift non pointé d\'un collègue existe dans les données générées');
+  const pointer = await c.cuisinier_alpha.rpc('pointer_arrivee', { shift_id: shiftsCollegue[0].id });
   assert.ok(pointer.error, `pointer l'arrivée d'un collègue est refusé (${pointer.error?.message})`);
+  const { data: inchange } = await c.patron_alpha.from('shifts').select('pointage_debut').eq('id', shiftsCollegue[0].id).single();
+  assert.equal(inchange.pointage_debut, null, 'le shift du collègue reste non pointé');
 });
 
 test('P0-B : le motif d\'une absence acceptée ne devrait pas être lisible par toute l\'équipe', { todo: 'défaut connu, annexe B de l\'audit Phase 0 (policy absences_select)' }, async () => {

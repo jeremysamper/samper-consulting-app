@@ -1,0 +1,26 @@
+{
+  "source": "Production, lecture seule (select sur storage.buckets et pg_policies du schéma storage), 03.12.2026, lot P0-A.1. Aucune donnée, aucun secret : définitions seulement.",
+  "buckets": [
+    { "id": "documents", "public": false, "file_size_limit": 52428800, "allowed_mime_types": ["application/pdf", "image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"] },
+    { "id": "haccp-photos", "public": true, "file_size_limit": 8388608, "allowed_mime_types": ["image/jpeg", "image/jpg", "image/png", "image/webp"] },
+    { "id": "messages-vocaux", "public": false, "file_size_limit": 3145728, "allowed_mime_types": ["audio/mp4", "audio/webm"] },
+    { "id": "recette-photos", "public": true, "file_size_limit": 5242880, "allowed_mime_types": ["image/jpeg", "image/jpg", "image/png", "image/webp"] },
+    { "id": "site-medias", "public": true, "file_size_limit": 52428800, "allowed_mime_types": ["image/jpeg", "image/png", "image/webp", "image/avif", "video/mp4", "video/webm", "video/quicktime"] }
+  ],
+  "policies": [
+    { "nom": "documents_storage_delete", "cmd": "DELETE", "roles": "authenticated", "using": "((bucket_id = 'documents'::text) AND user_can_access_etab(split_part(name, '/'::text, 1)) AND document_objet_visible(name))", "with_check": "" },
+    { "nom": "documents_storage_insert", "cmd": "INSERT", "roles": "authenticated", "using": "", "with_check": "((bucket_id = 'documents'::text) AND user_can_access_etab(split_part(name, '/'::text, 1)))" },
+    { "nom": "documents_storage_select", "cmd": "SELECT", "roles": "authenticated", "using": "((bucket_id = 'documents'::text) AND user_can_access_etab(split_part(name, '/'::text, 1)) AND document_objet_visible(name))", "with_check": "" },
+    { "nom": "documents_storage_update", "cmd": "UPDATE", "roles": "authenticated", "using": "((bucket_id = 'documents'::text) AND user_can_access_etab(split_part(name, '/'::text, 1)) AND document_objet_visible(name))", "with_check": "" },
+    { "nom": "messages_vocaux_delete", "cmd": "DELETE", "roles": "authenticated", "using": "((bucket_id = 'messages-vocaux'::text) AND (split_part(name, '/'::text, 1) = (( SELECT auth.uid() AS uid))::text))", "with_check": "" },
+    { "nom": "messages_vocaux_insert", "cmd": "INSERT", "roles": "authenticated", "using": "", "with_check": "((bucket_id = 'messages-vocaux'::text) AND (split_part(name, '/'::text, 1) = (( SELECT auth.uid() AS uid))::text) AND (name ~ '^[^/]+/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\\.(m4a|webm))?$'::text) AND (( SELECT current_user_role() AS current_user_role) <> ''::text))" },
+    { "nom": "messages_vocaux_select", "cmd": "SELECT", "roles": "authenticated", "using": "((bucket_id = 'messages-vocaux'::text) AND ((split_part(name, '/'::text, 1) = (( SELECT auth.uid() AS uid))::text) OR (EXISTS ( SELECT 1\n   FROM private_messages pm\n  WHERE ((pm.audio_path = objects.name) AND ((pm.recipient_id = (( SELECT auth.uid() AS uid))::text) OR (pm.sender_id = (( SELECT auth.uid() AS uid))::text)))))))", "with_check": "" },
+    { "nom": "recette_photos_delete", "cmd": "DELETE", "roles": "authenticated", "using": "((bucket_id = 'recette-photos'::text) AND user_can_access_etab(split_part(name, '/'::text, 1)))", "with_check": "" },
+    { "nom": "recette_photos_insert", "cmd": "INSERT", "roles": "authenticated", "using": "", "with_check": "((bucket_id = 'recette-photos'::text) AND user_can_access_etab(split_part(name, '/'::text, 1)))" },
+    { "nom": "recette_photos_update", "cmd": "UPDATE", "roles": "authenticated", "using": "((bucket_id = 'recette-photos'::text) AND user_can_access_etab(split_part(name, '/'::text, 1)))", "with_check": "((bucket_id = 'recette-photos'::text) AND user_can_access_etab(split_part(name, '/'::text, 1)))" },
+    { "nom": "site_medias_delete", "cmd": "DELETE", "roles": "authenticated", "using": "((bucket_id = 'site-medias'::text) AND ( SELECT est_editeur_site() AS est_editeur_site))", "with_check": "" },
+    { "nom": "site_medias_insert", "cmd": "INSERT", "roles": "authenticated", "using": "", "with_check": "((bucket_id = 'site-medias'::text) AND ( SELECT est_editeur_site() AS est_editeur_site))" },
+    { "nom": "site_medias_select", "cmd": "SELECT", "roles": "authenticated", "using": "((bucket_id = 'site-medias'::text) AND ( SELECT est_editeur_site() AS est_editeur_site))", "with_check": "" },
+    { "nom": "site_medias_update", "cmd": "UPDATE", "roles": "authenticated", "using": "((bucket_id = 'site-medias'::text) AND ( SELECT est_editeur_site() AS est_editeur_site))", "with_check": "((bucket_id = 'site-medias'::text) AND ( SELECT est_editeur_site() AS est_editeur_site))" }
+  ]
+}

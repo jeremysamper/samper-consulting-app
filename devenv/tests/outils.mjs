@@ -61,6 +61,26 @@ export function inventaire() {
   return psql(REQUETE_INVENTAIRE);
 }
 
+/**
+ * Client du rôle de service de la pile locale (lot P0-A.1), pour poser et
+ * retirer les fichiers des tests du stockage. La clé est lue dans le conteneur
+ * Storage local, gardée en mémoire seulement, et refusée si elle n'est pas un
+ * jeton service_role. C'est la clé de démonstration du CLI, commune à toutes
+ * les piles locales : elle n'ouvre aucune base distante.
+ */
+export function clientService() {
+  verifierAvantDestruction();
+  const env = execFileSync('docker', ['inspect', `supabase_storage_${CONTENEUR_DB.replace(/^supabase_db_/, '')}`, '--format', '{{range .Config.Env}}{{println .}}{{end}}'], { encoding: 'utf8' });
+  const cle = env.split(/\r?\n/).find((l) => l.startsWith('SERVICE_KEY='))?.slice('SERVICE_KEY='.length);
+  const charge = cle ? JSON.parse(Buffer.from(cle.split('.')[1] || '', 'base64url').toString('utf8') || '{}') : {};
+  if (charge.role !== 'service_role') throw new Error('Garde locale : clé de service locale introuvable dans le conteneur Storage.');
+  const { url } = configLocale();
+  return createClient(url, cle, { auth: { persistSession: false, autoRefreshToken: false } });
+}
+
+/** Littéral SQL. */
+export const sqlTexte = (v) => (v === null || v === undefined ? 'null' : `'${String(v).replace(/'/g, "''")}'`);
+
 /** SQL dans le conteneur local, après confirmation de l'identité de la base. */
 export function psql(requete) {
   verifierAvantDestruction();

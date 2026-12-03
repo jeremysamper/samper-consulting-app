@@ -193,6 +193,8 @@ export function generer({ taille, graine, reference }) {
   donnees += insertion('public.contrats_travail', ['etablissement_id', 'profile_id', 'taux', 'heures_semaine', 'vacances_jours', 'debut', 'note'], contrats);
   donnees += insertion('public.absences', ['etablissement_id', 'user_id', 'motif', 'date_debut', 'date_fin', 'statut'], absences);
   donnees += insertion('public.shifts', ['id', 'etablissement_id', 'user_id', 'date', 'debut', 'fin', 'pause', 'poste', 'type_shift', 'statut', 'pointage_debut', 'pointage_fin'], shifts);
+  // Paramètres du semis, lus par les tests et la vérification de reproductibilité.
+  donnees += `\ninsert into devenv.identite (cle, valeur) values ('reference', ${sql(reference)}), ('graine', ${sql(String(graine))}), ('taille', ${sql(String(taille))})\non conflict (cle) do update set valeur = excluded.valeur;\n`;
 
   return { personas, donnees, comptes: { collaborateurs: equipe.length, personas: PERSONAS.length, contrats: contrats.length, shifts: shifts.length, absences: absences.length } };
 }

@@ -25,14 +25,21 @@ const REFERENCE = path.join(DOSSIER_DEVENV, 'supabase', 'migrations', '202612020
 function lignes(texte, formes = { check: 0, session: 0, devenv: 0 }) {
   const compte = new Map();
   let dansDevenv = false;
+  let dollar = null;
   for (const brute of texte.split(/\r?\n/)) {
     let l = brute.trimEnd();
     // Une instruction qui nomme le schéma devenv est écartée jusqu'à son point-virgule
     // (bloc CREATE TABLE, ou ALTER TABLE suivi de sa contrainte sur la ligne d'après).
+    // Un corps de fonction entre dollars ($_$ ... $_$;) est écarté jusqu'à sa fermeture :
+    // ses points-virgules intérieurs ne terminent pas l'instruction (liste blanche pg_net, P0-A.1).
     if (!dansDevenv && /"devenv"|\bdevenv\./.test(l)) dansDevenv = true;
     if (dansDevenv) {
       formes.devenv += 1;
-      if (/;\s*$/.test(l)) dansDevenv = false;
+      for (const m of l.matchAll(/\$[A-Za-z_]*\$/g)) {
+        if (dollar === null) dollar = m[0];
+        else if (m[0] === dollar) dollar = null;
+      }
+      if (dollar === null && /;\s*$/.test(l)) dansDevenv = false;
       continue;
     }
     if (!l.trim() || l.startsWith('--')) continue;
@@ -64,16 +71,51 @@ export function comparer() {
   return { seulementReference: difference(ref, loc), seulementLocal: difference(loc, ref), lignesReference: [...ref.values()].reduce((s, n) => s + n, 0), formesReference, formesLocal };
 }
 
+// Stockage (lot P0-A.1) : l'export du schéma ne contient ni les buckets ni les
+// policies de storage.objects. Ils sont comparés à part au relevé de production
+// fait en lecture seule (devenv/supabase/stockage-production-<date>.json).
+export const RELEVE_STOCKAGE = path.join(DOSSIER_DEVENV, 'supabase', 'stockage-production-2026-12-03.json');
+
+const REQUETE_STOCKAGE = `select json_build_object(
+  'buckets', (select coalesce(json_agg(json_build_object('id', id, 'public', public, 'file_size_limit', file_size_limit, 'allowed_mime_types', allowed_mime_types) order by id), '[]') from storage.buckets),
+  'policies', (select coalesce(json_agg(json_build_object('nom', policyname, 'cmd', cmd, 'roles', array_to_string(roles, ','), 'using', coalesce(qual, ''), 'with_check', coalesce(with_check, '')) order by policyname), '[]') from pg_policies where schemaname = 'storage')
+);`;
+
+const espaces = (t) => String(t).replace(/\s+/g, ' ').trim();
+
+function cleStockage(genre, o) {
+  if (genre === 'bucket') return `bucket ${o.id} public=${o.public} plafond=${o.file_size_limit} types=${[...(o.allowed_mime_types || [])].sort().join(',')}`;
+  return `policy ${o.nom} ${o.cmd} ${o.roles} using=${espaces(o.using)} check=${espaces(o.with_check)}`;
+}
+
+export function comparerStockage(psqlLocal) {
+  const releve = JSON.parse(fs.readFileSync(RELEVE_STOCKAGE, 'utf8'));
+  const local = JSON.parse(psqlLocal(REQUETE_STOCKAGE));
+  const lister = (s) => [...s.buckets.map((b) => cleStockage('bucket', b)), ...s.policies.map((p) => cleStockage('policy', p))];
+  const ref = new Set(lister(releve));
+  const loc = new Set(lister(local));
+  return {
+    elements: ref.size,
+    seulementProduction: [...ref].filter((l) => !loc.has(l)),
+    seulementLocal: [...loc].filter((l) => !ref.has(l)),
+  };
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const d = comparer();
+    const { psql } = await import('../tests/outils.mjs');
+    const s = comparerStockage(psql);
     const i = process.argv.indexOf('--rapport');
-    if (i > 0) fs.writeFileSync(process.argv[i + 1], JSON.stringify(d, null, 2));
+    if (i > 0) fs.writeFileSync(process.argv[i + 1], JSON.stringify({ ...d, stockage: s }, null, 2));
     console.log(`Lignes comparées : ${d.lignesReference}. Seulement dans la référence : ${d.seulementReference.length}. Seulement en local : ${d.seulementLocal.length}.`);
     console.log(`Écarts de forme écartés (référence/local) : CHECK normalisés ${d.formesReference.check}/${d.formesLocal.check}, SESSION AUTHORIZATION ${d.formesReference.session}/${d.formesLocal.session}, lignes devenv ${d.formesReference.devenv}/${d.formesLocal.devenv}.`);
     for (const l of d.seulementReference.slice(0, 15)) console.log('  référence > ' + l.slice(0, 160));
     for (const l of d.seulementLocal.slice(0, 15)) console.log('  local     > ' + l.slice(0, 160));
-    if (d.seulementReference.length || d.seulementLocal.length) process.exit(1);
+    console.log(`Stockage (buckets et policies) comparé au relevé de production : ${s.elements} éléments. Seulement en production : ${s.seulementProduction.length}. Seulement en local : ${s.seulementLocal.length}.`);
+    for (const l of s.seulementProduction) console.log('  production > ' + l.slice(0, 200));
+    for (const l of s.seulementLocal) console.log('  local      > ' + l.slice(0, 200));
+    if (d.seulementReference.length || d.seulementLocal.length || s.seulementProduction.length || s.seulementLocal.length) process.exit(1);
   } catch (e) {
     console.error(e.message);
     process.exit(1);

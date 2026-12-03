@@ -134,11 +134,16 @@
     "enabled": true,
     // The maximum file size allowed (e.g. "5MB", "500KB").
     "file_size_limit": "50MiB",
+    // Buckets de la production, relevés en lecture seule le 03.12.2026 (lot P0-A.1) :
+    // mêmes noms, même visibilité, mêmes plafonds et mêmes types. site-medias
+    // appartient au site vitrine (son dépôt), qui partage la même base.
+    // Les règles d'accès : migration 20261203000000_stockage_politiques.sql.
     "buckets": {
-      "documents": { "public": false },
-      "messages-vocaux": { "public": false },
-      "recette-photos": { "public": true },
-      "haccp-photos": { "public": true }
+      "documents": { "public": false, "file_size_limit": "50MiB", "allowed_mime_types": ["application/pdf", "image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"] },
+      "messages-vocaux": { "public": false, "file_size_limit": "3MiB", "allowed_mime_types": ["audio/mp4", "audio/webm"] },
+      "recette-photos": { "public": true, "file_size_limit": "5MiB", "allowed_mime_types": ["image/jpeg", "image/jpg", "image/png", "image/webp"] },
+      "haccp-photos": { "public": true, "file_size_limit": "8MiB", "allowed_mime_types": ["image/jpeg", "image/jpg", "image/png", "image/webp"] },
+      "site-medias": { "public": true, "file_size_limit": "50MiB", "allowed_mime_types": ["image/jpeg", "image/png", "image/webp", "image/avif", "video/mp4", "video/webm", "video/quicktime"] }
     },
 
     // Uncomment to configure local storage buckets

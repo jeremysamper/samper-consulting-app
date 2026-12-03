@@ -21,7 +21,8 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   retries: 0,
-  reporter: [['list']],
+  // Bilan à part (réussis, échoués, ignorés, todo) : un parcours ignoré fait échouer la commande.
+  reporter: [['list'], ['./bilan-rapporteur.mjs']],
   use: {
     baseURL: ADRESSE,
     locale: 'fr-CH',

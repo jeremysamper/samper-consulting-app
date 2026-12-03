@@ -1,15 +1,19 @@
 // Seule porte d'entrée vers le CLI Supabase pour la base locale (lot P0-A).
 //
-//   node devenv/scripts/supabase-local.mjs demarrer | reinitialiser | arreter | etat
+//   node devenv/scripts/supabase-local.mjs demarrer | reinitialiser | reinitialiser-tests | arreter | etat
 //
 // Chaque commande passe la garde. « reinitialiser » vérifie en plus l'identité
 // réelle de la base (marqueur du semis) avant d'effacer, régénère les données
-// synthétiques pour la semaine en cours, puis revérifie l'identité après coup.
+// synthétiques, puis revérifie l'identité après coup.
+// - reinitialiser : données de démonstration, calées sur la semaine en cours
+//   (--reference=AAAA-MM-JJ, --graine=N, --taille=N pour les fixer) ;
+// - reinitialiser-tests : paramètres figés des tests (parametres-tests.mjs).
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import { DOSSIER_DEVENV, PROJET_LOCAL, verifierTout, verifierAdresse, lireIdentiteBase, RefusGarde } from './garde-local.mjs';
+import { PARAMETRES_TESTS, GRAINE_DEMO, lundiCourant } from './parametres-tests.mjs';
 
 export const VERSION_CLI = '3.5.0';
 
@@ -43,37 +47,39 @@ function ecrireEnvLocal() {
   console.log(`.env.localdb écrit (${url}).`);
 }
 
-function lundiCourant() {
-  const d = new Date();
-  const jds = (d.getDay() + 6) % 7;
-  d.setDate(d.getDate() - jds);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+function genererDonnees({ taille, graine, reference }) {
+  const r = spawnSync(process.execPath, [path.join(DOSSIER_DEVENV, 'scripts', 'generer-donnees.mjs'), '--taille', String(taille), '--graine', String(graine), '--reference', reference], { stdio: 'inherit' });
+  if (r.status !== 0) throw new Error('génération des données échouée.');
 }
 
-function genererDonnees(taille) {
-  const r = spawnSync(process.execPath, [path.join(DOSSIER_DEVENV, 'scripts', 'generer-donnees.mjs'), '--taille', String(taille), '--reference', lundiCourant()], { stdio: 'inherit' });
-  if (r.status !== 0) throw new Error('génération des données échouée.');
+function option(nom) {
+  return process.argv.find((a) => a.startsWith(`--${nom}=`))?.split('=')[1];
+}
+
+function reinitialiser(parametres) {
+  verifierTout({ avantDestruction: true });
+  genererDonnees(parametres);
+  supabase(['db', 'reset', '--local']);
+  if (lireIdentiteBase() !== PROJET_LOCAL) throw new RefusGarde('après la remise à zéro, le marqueur de la base est introuvable.');
+  console.log(`Base locale ${PROJET_LOCAL} remise à zéro (référence ${parametres.reference}, graine ${parametres.graine}, taille ${parametres.taille}).`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const commande = process.argv[2];
-  const taille = Number(process.argv.find((a) => a.startsWith('--taille='))?.split('=')[1] || 8);
   try {
     if (commande === 'demarrer') {
       supabase(['start']);
       ecrireEnvLocal();
     } else if (commande === 'reinitialiser') {
-      verifierTout({ avantDestruction: true });
-      genererDonnees(taille);
-      supabase(['db', 'reset', '--local']);
-      if (lireIdentiteBase() !== PROJET_LOCAL) throw new RefusGarde('après la remise à zéro, le marqueur de la base est introuvable.');
-      console.log(`Base locale ${PROJET_LOCAL} remise à zéro (taille ${taille}).`);
+      reinitialiser({ reference: option('reference') || lundiCourant(), graine: Number(option('graine') || GRAINE_DEMO), taille: Number(option('taille') || 8) });
+    } else if (commande === 'reinitialiser-tests') {
+      reinitialiser(PARAMETRES_TESTS);
     } else if (commande === 'arreter') {
       supabase(['stop']);
     } else if (commande === 'etat') {
       supabase(['status']);
     } else {
-      console.error('Usage : node devenv/scripts/supabase-local.mjs demarrer | reinitialiser [--taille=8] | arreter | etat');
+      console.error('Usage : node devenv/scripts/supabase-local.mjs demarrer | reinitialiser [--reference=AAAA-MM-JJ] [--graine=N] [--taille=8] | reinitialiser-tests | arreter | etat');
       process.exit(2);
     }
   } catch (e) {
