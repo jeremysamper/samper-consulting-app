@@ -472,15 +472,20 @@ test('désactivation : la session ouverte perd données, fonctions et fichiers ;
 
   // Même session, jeton toujours valide.
   assert.equal(await compter(u.client, 'shifts', { etablissement_id: A }), 0);
-  // Constat (résiduel, livraison P0-B-01) : la policy contrats_travail_select
-  // ouvre son propre contrat par auth.uid(), sans regarder actif.
-  assert.equal(await compter(u.client, 'contrats_travail', { profile_id: u.id }), 1, 'son propre contrat reste lisible');
+  // Résidu relevé par la livraison P0-B-01 (la branche personnelle de
+  // contrats_travail_select ne regardait pas actif), fermé par P0-B-20
+  // (20261203_comptes_desactives) : un compte désactivé ne lit plus son contrat.
+  assert.equal(await compter(u.client, 'contrats_travail', { profile_id: u.id }), 0, 'son propre contrat non plus');
   assert.equal(await compter(u.client, 'absences', { user_id: u.id }), 0, 'ses absences non');
   assert.equal((await u.client.rpc('current_user_role')).data, '');
   assert.equal((await u.client.rpc('user_can_access_etab', { etab_id: A })).data, false);
   assert.ok((await u.client.storage.from('documents').download(documentEssai)).error, 'fichier refusé après');
+  // Depuis P0-B-20, profiles_self_update exige un compte actif : la ligne n'est
+  // plus visible pour la modification (zéro ligne, sans erreur) ; avant, le
+  // déclencheur profiles_verrou_champs_sensibles refusait en 42501.
   const auto = await u.client.from('profiles').update({ actif: true }).eq('id', u.id).select('id');
-  assert.equal(auto.error?.code, '42501', `réactivation par soi-même : ${JSON.stringify(auto.error ?? auto.data)}`);
+  assert.equal(auto.error, null, `réactivation par soi-même : ${JSON.stringify(auto.error)}`);
+  assert.equal(auto.data?.length, 0, 'réactivation par soi-même : aucune ligne modifiée');
   assert.equal(actif(), 'f', 'toujours inactif');
   assert.equal(empreinte(u.id), historique, 'désactiver ne touche pas à l\'historique');
 
@@ -496,6 +501,7 @@ test('désactivation : la session ouverte perd données, fonctions et fichiers ;
   // Réactivation par le consultant : l'accès revient (c'est bien actif qui ferme).
   await c.consultant.from('profiles').update({ actif: true }).eq('id', u.id);
   assert.ok(await compter(u.client, 'shifts', { etablissement_id: A }) > 0);
+  assert.equal(await compter(u.client, 'contrats_travail', { profile_id: u.id }), 1, 'réactivé, il relit son contrat');
 });
 
 test('rôles hôteliers : la gouvernante garde le planning d\'une femme de chambre désactivée ; la réception désactivée perd l\'accès', async () => {
