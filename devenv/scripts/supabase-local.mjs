@@ -15,6 +15,7 @@ import fs from 'node:fs';
 import { DOSSIER_DEVENV, PROJET_LOCAL, verifierTout, verifierAdresse, lireIdentiteBase, RefusGarde } from './garde-local.mjs';
 import { PARAMETRES_TESTS, GRAINE_DEMO, lundiCourant } from './parametres-tests.mjs';
 import { avecVerrou } from './verrou.mjs';
+import { verifierSequenceLocale } from './manifeste.mjs';
 
 export const VERSION_CLI = '3.5.0';
 
@@ -59,9 +60,13 @@ function option(nom) {
 
 // Lot P0-B1-E1 : une remise à zéro prend le verrou de la base locale (devenv/scripts/verrou.mjs) ;
 // elle est refusée quand un autre dossier de travail le tient.
+// Lot P0-B1-E2 : la séquence de devenv/supabase/migrations/ doit être complète et conforme
+// au manifeste de référence (fichier hors manifeste, retour arrière, empreinte : refus).
 function reinitialiser(parametres) {
   avecVerrou('La remise à zéro', () => {
     verifierTout({ avantDestruction: true });
+    const { etapes } = verifierSequenceLocale();
+    console.log(`Séquence conforme au manifeste : ${etapes.length} fichiers (${etapes.filter((e) => e.nature === 'migration').length} migrations de l'application).`);
     genererDonnees(parametres);
     supabase(['db', 'reset', '--local']);
     if (lireIdentiteBase() !== PROJET_LOCAL) throw new RefusGarde('après la remise à zéro, le marqueur de la base est introuvable.');

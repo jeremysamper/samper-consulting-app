@@ -150,13 +150,17 @@ test('pg_net : postgres ne peut ni retirer ni désactiver un déclencheur posé 
 // P0-B-04 : fonctions SECURITY DEFINER ouvertes à anon
 // ---------------------------------------------------------------------------
 
-test('inventaire : fonctions SECURITY DEFINER ouvertes à anon dans le schéma de référence du 02.12.2026', () => {
+test('inventaire : fonctions SECURITY DEFINER ouvertes à anon dans la base synchronisée (snapshot du 02.12.2026 et manifeste)', () => {
   const liste = psql(`select string_agg(p.proname, ' ' order by p.proname) from pg_proc p
     where p.pronamespace = 'public'::regnamespace and p.prosecdef and has_function_privilege('anon', p.oid, 'execute');`);
-  // Dix pages publiques (borne de pointage, carte et commande par QR, demandes en chambre, réservation de table).
-  // La production en compte douze depuis les lots 3 et 4 de la carte par QR (relevé du 03.12.2026) :
-  // ce test échouera à la prochaine mise à jour du schéma de référence, et la liste sera revue fonction par fonction.
-  assert.equal(liste, 'borne_etat carte_publique commande_qr_carte commande_qr_envoyer demande_chambre_envoyer demande_chambre_ouvrir demande_chambre_suivi pointer_borne table_en_ligne_plan table_en_ligne_questions');
+  // Le snapshot en comptait dix (borne de pointage, carte et commande par QR, demandes en chambre, réservation de table).
+  // Lot P0-B1-E2 : la base synchronisée en compte douze, comme la production depuis les lots 3 et 4 de la carte par QR
+  // (relevé du 03.12.2026). Revue des deux ajouts : carte_appeler (20261202b_carte_qr_service, jeton de table
+  // obligatoire, plafonds) et carte_compter (20261203_carte_qr_langues_stats, compteurs agrégés, aucune donnée
+  // personnelle). carte_publique, commande_qr_carte et commande_qr_envoyer exigent désormais le jeton de la table
+  // (20261202_carte_qr_tables). Aucun droit corrigé : la revue fonction par fonction reste celle de P0-B-04.
+  // Ce test échouera à chaque migration qui ouvre ou ferme une fonction à anon, et la liste sera revue.
+  assert.equal(liste, 'borne_etat carte_appeler carte_compter carte_publique commande_qr_carte commande_qr_envoyer demande_chambre_envoyer demande_chambre_ouvrir demande_chambre_suivi pointer_borne table_en_ligne_plan table_en_ligne_questions');
 });
 
 // ---------------------------------------------------------------------------

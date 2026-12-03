@@ -80,3 +80,4 @@ devenv/supabase/seed/20-personas.sql
 devenv/supabase/seed/30-donnees.sql
 devenv/.resultats-e2e/
 devenv/.simulacre/
+devenv/.synchronisation-etat.json

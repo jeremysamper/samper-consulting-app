@@ -1,4 +1,4 @@
-# Base locale isolée (lots P0-A, P0-A.1 et P0-B1-E1)
+# Base locale isolée (lots P0-A, P0-A.1, P0-B1-E1 et P0-B1-E2)
 
 Ce dossier fait tourner l'application sur une copie vide de la base, sur cette machine seulement. La structure vient de la production. Les données sont inventées : aucune personne réelle, aucune adresse réelle.
 
@@ -78,7 +78,8 @@ npm.cmd run db:reserver -- --motif="tests du lot" --heures=4
 npm.cmd run db:liberer
 ```
 
-- `db:reset:tests`, `db:reset:local`, `db:stop` et `db:reproductibilite` prennent le verrou le temps de la commande, et refusent de partir quand un autre dossier le tient.
+- Sous PowerShell, `npm.cmd` passe par `cmd.exe`, qui coupe un motif avec espaces et accents. Dans ce cas : `node devenv/scripts/verrou.mjs reserver --motif="lot P0-B1-E2 synchronisation" --heures=4`.
+- `db:reset:tests`, `db:reset:local`, `db:stop`, `db:reproductibilite` et `db:synchroniser` prennent le verrou le temps de la commande, et refusent de partir quand un autre dossier le tient.
 - `test:rls`, `test:e2e` et `dev:localdb` refusent de partir quand un autre dossier le tient, sans le prendre : une session qui travaille longtemps sur la base le réserve, puis le libère.
 - Un verrou expiré se reprend seul. `npm.cmd run db:liberer -- --forcer` retire le verrou d'un autre dossier : seulement sur décision de Jérémy.
 
@@ -139,10 +140,50 @@ node devenv/scripts/supabase-local.mjs reinitialiser --taille=40
 | `npm.cmd run db:reset:tests` | Remet la base à zéro avec les paramètres figés des tests. À lancer avant `test:rls` et `test:e2e`. |
 | `npm.cmd run test:rls` | Les gardes, les droits d'accès avec de vrais comptes, la migration avec retour arrière, les règles des fichiers stockés, le simulacre, les protections réseau, la garde des builds Vercel, la garde de cible de Vite, le verrou. |
 | `npm.cmd run test:e2e` | Les parcours dans le navigateur, sans aucune requête hors de la machine, et la garde du mode localdb. |
-| `npm.cmd run db:comparer-schema` | La base locale a exactement la structure de référence, buckets et règles des fichiers stockés compris. |
+| `npm.cmd run db:synchroniser:plan` | Le manifeste, les sources du commit cible et la séquence locale concordent (rien n'est écrit). |
+| `npm.cmd run db:comparer-schema` | Le snapshot redonne l'export brut du 02.12.2026 ; la base locale a la structure de référence plus les seuls effets déclarés au manifeste, buckets et règles des fichiers stockés compris. |
+| `npm.cmd run db:inventaire-securite` | Relevé des fonctions `SECURITY DEFINER` et de leurs droits d'exécution (lecture seule). |
 | `npm.cmd run db:reproductibilite` | Deux remises à zéro avec les paramètres des tests donnent la même base (structure, données, stockage, paramètres inscrits). |
 
 `test:rls` et `test:e2e` finissent par un bilan : réussis, échoués, ignorés, todo. Un test ignoré fait échouer la commande. Les tests marqués « todo » (préfixe « P0-B : ») sont des défauts connus, gardés visibles pour le lot P0-B jusqu'à leur correctif réel ; tout autre todo fait échouer la commande. Les parcours qui dépendent du jour (pointage, absences en cours) posent leur propre ligne, datée par le serveur, et la retirent à la fin.
+
+## Synchroniser avec les migrations de l'application (lot P0-B1-E2)
+
+La structure de référence est figée au 02.12.2026 (`supabase/migrations/20261202000000_schema_reference.sql` et `20261202000001_reglages_roles.sql`) : on ne la régénère jamais depuis la base locale. Les migrations de l'application écrites depuis sont listées dans `supabase/manifeste-reference.json`, avec le commit cible où elles se relisent, leur empreinte, leurs dépendances, leur inspection et leurs effets attendus sur le schéma.
+
+```powershell
+npm.cmd run db:synchroniser:plan
+npm.cmd run db:synchroniser
+```
+
+- `db:synchroniser:plan` relit chaque migration dans le commit cible (objets git déjà présents sur le poste : jamais de `fetch` ni de `pull`), vérifie empreintes, contenu et dépendances, compare la séquence locale au manifeste et affiche le plan. Rien n'est écrit ni exécuté.
+- `db:synchroniser` refait les mêmes contrôles, réserve la base locale le temps de toute la séquence, vérifie l'identité de la base, écrit les copies, remet la base à zéro depuis le snapshot avec les paramètres des tests, puis valide : historique dans l'ordre du manifeste, liste blanche `pg_net`, stockage, marqueur, personas, données semées, et chaque écart de schéma attribué à une migration du manifeste.
+- En cas d'échec ou d'interruption, l'état est écrit dans `.synchronisation-etat.json` (non versionné) et `test:rls`, `test:e2e` refusent de partir jusqu'à une synchronisation réussie. Relancer la commande repart toujours du snapshot.
+
+Ordre de reconstruction (`supabase/migrations/`) :
+
+| Fichiers | Rôle |
+|---|---|
+| `20261201000000_*` | droits par défaut de la sandbox, avant le snapshot |
+| `20261202000000_*`, `20261202000001_*` | snapshot du 02.12.2026 (immuable) |
+| `20261202100001_app_*` et suivants | copies des migrations de l'application, dans l'ordre du manifeste, identiques octet pour octet à leur source |
+| `20261203000000_*`, `20261203000001_*` | protections de la sandbox (règles du stockage, liste blanche `pg_net`), après les migrations de l'application |
+
+Refus, sans rien écrire : un fichier de la séquence absent du manifeste, un fichier de retour arrière (`rollback`), une empreinte qui a changé (source, copie ou snapshot), une source hors de `supabase/migrations/` (dossiers `data-*`, essais, vérifications), une migration non approuvée, une dépendance manquante, une cible distante, un verrou tenu par un autre dossier, et dans le contenu : l'identifiant du projet de production, une clé ou un jeton, une destination externe, une adresse électronique, un numéro de téléphone, une écriture de données réelles au premier niveau, un vidage de table.
+
+`db:comparer-schema` confronte en plus le snapshot à l'export brut du 02.12.2026 (hors dépôt, `exportBrut.emplacementPoste` du manifeste) : si cet export n'est pas sur le poste, il l'écrit « NON VÉRIFIÉ ». La parité avec la production actualisée n'est jamais vérifiée par ces commandes : il faudrait un nouvel export, fait par Jérémy.
+
+`db:inventaire-securite` relève les fonctions `SECURITY DEFINER` du schéma `public`, qui peut les exécuter (`anon`, `authenticated`), et les fonctions du schéma `net` exécutables par ces rôles. `--json <fichier.json>` pour écrire le relevé, `--avant <fichier.json>` pour comparer à un relevé antérieur. Lecture seule.
+
+### Ajouter une migration future
+
+1. La migration est fusionnée dans `main` par son propre chantier. Mettre à jour `target.gitCommit` du manifeste avec le commit choisi (référence déjà présente sur le poste).
+2. `node devenv/scripts/synchroniser.mjs preparer supabase/migrations/<fichier>.sql --commit <commit>` affiche l'entrée à copier dans le manifeste : empreinte, blob, nom de la copie, effets lus dans le texte, inspection « a-inspecter ». Rien n'est écrit.
+3. Lire la migration en entier : données réelles, destination externe, dépendances, SQL dynamique. Compléter les effets que le texte ne montre pas (policies créées par une boucle, fonctions écrites par `execute`), noter les adaptations, l'état connu en production.
+4. Passer `inspection.statut` à `approuvee` avec la date et l'auteur, puis `db:synchroniser:plan` et `db:synchroniser`.
+5. Un écart non attribué ou un effet sans trace fait échouer la validation : corriger le manifeste, jamais la référence.
+
+Un fichier de retour arrière, une correction de données réelles (`data-*`), un essai ou une vérification ne s'ajoutent jamais.
 
 ## Mettre à jour la structure de référence
 
@@ -170,6 +211,7 @@ Le nettoyage remplace les adresses de production par des adresses locales et ref
 - `vite-garde-cible.mjs` : tout serveur Vite exige le mode `localdb` ou `demo` ; l'aperçu, le mode `demo` seul ; le mode `demo` est isolé sur toutes les routes ; le build de production n'est pas touché (voir Les commandes de développement).
 - `vite-garde-localdb.mjs` : en mode `localdb`, Vite refuse une base distante et refuse de construire ; dans les autres modes, il ne fait rien.
 - `scripts/verrou.mjs` : le verrou de la base locale (voir plus haut).
+- `scripts/manifeste.mjs` et `scripts/synchroniser.mjs` : la séquence de `supabase/migrations/` doit concorder avec le manifeste avant toute remise à zéro (voir Synchroniser avec les migrations de l'application).
 - `../scripts/garde-preview.mjs` : garde des builds Vercel, proposée et non branchée (refus de toute preview, production depuis main avec des variables cohérentes).
 - `e2e/garde-reseau.mjs` : le navigateur des parcours coupe toute requête hors de la machine et fait échouer le test.
 - `supabase/migrations/20261203000001_pg_net_liste_blanche.sql` : `pg_net` ne part que vers le simulacre ; toute autre adresse lève une exception avant d'entrer dans la file.

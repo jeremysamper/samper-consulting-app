@@ -1,0 +1,453 @@
+{
+  "manifestVersion": 1,
+  "description": "Séquence de la base locale (devenv/supabase/migrations/, appliquée dans l'ordre des noms par la CLI) : snapshot immuable du 02.12.2026, migrations de l'application postérieures inspectées et approuvées, protections de la sandbox. Lot P0-B1-E2, Samper Schema Sync. Empreintes : SHA-256 du texte aux fins de ligne LF.",
+  "snapshot": {
+    "date": "2026-12-02",
+    "exporteLe": "2026-12-02T22:49:20+01:00",
+    "gitCommit": "4b7dfd87fbf95909eb579e2f321e391a6119599a",
+    "gitCommitNote": "main au moment de l'export (fusion de 22:49:27), base des branches du chantier Human Intelligence.",
+    "introduitPar": "2bc2b901da3327f0ce8e926ff138ee62ed31f8ab",
+    "fichiers": [
+      {
+        "fichier": "20261202000000_schema_reference.sql",
+        "sha256": "af2c2494dbb5bb3dd67dc9eeb74280ae0868c3b59b89a5921355f10d5ebd190f",
+        "role": "schéma de la production nettoyé (supabase db dump, schéma seul, aucune donnée)"
+      },
+      {
+        "fichier": "20261202000001_reglages_roles.sql",
+        "sha256": "e13f9ec7dd38fb97e2cd79a71e56ea8c8ca76264e9057e1f49f14019ef8ad05d",
+        "role": "délais des rôles de l'API (supabase db dump --role-only)"
+      }
+    ],
+    "exportBrut": {
+      "emplacementPoste": "C:/Users/jerem/Documents/Samper-HI-export-brut/2026-12-02",
+      "schemaSha256": "9c6a93b5656277e9b7474bf876ab1476c6a8a3ce30b4ce2850e4960c9bf4fd49",
+      "rolesSha256": "25873cec56a2cc6514e204f420231777f85c03da818caa7090cdcdfa89776ecd",
+      "note": "Hors dépôt, jamais versionné. Catalogue indépendant de la base locale : npm run db:comparer-schema vérifie que son nettoyage redonne exactement le snapshot. SAMPER_EXPORT_BRUT désigne un autre emplacement."
+    }
+  },
+  "target": {
+    "gitRef": "origin/main",
+    "gitCommit": "94f1ed5cd3b94f7ea6d2de973e863bbc6abe05ec",
+    "releveLe": "2026-12-03",
+    "releveNote": "Référence locale du poste (dernière mise à jour avant ce lot) ; aucune récupération distante pendant le lot.",
+    "productionVerification": "non-verifiee",
+    "lastVerifiedAt": null
+  },
+  "migrations": [
+    {
+      "id": "20261202_caisse_servi_at",
+      "source": {
+        "chemin": "supabase/migrations/20261202_caisse_servi_at.sql",
+        "blob": "09bec2675365d6fee448da6ba7f918b9225bdc2f"
+      },
+      "sha256": "1c7048a74477007f070140a40e2833d689c3cf253a13866601e152c933a0c143",
+      "sha256Local": "1c7048a74477007f070140a40e2833d689c3cf253a13866601e152c933a0c143",
+      "fichierLocal": "20261202100001_app_20261202_caisse_servi_at.sql",
+      "dependances": [],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-03",
+        "par": "lot P0-B1-E2",
+        "constats": [
+          "Ajoute caisse_lignes.servi_at, deux fonctions et deux déclencheurs ; aucune reprise de données.",
+          "caisse_ticket_cloture_avis : SECURITY DEFINER (déclencheur), fermée à public, anon et authenticated.",
+          "Aucun appel HTTP, aucune destination externe, aucun secret, aucune donnée réelle.",
+          "Non destructive : drop trigger if exists puis create ; sans begin ni commit (transaction de la CLI)."
+        ]
+      },
+      "production": {
+        "statut": "documentee",
+        "preuves": [
+          "En-tête du fichier et docs/DIAGNOSTIC-KDS-CAISSE-SERVI-2026-12-02.md : appliquée le 02.12.2026 à 23:18, historique 20261202221835 caisse_servi_at.",
+          "Postérieure au snapshot (export terminé le 02.12.2026 à 22:49:20) : objets absents de l'export."
+        ]
+      },
+      "effets": [
+        "colonne:public.caisse_lignes.servi_at",
+        "declencheur:public.caisse_lignes.trg_caisse_ligne_servi_at",
+        "declencheur:public.caisse_tickets.trg_caisse_ticket_cloture_avis",
+        "fonction:public.caisse_ligne_servi_at",
+        "fonction:public.caisse_ticket_cloture_avis"
+      ]
+    },
+    {
+      "id": "20261202_carte_qr_tables",
+      "source": {
+        "chemin": "supabase/migrations/20261202_carte_qr_tables.sql",
+        "blob": "3200fca9c349e011ffaec816d20ffa968e2f8b7b"
+      },
+      "sha256": "3f7ad317c346de5455854bc947ba5379ec0acc5bc48d115961589c799d1fc4cc",
+      "sha256Local": "3f7ad317c346de5455854bc947ba5379ec0acc5bc48d115961589c799d1fc4cc",
+      "fichierLocal": "20261202100002_app_20261202_carte_qr_tables.sql",
+      "dependances": [],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-03",
+        "par": "lot P0-B1-E2",
+        "constats": [
+          "Colonne salle_tables.jeton_qr (défaut aléatoire pgcrypto, not null, unique, forme contrôlée), déclencheur de garde, trois fonctions neuves.",
+          "Retire puis recrée carte_publique, commande_qr_carte et commande_qr_envoyer avec un paramètre p_jeton : signatures changées, exécution par anon conservée (SECURITY DEFINER).",
+          "Écriture de premier niveau : remplit jeton_qr des tables sans jeton, sans valeur littérale (en local : tables synthétiques).",
+          "Utilise extensions.gen_random_bytes (pgcrypto, présent en local). Aucun appel HTTP, secret ni donnée réelle ; sans begin ni commit."
+        ]
+      },
+      "production": {
+        "statut": "documentee",
+        "preuves": [
+          "Déduite : le lot 3 (20261202b_carte_qr_service), appliqué en production le 03.12.2026 à 02:46 selon la mémoire du projet, exige ce fichier avant lui.",
+          "L'en-tête de 20261203_carte_qr_langues_stats cite le corps de carte_publique relu en production (md5 du lot 3), qui contient p_jeton."
+        ]
+      },
+      "effets": [
+        "colonne:public.salle_tables.jeton_qr",
+        "contrainte:public.salle_tables.salle_tables_jeton_qr_forme",
+        "declencheur:public.salle_tables.trg_salle_tables_jeton_qr",
+        "fonction:public.carte_publique",
+        "fonction:public.commande_qr_carte",
+        "fonction:public.commande_qr_envoyer",
+        "fonction:public.salle_table_changer_qr",
+        "fonction:public.salle_table_jeton_neuf",
+        "fonction:public.salle_tables_jeton_qr_garde",
+        "index:public.salle_tables.uq_salle_tables_jeton_qr"
+      ]
+    },
+    {
+      "id": "20261202b_carte_qr_service",
+      "source": {
+        "chemin": "supabase/migrations/20261202b_carte_qr_service.sql",
+        "blob": "47401bf568402f77f103bd1a96ffc17bfe5540cb"
+      },
+      "sha256": "7bcdb64f7087b399ac9f445d75c4051a4360d803919fcbc06f555fbd1211760b",
+      "sha256Local": "7bcdb64f7087b399ac9f445d75c4051a4360d803919fcbc06f555fbd1211760b",
+      "fichierLocal": "20261202100003_app_20261202b_carte_qr_service.sql",
+      "dependances": [
+        "20261202_carte_qr_tables"
+      ],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-03",
+        "par": "lot P0-B1-E2",
+        "constats": [
+          "Deux interrupteurs éteints partout, cartes_graphiques.plages, tables caisse_appels_table (RLS, lecture par l'équipe, publication temps réel) et caisse_appels_table_sources (aucun droit pour l'API).",
+          "carte_appeler : SECURITY DEFINER exécutable par anon (jeton de table obligatoire, plafonds) ; caisse_appel_traiter : SECURITY DEFINER pour authenticated ; carte_publique recréée, même signature.",
+          "Ajoute caisse_appels_table à la publication supabase_realtime (présente en local). Aucun appel HTTP, secret ni donnée réelle ; sans begin ni commit."
+        ]
+      },
+      "production": {
+        "statut": "documentee",
+        "preuves": [
+          "Mémoire du projet (carte-qr-lot3-service) : appliquée le 03.12.2026 à 02:46, fusion 37ff59bc."
+        ]
+      },
+      "effets": [
+        "colonne:public.caisse_commande_qr_parametres.appel_serveur",
+        "colonne:public.caisse_commande_qr_parametres.demande_addition",
+        "colonne:public.cartes_graphiques.plages",
+        "contrainte:public.caisse_appels_table.caisse_appels_table_forme",
+        "contrainte:public.caisse_appels_table.caisse_appels_table_type",
+        "contrainte:public.cartes_graphiques.cartes_graphiques_plages_forme",
+        "fonction:public.caisse_appel_traiter",
+        "fonction:public.carte_appeler",
+        "fonction:public.carte_publique",
+        "index:public.caisse_appels_table.idx_caisse_appels_table_etab_date",
+        "index:public.caisse_appels_table.idx_caisse_appels_table_ouverts",
+        "index:public.caisse_appels_table.idx_caisse_appels_table_table",
+        "index:public.caisse_appels_table.idx_caisse_appels_table_traite_par",
+        "index:public.caisse_appels_table.uq_caisse_appels_table_ouvert",
+        "index:public.caisse_appels_table_sources.idx_caisse_appels_sources_appareil",
+        "index:public.caisse_appels_table_sources.idx_caisse_appels_sources_etab",
+        "index:public.caisse_appels_table_sources.idx_caisse_appels_sources_source",
+        "policy:public.caisse_appels_table.caisse_appels_table_select",
+        "publication:public.caisse_appels_table",
+        "table:public.caisse_appels_table+",
+        "table:public.caisse_appels_table_sources+"
+      ]
+    },
+    {
+      "id": "20261203_caisse_formation",
+      "source": {
+        "chemin": "supabase/migrations/20261203_caisse_formation.sql",
+        "blob": "8b2f0480b5c8d4ee7d64b3d3ca46b9edb8d4aff6"
+      },
+      "sha256": "3654a4d526e0246226b9ab9325c86983a43ec862185429b2736e2a132f070551",
+      "sha256Local": "3654a4d526e0246226b9ab9325c86983a43ec862185429b2736e2a132f070551",
+      "fichierLocal": "20261202100004_app_20261203_caisse_formation.sql",
+      "dependances": [],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-03",
+        "par": "lot P0-B1-E2",
+        "constats": [
+          "Table caisse_formation (RLS, lecture seule pour authenticated), contrainte du journal du mode test élargie, caisse_test_actif réécrite (branche formation en tête), déclencheur et RPC du consultant.",
+          "caisse_formation_regler : SECURITY DEFINER pour authenticated, garde consultant dans le corps ; caisse_test_actif et caisse_ticket_formation fermées à l'API.",
+          "Aucune donnée semée (Woodland cité en commentaire seulement). Aucun appel HTTP ni secret ; begin et commit dans le fichier."
+        ]
+      },
+      "production": {
+        "statut": "documentee",
+        "preuves": [
+          "Mémoire du projet (module-caisse) : appliquée le 03.12.2026 à 3 h 45. La mise en formation de Woodland est une donnée de production, jamais reprise en local."
+        ]
+      },
+      "effets": [
+        "contrainte:public.caisse_tests_journal.caisse_tests_journal_action_check",
+        "declencheur:public.caisse_tickets.trg_caisse_ticket_formation",
+        "fonction:public.caisse_formation_regler",
+        "fonction:public.caisse_test_actif",
+        "fonction:public.caisse_ticket_formation",
+        "index:public.caisse_formation.idx_caisse_formation_par",
+        "policy:public.caisse_formation.caisse_formation_select",
+        "table:public.caisse_formation+"
+      ]
+    },
+    {
+      "id": "20261203_carte_qr_langues_stats",
+      "source": {
+        "chemin": "supabase/migrations/20261203_carte_qr_langues_stats.sql",
+        "blob": "dea920d6a0d4b2c317c5c85772869fc9aba50983"
+      },
+      "sha256": "6ddde7518a3a090f0c1aed52e79411a730b52bbe27577f191be8d8b8d9ba3553",
+      "sha256Local": "6ddde7518a3a090f0c1aed52e79411a730b52bbe27577f191be8d8b8d9ba3553",
+      "fichierLocal": "20261202100005_app_20261203_carte_qr_langues_stats.sql",
+      "dependances": [
+        "20261202b_carte_qr_service"
+      ],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-03",
+        "par": "lot P0-B1-E2",
+        "constats": [
+          "cartes_graphiques.langue et groupe, tables carte_traductions (écriture avec le droit recettes) et carte_consultations (compteurs agrégés, aucune donnée personnelle).",
+          "carte_compter : SECURITY DEFINER exécutable par anon ; carte_publique recréée, même signature.",
+          "Aucun appel HTTP, secret ni donnée réelle ; sans begin ni commit."
+        ]
+      },
+      "production": {
+        "statut": "documentee",
+        "preuves": [
+          "Mémoire du projet (carte-qr-lot4-lecture-pdf) : appliquée le 03.12.2026 à 04:05, main 80393a9f."
+        ]
+      },
+      "effets": [
+        "colonne:public.cartes_graphiques.groupe",
+        "colonne:public.cartes_graphiques.langue",
+        "contrainte:public.cartes_graphiques.cartes_graphiques_langue_liste",
+        "fonction:public.carte_compter",
+        "fonction:public.carte_publique",
+        "index:public.carte_consultations.idx_carte_consultations_etab_jour",
+        "index:public.carte_consultations.idx_carte_consultations_plat",
+        "index:public.cartes_graphiques.uq_cartes_graphiques_groupe_langue",
+        "policy:public.carte_consultations.carte_consultations_select",
+        "policy:public.carte_traductions.carte_traductions_ajout",
+        "policy:public.carte_traductions.carte_traductions_lecture",
+        "policy:public.carte_traductions.carte_traductions_modif",
+        "policy:public.carte_traductions.carte_traductions_suppr",
+        "table:public.carte_consultations+",
+        "table:public.carte_traductions+"
+      ]
+    },
+    {
+      "id": "20261127_roles_hotel_droits",
+      "source": {
+        "chemin": "supabase/migrations/20261127_roles_hotel_droits.sql",
+        "blob": "e6fc8cd3f09a59d33ae05cadabe7734bd037e83e"
+      },
+      "sha256": "6ac543a9329357b2ad0c7f2512c031dcbe5c5680d1003a73b454e16cb9a1edd6",
+      "sha256Local": "6ac543a9329357b2ad0c7f2512c031dcbe5c5680d1003a73b454e16cb9a1edd6",
+      "fichierLocal": "20261202100006_app_20261127_roles_hotel_droits.sql",
+      "dependances": [],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-03",
+        "par": "lot P0-B1-E2",
+        "constats": [
+          "Étend par ALTER POLICY dynamique 41 policies (20 du droit previsions, 1 de groupes, 20 de planning) et réécrit 4 fonctions pour la réception et la gouvernante ; ajoute chambre_remettre_en_service (SECURITY DEFINER, authenticated).",
+          "Comptes contrôlés par la migration elle-même ; prédits sur le texte du snapshot : 20, 1 et 20 policies, un seul appel à remplacer dans chacune des 4 fonctions.",
+          "Touche des tables RH (absences, contrats_travail, shifts, planning_*) : le droit Modifier du planning passe par défaut à la gouvernante.",
+          "Effets dynamiques ajoutés à la main après lecture (policies calculées sur le snapshot, fonctions nommées dans le bloc do). Aucun appel HTTP, secret ni donnée réelle ; begin et commit dans le fichier."
+        ]
+      },
+      "production": {
+        "statut": "inconnue",
+        "preuves": [
+          "Non appliquée le 01.12.2026 à 21:47 UTC (docs/LOT0-DEVIS-GROUPES-2026-12-01.md) ; absente du snapshot du 02.12.2026 à 22:49.",
+          "Fusionnée dans main le 03.12.2026 à 14:17 (94f1ed5c, premier parent 6787f3aa) ; aucune trace d'application relevée dans le dépôt ni dans la mémoire du projet."
+        ]
+      },
+      "effets": [
+        "fonction:public.chambre_remettre_en_service",
+        "fonction:public.echange_decider",
+        "fonction:public.groupe_evenements_avant_maj",
+        "fonction:public.peut_pointer_pour",
+        "fonction:public.planning_modeles_remplacer",
+        "policy:public.absences.absences_delete",
+        "policy:public.absences.absences_insert",
+        "policy:public.absences.absences_select",
+        "policy:public.absences.absences_update",
+        "policy:public.contrats_travail.contrats_travail_delete",
+        "policy:public.contrats_travail.contrats_travail_insert",
+        "policy:public.contrats_travail.contrats_travail_select",
+        "policy:public.contrats_travail.contrats_travail_update",
+        "policy:public.groupe_evenements.groupe_evenements_insert",
+        "policy:public.planning_groupe_membres.planning_groupe_membres_delete",
+        "policy:public.planning_groupe_membres.planning_groupe_membres_insert",
+        "policy:public.planning_groupe_membres.planning_groupe_membres_update",
+        "policy:public.planning_groupes.planning_groupes_delete",
+        "policy:public.planning_groupes.planning_groupes_insert",
+        "policy:public.planning_groupes.planning_groupes_update",
+        "policy:public.planning_modeles.planning_modeles_delete",
+        "policy:public.planning_modeles.planning_modeles_insert",
+        "policy:public.planning_modeles.planning_modeles_update",
+        "policy:public.resa_clients.resa_clients_insert",
+        "policy:public.resa_clients.resa_clients_update",
+        "policy:public.reservation_tables.reservation_tables_delete",
+        "policy:public.reservation_tables.reservation_tables_insert",
+        "policy:public.reservation_tags.reservation_tags_delete",
+        "policy:public.reservation_tags.reservation_tags_insert",
+        "policy:public.reservations.reservations_insert",
+        "policy:public.reservations.reservations_update",
+        "policy:public.salle_elements.salle_elements_delete",
+        "policy:public.salle_elements.salle_elements_insert",
+        "policy:public.salle_elements.salle_elements_update",
+        "policy:public.salle_tables.salle_tables_delete",
+        "policy:public.salle_tables.salle_tables_insert",
+        "policy:public.salle_tables.salle_tables_update",
+        "policy:public.salle_tables_service.salle_tables_service_delete",
+        "policy:public.salle_tables_service.salle_tables_service_insert",
+        "policy:public.salle_tables_service.salle_tables_service_update",
+        "policy:public.salles.salles_delete",
+        "policy:public.salles.salles_insert",
+        "policy:public.salles.salles_update",
+        "policy:public.shifts.shifts_delete",
+        "policy:public.shifts.shifts_insert",
+        "policy:public.shifts.shifts_update"
+      ]
+    }
+  ],
+  "sandboxOverlays": [
+    {
+      "fichier": "20261201000000_privileges_comme_la_prod.sql",
+      "sha256": "812c29e2b50922cbf4eaf2524f5aa606c467ece96d1f514e0d7444d513d4eece",
+      "position": "avant-snapshot",
+      "role": "droits par défaut de la pile locale ramenés à ceux de la production avant le snapshot (lot P0-A)"
+    },
+    {
+      "fichier": "20261203000000_stockage_politiques.sql",
+      "sha256": "34680ba4d1c69a445c98d10d8b30aa9279c24c7a2c193ae9e1ec56d95e3d6c56",
+      "position": "apres-migrations",
+      "role": "policies de storage.objects reconstituées, comparées au relevé de production du 03.12.2026 (lot P0-A.1)"
+    },
+    {
+      "fichier": "20261203000001_pg_net_liste_blanche.sql",
+      "sha256": "55e88d5d55d6742c9425539f0444e83f2825aaa6203ebb73411700610a929a53",
+      "position": "apres-migrations",
+      "role": "liste blanche pg_net : seul le simulacre local est joignable (lot P0-A.1)"
+    }
+  ],
+  "sandboxSeeds": [
+    {
+      "fichier": "seed/00-identite.sql",
+      "role": "marqueur de la base locale (devenv.identite), vérifié avant toute remise à zéro"
+    },
+    {
+      "fichier": "seed/10-reference.sql",
+      "role": "établissements et réglages synthétiques"
+    },
+    {
+      "fichier": "seed/20-personas.sql",
+      "role": "personas synthétiques, généré à chaque remise à zéro, non versionné"
+    },
+    {
+      "fichier": "seed/30-donnees.sql",
+      "role": "données synthétiques déterministes (graine, référence, taille), généré, non versionné"
+    }
+  ],
+  "extensions": {
+    "pg_net": {
+      "production": "0.20.0",
+      "local": "0.20.4",
+      "status": "known-difference",
+      "ticket": "P0-B-18",
+      "effet": "net.http_post et net.http_get sont SECURITY INVOKER en production, SECURITY DEFINER avec des droits nommés en local (P0-B1-PLAN, section 2)."
+    }
+  },
+  "knownDifferences": [
+    {
+      "objet": "extension pg_net",
+      "detail": "version 0.20.0 en production, 0.20.4 en local (P0-B-18)."
+    },
+    {
+      "objet": "schéma devenv",
+      "detail": "propre à la base locale (marqueur, liste blanche pg_net) ; écarté de la comparaison du schéma."
+    },
+    {
+      "objet": "écarts de forme",
+      "detail": "CHECK aplatis au rechargement, SET SESSION AUTHORIZATION, virgule finale d'une ligne de CREATE TABLE : écartés et comptés par la comparaison."
+    },
+    {
+      "objet": "stockage",
+      "detail": "absent de l'export du schéma ; buckets et policies comparés au relevé de production en lecture seule du 03.12.2026."
+    },
+    {
+      "objet": "20261127_roles_hotel_droits",
+      "detail": "appliquée en local parce qu'elle est dans la cible ; son application en production n'est pas établie."
+    }
+  ],
+  "excludedMigrations": [
+    {
+      "motif": "supabase/migrations/*.rollback.sql",
+      "raison": "retours arrière : jamais rejoués automatiquement."
+    },
+    {
+      "motif": "supabase/migrations/data-*/",
+      "raison": "corrections de données réelles : jamais rejouées."
+    },
+    {
+      "motif": "supabase/essais/*",
+      "raison": "essais sur base jetable des sessions de chaque lot (dont jouer.sh) : jamais rejoués."
+    },
+    {
+      "motif": "supabase/verifications/*",
+      "raison": "requêtes de vérification en lecture seule, pas des migrations."
+    },
+    {
+      "motif": "supabase/migrations/ antérieures au snapshot, dont 20261202_cartes_graphiques, 20261202_devis_moteur_tva, 20261202_groupes_menu_personnalise, 20261202_reglages_maison_menu, 20261203_devis_catalogue, 20261204_devis_versions, 20261205_devis_prix_ht",
+      "raison": "contenues dans le snapshot : leurs objets figurent dans l'export du 02.12.2026 (vérifié par lecture du texte, lot P0-B1-E2)."
+    },
+    {
+      "motif": "branches locales non fusionnées : claude/ld-demarrage-41df21 (20261030_demarrage.sql), feat/inventaire-hors-ligne-previsions (20260810_inventaire_saisie_offline.sql), claude/busy-zhukovsky-ed97b1 et claude/pensive-jemison-d8b51c (data-20260929-dlc-woodland-automne)",
+      "raison": "hors de la cible ; la dernière est une correction de données réelles."
+    }
+  ],
+  "lastIndependentComparison": {
+    "date": "2026-12-03",
+    "lot": "P0-B1-E2",
+    "outil": "npm run db:comparer-schema",
+    "reference": "export brut du 02.12.2026 hors dépôt (exportBrut), jamais la base locale",
+    "niveaux": [
+      {
+        "niveau": "snapshot contre export brut",
+        "resultat": "conforme",
+        "detail": "empreintes des deux fichiers bruts conformes ; nettoyerExport redonne exactement le snapshot versionné."
+      },
+      {
+        "niveau": "base locale reconstruite contre snapshot",
+        "resultat": "conforme",
+        "detail": "écart entièrement attribué aux migrations du manifeste : 883 lignes (70 seulement dans la référence, 813 seulement en local) sur 157 objets ; 0 écart non attribué, 0 effet sans trace."
+      },
+      {
+        "niveau": "stockage contre relevé de production du 03.12.2026",
+        "resultat": "conforme",
+        "detail": "19 éléments, 0 écart."
+      }
+    ],
+    "pariteProductionActualisee": "non vérifiée : aucun relevé distant après le 02.12.2026 pour le schéma et le 03.12.2026 pour le stockage."
+  }
+}
