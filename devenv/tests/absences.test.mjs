@@ -1,0 +1,519 @@
+// Confidentialité des motifs d'absence (lot P0-B-03, 03.12.2026) : l'équipe
+// sait qui est absent et quand, pas pourquoi. Le motif réel vit dans
+// public.absences_motifs, lu par la personne concernée ou le droit
+// « Voir les motifs des absences » (absences_motifs) ; absences.motif ne garde
+// que la valeur neutre 'absence'.
+//
+// Migrations installées dans la base locale :
+//   supabase/migrations/20261203_absences_motifs_expand.sql
+//   supabase/migrations/20261203_absences_motifs_contract.sql
+//
+// Base locale seulement. Essais par l'API avec de vrais jetons locaux et par le
+// vrai service Realtime local, sur des comptes et des absences d'essai marqués
+// (MARQUE), retirés à la fin. Motifs synthétiques choisis différents de la
+// valeur neutre (formation, vacances, conge) : leur présence inattendue se
+// voit. Ce que le client reçoit est relu, pas ce qu'un écran afficherait. Les
+// droits personnalisés se règlent sur des comptes d'essai ; le droit d'un rôle
+// (table permissions) s'essaie dans une transaction annulée.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { connecter, clientAnonyme, clientService, persona, psql, sqlTexte } from './outils.mjs';
+import { MOT_DE_PASSE_LOCAL } from '../scripts/generer-donnees.mjs';
+
+const A = 'etab-alpha';
+const B = 'etab-beta';
+const MARQUE = `essai-p0b03-${Date.now().toString(36)}`;
+const L = sqlTexte;
+const NEUTRE = 'absence';
+const fichier = (nom) => new URL(`../../supabase/migrations/${nom}`, import.meta.url);
+const EXPAND = fichier('20261203_absences_motifs_expand.sql');
+const EXPAND_RETOUR = fichier('20261203_absences_motifs_expand.rollback.sql');
+const CONTRACT = fichier('20261203_absences_motifs_contract.sql');
+const CONTRACT_RETOUR = fichier('20261203_absences_motifs_contract.rollback.sql');
+const c = {};
+const u = {}; // comptes d'essai : { id, client }
+const comptes = [];
+let service;
+let n = 0;
+const nouvelId = (s) => `${MARQUE}-${s}-${(n += 1)}`;
+const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function compteEssai(libelle, role, etabs, perms = null) {
+  const email = `${MARQUE}-${libelle}@essai.test`;
+  const { data, error } = await service.auth.admin.createUser({ email, password: MOT_DE_PASSE_LOCAL, email_confirm: true });
+  if (error) throw new Error(`compte d'essai ${libelle} : ${error.message}`);
+  const uid = data.user.id;
+  comptes.push(uid);
+  psql(`insert into public.profiles (id, email, prenom, nom, role, etablissement_ids, actif)
+    values (${L(uid)}, ${L(email)}, 'Essai', ${L(libelle)}, ${L(role)}, array[${etabs.map(L).join(',')}]::text[], true);`);
+  if (perms) droits(uid, perms);
+  const client = clientAnonyme();
+  const r = await client.auth.signInWithPassword({ email, password: MOT_DE_PASSE_LOCAL });
+  if (r.error) throw new Error(`connexion du compte d'essai ${libelle} : ${r.error.message}`);
+  return { id: uid, client };
+}
+
+const droits = (uid, perms) => psql(`insert into public.permissions_utilisateurs (user_id, perms) values (${L(uid)}, ${L(JSON.stringify(perms))}::jsonb)
+  on conflict (user_id) do update set perms = excluded.perms;`);
+
+// Absence posée par le rôle de service (le déclencheur s'applique : motif réel
+// dans absences_motifs, valeur neutre dans absences).
+function absence({ etab = A, userId, motif, statut = 'acceptee', debut = '2027-03-01', fin = '2027-03-02', s = 'abs' }) {
+  const id = nouvelId(s);
+  psql(`insert into public.absences (id, etablissement_id, user_id, motif, date_debut, date_fin, statut)
+    values (${L(id)}, ${L(etab)}, ${L(userId)}, ${L(motif)}, ${L(debut)}, ${L(fin)}, ${L(statut)});`);
+  return id;
+}
+
+const motifReel = (id) => psql(`select coalesce((select motif from public.absences_motifs where absence_id = ${L(id)}), '-');`);
+const motifTable = (id) => psql(`select coalesce((select motif from public.absences where id = ${L(id)}), '-');`);
+
+async function lire(client, table, colonne, id, colonnes = '*') {
+  const { data, error } = await client.from(table).select(colonnes).eq(colonne, id);
+  return { data: data || [], error };
+}
+const lireAbsence = (client, id, colonnes) => lire(client, 'absences', 'id', id, colonnes);
+const lireMotif = (client, id) => lire(client, 'absences_motifs', 'absence_id', id);
+
+before(async () => {
+  service = clientService();
+  for (const cle of ['consultant', 'patron_multi', 'patron_alpha', 'resp_cuisine_alpha', 'cuisinier_alpha', 'serveur_alpha', 'hote_alpha', 'desactive_alpha',
+    'patron_beta', 'gouvernante_beta', 'receptionniste_beta']) c[cle] = await connecter(cle);
+  c.anonyme = clientAnonyme();
+  u.salarie = await compteEssai('salarie', 'cuisinier', [A]);
+  u.collegue = await compteEssai('collegue', 'cuisinier', [A]);
+  u.chef = await compteEssai('chef', 'resp_cuisine', [A], { 'manage:absences_motifs': true });
+  u.patronSans = await compteEssai('patron-sans', 'patron', [A], { 'manage:absences_motifs': false });
+  u.fdc = await compteEssai('fdc', 'femme_de_chambre', [B]);
+});
+
+after(async () => {
+  for (const x of [...Object.values(c), ...Object.values(u).map((v) => v.client)]) await x.removeAllChannels?.();
+  psql(`delete from public.absences where id like ${L(`${MARQUE}%`)} or user_id in (select id from public.profiles where email like ${L(`${MARQUE}%`)});
+    delete from public.permissions_utilisateurs where user_id in (select id from public.profiles where email like ${L(`${MARQUE}%`)});
+    delete from public.profiles where email like ${L(`${MARQUE}%`)};`);
+  for (const uid of comptes) await service.auth.admin.deleteUser(uid);
+  const restes = psql(`select (select count(*) from public.absences where id like ${L(`${MARQUE}%`)})
+    + (select count(*) from public.absences_motifs where absence_id like ${L(`${MARQUE}%`)})
+    + (select count(*) from public.profiles where email like ${L(`${MARQUE}%`)})
+    + (select count(*) from auth.users where email like ${L(`${MARQUE}%`)});`);
+  assert.equal(restes, '0', 'aucune absence, aucun motif ni aucun compte d\'essai ne reste');
+});
+
+// ── Lecture ───────────────────────────────────────────────────────────────────
+
+test('absences : la personne concernée lit ses absences et leurs motifs, demande comprise', async () => {
+  const acceptee = absence({ userId: u.salarie.id, motif: 'formation' });
+  const demande = absence({ userId: u.salarie.id, motif: 'vacances', statut: 'demande', debut: '2027-04-01', fin: '2027-04-05' });
+  for (const id of [acceptee, demande]) {
+    const { data } = await lireAbsence(u.salarie.client, id);
+    assert.equal(data.length, 1, 'sa ligne d\'absence');
+    assert.equal(data[0].motif, NEUTRE, 'absences.motif ne porte que la valeur neutre');
+  }
+  assert.equal((await lireMotif(u.salarie.client, acceptee)).data[0]?.motif, 'formation');
+  assert.equal((await lireMotif(u.salarie.client, demande)).data[0]?.motif, 'vacances');
+});
+
+test('absences : un collègue voit l\'absence acceptée et sa période, jamais le motif ; ni la demande', async () => {
+  const acceptee = absence({ userId: u.salarie.id, motif: 'formation' });
+  const demande = absence({ userId: u.salarie.id, motif: 'vacances', statut: 'demande', debut: '2027-04-01', fin: '2027-04-05' });
+  for (const lecteur of [u.collegue.client, c.cuisinier_alpha, c.serveur_alpha, c.hote_alpha]) {
+    const { data } = await lireAbsence(lecteur, acceptee);
+    assert.equal(data.length, 1, 'l\'absence acceptée reste visible (planning)');
+    assert.deepEqual([data[0].date_debut, data[0].date_fin, data[0].motif], ['2027-03-01', '2027-03-02', NEUTRE]);
+    assert.equal((await lireMotif(lecteur, acceptee)).data.length, 0, 'aucun motif confidentiel');
+    assert.equal((await lireAbsence(lecteur, demande)).data.length, 0, 'la demande d\'un autre reste invisible');
+    assert.equal((await lireMotif(lecteur, demande)).data.length, 0);
+  }
+});
+
+test('absences : le gestionnaire du planning sans le droit voit périodes et demandes, sans motif', async () => {
+  const demande = absence({ userId: u.salarie.id, motif: 'vacances', statut: 'demande' });
+  for (const lecteur of [c.resp_cuisine_alpha, u.patronSans.client]) {
+    const { data } = await lireAbsence(lecteur, demande);
+    assert.equal(data.length, 1, 'la demande à décider est visible');
+    assert.equal(data[0].motif, NEUTRE);
+    assert.equal((await lireMotif(lecteur, demande)).data.length, 0, 'motif réservé au droit absences_motifs');
+  }
+});
+
+test('absences : patron et consultant habilités lisent le motif ; une autre maison non', async () => {
+  const id = absence({ userId: u.salarie.id, motif: 'formation' });
+  for (const lecteur of [c.patron_alpha, c.consultant, c.patron_multi]) {
+    assert.equal((await lireMotif(lecteur, id)).data[0]?.motif, 'formation');
+  }
+  assert.equal((await lireAbsence(c.patron_beta, id)).data.length, 0, 'autre maison : pas l\'absence');
+  assert.equal((await lireMotif(c.patron_beta, id)).data.length, 0, 'autre maison : pas le motif');
+});
+
+test('absences : droit personnalisé accordé, retiré, rendu ; droit d\'un rôle', async () => {
+  const id = absence({ userId: u.salarie.id, motif: 'formation' });
+  assert.equal((await lireMotif(u.chef.client, id)).data[0]?.motif, 'formation', 'chef de cuisine avec la case cochée');
+  droits(u.chef.id, { 'manage:absences_motifs': false });
+  assert.equal((await lireMotif(u.chef.client, id)).data.length, 0, 'case retirée : plus de motif');
+  droits(u.chef.id, { 'manage:absences_motifs': true });
+  assert.equal((await lireMotif(u.chef.client, id)).data.length, 1, 'case rendue');
+  assert.equal((await lireMotif(u.patronSans.client, id)).data.length, 0, 'patron dont la case est décochée');
+  // Droit du rôle (table permissions), dans une transaction annulée.
+  const sortie = psql(`begin;
+insert into public.permissions (role_key, perms) values ('hote', '{"manage:absences_motifs": true}'::jsonb)
+  on conflict (role_key) do update set perms = public.permissions.perms || excluded.perms;
+set local role authenticated;
+select set_config('request.jwt.claims', json_build_object('sub', ${L(persona('hote_alpha').id)}, 'role', 'authenticated')::text, true);
+select 'role=' || count(*) from public.absences_motifs where absence_id = ${L(id)};
+rollback;`);
+  assert.match(sortie, /role=1/, 'la case du rôle hôte ouvre le motif');
+  assert.equal((await lireMotif(c.hote_alpha, id)).data.length, 0, 'sans la case, l\'hôte ne lit rien');
+});
+
+test('absences : maisons de l\'hôtel (gouvernante, réception) et multisite', async () => {
+  const id = absence({ etab: B, userId: u.fdc.id, motif: 'vacances' });
+  for (const lecteur of [c.gouvernante_beta, c.receptionniste_beta]) {
+    const { data } = await lireAbsence(lecteur, id);
+    assert.equal(data[0]?.motif, NEUTRE, 'absence visible, motif neutre');
+    assert.equal((await lireMotif(lecteur, id)).data.length, 0, 'motif non communiqué par défaut');
+  }
+  for (const lecteur of [c.patron_beta, c.patron_multi, c.consultant]) assert.equal((await lireMotif(lecteur, id)).data[0]?.motif, 'vacances');
+  for (const lecteur of [c.patron_alpha, u.chef.client]) {
+    assert.equal((await lireAbsence(lecteur, id)).data.length, 0, 'Alpha ne lit pas Bêta');
+    assert.equal((await lireMotif(lecteur, id)).data.length, 0);
+  }
+});
+
+test('absences : compte désactivé avec une session ouverte, anonyme', async () => {
+  const id = absence({ userId: u.salarie.id, motif: 'formation' });
+  const parti = await compteEssai('parti', 'cuisinier', [A]);
+  const propre = absence({ userId: parti.id, motif: 'vacances' });
+  assert.equal((await lireMotif(parti.client, propre)).data[0]?.motif, 'vacances', 'actif : il lit son motif');
+  psql(`update public.profiles set actif = false where id = ${L(parti.id)};`);
+  for (const [client, libelle] of [[parti.client, 'compte désactivé (session d\'avant)'], [c.desactive_alpha, 'persona désactivé'], [c.anonyme, 'anonyme']]) {
+    for (const t of ['absences', 'absences_motifs']) {
+      const { data } = await client.from(t).select('*');
+      assert.equal((data || []).length, 0, `${libelle} : rien dans ${t}, pas même les siennes`);
+    }
+  }
+  assert.equal(motifReel(propre), 'vacances', 'les données restent, seule la lecture est fermée');
+  assert.equal((await lireMotif(c.desactive_alpha, id)).data.length, 0);
+});
+
+test('absences : anciennes lectures (select * et select motif) ne rendent jamais un motif réel', async () => {
+  absence({ userId: u.salarie.id, motif: 'formation' });
+  absence({ userId: u.salarie.id, motif: 'vacances', debut: '2027-05-01', fin: '2027-05-02' });
+  for (const lecteur of [u.collegue.client, c.resp_cuisine_alpha, c.patron_alpha]) {
+    const etoile = await lecteur.from('absences').select('*').eq('etablissement_id', A);
+    assert.ifError(etoile.error);
+    assert.ok(etoile.data.length > 0);
+    assert.deepEqual([...new Set(etoile.data.map((r) => r.motif))], [NEUTRE], 'select(\'*\') : valeur neutre partout');
+    const motif = await lecteur.from('absences').select('motif').eq('user_id', u.salarie.id);
+    assert.deepEqual([...new Set((motif.data || []).map((r) => r.motif))], [NEUTRE]);
+  }
+  const siens = await u.collegue.client.from('absences_motifs').select('*');
+  assert.equal(siens.data.filter((m) => m.user_id !== u.collegue.id).length, 0, 'absences_motifs : jamais le motif d\'un autre');
+});
+
+// ── Écriture ──────────────────────────────────────────────────────────────────
+
+test('absences : créations légitimes (demande pour soi, saisie du planning), motif réel gardé', async () => {
+  const d = await u.salarie.client.from('absences').insert({ id: nouvelId('demande'), etablissement_id: A, user_id: u.salarie.id, motif: 'vacances',
+    date_debut: '2027-06-01', date_fin: '2027-06-03', statut: 'demande' }).select('id, statut, date_debut, date_fin').single();
+  assert.ifError(d.error);
+  assert.equal(motifReel(d.data.id), 'vacances', 'demande : motif saisi gardé');
+  assert.equal(motifTable(d.data.id), NEUTRE);
+  const p = await c.resp_cuisine_alpha.from('absences').insert({ id: nouvelId('saisie'), etablissement_id: A, user_id: u.salarie.id, motif: 'conge',
+    date_debut: '2027-06-10', date_fin: '2027-06-10' }).select('id, statut').single();
+  assert.ifError(p.error);
+  assert.equal(motifReel(p.data.id), 'conge', 'saisie par le gestionnaire sans le droit : motif gardé');
+  assert.equal((await lireMotif(c.resp_cuisine_alpha, p.data.id)).data.length, 0, 'il ne le relit pas');
+  const autre = await u.salarie.client.from('absences').insert({ id: nouvelId('pour-autre'), etablissement_id: A, user_id: u.collegue.id, motif: 'conge',
+    date_debut: '2027-06-10', date_fin: '2027-06-10', statut: 'demande' });
+  assert.ok(autre.error, 'une demande pour un collègue reste refusée');
+});
+
+test('absences : ancien bundle, création avec insert().select() : ligne neutre rendue, motif réel gardé', async () => {
+  const r = await c.patron_alpha.from('absences').insert({ id: nouvelId('ancien'), etablissement_id: A, user_id: u.salarie.id, motif: 'formation',
+    date_debut: '2027-07-01', date_fin: '2027-07-01' }).select().single();
+  assert.ifError(r.error);
+  assert.equal(r.data.motif, NEUTRE, 'la ligne rendue porte la valeur neutre');
+  assert.equal(motifReel(r.data.id), 'formation', 'le motif saisi est conservé dans absences_motifs');
+});
+
+test('absences : ancien bundle qui modifie dates ou statut et renvoie la valeur neutre : le motif réel ne bouge pas', async () => {
+  const id = absence({ userId: u.salarie.id, motif: 'vacances', statut: 'demande' });
+  const decider = await c.resp_cuisine_alpha.from('absences').update({ statut: 'acceptee', updated_at: new Date().toISOString() })
+    .eq('id', id).eq('statut', 'demande').select();
+  assert.ifError(decider.error);
+  assert.equal(decider.data[0]?.motif, NEUTRE);
+  assert.equal(motifReel(id), 'vacances', 'décision : motif réel intact');
+  const ligneEntiere = { ...decider.data[0], date_fin: '2027-03-04' };
+  delete ligneEntiere.created_at;
+  const r = await c.resp_cuisine_alpha.from('absences').update(ligneEntiere).eq('id', id).select('id, date_fin, motif');
+  assert.ifError(r.error);
+  assert.equal(r.data[0]?.date_fin, '2027-03-04');
+  assert.equal(motifReel(id), 'vacances', 'la ligne renvoyée avec motif = valeur neutre n\'écrase pas le motif réel');
+});
+
+test('absences : modifier le motif demande le droit ; correction administrative par la voie confidentielle', async () => {
+  const id = absence({ userId: u.salarie.id, motif: 'formation' });
+  const sans = await c.resp_cuisine_alpha.from('absences').update({ motif: 'vacances' }).eq('id', id).select('id');
+  assert.equal(sans.error?.details, 'ABSENCE_MOTIF_RESERVE', `gestionnaire sans le droit : ${JSON.stringify(sans.error)}`);
+  assert.equal(motifReel(id), 'formation');
+  const collegue = await u.collegue.client.from('absences').update({ motif: 'vacances' }).eq('id', id).select('id');
+  assert.equal((collegue.data || []).length, 0, 'un collègue ne modifie pas l\'absence d\'un autre');
+  assert.equal(motifReel(id), 'formation');
+  const avec = await c.patron_alpha.from('absences').update({ motif: 'vacances' }).eq('id', id).select('id, motif');
+  assert.ifError(avec.error);
+  assert.equal(avec.data[0]?.motif, NEUTRE, 'la colonne reste neutre');
+  assert.equal(motifReel(id), 'vacances', 'motif réel modifié par le patron');
+  // Voie confidentielle (RPC) : refus puis correction, valeur neutre comprise.
+  for (const [client, libelle] of [[u.collegue.client, 'collègue'], [c.resp_cuisine_alpha, 'gestionnaire sans le droit'], [c.patron_beta, 'autre maison'],
+    [c.desactive_alpha, 'compte désactivé'], [u.patronSans.client, 'patron sans la case']]) {
+    const r = await client.rpc('absence_motif_corriger', { p_absence_id: id, p_motif: 'conge' });
+    assert.equal(r.error?.details, 'ABSENCE_MOTIF_RESERVE', `${libelle} : ${JSON.stringify(r.error)}`);
+  }
+  const anon = await c.anonyme.rpc('absence_motif_corriger', { p_absence_id: id, p_motif: 'conge' });
+  assert.ok(anon.error, 'anonyme refusé');
+  assert.equal(motifReel(id), 'vacances', 'aucun refus n\'a rien changé');
+  assert.ifError((await u.chef.client.rpc('absence_motif_corriger', { p_absence_id: id, p_motif: 'absence' })).error);
+  assert.equal(motifReel(id), 'absence', 'correction vers « absence » par la voie confidentielle (chef habilité)');
+  const inconnu = await c.patron_alpha.rpc('absence_motif_corriger', { p_absence_id: id, p_motif: 'maladie' });
+  assert.equal(inconnu.error?.details, 'ABSENCE_MOTIF_INCONNU');
+  assert.equal(motifTable(id), NEUTRE);
+});
+
+test('absences : la ligne confidentielle suit l\'absence (personne, maison, suppression)', async () => {
+  const id = absence({ userId: u.salarie.id, motif: 'formation' });
+  // Un gestionnaire du planning sans le droit ne s'attribue pas l'absence d'un
+  // collègue pour lire son motif (revue de sécurité du 03.12.2026).
+  const vol = await c.resp_cuisine_alpha.from('absences').update({ user_id: persona('resp_cuisine_alpha').id }).eq('id', id).select('id');
+  assert.equal(vol.error?.details, 'ABSENCE_MOTIF_RESERVE', `réattribution sans le droit : ${JSON.stringify(vol)}`);
+  assert.equal(psql(`select user_id || ':' || motif from public.absences_motifs where absence_id = ${L(id)};`), `${u.salarie.id}:formation`, 'rien n\'a bougé');
+  const parChef = await u.chef.client.from('absences').update({ user_id: u.collegue.id }).eq('id', id).select('id');
+  assert.ifError(parChef.error);
+  assert.equal(parChef.data?.length, 1, 'réattribution par une personne habilitée');
+  assert.equal(psql(`select user_id from public.absences_motifs where absence_id = ${L(id)};`), u.collegue.id);
+  psql(`update public.absences set user_id = ${L(u.salarie.id)} where id = ${L(id)};`);
+  assert.equal(psql(`select user_id from public.absences_motifs where absence_id = ${L(id)};`), u.salarie.id, 'retour par le rôle de service');
+  psql(`update public.absences set user_id = ${L(u.collegue.id)} where id = ${L(id)};`);
+  assert.equal(psql(`select user_id from public.absences_motifs where absence_id = ${L(id)};`), u.collegue.id);
+  assert.equal((await lireMotif(u.collegue.client, id)).data[0]?.motif, 'formation', 'la nouvelle personne lit le motif');
+  assert.equal((await lireMotif(u.salarie.client, id)).data.length, 0, 'l\'ancienne non');
+  const r = await c.patron_alpha.from('absences').delete().eq('id', id).select('id');
+  assert.equal(r.data?.length, 1);
+  assert.equal(motifReel(id), '-', 'suppression : le motif part avec l\'absence');
+  assert.throws(() => psql(`begin;
+insert into public.absences_motifs (absence_id, etablissement_id, user_id, motif) values (${L(nouvelId('orphelin'))}, ${L(A)}, ${L(u.salarie.id)}, 'conge');
+commit;`), /absences_motifs_absence_id_fkey/, 'un motif sans absence est refusé à la validation');
+});
+
+// ── Temps réel ────────────────────────────────────────────────────────────────
+
+async function abonner(client, table, recus, nom) {
+  const { data } = await client.auth.getSession();
+  if (data.session) client.realtime.setAuth(data.session.access_token);
+  return new Promise((resolve, reject) => {
+    const minuterie = setTimeout(() => reject(new Error(`abonnement ${nom} sans réponse`)), 15000);
+    const canal = client.channel(`${MARQUE}-${nom}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table }, (p) => recus.push({ type: p.eventType, new: p.new, old: p.old }))
+      .subscribe((etat, err) => {
+        if (etat === 'SUBSCRIBED') { clearTimeout(minuterie); resolve(canal); }
+        if (etat === 'CHANNEL_ERROR' || etat === 'TIMED_OUT') { clearTimeout(minuterie); reject(new Error(`${nom} : ${etat} ${err?.message || ''}`)); }
+      });
+  });
+}
+
+test('temps réel : INSERT, UPDATE et DELETE d\'absences ne portent jamais le motif ; absences_motifs n\'est pas publiée', async () => {
+  assert.equal(psql(`select count(*) from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'absences_motifs';`), '0', 'absences_motifs hors publication');
+  assert.equal(psql(`select relreplident from pg_class where oid = 'public.absences'::regclass;`), 'd', 'anciennes valeurs : la clé seule');
+  const recus = { collegue: [], patron: [], motifs: [], chef: [], desactive: [], beta: [] };
+  await abonner(u.collegue.client, 'absences', recus.collegue, 'collegue');
+  await abonner(c.patron_alpha, 'absences', recus.patron, 'patron');
+  await abonner(u.chef.client, 'absences_motifs', recus.motifs, 'chef-motifs');
+  await abonner(c.desactive_alpha, 'absences', recus.desactive, 'desactive');
+  await abonner(c.patron_beta, 'absences', recus.beta, 'beta');
+  await attendre(1500);
+  const id = absence({ userId: u.salarie.id, motif: 'formation', s: 'temps-reel' });
+  const demande = absence({ userId: u.salarie.id, motif: 'vacances', statut: 'demande', s: 'temps-reel-demande' });
+  await attendre(800);
+  psql(`update public.absences set date_fin = '2027-03-05' where id = ${L(id)};`);
+  await attendre(800);
+  // Réabonnement après un changement de droit : la case ne change rien à ce que
+  // le temps réel envoie (la valeur neutre pour tous).
+  droits(u.chef.id, { 'manage:absences_motifs': false });
+  await abonner(u.chef.client, 'absences', recus.chef, 'chef-reabonne');
+  await attendre(1000);
+  psql(`update public.absences set statut = 'acceptee' where id = ${L(demande)};`);
+  await attendre(800);
+  psql(`delete from public.absences where id in (${L(id)}, ${L(demande)});`);
+  // Les autres fichiers de test tournent en même temps et écrivent aussi des
+  // absences : les comptes ne portent que sur les deux absences de ce test.
+  // Le contrôle des motifs et des clés, lui, porte sur tous les événements.
+  const nos = (liste) => liste.filter((e) => [id, demande].includes(e.new?.id ?? e.old?.id));
+  const types = (liste) => nos(liste).map((e) => e.type);
+  const compte = (liste, t) => types(liste).filter((x) => x === t).length;
+  for (let i = 0; i < 30 && (compte(recus.collegue, 'DELETE') < 2 || compte(recus.patron, 'DELETE') < 2 || compte(recus.chef, 'DELETE') < 2); i += 1) await attendre(300);
+  droits(u.chef.id, { 'manage:absences_motifs': true });
+
+  const tout = [...recus.collegue, ...recus.patron, ...recus.chef];
+  const motifs = tout.flatMap((e) => [e.new?.motif, e.old?.motif]).filter((m) => m !== undefined);
+  assert.deepEqual([...new Set(motifs)], [NEUTRE], `aucun motif réel dans les événements : ${JSON.stringify(tout)}`);
+  // Collègue : l'absence acceptée (création, dates), la demande devenue
+  // acceptée (UPDATE), puis les deux suppressions ; jamais la création de la
+  // demande d'un autre.
+  assert.deepEqual([compte(recus.collegue, 'INSERT'), compte(recus.collegue, 'UPDATE'), compte(recus.collegue, 'DELETE')], [1, 2, 2], `collègue : ${JSON.stringify(types(recus.collegue))}`);
+  assert.ok(nos(recus.collegue).every((e) => e.type !== 'INSERT' || e.new.id === id), 'la création de la demande d\'un autre n\'arrive pas au collègue');
+  assert.ok(recus.patron.some((e) => e.type === 'INSERT' && e.new.id === demande), 'le gestionnaire reçoit la demande, motif neutre');
+  for (const e of [...recus.collegue, ...recus.patron, ...recus.chef].filter((x) => x.type === 'DELETE')) assert.deepEqual(Object.keys(e.old), ['id'], 'suppression : la clé seule');
+  assert.equal(recus.motifs.length, 0, 'aucun événement de absences_motifs');
+  // Le temps réel n'applique pas la RLS aux suppressions : tout abonné de la
+  // table reçoit la clé de la ligne supprimée, rien d'autre (anciennes valeurs
+  // en replica identity par défaut). Compte désactivé avec un jeton encore
+  // valide (P0-B-20) et autre maison : ni création ni modification. Le compte
+  // désactivé ne reçoit aucune création ni modification, quelle qu'en soit la
+  // source ; l'autre maison peut recevoir celles de ses propres absences.
+  assert.ok(recus.desactive.every((e) => e.type === 'DELETE' && Object.keys(e.old).join() === 'id'), `compte désactivé : ${JSON.stringify(recus.desactive)}`);
+  assert.deepEqual([compte(recus.beta, 'INSERT'), compte(recus.beta, 'UPDATE')], [0, 0], `autre maison : ${JSON.stringify(nos(recus.beta))}`);
+  for (const e of recus.beta.filter((x) => x.type === 'DELETE')) assert.deepEqual(Object.keys(e.old), ['id'], 'autre maison : suppression, la clé seule');
+  assert.ok(recus.beta.every((e) => e.type === 'DELETE' || e.new?.etablissement_id === B), 'autre maison : rien d\'Alpha hors suppression');
+});
+
+// ── Architecture A écartée ────────────────────────────────────────────────────
+
+test('architecture A (privilèges de colonnes) écartée : un ancien bundle échoue en 42501 sur select(\'*\') et insert().select()', async () => {
+  // Table d'essai, jamais absences : les autres fichiers de test la lisent en
+  // même temps. Même forme, la colonne motif retirée des privilèges de lecture.
+  const T = `essai_p0b03_a_${Date.now().toString(36)}`;
+  psql(`create table public.${T} (id text primary key default gen_random_uuid()::text, etablissement_id text not null, user_id text not null,
+    motif text not null default 'conge', date_debut date not null default current_date);
+alter table public.${T} enable row level security;
+create policy ${T}_sel on public.${T} for select to authenticated using (public.user_can_access_etab(etablissement_id));
+create policy ${T}_ins on public.${T} for insert to authenticated with check (public.user_can_access_etab(etablissement_id));
+revoke all on public.${T} from public, anon, authenticated;
+grant select (id, etablissement_id, user_id, date_debut) on public.${T} to authenticated;
+grant insert on public.${T} to authenticated;
+insert into public.${T} (etablissement_id, user_id, motif) values (${L(A)}, ${L(u.salarie.id)}, 'formation');
+notify pgrst, 'reload schema';`);
+  try {
+    let pret = false;
+    for (let i = 0; i < 40 && !pret; i += 1) {
+      const r = await u.collegue.client.from(T).select('id').limit(1);
+      pret = !r.error;
+      if (!pret) await attendre(300);
+    }
+    assert.ok(pret, 'table d\'essai visible de l\'API');
+    const etoile = await u.collegue.client.from(T).select('*');
+    assert.equal(etoile.error?.code, '42501', `select('*') d'un ancien bundle : ${JSON.stringify(etoile.error)}`);
+    const insertion = await u.collegue.client.from(T).insert({ etablissement_id: A, user_id: u.collegue.id, motif: 'conge' }).select();
+    assert.equal(insertion.error?.code, '42501', `insert().select() d'un ancien bundle : ${JSON.stringify(insertion.error)}`);
+    const colonnes = await u.collegue.client.from(T).select('id, user_id, date_debut');
+    assert.ifError(colonnes.error);
+    assert.equal(colonnes.data.length, 1, 'seule une liste de colonnes explicite passerait : il faudrait un nouveau front partout avant le Contract');
+  } finally {
+    psql(`drop table if exists public.${T}; notify pgrst, 'reload schema';`);
+  }
+});
+
+// ── Privilèges et fonctions ───────────────────────────────────────────────────
+
+test('privilèges : absences_motifs en lecture seule pour authenticated, rien pour anon ; fonctions sûres', () => {
+  const r = psql(`select string_agg(x, ',' order by x) from (
+    select 'anon:' || p || '=' || has_table_privilege('anon', 'public.absences_motifs', p) as x from unnest(array['select','insert','update','delete']) p
+    union all select 'auth:' || p || '=' || has_table_privilege('authenticated', 'public.absences_motifs', p) from unnest(array['select','insert','update','delete']) p
+    union all select 'rls=' || relrowsecurity from pg_class where oid = 'public.absences_motifs'::regclass
+    union all select 'ecrire_auth=' || has_function_privilege('authenticated', 'public.absences_motif_ecrire()', 'execute')
+    union all select 'corriger_auth=' || has_function_privilege('authenticated', 'public.absence_motif_corriger(text,text)', 'execute')
+    union all select 'corriger_anon=' || has_function_privilege('anon', 'public.absence_motif_corriger(text,text)', 'execute')
+    union all select 'definer=' || string_agg(proname || ':' || prosecdef || ':' || coalesce(array_to_string(proconfig, ';'), ''), '|' order by proname)
+      from pg_proc where pronamespace = 'public'::regnamespace and proname in ('absences_motif_ecrire', 'absence_motif_corriger', 'absences_motif_neutre')
+    union all select 'vues=' || count(*) from pg_views where schemaname = 'public' and definition ilike '%absences_motifs%'
+    union all select 'policies=' || count(*) from pg_policies where tablename = 'absences_motifs'
+  ) t;`);
+  assert.equal(r, [
+    'anon:delete=false', 'anon:insert=false', 'anon:select=false', 'anon:update=false',
+    'auth:delete=false', 'auth:insert=false', 'auth:select=true', 'auth:update=false',
+    'corriger_anon=false', 'corriger_auth=true',
+    'definer=absence_motif_corriger:true:search_path=""|absences_motif_ecrire:true:search_path=""|absences_motif_neutre:false:search_path=""',
+    'ecrire_auth=false', 'policies=1', 'rls=true', 'vues=0',
+  ].sort().join(','));
+  assert.equal(psql(`select public.absences_motif_neutre();`), NEUTRE, 'Contract installé : valeur neutre');
+});
+
+test('rôle de service : lit et écrit tout, le déclencheur garde la règle (motif réel recopié, valeur neutre posée)', async () => {
+  const r = await service.from('absences').insert({ id: nouvelId('service'), etablissement_id: A, user_id: u.salarie.id, motif: 'formation', date_debut: '2027-08-01', date_fin: '2027-08-01' }).select().single();
+  assert.ifError(r.error);
+  assert.equal(r.data.motif, NEUTRE);
+  const m = await service.from('absences_motifs').select('motif').eq('absence_id', r.data.id).single();
+  assert.equal(m.data?.motif, 'formation');
+});
+
+// ── Migration ─────────────────────────────────────────────────────────────────
+
+test('migration : défaut d\'avant reproduit, Expand seul, Contract, rejeux, retours arrière ; données préservées', () => {
+  // Chaque fichier se joue comme dans sa propre transaction : les contrôles
+  // différés (clé étrangère de absences_motifs) partent à la frontière, comme à
+  // la validation.
+  const FRONTIERE = 'set constraints all immediate;\nset constraints all deferred;';
+  const sansTransaction = (f) => `${fs.readFileSync(f, 'utf8').split(/\r?\n/).filter((l) => !/^\s*(begin|commit)\s*;\s*$/i.test(l)).join('\n')}\n${FRONTIERE}`;
+  const sujet = persona('cuisiniere_b_alpha').id;
+  const id = nouvelId('migration');
+  const ETAT = `(to_regclass('public.absences_motifs') is not null)
+    || ':' || coalesce((select case when prosrc ~ '''absence''' then 'absence' else 'null' end from pg_proc where oid = to_regprocedure('public.absences_motif_neutre()')), 'null')
+    || ':' || (select count(*) from pg_trigger where tgname = 'trg_absences_motif')`;
+  const REELS = `(select md5(string_agg(a.id || '=' || coalesce(m.motif, a.motif), ',' order by a.id)) from public.absences a left join public.absences_motifs m on m.absence_id = a.id where a.id not like 'essai%' or a.id = ${L(id)})`;
+  const REELS_AVANT = `(select md5(string_agg(a.id || '=' || a.motif, ',' order by a.id)) from public.absences a where a.id not like 'essai%' or a.id = ${L(id)})`;
+  const collegue = (etiquette) => `set local role authenticated;
+select set_config('request.jwt.claims', json_build_object('sub', ${L(persona('cuisinier_alpha').id)}, 'role', 'authenticated')::text, true);
+select '${etiquette}=' || coalesce((select motif from public.absences where id = ${L(id)}), '-');
+reset role;
+select set_config('request.jwt.claims', '', true);`;
+  let sortie = '';
+  for (let essai = 1; ; essai += 1) {
+    try {
+      sortie = psql(`begin isolation level repeatable read;
+set local lock_timeout = '5s';
+insert into public.absences (id, etablissement_id, user_id, motif, date_debut, date_fin, statut) values (${L(id)}, ${L(A)}, ${L(sujet)}, 'formation', '2027-09-01', '2027-09-02', 'acceptee');
+${FRONTIERE}
+select 'depart=' || ${ETAT};
+select 'reels_depart=' || ${REELS};
+${collegue('collegue_contract')}
+${sansTransaction(CONTRACT)}
+select 'rejeu_contract=' || ${ETAT};
+${sansTransaction(CONTRACT_RETOUR)}
+select 'expand_seul=' || ${ETAT};
+${collegue('collegue_expand')}
+${sansTransaction(CONTRACT_RETOUR)}
+${sansTransaction(EXPAND_RETOUR)}
+select 'avant=' || ${ETAT};
+${collegue('collegue_avant')}
+select 'reels_avant=' || ${REELS_AVANT};
+${sansTransaction(EXPAND_RETOUR)}
+${sansTransaction(EXPAND)}
+${sansTransaction(EXPAND)}
+select 'expand=' || ${ETAT};
+${sansTransaction(CONTRACT)}
+select 'fin=' || ${ETAT};
+${collegue('collegue_fin')}
+select 'reels_fin=' || ${REELS};
+select 'motif_fin=' || (select motif from public.absences_motifs where absence_id = ${L(id)});
+rollback;`);
+      break;
+    } catch (e) {
+      if (essai < 4 && /deadlock detected|lock timeout|canceling statement due to lock|could not serialize/.test(String(e.stderr || e.message))) continue;
+      throw e;
+    }
+  }
+  const r = Object.fromEntries(sortie.split(/\r?\n/).map((l) => /^([a-z_]+)=(.*)$/.exec(l)).filter(Boolean).map((m) => [m[1], m[2]]));
+  assert.equal(r.depart, 'true:absence:1', 'Expand et Contract installés dans la base locale');
+  assert.equal(r.collegue_contract, NEUTRE, 'après le Contract : le collègue ne lit que la valeur neutre');
+  assert.equal(r.rejeu_contract, 'true:absence:1');
+  assert.equal(r.expand_seul, 'true:null:1');
+  assert.equal(r.collegue_expand, 'formation', 'Expand seul : le défaut demeure tant que le Contract n\'est pas passé');
+  assert.equal(r.avant, 'false:null:0', 'retour à l\'état d\'avant le lot');
+  assert.equal(r.collegue_avant, 'formation', 'défaut d\'avant reproduit : le motif est lisible par un collègue');
+  assert.equal(r.expand, 'true:null:1', 'Expand rejoué deux fois');
+  assert.equal(r.fin, 'true:absence:1');
+  assert.equal(r.collegue_fin, NEUTRE);
+  assert.equal(r.motif_fin, 'formation');
+  assert.equal(r.reels_avant, r.reels_depart, 'motifs réels identiques avant et après le lot');
+  assert.equal(r.reels_fin, r.reels_depart, 'aucun motif perdu par les retours arrière et la reprise');
+});

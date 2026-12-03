@@ -501,6 +501,85 @@
         "policy:storage.objects.documents_storage_update",
         "policy:storage.objects.documents_storage_delete"
       ]
+    },
+    {
+      "id": "20261203_absences_motifs_expand",
+      "source": {
+        "gitCommit": "d8e057049956f0734edf56be13fd03e48297c977",
+        "gitRef": "hi-p0b-03 (branche locale, non poussée)",
+        "chemin": "supabase/migrations/20261203_absences_motifs_expand.sql",
+        "blob": "5cc81f4c0f20c82d6b8fefb820abfce050975c38"
+      },
+      "sha256": "b9126f99b6f091fc00f8be1f3b73594ebee0e862302054c8e85ddc243e6c46b9",
+      "sha256Local": "b9126f99b6f091fc00f8be1f3b73594ebee0e862302054c8e85ddc243e6c46b9",
+      "fichierLocal": "20261202100011_app_20261203_absences_motifs_expand.sql",
+      "dependances": [],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-03",
+        "par": "lot P0-B-03",
+        "constats": [
+          "Migration additive (Expand) : public.absences, ses policies, ses privilèges, sa publication et sa colonne motif ne changent pas ; les fronts en ligne et les anciens bundles lisent comme avant.",
+          "Table public.absences_motifs : une ligne par absence (absence_id clé primaire, clé étrangère différée vers absences, on update et on delete cascade), maison, personne et motif sous la même liste que absences.motif ; index sur la maison et la personne ; RLS activée ; une seule policy, de lecture : la personne concernée dans sa maison, ou le droit absences_motifs (user_peut_gerer, consultant et patron par défaut, case par rôle ou par personne) ; aucune écriture pour authenticated ; jamais publiée en temps réel.",
+          "Déclencheur trg_absences_motif (BEFORE INSERT OR UPDATE, SECURITY DEFINER, search_path vide) : recopie le motif saisi à la création ; à la modification, ne change le motif confidentiel que s'il diffère de l'ancien et n'est pas la valeur neutre, et seulement avec le droit (42501 ABSENCE_MOTIF_RESERVE) ; changer la personne ou la maison d'une absence exige aussi le droit (revue de sécurité, commit d8e05704) ; hors session (rôle de service), aucun contrôle de droit.",
+          "absences_motif_neutre() rend NULL dans cette étape ; absence_motif_corriger(id, motif) corrige un motif par la voie confidentielle (droit et maison exigés, 22023 ABSENCE_MOTIF_INCONNU pour un motif hors liste). Fonctions SECURITY DEFINER, search_path vide, références qualifiées ; la fonction du déclencheur sans droit d'exécution.",
+          "Données : chaque absence existante reçoit sa ligne confidentielle (copie de absences.motif), relevé NOTICE et refus si le compte diffère ; rien n'est modifié ni supprimé dans absences. Gardes de structure et refus si le Contract est déjà passé ; idempotente ; begin et commit dans le fichier ; lock_timeout 3 s. Essayée en local : application, rejeu, retour arrière, rejeu du retour, reprise (devenv/tests/absences.test.mjs)."
+        ]
+      },
+      "production": {
+        "statut": "non-appliquee",
+        "preuves": [
+          "Écrite dans le lot local P0-B-03 le 03.12.2026, branche hi-p0b-03 non poussée ; application en production par Jérémy seulement, avant le front qui lit absences_motifs, après un relevé en lecture seule sur son accord écrit."
+        ]
+      },
+      "effets": [
+        "declencheur:public.absences.trg_absences_motif",
+        "fonction:public.absence_motif_corriger",
+        "fonction:public.absences_motif_ecrire",
+        "fonction:public.absences_motif_neutre",
+        "index:public.absences_motifs.idx_absences_motifs_etab",
+        "index:public.absences_motifs.idx_absences_motifs_user",
+        "policy:public.absences_motifs.absences_motifs_select",
+        "table:public.absences_motifs",
+        "table:public.absences_motifs+"
+      ]
+    },
+    {
+      "id": "20261203_absences_motifs_contract",
+      "source": {
+        "gitCommit": "b33ebbc3e340eb3c92fd87e0bfa15ccce0c78c2c",
+        "gitRef": "hi-p0b-03 (branche locale, non poussée)",
+        "chemin": "supabase/migrations/20261203_absences_motifs_contract.sql",
+        "blob": "97242ca2a4bcba998f668b97a3a0521def8e19de"
+      },
+      "sha256": "d5dcef5528debc947f436d65853b6026f75936689aa555357d4bb9c11e4777ab",
+      "sha256Local": "d5dcef5528debc947f436d65853b6026f75936689aa555357d4bb9c11e4777ab",
+      "fichierLocal": "20261202100012_app_20261203_absences_motifs_contract.sql",
+      "dependances": [
+        "20261203_absences_motifs_expand"
+      ],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-03",
+        "par": "lot P0-B-03",
+        "constats": [
+          "Changement de comportement (Contract) : absences.motif ne garde plus que la valeur neutre 'absence' ; toute lecture de absences (API, temps réel, select('*') des anciens bundles) rend 'absence'. Table, policies, privilèges et publication de absences inchangés ; aucune ligne supprimée.",
+          "absences_motif_neutre() rend 'absence' ; chaque absence garde sa ligne confidentielle (complétée si besoin) avant la neutralisation ; relevé final qui refuse s'il reste une absence sans motif confidentiel ou un motif non neutre. Garde : l'Expand doit être appliqué. Idempotente ; begin et commit dans le fichier ; lock_timeout 3 s.",
+          "Anciens bundles : la valeur neutre renvoyée par une modification ne remplace jamais le motif réel, une création garde le motif saisi (prouvé en local) ; leurs soldes d'heures, calculés sur absences.motif, deviennent faux. Prérequis de production, quelle que soit la valeur neutre : anciens bundles neutralisés ou mis à jour de force (P0-B-E3), nouveau front en ligne.",
+          "Retour arrière : 20261203_absences_motifs_contract.rollback.sql remet les motifs réels dans absences.motif. Essayée en local : application, rejeu, retour arrière, rejeu du retour, reprise."
+        ]
+      },
+      "production": {
+        "statut": "non-appliquee",
+        "preuves": [
+          "Écrite dans le lot local P0-B-03 le 03.12.2026, branche hi-p0b-03 non poussée ; application en production par Jérémy seulement, hors service, après l'Expand, le nouveau front et P0-B-E3."
+        ]
+      },
+      "effets": [
+        "fonction:public.absences_motif_neutre"
+      ]
     }
   ],
   "sandboxOverlays": [

@@ -109,9 +109,18 @@ test('appel direct de fonctions sans droit : refusé', async () => {
   assert.equal(inchange.pointage_debut, null, 'le shift du collègue reste non pointé');
 });
 
-test('P0-B : le motif d\'une absence acceptée ne devrait pas être lisible par toute l\'équipe', { todo: 'défaut connu, annexe B de l\'audit Phase 0 (policy absences_select)' }, async () => {
-  const { data } = await c.cuisinier_alpha.from('absences').select('user_id, motif').eq('user_id', persona('cuisiniere_b_alpha').id).eq('statut', 'acceptee');
-  assert.equal(data.length, 0, `motif visible par un collègue : ${JSON.stringify(data)}`);
+// Corrigé par P0-B-03 (migrations 20261203_absences_motifs_expand et
+// _contract, annexe B de l'audit Phase 0) : le planning garde l'information
+// « absent », sans le motif, qui ne vit plus que dans absences_motifs (la
+// personne concernée ou le droit absences_motifs). Détail : absences.test.mjs.
+test('absences : le motif d\'une absence acceptée n\'est pas lisible par toute l\'équipe (P0-B-03)', async () => {
+  const collegue = persona('cuisiniere_b_alpha').id;
+  const { data, error } = await c.cuisinier_alpha.from('absences').select('id, user_id, motif, date_debut, date_fin').eq('user_id', collegue).eq('statut', 'acceptee');
+  assert.ifError(error);
+  assert.ok(data.length > 0, 'l\'absence acceptée d\'un collègue reste visible au planning (données générées)');
+  assert.deepEqual([...new Set(data.map((a) => a.motif))], ['absence'], `motif visible par un collègue : ${JSON.stringify(data)}`);
+  const motifs = await c.cuisinier_alpha.from('absences_motifs').select('absence_id, motif').eq('user_id', collegue);
+  assert.equal((motifs.data || []).length, 0, `motif confidentiel lu par un collègue : ${JSON.stringify(motifs.data)}`);
 });
 
 // Corrigé par P0-B-02 (déclencheur trg_shifts_verif_affectation, annexe B de
