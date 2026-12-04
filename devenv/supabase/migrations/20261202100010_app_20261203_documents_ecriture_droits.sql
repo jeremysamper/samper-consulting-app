@@ -90,6 +90,12 @@
 -- installée (55000, DOCUMENTS_REJEU_REFUSE) : rien n'est fait. Sans P0-B-23,
 -- le rejeu reste idempotent. Une reconstruction (snapshot puis manifeste) joue
 -- ce fichier avant P0-B-23 et n'est pas concernée.
+--
+-- Indice du refus (P0-B-E3-PRE, décision D6 du 04.12.2026) : l'ordre qui
+-- permettrait le rejeu passe par le retour arrière de P0-B-23 et rouvre le
+-- défaut des fichiers orphelins. Procédure exceptionnelle : en production,
+-- autorisation écrite de Jérémy, créneau hors service et protection de la
+-- fenêtre ; un correctif en avant est préféré.
 -- =============================================================================
 
 begin;
@@ -108,7 +114,7 @@ begin
   then
     raise exception 'documents_ecriture_droits : 20261204_documents_fichiers_orphelins (P0-B-23) est installée ; rejouer P0-B-11 affaiblirait ses policies, rien n''est fait.'
       using errcode = '55000', detail = 'DOCUMENTS_REJEU_REFUSE',
-            hint = 'P0-B-11 est déjà en place sous P0-B-23. Pour la rejouer, jouer d''abord 20261204_documents_fichiers_orphelins.rollback.sql, puis P0-B-11, puis P0-B-23.';
+            hint = 'Procédure exceptionnelle : retirer P0-B-23 rouvre temporairement le défaut de confidentialité des fichiers orphelins. Ne jamais effectuer cette opération en production sans autorisation écrite de Jérémy, créneau hors service et mesures de protection empêchant l''exploitation de cette fenêtre. Préférer un correctif en avant. Si elle est décidée, l''ordre est : 20261204_documents_fichiers_orphelins.rollback.sql, puis P0-B-11, puis P0-B-23.';
   end if;
 
   select count(*) into v_n
