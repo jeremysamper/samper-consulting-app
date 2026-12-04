@@ -2756,8 +2756,51 @@ html[data-mouvement="reduit"] .ui-card--clickable:active,
 .sc-menu-chevron-ouvert,
 [aria-expanded="true"] > .sc-menu-chevron .sc-menu-chevron-ferme { opacity: 0; }
 [aria-expanded="true"] > .sc-menu-chevron .sc-menu-chevron-ouvert { opacity: 1; }
-/* Fin d'une catégorie dépliée : un filet court, sous la colonne des cercles. */
-.sc-menu-filet { display: block; flex-shrink: 0; width: 32px; height: 1px; margin: 2px 6px 10px; background: var(--nav-border); }
+/* Fin d'une catégorie dépliée : l'espace sous son fond (le filet qui la
+   marquait a cédé la place au fond, 04.12.2026). */
+.sc-menu-filet { display: block; flex-shrink: 0; width: 32px; height: 1px; margin: 2px 6px 10px; }
+/* Fond et fil d'une catégorie dépliée (04.12.2026, à la demande de Jérémy :
+   savoir à quelle catégorie appartient un module) : ses modules sont posés
+   sur l'aplat de sélection, un fil le long de leur bord gauche, dans le rail,
+   le menu déplié et la barre de la tablette. Ils restent visibles quand la
+   tête de la catégorie est sortie de la vue et suivent le dépli de la liste.
+   Sans z-index : les lignes passent devant le fond, la pilule et l'entrée
+   choisie gardent leur ordre. Le fond déborde de 10 px autour des cercles
+   et son rayon vaut celui d'un cercle (22 px) plus cet écart : ses coins
+   sont concentriques aux cercles et aux pilules, et le fil n'en longe que
+   le bord droit. Les marges de la liste lui font sa place. */
+.sc-menu-modules,
+.sc-barre-modules { position: relative; }
+.sc-menu-modules { margin: 8px 0 6px; }
+.sc-barre-modules { margin: 6px 0 4px; }
+.sc-menu-modules::before,
+.sc-barre-modules::before {
+  content: '';
+  position: absolute;
+  border-radius: 32px;
+  background: var(--selection);
+  pointer-events: none;
+}
+.sc-menu-modules::before { inset: -10px -10px -6px; }
+.sc-barre-modules::before { inset: -10px -2px -12px; }
+.sc-menu-modules::after,
+.sc-barre-modules::after {
+  content: '';
+  position: absolute;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--nav-active);
+  opacity: 0.5;
+  pointer-events: none;
+}
+.sc-menu-modules::after { left: -6px; top: 22px; bottom: 26px; }
+.sc-barre-modules::after { left: 0; top: 22px; bottom: 20px; }
+/* Survol d'un module posé sur le fond : --piste, l'aplat de sélection s'y
+   confondrait. */
+@media (hover: hover) {
+  .sc-menu-modules .sc-menu-ligne:is(button):not([aria-current="page"]):not([data-actif-replie]):hover,
+  .sc-menu-modules .sc-menu-ligne:is(button):not([aria-current="page"]):not([data-actif-replie]):hover .sc-menu-cercle { background: var(--piste); }
+}
 /* Entrée choisie, et catégorie repliée qui contient le module ouvert :
    l'aplat --nav-active, un cercle dans le rail, une pilule dans le menu
    déplié. --nav-active ne sert pas au survol, posé sur --selection. */
