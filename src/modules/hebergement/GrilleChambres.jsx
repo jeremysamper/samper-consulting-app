@@ -91,7 +91,7 @@ export default function GrilleChambres({ dims, vigilances = null, filtre, onFilt
         <section key={g.etage || 'sans'} style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 }}>
           <h2 style={{ ...h.sousTitre, margin: 0 }}>
             {!g.etage ? <span>Sans étage</span>
-              : /^d+$/.test(g.etage) ? <><span>Étage</span><span aria-hidden="true"> </span><span data-no-translate>{g.etage}</span></>
+              : /^\d+$/.test(g.etage) ? <><span>Étage</span><span aria-hidden="true"> </span><span data-no-translate>{g.etage}</span></>
                 : <span data-no-translate>{g.etage}</span>}
             <span aria-hidden="true"> </span>
             <span style={{ color: 'var(--text3)', fontWeight: 'var(--g1)' }} data-no-translate>{g.dims.length}</span>

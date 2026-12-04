@@ -92,7 +92,7 @@ export default function FicheChambre({
 
   const caracteristiques = [
     c.categorie && <span key="cat">{c.categorie}</span>,
-    c.etage && (/^d+$/.test(c.etage)
+    c.etage && (/^\d+$/.test(c.etage)
       ? <span key="etage"><span>Étage</span><Espace /><Nombre>{c.etage}</Nombre></span>
       : <span key="etage" data-no-translate>{c.etage}</span>),
     <span key="cap"><Nombre>{c.capacite}</Nombre><Espace /><span>{c.capacite > 1 ? 'personnes' : 'personne'}</span></span>,
