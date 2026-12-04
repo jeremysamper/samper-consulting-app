@@ -29,6 +29,7 @@ import FantomeHoraire from './FantomeHoraire.jsx';
 import BandeauAnnuler from './BandeauAnnuler.jsx';
 import BandeauNonActualise from '../previsions/BandeauNonActualise.jsx';
 import { useEcrituresHoraires } from './useEcrituresHoraires.js';
+import { ecrireDuplication, idOperationDe } from './ecrituresDuplication.js';
 import { useGlisserHoraires } from './useGlisserHoraires.js';
 import { cleCase, lireCase, regleDepot } from './planningGlisser.js';
 import ExportModal from './ExportModal.jsx';
@@ -367,7 +368,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
 
   // Écritures des gestes de la grille (modèle posé, glisser, duplication) et
   // leur retour arrière : useEcrituresHoraires.js.
-  const ecritures = useEcrituresHoraires({ bridge: legacySB, setPlanning, existants: planningEtab, canWrite, etabId, verifier: confirmerCcnt });
+  const ecritures = useEcrituresHoraires({ bridge: legacySB, setPlanning, existants: planningEtab, canWrite, etabId, verifier: confirmerCcnt, relire: () => reloadShiftsRef.current?.() });
 
   // Téléphones saisis par chacun dans « Mon compte » (consultant et patron).
   const phones = useTeamPhones(user.role);
@@ -1057,10 +1058,31 @@ const Planning = ({ user, etablissement, initialTab }) => {
 
       let createdShifts = [];
       if (legacySB) {
-        // 'replace' : suppression en masse des conflits (1 requête) avant l'insert en masse
-        if (idsToRemove.size > 0) await legacySB.db.deleteShifts(Array.from(idsToRemove));
-        const rows = await legacySB.db.createShifts(toCreate);
-        createdShifts = (rows || []).map(r => legacySB.db.mapShiftFromDB(r));
+        // Une seule écriture, tout ou rien (planning_appliquer, P0-B-22) : les
+        // conflits remplacés et les créations partent ensemble ; un refus
+        // n'efface rien.
+        const plan = { aCreer: toCreate, aSupprimer: Array.from(idsToRemove) };
+        try {
+          ({ crees: createdShifts } = await ecrireDuplication(legacySB.db, {
+            operation: {
+              id: idOperationDe(plan),
+              etablissementId: etabId,
+              type: 'saisie',
+              params: {
+                userIds: [...batchUserIds],
+                dates,
+                segments: segments.map(s => ({ debut: s.debut, fin: s.fin, pause: s.pause || 0, typeShift: s.typeShift || 'simple' })),
+                poste: batchPoste || '',
+                remplacer: batchConflictMode === 'replace',
+              },
+            },
+            plan,
+            remplaces: planningEtab.filter(s => idsToRemove.has(s.id)),
+          }));
+        } catch (err) {
+          if (['PLANNING_APERCU_PERIME', 'PLANNING_PERSONNE_ECARTEE', 'PLANNING_HORAIRE_POINTE', 'PLANNING_POINTAGE_EN_ATTENTE'].includes(err.details)) reloadShiftsRef.current?.();
+          throw err;
+        }
       } else {
         createdShifts = toCreate.map((s, i) => ({ ...s, id: 'sb' + Date.now() + '-' + i }));
       }
@@ -2215,7 +2237,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
           existants={planningEtab}
           estAbsent={estAbsent}
           etablissementId={etabId}
-          onAppliquer={(plan) => ecritures.appliquerDuplication(plan, { mode: 'toast' })}
+          onAppliquer={(plan, operation) => ecritures.appliquerDuplication(plan, { mode: 'toast', operation })}
           onFait={() => { setDemultSources(null); setSelectionMode(false); setSelectedIds(new Set()); }}
           onClose={() => setDemultSources(null)}
         />
@@ -2270,7 +2292,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
           estAbsent={estAbsent}
           nonActualise={lectureEchec}
           etablissementId={etabId}
-          onDupliquer={(plan) => ecritures.appliquerDuplication(plan)}
+          onDupliquer={(plan, operation) => ecritures.appliquerDuplication(plan, { operation })}
           onFait={apresDuplication}
           onClose={() => setShowDupliquer(false)}
         />

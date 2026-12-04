@@ -23,6 +23,9 @@ export function horaireDepuisLigne(row) {
     // Départ clos d'office (clore_pointages_oublies) ; absent = false.
     pointageFinAuto: row.pointage_fin_auto === true,
     note: row.note || '',
+    // Version de la ligne (updated_at) : le serveur refuse d'effacer un
+    // horaire qui a changé depuis l'aperçu (planning_appliquer, P0-B-22).
+    majLe: row.updated_at || null,
   };
 }
 

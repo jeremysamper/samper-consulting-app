@@ -1080,6 +1080,78 @@ const RPC = {
     return null;
   },
 
+  // Copie et saisie groupée du Planning en une seule écriture (P0-B-22,
+  // migration 20261204_planning_operations_atomiques). La démo garde ce qui
+  // dit l'issue à l'écran, avec les messages de la base : droit et maison,
+  // même id rejoué, horaire à effacer disparu, changé ou pointé, personne
+  // écartée ; tout ou rien. Le journal vit en mémoire, le temps de la visite.
+  planning_appliquer(ctx, a) {
+    const etab = a.p_etablissement_id;
+    if (!ctx.uid) throw refusPlanning('Connectez-vous pour modifier le planning.', '42501', 'PLANNING_CONNEXION_REQUISE');
+    if (!accesEtab(ctx, etab) || !gerePlanning(ctx)) throw refusPlanning('Vous ne pouvez pas modifier le planning de cet établissement.', '42501', 'PLANNING_NON_AUTORISE');
+    const empreinte = JSON.stringify([etab, a.p_type, a.p_params || {}, a.p_proposition || {}]);
+    const deja = OPERATIONS_PLANNING.get(a.p_operation_id);
+    if (deja) {
+      if (deja.acteur !== ctx.uid || deja.empreinte !== empreinte) throw refusPlanning('Cette opération a déjà servi à un autre geste : relancez-la depuis l\'écran.', '23505', 'PLANNING_OPERATION_ID_REUTILISE');
+      return { ...deja.resultat, rejoue: true };
+    }
+    const creer = a.p_proposition?.creer || [];
+    const supprimer = a.p_proposition?.supprimer || [];
+    const perime = () => refusPlanning('Le planning a changé depuis l\'aperçu : relisez-le avant de valider.', '40001', 'PLANNING_APERCU_PERIME');
+    const aEffacer = supprimer.map((x) => {
+      const h = ctx.db.shifts.find((y) => y.id === x.id);
+      if (!h || h.etablissement_id !== etab) throw perime();
+      if (x.maj && h.updated_at && x.maj !== h.updated_at) throw perime();
+      if (h.pointage_debut || h.pointage_fin) throw refusPlanning('Un horaire déjà pointé ne peut pas être remplacé.', '23514', 'PLANNING_HORAIRE_POINTE');
+      return h;
+    });
+    for (const c of creer) {
+      const pr = profilDe(ctx, c.userId);
+      if (!pr || pr.actif === false || !(pr.etablissement_ids || []).includes(etab)) {
+        throw refusPlanning('Une personne de l\'aperçu n\'est plus active dans cet établissement : relisez l\'aperçu avant de valider.', '23514', 'PLANNING_PERSONNE_ECARTEE');
+      }
+    }
+    const remplaces = aEffacer.map((h) => ({ ...h }));
+    for (const h of aEffacer) ctx.supprimer('shifts', h);
+    const h0 = maintenant();
+    const crees = creer.map((c) => ctx.inserer('shifts', {
+      id: 'sp-' + uuid(), etablissement_id: etab, user_id: c.userId, date: c.date, debut: c.debut, fin: c.fin,
+      pause: c.pause || 0, poste: c.poste || null, type_shift: c.typeShift || 'simple', statut: 'confirmé', note: c.note || null,
+      created_at: h0, updated_at: h0,
+    }));
+    const resultat = { operation_id: a.p_operation_id, statut: 'appliquee', crees, supprimes: remplaces.map((h) => h.id), rejoue: false };
+    OPERATIONS_PLANNING.set(a.p_operation_id, { acteur: ctx.uid, etab, empreinte, resultat, remplaces, copies: crees.map((h) => ({ id: h.id, maj: h.updated_at })), statut: 'appliquee' });
+    return resultat;
+  },
+  planning_annuler(ctx, a) {
+    if (!ctx.uid) throw refusPlanning('Connectez-vous pour modifier le planning.', '42501', 'PLANNING_CONNEXION_REQUISE');
+    const op = OPERATIONS_PLANNING.get(a.p_operation_id);
+    if (!op || op.acteur !== ctx.uid || !accesEtab(ctx, op.etab) || !gerePlanning(ctx)) throw refusPlanning('Cette opération ne peut pas être annulée.', '42501', 'PLANNING_ANNULATION_REFUSEE');
+    if (op.statut === 'annulee') return { operation_id: a.p_operation_id, statut: 'annulee', rejoue: true, retires: op.copies.map((c) => c.id), remis: op.remplaces };
+    const raisons = new Set();
+    const copies = op.copies.map((c) => {
+      const h = ctx.db.shifts.find((y) => y.id === c.id);
+      if (!h) raisons.add('supprime');
+      else if (h.pointage_debut || h.pointage_fin) raisons.add('pointe');
+      else if (c.maj && h.updated_at && h.updated_at !== c.maj) raisons.add('modifie');
+      return h;
+    });
+    for (const r of op.remplaces) {
+      if (ctx.db.shifts.some((y) => y.id === r.id)) raisons.add('id_reutilise');
+      const pr = profilDe(ctx, r.user_id);
+      if (!pr || pr.actif === false || !(pr.etablissement_ids || []).includes(op.etab)) raisons.add('personne');
+      if (ctx.db.shifts.some((y) => y.etablissement_id === op.etab && y.user_id === r.user_id && y.date === r.date
+        && !op.copies.some((c) => c.id === y.id) && y.debut < r.fin && r.debut < y.fin)) raisons.add('occupe');
+    }
+    if (raisons.size) {
+      throw Object.assign(refusPlanning('Le planning a changé depuis cette opération : rien n\'a été annulé.', '40001', 'PLANNING_ANNULATION_CONFLIT'), { hint: [...raisons].join(',') });
+    }
+    for (const h of copies) ctx.supprimer('shifts', h);
+    const remis = op.remplaces.map((r) => ctx.inserer('shifts', { ...r }));
+    op.statut = 'annulee';
+    return { operation_id: a.p_operation_id, statut: 'annulee', rejoue: false, retires: op.copies.map((c) => c.id), remis };
+  },
+
   // Export et effacement des données d'une personne (lot SI3, migration
   // 20261104_export_effacement_personne_2) : consultant et patron actifs de
   // l'établissement du client ; l'effacement anonymise, les lignes restent.
@@ -1142,6 +1214,23 @@ const RPC = {
 };
 
 const OUVERTS = ['propose', 'repris'];
+// Planning (P0-B-22) : droit Modifier du planning, comme
+// user_peut_gerer('planning', ...) en base : la valeur personnelle
+// 'manage:planning' d'abord, puis celle du rôle, sinon les rôles par défaut.
+const OPERATIONS_PLANNING = new Map();
+const ROLES_PLANNING = ['consultant', 'patron', 'resp_cuisine', 'gouvernante'];
+const DROIT_PLANNING = 'manage:planning';
+function gerePlanning(ctx) {
+  const pr = profilDe(ctx);
+  if (!pr || pr.actif === false) return false;
+  if (pr.role === 'consultant') return true;
+  const perso = (ctx.db.permissions_utilisateurs || []).find((x) => x.user_id === pr.id)?.perms;
+  if (perso && typeof perso[DROIT_PLANNING] === 'boolean') return perso[DROIT_PLANNING];
+  const duRole = (ctx.db.permissions || []).find((x) => x.role_key === pr.role)?.perms;
+  if (duRole && typeof duRole[DROIT_PLANNING] === 'boolean') return duRole[DROIT_PLANNING];
+  return ROLES_PLANNING.includes(pr.role);
+}
+const refusPlanning = (message, code, details) => Object.assign(new ErreurRpc(message, code), { details });
 const accesEtab = (ctx, etab) => (profilDe(ctx)?.etablissement_ids || []).includes(etab);
 
 function echangeDe(ctx, id) {

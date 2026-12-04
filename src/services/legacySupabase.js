@@ -523,6 +523,29 @@ export function installLegacySupabase() {
       if (error) throw error;
     },
 
+    // Duplication, « Dupliquer vers… » et saisie groupée : une seule écriture,
+    // tout ou rien, validée sous verrou par le serveur (P0-B-22). La réponse
+    // porte les lignes créées et les ids effacés.
+    async planningAppliquer({ operationId, etablissementId, type, params, proposition }) {
+      const { data, error } = await client.rpc('planning_appliquer', {
+        p_operation_id: operationId,
+        p_etablissement_id: etablissementId,
+        p_type: type,
+        p_params: params,
+        p_proposition: proposition,
+      });
+      if (error) throw error;
+      return data;
+    },
+
+    // Annulation d'une opération de planningAppliquer, à partir de la trace du
+    // serveur ; refus entier au moindre conflit.
+    async planningAnnuler({ operationId }) {
+      const { data, error } = await client.rpc('planning_annuler', { p_operation_id: operationId });
+      if (error) throw error;
+      return data;
+    },
+
     // Pointage sécurisé via RPC (l'heure est générée côté serveur, pas manipulable par le client)
     async pointerArrivee(shiftId) {
       const { data, error } = await client.rpc('pointer_arrivee', { shift_id: shiftId });

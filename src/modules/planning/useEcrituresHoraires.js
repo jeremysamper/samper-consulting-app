@@ -3,12 +3,13 @@ import { notifyLegacy } from '../../legacy/legacyApi.js';
 import { messageErreur } from '../../utils/messageErreur.js';
 import { horairesDuModele } from './planningModeles.js';
 import { copieHoraire, estPointe, horaireDeplace, idCopie, regleDepot } from './planningGlisser.js';
-import { annulerDuplicationEcrite, ecrireDuplication } from './ecrituresDuplication.js';
+import { annulerDuplicationEcrite, ecrireDuplication, raisonsAnnulation } from './ecrituresDuplication.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Écritures des gestes de la grille : poser un modèle, déplacer ou copier un
 // horaire glissé, dupliquer, et revenir en arrière. Seul endroit qui appelle
-// updateShift / createShifts / deleteShifts pour ces gestes.
+// updateShift / createShifts pour ces gestes ; la duplication et son
+// annulation passent par planning_appliquer et planning_annuler (P0-B-22).
 //
 // Écriture optimiste avec retour arrière réel : la grille change tout de
 // suite ; si l'écriture échoue, l'objet d'AVANT le geste (porté par le geste,
@@ -28,13 +29,11 @@ import { annulerDuplicationEcrite, ecrireDuplication } from './ecrituresDuplicat
 // Bandeaux d'un dépôt refusé : rien n'a été écrit.
 const REFUS = new Set(['chevauche', 'pointe']);
 
-// Sans pont (aperçu sans base) : les écritures d'une duplication restent sur
-// l'écran, avec des ids fabriqués sur l'appareil.
-const DB_LOCALE = {
-  deleteShifts: async () => {},
-  createShifts: async (liste) => liste.map((s, i) => ({ ...s, id: s.id || 'sd' + Date.now() + '-' + i })),
-  mapShiftFromDB: (s) => s,
-};
+// Refus d'une duplication qui disent que l'écran n'est plus à jour : le
+// planning est relu, l'aperçu se recalcule.
+const RELIRE = new Set(['PLANNING_APERCU_PERIME', 'PLANNING_PERSONNE_ECARTEE', 'PLANNING_PERSONNE_ABSENTE', 'PLANNING_HORAIRE_POINTE', 'PLANNING_POINTAGE_EN_ATTENTE']);
+// Refus d'une annulation définitifs : le bandeau ne la propose plus.
+const ANNULATION_FINIE = new Set(['PLANNING_ANNULATION_CONFLIT', 'PLANNING_ANNULATION_REFUSEE', 'PLANNING_INDISPONIBLE']);
 
 // verifier({ ajouts, retraits }) : contrôle de conformité CCNT avant chaque
 // écriture (Planning.jsx, conformiteCcnt.js). Il rend true, tout de suite,
@@ -47,7 +46,7 @@ const verifierPuis = (verifier, projet, faire) => {
   return Promise.resolve(ok).then(v => (v ? faire() : null));
 };
 
-export function useEcrituresHoraires({ bridge, setPlanning, existants, canWrite, etabId, verifier = null }) {
+export function useEcrituresHoraires({ bridge, setPlanning, existants, canWrite, etabId, verifier = null, relire = null }) {
   const existantsRef = React.useRef(existants);
   existantsRef.current = existants;
   const [bandeau, setBandeau] = React.useState(null);
@@ -249,23 +248,23 @@ export function useEcrituresHoraires({ bridge, setPlanning, existants, canWrite,
     }
   };
 
-  // Annuler une duplication : les horaires créés s'en vont (sauf ceux pointés
-  // entre-temps), puis ceux qu'un « Remplacer » avait effacés reviennent avec
-  // leurs ids et leurs champs (Remplacer n'efface jamais un horaire pointé),
-  // sauf là où un autre horaire occupe désormais leur créneau.
+  // Annuler une duplication : planning_annuler défait l'opération à partir
+  // de la trace du serveur, tout ou rien (ecrituresDuplication.js). Un refus
+  // ne change rien, sa raison est dite ; un refus définitif retire le bandeau.
   const annulerDuplication = async (geste) => {
     let r;
     try {
-      r = await annulerDuplicationEcrite(bridge ? bridge.db : DB_LOCALE, { operation: geste.operation || null, crees: geste.crees, remplaces: geste.remplaces, existants: existantsRef.current });
+      r = bridge
+        ? await annulerDuplicationEcrite(bridge.db, { operation: geste.operation })
+        : { retires: geste.crees.map(c => c.id), remis: geste.remplaces };
     } catch (err) {
-      if (err.etape === 'remise') { retirer(err.retires || []); oublier(geste); } else occuper(geste, false);
-      notifyLegacy('Annulation impossible. ' + messageErreur(err, 'planning'), 'error');
+      if (ANNULATION_FINIE.has(err.details)) oublier(geste); else occuper(geste, false);
+      const raisons = raisonsAnnulation(err);
+      notifyLegacy('Annulation impossible. ' + messageErreur(err, 'planning') + (raisons.length ? ' (' + raisons.join(', ') + ')' : ''), 'error');
+      if (err.details === 'PLANNING_ANNULATION_CONFLIT') relire?.();
       return false;
     }
     retirer(r.retires);
-    if (r.incomplet) {
-      notifyLegacy('Certains horaires remplacés ne reviennent pas : un autre horaire occupe leur créneau.', 'warning');
-    }
     if (r.remis.length) {
       ajouter(r.remis);
       r.remis.forEach(m => remplacer(m.id, m));
@@ -316,7 +315,8 @@ export function useEcrituresHoraires({ bridge, setPlanning, existants, canWrite,
   };
 
   // ─── Duplication (fenêtres Dupliquer et « Dupliquer vers… ») ───
-  // Écritures : ecrituresDuplication.js.
+  // Une seule écriture, planning_appliquer (ecrituresDuplication.js) : tout
+  // ou rien. Un refus n'a rien écrit ; la grille ne change qu'au succès.
   // mode 'bandeau' : « N horaires copiés. Annuler » ; 'toast' : le message de
   // « Dupliquer vers… ».
   const appliquerDuplication = async ({ aCreer, aSupprimer }, { mode = 'bandeau', operation = null } = {}) => {
@@ -332,10 +332,11 @@ export function useEcrituresHoraires({ bridge, setPlanning, existants, canWrite,
     const remplaces = existantsRef.current.filter(s => aEffacer.has(s.id));
     let crees;
     try {
-      ({ crees } = await ecrireDuplication(bridge ? bridge.db : DB_LOCALE, { operation, plan: { aCreer, aSupprimer }, remplaces }));
+      if (bridge) ({ crees } = await ecrireDuplication(bridge.db, { operation, plan: { aCreer, aSupprimer }, remplaces }));
+      else crees = aCreer.map((s, i) => ({ ...s, id: 'sd' + Date.now() + '-' + i }));
     } catch (err) {
-      if (err.compensation === 'echec') retirer(aSupprimer);
       notifyLegacy('Duplication impossible. ' + messageErreur(err, 'planning'), 'error');
+      if (RELIRE.has(err.details)) relire?.();
       throw err;
     }
     setPlanning(prev => [...prev.filter(s => !aEffacer.has(s.id)), ...crees.filter(c => !prev.some(p => p.id === c.id))]);

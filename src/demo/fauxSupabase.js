@@ -767,7 +767,7 @@ async function servir(url, input, init) {
       // PostgREST : reponse() enverrait sinon la chaîne brute, illisible.
       return reponse(200, r === undefined ? null : (typeof r === 'string' ? JSON.stringify(r) : r));
     } catch (e) {
-      return reponse(e.code === '42501' ? 403 : 400, { code: e.code || 'P0001', message: e.message, details: null, hint: null });
+      return reponse(e.code === '42501' ? 403 : 400, { code: e.code || 'P0001', message: e.message, details: e.details || null, hint: e.hint || null });
     }
   }
   if (chemin.startsWith('/rest/v1/')) {
