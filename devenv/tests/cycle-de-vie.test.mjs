@@ -172,6 +172,9 @@ before(async () => {
   documentEssai = `${A}/${MARQUE}-fiche.pdf`;
   const { error } = await service.storage.from('documents').upload(documentEssai, Buffer.from('%PDF-1.4\n% essai cycle de vie\n'), { contentType: 'application/pdf' });
   if (error) throw new Error(`fichier d'essai : ${error.message}`);
+  // P0-B-23 : un fichier sans ligne de public.documents est fermé ; le document est enregistré.
+  psql(`insert into public.documents (id, etablissement_id, type, nom, storage_path, mime_type)
+    values (${sqlTexte(`${MARQUE}-fiche`)}, ${sqlTexte(A)}, 'file', 'fiche.pdf', ${sqlTexte(documentEssai)}, 'application/pdf');`);
 });
 
 after(async () => {
@@ -188,6 +191,8 @@ after(async () => {
     for (const x of comptes.filter((y) => y.auth)) await service.auth.admin.deleteUser(x.id);
   }
   if (documentEssai) await service.storage.from('documents').remove([documentEssai]);
+  psql(`delete from public.documents where id like ${sqlTexte(`${MARQUE}%`)};
+    do $$ begin if to_regclass('public.documents_fichiers_retires') is not null then delete from public.documents_fichiers_retires where storage_path like ${sqlTexte(`%${MARQUE}%`)}; end if; end $$;`);
   const motif = sqlTexte(`${MARQUE}%`);
   const restes = psql(`select (select count(*) from public.profiles where email like ${motif})
     + (select count(*) from auth.users where email like ${motif})

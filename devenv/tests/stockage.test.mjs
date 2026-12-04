@@ -45,6 +45,13 @@ async function lister(client, bucket, dossier) {
   return { noms: (data || []).map((o) => o.name), error };
 }
 
+/** Ligne de public.documents enregistrée par le patron après son dépôt, comme uploadFile (P0-B-23 : un fichier sans ligne est fermé). */
+async function suivre(chemin) {
+  const id = `${ESSAI}-${chemin.slice(chemin.lastIndexOf('-') + 1)}`;
+  const { error } = await c.patron_alpha.from('documents').insert({ id, etablissement_id: A, type: 'file', nom: 'essai.pdf', storage_path: chemin, mime_type: 'application/pdf' });
+  assert.equal(error, null, `ligne du document : ${error?.message}`);
+}
+
 async function retirer(client, bucket, chemin) {
   const { data, error } = await client.storage.from(bucket).remove([chemin]);
   return { retires: (data || []).length, error };
@@ -62,7 +69,8 @@ after(async () => {
   for (const [bucket, chemin] of poses) await service.storage.from(bucket).remove([chemin]);
   psql(`delete from public.private_messages where audio_path like ${sqlTexte(`%${ESSAI}%`)} or message = ${sqlTexte(ESSAI)};
         delete from public.documents where id like ${sqlTexte(`${ESSAI}%`)};
-        delete from public.site_editeurs where email = 'consultant@samper.test';`);
+        delete from public.site_editeurs where email = 'consultant@samper.test';
+        do $$ begin if to_regclass('public.documents_fichiers_retires') is not null then delete from public.documents_fichiers_retires where storage_path like ${sqlTexte(`%${ESSAI}%`)}; end if; end $$;`);
   const restes = psql(`select count(*) from storage.objects where name like ${sqlTexte(`%${ESSAI}%`)};`);
   assert.equal(restes, '0', 'aucun fichier d\'essai ne reste dans le stockage local');
 });
@@ -77,6 +85,8 @@ test('buckets : mêmes noms et même visibilité que la production', () => {
 test('documents : la maison dépose, lit, liste et télécharge ses fichiers', async () => {
   const chemin = `${A}/${ESSAI}-facture.pdf`;
   assert.equal((await poser(c.patron_alpha, 'documents', chemin, PDF, 'application/pdf')).error, null, 'dépôt du patron');
+  assert.equal((await telecharger(c.cuisinier_alpha, 'documents', chemin)).ok, false, 'sans ligne (dépôt en cours), le fichier reste fermé à la maison (P0-B-23)');
+  await suivre(chemin);
   const lu = await telecharger(c.cuisinier_alpha, 'documents', chemin);
   assert.ok(lu.ok, `un collègue de la maison télécharge (${lu.error?.message})`);
   assert.deepEqual(lu.texte, PDF, 'contenu identique');
@@ -149,6 +159,8 @@ test('documents : lien signé valable, puis refusé une fois expiré ou modifié
   const autre = `${A}/${ESSAI}-autre.pdf`;
   assert.equal((await poser(c.patron_alpha, 'documents', chemin, PDF, 'application/pdf')).error, null);
   assert.equal((await poser(c.patron_alpha, 'documents', autre, Buffer.from('%PDF-1.4 autre'), 'application/pdf')).error, null);
+  await suivre(chemin);
+  await suivre(autre);
 
   const long = await c.cuisinier_alpha.storage.from('documents').createSignedUrl(chemin, 60);
   assert.equal(long.error, null);

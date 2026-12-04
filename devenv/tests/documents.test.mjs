@@ -111,13 +111,15 @@ after(async () => {
   psql(`delete from public.documents where id like ${L(`${MARQUE}%`)};
     delete from public.achats_documents where id like ${L(`${MARQUE}%`)};
     delete from public.permissions_utilisateurs where user_id in (select id from public.profiles where email like ${L(`${MARQUE}%`)});
-    delete from public.profiles where email like ${L(`${MARQUE}%`)};`);
+    delete from public.profiles where email like ${L(`${MARQUE}%`)};
+    do $$ begin if to_regclass('public.documents_fichiers_retires') is not null then delete from public.documents_fichiers_retires where storage_path like ${L(`%${MARQUE}%`)}; end if; end $$;`);
   for (const uid of comptes) await service.auth.admin.deleteUser(uid);
   const restes = psql(`select (select count(*) from storage.objects where name like ${L(`%${MARQUE}%`)})
     + (select count(*) from public.documents where id like ${L(`${MARQUE}%`)})
     + (select count(*) from public.achats_documents where id like ${L(`${MARQUE}%`)})
     + (select count(*) from public.profiles where email like ${L(`${MARQUE}%`)})
-    + (select count(*) from auth.users where email like ${L(`${MARQUE}%`)});`);
+    + (select count(*) from auth.users where email like ${L(`${MARQUE}%`)})
+    + coalesce((select count(*) from public.documents_fichiers_retires where storage_path like ${L(`%${MARQUE}%`)}), 0);`);
   assert.equal(restes, '0', 'aucun fichier, aucune ligne ni aucun compte d\'essai ne reste');
 });
 
@@ -272,10 +274,15 @@ test('documents, ligne : un document ne change pas de maison (dossier : 23514 ; 
   const f = await c.consultant.from('documents').update({ etablissement_id: B }).eq('id', doc).select('id');
   assert.match(f.error?.message || '', /row-level security/, 'fichier : son chemin reste dans Alpha, refus des policies avant le déclencheur');
   assert.equal(ligne(doc), `${A}|-|essai.pdf|${chemin}`);
+  // Depuis P0-B-23, le déclencheur BEFORE trg_documents_garde_fichier refuse
+  // d'abord (42501 DOCUMENTS_FICHIER_NON_RATTACHABLE : aucun dépôt en cours de
+  // la personne à ce chemin) ; avant, les policies refusaient (42501 aussi).
+  const refusRattachement = (e) => e?.code === '42501' && (/row-level security/.test(e.message || '') || e.details === 'DOCUMENTS_FICHIER_NON_RATTACHABLE');
   for (const cible of [`${B}/${nom('ailleurs')}.pdf`, `${A}/achats/${nom('achat')}/1-piece.pdf`]) {
     const ins = await c.patron_alpha.from('documents').insert({ id: nom('ligne'), etablissement_id: A, type: 'file', nom: 'x.pdf', storage_path: cible });
-    assert.match(ins.error?.message || '', /row-level security/, `ligne vers ${cible} refusée`);
-    assert.deepEqual((await c.patron_alpha.from('documents').update({ storage_path: cible }).eq('id', doc).select('id')).error?.message?.match(/row-level security/)?.[0], 'row-level security', `réécriture vers ${cible} refusée`);
+    assert.ok(refusRattachement(ins.error), `ligne vers ${cible} refusée (${JSON.stringify(ins.error)})`);
+    const maj = await c.patron_alpha.from('documents').update({ storage_path: cible }).eq('id', doc).select('id');
+    assert.ok(refusRattachement(maj.error), `réécriture vers ${cible} refusée (${JSON.stringify(maj.error)})`);
   }
   assert.equal(ligne(doc), `${A}|-|essai.pdf|${chemin}`);
   const svc = await service.from('documents').update({ etablissement_id: B }).eq('id', doc).select('id');
@@ -374,16 +381,19 @@ test('remplacement en échec : un type refusé par le bucket laisse l\'ancien fi
   assert.deepEqual(await contenu(chemin), PDF, 'ancien fichier intact');
 });
 
-test('risque résiduel, état effectif : un fichier caché dont la ligne est supprimée sans le fichier redevient lisible par toute la maison (suppression en deux requêtes)', async () => {
+// Résidu relevé par P0-B-11 (le fichier redevenait lisible par toute la
+// maison), fermé par P0-B-23 (20261204_documents_fichiers_orphelins) : matrice
+// complète dans confidentialite-documents.test.mjs.
+test('fichier orphelin : un fichier caché dont la ligne est supprimée sans le fichier reste fermé à la maison ; la personne qui a supprimé la ligne le retire (P0-B-23)', async () => {
   const reserve = dossier(A, []);
   const { doc, chemin } = await fichierSuivi(A, { parent: reserve });
   assert.ok((await c.cuisinier_alpha.storage.from('documents').download(chemin)).error, 'caché tant que la ligne existe');
   // deleteDocument (legacySupabase.js) supprime la ligne puis le fichier ;
   // si la seconde requête échoue, le fichier reste sans ligne.
   assert.equal((await c.patron_alpha.from('documents').delete().eq('id', doc).select('id')).data?.length, 1);
-  assert.ok((await c.cuisinier_alpha.storage.from('documents').download(chemin)).data, 'sans ligne, le fichier se lit par toute la maison (document_objet_visible)');
-  assert.equal((await retirer(c.cuisinier_alpha, chemin)).retires, 0, 'mais ne se supprime toujours pas sans droit');
-  assert.equal((await retirer(c.patron_alpha, chemin)).retires, 1, 'le gestionnaire le retire');
+  assert.ok((await c.cuisinier_alpha.storage.from('documents').download(chemin)).error, 'sans ligne, le fichier reste fermé à la maison');
+  assert.equal((await retirer(c.cuisinier_alpha, chemin)).retires, 0, 'et ne se supprime pas sans droit');
+  assert.equal((await retirer(c.patron_alpha, chemin)).retires, 1, 'la personne qui a supprimé la ligne le retire');
 });
 
 // ── Fonctions, rôle de service, migration ───────────────────────────────────
