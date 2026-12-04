@@ -386,42 +386,6 @@
       ]
     },
     {
-      "id": "20261203_horaires_affectation_garde",
-      "source": {
-        "gitCommit": "bc74eabf913a5470faaf7d30ca1917913c55ef66",
-        "gitRef": "hi-p0b-02 (branche locale, non poussée)",
-        "chemin": "supabase/migrations/20261203_horaires_affectation_garde.sql",
-        "blob": "072bfc098648e483f3fa4b447cce137a23368f4a"
-      },
-      "sha256": "3ebcc3b2813248d2ffca6c1931f17a9e8ea929377f777f918c5c1948ab68757e",
-      "sha256Local": "3ebcc3b2813248d2ffca6c1931f17a9e8ea929377f777f918c5c1948ab68757e",
-      "fichierLocal": "20261202100008_app_20261203_horaires_affectation_garde.sql",
-      "dependances": [],
-      "adaptations": [],
-      "inspection": {
-        "statut": "approuvee",
-        "date": "2026-12-03",
-        "par": "lot P0-B-02",
-        "constats": [
-          "Changement de comportement, pas une migration additive : la base devient plus stricte. Un déclencheur AFTER INSERT OR UPDATE OF user_id, etablissement_id, date, debut, fin, par ligne, sur shifts refuse un horaire dont la personne n'a pas la maison dans etablissement_ids ou dont le compte est désactivé.",
-          "Contrôle à l'ajout, au changement de personne ou de maison, et au changement de date ou d'heures qui place le début dans le futur (heure du serveur, Europe/Zurich). Correction d'un horaire passé, personne et maison inchangées, permise.",
-          "SECURITY DEFINER, search_path vide, références qualifiées, aucun droit d'exécution hors propriétaire. Refus explicite (23514, code dans DETAIL), aucune ligne ignorée. Part après les policies : un compte sans accès reçoit leur refus, inchangé. S'applique au rôle de service et aux fonctions SECURITY DEFINER (42501 pour un compte connecté sans accès à la maison).",
-          "Aucune donnée modifiée ni supprimée ; relevé NOTICE des horaires existants hors règle. Gardes sur les colonnes et le nom du déclencheur ; idempotente ; begin et commit dans le fichier ; lock_timeout 3 s. Essayée en local : application, rejeu, retour arrière, rejeu du retour, reprise, dans une transaction annulée.",
-          "Prérequis de production : la proposition front du planning (branche hi-p0b-02-planning-front) revue, acceptée par Jérémy et en ligne avant elle ; sans elle, la duplication de semaine échoue en entier quand la semaine source contient un horaire d'une personne partie."
-        ]
-      },
-      "production": {
-        "statut": "non-appliquee",
-        "preuves": [
-          "Écrite dans le lot local P0-B-02 le 03.12.2026, branche hi-p0b-02 non poussée ; application en production par Jérémy seulement, après la proposition front en ligne."
-        ]
-      },
-      "effets": [
-        "declencheur:public.shifts.trg_shifts_verif_affectation",
-        "fonction:public.shifts_verif_affectation"
-      ]
-    },
-    {
       "id": "20261203_hotel_affectation_garde",
       "source": {
         "gitCommit": "bc74eabf913a5470faaf7d30ca1917913c55ef66",
@@ -705,9 +669,7 @@
       "sha256": "d2f3ef81d769c0035163a49a5e8a3280c88d23b31e80a1872260e328143c66e1",
       "sha256Local": "d2f3ef81d769c0035163a49a5e8a3280c88d23b31e80a1872260e328143c66e1",
       "fichierLocal": "20261202100015_app_20261204_planning_operations_atomiques.sql",
-      "dependances": [
-        "20261203_horaires_affectation_garde"
-      ],
+      "dependances": [],
       "adaptations": [],
       "inspection": {
         "statut": "approuvee",
@@ -861,6 +823,46 @@
       ]
     },
     {
+      "id": "20261203_horaires_affectation_garde",
+      "source": {
+        "gitCommit": "878741a039fe51cf2d2418587d23c16ca8872776",
+        "gitRef": "hi-p0b24-audit (branche locale, non poussée)",
+        "chemin": "supabase/migrations/20261203_horaires_affectation_garde.sql",
+        "blob": "aa65e126c401b21cdf6830e6b1cc2866d3e03765"
+      },
+      "sha256": "15f80c3725a96985ab641390d5577ca5b967d26e1604b92b96989b2f140d1823",
+      "sha256Local": "15f80c3725a96985ab641390d5577ca5b967d26e1604b92b96989b2f140d1823",
+      "fichierLocal": "20261202100019_app_20261203_horaires_affectation_garde.sql",
+      "dependances": [
+        "20261204b_planning_fermeture_suppression"
+      ],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-04",
+        "par": "lot P0-B-02 ; garde d'ordre ajoutée dans le lot P0-B-24-PRE (décision 8 du Product Architect, 04.12.2026)",
+        "constats": [
+          "Changement de comportement, pas une migration additive : la base devient plus stricte. Un déclencheur AFTER INSERT OR UPDATE OF user_id, etablissement_id, date, debut, fin, par ligne, sur shifts refuse un horaire dont la personne n'a pas la maison dans etablissement_ids ou dont le compte est désactivé.",
+          "Contrôle à l'ajout, au changement de personne ou de maison, et au changement de date ou d'heures qui place le début dans le futur (heure du serveur, Europe/Zurich). Correction d'un horaire passé, personne et maison inchangées, permise.",
+          "SECURITY DEFINER, search_path vide, références qualifiées, aucun droit d'exécution hors propriétaire. Refus explicite (23514, code dans DETAIL), aucune ligne ignorée. Part après les policies : un compte sans accès reçoit leur refus, inchangé. S'applique au rôle de service et aux fonctions SECURITY DEFINER (42501 pour un compte connecté sans accès à la maison).",
+          "Aucune donnée modifiée ni supprimée ; relevé NOTICE des horaires existants hors règle. Gardes sur les colonnes et le nom du déclencheur ; idempotente ; begin et commit dans le fichier ; lock_timeout 3 s. Essayée en local : application, rejeu, retour arrière, rejeu du retour, reprise, dans une transaction annulée.",
+          "Garde d'ordre (lot P0-B-24-PRE, commit 878741a0) : la migration lève HORAIRES_AFFECTATION_SANS_PREREQUIS et ne change rien tant que les prérequis serveur ne sont pas effectivement en place, lus dans le catalogue : planning_appliquer, planning_annuler et planning_supprimer présentes, SECURITY DEFINER, exécutables par authenticated et pas par anon ; authenticated sans droit DELETE sur public.shifts, ni en propre, ni par PUBLIC, ni par un rôle hérité (has_table_privilege). Le message liste ce qui manque. Fonction et déclencheur inchangés.",
+          "Démontré par devenv/tests/planning-b02a-garde-ordre.test.mjs : les six configurations de la décision 8 (B-02A seule, moteur seul, planning_supprimer sans a2 refusées ; configuration complète appliquée ; a2 puis droit DELETE réaccordé refusée ; rejeu idempotent), plus PUBLIC et rôle hérité (refus) et trois cas où le nom des fonctions est là sans leurs propriétés (droit retiré à authenticated, droit accordé à anon, SECURITY INVOKER : refus). Chaque configuration dans une transaction annulée, schéma relu après.",
+          "Prérequis de production : le moteur atomique, planning_supprimer, le front V2 et la fermeture a2 en place avant elle (vérifiés par la garde, sauf le front, prérequis opérationnel) ; la proposition front du planning de P0-B-02 (la duplication écarte les personnes qui ne sont plus actives dans la maison) revue, acceptée par Jérémy et en ligne avant elle ; sans elle, la duplication de semaine échoue en entier quand la semaine source contient un horaire d'une personne partie."
+        ]
+      },
+      "production": {
+        "statut": "non-appliquee",
+        "preuves": [
+          "Écrite dans le lot local P0-B-02 le 03.12.2026, branche hi-p0b-02 non poussée ; garde d'ordre ajoutée dans le lot local P0-B-24-PRE le 04.12.2026, branche hi-p0b24-audit non poussée. Application en production par Jérémy seulement, hors service, après a2 (la garde le vérifie) et avant la garde de chevauchement."
+        ]
+      },
+      "effets": [
+        "declencheur:public.shifts.trg_shifts_verif_affectation",
+        "fonction:public.shifts_verif_affectation"
+      ]
+    },
+    {
       "id": "20261204c_planning_garde_chevauchement",
       "source": {
         "gitCommit": "9a97b668c383297c9d437784691066430f7c75ca",
@@ -870,7 +872,7 @@
       },
       "sha256": "05d2d8283a6dd90f630651b5630d26400a6cf43dc845bda3e5379d266bad96c7",
       "sha256Local": "05d2d8283a6dd90f630651b5630d26400a6cf43dc845bda3e5379d266bad96c7",
-      "fichierLocal": "20261202100019_app_20261204c_planning_garde_chevauchement.sql",
+      "fichierLocal": "20261202100020_app_20261204c_planning_garde_chevauchement.sql",
       "dependances": [
         "20261204b_planning_fermeture_suppression"
       ],

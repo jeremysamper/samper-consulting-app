@@ -86,7 +86,10 @@ const CONFIGS = [
   ...Object.keys(VARIANTES).flatMap((nom) => PORTEES.map((portee) => ({ nom, portee }))),
   { nom: 'officielle', portee: 'maison' },
 ];
-const B02A = 'b4fffa2c4e626454d4d7e31c0b58d1da';
+// Empreinte de la fonction de B-02A aux fins de ligne près : la copie locale
+// garde les fins de ligne de son écriture (LF par la synchronisation, CRLF
+// après une extraction Windows), et la définition stockée les suit (P0-B-24-PRE).
+const B02A = 'd6d341713305eadc5ea61b863d44837b';
 const MESSAGE = 'Cet horaire chevauche un autre horaire de la même personne.';
 
 const MARQUE = `essai-e3c2-${Date.now().toString(36)}`;
@@ -250,7 +253,7 @@ before(async () => {
   if (PHASE_COMPORTEMENT) return;
   // Départ : B-02A en place (la garde des affectations, comparée par son
   // empreinte), variante absente.
-  assert.equal(psql(`select count(*) || '|' || coalesce((select md5(pg_get_functiondef(oid)) from pg_proc where oid = to_regprocedure('public.shifts_verif_affectation()')), '')
+  assert.equal(psql(`select count(*) || '|' || coalesce((select md5(replace(pg_get_functiondef(oid), chr(13), '')) from pg_proc where oid = to_regprocedure('public.shifts_verif_affectation()')), '')
     from pg_trigger where tgrelid = 'public.shifts'::regclass and tgname = 'trg_shifts_verif_affectation' and tgenabled = 'O';`), `1|${B02A}`, 'B-02A absente ou changée : arrêt');
   assert.equal(gardePosee(), false, 'variante déjà posée au départ : arrêt');
   // Garde livrée posée par la synchronisation : relue, puis retirée par son

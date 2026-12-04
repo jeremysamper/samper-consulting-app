@@ -67,12 +67,33 @@
 -- trg_shifts_updated) et après les policies : il contrôle la ligne finale,
 -- et son refus annule toute l'écriture.
 --
--- Prérequis de production : la proposition front de P0-B-02 (planning, la
+-- Prérequis de production : le moteur atomique, planning_supprimer, le front
+-- V2 et la fermeture a2 en place AVANT cette migration (garde d'ordre
+-- ci-dessous) ; la proposition front de P0-B-02 (planning, la
 -- duplication écarte les personnes qui ne sont plus actives dans la maison)
 -- revue, acceptée par Jérémy, livrée et en ligne AVANT cette migration. Sans
 -- elle, « Reprendre la semaine », « Copier sur la suivante » et « Autres
 -- copies » échouent en entier dès que la semaine source contient un horaire
 -- d'une personne partie ou désactivée.
+--
+-- Garde d'ordre (P0-B-24-PRE, décision 8 du Product Architect, 04.12.2026) :
+-- la migration refuse de s'appliquer tant que les prérequis serveur ne sont
+-- pas effectivement en place. Ils se lisent dans le catalogue, droits compris,
+-- jamais sur le seul nom d'un objet :
+--   1. moteur atomique (20261204_planning_operations_atomiques) :
+--      planning_appliquer et planning_annuler en SECURITY DEFINER,
+--      exécutables par authenticated, pas par anon ;
+--   2. planning_supprimer (20261204_planning_supprimer), même contrôle ;
+--   3. fermeture a2 (20261204b_planning_fermeture_suppression) : authenticated
+--      n'a plus le droit DELETE sur shifts, ni en propre, ni par PUBLIC, ni
+--      par un rôle dont il hérite (has_table_privilege lit les droits
+--      effectifs).
+-- Raison : avec B-02A seule, un client V0 qui fait « Remplacer » sur une
+-- personne désactivée après l'aperçu efface la semaine cible, puis voit la
+-- recréation refusée (P0-B-E3, section 10). Refus nommé, rien n'est fait :
+-- détail HORAIRES_AFFECTATION_SANS_PREREQUIS, le message liste ce qui manque.
+-- La garde ne prouve pas que le front V2 est en ligne sur tous les appareils :
+-- ce prérequis reste opérationnel (procédure de livraison de P0-B-E3).
 --
 -- Gardes : colonnes et types attendus sur shifts et profiles ; nom du
 -- déclencheur libre ou déjà pris par cette fonction. Sinon, rien n'est fait.
@@ -83,6 +104,41 @@
 begin;
 
 set local lock_timeout = '3s';
+
+do $ordre$
+declare
+  v_manque text[] := '{}';
+  v_fonction text;
+  v_oid oid;
+begin
+  foreach v_fonction in array array[
+    'public.planning_appliquer(uuid, text, text, jsonb, jsonb)',
+    'public.planning_annuler(uuid)',
+    'public.planning_supprimer(text, jsonb)'
+  ] loop
+    v_oid := pg_catalog.to_regprocedure(v_fonction);
+    if v_oid is null then
+      v_manque := v_manque || (v_fonction || ' absente');
+    elsif not (select p.prosecdef from pg_catalog.pg_proc p where p.oid = v_oid)
+       or not pg_catalog.has_function_privilege('authenticated', v_oid, 'EXECUTE')
+       or pg_catalog.has_function_privilege('anon', v_oid, 'EXECUTE') then
+      v_manque := v_manque || (v_fonction || ' sans SECURITY DEFINER ou aux droits d''exécution inattendus');
+    end if;
+  end loop;
+
+  if pg_catalog.has_table_privilege('authenticated', 'public.shifts', 'DELETE') then
+    v_manque := v_manque || 'suppression directe de public.shifts encore permise à authenticated'::text;
+  end if;
+
+  if pg_catalog.cardinality(v_manque) > 0 then
+    raise exception using
+      errcode = 'P0001',
+      message = 'Garde d''affectation des horaires refusée : ' || pg_catalog.array_to_string(v_manque, ' ; ') || '.',
+      detail = 'HORAIRES_AFFECTATION_SANS_PREREQUIS',
+      hint = 'Appliquer d''abord, dans l''ordre : 20261204_planning_operations_atomiques, 20261204_planning_supprimer et le front V2 qui l''appelle, 20261204b_planning_fermeture_suppression.';
+  end if;
+end;
+$ordre$;
 
 do $garde$
 declare
