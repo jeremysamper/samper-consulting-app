@@ -58,8 +58,9 @@ test('l\'ordre enregistré range dans la catégorie et ignore sa rubrique', () =
   assert.equal(parId.get('catalogue').group, undefined);
   const { categories } = grouperParCategorie(range);
   const salle = ids(categories.find((c) => c.id === 'salle').items);
-  // Ordre enregistré dans la catégorie, boissons (absente de l'ordre) à la fin.
-  assert.deepEqual(salle, ['caisse', 'previsions', 'groupes', 'fiches_salle', 'boissons']);
+  // Ordre enregistré dans la catégorie, bons cadeaux et boissons (absentes de
+  // l'ordre) à la fin, dans l'ordre du menu.
+  assert.deepEqual(salle, ['caisse', 'previsions', 'groupes', 'fiches_salle', 'bons_cadeaux', 'boissons']);
   const cuisine = ids(categories.find((c) => c.id === 'cuisine').items);
   assert.ok(cuisine.indexOf('achats') === cuisine.indexOf('inventaire') + 1, 'Factures & achats suit l\'Inventaire');
 });

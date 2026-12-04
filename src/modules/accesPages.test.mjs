@@ -55,6 +55,9 @@ const AVANT = {
   // les défauts du code la ferment au cuisinier, au praticien spa et aux rôles
   // de l'hôtel (getRolePermissions complète la table par eux).
   boissons: ouverte('boissons'),
+  // Bons cadeaux hors caisse (06.12.2026, page neuve) : clé stricte comme la
+  // caisse (PAGES_CLE_STRICTE), même règle en base (bons_cadeaux_peut_utiliser).
+  bons_cadeaux: stricte('bons_cadeaux'),
 };
 
 const ROLES = Object.keys(roles);
