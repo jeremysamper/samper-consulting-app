@@ -387,7 +387,13 @@ export function genererDemandes() {
     // Lot 17 du panel : une demande envoyée par l'hôte avec le QR de sa
     // chambre, sans compte (cree_par nul, par_qr vrai).
     [10, '202', 6, 'hote', 'etages', 'Serviettes en plus', 'Deux grandes serviettes, merci.', 'normale', [0, '11:30'], 'ouverte', false, null, [0, '10:50'], null],
+    // Lot 5 de la refonte (H14) : une demande faite par Nina, que la
+    // direction vérifie avant de la clore.
+    [11, '303', 8, 'hote', 'etages', 'Minibar à compléter', "Deux eaux plates et un jus d'orange.", 'normale', [0, '14:00'], 'a_verifier', false, HOTE, [0, '09:30'], PATRON],
   ];
+  const CATEGORIES = { 1: 'linge', 2: 'technique', 4: 'information', 6: 'autre', 7: 'technique', 9: 'technique', 10: 'linge', 11: 'minibar' };
+  const fini = (statut) => statut === 'faite' || statut === 'a_verifier';
+  const pris = (statut) => statut === 'en_cours' || fini(statut);
   const parQr = new Set([10]);
   const demandes = brutes.map(([n, numero, s, origine, pole, titre, detail, priorite, [ed, eh], statut, escaladee, assignee, [cd, chh], par]) => ({
     id: uid('14', n),
@@ -406,9 +412,15 @@ export function genererDemandes() {
     escaladee_at: escaladee ? instant(jour(0), '08:30') : null,
     assignee_a: assignee,
     cree_par: par,
-    faite_par: statut === 'faite' ? assignee : null,
-    faite_at: statut === 'faite' ? instant(jour(0), '10:45') : null,
+    faite_par: fini(statut) ? assignee : null,
+    faite_at: fini(statut) ? instant(jour(0), '10:45') : null,
     par_qr: parQr.has(n),
+    acceptee_par: pris(statut) ? assignee : null,
+    acceptee_at: pris(statut) && assignee ? new Date(Date.parse(instant(jour(cd), chh)) + 10 * 60000).toISOString() : null,
+    categorie: CATEGORIES[n] || null,
+    verification_requise: n === 11,
+    verifiee_par: null,
+    verifiee_at: null,
     created_at: instant(jour(cd), chh),
     updated_at: instant(jour(0), '10:45'),
   }));
@@ -421,7 +433,8 @@ export function genererDemandes() {
     if (d.assignee_a) trace(d, 'assignation', d.assignee_a, d.cree_par, d.created_at);
     if (d.escaladee) trace(d, 'escalade', 'oui', d.cree_par, d.escaladee_at);
     if (d.statut === 'en_cours') trace(d, 'statut', 'en_cours', d.assignee_a, instant(jour(0), '09:00'));
-    if (d.statut === 'faite') trace(d, 'statut', 'faite', d.assignee_a, d.faite_at);
+    if (d.acceptee_par) trace(d, 'acceptee', d.acceptee_par, d.acceptee_par, d.acceptee_at);
+    if (fini(d.statut)) trace(d, 'statut', d.statut, d.assignee_a, d.faite_at);
   }
   return { demandes, demandes_journal: journal };
 }
@@ -654,7 +667,93 @@ export function genererVigilances() {
   return { vigilances, vigilance_lectures };
 }
 
+// ── Contrôles stricts (lot 5 de la refonte, H13) ───────────────────────────
+// Une procédure sert de checklist après ménage, pour toutes les chambres et
+// tous les ménages. La chambre 202 attend son contrôle (commencé), la 203 a
+// été contrôlée ce matin, la 204 attend un contrôle écrit à la main par la
+// direction.
+export const SOPS_HOTEL = [{
+  id: 'sop-hotel-menage', etablissement_id: ETAB, titre: 'Contrôle de la chambre après ménage',
+  description: 'Les points vus par la gouvernante avant de dire une chambre prête.', categorie: 'Hôtel', frequence: 'quotidienne',
+  sections: [
+    { id: 's1', titre: 'Salle de bain', etapes: [
+      { id: 'e1', label: 'Lavabo et robinetterie sans traces', critique: false },
+      { id: 'e2', label: 'Aucun cheveu', critique: true },
+      { id: 'e3', label: 'Serviettes pliées et complètes', critique: false },
+    ] },
+    { id: 's2', titre: 'Chambre', etapes: [
+      { id: 'e4', label: 'Lit fait, draps tendus', critique: false },
+      { id: 'e5', label: 'Poussière faite sur les surfaces', critique: false },
+      { id: 'e6', label: 'Minibar complet', critique: false },
+    ] },
+    { id: 's3', titre: 'Dernier regard', etapes: [
+      { id: 'e7', label: 'Fenêtres fermées, chauffage réglé', critique: false },
+      { id: 'e8', label: "Rien d'oublié par le client précédent", critique: true },
+    ] },
+  ],
+  tags: ['Hôtel'], is_template: false, source_template: null, ordre: 10, actif: true,
+  roles_designes: [], rappel_actif: false, rappel_moment: null, rappel_heure: null, rappel_jours: null,
+  menage_checklist: true, menage_categories: [], menage_types: [], controle_double_validation: false, controle_photo_requise: false,
+  created_at: '2026-11-20T08:00:00Z', updated_at: '2026-11-20T08:00:00Z',
+}];
+
+function pointsSop(sop, reponses = []) {
+  const points = [];
+  sop.sections.forEach((sec, si) => sec.etapes.forEach((e, ei) => {
+    points.push({ id: `${si + 1}-${ei + 1}`, libelle: e.label, critique: e.critique === true, section: sec.titre, resultat: reponses[points.length] ?? null, note: null });
+  }));
+  return points;
+}
+
+export function genererControles(interventions) {
+  const sop = SOPS_HOTEL[0];
+  const iv = (numero, type) => interventions.find((x) => x.chambre_id === ch(numero).id && x.type === type);
+  const base = {
+    etablissement_id: ETAB, pole: 'etages', consignes: null, bloque: ['chambre_prete'], assignee: null, valideur: null, valideur_role: null,
+    double_validation: false, photo_requise: false, photo_chemin: null, echeance: null, commentaire: null, action_corrective: null, motif: null,
+    executants: [], execute_par: null, execute_at: null, valide_par: null, valide_at: null,
+    derogation_par: null, derogation_at: null, derogation_motif: null,
+  };
+  const i202 = iv('202', 'recouche');
+  const i203 = iv('203', 'preparation_arrivee');
+  const controles = [
+    {
+      ...base, id: uid('29', 1), chambre_id: ch('202').id, intervention_id: i202.id, sop_id: sop.id, titre: sop.titre,
+      points: pointsSop(sop, ['conforme', 'conforme', 'conforme']), statut: 'en_cours', origine: 'intervention', cle: `intervention:${i202.id}:0`,
+      statut_par: PATRON, statut_at: instant(aujourdhui(), '09:55'), created_by: HOTE,
+      created_at: instant(aujourdhui(), '09:45'), updated_at: instant(aujourdhui(), '09:55'),
+    },
+    {
+      ...base, id: uid('29', 2), chambre_id: ch('203').id, intervention_id: i203.id, sop_id: sop.id, titre: sop.titre,
+      points: pointsSop(sop, Array(8).fill('conforme')), statut: 'conforme', origine: 'intervention', cle: `intervention:${i203.id}:0`,
+      executants: [PATRON], execute_par: PATRON, execute_at: instant(aujourdhui(), '10:25'), valide_par: PATRON, valide_at: instant(aujourdhui(), '10:25'),
+      statut_par: PATRON, statut_at: instant(aujourdhui(), '10:25'), created_by: HOTE,
+      created_at: instant(aujourdhui(), '10:20'), updated_at: instant(aujourdhui(), '10:25'),
+    },
+    {
+      ...base, id: uid('29', 3), chambre_id: ch('204').id, intervention_id: null, sop_id: null, titre: 'Climatisation à vérifier',
+      consignes: 'Le client précédent a entendu un bruit la nuit.',
+      points: [
+        { id: 'm-1', libelle: 'La climatisation démarre', critique: true, section: null, resultat: null, note: null },
+        { id: 'm-2', libelle: 'Aucun bruit anormal après dix minutes', critique: false, section: null, resultat: null, note: null },
+      ],
+      statut: 'a_faire', origine: 'manuel', cle: 'demo-controle-204', statut_par: PATRON, statut_at: instant(aujourdhui(), '08:15'),
+      created_by: PATRON, created_at: instant(aujourdhui(), '08:15'), updated_at: instant(aujourdhui(), '08:15'),
+    },
+  ];
+  const j = (n, c, action, ancien, nouveau, par, at) => ({ id: n, etablissement_id: ETAB, controle_id: c.id, chambre_id: c.chambre_id, action, ancien, nouveau, par, at, motif: null });
+  const controles_journal = [
+    j(1, controles[2], 'creation', null, 'a_faire', PATRON, controles[2].created_at),
+    j(2, controles[0], 'creation', null, 'a_faire', HOTE, controles[0].created_at),
+    j(3, controles[0], 'statut', 'a_faire', 'en_cours', PATRON, controles[0].statut_at),
+    j(4, controles[1], 'creation', null, 'a_faire', HOTE, controles[1].created_at),
+    j(5, controles[1], 'conforme', 'a_faire', 'conforme', PATRON, controles[1].valide_at),
+  ];
+  return { controles, controles_journal };
+}
+
 export function genererHotel({ ticketsChambre = [] } = {}) {
+  const interventions = genererInterventions();
   return {
     hotel_reglages: HOTEL_REGLAGES,
     tarifs: TARIFS,
@@ -668,9 +767,10 @@ export function genererHotel({ ticketsChambre = [] } = {}) {
     sejour_liens: [],
     room_service_commandes: genererRoomService(),
     ...genererEtages(),
-    interventions: genererInterventions(),
+    interventions,
     interventions_journal: [],
     interventions_gestes: [],
+    ...genererControles(interventions),
     ...genererDemandes(),
     ...genererActivites(),
     ...genererPassations(),

@@ -9,6 +9,7 @@ import {
   dateCourte, dateHeureZurich, libelleDe, nomPersonne, personnes, tonDe,
 } from './hotelData.js';
 import { prochainSejour, sejoursPassesDeLaChambre } from './cockpit.js';
+import { STATUTS_CONTROLE } from '../etages/controles.js';
 import { h } from './hotelUi.jsx';
 import { BlocVigilances } from '../../components/vigilance/Vigilance.jsx';
 
@@ -79,6 +80,7 @@ export default function FicheChambre({
   d, sejours, demandes, ordres, journal, jour, peutGerer, onglet, onOnglet,
   onOuvrirSejour, onNouveauSejour, vers, onClose,
   vigilances = [], lectures = null, onAjouterVigilance = null, onLeverVigilance = null,
+  controles = [],
 }) {
   const c = d.chambre;
   const hs = d.occupation === 'hors_service';
@@ -88,6 +90,9 @@ export default function FicheChambre({
   const demandesChambre = demandes.filter((x) => x.chambreId === c.id);
   const ordresChambre = ordres.filter((x) => x.chambreId === c.id);
   const journalChambre = journal.rows.filter((x) => x.chambreId === c.id).slice(0, 20);
+  // Lot 5 : contrôles de la chambre (Étages), en lecture comme le reste.
+  const bloquants = d.controlesBloquants || [];
+  const controlesChambre = controles.filter((x) => x.chambreId === c.id).slice(0, 10);
   const libre = !hs && !d.sejourNuit && !d.arrivee;
 
   const caracteristiques = [
@@ -129,6 +134,11 @@ export default function FicheChambre({
             {hs && c.horsServiceJusquAu && <><span>.</span><Espace /><span>Retour prévu le</span><Espace /><Nombre>{dateCourte(c.horsServiceJusquAu)}</Nombre></>}
           </Paire>
           <Paire label="Ne pas déranger">{d.npd ? 'Oui, en ce moment' : 'Non'}</Paire>
+          {bloquants.length > 0 && (
+            <Paire label="Contrôle">
+              <span>La chambre attend un contrôle.</span><Espace /><span data-no-translate>{bloquants[0].titre}</span>
+            </Paire>
+          )}
           {c.attribueeA && <Paire label="Attribuée à"><span data-no-translate>{nomPersonne(c.attribueeA)}</span></Paire>}
           <Paire label="Demandes ouvertes"><Nombre>{d.demandesOuvertes.length}</Nombre></Paire>
           <Paire label="Prochain séjour">
@@ -183,6 +193,27 @@ export default function FicheChambre({
             <Paire label="État">{hs ? <span>Hors service</span> : <Puce ton={tonDe(STATUTS_MENAGE, d.menage)}>{libelleDe(STATUTS_MENAGE, d.menage)}</Puce>}</Paire>
             {c.attribueeA && <Paire label="Attribuée à"><span data-no-translate>{nomPersonne(c.attribueeA)}</span></Paire>}
           </div>
+          {controlesChambre.length > 0 && (
+            <>
+              <div style={h.sousTitre}>Contrôles</div>
+              <div className="hotel-liste">
+                {controlesChambre.map((k) => (
+                  <div key={k.id} style={ligneFixe}>
+                    <span style={h.ligneGauche}>
+                      <span style={{ ...h.nomHote, whiteSpace: 'normal' }} data-no-translate>{k.titre}</span>
+                      <span style={h.detail}>
+                        {k.createdAt && <Nombre>{dateHeureZurich(k.createdAt)}</Nombre>}
+                        {k.validePar && <><span>,</span><Espace /><span>validé par</span><Espace /><span data-no-translate>{nomPersonne(k.validePar)}</span></>}
+                        {k.derogationAt && <><span>,</span><Espace /><span>dérogation accordée</span></>}
+                      </span>
+                    </span>
+                    <Puce ton={tonDe(STATUTS_CONTROLE, k.statut)}>{libelleDe(STATUTS_CONTROLE, k.statut)}</Puce>
+                  </div>
+                ))}
+              </div>
+              {vers.etages && <div><Btn variant="ghost" onClick={vers.etages}>Ouvrir les étages</Btn></div>}
+            </>
+          )}
           <div style={h.sousTitre}>Derniers changements</div>
           {journal.status === 'loading' && <div style={vide}>Chargement…</div>}
           {journal.status === 'error' && <div style={vide}>Le journal n'a pas pu être lu. Nouvel essai en cours…</div>}

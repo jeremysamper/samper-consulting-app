@@ -6,6 +6,7 @@ import { planEnLigne } from '../reservation/choixTable.js';
 import { nettoyerQuestions } from '../reservation/questionsEnLigne.js';
 import { repartirFormule } from '../modules/caisse/formules.js';
 import { portionRendue } from '../modules/caisse/rupture.js';
+import { creerRpcControles, refusChambrePrete } from './gardesControles.js';
 
 const heureZurich = () => new Intl.DateTimeFormat('fr-CH', { timeZone: 'Europe/Zurich', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(new Date());
 const jourZurich = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Zurich', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -373,7 +374,12 @@ function relierIngredients(ctx, a) {
   return { relies, attendus };
 }
 
+// Refonte Hôtel, lot 5 : gestes des contrôles stricts (H13), et leurs effets
+// sur les interventions de ménage.
+const CONTROLES = creerRpcControles({ uuid, maintenant, deriver: deriverMenageDemo });
+
 const RPC = {
+  ...CONTROLES.rpc,
   pertes_frequentes: pertesFrequentes,
   recettes_relier_ingredients: relierIngredients,
   // Pointage : l'heure est celle de Zurich, comme la vraie fonction.
@@ -1265,6 +1271,9 @@ const RPC = {
     if (a.p_statut === 'inspectee' && c.statut_menage !== 'inspectee' && !ROLES_INSPECTION.includes(role)) {
       throw new ErreurRpc('INSPECTION_RESERVEE: passer une chambre « inspectée » demande le droit Inspecter les chambres', '42501');
     }
+    // Lot 5 (chambres_controle_bloquant) : la base annule le geste, rien n'est noté.
+    const bloque = refusChambrePrete(ctx.db, c, a.p_statut);
+    if (bloque) throw bloque;
     const at = Math.min(geste, now);
     // Le journal de démo est semé à heures fixes du jour : une heure encore à
     // venir ne compte pas (en base, aucune heure de statut n'est dans le futur).
@@ -1312,6 +1321,11 @@ const RPC = {
       gestes.push({ cle: a.p_cle, etablissement_id: iv.etablissement_id, intervention_id: iv.id, action: a.p_action, geste_at: at, resultat: 'conflit', par: ctx.uid, recu_at: maintenant() });
       return { resultat: 'conflit', statut: iv.statut, par: iv.statut_par };
     }
+    // Lot 5 (interventions_controles) : un contrôle qui bloque la chambre
+    // refuse le passage conforme, et la base annule tout le geste.
+    const versConforme = a.p_action === 'valider' || (a.p_action === 'terminer' && !iv.controle_requis);
+    const bloque = CONTROLES.refusIntervention(ctx, iv, versConforme ? 'conforme' : null);
+    if (bloque) throw bloque;
     gestes.push({ cle: a.p_cle, etablissement_id: iv.etablissement_id, intervention_id: iv.id, action: a.p_action, geste_at: at, resultat: 'applique', par: ctx.uid, recu_at: maintenant() });
     const pause = iv.statut === 'pause' && iv.pause_depuis && (a.p_action === 'reprendre' || a.p_action === 'terminer')
       ? Math.max(0, Math.floor((Date.parse(at) - Date.parse(iv.pause_depuis)) / 1000)) : 0;
@@ -1329,6 +1343,7 @@ const RPC = {
       assignee: a.p_action === 'commencer' ? (iv.assignee || ctx.uid) : iv.assignee,
     });
     ctx.inserer('interventions_journal', { etablissement_id: iv.etablissement_id, intervention_id: iv.id, chambre_id: iv.chambre_id, action: a.p_action, ancien, nouveau: cible, par: ctx.uid, at: maintenant(), geste_at: at, motif });
+    CONTROLES.apresIntervention(ctx, iv, ancien);
     deriverMenageDemo(ctx, iv.chambre_id, iv.jour);
     return { resultat: 'applique', statut: cible, par: ctx.uid };
   },

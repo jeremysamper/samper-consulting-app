@@ -1378,6 +1378,13 @@ export function installLegacySupabase() {
         rappelMoment: row.rappel_moment || null,
         rappelHeure: row.rappel_heure ? String(row.rappel_heure).slice(0, 5) : null,
         rappelJours: Array.isArray(row.rappel_jours) && row.rappel_jours.length ? row.rappel_jours.map(Number) : null,
+        // Checklist du contrôle après ménage (lot 5 Hôtel, H13), réglée dans
+        // Réglages > SOP ; upsertSop ne l'envoie jamais non plus.
+        menageChecklist: row.menage_checklist === true,
+        menageCategories: Array.isArray(row.menage_categories) ? row.menage_categories : [],
+        menageTypes: Array.isArray(row.menage_types) ? row.menage_types : [],
+        controleDoubleValidation: row.controle_double_validation === true,
+        controlePhotoRequise: row.controle_photo_requise === true,
       };
     },
 

@@ -22,6 +22,9 @@ import { modePrix, refusDevisAncienBundle, refusDevisPrix, refusFacturePrix, tot
 import { ROLES_GERER_GROUPES, poserEtatGroupe, refusMajGroupe } from './gardesGroupes.js';
 import { TABLES_CATALOGUE, refusCatalogue } from './gardesCatalogue.js';
 import { REFUS_VERSIONS, TABLE_VERSIONS, versionnerDevis } from './versionsDevis.js';
+import {
+  journalEcriture, poserControle, poserDemande, refusChambrePrete, refusControle, refusDemande, refusSop,
+} from './gardesControles.js';
 
 export const DEMO_URL = 'https://demo.invalid';
 const DEMO_HOTE = new URL(DEMO_URL).hostname;
@@ -165,7 +168,11 @@ const DEFAUTS = {
   points_mouvements: { sens: 'credit' },
   // Lot 2 (migration 20261122_lot2a_reglages_modules) : défauts de la base.
   fournisseurs: { actif: true },
-  sops: { roles_designes: [], rappel_actif: false },
+  // Lot 5 Hôtel (H13) : checklist du contrôle après ménage.
+  sops: {
+    roles_designes: [], rappel_actif: false, menage_checklist: false, menage_categories: [], menage_types: [],
+    controle_double_validation: false, controle_photo_requise: false,
+  },
   compta_reglages: { delai_paiement_jours: 30, categories_charges: [], exercice_debut_mois: 1, cartes_accueil: null },
   reglages_modules: { config: {}, updated_by: () => sessionUid },
   mep_modeles: { lignes: [], ordre: 0, actif: true, created_by: () => sessionUid },
@@ -181,7 +188,19 @@ const DEFAUTS = {
   objets_trouves: { statut: 'trouve', par: () => sessionUid },
   linge_mouvements: { sens: 'sale', quantite: 1, par: () => sessionUid },
   chambres_turndown: { fait_par: () => sessionUid, at: () => new Date().toISOString() },
-  demandes: { origine: 'hote', priorite: 'normale', statut: 'ouverte', escaladee: false, par_qr: false, cree_par: () => sessionUid },
+  // Lot 5 Hôtel (H14) : acceptation, catégorie et vérification.
+  demandes: {
+    origine: 'hote', priorite: 'normale', statut: 'ouverte', escaladee: false, par_qr: false, cree_par: () => sessionUid,
+    acceptee_par: null, acceptee_at: null, categorie: null, verification_requise: false, verifiee_par: null, verifiee_at: null,
+  },
+  // Lot 5 Hôtel (H13) : contrôles stricts. Statut, auteur et circuit posés par
+  // controles_garde (poserControle), le journal par controles_journaliser.
+  controles: {
+    pole: 'etages', consignes: null, points: [], bloque: [], statut: 'a_faire', assignee: null, valideur: null, valideur_role: null,
+    double_validation: false, photo_requise: false, photo_chemin: null, echeance: null, commentaire: null, action_corrective: null,
+    motif: null, executants: [], execute_par: null, execute_at: null, valide_par: null, valide_at: null,
+    derogation_par: null, derogation_at: null, derogation_motif: null, origine: 'manuel',
+  },
   hotes: { langue: 'fr', vip: false, consentement_marketing: false, archive: false, created_by: () => sessionUid },
   tarifs: { pension: 'petit_dejeuner', personnes_incluses: 2, prix_personne_sup: 0, prix_enfant: 0, actif: true, ordre: 0 },
   sejour_occupants: { exonere_taxe: false, created_by: () => sessionUid },
@@ -291,6 +310,15 @@ function gardeEcriture(type, table, nouvelle, ancienne) {
   // Lot 5a des devis : groupe_devis_versions n'est écrite que par le
   // déclencheur des devis ; l'API n'a que la lecture, même message que la base.
   if (table === TABLE_VERSIONS) throw Object.assign(new Error(REFUS_VERSIONS), { code: '42501' });
+  // Refonte Hôtel, lot 5 : controles_garde et ses policies, sops_menage_garde,
+  // demandes_avant_ecriture (H14), chambres_controle_bloquant.
+  if (table === 'controles_journal') throw Object.assign(new Error('permission denied for table controles_journal'), { code: '42501' });
+  const lot5 = table === 'controles' ? refusControle(type, nouvelle, ancienne, { db, uid: sessionUid })
+    : table === 'sops' ? refusSop(type, nouvelle, ancienne, { db, uid: sessionUid })
+      : table === 'demandes' ? refusDemande(type, nouvelle, ancienne, { db, uid: sessionUid })
+        : table === 'chambres' && type === 'UPDATE' && sessionUid ? refusChambrePrete(db, ancienne, nouvelle?.statut_menage)
+          : null;
+  if (lot5) throw lot5;
   // Refonte Hôtel, H17 : contrainte vigilances_sans_detail, même code que la base.
   if (table === 'vigilances' && nouvelle?.detail != null) {
     throw Object.assign(new Error('new row for relation "vigilances" violates check constraint "vigilances_sans_detail"'), { code: '23514' });
@@ -347,6 +375,9 @@ function gardeEcriture(type, table, nouvelle, ancienne) {
 
 function avantEcriture(type, table, ligne, avant) {
   const maintenant = new Date().toISOString();
+  // Lot 5 Hôtel : valeurs que posent controles_garde et demandes_avant_ecriture.
+  if (table === 'controles') poserControle(type, ligne, avant, { uid: sessionUid, maintenant, cle: uuid() });
+  if (table === 'demandes') poserDemande(type, ligne, avant, { uid: sessionUid, maintenant });
   // Lot 23 : déclencheur trg_chambres_statut_at. Une écriture directe qui
   // change le statut l'horodate ; personne ne pose cette heure à la main.
   if (table === 'chambres' && type === 'UPDATE') {
@@ -483,10 +514,16 @@ function journaliser(evt) {
   if (table === 'chambres' && (type === 'INSERT' || r.statut_menage !== o?.statut_menage)) {
     ajouter('chambres_statut_journal', { chambre_id: r.id, ancien: type === 'UPDATE' ? o.statut_menage : null, nouveau: r.statut_menage });
   }
+  // Lot 5 : controles_journaliser (création, passage « en cours »).
+  if (table === 'controles') {
+    const l = journalEcriture(type, r, o, { id: uuid(), uid: sessionUid, maintenant });
+    if (l) { (db.controles_journal ||= []).push(l); diffuser({ type: 'INSERT', table: 'controles_journal', record: { ...l } }); }
+    return;
+  }
   if (table !== 'demandes') return;
+  // L'auteur et l'heure de la fin, la vérification et l'acceptation sont posés
+  // avant l'écriture (poserDemande, lot 5).
   const ligne = db.demandes?.find((x) => x.id === r.id);
-  if (ligne && r.statut === 'faite' && (type === 'INSERT' || o?.statut !== 'faite')) Object.assign(ligne, { faite_par: sessionUid, faite_at: ligne.faite_at || maintenant });
-  if (ligne && r.statut !== 'faite') Object.assign(ligne, { faite_par: null, faite_at: null });
   if (ligne && r.escaladee && (type === 'INSERT' || !o?.escaladee)) ligne.escaladee_at = ligne.escaladee_at || maintenant;
   const trace = (action, detail) => ajouter('demandes_journal', { demande_id: r.id, action, detail });
   if (type === 'INSERT') { trace('creee', r.pole); return; }
@@ -495,6 +532,7 @@ function journaliser(evt) {
   if (r.escaladee !== o?.escaladee) trace('escalade', r.escaladee ? 'oui' : 'non');
   if (r.echeance !== o?.echeance) trace('echeance', r.echeance);
   if (r.pole !== o?.pole) trace('pole', r.pole);
+  if (r.acceptee_par && r.acceptee_par !== o?.acceptee_par) trace('acceptee', r.acceptee_par);
 }
 
 function apresEcriture(evt) {

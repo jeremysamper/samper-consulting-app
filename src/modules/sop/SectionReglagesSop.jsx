@@ -7,6 +7,8 @@ import { ui } from '../compte/sections/reglagesUi.jsx';
 import { ChoixMultiple } from '../compte/sections/reglagesMaisonUi.jsx';
 import { CaseReglage, EtatModule } from '../compte/sections/reglagesModulesUi.jsx';
 import { JOURS_SEMAINE } from '../haccp/JoursCreneau.jsx';
+import { isPageActiveForEtab } from '../moduleConfig.js';
+import { TYPES_MENAGE } from '../etages/controles.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Section « SOP » de la page des réglages (plan 15, lot 2) : pour chaque
@@ -15,6 +17,12 @@ import { JOURS_SEMAINE } from '../haccp/JoursCreneau.jsx';
 // rappel_heure, rappel_jours). Les colonnes de réglage s'écrivent par la
 // direction de la maison (déclencheur en base) ; le lot 5 les lit pour
 // « À faire maintenant ». Le contenu des procédures reste dans le module.
+//
+// Lot 5 de la refonte Hôtel (H13) : quand Étages est ouvert, une procédure
+// peut servir de checklist au contrôle après ménage (menage_checklist), pour
+// des catégories de chambre et des types de ménage, avec double validation et
+// photo. La base réserve ces colonnes à la direction et au droit Inspecter
+// (sops_menage_garde) ; la section reste celle de la direction.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const FREQUENCES = [
@@ -43,6 +51,22 @@ const MOMENTS = [
   { id: 'heure', label: 'À une heure précise' },
 ];
 
+// Catégories de chambre de la maison, pour viser une checklist (Étages).
+function useCategoriesChambres(etabId, actif) {
+  const [categories, setCategories] = React.useState([]);
+  React.useEffect(() => {
+    if (!etabId || !actif) return undefined;
+    let vivant = true;
+    supabase.from('chambres').select('categorie').eq('etablissement_id', etabId).then(({ data, error }) => {
+      if (error) { console.error('[sops] catégories de chambre', error); return; }
+      const vues = [...new Set((data || []).map((r) => String(r.categorie || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
+      if (vivant) setCategories(vues);
+    });
+    return () => { vivant = false; };
+  }, [etabId, actif]);
+  return categories;
+}
+
 function useSops(etabId) {
   const [etat, setEtat] = React.useState({ sops: [], status: 'loading' });
   const relire = React.useCallback(async () => {
@@ -65,6 +89,8 @@ export default function SectionReglagesSop({ etablissement }) {
   const etabId = etablissement?.id || null;
   const { sops, status, relire } = useSops(etabId);
   const [edition, setEdition] = React.useState(null);
+  const avecMenage = Boolean(etabId) && isPageActiveForEtab(etablissement, 'etages');
+  const categories = useCategoriesChambres(etabId, avecMenage);
   if (!etabId) return null;
   if (status !== 'ready') return <EtatModule status={status} />;
 
@@ -85,18 +111,22 @@ export default function SectionReglagesSop({ etablissement }) {
                 ))
                 : <span>toute l'équipe</span>}
               {s.rappel_actif && <><span>, </span><span>avec rappel</span></>}
+              {avecMenage && s.menage_checklist && <><span>, </span><span>checklist de ménage</span></>}
             </span>
           </button>
         ))}
       </div>
       {edition && (
-        <FenetreSop sop={edition} onClose={() => setEdition(null)} onSaved={() => { setEdition(null); relire(); }} />
+        <FenetreSop
+          sop={edition} avecMenage={avecMenage} categories={categories}
+          onClose={() => setEdition(null)} onSaved={() => { setEdition(null); relire(); }}
+        />
       )}
     </div>
   );
 }
 
-function FenetreSop({ sop, onClose, onSaved }) {
+function FenetreSop({ sop, avecMenage = false, categories = [], onClose, onSaved }) {
   const [f, setF] = React.useState(() => ({
     frequence: sop.frequence || 'ponctuelle',
     roles: sop.roles_designes || [],
@@ -104,13 +134,35 @@ function FenetreSop({ sop, onClose, onSaved }) {
     moment: sop.rappel_moment || 'avant_service',
     heure: sop.rappel_heure ? String(sop.rappel_heure).slice(0, 5) : '',
     jours: Array.isArray(sop.rappel_jours) && sop.rappel_jours.length ? sop.rappel_jours : [1, 2, 3, 4, 5, 6, 7],
+    checklist: sop.menage_checklist === true,
+    categories: Array.isArray(sop.menage_categories) ? sop.menage_categories : [],
+    types: Array.isArray(sop.menage_types) ? sop.menage_types : [],
+    doubleValidation: sop.controle_double_validation === true,
+    photo: sop.controle_photo_requise === true,
   }));
+  // Une catégorie déjà visée reste proposée, même sans chambre aujourd'hui.
+  const optionsCategories = [...new Set([...categories, ...f.categories])].map((c) => ({ id: c, label: c }));
   const [enCours, setEnCours] = React.useState(false);
   const enregistrer = async () => {
     if (f.rappelActif && f.moment === 'heure' && !/^\d{2}:\d{2}$/.test(f.heure)) { notify("Indiquez l'heure du rappel.", 'warning'); return; }
     if (f.rappelActif && !f.jours.length) { notify('Choisissez au moins un jour de rappel.', 'warning'); return; }
     setEnCours(true);
+    const menage = !avecMenage ? {} : {
+      menage_checklist: f.checklist,
+      menage_categories: f.checklist ? f.categories : [],
+      menage_types: f.checklist ? f.types : [],
+      controle_double_validation: f.checklist && f.doubleValidation,
+      controle_photo_requise: f.checklist && f.photo,
+      // Une checklist garde ensuite ces colonnes telles que le module SOP les
+      // renvoie (ordre 0, active, hors bibliothèque) : la garde de la base
+      // n'y voit alors aucun changement quand l'équipe corrige un texte.
+      ...(f.checklist && sop.ordre == null ? { ordre: 0 } : {}),
+      ...(f.checklist && sop.actif == null ? { actif: true } : {}),
+      ...(f.checklist && sop.is_template == null ? { is_template: false } : {}),
+      ...(f.checklist && sop.source_template === '' ? { source_template: null } : {}),
+    };
     const { error } = await supabase.from('sops').update({
+      ...menage,
       frequence: f.frequence,
       roles_designes: f.roles,
       rappel_actif: f.rappelActif,
@@ -175,6 +227,31 @@ function FenetreSop({ sop, onClose, onSaved }) {
           </>
         )}
       </div>
+      {avecMenage && (
+        <div style={fs.section} data-sop-menage="">
+          <CaseReglage libelle="Contrôle après le ménage" coche={f.checklist} onChange={(v) => setF({ ...f, checklist: v })} />
+          <span style={fs.remarque}>Les étapes de la procédure deviennent les points du contrôle, à la fin de chaque ménage.</span>
+          {f.checklist && (
+            <>
+              {optionsCategories.length > 0 && (
+                <div style={fs.section}>
+                  <span style={fs.label}>Catégories de chambre</span>
+                  <ChoixMultiple label="Catégories de chambre" options={optionsCategories} valeurs={f.categories} onChange={(v) => setF({ ...f, categories: v })} />
+                  <span style={fs.remarque}>Aucune catégorie choisie : toutes les chambres.</span>
+                </div>
+              )}
+              <div style={fs.section}>
+                <span style={fs.label}>Types de ménage</span>
+                <ChoixMultiple label="Types de ménage" options={TYPES_MENAGE} valeurs={f.types} onChange={(v) => setF({ ...f, types: v })} />
+                <span style={fs.remarque}>Aucun type choisi : tous les ménages.</span>
+              </div>
+              <CaseReglage libelle="Double validation" coche={f.doubleValidation} onChange={(v) => setF({ ...f, doubleValidation: v })} />
+              <span style={fs.remarque}>Une autre personne valide le contrôle de celle qui l'a rempli.</span>
+              <CaseReglage libelle="Photo demandée" coche={f.photo} onChange={(v) => setF({ ...f, photo: v })} />
+            </>
+          )}
+        </div>
+      )}
     </Fenetre>
   );
 }

@@ -127,6 +127,19 @@ test('à traiter : une demande ni urgente, ni en retard, ni escaladée n\'y est 
   assert.ok(!points.some((p) => p.demandeId === 'd4'));
 });
 
+test("lot 5 : une chambre propre qu'un contrôle bloque n'est pas prête ; un contrôle conforme ou dérogé ne bloque plus", () => {
+  const k = (o) => ({ id: 'k', chambreId: 'c201', bloque: ['chambre_prete'], statut: 'a_faire', derogationAt: null, interventionId: null, ...o });
+  const avec = (controles) => dimensionsDesChambres(chambres, { ...ctx, controles });
+  assert.equal(avec([k()]).find((d) => d.chambre.id === 'c201').prete, false);
+  assert.equal(avec([k({ statut: 'conforme' })]).find((d) => d.chambre.id === 'c201').prete, true);
+  assert.equal(avec([k({ derogationAt: '2026-12-04T09:00:00Z' })]).find((d) => d.chambre.id === 'c201').prete, true);
+  assert.equal(dimDe('c201').prete, true, 'sans contrôles lus, rien ne change');
+  const d = avec([k()]);
+  const points = aTraiter({ dims: d, chambres, sejours, demandes: [], ordres: [], hotes, jour: J, maintenantIso: MAINTENANT });
+  const p = points.find((x) => x.type === 'arrivee_pas_prete' && x.numero === '201');
+  assert.equal(p.detail, 'Un contrôle est à valider.');
+});
+
 test('à traiter : un client déjà arrivé ne fait pas de point « pas prête »', () => {
   const s = sejours.map((x) => (x.id === 's4' ? { ...x, statut: 'en_maison' } : x));
   const d = dimensionsDesChambres(chambres, { ...ctx, sejours: s });

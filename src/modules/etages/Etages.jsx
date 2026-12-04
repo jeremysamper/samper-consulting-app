@@ -14,8 +14,10 @@ import { Puce } from '../dashboard/tableauUi.jsx';
 import {
   STATUTS_MENAGE, STATUTS_OBJET, TYPES_LINGE, dateCourte, dateHeureZurich, equipeDe, libelleDe, messageErreur, nomPersonne,
   sejourDeLaChambre, tonDe, totauxLinge, trierChambres, useChambres, useJournalChambres, useLinge, useMinibar,
-  useObjetsTrouves, useSejours, useTurndown, useInterventions, gesteIntervention, useVigilances,
+  useObjetsTrouves, useSejours, useTurndown, useInterventions, gesteIntervention, useVigilances, useControles,
 } from '../hebergement/hotelData.js';
+import { bloquantsDeLaChambre, controleDeLIntervention, decisionsPossibles, peutRemplir } from './controles.js';
+import FicheControle, { NouveauControle } from './FicheControle.jsx';
 import { VigilancesCourtes } from '../../components/vigilance/Vigilance.jsx';
 import { pourLeService, vigilancesDeLaChambre } from '../../components/vigilance/vigilances.js';
 import { GESTES_AVEC_MOTIF, LIBELLES_GESTES, TYPES_INTERVENTION, compteursCases, couleurCase, filtrerCases, gestesPossibles, interventionsDeLaChambre } from './interventions.js';
@@ -67,6 +69,10 @@ const MESSAGES_GESTES = {
   valider: 'contrôle validé', refuser: 'à reprendre', annuler: 'intervention annulée',
 };
 const TITRES_MOTIF = { refuser: 'Faire reprendre la chambre', annuler: "Annuler l'intervention" };
+// Lot 5 : gérer les contrôles (controles_peut_gerer en base). Le droit
+// Modifier d'Étages n'y suffit que pour ces rôles par défaut : la femme de
+// chambre remplit les contrôles qui lui sont confiés, sans les régler.
+const ROLES_CONTROLES_ETAGES = ['consultant', 'patron', 'gouvernante', 'receptionniste'];
 
 export default function Etages({ user, etablissement }) {
   const etabId = etablissement?.id || null;
@@ -92,6 +98,15 @@ export default function Etages({ user, etablissement }) {
   // la table n'est pas lue, les cases suivent le statut de ménage d'avant.
   const interventions = useInterventions(etabId, aujourdhui);
   const avecInterventions = interventions.status === 'ready';
+  // Lot 5 de la refonte : contrôles stricts (migration H13). Tant que la
+  // table n'est pas lue, la carte garde Valider et Faire reprendre.
+  const controles = useControles(etabId);
+  const avecControles = controles.status === 'ready';
+  const inspecte = canManageModule(role, 'inspection');
+  const gereControles = canManageModule(role, 'hebergement') || inspecte
+    || (canManageModule(role, 'etages') && ROLES_CONTROLES_ETAGES.includes(role));
+  const ctxControle = { userId: user?.id || null, role, gere: gereControles, inspecte };
+  const bloquantsDe = (c) => (avecControles ? bloquantsDeLaChambre(controles.rows, c.id) : []);
   const equipe = React.useMemo(() => equipeDe(etabId), [etabId]);
 
   const [onglet, setOnglet] = React.useState('chambres');
@@ -103,6 +118,8 @@ export default function Etages({ user, etablissement }) {
   const [lingePour, setLingePour] = React.useState(null);
   const [attribuerPour, setAttribuerPour] = React.useState(null);
   const [objetForm, setObjetForm] = React.useState(null); // { objet: null | objet }
+  const [controlePour, setControlePour] = React.useState(null); // id du contrôle ouvert
+  const [nouveauControlePour, setNouveauControlePour] = React.useState(null); // chambre
   const [enCours, setEnCours] = React.useState('');
   // Lot 6b : temps de ménage et linge par type de chambre (Réglages, Étages).
   const { reglages: reglagesEtages } = useReglagesModule(etabId, 'etages');
@@ -150,6 +167,7 @@ export default function Etages({ user, etablissement }) {
     interventions: avecInterventions ? interventionsDeLaChambre(interventions.rows, c.id, aujourdhui) : [],
     npd: nePasDeranger(c, maintenantIso),
     nature: natureDe(c),
+    bloquants: bloquantsDe(c),
   })]));
   const compteurs = compteursCases(actives.map((c) => ({ id: c.id, couleur: couleurs.get(c.id) })));
   const filtreActif = compteurs.some((x) => x.id === filtre) ? filtre : 'toutes';
@@ -284,13 +302,27 @@ export default function Etages({ user, etablissement }) {
     else notify(fait ? `Chambre ${c.numero} : couverture annulée.` : `Chambre ${c.numero} : couverture faite.`, 'success');
   };
 
+  // Lot 5 : le contrôle d'une carte, celui né de l'intervention ouverte, sinon
+  // le premier qui bloque la chambre ; « Contrôler » pour qui peut le remplir
+  // ou décider.
+  const controleDe = (c) => {
+    if (!avecControles) return null;
+    const iv = couleurs.get(c.id)?.ouverte;
+    return (iv ? controleDeLIntervention(controles.rows, iv.id) : null) || bloquantsDe(c)[0] || null;
+  };
   const props = (c) => ({
     chambre: c, sejour: sejourDe(c), aujourdhui, peutGerer, peutInspecter, enCours: enCours === c.id || enCours === 'tournee', turndownFait: !!turndownDe(c),
     onStatut: changerStatut, onAttribuer: setAttribuerPour, onHistorique: setHistoriquePour, onMinibar: setMinibarPour, onLinge: setLingePour, onTurndown: basculerTurndown,
     arrivee: arriveAujourdhui(c), minutes: minutesDe(c), nature: natureDe(c),
     couleur: couleurs.get(c.id) || null, avecInterventions, onGeste: faireGeste, vigilances: vigilancesDe(c),
     gestes: gestesPossibles(couleurs.get(c.id)?.ouverte, { peutFaire: peutGerer, peutInspecter, peutAnnuler: peutGerer && (canManageModule(role, 'etages') || canManageModule(role, 'hebergement')) }),
+    controle: controleDe(c),
+    agirControle: Boolean(controleDe(c) && (peutRemplir(controleDe(c), ctxControle) || decisionsPossibles(controleDe(c), ctxControle).length)),
+    bloquee: bloquantsDe(c).length > 0,
+    onControle: (k) => setControlePour(k.id),
+    onNouveauControle: avecControles && gereControles ? setNouveauControlePour : null,
   });
+  const controleFiche = controlePour ? controles.rows.find((k) => k.id === controlePour) || null : null;
 
   const etatLecture = chambres.status === 'absent' ? 'Le socle hôtel n\'est pas encore activé sur la base de données.'
     : chambres.status === 'error' ? 'Les chambres n\'ont pas pu être lues. Nouvel essai en cours…' : null;
@@ -426,6 +458,20 @@ export default function Etages({ user, etablissement }) {
           onChoisir={async (userId) => { const res = await attribuer(attribuerPour, userId); if (!res.error) setAttribuerPour(null); }}
         />
       )}
+      {controleFiche && (
+        <FicheControle
+          controle={controleFiche} chambre={chambres.rows.find((c) => c.id === controleFiche.chambreId) || null} etabId={etabId} user={user}
+          gere={gereControles} inspecte={inspecte} onModifier={controles.modifier}
+          onApres={() => { controles.reload(); interventions.reload(); chambres.reload(); journal.reload(); }}
+          onClose={() => setControlePour(null)}
+        />
+      )}
+      {nouveauControlePour && (
+        <NouveauControle
+          chambre={nouveauControlePour} etabId={etabId} equipe={equipe} peutDesignerValideur={inspecte || role === 'consultant' || role === 'patron'}
+          onInserer={controles.inserer} onClose={() => setNouveauControlePour(null)}
+        />
+      )}
       {objetForm && (
         <ObjetForm
           objet={objetForm.objet} chambres={actives} sejours={sejours.rows} objets={objets} peutGerer={peutGerer} user={user} aujourdhui={aujourdhui}
@@ -445,7 +491,7 @@ function Groupe({ titre, children }) {
   );
 }
 
-function CarteChambre({ chambre: c, sejour: s, aujourdhui, peutGerer, peutInspecter, enCours, turndownFait, onStatut, onAttribuer, onHistorique, onMinibar, onLinge, onTurndown, arrivee, minutes, nature, couleur, avecInterventions, gestes = [], onGeste, vigilances = [] }) {
+function CarteChambre({ chambre: c, sejour: s, aujourdhui, peutGerer, peutInspecter, enCours, turndownFait, onStatut, onAttribuer, onHistorique, onMinibar, onLinge, onTurndown, arrivee, minutes, nature, couleur, avecInterventions, gestes = [], onGeste, vigilances = [], controle = null, agirControle = false, bloquee = false, onControle, onNouveauControle = null }) {
   const occupant = s ? (
     <span style={h.detail}>
       {s.statut === 'en_maison'
@@ -462,16 +508,27 @@ function CarteChambre({ chambre: c, sejour: s, aujourdhui, peutGerer, peutInspec
   // par leur circuit (premier geste visible, les autres dans « Gérer ») ; seuls
   // « Hors service » et « Inspectée » gardent leur statut écrit. Sans
   // intervention ce jour-là, la carte garde les statuts d'avant.
+  // Lot 5 : un contrôle strict remplace Valider et Faire reprendre ; une
+  // chambre qu'un contrôle bloque ne se dit ni propre ni inspectée (la base
+  // le refuse de même, CONTROLE_BLOQUANT).
   const circuit = Boolean(avecInterventions && couleur?.circuit);
   const iv = circuit ? couleur.ouverte : null;
-  const etape = !peutGerer ? null : circuit ? null : etapeSuivante(c.statutMenage, peutInspecter);
-  const premierGeste = iv && gestes.length ? gestes[0] : null;
+  const PRETE = ['propre', 'inspectee'];
+  const etapeBrute = !peutGerer ? null : circuit ? null : etapeSuivante(c.statutMenage, peutInspecter);
+  const etape = etapeBrute && bloquee && PRETE.includes(etapeBrute.statut) ? null : etapeBrute;
+  const gestesCarte = controle && iv && controle.interventionId === iv.id ? gestes.filter((g) => g !== 'valider' && g !== 'refuser') : gestes;
+  const premierGeste = agirControle ? null
+    : iv && gestesCarte.length && !(controle && gestesCarte[0] === 'annuler') ? gestesCarte[0] : null;
   const aFaire = c.statutMenage === 'a_faire' || c.statutMenage === 'en_cours';
   const autresStatuts = STATUTS_MENAGE.filter((x) => x.id !== c.statutMenage && x.id !== etape?.statut && (x.id !== 'inspectee' || peutInspecter)
-    && (!circuit || x.id === 'hors_service' || (x.id === 'inspectee' && !iv)));
+    && (!circuit || x.id === 'hors_service' || (x.id === 'inspectee' && !iv)) && !(bloquee && PRETE.includes(x.id)));
   const sectionStatut = [
-    ...(iv ? gestes.slice(1).map((g) => ({ titre: LIBELLES_GESTES[g], onClick: () => onGeste(c, iv, g) })) : []),
+    ...(iv ? gestesCarte.filter((g) => g !== premierGeste).map((g) => ({ titre: LIBELLES_GESTES[g], onClick: () => onGeste(c, iv, g) })) : []),
     ...autresStatuts.map((x) => ({ titre: x.label, onClick: () => onStatut(c, x.id) })),
+  ];
+  const sectionControle = [
+    controle && !agirControle ? { titre: 'Voir le contrôle', onClick: () => onControle(controle) } : null,
+    onNouveauControle ? { titre: 'Nouveau contrôle', onClick: () => onNouveauControle(c) } : null,
   ];
   const ton = couleur ? TONS_CASE[couleur.ton] : null;
 
@@ -517,6 +574,11 @@ function CarteChambre({ chambre: c, sejour: s, aujourdhui, peutGerer, peutInspec
             {LIBELLES_GESTES[premierGeste]}
           </button>
         )}
+        {agirControle && (
+          <button type="button" className="ui-btn" style={e.etape} disabled={enCours} onClick={() => onControle(controle)} data-geste="controler">
+            Contrôler
+          </button>
+        )}
         {peutGerer ? (
           <BoutonActions
             id={`chambre-gerer-${c.id}`}
@@ -526,6 +588,7 @@ function CarteChambre({ chambre: c, sejour: s, aujourdhui, peutGerer, peutInspec
             titre={<><span>Chambre</span> <span data-no-translate>{c.numero}</span></>}
             sections={[
               { titre: 'Statut', items: sectionStatut },
+              { titre: 'Contrôle', items: sectionControle },
               { titre: 'La chambre', items: [
                 { titre: c.attribueeA ? 'Changer la personne' : 'Attribuer la chambre', onClick: () => onAttribuer(c) },
                 { titre: 'Linge', onClick: () => onLinge(c) },
@@ -536,10 +599,13 @@ function CarteChambre({ chambre: c, sejour: s, aujourdhui, peutGerer, peutInspec
             ]}
           />
         ) : (
-          <Btn onClick={() => onHistorique(c)}>
-            <History size={16} strokeWidth={1.75} aria-hidden="true" />
-            <span>Historique</span>
-          </Btn>
+          <>
+            {controle && !agirControle && <Btn onClick={() => onControle(controle)}><span>Voir le contrôle</span></Btn>}
+            <Btn onClick={() => onHistorique(c)}>
+              <History size={16} strokeWidth={1.75} aria-hidden="true" />
+              <span>Historique</span>
+            </Btn>
+          </>
         )}
       </div>
     </div>
