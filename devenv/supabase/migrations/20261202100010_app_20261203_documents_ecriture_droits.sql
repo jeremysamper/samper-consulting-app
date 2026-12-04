@@ -81,6 +81,15 @@
 -- Gardes : colonnes, fonctions et policies attendues ; sinon rien n'est fait.
 -- Idempotente. Verrou court sur documents et storage.objects, lock_timeout
 -- 3 s. Retour arrière : 20261203_documents_ecriture_droits.rollback.sql.
+--
+-- Rejeu après P0-B-23 (P0-B-22-PRE, 04.12.2026) : 20261204_documents_fichiers_orphelins
+-- remplace documents_storage_update et documents_storage_delete écrites plus
+-- bas en y ajoutant document_fichier_lisible. Rejouer ce fichier après elle
+-- remettrait les versions d'ici et rouvrirait le remplacement et le retrait des
+-- fichiers sans ligne valide. La garde refuse donc le rejeu dès que P0-B-23 est
+-- installée (55000, DOCUMENTS_REJEU_REFUSE) : rien n'est fait. Sans P0-B-23,
+-- le rejeu reste idempotent. Une reconstruction (snapshot puis manifeste) joue
+-- ce fichier avant P0-B-23 et n'est pas concernée.
 -- =============================================================================
 
 begin;
@@ -91,6 +100,17 @@ do $garde$
 declare
   v_n int;
 begin
+  if to_regprocedure('public.document_fichier_lisible(text, text, timestamp with time zone)') is not null
+     or exists (
+       select 1 from pg_policies p
+        where p.schemaname = 'storage' and p.tablename = 'objects'
+          and (coalesce(p.qual, '') || coalesce(p.with_check, '')) like '%document_fichier_lisible%')
+  then
+    raise exception 'documents_ecriture_droits : 20261204_documents_fichiers_orphelins (P0-B-23) est installée ; rejouer P0-B-11 affaiblirait ses policies, rien n''est fait.'
+      using errcode = '55000', detail = 'DOCUMENTS_REJEU_REFUSE',
+            hint = 'P0-B-11 est déjà en place sous P0-B-23. Pour la rejouer, jouer d''abord 20261204_documents_fichiers_orphelins.rollback.sql, puis P0-B-11, puis P0-B-23.';
+  end if;
+
   select count(*) into v_n
     from information_schema.columns c
    where (c.table_schema, c.table_name, c.column_name, c.data_type) in (
