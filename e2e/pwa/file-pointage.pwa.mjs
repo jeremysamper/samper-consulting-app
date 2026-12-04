@@ -76,9 +76,15 @@ async function deconnecter() {
 
 test.beforeAll(async () => {
   const { V1 } = lireGenerations();
+  // Horaire témoin du jour, de 00:00 à 06:30 : pointer_offline ne regarde que
+  // la date du geste (veille, jour ou lendemain de l'horaire), jamais l'heure.
+  // La garde de chevauchement (20261204c) refuse un horaire qui recoupe ceux
+  // du jeu d'essai (A travaille de 09:00 à 14:30 et de 17:30 à 22:30, aucun
+  // horaire semé ne commence avant 07:00) ; l'ancien 00:00 à 23:30 les
+  // recouvrait.
   psql(`delete from public.shifts where id = ${sqlTexte(SHIFT)};
 insert into public.shifts (id, etablissement_id, user_id, date, debut, fin, pause, type_shift, statut)
-  values (${sqlTexte(SHIFT)}, 'etab-alpha', ${sqlTexte(A.id)}, ${sqlTexte(aujourdhui())}, '00:00', '23:30', 0, 'simple', 'confirmé');`);
+  values (${sqlTexte(SHIFT)}, 'etab-alpha', ${sqlTexte(A.id)}, ${sqlTexte(aujourdhui())}, '00:00', '06:30', 0, 'simple', 'confirmé');`);
   serveur = await servir(V1.racine);
   contexte = await ouvrirNavigateur(nouveauProfil('file-pointage'), tentatives);
   page = await contexte.newPage();

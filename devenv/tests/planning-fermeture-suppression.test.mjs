@@ -14,6 +14,14 @@
 // avant le retrait : celle du schéma de référence est plus ancienne
 // (20261127_roles_hotel_droits y ajoute gouvernante après lui).
 //
+// La garde de chevauchement (20261204c), posée par la synchronisation, ne
+// s'applique qu'après a2 (sa migration refuse tant que authenticated garde le
+// droit DELETE). a2 est donc mesurée avec elle (état livré) ; sans fermeture
+// et a1 sont mesurés sans elle, dans l'état où ils avaient été comparés
+// (8c3d8efc) : la garde est retirée par son retour arrière avant la variante,
+// puis remise depuis la copie locale du manifeste après la remise de a2, et
+// son état comparé (déclencheurs, empreinte de la fonction).
+//
 // Mesuré sous a2 (état livré), sans fermeture et sous a1, B-02A en place :
 //   - V2 : planning_supprimer par suppressionHoraires.js ;
 //   - V0 (1603b15e, écritures de la duplication extraites du commit, avec les
@@ -36,7 +44,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { clientAnonyme, clientService, psql, sqlTexte, testSchema } from './outils.mjs';
+import { clientAnonyme, clientService, gardeChevauchement, psql, sqlTexte, testSchema } from './outils.mjs';
 import { MOT_DE_PASSE_LOCAL } from '../scripts/generer-donnees.mjs';
 import { supprimerHoraires } from '../../src/modules/planning/suppressionHoraires.js';
 import { horaireDepuisLigne } from '../../src/modules/planning/horairesLignes.js';
@@ -236,15 +244,21 @@ async function mesurer(t, nom) {
 async function avecVariante(nom, f) {
   const v = VARIANTES[nom];
   const avant = psql(ETAT);
+  const gardeAvant = gardeChevauchement.etat();
+  assert.match(gardeAvant, /^2\|[0-9a-f]{32}$/, `${nom} : garde de chevauchement posée au départ`);
   const remise = v.remise();
   assert.match(remise, /revoke delete on table public\.shifts from authenticated;/, `${nom} : remise prête avant le changement`);
   if (nom === 'a1') assert.match(remise, /^create policy shifts_delete/, 'a1 : définition de la policy relue avant le retrait');
   try {
+    psql(gardeChevauchement.retrait());
+    assert.equal(gardeChevauchement.etat(), '0|absente', `${nom} : garde de chevauchement retirée le temps de la variante`);
     psql(v.poser());
     return await f(psql(ETAT));
   } finally {
     psql(remise);
     assert.equal(psql(ETAT), avant, `${nom} remis à l'état livré octet pour octet (policy et droits de shifts)`);
+    if (gardeChevauchement.etat() !== gardeAvant) psql(gardeChevauchement.pose());
+    assert.equal(gardeChevauchement.etat(), gardeAvant, `${nom} : garde de chevauchement remise, même empreinte`);
   }
 }
 
@@ -285,7 +299,9 @@ testSchema('E3-05 étape 2, a2 livrée (droit DELETE retiré) contre V0, V2, l\'
   assert.doesNotMatch(etatDepart, DROIT_DELETE, 'a2 livrée : droit DELETE de authenticated retiré au départ');
   t.diagnostic(`état de départ : md5 ${psql(`select md5(${L(etatDepart)});`)}`);
 
-  // a2, état livré : refus visible, rien n'est effacé, rien n'est ajouté.
+  // a2, état livré (garde de chevauchement comprise) : refus visible, rien
+  // n'est effacé, rien n'est ajouté.
+  assert.match(gardeChevauchement.etat(), /^2\|[0-9a-f]{32}$/, 'garde de chevauchement posée pour a2');
   const a2 = await mesurer(t, 'a2');
   assert.equal(a2.v0RemplacerDesactivee.intacte, true, 'a2 : semaine intacte');
   assert.match(a2.v0RemplacerDesactivee.erreur, /^42501/, 'a2 : refus visible à l\'effacement');
@@ -296,8 +312,8 @@ testSchema('E3-05 étape 2, a2 livrée (droit DELETE retiré) contre V0, V2, l\'
   assert.match(a2.v0SuppressionUnitaire.erreur, /^42501/, 'a2 : suppression d\'un horaire refusée, visible');
   assert.equal(a2.v0SuppressionUnitaire.toujoursLa, true);
 
-  // Sans fermeture (retour arrière de a2) : le défaut reproduit (semaine
-  // perdue sous B-02A).
+  // Sans fermeture (retour arrière de a2, garde retirée) : le défaut
+  // reproduit (semaine perdue sous B-02A).
   const aucune = await avecVariante('aucune', async (etat) => {
     assert.match(etat, DROIT_DELETE, 'sans fermeture : droit DELETE rendu');
     return mesurer(t, 'aucune');
@@ -312,7 +328,8 @@ testSchema('E3-05 étape 2, a2 livrée (droit DELETE retiré) contre V0, V2, l\'
     assert.match(etat, DROIT_DELETE);
     return mesurer(t, 'a1');
   });
-  // a1 : rien n'est effacé, mais rien n'est dit, et Remplacer ajoute à côté.
+  // a1 (garde retirée) : rien n'est effacé, mais rien n'est dit, et Remplacer
+  // ajoute à côté.
   assert.equal(a1.v0RemplacerDesactivee.intacte, true, 'a1 : semaine intacte (le DELETE n\'a rien effacé)');
   assert.equal(a1.v0RemplacerDesactivee.compensation, 'echec', 'a1 : V0 croit avoir effacé et annonce une remise échouée');
   assert.equal(a1.v0RemplacerActif.erreur, 'aucune', 'a1 : V0 croit avoir remplacé');

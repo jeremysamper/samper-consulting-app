@@ -1,12 +1,23 @@
-// Garde de chevauchement sur shifts (lot P0-B-E3, E3-C2) : prototype en
-// variante locale, jamais livré. Deux variantes, chacune posée dans chaque
-// portée, maison puis toutes, puis retirée dans un finally ; le schéma public
-// est comparé octet pour octet avant et après (inventaire). Toute garde sur
-// shifts attend l'arbitrage.
+// Garde de chevauchement sur shifts (lot P0-B-E3, E3-C2). La garde livrée,
+// variante par instruction en portée maison tranchée par le Lead sur
+// délégation de Jérémy le 04.12.2026, est la migration
+// 20261204c_planning_garde_chevauchement (inscrite non appliquée en
+// production), posée par la synchronisation. Le test la retire au départ par
+// son retour arrière, mesure les deux variantes de comparaison dans chaque
+// portée, puis la garde livrée elle-même, posée par sa migration sur des
+// chevauchements déjà là (comme en production), et la remet à la fin depuis
+// la copie locale du manifeste : son état (déclencheurs, empreinte de la
+// fonction) et le schéma public sont comparés octet pour octet au départ.
+// Chaque pose est retirée dans un finally, le schéma public comparé avant et
+// après (inventaire).
 //   - par ligne (variantes/e3c2-garde-chevauchement.sql) : verrous pris ligne
 //     après ligne ;
 //   - par instruction (variantes/e3c2-garde-chevauchement-instruction.sql) :
-//     clés de toute l'instruction rassemblées, triées, prises dans l'ordre.
+//     clés de toute l'instruction rassemblées, triées, prises dans l'ordre ;
+//   - livrée (supabase/migrations/20261204c_planning_garde_chevauchement.sql) :
+//     la variante par instruction, portée maison écrite en dur.
+// Et la migration elle-même : rejeu, retour arrière, reprise, refus tant que
+// la suppression directe est ouverte (a2 absente).
 // Verrous mortels (40P01), mesurés dans les deux : un ajout direct de deux
 // lignes à dates décroissantes contre planning_appliquer, et une mise à jour
 // directe d'un horaire que le moteur remplace au même moment (avec un témoin
@@ -38,7 +49,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto, { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { clientAnonyme, clientService, inventaire, psql, psqlEnFond, sqlTexte, testSchema } from './outils.mjs';
+import { clientAnonyme, clientService, gardeChevauchement, inventaire, psql, psqlEnFond, sqlTexte, testSchema } from './outils.mjs';
 import { MOT_DE_PASSE_LOCAL } from '../scripts/generer-donnees.mjs';
 import { planSemaines } from '../../src/modules/planning/planningDuplication.js';
 import { ecrireDuplication, propositionDe } from '../../src/modules/planning/ecrituresDuplication.js';
@@ -62,6 +73,19 @@ const VARIANTES = {
   },
 };
 const PORTEES = ['maison', 'toutes'];
+// La garde livrée : posée par sa migration, retirée par son retour arrière.
+const OFFICIELLE = {
+  attendus: [
+    'trg_shifts_verif_chevauchement_ins AFTER INSERT ON public.shifts REFERENCING NEW TABLE AS nouveaux FOR EACH STATEMENT EXECUTE FUNCTION shifts_verif_chevauchement()',
+    'trg_shifts_verif_chevauchement_maj AFTER UPDATE ON public.shifts REFERENCING OLD TABLE AS anciens NEW TABLE AS nouveaux FOR EACH STATEMENT EXECUTE FUNCTION shifts_verif_chevauchement()',
+  ],
+};
+// Configurations mesurées : les deux variantes dans les deux portées, puis la
+// garde livrée (portée maison).
+const CONFIGS = [
+  ...Object.keys(VARIANTES).flatMap((nom) => PORTEES.map((portee) => ({ nom, portee }))),
+  { nom: 'officielle', portee: 'maison' },
+];
 const B02A = 'b4fffa2c4e626454d4d7e31c0b58d1da';
 const MESSAGE = 'Cet horaire chevauche un autre horaire de la même personne.';
 
@@ -95,6 +119,15 @@ const codeDe = (e) => (e ? `${e.code || ''} ${e.details || ''}`.trim() : 'aucune
 
 function poserGarde(nom, portee) {
   if (!PORTEES.includes(portee)) throw new Error(`portée inconnue : ${portee}`);
+  if (nom === 'officielle') {
+    assert.equal(portee, 'maison', 'la garde livrée n\'a que la portée maison');
+    psql(gardeChevauchement.pose());
+    const defs = psql(`select string_agg(pg_get_triggerdef(oid), E'\\n' order by tgname) from pg_trigger
+      where tgrelid = 'public.shifts'::regclass and tgname like 'trg\\_shifts\\_verif\\_chevauchement%';`);
+    assert.equal(defs.split('\n').length, OFFICIELLE.attendus.length, defs);
+    for (const a of OFFICIELLE.attendus) assert.ok(defs.includes(a), `${a}\n${defs}`);
+    return;
+  }
   // Remplacement par fonction : une chaîne de remplacement interpréterait les $.
   psql(VARIANTES[nom].pose.replaceAll("'__PORTEE__'", () => `'${portee}'`));
   const defs = psql(`select string_agg(pg_get_triggerdef(oid), E'\\n' order by tgname) from pg_trigger
@@ -103,7 +136,12 @@ function poserGarde(nom, portee) {
   assert.equal(defs.split('\n').length, attendus.length, defs);
   for (const a of attendus) assert.ok(defs.includes(a), `${a}\n${defs}`);
 }
-const retirerGarde = (nom) => psql(VARIANTES[nom].retrait);
+const retirerGarde = (nom) => psql(nom === 'officielle' ? gardeChevauchement.retrait() : VARIANTES[nom].retrait);
+// État de la garde livrée au départ (posée par la synchronisation) et schéma
+// public au départ, relus dans before() avant le retrait.
+let OFFICIELLE_DEPART = null;
+let INVENTAIRE_DEPART = null;
+const officielleAbsente = () => gardeChevauchement.etat() === '0|absente';
 const gardePosee = () => psql(`select count(*) from pg_trigger where tgname like 'trg\\_shifts\\_garde\\_chevauchement%';`) !== '0'
   || psql(`select (to_regprocedure('public.shifts_garde_chevauchement()') is not null or to_regprocedure('public.shifts_garde_chevauchement_instruction()') is not null)::text;`) === 'true';
 
@@ -200,12 +238,30 @@ const refusAttendu = (error, quoi) => {
   assert.equal(error?.message, MESSAGE, quoi);
 };
 
+// Ce fichier ne déclare que des tests de la phase schéma. Le banc le charge
+// aussi dans la phase comportement, où ses crochets tourneraient pendant les
+// tests parallèles : retirer la garde livrée à ce moment-là la retirerait sous
+// leurs pieds (constaté le 04.12.2026 : l'ordre inverse de
+// planning-concurrence-e3 a vu un ajout direct passer sans garde). En phase
+// comportement, before() et after() ne font donc rien.
+const PHASE_COMPORTEMENT = process.env.SAMPER_PHASE_TESTS === 'comportement';
+
 before(async () => {
+  if (PHASE_COMPORTEMENT) return;
   // Départ : B-02A en place (la garde des affectations, comparée par son
   // empreinte), variante absente.
   assert.equal(psql(`select count(*) || '|' || coalesce((select md5(pg_get_functiondef(oid)) from pg_proc where oid = to_regprocedure('public.shifts_verif_affectation()')), '')
     from pg_trigger where tgrelid = 'public.shifts'::regclass and tgname = 'trg_shifts_verif_affectation' and tgenabled = 'O';`), `1|${B02A}`, 'B-02A absente ou changée : arrêt');
   assert.equal(gardePosee(), false, 'variante déjà posée au départ : arrêt');
+  // Garde livrée posée par la synchronisation : relue, puis retirée par son
+  // retour arrière le temps des mesures (les chevauchements déjà là se posent
+  // sans elle, comme en production avant la migration).
+  const officielle = gardeChevauchement.etat();
+  assert.match(officielle, /^2\|[0-9a-f]{32}$/, `garde livrée absente au départ : arrêt (${officielle})`);
+  INVENTAIRE_DEPART = inventaire();
+  OFFICIELLE_DEPART = officielle;
+  retirerGarde('officielle');
+  assert.equal(officielleAbsente(), true, 'garde livrée retirée pour les mesures');
   service = clientService();
   anonyme = clientAnonyme();
   clients.push(anonyme);
@@ -217,17 +273,22 @@ insert into public.reglages_maison (etablissement_id, pointage) values (${L(H.pt
   patron = await compteEssai('patron', 'patron');
   responsable = await compteEssai('responsable', 'resp_cuisine');
   patronSeul = await compteEssai('patron-seul', 'patron', [H.m1]);
-  for (const nom of Object.keys(VARIANTES)) {
-    for (const portee of PORTEES) pointeurs[`${nom}-${portee}`] = await compteEssai(`pointeur-${nom}-${portee}`, 'cuisinier', [H.pt]);
-  }
+  for (const { nom, portee } of CONFIGS) pointeurs[`${nom}-${portee}`] = await compteEssai(`pointeur-${nom}-${portee}`, 'cuisinier', [H.pt]);
   const jeton = crypto.randomBytes(32).toString('hex');
   borne = { jeton, id: psql(`insert into public.bornes_pointage (etablissement_id, nom, jeton_empreinte)
     values (${L(H.pt)}, ${L(`${MARQUE}-borne`)}, public.pointage_empreinte(${L(jeton)})) returning id;`) };
 });
 
 after(async () => {
-  // Filet : la variante ne reste jamais posée, même après un échec.
+  if (PHASE_COMPORTEMENT) return;
+  // Filet : la variante ne reste jamais posée, même après un échec ; la garde
+  // livrée revient depuis la copie locale du manifeste, si before() l'a
+  // retirée.
   if (gardePosee()) Object.keys(VARIANTES).forEach(retirerGarde);
+  if (OFFICIELLE_DEPART && gardeChevauchement.etat() !== OFFICIELLE_DEPART) {
+    retirerGarde('officielle');
+    psql(gardeChevauchement.pose());
+  }
   for (const client of clients) {
     await client.removeAllChannels?.();
     client.realtime?.disconnect?.();
@@ -264,6 +325,10 @@ delete from public.profiles where id in (${ids});`);
     + (select count(*) from public.bornes_pointage where nom like ${L(`${MARQUE}%`)});`);
   assert.equal(restes, '0', 'aucun compte, horaire, maison ni borne d\'essai ne reste');
   assert.equal(gardePosee(), false, 'variante retirée');
+  if (OFFICIELLE_DEPART) {
+    assert.equal(gardeChevauchement.etat(), OFFICIELLE_DEPART, 'garde livrée remise, même empreinte qu\'au départ');
+    assert.equal(inventaire(), INVENTAIRE_DEPART, 'schéma public remis octet pour octet, garde livrée comprise');
+  }
 });
 
 // Chevauchements déjà là, posés avant la garde.
@@ -271,7 +336,7 @@ function historiques(nom, portee) {
   const P = pointeurs[`${nom}-${portee}`];
   const demain = jour(JOUR, 1);
   const hier = jour(JOUR, -1);
-  const rang = Object.keys(VARIANTES).indexOf(nom) * PORTEES.length + PORTEES.indexOf(portee);
+  const rang = CONFIGS.findIndex((c) => c.nom === nom && c.portee === portee);
   const code = (k) => String(1000 + ((rang * 10 + k) % 9000));
   const q = { Q1: personne([H.pt], 'borne-arrivee'), Q2: personne([H.pt], 'borne-depart'), Q3: personne([H.pt], 'borne-hors') };
   Object.entries(q).forEach(([, id], k) => psql(`insert into public.pointage_codes (user_id, etablissement_id, code_empreinte)
@@ -549,31 +614,86 @@ const MESURE_VERROUS = process.env.SAMPER_MESURE_VERROUS_MORTELS === '1';
 
 if (MESURE_VERROUS) testSchema('témoin sans garde : mise à jour directe d\'un horaire que le moteur remplace au même moment, aucun verrou mortel', async (t) => {
   assert.equal(gardePosee(), false);
+  assert.equal(officielleAbsente(), true);
   await verrouMiseAJour(t, 'sans-garde', 'aucune');
 });
 
-for (const nom of Object.keys(VARIANTES)) {
-  for (const portee of PORTEES) {
-    testSchema(`variante E3-C2 par ${nom}, portée ${portee} (prototype local, jamais livré) : pointages et clés inchangées passent sur un chevauchement déjà là, refus stable, concurrence fermée${MESURE_VERROUS ? ', verrous mortels mesurés' : ''} ; remise octet pour octet`, async (t) => {
-      const avant = inventaire();
-      const d = historiques(nom, portee);
-      poserGarde(nom, portee);
-      try {
-        await t.test('clé inchangée jamais contrôlée ; clé changée contrôlée', (st) => cleInchangee(st, d));
-        await t.test('pointages, borne et clôture d\'office passent', (st) => pointages(st, d));
-        await t.test('refus stable, rien sur une autre maison', (st) => refusStable(st, portee));
-        await t.test('moteur et ajout direct, les deux ordres', (st) => concurrence(st, portee));
-        await t.test('même personne dans deux maisons', (st) => deuxMaisons(st, portee));
-        if (MESURE_VERROUS) {
-          await t.test('verrou mortel : ajout direct à dates décroissantes contre le moteur', (st) => verrouInsertion(st, nom, portee));
-          await t.test('verrou mortel : mise à jour directe d\'un horaire que le moteur remplace', (st) => verrouMiseAJour(st, nom, portee));
-        }
-      } finally {
-        retirerGarde(nom);
+for (const { nom, portee } of CONFIGS) {
+  const titre = nom === 'officielle'
+    ? 'garde livrée (20261204c, par instruction, portée maison), posée par sa migration sur des chevauchements déjà là'
+    : `variante E3-C2 par ${nom}, portée ${portee} (prototype local de comparaison)`;
+  testSchema(`${titre} : pointages et clés inchangées passent sur un chevauchement déjà là, refus stable, concurrence fermée${MESURE_VERROUS ? ', verrous mortels mesurés' : ''} ; remise octet pour octet`, async (t) => {
+    assert.equal(officielleAbsente(), true, 'garde livrée retirée pendant les mesures');
+    const avant = inventaire();
+    const d = historiques(nom, portee);
+    poserGarde(nom, portee);
+    try {
+      await t.test('clé inchangée jamais contrôlée ; clé changée contrôlée', (st) => cleInchangee(st, d));
+      await t.test('pointages, borne et clôture d\'office passent', (st) => pointages(st, d));
+      await t.test('refus stable, rien sur une autre maison', (st) => refusStable(st, portee));
+      await t.test('moteur et ajout direct, les deux ordres', (st) => concurrence(st, portee));
+      await t.test('même personne dans deux maisons', (st) => deuxMaisons(st, portee));
+      if (MESURE_VERROUS) {
+        await t.test('verrou mortel : ajout direct à dates décroissantes contre le moteur', (st) => verrouInsertion(st, nom, portee));
+        await t.test('verrou mortel : mise à jour directe d\'un horaire que le moteur remplace', (st) => verrouMiseAJour(st, nom, portee));
       }
-      assert.equal(gardePosee(), false);
-      assert.equal(inventaire(), avant, 'schéma public remis octet pour octet');
-      t.diagnostic(`schéma public : ${avant}`);
-    });
-  }
+    } finally {
+      retirerGarde(nom);
+    }
+    assert.equal(gardePosee(), false);
+    assert.equal(officielleAbsente(), true);
+    assert.equal(inventaire(), avant, 'schéma public remis octet pour octet');
+    t.diagnostic(`schéma public : ${avant}`);
+  });
 }
+
+// La migration elle-même, garde livrée retirée au départ (before) : pose,
+// rejeu, retour arrière, retour rejoué, reprise, dans une transaction annulée ;
+// puis refus tant que la suppression directe est ouverte.
+const sansTransaction = (sql) => sql.split(/\r?\n/).filter((l) => !/^\s*(begin|commit)\s*;\s*$/i.test(l)).join('\n');
+const lignesSortie = (sortie) => Object.fromEntries(sortie.split(/\r?\n/).map((l) => /^([a-z_0-9]+)=(.*)$/.exec(l)).filter(Boolean).map((m) => [m[1], m[2]]));
+const lireMigration = (nom) => fs.readFileSync(path.join(ICI, '..', '..', 'supabase', 'migrations', nom), 'utf8');
+const ETAT_GARDE_EXPR = `(select count(*) || '|' || coalesce(string_agg(pg_get_triggerdef(t.oid), ';' order by t.tgname), '') from pg_trigger t
+    where t.tgrelid = 'public.shifts'::regclass and t.tgname like 'trg\\_shifts\\_verif\\_chevauchement%')
+  || '#' || coalesce((select md5(pg_get_functiondef(oid)) || '|' || array_to_string(proacl, ',') from pg_proc where oid = to_regprocedure('public.shifts_verif_chevauchement()')), 'absente')`;
+const DONNEES_EXPR = `(select count(*) || ':' || md5(coalesce(string_agg(to_jsonb(s)::text, ',' order by s.id), '')) from public.shifts s)`;
+
+testSchema('migration 20261204c (garde livrée) : pose, rejeu idempotent, retour arrière qui retire déclencheurs et fonction, retour rejouable, reprise identique, aucune donnée touchée ; refusée tant que la suppression directe est ouverte (a2 absente), rien ne change', () => {
+  const GARDE = gardeChevauchement.pose();
+  const RETOUR = gardeChevauchement.retrait();
+  const avant = inventaire();
+  const r = lignesSortie(psql(`begin;
+select 'depart=' || ${ETAT_GARDE_EXPR};
+select 'donnees=' || ${DONNEES_EXPR};
+${sansTransaction(GARDE)}
+select 'pose=' || ${ETAT_GARDE_EXPR};
+${sansTransaction(GARDE)}
+select 'rejeu=' || ${ETAT_GARDE_EXPR};
+${sansTransaction(RETOUR)}
+select 'retour=' || ${ETAT_GARDE_EXPR};
+${sansTransaction(RETOUR)}
+select 'retour_rejeu=' || ${ETAT_GARDE_EXPR};
+${sansTransaction(GARDE)}
+select 'reprise=' || ${ETAT_GARDE_EXPR};
+select 'donnees_fin=' || ${DONNEES_EXPR};
+rollback;`));
+  assert.equal(r.depart, '0|#absente', 'garde livrée retirée au départ (before)');
+  assert.match(r.pose, /^2\|.*trg_shifts_verif_chevauchement_ins.*trg_shifts_verif_chevauchement_maj .*#[0-9a-f]{32}\|postgres=X\/postgres$/, `pose : deux déclencheurs, fonction sans droit d'exécution hors propriétaire (${r.pose})`);
+  assert.equal(r.rejeu, r.pose, 'rejeu idempotent');
+  assert.equal(r.retour, r.depart, 'retour arrière : déclencheurs et fonction retirés');
+  assert.equal(r.retour_rejeu, r.retour, 'retour arrière rejouable');
+  assert.equal(r.reprise, r.pose, 'reprise identique, octet pour octet');
+  assert.equal(r.donnees_fin, r.donnees, 'aucun horaire touché');
+  assert.equal(inventaire(), avant, 'transaction annulée : schéma inchangé');
+
+  let refus = null;
+  try {
+    psql(`begin;
+${sansTransaction(lireMigration('20261204b_planning_fermeture_suppression.rollback.sql'))}
+${sansTransaction(GARDE)}
+rollback;`);
+  } catch (e) { refus = String(e.stderr || e.message); }
+  assert.match(String(refus), /PLANNING_GARDE_SANS_FERMETURE/, 'refus nommé tant que authenticated garde le droit DELETE');
+  assert.equal(inventaire(), avant, 'refus : rien n\'a changé');
+  assert.equal(psql(`select has_table_privilege('authenticated', 'public.shifts', 'DELETE');`), 'f', 'a2 toujours en place');
+});

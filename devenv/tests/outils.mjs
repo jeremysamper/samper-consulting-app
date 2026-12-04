@@ -114,3 +114,21 @@ const PHASE = process.env.SAMPER_PHASE_TESTS || 'toutes';
 if (!PHASES_TESTS.includes(PHASE)) throw new Error(`SAMPER_PHASE_TESTS inconnu : ${PHASE} (attendu : ${PHASES_TESTS.join(', ')})`);
 export const testComportement = (...args) => (PHASE === 'schema' ? undefined : testNode(...args));
 export const testSchema = (...args) => (PHASE === 'comportement' ? undefined : testNode(...args));
+
+// Garde de chevauchement des horaires (20261204c, lot P0-B-E3), posée par la
+// synchronisation depuis la copie locale du manifeste. Un test qui la retire le
+// temps d'une mesure (phase schéma seulement) la remet depuis la même copie,
+// mêmes octets que la synchronisation, puis compare son état : deux
+// déclencheurs actifs et l'empreinte du corps de sa fonction.
+const ID_GARDE_CHEVAUCHEMENT = '20261204c_planning_garde_chevauchement';
+export const gardeChevauchement = {
+  pose() {
+    const manifeste = JSON.parse(fs.readFileSync(path.join(ICI, '..', 'supabase', 'manifeste-reference.json'), 'utf8'));
+    const entree = manifeste.migrations.find((e) => e.id === ID_GARDE_CHEVAUCHEMENT);
+    if (!entree) throw new Error(`${ID_GARDE_CHEVAUCHEMENT} absente du manifeste`);
+    return fs.readFileSync(path.join(ICI, '..', 'supabase', 'migrations', entree.fichierLocal), 'utf8');
+  },
+  retrait: () => fs.readFileSync(path.join(ICI, '..', '..', 'supabase', 'migrations', `${ID_GARDE_CHEVAUCHEMENT}.rollback.sql`), 'utf8'),
+  etat: () => psql(`select count(*) || '|' || coalesce((select md5(pg_get_functiondef(oid)) from pg_proc where oid = to_regprocedure('public.shifts_verif_chevauchement()')), 'absente')
+    from pg_trigger where tgrelid = 'public.shifts'::regclass and tgname like 'trg\_shifts\_verif\_chevauchement%' and tgenabled = 'O';`),
+};

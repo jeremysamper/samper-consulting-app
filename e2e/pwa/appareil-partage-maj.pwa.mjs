@@ -102,9 +102,12 @@ const fenetreMiseAJour = () => page.getByRole('alertdialog', { name: 'Nouvelle v
 
 test.beforeAll(async () => {
   expect(V1.entree).not.toBe(V2.entree);
+  // Horaire témoin de 00:00 à 06:30, hors des horaires semés de A : la garde
+  // de chevauchement (20261204c) refusait l'ancien 00:00 à 23:30, et
+  // pointer_offline ne regarde que la date du geste (file-pointage.pwa.mjs).
   psql(`delete from public.shifts where id = ${sqlTexte(SHIFT)};
 insert into public.shifts (id, etablissement_id, user_id, date, debut, fin, pause, type_shift, statut)
-  values (${sqlTexte(SHIFT)}, 'etab-alpha', ${sqlTexte(A.id)}, ${sqlTexte(aujourdhui())}, '00:00', '23:30', 0, 'simple', 'confirmé');`);
+  values (${sqlTexte(SHIFT)}, 'etab-alpha', ${sqlTexte(A.id)}, ${sqlTexte(aujourdhui())}, '00:00', '06:30', 0, 'simple', 'confirmé');`);
   contexte = await ouvrirNavigateur(nouveauProfil('appareil-partage-maj'), tentatives);
 });
 

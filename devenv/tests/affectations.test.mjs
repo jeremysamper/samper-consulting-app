@@ -147,8 +147,15 @@ rollback;`));
 
 test('horaires, réattribution : vers une autre maison, un compte désactivé ou sans maison refusée, même sur un horaire passé ; changement de maison refusé ; vers un collègue actif permise', () => {
   const k = `${MARQUE}-reattrib`;
-  const passe = psql(`select id from public.shifts where user_id = ${L(id('cuisinier_alpha'))} and date < (${ZURICH})::date order by date desc, id limit 1;`);
-  assert.ok(passe, 'un horaire passé du cuisinier d\'Alpha existe');
+  // Horaire passé que la collègue peut reprendre sans chevauchement : la garde
+  // de chevauchement (20261204c) refuserait sinon la réattribution, qui n'est
+  // pas ce que ce test mesure.
+  const plage = (t) => `tsrange(${t}.date + ${t}.debut, ${t}.date + ${t}.fin + case when ${t}.fin < ${t}.debut then interval '1 day' else interval '0' end, '[)')`;
+  const passe = psql(`select s.id from public.shifts s where s.user_id = ${L(id('cuisinier_alpha'))} and s.date < (${ZURICH})::date
+    and not exists (select 1 from public.shifts o where o.user_id = ${L(id('cuisiniere_b_alpha'))} and o.etablissement_id = s.etablissement_id
+      and o.date between s.date - 1 and s.date + 1 and ${plage('o')} && ${plage('s')})
+    order by s.date desc, s.id limit 1;`);
+  assert.ok(passe, 'un horaire passé du cuisinier d\'Alpha existe, que sa collègue peut reprendre sans chevauchement');
   const titulaires = `(select string_agg(id || '>' || user_id || '@' || etablissement_id, ',' order by id) from public.shifts where id in (${L(`${k}-1`)}, ${L(passe)}))`;
   const r = releve(psql(`begin;
 ${ESSAI}
@@ -179,11 +186,14 @@ test('horaires, correction : un horaire passé d\'un compte désactivé ou parti
   assert.ok(passe, 'un horaire passé et pointé du cuisinier d\'Alpha existe');
   const etat = `(select date - (${ZURICH})::date || '|' || debut || '|' || fin || '|' || coalesce(note, '') || '|' || coalesce(pointage_fin::text, '') from public.shifts where id = ${L(passe)})`;
   const futur = `(select count(*) || '|' || string_agg(user_id || '|' || debut || '|' || coalesce(poste, ''), ',') from public.shifts where id = ${L(`${k}-f`)})`;
+  // Vers un autre jour passé : 28 jours plus tôt, hors des quatre semaines
+  // semées, la date ne tombe sur aucun autre horaire de la même personne (la
+  // garde de chevauchement, 20261204c, refuserait la correction).
   const phase = (nom) => `
 select '${nom}_avant=' || ${etat};
 ${essai(`${nom}_note`, `update public.shifts set note = 'corrigé ${nom}', pointage_fin = '16:10' where id = ${L(passe)}`)}
 ${essai(`${nom}_heures`, `update public.shifts set debut = debut - interval '30 minutes', fin = fin + interval '15 minutes' where id = ${L(passe)}`)}
-${essai(`${nom}_vers_passe`, `update public.shifts set date = date - 7 where id = ${L(passe)}`)}
+${essai(`${nom}_vers_passe`, `update public.shifts set date = date - 28 where id = ${L(passe)}`)}
 select '${nom}_corrige=' || ${etat};
 ${essai(`${nom}_vers_futur`, `update public.shifts set date = ${FUTUR} where id = ${L(passe)}`)}
 ${essai(`${nom}_heures_futur`, `update public.shifts set date = ((${ZURICH}) + interval '3 hours')::date, debut = ((${ZURICH}) + interval '3 hours')::time, fin = ((${ZURICH}) + interval '4 hours')::time where id = ${L(passe)}`)}
@@ -223,7 +233,9 @@ rollback;`));
 
 test('horaires : « futur » se lit sur l\'heure du serveur à Zurich, quel que soit le fuseau de la session', () => {
   const k = `${MARQUE}-heure`;
-  const p = L(id('cuisinier_alpha'));
+  // Personne d'essai sans horaire, posée dans la transaction : un horaire semé
+  // du jour recouperait l'horaire du test (garde de chevauchement, 20261204c).
+  const p = L(`${k}-p`);
   const debutPasse = `(${ZURICH}) - interval '2 hours'`;
   const debutFutur = `(${ZURICH}) + interval '2 hours'`;
   const tour = (fuseau) => `
@@ -232,6 +244,8 @@ ${essai(`${fuseau.replace(/\W/g, '_').toLowerCase()}_fin`, `update public.shifts
 ${essai(`${fuseau.replace(/\W/g, '_').toLowerCase()}_futur`, `update public.shifts set date = (${debutFutur})::date, debut = (${debutFutur})::time where id = ${L(`${k}-1`)}`)}`;
   const r = releve(psql(`begin;
 ${ESSAI}
+insert into public.profiles (id, email, prenom, nom, role, etablissement_ids, actif)
+  values (${p}, ${L(`${k}-p@essai.test`)}, 'Essai', 'Heure', 'cuisinier', array['${A}']::text[], true);
 insert into public.shifts (id, etablissement_id, user_id, date, debut, fin)
   values (${L(`${k}-1`)}, ${L(A)}, ${p}, (${debutPasse})::date, (${debutPasse})::time, (${debutPasse})::time + interval '1 hour');
 update public.profiles set actif = false where id = ${p};
@@ -257,7 +271,7 @@ ${essai('service_autre_maison', horaire(`${k}-1`, A, id('cuisinier_beta')), 'ser
 ${essai('service_desactive', horaire(`${k}-2`, A, id('desactive_alpha')), 'service_role')}
 ${essai('service_actif', horaire(`${k}-3`, A, id('cuisinier_alpha')), 'service_role')}
 ${essai('service_reattrib', `update public.shifts set user_id = ${L(id('cuisinier_beta'))} where id = ${L(`${k}-3`)}`, 'service_role')}
-${horaire(`${k}-4`, A, id('cuisinier_alpha'))};
+${horaire(`${k}-4`, A, id('cuisinier_alpha'), FUTUR, '15:00', '19:00')};
 insert into public.echanges_horaires (id, etablissement_id, shift_id, demandeur, repreneur, statut) values
   (${L(versInactif)}, ${L(A)}, ${L(`${k}-3`)}, ${L(id('cuisinier_alpha'))}, ${L(id('desactive_alpha'))}, 'repris'),
   (${L(versCollegue)}, ${L(A)}, ${L(`${k}-4`)}, ${L(id('cuisinier_alpha'))}, ${L(id('cuisiniere_b_alpha'))}, 'repris');

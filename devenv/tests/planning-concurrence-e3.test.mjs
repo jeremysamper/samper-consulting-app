@@ -2,14 +2,17 @@
 // mesures pour l'ADR docs/human-intelligence/P0-B-E3-ADR-CONCURRENCE-PLANNING-2026-12-04.md.
 //
 // Le cas résiduel de P0-B-22 (un ajout direct dont la transaction court
-// pendant les contrôles de planning_appliquer, validé après) est démontré par
+// pendant les contrôles de planning_appliquer, validé après) est traité par
 // planning-atomique.test.mjs (section 11, cas 5). Ce fichier ajoute l'ordre
-// inverse et les cas métier qu'une protection devra tenir : horaire de nuit,
+// inverse et les cas métier que la protection doit tenir : horaire de nuit,
 // chevauchement sur deux dates, même personne dans deux maisons, service
-// coupé aux bornes jointives. Chaque test affirme l'état d'aujourd'hui, limite
-// comprise : aucune garde n'est posée ici sur shifts (point d'arrêt,
-// arbitrage). La règle de nuit (E3-C1, feu vert du superviseur le 04.12.2026)
-// est livrée à l'écran et dans le moteur : son test vérifie qu'elle tient.
+// coupé aux bornes jointives. Chaque test affirme l'état d'aujourd'hui : la
+// garde de chevauchement (20261204c, par instruction, portée maison, tranchée
+// par le Lead sur délégation de Jérémy le 04.12.2026) est posée par la
+// synchronisation. L'ordre inverse est fermé ; la même personne dans deux
+// maisons reste une limite (portée maison, à revoir en B3). La règle de nuit
+// (E3-C1, feu vert du superviseur le 04.12.2026) est livrée à l'écran et dans
+// le moteur : son test vérifie qu'elle tient.
 //
 // Base locale seulement. Maisons d'essai créées et retirées par le test
 // (MARQUE), comptes du serveur d'authentification local (@essai.test), profils
@@ -167,7 +170,11 @@ delete from public.etablissements where id in (${maisons});`);
   for (const uid of comptes) await service.auth.admin.deleteUser(uid);
 });
 
-test('limite, ordre inverse : planning_appliquer fini mais pas encore validé, un ajout direct passe sans rien voir ; validés tous deux, la personne a deux horaires qui se chevauchent', async (t) => {
+// Avant la garde (mesuré à 0c27a3a1) : l'ajout direct passait sans attendre
+// et la personne gardait deux horaires qui se chevauchent. Avec la garde,
+// l'ajout prend les clés du jour que l'opération tient encore, attend sa
+// validation, voit la copie et est refusé.
+test('ordre inverse, fermé par la garde de chevauchement (20261204c) : planning_appliquer fini mais pas encore validé ; l\'écran ne voit pas la copie, l\'ajout direct attend la fin de l\'opération, la voit et est refusé ; aucun chevauchement', async (t) => {
   const maison = H.ordre;
   const p = personne([maison], 'ordre');
   const lundi = jour(CIBLE, 0);
@@ -189,10 +196,11 @@ test('limite, ordre inverse : planning_appliquer fini mais pas encore validé, u
   await fond.fin;
   t.diagnostic(`relu par l'écran : ${vue.map((s) => `${s.debut}-${s.fin}`).join(', ')} ; conflit vu : ${conflitVu} ; ajout direct : ${codeDe(error)} en ${ms} ms ; chevauchements après coup : ${chevauchementsReels(p)}`);
   assert.equal(conflitVu, false, 'la copie non validée est invisible au contrôle de l\'écran');
-  assert.equal(error, null, 'l\'ajout direct passe');
-  assert.ok(ms < 1500, `l'ajout direct n'attend rien (${ms} ms)`);
+  assert.equal(error?.code, '23P01', `l'ajout direct est refusé par la garde : ${codeDe(error)}`);
+  assert.equal(error?.details, 'HORAIRE_CHEVAUCHEMENT');
+  assert.ok(ms >= 1000, `l'ajout direct attend la fin de l'opération (${ms} ms)`);
   assert.equal(psql(`select count(*) from public.planning_operations where id = ${L(op.id)};`), '1', 'l\'opération est validée');
-  assert.equal(chevauchementsReels(p), '1', 'limite : 07:00-09:30 et la copie 09:00-14:00 coexistent');
+  assert.equal(chevauchementsReels(p), '0', 'la copie 09:00-14:00 seule, 07:00-09:30 refusé');
 });
 
 test('règle de nuit (E3-C1) : l\'écran saute la copie qui recoupe une nuit, le même jour ou la veille ; le moteur refuse en entier la proposition de l\'ancienne règle', async (t) => {

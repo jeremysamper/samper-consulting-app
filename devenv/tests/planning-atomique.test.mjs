@@ -1039,7 +1039,11 @@ test('concurrence : modification, pointage, désactivation, retrait de maison et
     ({ p, avant }) => assert.equal(semaineDe(p), avant));
 });
 
-test('concurrence : les verrous consultatifs sont par maison et par jour, ils ne bloquent ni une autre maison ni les écritures directes (limite documentée, relève de E3)', async (t) => {
+// Avant la garde de chevauchement (mesuré jusqu'à 9a97b668) : l'écriture
+// directe ne voyait pas le verrou consultatif et passait sans attendre. La
+// garde (20261204c) prend les mêmes clés que le moteur, la veille, le jour et
+// le lendemain de chaque ligne ajoutée : l'ajout direct attend son tour.
+test('concurrence : les verrous consultatifs sont par maison et par jour ; ils ne bloquent pas une autre maison ; depuis la garde de chevauchement (20261204c), un ajout direct de la même maison et du même jour attend son tour comme l\'opération', async (t) => {
   const [m1, m2] = [H.verrous, H.verrous2];
   const p1 = personne(m1, 'v1');
   const p2 = personne(m2, 'v2');
@@ -1050,25 +1054,26 @@ test('concurrence : les verrous consultatifs sont par maison et par jour, ils ne
   const lundi = jour(CIBLE, 0);
   // Une opération en cours sur la maison 1, lundi : son verrou consultatif est pris.
   const fond = await enFond('verrou', `select pg_advisory_xact_lock(hashtextextended('planning|' || ${L(m1)} || '|' || ${L(lundi)}, 0));`, 3);
-  // Écriture directe dans la maison 1, lundi : rien ne l'arrête.
-  const direct = await chrono(async () => {
+  // Écriture directe dans la maison 1, lundi : la garde la fait attendre.
+  const direct = chrono(async () => {
     const { error } = await responsable.client.from('shifts').insert(ligneDepuisHoraire({ etablissementId: m1, userId: p1, date: lundi, debut: '16:00', fin: '18:00', poste: 'cuisinier' }, nouvelId('direct')));
     return { err: error };
   });
-  // Une autre maison, mêmes jours : rien ne l'arrête non plus.
+  // Une autre maison, mêmes jours : rien ne l'arrête.
   const autre = await chrono(() => appliquer(patron, operation(m2), plan2.plan, plan2.remplaces));
   // La maison 1, lundi : l'opération attend le verrou.
-  const meme = await chrono(() => appliquer(patron, operation(m1), plan1.plan, plan1.remplaces));
+  const meme = chrono(() => appliquer(patron, operation(m1), plan1.plan, plan1.remplaces));
+  const [d, m] = await Promise.all([direct, meme]);
   await fond.fin;
-  t.diagnostic(`écriture directe : ${direct.ms} ms (${codeDe(direct.err)}) ; autre maison : ${autre.ms} ms (${codeDe(autre.err)}) ; même maison et même jour : ${meme.ms} ms (${codeDe(meme.err)})`);
-  assert.equal(direct.err, null);
-  assert.ok(direct.ms < 1500, 'l\'écriture directe ne voit pas le verrou consultatif');
+  t.diagnostic(`écriture directe : ${d.ms} ms (${codeDe(d.err)}) ; autre maison : ${autre.ms} ms (${codeDe(autre.err)}) ; même maison et même jour : ${m.ms} ms (${codeDe(m.err)})`);
+  assert.equal(d.err, null);
+  assert.ok(d.ms >= 1000, `même maison, même jour : l'ajout direct attend son tour (${d.ms} ms)`);
   assert.equal(autre.err, null);
   assert.ok(autre.ms < 1500, 'aucun verrou global : une autre maison passe sans attendre');
-  assert.ok(meme.ms >= 1000, 'même maison, même jour : l\'opération attend');
-  // Après l'attente, l'opération relit tout : l'horaire posé en direct ne
-  // chevauche pas les copies (16 h à 18 h), elle passe donc et le garde.
-  assert.equal(meme.err, null, codeDe(meme.err));
+  assert.ok(m.ms >= 1000, 'même maison, même jour : l\'opération attend');
+  // Les deux relisent tout sous leurs clés : l'horaire posé en direct ne
+  // chevauche pas les copies (16 h à 18 h), les deux passent.
+  assert.equal(m.err, null, codeDe(m.err));
   assert.equal(psql(`select count(*) from public.shifts where etablissement_id = ${L(m1)} and date = ${L(lundi)} and debut = '16:00';`), '1');
 });
 
@@ -1091,15 +1096,18 @@ const commeCompte = (acteur, sql) => `set local role authenticated;
 select set_config('request.jwt.claims', ${L(JSON.stringify({ sub: acteur.id, role: 'authenticated' }))}, true);
 ${sql}`;
 
-// Un ancien bundle écrit sur shifts par l'API, sans verrou consultatif. Ce
-// n'est pas la file d'attente qui protège l'opération (l'écriture directe ne
-// la voit pas), c'est la relecture sous verrou : existence, version
-// (updated_at) et chevauchement. La seule écriture qui échappe est un ajout
-// validé entre ce contrôle et la fin de l'opération : démontré ci-dessous,
-// non fermé sans E3. Depuis E3-05 a2 (20261204b_planning_fermeture_suppression),
-// la suppression directe est refusée sur-le-champ (42501) : elle ne court
-// plus pendant l'opération.
-test('concurrence : modification et ajout directs par l\'API (ancien bundle) pendant planning_appliquer ; le contrôle de version les voit, pas la file d\'attente ; la suppression directe est refusée depuis E3-05 a2 ; un ajout validé après le contrôle de chevauchement reste une limite (E3)', async (t) => {
+// Un ancien bundle écrit sur shifts par l'API. Une modification qui ne change
+// aucune clé (note) ne prend pas les verrous consultatifs : c'est la relecture
+// sous verrou qui protège l'opération (version, updated_at). Depuis E3-05 a2
+// (20261204b_planning_fermeture_suppression), la suppression directe est
+// refusée sur-le-champ (42501). Depuis la garde de chevauchement (20261204c),
+// un ajout direct prend les clés du jour comme le moteur : il attend son
+// tour, et celui qui recoupe une copie est refusé (23P01) ; un ajout validé
+// pendant les contrôles de l'opération la fait attendre, elle le voit et
+// refuse. Avant la garde (jusqu'à 9a97b668) : l'ajout passait sans attendre
+// et l'opération refusait ensuite (occupe) ; un ajout ouvert pendant les
+// contrôles, validé après, laissait un chevauchement.
+test('concurrence : modification et ajout directs par l\'API (ancien bundle) pendant planning_appliquer ; le contrôle de version voit la modification ; la suppression directe est refusée depuis E3-05 a2 ; depuis la garde de chevauchement (20261204c), l\'ajout direct attend son tour et celui qui recoupe est refusé, l\'ajout ouvert pendant les contrôles fait attendre l\'opération, qui le voit ; aucun chevauchement', async (t) => {
   const maison = H.direct;
   const lundi = jour(CIBLE, 0);
   const tour = `select pg_advisory_xact_lock(hashtextextended('planning|' || ${L(maison)} || '|' || ${L(lundi)}, 0));`;
@@ -1111,7 +1119,8 @@ test('concurrence : modification et ajout directs par l\'API (ancien bundle) pen
   };
   const lancer = (op, proposition) => chrono(async () => ({ err: (await appelDirect(patron.client, op, proposition)).error }));
 
-  // 1 à 3 : l'écriture directe passe pendant que l'opération attend son tour.
+  // 2 : une écriture directe qui ne change aucune clé passe pendant que
+  // l'opération attend son tour.
   const pendantLeTour = async (nom, ecrire, indice) => {
     const { p, cibleLundi, op, proposition } = await preparerPersonne(nom);
     const fond = await enFond(`direct-${nom}`, tour);
@@ -1148,8 +1157,32 @@ test('concurrence : modification et ajout directs par l\'API (ancien bundle) pen
     assert.equal(journalDe(op.id), '1');
   }
   await pendantLeTour('modification', ({ cibleLundi }) => responsable.client.from('shifts').update({ note: 'modifié par l\'API' }).eq('id', cibleLundi), 'modifie');
-  await pendantLeTour('ajout', ({ p }) => responsable.client.from('shifts')
-    .insert(ligneDepuisHoraire({ etablissementId: maison, userId: p, date: lundi, debut: '13:00', fin: '17:00', poste: 'cuisinier' }, nouvelId('direct'))), 'occupe');
+
+  // 3, depuis la garde de chevauchement : l'ajout direct qui recoupe une
+  // copie, lancé pendant que l'opération attend son tour, attend à son tour ;
+  // l'opération passe, l'ajout est refusé, rien ne se chevauche. Le lundi
+  // cible porte 10:00-15:00, la copie 09:00-14:00 : 07:00-09:30 ne recoupe
+  // que la copie.
+  {
+    const { p, op, proposition } = await preparerPersonne('ajout');
+    const fond = await enFond('direct-ajout', tour);
+    const appel = lancer(op, proposition);
+    await attendreTour(maison, lundi);
+    const direct = await chrono(async () => ({ err: (await responsable.client.from('shifts')
+      .insert(ligneDepuisHoraire({ etablissementId: maison, userId: p, date: lundi, debut: '07:00', fin: '09:30', poste: 'cuisinier' }, nouvelId('direct')))).error }));
+    const r = await appel;
+    await fond.fin;
+    const chevauchements = psql(`select count(*) from public.shifts a join public.shifts b on a.user_id = b.user_id and a.date = b.date and a.id < b.id
+      and a.debut < b.fin and b.debut < a.fin where a.etablissement_id = ${L(maison)} and a.user_id = ${L(p)};`);
+    t.diagnostic(`ajout direct : ${codeDe(direct.err)} en ${direct.ms} ms ; opération : ${codeDe(r.err)} après ${r.ms} ms ; chevauchements ${chevauchements}`);
+    assert.equal(direct.err?.code, '23P01', `ajout direct refusé par la garde : ${codeDe(direct.err)}`);
+    assert.equal(direct.err?.details, 'HORAIRE_CHEVAUCHEMENT');
+    assert.ok(direct.ms >= 1000, `l'ajout direct attend son tour (${direct.ms} ms)`);
+    assert.equal(r.err, null, `l'opération passe : ${codeDe(r.err)}`);
+    assert.ok(r.ms >= 1000, `l'opération attendait son tour (${r.ms} ms)`);
+    assert.equal(journalDe(op.id), '1');
+    assert.equal(chevauchements, '0', 'aucun chevauchement');
+  }
 
   // 4, depuis E3-05 a2 : une suppression directe ne tient plus de transaction
   // ouverte pendant l'opération ; elle est refusée dès sa première instruction
@@ -1168,25 +1201,28 @@ rollback;`);
     assert.equal(psql(`select count(*) from public.shifts where id = ${L(cibleLundi)};`), '1', 'horaire intact');
   }
 
-  // 5, limite : un ajout direct dont la transaction court pendant les
-  // contrôles n'est ni vu ni attendu ; validé après, il chevauche une copie.
-  // Rien dans cette migration ne le ferme : il faudrait que toute écriture sur
-  // shifts passe par le serveur (P0-B-E3), ou une contrainte de non
-  // chevauchement sur shifts (refonte, point d'arrêt).
+  // 5, fermé par la garde de chevauchement : un ajout direct dont la
+  // transaction court pendant les contrôles tient les clés du jour (la garde
+  // les prend à la fin de son instruction) ; l'opération attend sa validation,
+  // le voit et refuse en entier. Avant la garde : l'opération ne le voyait pas,
+  // et validé après, il chevauchait une copie. 07:00-09:30 ne recoupe rien à
+  // l'ajout (lundi cible 10:00-15:00), seulement la copie (09:00-14:00).
   {
     const { p, op, proposition } = await preparerPersonne('ajout-ouvert');
     const id = nouvelId('direct-ouvert');
     const fond = await enFond('direct-ajout-ouvert', commeCompte(responsable, `insert into public.shifts (id, etablissement_id, user_id, date, debut, fin, poste)
-      values (${L(id)}, ${L(maison)}, ${L(p)}, ${L(lundi)}, '13:00', '17:00', 'cuisinier');`));
+      values (${L(id)}, ${L(maison)}, ${L(p)}, ${L(lundi)}, '07:00', '09:30', 'cuisinier');`));
     const r = await lancer(op, proposition);
     await fond.fin;
     const chevauchements = psql(`select count(*) from public.shifts a join public.shifts b on a.user_id = b.user_id and a.date = b.date and a.id < b.id
       and a.debut < b.fin and b.debut < a.fin where a.etablissement_id = ${L(maison)} and a.user_id = ${L(p)};`);
-    t.diagnostic(`ajout ouvert pendant l'opération : opération ${codeDe(r.err)} en ${r.ms} ms ; chevauchements après coup : ${chevauchements}`);
-    assert.equal(r.err, null, 'l\'opération ne voit pas l\'ajout encore ouvert');
-    assert.ok(r.ms < 1000, `rien ne l'arrête (${r.ms} ms)`);
-    assert.equal(psql(`select count(*) from public.shifts where id = ${L(id)};`), '1', 'l\'ajout direct est validé ensuite');
-    assert.equal(chevauchements, '1', 'limite : un chevauchement reste possible (E3)');
+    t.diagnostic(`ajout ouvert pendant l'opération : opération ${codeDe(r.err)} ${r.err?.hint || ''} en ${r.ms} ms ; chevauchements après coup : ${chevauchements}`);
+    assert.ok(r.ms >= 1000, `l'opération attend la validation de l'ajout (${r.ms} ms)`);
+    assert.equal(r.err?.details, 'PLANNING_APERCU_PERIME', `l'opération voit l'ajout et refuse en entier : ${codeDe(r.err)}`);
+    assert.equal(r.err?.hint, 'occupe');
+    assert.equal(journalDe(op.id), '0');
+    assert.equal(psql(`select count(*) from public.shifts where id = ${L(id)};`), '1', 'l\'ajout direct est validé');
+    assert.equal(chevauchements, '0', 'aucun chevauchement');
   }
 });
 
