@@ -220,11 +220,19 @@ test('V1, comptage hors ligne à l\'écran par la cuisine, validation par le bur
   await expect(page.getByText('Hors ligne : 1 quantité d\'inventaire en attente de synchronisation')).toHaveCount(0, { timeout: 15_000 });
   expect(etatInv(), 'l\'inventaire validé ne bouge pas').toBe(`validé|${PATRON.id}|-`);
   await capturer(page, 'v1-comptage-refuse-au-retour.png');
-  // Constat pour l'étape 4 (front) : V1 garde son état local et ne dit rien.
-  await expect(champ).toHaveValue('7');
-  await expect(page.getByText(/^Inventaire du \d{2}\.\d{2}\.\d{4}, en cours$/)).toBeVisible();
+  // Constat pour l'étape 4 (front) : V1 ne dit rien. Son écran ne se corrige
+  // que si l'événement en direct de la validation lui parvient (abonnement
+  // realtime de l'Inventaire, subscribeReload('inventaires')) : selon le
+  // moment, il garde « en cours » et la quantité 7, ou relit l'inventaire
+  // validé. Les deux issues ont été vues (essai seul, puis batterie du
+  // 04.12.2026) ; seul le silence est constant, et lui seul est imposé.
   await expect(page.getByText(/non enregistrée/)).toHaveCount(0);
-  test.info().annotations.push({ type: 'écran de V1 au retour du réseau', description: 'la file se vide ; l\'écran garde « en cours » et la quantité 7 « compté », sans message : il montre une quantité qui n\'existe nulle part (constat R3, étape 4)' });
+  const quantite = (await champ.count()) ? await champ.inputValue() : null;
+  const enCours = await page.getByText(/^Inventaire du \d{2}\.\d{2}\.\d{4}, en cours$/).count();
+  const ecran = quantite === '7' && enCours
+    ? 'garde « en cours » et la quantité 7 « compté » : il montre une quantité qui n\'existe nulle part'
+    : `relit l'inventaire (${enCours ? 'en cours' : 'validé'}, quantité ${quantite === '7' ? '7 encore affichée' : 'retirée'}) : l'événement en direct de la validation lui est parvenu`;
+  test.info().annotations.push({ type: 'écran de V1 au retour du réseau', description: `la file se vide ; sans message, l'écran ${ecran} (constat R3, étape 4)` });
 });
 
 test('V1, relecture des journaux : le bureau lit le journal d\'activité des achats (import, correction, règlement, rattachement) ; la cuisine relit sa saisie refusée et sa raison', async () => {
