@@ -357,6 +357,12 @@ export const SOPS = SOP_TEMPLATES.slice(0, 5).map((t, i) => ({
   rappel_moment: i === 0 ? 'ouverture' : null,
   rappel_heure: null,
   rappel_jours: null,
+  // Lot 5 Hôtel (H13) : aucune n'est une checklist de ménage.
+  menage_checklist: false,
+  menage_categories: [],
+  menage_types: [],
+  controle_double_validation: false,
+  controle_photo_requise: false,
   created_at: '2026-03-01T08:00:00Z',
   updated_at: '2026-03-01T08:00:00Z',
 }));

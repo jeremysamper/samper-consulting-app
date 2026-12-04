@@ -17,6 +17,7 @@
 //    adresse, ni allergies, ni montant.
 
 import { RESAS_ANNULEES } from '../repas/recapCuisine.js';
+import { controleBloquant } from '../etages/controles.js';
 
 // Gravité d'un point à traiter : la plus petite passe devant.
 export const GRAVITE = { critique: 0, urgent: 1, attention: 2, info: 3 };
@@ -58,7 +59,9 @@ export function nePasDeranger(c, maintenantIso) {
 //   occupation : hors_service | depart_arrivee | depart | arrivee | recouche | occupee | libre
 //   menage     : a_faire | en_cours | propre | inspectee | null (hors service)
 //   technique  : hors_service | signale (ordre ouvert) | ok
-export function dimensionsChambre(c, { sejours = [], ordres = [], demandes = [], jour, maintenantIso }) {
+// Lot 5 : une chambre propre ou inspectée qu'un contrôle bloque encore n'est
+// pas prête (la base refuse de même de la dire prête, H13).
+export function dimensionsChambre(c, { sejours = [], ordres = [], demandes = [], controles = [], jour, maintenantIso }) {
   const siens = sejours.filter((s) => s.chambreId === c.id);
   const nuit = siens.find((s) => occupe(s) && s.arrivee <= jour && jour < s.depart) || null;
   const depart = siens.find((s) => s.depart === jour && (s.statut === 'en_maison' || s.statut === 'parti')) || null;
@@ -72,6 +75,7 @@ export function dimensionsChambre(c, { sejours = [], ordres = [], demandes = [],
   else if (nuit && nuit.statut === 'en_maison' && nuit.arrivee < jour) occupation = 'recouche';
   else if (nuit) occupation = 'occupee';
   const ordresOuverts = ordres.filter((o) => o.chambreId === c.id && ordreOuvert(o));
+  const controlesBloquants = controles.filter((k) => k.chambreId === c.id && controleBloquant(k));
   return {
     chambre: c,
     occupation,
@@ -83,7 +87,8 @@ export function dimensionsChambre(c, { sejours = [], ordres = [], demandes = [],
     ordresOuverts,
     demandesOuvertes: demandes.filter((d) => d.chambreId === c.id && demandeOuverte(d)),
     npd: nePasDeranger(c, maintenantIso),
-    prete: estPrete(c),
+    controlesBloquants,
+    prete: estPrete(c) && !controlesBloquants.length,
   };
 }
 
@@ -158,7 +163,8 @@ export function aTraiter({ dims, chambres = [], sejours = [], demandes = [], ord
         gravite: d.menage === 'en_cours' && !encoreLa ? GRAVITE.attention : GRAVITE.urgent,
         type: 'arrivee_pas_prete', chambreId: s.chambreId, numero: d.chambre.numero, sejourId: s.id,
         titre: 'Arrivée aujourd\'hui, chambre pas prête', nom: s.nomHote,
-        detail: encoreLa ? 'Le client précédent est encore en maison.' : d.menage === 'en_cours' ? 'Ménage en cours.' : 'Ménage pas commencé.',
+        detail: encoreLa ? 'Le client précédent est encore en maison.' : d.menage === 'en_cours' ? 'Ménage en cours.'
+          : d.controlesBloquants?.length && estPrete(d.chambre) ? 'Un contrôle est à valider.' : 'Ménage pas commencé.',
       });
     }
     if (d.ordresOuverts.some((o) => o.priorite !== 'basse')) {

@@ -16,9 +16,10 @@ import { messageErreur as messageErreurApp } from '../../utils/messageErreur.js'
 import PhotoUploader from '../consultant-tools/PhotoUploader.jsx';
 import { Puce } from '../dashboard/tableauUi.jsx';
 import {
-  ACTIONS_DEMANDE, POLES, PRIORITES, STATUTS_DEMANDE, dateCourte, dateHeureZurich, demandeEnRetard, demandeOuverte, equipeDe,
+  ACTIONS_DEMANDE, CATEGORIES_DEMANDE, POLES, PRIORITES, STATUTS_DEMANDE, dateCourte, dateHeureZurich, demandeATraiter, demandeEnRetard, demandeOuverte, equipeDe,
   libelleDe, nomPersonne, poleDuRole, quandLisible, tonDe, trierChambres, useChambres, useDemandes, useDemandesJournal, useSejours,
 } from '../hebergement/hotelData.js';
+import { ROLES_VERIFICATION_ETAGES, peutVerifier } from './verification.js';
 import { Champ, Liste, Vide, h } from '../hebergement/hotelUi.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -32,6 +33,11 @@ import { Champ, Liste, Vide, h } from '../hebergement/hotelUi.jsx';
 //
 // Droits : toute l'équipe lit, crée et fait avancer (RLS idem) ; supprimer
 // demande la case Modifier de Demandes. Le journal est écrit par déclencheur.
+//
+// Lot 5 de la refonte (H14) : « Je prends » signe l'acceptation (la base pose
+// la personne connectée) ; une demande avec vérification passe « à vérifier »
+// à la fin du travail, puis « faite » quand une autre personne l'a vérifiée.
+// Elle reste dans « À traiter » jusque-là.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const ORDRE_PRIORITE = { urgente: 0, haute: 1, normale: 2, basse: 3 };
@@ -50,6 +56,11 @@ export default function Demandes({ user, etablissement }) {
   const etabId = etablissement?.id || null;
   const role = user?.role;
   const peutSupprimer = canManageModule(role, 'demandes');
+  const ctxVerification = {
+    userId: user?.id || null,
+    gereDemandes: canManageModule(role, 'demandes'),
+    gereEtages: canManageModule(role, 'etages') && ROLES_VERIFICATION_ETAGES.includes(role),
+  };
   const maintenant = useMaintenant();
   const aujourdhui = zurichToday();
 
@@ -72,7 +83,7 @@ export default function Demandes({ user, etablissement }) {
   const correspond = makeSearchMatcher(recherche);
   const liste = demandes.rows
     .filter((d) => (pole === 'tous' || d.pole === pole))
-    .filter((d) => (vue === 'a_traiter' ? demandeOuverte(d) : !demandeOuverte(d) && d.updatedAt && (Date.now() - Date.parse(d.updatedAt)) < SEPT_JOURS_MS))
+    .filter((d) => (vue === 'a_traiter' ? demandeATraiter(d) : !demandeATraiter(d) && d.updatedAt && (Date.now() - Date.parse(d.updatedAt)) < SEPT_JOURS_MS))
     .filter((d) => !recherche || correspond(`${d.titre} ${d.detail} ${chambreDe(d.chambreId)?.numero || ''} ${hoteDe(d.sejourId)} ${libelleDe(POLES, d.pole)}`))
     .sort((a, b) => {
       if (vue !== 'a_traiter') return String(b.updatedAt).localeCompare(String(a.updatedAt));
@@ -82,7 +93,7 @@ export default function Demandes({ user, etablissement }) {
         || String(a.createdAt).localeCompare(String(b.createdAt));
     });
   const fiche = ficheId ? demandes.rows.find((d) => d.id === ficheId) || null : null;
-  const nbParPole = (p) => demandes.rows.filter((d) => demandeOuverte(d) && (p === 'tous' || d.pole === p)).length;
+  const nbParPole = (p) => demandes.rows.filter((d) => demandeATraiter(d) && (p === 'tous' || d.pole === p)).length;
 
   const changer = async (d, valeurs, message) => {
     const res = await demandes.modifier(d.id, valeurs);
@@ -136,7 +147,7 @@ export default function Demandes({ user, etablissement }) {
       {form && (
         <DemandeForm
           demande={form.demande} chambres={trierChambres(chambres.rows.filter((c) => c.actif))} sejours={sejours.rows} demandes={demandes}
-          etabId={etabId} roleParDefaut={poleDuRole(role)} aujourdhui={aujourdhui} user={user}
+          etabId={etabId} roleParDefaut={poleDuRole(role)} aujourdhui={aujourdhui} user={user} peutRetirerVerification={canManageModule(role, 'demandes')}
           courantes={form.demande ? [] : trierCourantes(reglagesDemandes.categories, poleDuRole(role))}
           onClose={() => setForm(null)}
           onCree={() => journal.reload()}
@@ -145,7 +156,7 @@ export default function Demandes({ user, etablissement }) {
       {fiche && !form && (
         <DemandeFiche
           demande={fiche} chambre={chambreDe(fiche.chambreId)} hote={hoteDe(fiche.sejourId)} equipe={equipe} journal={journal} user={user}
-          peutSupprimer={peutSupprimer} maintenant={maintenant}
+          peutSupprimer={peutSupprimer} maintenant={maintenant} verifiable={peutVerifier(fiche, ctxVerification)}
           onModifier={() => setForm({ demande: fiche })}
           onChanger={changer}
           onSupprimer={async () => { const r = await demandes.supprimer(fiche.id); if (r.error) notify(r.error, 'error'); else { notify('Demande supprimée.', 'success'); setFicheId(null); } }}
@@ -169,6 +180,7 @@ function LigneDemande({ demande: dm, chambre, hote, maintenant, aujourdhui, onCl
           <span>{libelleDe(POLES, dm.pole)}</span>
           {chambre && <>, <span>chambre</span> <span data-no-translate>{chambre.numero}</span></>}
           {hote && <>, <span data-no-translate>{hote}</span></>}
+          {dm.categorie && <>, <span>{libelleDe(CATEGORIES_DEMANDE, dm.categorie).toLowerCase()}</span></>}
           {dm.assigneeA && <>, <span>pris par</span> <span data-no-translate>{nomPersonne(dm.assigneeA)}</span></>}
           {quand && <>, <span style={retard ? { color: 'var(--danger-text)', fontWeight: 500 } : null}>{retard ? 'en retard depuis' : 'pour'}</span> {quand.jour ? <span>{quand.jour}</span> : <span data-no-translate>{quand.date}</span>} <span data-no-translate>{quand.heure}</span></>}
         </span>
@@ -203,10 +215,14 @@ function versIso(local) {
   return new Date(utcDevine - decalage).toISOString();
 }
 
-function DemandeForm({ demande, chambres, sejours, demandes, etabId, roleParDefaut, aujourdhui, user, courantes = [], onClose, onCree }) {
+function DemandeForm({ demande, chambres, sejours, demandes, etabId, roleParDefaut, aujourdhui, user, courantes = [], peutRetirerVerification = false, onClose, onCree }) {
   const [f, setF] = React.useState(() => demande
-    ? { ...demande, chambreId: demande.chambreId || '', sejourId: demande.sejourId || '', echeanceLocale: versLocal(demande.echeance) }
-    : { titre: '', detail: '', origine: 'hote', pole: roleParDefaut && roleParDefaut !== 'reception' ? 'reception' : 'etages', priorite: 'normale', chambreId: '', sejourId: '', echeanceLocale: '', photoUrl: null });
+    ? { ...demande, chambreId: demande.chambreId || '', sejourId: demande.sejourId || '', echeanceLocale: versLocal(demande.echeance), categorie: demande.categorie || '' }
+    : { titre: '', detail: '', origine: 'hote', pole: roleParDefaut && roleParDefaut !== 'reception' ? 'reception' : 'etages', priorite: 'normale', chambreId: '', sejourId: '', echeanceLocale: '', photoUrl: null, categorie: '', verificationRequise: false });
+  // H14 : la vérification ne change plus sur une demande finie, et ne se
+  // retire qu'avec le droit Modifier des Demandes.
+  const verificationFigee = Boolean(demande && (demande.statut === 'a_verifier' || demande.statut === 'faite'));
+  const verificationVerrouillee = verificationFigee || Boolean(demande?.verificationRequise && !peutRetirerVerification);
   const [erreur, setErreur] = React.useState('');
   const [enCours, setEnCours] = React.useState(false);
   const champ = (k) => (ev) => setF((p) => ({ ...p, [k]: ev.target.value }));
@@ -229,6 +245,8 @@ function DemandeForm({ demande, chambres, sejours, demandes, etabId, roleParDefa
     const valeurs = {
       titre: f.titre.trim(), detail: f.detail.trim() || null, origine: f.origine, pole: f.pole, priorite: f.priorite,
       chambre_id: f.chambreId || null, sejour_id: f.sejourId || null, echeance: versIso(f.echeanceLocale), photo_url: f.photoUrl || null,
+      categorie: f.categorie || null,
+      ...(verificationVerrouillee ? null : { verification_requise: f.verificationRequise === true }),
     };
     const res = demande ? await demandes.modifier(demande.id, valeurs) : await demandes.inserer({ ...valeurs, cree_par: user?.id || null });
     setEnCours(false);
@@ -324,9 +342,23 @@ function DemandeForm({ demande, chambres, sejours, demandes, etabId, roleParDefa
             {sejoursDeLaChambre.map((s) => <option key={s.id} value={s.id}>{s.nomHote} ({dateCourte(s.arrivee)})</option>)}
           </select>
         </Champ>
+        <Champ label="Catégorie">
+          <select style={h.saisie} value={f.categorie} onChange={champ('categorie')}>
+            <option value="">Sans catégorie</option>
+            {CATEGORIES_DEMANDE.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+          </select>
+        </Champ>
         <Champ label="Détail" large>
           <textarea style={{ ...h.saisie, minHeight: 64 }} value={f.detail} onChange={champ('detail')} />
         </Champ>
+        <label style={{ ...st.option, gridColumn: '1 / -1' }}>
+          <input type="checkbox" style={st.radio} checked={f.verificationRequise === true} disabled={verificationVerrouillee}
+            onChange={(ev) => setF((p) => ({ ...p, verificationRequise: ev.target.checked }))} />
+          <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <span style={st.optionTitre}>Vérifier une fois faite</span>
+            <span style={st.optionDetail}>Une autre personne que celle qui fait le travail vérifie avant de clore la demande.</span>
+          </span>
+        </label>
         <Champ label="Photo" large>
           <PhotoUploader photoUrl={f.photoUrl} size={72} onUpload={televerser} onRemove={() => setF((p) => ({ ...p, photoUrl: null }))} />
         </Champ>
@@ -336,7 +368,7 @@ function DemandeForm({ demande, chambres, sejours, demandes, etabId, roleParDefa
   );
 }
 
-function DemandeFiche({ demande: dm, chambre, hote, equipe, journal, user, peutSupprimer, maintenant, onModifier, onChanger, onSupprimer, onClose }) {
+function DemandeFiche({ demande: dm, chambre, hote, equipe, journal, user, peutSupprimer, maintenant, verifiable = false, onModifier, onChanger, onSupprimer, onClose }) {
   const [enCours, setEnCours] = React.useState('');
   const lignes = journal.rows.filter((l) => l.demandeId === dm.id);
   const retard = demandeEnRetard(dm, maintenant);
@@ -348,7 +380,7 @@ function DemandeFiche({ demande: dm, chambre, hote, equipe, journal, user, peutS
   };
   const detailJournal = (l) => {
     if (l.action === 'statut') return libelleDe(STATUTS_DEMANDE, l.detail);
-    if (l.action === 'assignation') return l.detail ? nomPersonne(l.detail) : 'personne';
+    if (l.action === 'assignation' || l.action === 'acceptee') return l.detail ? nomPersonne(l.detail) : 'personne';
     if (l.action === 'escalade') return l.detail === 'oui' ? 'oui' : 'non';
     if (l.action === 'echeance') return l.detail ? dateHeureZurich(l.detail) : 'aucune';
     if (l.action === 'pole' || l.action === 'creee') return libelleDe(POLES, l.detail);
@@ -370,12 +402,20 @@ function DemandeFiche({ demande: dm, chambre, hote, equipe, journal, user, peutS
             <button type="button" style={st.secondaire} onClick={() => lancer('escalader', { escaladee: true }, 'Demande escaladée.')} disabled={!!enCours}>Escalader</button>
           )}
           {dm.statut === 'ouverte' && (
-            <button type="button" style={st.primaire} onClick={() => lancer('prendre', { statut: 'en_cours', assignee_a: user?.id || null }, 'Demande prise.')} disabled={!!enCours}>Je prends</button>
+            <button type="button" style={st.primaire} onClick={() => lancer('prendre', { statut: 'en_cours', assignee_a: user?.id || null, acceptee_par: user?.id || null }, 'Demande prise.')} disabled={!!enCours}>Je prends</button>
           )}
           {demandeOuverte(dm) && (
-            <button type="button" style={st.primaire} onClick={() => lancer('faire', { statut: 'faite' }, 'Demande faite.', true)} disabled={!!enCours}>Faite</button>
+            <button type="button" style={st.primaire} onClick={() => lancer('faire', { statut: 'faite' }, dm.verificationRequise ? 'Travail fait. La demande attend sa vérification.' : 'Demande faite.', true)} disabled={!!enCours}>
+              {dm.verificationRequise ? 'Travail fait' : 'Faite'}
+            </button>
           )}
-          {!demandeOuverte(dm) && (
+          {verifiable && (
+            <button type="button" style={st.secondaire} onClick={() => lancer('reprendre', { statut: 'en_cours' }, 'Demande à reprendre.')} disabled={!!enCours}>À reprendre</button>
+          )}
+          {verifiable && (
+            <button type="button" style={st.primaire} onClick={() => lancer('verifier', { statut: 'faite' }, 'Demande vérifiée et close.', true)} disabled={!!enCours}>Vérifiée</button>
+          )}
+          {!demandeATraiter(dm) && (
             <button type="button" style={st.secondaire} onClick={() => lancer('rouvrir', { statut: 'ouverte' }, 'Demande rouverte.')} disabled={!!enCours}>Rouvrir</button>
           )}
         </>
@@ -386,7 +426,13 @@ function DemandeFiche({ demande: dm, chambre, hote, equipe, journal, user, peutS
         <Puce ton={tonDe(PRIORITES, dm.priorite)}>{libelleDe(PRIORITES, dm.priorite)}</Puce>
         {dm.escaladee && <Puce ton="danger">Escaladée</Puce>}
         {retard && <Puce ton="danger">En retard</Puce>}
+        {dm.verificationRequise && dm.statut !== 'a_verifier' && dm.statut !== 'faite' && <Puce>Vérification demandée</Puce>}
       </div>
+      {dm.statut === 'a_verifier' && !verifiable && (
+        <div style={h.detail}>{dm.faitePar && dm.faitePar === user?.id
+          ? 'Vous avez fait ce travail : une autre personne le vérifie.'
+          : 'Ce travail attend sa vérification par la personne qui a créé la demande ou par la réception.'}</div>
+      )}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         {chambre && <Ligne label="Chambre"><span data-no-translate>{chambre.numero}</span></Ligne>}
         {hote && <Ligne label="Hôte"><span data-no-translate>{hote}</span></Ligne>}
@@ -396,7 +442,10 @@ function DemandeFiche({ demande: dm, chambre, hote, equipe, journal, user, peutS
             texte saisi, la base l'impose aussi (demandes_photo_url_https). */}
         {dm.photoUrl && /^https:\/\//.test(dm.photoUrl) && <Ligne label="Photo"><a href={dm.photoUrl} target="_blank" rel="noreferrer" style={{ color: 'var(--accent)' }}>Voir la photo</a></Ligne>}
         <Ligne label="Demandé par">{dm.parQr ? <span>L'hôte, par le QR de la chambre</span> : <span data-no-translate>{nomPersonne(dm.creePar) || 'Système'}</span>} <span data-no-translate>{dateHeureZurich(dm.createdAt)}</span></Ligne>
+        {dm.categorie && <Ligne label="Catégorie"><span>{libelleDe(CATEGORIES_DEMANDE, dm.categorie)}</span></Ligne>}
+        {dm.accepteePar && <Ligne label="Acceptée par"><span data-no-translate>{nomPersonne(dm.accepteePar)}</span> <span data-no-translate>{dateHeureZurich(dm.accepteeAt)}</span></Ligne>}
         {dm.faitePar && <Ligne label="Faite par"><span data-no-translate>{nomPersonne(dm.faitePar)}</span> <span data-no-translate>{dateHeureZurich(dm.faiteAt)}</span></Ligne>}
+        {dm.verifieePar && <Ligne label="Vérifiée par"><span data-no-translate>{nomPersonne(dm.verifieePar)}</span> <span data-no-translate>{dateHeureZurich(dm.verifieeAt)}</span></Ligne>}
       </div>
       {demandeOuverte(dm) && (
         <Champ label="Chargée de la demande">

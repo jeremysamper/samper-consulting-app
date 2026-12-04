@@ -180,7 +180,7 @@ export function HoteFiche({ hote: ho, sejours, demandes, resaClients, spaClients
         <div>
           <div style={h.sousTitre}><span>Demandes</span> <span>{mesDemandes.length}</span></div>
           {mesDemandes.slice(0, 20).map((d) => (
-            <div key={d.id} style={{ ...h.detail, padding: '4px 0' }}><span data-no-translate>{dateCourte(String(d.createdAt || '').slice(0, 10))}</span> <span data-no-translate>{d.titre}</span> <span>{d.statut === 'faite' ? '(faite)' : d.statut === 'annulee' ? '(annulée)' : '(ouverte)'}</span></div>
+            <div key={d.id} style={{ ...h.detail, padding: '4px 0' }}><span data-no-translate>{dateCourte(String(d.createdAt || '').slice(0, 10))}</span> <span data-no-translate>{d.titre}</span> <span>{d.statut === 'faite' ? '(faite)' : d.statut === 'annulee' ? '(annulée)' : d.statut === 'a_verifier' ? '(à vérifier)' : '(ouverte)'}</span></div>
           ))}
         </div>
       )}

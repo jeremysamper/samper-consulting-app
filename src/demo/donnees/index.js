@@ -23,7 +23,7 @@ import { genererPos } from './pos.js';
 import {
   pertesLot4a, mepLot4a, ingredientsARelier,
 } from './marchandise.js';
-import { genererHotel } from './hotel.js';
+import { SOPS_HOTEL, genererHotel } from './hotel.js';
 import { genererSpa } from './spa.js';
 import { genererFacturation } from './facturation.js';
 import { versionsDeDepart } from '../versionsDevis.js';
@@ -203,7 +203,8 @@ function baseUneMaison() {
     mep_items: mep.mep_items,
     mep_modeles: MEP_MODELES,
     // Lot 5 : une procédure rappelée à l'heure qu'il est, une commencée par Inès.
-    sops: procedures(SOPS),
+    // Lot 5 Hôtel : la checklist du contrôle après ménage s'y ajoute.
+    sops: [...procedures(SOPS), ...SOPS_HOTEL],
     sop_executions: executionsDuJour(SOPS).executions,
     sop_step_states: [],
     kit_items: [],

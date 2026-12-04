@@ -8,6 +8,8 @@ import { zurichAjouterJours, zurichDateHeure, zurichMinuitIso } from '../../util
 import { ageAu, classeTaxe, statsPeriode } from './serieHotel.js';
 import { pensionComprend, sejourMange } from './pension.js';
 import { mapVigilance, mapVigilanceLecture } from '../../components/vigilance/vigilances.js';
+import { cheminPhotoControle, mapControle, mapControleJournal } from '../etages/controles.js';
+import { HEIC_EXTENSIONS, convertHeicToJpeg, getExtension, maybeCompress } from '../consultant-tools/photoProcessing.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Données de la branche Hôtel (migration 20261028_hotel_h0) : chambres, séjours
@@ -231,6 +233,9 @@ export function messageErreur(error) {
   if (/^COMMANDE_PORTEE:/.test(msg)) return 'Cette commande est portée sur la note : elle ne change plus. La note se corrige avec le droit Modifier d\'Hébergement.';
   if (/^DATE_FUTURE:/.test(msg)) return 'La dernière fois ne peut pas être dans le futur.';
   if (/^(EQUIPEMENT|PLAN|ASSIGNE)_INCONNU:|^DEMANDE_INCONNUE:/.test(msg)) return 'Cet élément n\'appartient pas à l\'établissement.';
+  // Lot 5 de la refonte (H13 et H14) : contrôles stricts, demandes vérifiées.
+  const lot5 = messageLot5(msg);
+  if (lot5) return lot5;
   // Lot 3 de la refonte : circuit des interventions de ménage (intervention_geste).
   if (/^INSPECTION_RESERVEE:/.test(msg)) return 'Valider ou faire reprendre une chambre demande le droit Inspecter les chambres.';
   if (/^ANNULATION_RESERVEE:/.test(msg)) return 'Annuler une intervention demande la gouvernance des étages.';
@@ -251,6 +256,54 @@ export function messageErreur(error) {
     return 'La fiche de la chambre se modifie avec le droit Hébergement.';
   }
   return MESSAGES_ERREUR[String(error.code || '')] || 'Erreur technique. Réessaie ou contacte le support.';
+}
+
+// Codes levés par les contrôles (H13) et la vérification des demandes (H14).
+// Un texte par code ; quand un code couvre deux cas, la fonction lit la suite
+// du message de la base. MOTIF_REQUIS n'est pris ici que pour un contrôle :
+// celui des interventions garde son texte.
+const MESSAGES_LOT5 = {
+  ASSIGNEE_INCONNU: "La personne choisie n'appartient pas à cet établissement.",
+  CHECKLIST_FIGEE: 'Les points de ce contrôle ne changent plus.',
+  CHECKLIST_INVALIDE: 'Chaque point de la checklist demande un libellé.',
+  CONTROLE_BLOQUANT: 'Un contrôle bloque encore cette chambre. Faites-le valider avant de la dire prête.',
+  CONTROLE_CIRCUIT: 'Un contrôle avance par ses boutons : Envoyer, Conforme ou Non conforme.',
+  CONTROLE_CLOS: 'Ce contrôle est terminé. Il ne change plus.',
+  CONTROLE_ETABLISSEMENT: "La chambre ou la procédure n'appartient pas à cet établissement.",
+  CONTROLE_FIXE: "La chambre et la procédure d'un contrôle ne changent pas.",
+  CONTROLE_INCONNU: "Ce contrôle n'existe plus.",
+  CONTROLE_REGLAGE_RESERVE: 'Régler un contrôle demande la gouvernance des étages ou le droit Inspecter.',
+  CONTROLE_RELACHE: 'Un blocage, une double validation ou une photo demandée ne se retire pas. La direction peut déroger.',
+  CONTROLE_REPRISE: 'Ce contrôle se refait à la fin de la reprise du ménage.',
+  CONTROLE_RESERVE: "Remplir ce contrôle demande d'en être chargé ou le droit Inspecter.",
+  DECISION_INCONNUE: 'Ce geste est inconnu. Rechargez la page.',
+  GESTE_INCONNU: 'Ce geste est inconnu. Rechargez la page.',
+  DIRECTION_RESERVEE: 'Ce geste est réservé à la direction.',
+  DOUBLE_VALIDATION: (m) => (/envoyez/i.test(m) ? "Envoyez d'abord le contrôle à la validation."
+    : 'Une autre personne que celle qui a fait le contrôle doit le valider.'),
+  MOTIF_REQUIS: (m) => (/contr[ôo]le|d[ée]rogation/i.test(m) ? 'Un motif est demandé pour ce geste.' : null),
+  MOTIF_TROP_LONG: 'Le motif tient en 500 caractères au plus.',
+  NOTE_REQUISE: (m) => (/dites/i.test(m) ? "Dites ce qui n'est pas conforme dans la note." : 'Une note est demandée quand un point est non conforme.'),
+  NOTE_TROP_LONGUE: 'La note tient en 1000 caractères au plus.',
+  PHOTO_CHEMIN: "La photo n'a pas pu être rangée. Reprenez-la.",
+  PHOTO_REQUISE: 'Ce contrôle demande une photo.',
+  POINTS_SANS_REPONSE: 'Répondez à chaque point de la checklist.',
+  POINT_CRITIQUE: 'Un point critique est non conforme : le contrôle ne peut pas être validé.',
+  SANS_DOUBLE_VALIDATION: 'Ce contrôle se valide directement.',
+  VALIDATION_RESERVEE: "Valider ce contrôle demande d'en être le valideur ou le droit Inspecter.",
+  VALIDEUR_INCONNU: "La personne qui valide n'appartient pas à cet établissement.",
+  VALIDEUR_RESERVE: 'Désigner qui valide demande le droit Inspecter ou la direction.',
+  MENAGE_REGLAGE_RESERVE: 'Régler le contrôle après ménage demande la direction ou le droit Inspecter.',
+  VERIFICATION_FIGEE: 'Cette demande est finie : sa vérification ne change plus.',
+  VERIFICATION_PAR_EXECUTANT: 'La vérification revient à une autre personne que celle qui a fait le travail.',
+  VERIFICATION_RESERVEE: (m) => (/retirer/i.test(m) ? 'Retirer la vérification demande le droit Modifier des Demandes.'
+    : "Vérifier cette demande revient à qui l'a créée ou à qui gère les Demandes."),
+};
+function messageLot5(msg) {
+  const m = /^([A-Z_]+):\s*(.*)$/s.exec(msg);
+  if (!m || !Object.prototype.hasOwnProperty.call(MESSAGES_LOT5, m[1])) return null;
+  const v = MESSAGES_LOT5[m[1]];
+  return typeof v === 'function' ? v(m[2]) : v;
 }
 
 // ── Lecture d'une table, en direct (realtime) ───────────────────────────────
@@ -426,10 +479,21 @@ export const PRIORITES = [
 export const STATUTS_DEMANDE = [
   { id: 'ouverte', label: 'Ouverte', ton: 'warning' },
   { id: 'en_cours', label: 'En cours', ton: 'info' },
+  { id: 'a_verifier', label: 'À vérifier', ton: 'info' },
   { id: 'faite', label: 'Faite', ton: 'success' },
   { id: 'annulee', label: 'Annulée', ton: 'neutre' },
 ];
-export const ACTIONS_DEMANDE = { creee: 'Créée', statut: 'Statut', assignation: 'Attribuée à', escalade: 'Escalade', echeance: 'Échéance', pole: 'Pôle' };
+export const ACTIONS_DEMANDE = { creee: 'Créée', statut: 'Statut', assignation: 'Attribuée à', escalade: 'Escalade', echeance: 'Échéance', pole: 'Pôle', acceptee: 'Acceptée par' };
+// Lot 5 de la refonte (H14) : catégorie d'une demande (contrainte demandes_categorie_check).
+export const CATEGORIES_DEMANDE = [
+  { id: 'menage', label: 'Ménage' },
+  { id: 'linge', label: 'Linge' },
+  { id: 'minibar', label: 'Minibar' },
+  { id: 'technique', label: 'Technique' },
+  { id: 'room_service', label: 'Room service' },
+  { id: 'information', label: 'Information' },
+  { id: 'autre', label: 'Autre' },
+];
 
 // Pôle par défaut d'une personne, d'après son rôle : l'écran s'ouvre dessus.
 export function poleDuRole(role) {
@@ -450,6 +514,9 @@ export function poleVigilance(role) {
 }
 
 export const demandeOuverte = (d) => d.statut === 'ouverte' || d.statut === 'en_cours';
+// H14 : une demande à vérifier n'est plus ouverte (le travail est fait),
+// mais elle reste à traiter tant que personne ne l'a vérifiée.
+export const demandeATraiter = (d) => demandeOuverte(d) || d.statut === 'a_verifier';
 export const demandeEnRetard = (d, maintenantIso) => demandeOuverte(d) && !!d.echeance && d.echeance < maintenantIso;
 
 export function mapDemande(r) {
@@ -461,6 +528,9 @@ export function mapDemande(r) {
     createdAt: r.created_at || null, updatedAt: r.updated_at || null,
     // Lot 17 : demande née du QR de la chambre (lue, jamais écrite par l'app).
     parQr: r.par_qr === true,
+    // Lot 5 de la refonte (H14) : acceptation, catégorie, vérification.
+    accepteePar: r.acceptee_par || null, accepteeAt: r.acceptee_at || null, categorie: r.categorie || null,
+    verificationRequise: r.verification_requise === true, verifieePar: r.verifiee_par || null, verifieeAt: r.verifiee_at || null,
   };
 }
 export function mapDemandeJournal(r) {
@@ -977,6 +1047,87 @@ export async function gesteIntervention({ intervention, action, motif = null }) 
   if (error) return { error };
   return data || { resultat: 'applique' };
 }
+
+// ── Contrôles stricts (lot 5 de la refonte, H13) ────────────────────────────
+// Lus en direct. Le statut avance par les RPC (controle_valider,
+// controle_geste, controle_deroger) ; les réponses, la note, l'action
+// corrective et la photo s'écrivent sur la ligne (garde controles_garde).
+// Statut 'absent' tant que la migration n'est pas posée : Étages garde alors
+// son circuit d'avant (valider, faire reprendre).
+export { mapControle, mapControleJournal };
+export const useControles = (etabId, options = {}) => useTableHotel('controles', etabId, {
+  map: mapControle, order: [['created_at', false]], limit: 3000, ...options,
+});
+// Journal d'un contrôle, lu à l'ouverture de sa fiche (la table n'est pas
+// diffusée en direct : la fiche le relit après chaque geste).
+export const useJournalControle = (etabId, controleId, options = {}) => useTableHotel('controles_journal', etabId, {
+  map: mapControleJournal, filtres: [['controle_id', 'eq', controleId]], cle: controleId || '', order: [['at', true]], limit: 200,
+  actif: Boolean(controleId), ...options,
+});
+
+async function rpcControle(nom, args) {
+  const { data, error } = await supabase.rpc(nom, args);
+  if (error) return { error: messageErreur(error) };
+  return data || { resultat: 'applique' };
+}
+// Rendent { resultat: 'applique' | 'conflit', statut, par } ou { error } (texte prêt).
+export const validerControle = ({ controle, decision, commentaire = null }) => rpcControle('controle_valider', {
+  p_controle_id: controle.id, p_decision: decision, p_commentaire: commentaire || null, p_etat_attendu: controle.statut,
+});
+export const gesteControle = ({ controle, action, motif = null }) => rpcControle('controle_geste', {
+  p_controle_id: controle.id, p_action: action, p_motif: motif || null, p_etat_attendu: controle.statut,
+});
+export const derogerControle = ({ controle, motif }) => rpcControle('controle_deroger', { p_controle_id: controle.id, p_motif: motif || null });
+
+// Photo d'un contrôle : bucket privé controles-photos, chemin imposé par la
+// base (<établissement>/<contrôle>/<uuid>.<ext>), lue par URL signée d'une heure.
+const BUCKET_PHOTOS_CONTROLE = 'controles-photos';
+const TYPES_PHOTO_CONTROLE = ['image/jpeg', 'image/png', 'image/webp'];
+const PHOTO_CONTROLE_MAX = 5 * 1024 * 1024;
+export async function deposerPhotoControle({ etabId, controle, fichier }) {
+  if (!fichier || !etabId || !controle?.id) return { error: 'Choisissez une photo.' };
+  let f = fichier;
+  try {
+    if (HEIC_EXTENSIONS.has(getExtension(f.name)) || /hei[cf]/i.test(f.type || '')) f = await convertHeicToJpeg(f);
+    if (!TYPES_PHOTO_CONTROLE.includes(f.type)) return { error: 'Choisissez une photo en JPEG, PNG ou WebP.' };
+    f = await maybeCompress(f);
+  } catch (err) {
+    console.error('[hotel] photo de contrôle', err);
+    return { error: "La photo n'a pas pu être préparée. Reprenez-la." };
+  }
+  if (f.size > PHOTO_CONTROLE_MAX) return { error: 'La photo dépasse 5 Mo.' };
+  const uuid = (globalThis.crypto && typeof globalThis.crypto.randomUUID === 'function') ? globalThis.crypto.randomUUID() : null;
+  if (!uuid) return { error: "La photo n'a pas pu être envoyée. Réessayez." };
+  const chemin = cheminPhotoControle(etabId, controle.id, uuid, f.type);
+  const stockage = supabase.storage.from(BUCKET_PHOTOS_CONTROLE);
+  const { error: errEnvoi } = await stockage.upload(chemin, f, { contentType: f.type || 'image/jpeg', upsert: false });
+  if (errEnvoi) {
+    console.error('[hotel] envoi photo de contrôle', errEnvoi);
+    return { error: /row-level|security|403|unauthor/i.test(`${errEnvoi.message || ''} ${errEnvoi.statusCode || ''}`)
+      ? "Vous n'avez pas les droits pour ajouter une photo à ce contrôle." : "La photo n'a pas pu être envoyée. Réessayez." };
+  }
+  const { data, error } = await supabase.from('controles').update({ photo_chemin: chemin }).eq('id', controle.id).select().single();
+  if (error) {
+    stockage.remove([chemin]).catch(() => {});
+    return { error: messageErreur(error) };
+  }
+  if (controle.photoChemin && controle.photoChemin !== chemin) stockage.remove([controle.photoChemin]).catch(() => {});
+  return { data: mapControle(data), error: null };
+}
+export async function retirerPhotoControle(controle) {
+  if (!controle?.photoChemin) return { error: null };
+  const { data, error } = await supabase.from('controles').update({ photo_chemin: null }).eq('id', controle.id).select().single();
+  if (error) return { error: messageErreur(error) };
+  supabase.storage.from(BUCKET_PHOTOS_CONTROLE).remove([controle.photoChemin]).catch(() => {});
+  return { data: mapControle(data), error: null };
+}
+export async function lienPhotoControle(chemin) {
+  if (!chemin) return null;
+  const { data, error } = await supabase.storage.from(BUCKET_PHOTOS_CONTROLE).createSignedUrl(chemin, 3600);
+  if (error) { console.error('[hotel] lien photo de contrôle', error); return null; }
+  return data?.signedUrl || null;
+}
+
 export const ordreOuvert = (o) => o.statut === 'ouvert' || o.statut === 'planifie' || o.statut === 'en_cours';
 export const planEnRetard = (p, jour) => p.actif && p.prochaineFois && p.prochaineFois < jour;
 export const planDu = (p, jour) => p.actif && p.prochaineFois && p.prochaineFois <= jour;

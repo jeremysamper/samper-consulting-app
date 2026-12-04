@@ -14,7 +14,7 @@ import {
   aVenir, arriveesDu, couvertsPetitDejeuner, departsDu, enMaison, libelleGroupe, libelleReservation, totauxNote, trierChambres,
   useChambres, useDemandes, useForfaits, useGroupesLegers, useHotes, useLignesSejour, useOccupants, useReglagesHotel, useResaClients, useReservationsLegeres,
   useActivites, useInscriptions, useJournalChambres, useOrdresTravail, useSejourLiens, useSejours, useSpaClients, useTarifs,
-  ageAu, useVigilanceLectures, useVigilances,
+  ageAu, useVigilanceLectures, useVigilances, useControles,
 } from './hotelData.js';
 import VigilanceForm, { LeverVigilance } from '../../components/vigilance/VigilanceForm.jsx';
 import { personnesDuSejour, vigilancesDuSejour, vigilancesParChambre } from '../../components/vigilance/vigilances.js';
@@ -150,9 +150,12 @@ export default function Hebergement({ user, etablissement }) {
   const [ficheChambre, setFicheChambre] = React.useState(null); // { id, onglet }
   const journal = useJournalChambres(etabId, { actif: !!ficheChambre });
   const ordresLus = avecTechnique ? ordres.rows : SANS_LIGNES;
+  // Lot 5 de la refonte : les contrôles qui bloquent une chambre (Étages).
+  const controles = useControles(etabId, { actif: isPageActiveForEtab(etablissement, 'etages') });
+  const controlesLus = controles.status === 'ready' ? controles.rows : SANS_LIGNES;
   const dims = React.useMemo(
-    () => dimensionsDesChambres(chambres.rows, { sejours: sejours.rows, ordres: ordresLus, demandes: demandes.rows, jour: aujourdhui, maintenantIso }),
-    [chambres.rows, sejours.rows, ordresLus, demandes.rows, aujourdhui, maintenantIso],
+    () => dimensionsDesChambres(chambres.rows, { sejours: sejours.rows, ordres: ordresLus, demandes: demandes.rows, controles: controlesLus, jour: aujourdhui, maintenantIso }),
+    [chambres.rows, sejours.rows, ordresLus, demandes.rows, controlesLus, aujourdhui, maintenantIso],
   );
   const cpt = compteurs({ dims, sejours: sejours.rows, demandes: avecDemandes ? demandes.rows : [], jour: aujourdhui });
   const points = aTraiter({ dims, chambres: chambres.rows, sejours: sejours.rows, demandes: avecDemandes ? demandes.rows : [], ordres: ordresLus, hotes: hotes.rows, jour: aujourdhui, maintenantIso });
@@ -498,6 +501,7 @@ export default function Hebergement({ user, etablissement }) {
           vigilances={vigilancesChambres.get(ficheChambreDims.chambre.id) || []} lectures={lectures.rows}
           onAjouterVigilance={peutGerer ? (d) => ouvrirVigilance({ sejour: d.sejourNuit || d.arrivee || null, chambre: d.chambre }) : null}
           onLeverVigilance={setVigLever}
+          controles={controlesLus}
           onClose={() => setFicheChambre(null)}
         />
       )}

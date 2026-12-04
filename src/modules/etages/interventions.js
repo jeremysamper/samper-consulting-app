@@ -64,15 +64,20 @@ function resultat(ton, libelle, sousTitre = null) {
 //   chambre : ligne mappée de chambres ;
 //   interventions : celles du jour pour cette chambre (annulées exclues) ;
 //   npd : ne pas déranger en cours ;
-//   nature : 'recouche' ou 'depart' (repli sans intervention, tournee.js).
+//   nature : 'recouche' ou 'depart' (repli sans intervention, tournee.js) ;
+//   bloquants : contrôles qui bloquent la chambre (lot 5, controles.js).
 // Rend { rang, ton, filtre, libelle, sousTitre, puces, ouverte }.
-export function couleurCase({ chambre, interventions = [], npd = false, nature = 'depart' }) {
+// Lot 5 : une chambre qui serait prête mais qu'un contrôle bloque encore se
+// lit « Contrôle à faire », au rang « À contrôler » : la base refuse de la
+// dire propre ou inspectée tant que le contrôle n'est pas levé.
+export function couleurCase({ chambre, interventions = [], npd = false, nature = 'depart', bloquants = [] }) {
   const colorantes = interventions.filter((i) => !TYPES_PUCE.includes(i.type));
   const ouvertes = colorantes.filter((i) => STATUTS_OUVERTS.includes(i.statut));
   const puces = interventions.filter((i) => TYPES_PUCE.includes(i.type) && STATUTS_OUVERTS.includes(i.statut)).map((i) => i.type);
   const premiere = ouvertes[0] || null;
   // circuit : la chambre a des interventions de remise en état ce jour-là.
   const avec = (r) => ({ ...r, puces, ouverte: premiere, circuit: colorantes.length > 0 });
+  const prete = (r) => (bloquants.length ? avec(resultat('a_controler', 'Contrôle à faire', bloquants[0].titre || null)) : r);
 
   if (estHorsService(chambre)) {
     return avec(resultat('hors_service', 'Hors service', premiere ? TYPES_INTERVENTION[premiere.type] : null));
@@ -94,13 +99,13 @@ export function couleurCase({ chambre, interventions = [], npd = false, nature =
   if (colorantes.length > 0) {
     const recoucheFaite = colorantes.some((i) => i.type === 'recouche' && i.statut === 'conforme');
     const libelle = chambre?.statutMenage === 'inspectee' ? 'Inspectée' : recoucheFaite ? 'Recouche faite' : 'Propre';
-    return avec(resultat('propre', libelle));
+    return prete(avec(resultat('propre', libelle)));
   }
   switch (chambre?.statutMenage) {
     case 'en_cours': return avec(resultat('en_cours', 'En cours'));
     case 'a_faire': return nature === 'recouche' ? avec(resultat('recouche', 'Recouche')) : avec(resultat('complet', 'Ménage complet'));
-    case 'inspectee': return avec(resultat('propre', 'Inspectée'));
-    default: return avec(resultat('propre', 'Propre'));
+    case 'inspectee': return prete(avec(resultat('propre', 'Inspectée')));
+    default: return prete(avec(resultat('propre', 'Propre')));
   }
 }
 
