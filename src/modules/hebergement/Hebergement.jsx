@@ -2,6 +2,7 @@ import React from 'react';
 import { BedDouble, BookOpen, CalendarRange, Croissant, DoorOpen, LayoutDashboard, LogIn, LogOut, Plus, Receipt, Users } from 'lucide-react';
 import AccueilModule from '../../components/parcours/AccueilModule.jsx';
 import EcranTache from '../../components/parcours/EcranTache.jsx';
+import OngletsHotel from './OngletsHotel.jsx';
 import { ECRAN_ACCUEIL, useEcranModule } from '../../components/parcours/useEcranModule.js';
 import { Btn } from '../../components/ui/index.jsx';
 import { notify } from '../../components/toast/index.js';
@@ -306,6 +307,7 @@ export default function Hebergement({ user, etablissement }) {
 
       {etabId && ecran === ECRAN_ACCUEIL && (
         <PageHotel>
+          <OngletsHotel page="hebergement" user={user} etablissement={etablissement} />
           <AccueilModule tuiles={tuiles} />
           {sejours.status === 'ready' && (
             <ReperesHotel reperes={[

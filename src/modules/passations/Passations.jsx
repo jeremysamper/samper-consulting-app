@@ -2,6 +2,7 @@ import React from 'react';
 import { AtSign, ListTodo, MessagesSquare, NotebookPen, Plus } from 'lucide-react';
 import AccueilModule from '../../components/parcours/AccueilModule.jsx';
 import EcranTache from '../../components/parcours/EcranTache.jsx';
+import OngletsHotel from '../hebergement/OngletsHotel.jsx';
 import { ECRAN_ACCUEIL, useEcranModule } from '../../components/parcours/useEcranModule.js';
 import SegmentedTabs from '../../components/ui/SegmentedTabs.jsx';
 import { Btn } from '../../components/ui/index.jsx';
@@ -316,6 +317,7 @@ export default function Passations({ user, etablissement, ecranReglage = null })
       {!etabId && <Vide>Aucun établissement sélectionné.</Vide>}
       {etabId && ecran === ECRAN_ACCUEIL && (
         <PageHotel>
+          <OngletsHotel page="passations" user={user} etablissement={etablissement} />
           <AccueilModule tuiles={tuiles} />
           {passations.status === 'ready' && (
             <ReperesHotel reperes={[

@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CATEGORIES_MENU, categorieDePage, grouperParCategorie, navItems, ordonnerParCategorie, tousLesNavItems,
+  CATEGORIES_MENU, categorieDePage, grouperParCategorie, navItems, ongletsHotel, ordonnerParCategorie, regrouperEntreesHotel, tousLesNavItems,
 } from './moduleConfig.js';
 import { applyNavOrder } from '../hooks/useNavOrder.js';
 
@@ -70,4 +70,47 @@ test('catégorie d\'une page : le pointage est dans celle du planning', () => {
   assert.equal(categorieDePage('cartes'), 'cuisine');
   assert.equal(categorieDePage('dashboard'), null);
   assert.equal(categorieDePage('compte'), null);
+});
+
+// Entrée « Chambres et séjours » (refonte Hôtel, D1, 04.12.2026).
+test('regroupement Hôtel : une entrée pour Hébergement, Repas hôtel, Activités et Passations', () => {
+  const liste = navItems.filter((item) => ['dashboard', 'hebergement', 'etages', 'activites', 'passations', 'repas', 'technique'].includes(item.id));
+  const { entrees, rattachees } = regrouperEntreesHotel(liste);
+  assert.deepEqual(ids(entrees), ['dashboard', 'hebergement', 'etages', 'technique']);
+  const entree = entrees.find((item) => item.id === 'hebergement');
+  assert.equal(entree.label, 'Chambres et séjours');
+  assert.equal(entree.mobileLabel, 'Chambres');
+  assert.deepEqual(entree.pages, ['hebergement', 'repas', 'activites', 'passations']);
+  assert.deepEqual(ids(rattachees), ['repas', 'activites', 'passations']);
+  assert.ok(rattachees.every((item) => item.rattacheA === 'hebergement'), 'sans chiffre Alt, rattachées à l\'entrée');
+  assert.equal(liste.find((item) => item.id === 'repas').rattacheA, undefined, 'la liste reçue n\'est pas modifiée');
+});
+
+test('regroupement Hôtel sans Hébergement : Repas hôtel porte l\'entrée (cuisinier, serveur)', () => {
+  const liste = navItems.filter((item) => ['planning', 'activites', 'passations', 'repas'].includes(item.id));
+  const { entrees, rattachees } = regrouperEntreesHotel(liste);
+  assert.deepEqual(ids(entrees), ['planning', 'repas']);
+  assert.equal(entrees[1].label, 'Repas hôtel');
+  assert.deepEqual(entrees[1].pages, ['repas', 'activites', 'passations']);
+  assert.ok(rattachees.every((item) => item.rattacheA === 'repas'));
+});
+
+test('regroupement Hôtel : une seule page permise ne change rien (femme de chambre)', () => {
+  const liste = navItems.filter((item) => ['etages', 'passations', 'technique'].includes(item.id));
+  const { entrees, rattachees } = regrouperEntreesHotel(liste);
+  assert.equal(entrees, liste);
+  assert.deepEqual(rattachees, []);
+});
+
+test('onglets Hôtel : pages actives dans la maison et ouvertes à la personne, deux au moins', () => {
+  const hotel = { id: 'h', modulesActifs: ['hebergement', 'etages', 'repas', 'activites', 'passations'] };
+  const tous = { hebergement: true, repas: true, activites: true, passations: true };
+  assert.deepEqual(ongletsHotel(hotel, { role: 'receptionniste' }, tous).map((o) => o.id), ['hebergement', 'repas', 'activites', 'passations']);
+  assert.deepEqual(ongletsHotel(hotel, { role: 'receptionniste' }, tous).map((o) => o.label), ['Chambres', 'Repas', 'Activités', 'Passations']);
+  // Activités éteinte dans la maison, Passations retirée à la personne.
+  const sansActivites = { ...hotel, modulesActifs: ['hebergement', 'repas', 'passations'] };
+  assert.deepEqual(ongletsHotel(sansActivites, { role: 'cuisinier' }, { ...tous, hebergement: false, passations: false }).map((o) => o.id), []);
+  assert.deepEqual(ongletsHotel(sansActivites, { role: 'cuisinier' }, { ...tous, hebergement: false }).map((o) => o.id), ['repas', 'passations']);
+  // Établissement jamais réglé : modules à activer éteints, aucun onglet.
+  assert.deepEqual(ongletsHotel({ id: 'r' }, { role: 'patron' }, tous), []);
 });

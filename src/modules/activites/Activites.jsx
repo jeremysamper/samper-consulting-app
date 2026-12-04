@@ -2,6 +2,7 @@ import React from 'react';
 import { CalendarDays, Plus, ScanLine, Users } from 'lucide-react';
 import AccueilModule from '../../components/parcours/AccueilModule.jsx';
 import EcranTache from '../../components/parcours/EcranTache.jsx';
+import OngletsHotel from '../hebergement/OngletsHotel.jsx';
 import { ECRAN_ACCUEIL, useEcranModule } from '../../components/parcours/useEcranModule.js';
 import { Btn } from '../../components/ui/index.jsx';
 import { Fenetre, st } from '../../components/ui/Fenetres.jsx';
@@ -390,6 +391,7 @@ export default function Activites({ user, etablissement }) {
       {!etabId && <Vide>Aucun établissement sélectionné.</Vide>}
       {etabId && ecran === ECRAN_ACCUEIL && (
         <PageHotel>
+          <OngletsHotel page="activites" user={user} etablissement={etablissement} />
           <AccueilModule tuiles={tuiles} />
           {activites.status === 'ready' && (
             <ReperesHotel reperes={[

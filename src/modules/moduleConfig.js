@@ -339,7 +339,9 @@ export const tousLesNavItems = [
 
   // Hôtel. Branche Hôtel (lot H0) : modules « à activer », cochés d'office
   // quand le type de l'établissement est Hôtel ou Hôtel-Restaurant (TYPES_HOTEL).
-  { id: 'hebergement', label: 'Hébergement', icon: '⌂', categorie: 'hotel', permKey: 'hebergement' },
+  // Refonte Hôtel (D1, 04.12.2026) : « Chambres et séjours », une entrée qui
+  // regroupe Activités, Passations et Repas hôtel (regrouperEntreesHotel).
+  { id: 'hebergement', label: 'Chambres et séjours', mobileLabel: 'Chambres', icon: '⌂', categorie: 'hotel', permKey: 'hebergement' },
   { id: 'etages', label: 'Étages', icon: '▥', categorie: 'hotel', permKey: 'etages' },
   // Lot H2 : demandes d'un hôte ou d'un collègue adressées à un pôle.
   { id: 'demandes', label: 'Demandes', icon: '◉', categorie: 'hotel', permKey: 'demandes' },
@@ -361,6 +363,46 @@ export const tousLesNavItems = [
 ];
 
 export const navItems = tousLesNavItems.filter((item) => !modulesEnPause.includes(item.id));
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Entrée « Chambres et séjours » (refonte Hôtel, D1, 04.12.2026) : le menu
+// Hôtel passe de huit entrées à cinq. Hébergement, Repas hôtel, Activités et
+// Passations restent quatre pages, avec leurs droits, leur case dans
+// Paramètres et dans Rôles & accès, et leur garde peutOuvrirPage ; le menu
+// n'en montre qu'une, et des onglets en tête de chaque page mènent aux autres
+// (OngletsHotel). Pas d'alias de page : un alias retirerait Repas hôtel à qui
+// n'a pas Hébergement (cuisinier, serveur).
+//
+// L'entrée est la première page permise dans l'ordre ci-dessous : Hébergement
+// quand la personne l'a, sinon Repas hôtel (cuisine et salle), puis les
+// autres. Les pages qu'elle porte (`pages`) allument l'entrée dans le menu. Les
+// autres sortent du menu mais restent dans la palette « Aller à », rattachées
+// à l'entrée (`rattacheA` : pas de chiffre Alt).
+// ─────────────────────────────────────────────────────────────────────────────
+export const PAGES_ENTREE_HOTEL = ['hebergement', 'repas', 'activites', 'passations'];
+
+export function regrouperEntreesHotel(items) {
+  const membres = PAGES_ENTREE_HOTEL.map((id) => items.find((item) => item.id === id)).filter(Boolean);
+  if (membres.length < 2) return { entrees: items, rattachees: [] };
+  const [tete] = membres;
+  const pages = membres.map((item) => item.id);
+  const entree = { ...tete, pages };
+  return {
+    entrees: items.flatMap((item) => (item === tete ? [entree] : (pages.includes(item.id) ? [] : [item]))),
+    rattachees: membres.slice(1).map((item) => ({ ...item, rattacheA: tete.id })),
+  };
+}
+
+// Onglets des pages de l'entrée, pour la page ouverte : ceux que la personne
+// peut ouvrir dans cet établissement, dans l'ordre de l'entrée. Moins de deux :
+// aucun onglet.
+export const LIBELLES_ONGLETS_HOTEL = { hebergement: 'Chambres', repas: 'Repas', activites: 'Activités', passations: 'Passations' };
+export function ongletsHotel(etablissement, user, permissions = {}) {
+  const onglets = PAGES_ENTREE_HOTEL
+    .filter((id) => isPageActiveForEtab(etablissement, id) && peutOuvrirPage(id, user, permissions))
+    .map((id) => ({ id, label: LIBELLES_ONGLETS_HOTEL[id] }));
+  return onglets.length < 2 ? [] : onglets;
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Modules activés par établissement (colonne etablissements.modules_actifs).

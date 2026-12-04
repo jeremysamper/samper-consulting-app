@@ -4,7 +4,7 @@ import { notify } from '../../../components/toast/index.js';
 import { useShell } from '../../../layouts/ShellContext.js';
 import { useMenuConfig } from '../../../hooks/useMenuConfig.js';
 import { applyNavOrder, useNavOrder } from '../../../hooks/useNavOrder.js';
-import { isModuleActiveForEtab, navItems } from '../../moduleConfig.js';
+import { isModuleActiveForEtab, navItems, regrouperEntreesHotel } from '../../moduleConfig.js';
 import { aplatirMenu, configDepuisEdition, construireMenu, groupesDepuisMenu } from '../../../utils/menuConfig.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -82,9 +82,11 @@ export function SectionMenuMaison({ user, etablissement }) {
   // Tous les modules (menu complet d'avant, pour garder la place de ceux que
   // l'éditeur ne voit pas), puis ceux qu'il range ici.
   const tous = React.useMemo(() => applyNavOrder(navItems, navOrder), [navOrder]);
-  const montrables = React.useMemo(() => tous.filter((item) => item.categorie
+  // Entrée « Chambres et séjours » : une seule ligne à ranger pour ses quatre
+  // pages, comme dans le menu ; les autres gardent leur place (menuAvant).
+  const montrables = React.useMemo(() => regrouperEntreesHotel(tous.filter((item) => item.categorie
     && isModuleActiveForEtab(etablissement, item.permKey)
-    && (consultant || !CONSULTANT_SEUL.includes(item.id))), [tous, etablissement, consultant]);
+    && (consultant || !CONSULTANT_SEUL.includes(item.id)))).entrees, [tous, etablissement, consultant]);
   const menuAvant = React.useMemo(() => construireMenu(tous, maison), [tous, maison]);
   const depart = React.useMemo(() => groupesDepuisMenu(construireMenu(montrables, maison)), [montrables, maison]);
   if (!etablissement?.id) return null;

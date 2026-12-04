@@ -7936,6 +7936,8 @@ export const UI_GLOSSARY_PT = {
   "table à": "mesa às",
   "Lu à": "Lido às",
   // Cockpit « Chambres et séjours » (refonte Hôtel, lot 2, 04.12.2026).
+  "Chambres et séjours": "Quartos e estadias",
+  "Repas": "Refeições",
   "Pour information": "Para informação",
   "Recouches": "Limpezas diárias",
   "recouches": "limpezas diárias",

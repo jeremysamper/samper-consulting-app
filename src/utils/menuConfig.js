@@ -122,7 +122,7 @@ export function aplatirMenu(menu) {
 const PAGES_DU_MODULE = { pointage: 'planning' };
 export function categorieDuMenu(menu, page) {
   const id = PAGES_DU_MODULE[page] || page;
-  return menu.categories.find((c) => c.items.some((item) => item.id === id))?.id || null;
+  return menu.categories.find((c) => c.items.some((item) => item.id === id || item.pages?.includes(id)))?.id || null;
 }
 
 // État de départ de l'éditeur : les catégories du menu en vigueur qui ont un
