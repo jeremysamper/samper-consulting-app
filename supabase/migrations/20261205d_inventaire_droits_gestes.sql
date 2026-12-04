@@ -36,7 +36,8 @@
 --     modification par la maison et la page Inventaire ; suppression par
 --     « Modifier » de l'Inventaire ;
 --   - déclencheur inventaires_garde (BEFORE INSERT OR UPDATE) : un inventaire
---     validé garde ses lignes, sa valeur et sa date ; il se rouvre seulement
+--     ne change pas de maison (23514, INVENTAIRE_ETABLISSEMENT_FIXE) ; validé,
+--     il garde ses lignes, sa valeur et sa date ; il se rouvre seulement
 --     par « Modifier » ; la validation (« Terminer le comptage ») reste
 --     ouverte à qui ouvre l'Inventaire ; valide_par est posé par la base
 --     (auteur de la validation, inchangé ensuite). Le périmètre (nom) se
@@ -225,6 +226,14 @@ begin
       new.valide_par := v_uid;
     end if;
     return new;
+  end if;
+
+  -- Un inventaire reste dans sa maison, validé ou non : son stock et ses
+  -- journaux sont rangés sous elle (comme ACHATS_ETABLISSEMENT_FIXE).
+  if new.etablissement_id is distinct from old.etablissement_id then
+    raise exception using errcode = '23514',
+      message = 'Un inventaire ne change pas d''établissement.',
+      detail = 'INVENTAIRE_ETABLISSEMENT_FIXE';
   end if;
 
   if old.statut = 'validé' then
