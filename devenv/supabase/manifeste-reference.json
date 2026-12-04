@@ -741,6 +741,46 @@
         "table:public.planning_operations",
         "table:public.planning_operations+"
       ]
+    },
+    {
+      "id": "20261204_planning_supprimer",
+      "source": {
+        "gitCommit": "f32b015976b6a43d8d8b04043ca4df28068ee623",
+        "gitRef": "hi-p0b-e3 (branche locale, non poussée)",
+        "chemin": "supabase/migrations/20261204_planning_supprimer.sql",
+        "blob": "04b2551c1b8951decf001f59a8856e5424bf844c"
+      },
+      "sha256": "f864b07e4f7ce6e5de4b79e0d6503959b6dc8b5f5dbccc53a6e651ffdba52644",
+      "sha256Local": "f864b07e4f7ce6e5de4b79e0d6503959b6dc8b5f5dbccc53a6e651ffdba52644",
+      "fichierLocal": "20261202100016_app_20261204_planning_supprimer.sql",
+      "dependances": [
+        "20261204_planning_operations_atomiques"
+      ],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-04",
+        "par": "lot P0-B-E3 (E3-05, étape 1)",
+        "constats": [
+          "Migration additive : une fonction neuve, public.planning_supprimer(text, jsonb). Aucune table, colonne, policy ni déclencheur existant n'est modifié ; aucune donnée n'est touchée par la migration. La policy shifts_delete reste en place : rien n'est fermé.",
+          "SECURITY DEFINER, search_path vide, références qualifiées ; exécution retirée à public, anon et service_role, accordée à authenticated. Reprend planning_refus et planning_verifier_acteur de 20261204_planning_operations_atomiques (dépendance technique : appliquée après elle).",
+          "Droits : planning_verifier_acteur, même expression que la policy shifts_delete (user_can_access_etab et user_peut_gerer('planning', consultant, patron, resp_cuisine, gouvernante)), plus le compte actif, profil et droits verrouillés en partage jusqu'à la fin.",
+          "Un horaire d'une autre maison suit le chemin d'un horaire absent : ni verrou, ni effacement, même réponse (ignores) et aucun refus « modifié » même avec une version fausse. Un horaire déjà effacé ne fait pas échouer la demande : la rejouer n'écrit rien de plus.",
+          "Version facultative par horaire (maj, updated_at lu par l'écran) relue sous verrou de ligne : un horaire changé refuse toute la demande (40001, PLANNING_APERCU_PERIME, indice modifie). Pour le reste, la règle de la policy : un horaire pointé, d'un jour passé ou d'une personne partie se supprime comme aujourd'hui ; aucun refus neuf sans arbitrage.",
+          "Concurrence : verrou consultatif de transaction par maison et par jour des horaires effacés, même clé que planning_appliquer, pris dans l'ordre des jours, puis FOR UPDATE sur les lignes de la maison. Aucun verrou global.",
+          "Démontré par devenv/tests/planning-supprimer.test.mjs (commit f32b0159, sept tests, chemin de l'écran suppressionHoraires.js avec le jeton du compte) : droits, compte désactivé, sans session, clé de service, autre maison, version, paramètres et bornes, rejeu, attente derrière planning_appliquer sur le même jour (environ 3 s) et refus après une modification validée pendant l'attente.",
+          "Retour arrière : 20261204_planning_supprimer.rollback.sql retire la fonction ; interdit tant que la suppression directe sur shifts est fermée (étape 2 d'E3-05), sinon le planning n'aurait plus aucun chemin pour supprimer."
+        ]
+      },
+      "production": {
+        "statut": "non-appliquee",
+        "preuves": [
+          "Écrite dans le lot local P0-B-E3 le 04.12.2026, branche hi-p0b-e3 non poussée ; application en production par Jérémy seulement, après 20261204_planning_operations_atomiques et avant le front qui l'appelle (docs/human-intelligence/P0-B-E3-LIVRAISON-2026-12-04.md)."
+        ]
+      },
+      "effets": [
+        "fonction:public.planning_supprimer"
+      ]
     }
   ],
   "sandboxOverlays": [
