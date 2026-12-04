@@ -39,7 +39,9 @@ export default function MenuCategories({ variante = 'ordinateur', menu, currentP
 
   const ordinateur = variante === 'ordinateur';
   const toutOuvert = ordinateur && menu.categories.length <= 2;
-  const estActif = (item) => currentPage === item.id || (currentPage === 'accueil' && item.id === 'dashboard');
+  // Une entrée qui porte plusieurs pages (`pages`, Chambres et séjours) reste
+  // allumée sur chacune.
+  const estActif = (item) => currentPage === item.id || Boolean(item.pages?.includes(currentPage)) || (currentPage === 'accueil' && item.id === 'dashboard');
   const libelle = (item) => getLabel(item.id, variante === 'barre' ? (item.mobileLabel || item.label) : item.label);
 
   // ── Une entrée de module ────────────────────────────────────────────────

@@ -2,6 +2,7 @@ import React from 'react';
 import { BellRing, ChefHat, Croissant, Moon, Plus, Printer, Sun } from 'lucide-react';
 import AccueilModule from '../../components/parcours/AccueilModule.jsx';
 import EcranTache from '../../components/parcours/EcranTache.jsx';
+import OngletsHotel from '../hebergement/OngletsHotel.jsx';
 import { ECRAN_ACCUEIL, useEcranModule } from '../../components/parcours/useEcranModule.js';
 import SegmentedTabs from '../../components/ui/SegmentedTabs.jsx';
 import { Btn } from '../../components/ui/index.jsx';
@@ -223,6 +224,7 @@ export default function Repas({ user, etablissement }) {
       {!etabId && <Vide>Aucun établissement sélectionné.</Vide>}
       {etabId && ecran === ECRAN_ACCUEIL && (
         <PageHotel>
+          <OngletsHotel page="repas" user={user} etablissement={etablissement} />
           <AccueilModule tuiles={tuiles} />
           {sejours.status === 'ready' && (
             <ReperesHotel reperes={[

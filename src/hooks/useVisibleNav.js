@@ -1,5 +1,5 @@
 import React from 'react';
-import { navItems as NAV_ITEMS, isModuleActiveForEtab } from '../modules/moduleConfig.js';
+import { navItems as NAV_ITEMS, isModuleActiveForEtab, regrouperEntreesHotel } from '../modules/moduleConfig.js';
 import { voitUneAnalyse } from '../modules/statistiques/gardesStatistiques.js';
 import { getDemoData } from '../data/demoData.js';
 import { applyNavOrder, useNavOrder } from './useNavOrder.js';
@@ -76,8 +76,18 @@ export function useVisibleNav({ user, etablissement, perms }) {
     return true;
   }), [perms, role, navOrder, etablissement, defautsRole, voitPoints]);
 
-  const menu = React.useMemo(() => construireMenu(modulesVisibles, configMenu), [modulesVisibles, configMenu]);
-  const visibleNav = React.useMemo(() => aplatirMenu(menu), [menu]);
+  // Entrée « Chambres et séjours » (refonte Hôtel, D1) : le menu montre une
+  // entrée pour quatre pages ; les trois autres suivent l'entrée dans
+  // visibleNav (palette, nouveautés, raccourcis du tableau de bord), sans
+  // chiffre Alt.
+  const { entrees, rattachees } = React.useMemo(() => regrouperEntreesHotel(modulesVisibles), [modulesVisibles]);
+  const menu = React.useMemo(() => construireMenu(entrees, configMenu), [entrees, configMenu]);
+  const visibleNav = React.useMemo(() => {
+    const liste = aplatirMenu(menu);
+    if (rattachees.length === 0) return liste;
+    const at = liste.findIndex((item) => item.id === rattachees[0].rattacheA);
+    return at < 0 ? [...liste, ...rattachees] : [...liste.slice(0, at + 1), ...rattachees, ...liste.slice(at + 1)];
+  }, [menu, rattachees]);
 
   // Badge messages privés non lus (reçus, tous expéditeurs).
   const unreadMessages = useUnreadPrivateMessages(user?.id);

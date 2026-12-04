@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { aplatirMenu, categorieDuMenu, configDepuisEdition, construireMenu, groupesDepuisMenu, lireConfig, MAX_CATEGORIES } from './menuConfig.js';
-import { navItems } from '../modules/moduleConfig.js';
+import { navItems, regrouperEntreesHotel } from '../modules/moduleConfig.js';
 
 const ids = (menu) => aplatirMenu(menu).map((i) => i.id);
 const parCategorie = (menu) => Object.fromEntries(menu.categories.map((c) => [c.id, c.items.map((i) => i.id)]));
@@ -105,4 +105,13 @@ test('édition : une catégorie vide n\'est pas gardée, le nom est nettoyé', (
     { id: 'b', label: 'Vide', icone: null, ids: [] },
   ]);
   assert.deepEqual(config, { v: 2, categories: [{ id: 'a', label: 'Bar', icone: null, modules: ['caisse'] }] });
+});
+
+test('catégorie du menu d\'une page portée par l\'entrée « Chambres et séjours »', () => {
+  const { entrees } = regrouperEntreesHotel(navItems.filter((item) => ['hebergement', 'repas', 'passations', 'planning'].includes(item.id)));
+  const config = { v: 2, categories: [{ id: 'sejours', label: 'Séjours', modules: ['hebergement'] }] };
+  const menu = construireMenu(entrees, config);
+  assert.equal(categorieDuMenu(menu, 'repas'), 'sejours');
+  assert.equal(categorieDuMenu(menu, 'passations'), 'sejours');
+  assert.ok(!aplatirMenu(menu).some((item) => item.id === 'repas'), 'Repas hôtel n\'a plus d\'entrée à lui');
 });

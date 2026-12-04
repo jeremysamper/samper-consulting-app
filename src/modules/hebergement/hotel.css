@@ -12,6 +12,9 @@
    ───────────────────────────────────────────────────────────────────────────── */
 .hotel-page { container-type: inline-size; container-name: hotel; min-width: 0; }
 .hotel-grille { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+/* Onglets de l'entrée « Chambres et séjours » (OngletsHotel) : toujours en
+   tête, avant les repères qui remontent dès 760 px. */
+.hotel-onglets { order: -2; min-width: 0; }
 .hotel-reperes {
   display: none;
   gap: 12px;

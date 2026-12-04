@@ -7941,6 +7941,8 @@ export const UI_GLOSSARY_IT = {
   "table à": "tavolo alle",
   "Lu à": "Letto alle",
   // Cockpit « Chambres et séjours » (refonte Hôtel, lot 2, 04.12.2026).
+  "Chambres et séjours": "Camere e soggiorni",
+  "Repas": "Pasti",
   "Pour information": "Per informazione",
   "Recouches": "Fermate",
   "recouches": "fermate",
