@@ -45,7 +45,14 @@ test('pg_net : toute destination hors du simulacre est refusée avant de partir'
   }
   // Une adresse mal formée est refusée par pg_net lui-même, avant la liste blanche.
   assert.throws(() => psql("select net.http_get(url := 'http://host.docker.internal:54399/ espace');"), /invalid URL|appel pg_net refusé/, 'adresse mal formée refusée');
-  assert.equal(psql(`select count(*) from net.http_request_queue where id > ${avant};`), '0', 'aucune requête n\'est entrée dans la file');
+  // Compte limité aux adresses refusées ici : les autres fichiers tournent en
+  // parallèle (phase comportement) et peuvent mettre en file, au même moment,
+  // une requête permise vers le simulacre (déclencheur push_nouvelle_resa des
+  // réservations, par exemple). Constaté le 04.12.2026 : le test a compté une
+  // ligne alors que chacun de ses appels avait levé le refus attendu ; cette
+  // ligne venait donc d'une autre session.
+  const refusees = [...FACTICES, 'http://host.docker.internal:54399/ espace'].map(sqlTexte).join(', ');
+  assert.equal(psql(`select count(*) from net.http_request_queue where id > ${avant} and url in (${refusees});`), '0', 'aucune requête n\'est entrée dans la file');
 });
 
 test('pg_net : une fonction qui rattrape l\'exception écrit un avertissement et ne part pas', () => {
