@@ -152,9 +152,9 @@ export default function MenuCategories({ variante = 'ordinateur', menu, currentP
     );
   };
 
-  // Les modules d'une catégorie dépliée sont posés sur l'aplat de sélection,
-  // un fil à leur gauche (.sc-menu-modules, .sc-barre-modules) ; l'espace
-  // qui suit sépare la catégorie suivante.
+  // Les modules d'une catégorie dépliée sont posés sur l'aplat de sélection
+  // (.sc-menu-modules, .sc-barre-modules) ; l'espace qui suit sépare la
+  // catégorie suivante.
   const barre = variante === 'barre';
   return (
     <>
@@ -194,7 +194,7 @@ export default function MenuCategories({ variante = 'ordinateur', menu, currentP
 // Modules d'une catégorie dépliée. Le mouvement se décide au montage : une
 // liste déjà là ne rejoue pas son entrée quand le menu se redessine. Les
 // entrées arrivent ensemble (.sc-nav-deplie, app.css). La classe de la liste
-// porte le fil de la catégorie (.sc-menu-modules, .sc-barre-modules).
+// porte le fond de la catégorie (.sc-menu-modules, .sc-barre-modules).
 function Deplie({ id, className, animer, style, children }) {
   const [anime] = React.useState(animer);
   return <div id={id} className={anime ? `${className} sc-nav-deplie` : className} style={style}>{children}</div>;
