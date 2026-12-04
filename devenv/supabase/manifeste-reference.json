@@ -643,6 +643,54 @@
         "policy:storage.objects.messages_vocaux_select",
         "policy:public.user_settings.users_can_write_own_settings"
       ]
+    },
+    {
+      "id": "20261204_documents_fichiers_orphelins",
+      "source": {
+        "gitCommit": "fccdd070da0252c283808b310863d5ce3f1acb95",
+        "gitRef": "hi-p0b-23 (branche locale, non poussée)",
+        "chemin": "supabase/migrations/20261204_documents_fichiers_orphelins.sql",
+        "blob": "a14be10c6aaffc9657663ecc1265c9b06f4868c4"
+      },
+      "sha256": "80987b139a2c42e67ecabd73cdd393d69553df4b4b2b97fb60837a71bde65d69",
+      "sha256Local": "80987b139a2c42e67ecabd73cdd393d69553df4b4b2b97fb60837a71bde65d69",
+      "fichierLocal": "20261202100014_app_20261204_documents_fichiers_orphelins.sql",
+      "dependances": [
+        "20261203_documents_ecriture_droits"
+      ],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-04",
+        "par": "lot P0-B-23",
+        "constats": [
+          "Changement de comportement, pas une migration additive : plus strict pour les seuls fichiers du bucket documents qui n'ont pas de ligne valide dans public.documents, sans effet sur un fichier suivi par une ligne valide ni sur les pièces d'achat. Trois policies de storage.objects sont remplacées (documents_storage_select, documents_storage_update, documents_storage_delete : drop puis create, mêmes noms, rôles et commandes) ; documents_storage_insert, documents_stockage_ecriture et les policies de public.documents ne changent pas.",
+          "Nouvelle fonction document_fichier_lisible(chemin, propriétaire, date de création), SECURITY DEFINER, search_path vide, exécutable par authenticated et service_role : fichier suivi lisible si toutes ses lignes sont des fichiers de la maison du chemin et toutes visibles (document_visible) ; fichier sans ligne fermé, sauf pendant une heure pour la personne qui l'a déposé (owner_id) ou qui vient d'en supprimer la ligne (journal), avec le droit Modifier de Documents ; pièces d'achat : document_objet_visible, règle de P0-B-11 inchangée (P0-B-24).",
+          "Nouvelle table documents_fichiers_retires (journal des lignes de fichier supprimées : chemin, maison, document, auteur, date), écrite par le déclencheur AFTER DELETE trg_documents_noter_retrait (cascades des dossiers comprises), RLS sans policy, aucun droit pour anon ni authenticated. Nouveau déclencheur BEFORE trg_documents_garde_fichier : une ligne ne prend un chemin que vers un dépôt en cours de la même personne sans autre ligne (42501 DOCUMENTS_FICHIER_NON_RATTACHABLE, verrou consultatif par chemin) ; le rôle de service n'est pas contrôlé, comme les autres gardes de documents.",
+          "Défaut démontré avant le correctif par devenv/tests/confidentialite-documents.test.mjs (commit ab308d62, quatre tests rouges sur de vrais comptes locaux et le vrai service Storage) ; vert après, avec la matrice de lecture, les liens signés, les opérations partielles et concurrentes, les métadonnées et les dossiers. Tests qui affirmaient l'ancien comportement mis à jour dans le même commit (documents, stockage, cycle de vie).",
+          "Aucune donnée modifiée ni supprimée, aucun fichier déplacé ni supprimé. Gardes sur les colonnes, les fonctions et les policies, et sur la présence de P0-B-11 (dépôt gardé par documents_stockage_ecriture) ; idempotente ; begin et commit dans le fichier ; lock_timeout 3 s ; relevé en avis (fichiers sans ligne, chemins à plusieurs lignes, lignes incohérentes, lignes sans fichier). Retour arrière 20261204_documents_fichiers_orphelins.rollback.sql (policies de P0-B-11 et du lot 5 remises, déclencheurs et fonctions retirés, journal supprimé seulement s'il est vide) ; essayé en local dans une transaction annulée : application, rejeu, retour arrière, rejeu du retour, reprise.",
+          "Ordre : après P0-B-11 (dépendance). Rejouer P0-B-11 après cette migration remettrait ses policies documents_storage_update et documents_storage_delete sans la seconde garde ; la lecture reste fermée par documents_storage_select, que PostgreSQL applique aussi aux lignes visées par UPDATE et DELETE ; rejouer alors cette migration. Aucune livraison front nécessaire : uploadFile et deleteDocument gardent leur ordre. Le rôle qui applique doit lire storage.objects (fonctions SECURITY DEFINER propriété de postgres, relevé)."
+        ]
+      },
+      "production": {
+        "statut": "non-appliquee",
+        "preuves": [
+          "Écrite dans le lot local P0-B-23 le 04.12.2026, branche hi-p0b-23 non poussée ; application en production par Jérémy seulement, hors service, après P0-B-11 et les relevés en lecture seule décrits dans la livraison (docs/human-intelligence/P0-B-23-LIVRAISON-2026-12-04.md)."
+        ]
+      },
+      "effets": [
+        "declencheur:public.documents.trg_documents_garde_fichier",
+        "declencheur:public.documents.trg_documents_noter_retrait",
+        "fonction:public.document_fichier_lisible",
+        "fonction:public.documents_garde_fichier",
+        "fonction:public.documents_noter_retrait",
+        "index:public.documents_fichiers_retires.documents_fichiers_retires_chemin_idx",
+        "policy:storage.objects.documents_storage_delete",
+        "policy:storage.objects.documents_storage_select",
+        "policy:storage.objects.documents_storage_update",
+        "table:public.documents_fichiers_retires",
+        "table:public.documents_fichiers_retires+"
+      ]
     }
   ],
   "sandboxOverlays": [
