@@ -249,11 +249,8 @@ export function installLegacySupabase() {
       return data;
     },
 
-    async deleteEtablissement(id) {
-      const { error } = await client.from('etablissements').delete().eq('id', id);
-      if (error) throw error;
-      invalidateBootRead('etablissements:all');
-    },
+    // Pas de suppression d'établissement depuis le front : la base la refuse
+    // à authenticated (P0-B-E3-B), elle se fait en maintenance.
 
     async listPermissions() {
       const { data, error } = await client.from('permissions').select('*');
