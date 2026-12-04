@@ -137,6 +137,11 @@ export function aTraiter({ dims, chambres = [], sejours = [], demandes = [], ord
   for (const s of sejours) {
     if (s.arrivee !== jour || !occupe(s)) continue;
     const d = s.chambreId ? parChambre.get(s.chambreId) : null;
+    // Lot 4 : la réponse sur les allergies est attendue avant le check-in
+    // (null = pas demandé ; undefined = base d'avant le lot 1, rien à dire).
+    if (s.statut === 'prevu' && s.allergiesEtat === null) {
+      points.push({ id: `allergies-${s.id}`, gravite: GRAVITE.attention, type: 'allergies_non_demandees', chambreId: s.chambreId || null, numero: d?.chambre.numero ?? null, sejourId: s.id, titre: 'Allergies et régimes pas encore demandés', nom: s.nomHote, detail: '' });
+    }
     if (!s.chambreId) {
       points.push({ id: `sans-chambre-${s.id}`, gravite: GRAVITE.urgent, type: 'sans_chambre', chambreId: null, numero: null, sejourId: s.id, titre: 'Arrivée sans chambre attribuée', nom: s.nomHote, detail: '' });
       continue;

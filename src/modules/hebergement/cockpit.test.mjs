@@ -173,3 +173,19 @@ test('historique et prochain séjour d\'une chambre', () => {
   assert.equal(prochainSejour(sejours, 'c9', J).id, 's9');
   assert.equal(prochainSejour(sejours, 'c102', J), null);
 });
+
+test('arrivée prévue sans réponse sur les allergies : un point qui ouvre le séjour ; rien quand la colonne manque ou après réponse', () => {
+  const c = [ch('c1', '1', '1', 'propre')];
+  const s = [
+    sj('a', 'c1', J, '2026-12-05', 'prevu', { allergiesEtat: null }),
+    sj('b', null, J, '2026-12-05', 'prevu', { allergiesEtat: null }),
+    sj('c', 'c1', J, '2026-12-05', 'prevu', { allergiesEtat: 'aucune' }),
+    sj('d', 'c1', J, '2026-12-05', 'prevu'),
+    sj('e', 'c1', J, '2026-12-05', 'en_maison', { allergiesEtat: null }),
+  ];
+  const d = dimensionsDesChambres(c, { sejours: s, jour: J, maintenantIso: MAINTENANT });
+  const pts = aTraiter({ dims: d, chambres: c, sejours: s, jour: J, maintenantIso: MAINTENANT }).filter((p) => p.type === 'allergies_non_demandees');
+  assert.deepEqual(pts.map((p) => p.sejourId).sort(), ['a', 'b']);
+  assert.equal(pts.find((p) => p.sejourId === 'a').numero, '1');
+  assert.equal(pts[0].gravite, GRAVITE.attention);
+});

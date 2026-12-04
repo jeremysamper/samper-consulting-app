@@ -7,6 +7,7 @@ import { userDisplay } from '../../utils/userDisplay.js';
 import { zurichAjouterJours, zurichDateHeure, zurichMinuitIso } from '../../utils/zurichTime.js';
 import { ageAu, classeTaxe, statsPeriode } from './serieHotel.js';
 import { pensionComprend, sejourMange } from './pension.js';
+import { mapVigilance, mapVigilanceLecture } from '../../components/vigilance/vigilances.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Données de la branche Hôtel (migration 20261028_hotel_h0) : chambres, séjours
@@ -173,6 +174,9 @@ export function mapSejour(r) {
     origine: r.origine || '',
     demandesSpeciales: r.demandes_speciales || '',
     notes: r.notes || '',
+    // Lot 4 de la refonte : NULL = pas encore demandé ; aucune, declarees, refus.
+    // undefined : colonne absente (base d'avant le lot 1), rien n'est bloqué.
+    allergiesEtat: r.allergies_etat === undefined ? undefined : (r.allergies_etat || null),
     createdBy: r.created_by || null,
     createdAt: r.created_at || null,
   };
@@ -234,6 +238,15 @@ export function messageErreur(error) {
   if (/^MOTIF_REQUIS:/.test(msg)) return 'Un motif est demandé pour faire reprendre ou annuler.';
   if (/^INTERVENTION_INCONNUE:/.test(msg)) return "Cette intervention n'existe plus.";
   if (/^GESTE_HEURE_REFUSEE:/.test(msg)) return "L'heure de ce geste est refusée : vérifiez l'heure de l'appareil.";
+  // Lot 4 de la refonte : vigilances, lectures confirmées, récapitulatif cuisine.
+  if (/^VIGILANCE_ETABLISSEMENT:/.test(msg)) return "La personne, le séjour ou la chambre n'appartient pas à cet établissement.";
+  if (/^VIGILANCE_FIXE:/.test(msg)) return "La personne et l'auteur d'une vigilance ne changent pas : levez-la et créez-en une autre.";
+  if (/^VIGILANCE_CLOSE:/.test(msg)) return 'Cette vigilance est déjà levée ou expirée.';
+  if (/^VIGILANCE_EXPIRATION:/.test(msg)) return 'Une vigilance se lève avec un motif.';
+  if (error.code === '23514' && /vigilances_levee/.test(msg)) return 'Le motif est demandé pour lever une vigilance.';
+  if (error.code === '23505' && /uq_vigilance_lectures/.test(msg)) return 'Vous avez déjà confirmé la lecture de cette vigilance.';
+  if (/^CUISINE_RECAP_RESERVE:/.test(msg)) return 'Le récapitulatif est lu par la cuisine, la salle, la réception et la direction.';
+  if (/^CUISINE_RECAP_JOUR:/.test(msg)) return "Le récapitulatif se lit d'hier à deux semaines devant.";
   if (error.code === '42501' && /CHAMBRE_FICHE_RESERVEE/.test(error.message || '')) {
     return 'La fiche de la chambre se modifie avec le droit Hébergement.';
   }
@@ -427,6 +440,13 @@ export function poleDuRole(role) {
   if (role === 'serveur') return 'restaurant';
   if (role === 'praticien_spa') return 'spa';
   return null;
+}
+
+// Pôle d'une personne pour les vigilances, miroir de pole_du_role() en base :
+// le consultant et le patron lisent comme la direction.
+export function poleVigilance(role) {
+  if (role === 'consultant' || role === 'patron') return 'direction';
+  return poleDuRole(role);
 }
 
 export const demandeOuverte = (d) => d.statut === 'ouverte' || d.statut === 'en_cours';
@@ -964,4 +984,86 @@ export const planDu = (p, jour) => p.actif && p.prochaineFois && p.prochaineFois
 export function trierOrdres(ordres) {
   return [...ordres].sort((a, b) => (ORDRE_PRIORITE[a.priorite] - ORDRE_PRIORITE[b.priorite])
     || String(a.prevuLe || '9999').localeCompare(String(b.prevuLe || '9999')) || String(a.createdAt).localeCompare(String(b.createdAt)));
+}
+
+// ── Vigilances (lot 4 de la refonte, H12 et H17) ────────────────────────────
+// La base filtre par service (vigilances_select) : la réception et la
+// direction lisent tout, un service ce qui lui est destiné. Seules les
+// vigilances actives sont lues ici ; l'expiration vient de la tâche du matin.
+export { mapVigilance, mapVigilanceLecture };
+export const useVigilances = (etabId, options = {}) => useTableHotel('vigilances', etabId, {
+  map: mapVigilance, filtres: [['statut', 'eq', 'active']], order: [['created_at', true]], limit: 5000, ...options,
+});
+export const useVigilanceLectures = (etabId, options = {}) => useTableHotel('vigilance_lectures', etabId, {
+  map: mapVigilanceLecture, order: [['lu_at', true]], limit: 10000, ...options,
+});
+
+// Lecture confirmée (27.4) : une ligne par vigilance, pour soi et pour son
+// service ; la base vérifie l'un et l'autre (vigilance_lectures_insert). Une
+// confirmation de lecture, jamais une validation de sécurité alimentaire.
+export async function confirmerLectures(etabId, vigilanceIds, pole, userId) {
+  const ids = [...new Set(vigilanceIds || [])];
+  if (!etabId || !ids.length || !pole || !userId) return { error: null, n: 0 };
+  const { data, error } = await supabase.from('vigilance_lectures')
+    .insert(ids.map((id) => ({ vigilance_id: id, etablissement_id: etabId, pole, lu_par: userId })))
+    .select('id');
+  if (error) return { error: messageErreur(error), n: 0 };
+  return { error: null, n: (data || []).length };
+}
+
+// Récapitulatif cuisine d'un jour, lu par la fonction cuisine_recap (H17) :
+// donnée minimale, âges des enfants sans les dates de naissance, vigilances
+// destinées à la cuisine ou à la salle, lectures confirmées. Statuts de
+// useTableHotel, plus 'refus' (rôle ou jour refusé par la base) ; 'absent'
+// quand la fonction n'est pas encore en base : l'écran retombe alors sur la
+// lecture par les tables.
+const TABLES_RECAP = ['sejours', 'vigilances', 'vigilance_lectures', 'hotes', 'sejour_occupants', 'sejour_liens', 'reservations'];
+const FONCTION_ABSENTE = new Set(['PGRST202', '42883', '42P01']);
+export function useCuisineRecap(etabId, jour, { actif = true } = {}) {
+  const [donnees, setDonnees] = useState(null);
+  const [status, setStatus] = useState(etabId && jour && actif ? 'loading' : 'ready');
+  const [erreur, setErreur] = useState(null);
+  const reloadRef = useRef(null);
+
+  useEffect(() => {
+    if (!etabId || !jour || !actif) { setDonnees(null); setStatus('ready'); return undefined; }
+    let mounted = true;
+    let retryTimer = null;
+    let retryDelay = RETRY_MIN_MS;
+    let loadedOnce = false;
+    const reload = async () => {
+      if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
+      const { data, error } = await supabase.rpc('cuisine_recap', { p_etab: etabId, p_jour: jour });
+      if (!mounted) return;
+      if (error) {
+        if (FONCTION_ABSENTE.has(error.code)) { setDonnees(null); setStatus('absent'); return; }
+        // Un refus (rôle, fenêtre de dates) ne se rejoue pas.
+        if (error.code === '42501' || error.code === '22023') { setErreur(messageErreur(error)); setStatus('refus'); return; }
+        console.error('[hotel] lecture cuisine_recap', error);
+        if (!loadedOnce) setStatus('error');
+        retryTimer = setTimeout(reload, retryDelay);
+        retryDelay = Math.min(retryDelay * 2, RETRY_MAX_MS);
+        return;
+      }
+      loadedOnce = true;
+      retryDelay = RETRY_MIN_MS;
+      setErreur(null);
+      setDonnees(data || null);
+      setStatus('ready');
+    };
+    reloadRef.current = reload;
+    setStatus('loading');
+    reload();
+    const realtime = dbService.getRealtime();
+    const unsub = realtime?.subscribeReload ? realtime.subscribeReload(TABLES_RECAP, () => { if (mounted) reload(); }) : null;
+    return () => {
+      mounted = false;
+      reloadRef.current = null;
+      if (retryTimer) clearTimeout(retryTimer);
+      if (unsub) unsub();
+    };
+  }, [etabId, jour, actif]);
+
+  const reload = useCallback(() => reloadRef.current?.(), []);
+  return { donnees, status, erreur, reload };
 }
