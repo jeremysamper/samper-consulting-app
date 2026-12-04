@@ -262,6 +262,10 @@ begin
         using errcode = '23514';
     end if;
     if v_uid is not null and not v_rpc then
+      -- Un contrôle écrit à la main vise une chambre : seul le déclencheur des
+      -- interventions lie un contrôle à une intervention, dont il ferait
+      -- avancer le circuit en étant validé.
+      new.intervention_id := null;
       new.created_by := v_uid;
       new.statut := 'a_faire';
       new.origine := 'manuel';
@@ -330,6 +334,17 @@ begin
   if (tg_op = 'INSERT' or new.valideur is distinct from old.valideur) and new.valideur is not null
      and not exists (select 1 from public.profiles p where p.id = new.valideur and new.etablissement_id = any (p.etablissement_ids)) then
     raise exception 'VALIDEUR_INCONNU: la personne n''appartient pas à cet établissement' using errcode = '23503';
+  end if;
+  -- Désigner qui valide revient à qui valide déjà : la direction ou le droit
+  -- Inspecter. Sans cette garde, qui gère sans inspecter se désignerait
+  -- valideur et validerait le contrôle qui bloque une chambre.
+  if v_uid is not null and not v_rpc
+     and ((tg_op = 'INSERT' and (new.valideur is not null or new.valideur_role is not null))
+          or (tg_op = 'UPDATE' and (new.valideur is distinct from old.valideur or new.valideur_role is distinct from old.valideur_role)))
+     and not (public.current_user_role() in ('consultant', 'patron')
+              or public.user_peut_gerer('inspection', array['consultant', 'patron', 'gouvernante'])) then
+    raise exception 'VALIDEUR_RESERVE: désigner qui valide un contrôle demande le droit Inspecter ou la direction'
+      using errcode = '42501';
   end if;
 
   if tg_op = 'INSERT' or v_uid is null or v_rpc then
@@ -925,11 +940,18 @@ begin
     if v_sop.id is null then
       return null;
     end if;
+    -- Double validation : la personne qui a fait le ménage est chargée du
+    -- contrôle, elle remplit et envoie, une autre valide. Sans double
+    -- validation, qui inspecte remplit et décide. Une personne partie de la
+    -- maison n'est pas reprise (la garde refuserait).
     perform set_config('app.controle_rpc', '1', true);
     insert into public.controles (etablissement_id, chambre_id, intervention_id, sop_id, titre, pole, points, bloque,
-                                  double_validation, photo_requise, origine, cle, created_by, statut_par)
+                                  assignee, double_validation, photo_requise, origine, cle, created_by, statut_par)
     values (new.etablissement_id, new.chambre_id, new.id, v_sop.id,
             coalesce(nullif(left(btrim(v_sop.titre), 200), ''), 'Contrôle après ménage'), 'etages', v_points, array['chambre_prete'],
+            case when coalesce(v_sop.controle_double_validation, false) then
+              (select p.id from public.profiles p where p.id = new.assignee and new.etablissement_id = any (p.etablissement_ids))
+            end,
             coalesce(v_sop.controle_double_validation, false), coalesce(v_sop.controle_photo_requise, false),
             'intervention', 'intervention:' || new.id || ':' || new.reprises,
             (select auth.uid())::text, (select auth.uid())::text)
@@ -986,10 +1008,13 @@ security definer
 set search_path = public, pg_temp
 as $$
 begin
+  -- Le statut dérivé des interventions passe (une intervention à contrôler
+  -- se lit « propre », et elle ne devient conforme qu'une fois le contrôle
+  -- levé). Une écriture directe vers propre ou inspectée est refusée tant
+  -- qu'un contrôle bloque, d'où qu'elle parte, hors service compris.
   if coalesce(current_setting('app.hotel_derive', true), '') = '1'
      or new.statut_menage is not distinct from old.statut_menage
-     or new.statut_menage not in ('propre', 'inspectee')
-     or old.statut_menage = 'hors_service' then
+     or new.statut_menage not in ('propre', 'inspectee') then
     return null;
   end if;
   if public.hotel_controles_bloquants(new.id) > 0 then

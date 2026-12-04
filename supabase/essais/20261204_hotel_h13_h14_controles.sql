@@ -195,6 +195,8 @@ select essai.verifier('terminer une intervention à contrôler crée son contrô
   and (select count(*) from public.controles where intervention_id = :'i1') = 1
   and essai.ctrl(:'i1') is not null,
   essai.r('t1b')::text) \g /dev/null
+select essai.verifier('sans double validation, le contrôle n''est confié à personne : qui inspecte le remplit',
+  (select assignee from public.controles where id = essai.ctrl(:'i1')) is null) \g /dev/null
 
 select essai.verifier('la checklist vient de la procédure de la catégorie (doubles), étapes vides écartées, critique gardé',
   c.sop_id = 'sop-double' and c.titre = 'Contrôle chambre double'
@@ -327,6 +329,12 @@ select essai.verifier('la suite prend sa procédure : double validation et photo
   (select sop_id = 'sop-suite' and double_validation and photo_requise and jsonb_array_length(points) = 2
      from public.controles where id = essai.ctrl(:'i2'))) \g /dev/null
 
+select essai.garder('t20b', essai.repondre(:'fdc', essai.ctrl(:'i2'), '1-1', 'conforme')) \g /dev/null
+select essai.verifier('double validation : la femme de chambre qui a fait le ménage en est chargée et remplit la checklist',
+  (select assignee from public.controles where id = essai.ctrl(:'i2')) = :'fdc'
+  and (essai.r('t20b') ->> 'n')::int = 1,
+  essai.r('t20b')::text) \g /dev/null
+
 select essai.repondre(:'gouv', essai.ctrl(:'i2'), '1-1', 'conforme') \g /dev/null
 select essai.repondre(:'gouv', essai.ctrl(:'i2'), '1-2', 'conforme') \g /dev/null
 select essai.garder('t21', essai.valider(:'gouv', essai.ctrl(:'i2'), 'conforme')) \g /dev/null
@@ -392,6 +400,20 @@ select essai.garder('t31', essai.sous(:'consultant', format($q$
 select essai.verifier('un cuisinier ne crée pas de contrôle ; une chambre d''une autre maison est refusée',
   (essai.r('t30') ->> 'erreur') = '42501' and essai.code(essai.r('t31')) = 'CONTROLE_ETABLISSEMENT',
   essai.r('t30')::text || ' ' || essai.r('t31')::text) \g /dev/null
+
+select essai.garder('t31b', essai.sous(:'recep', format($q$
+  insert into public.controles (etablissement_id, chambre_id, titre, valideur) values ('etab-h', %L, 'Essai', %L)
+  returning jsonb_build_object('id', id)$q$, :'c103', :'recep'))) \g /dev/null
+select essai.garder('t31c', essai.maj(:'recep', essai.m('cm')::uuid, 'valideur_role = ''receptionniste''')) \g /dev/null
+select essai.garder('t31d', essai.sous(:'gouv', format($q$
+  insert into public.controles (etablissement_id, chambre_id, intervention_id, titre, valideur) values ('etab-h', %L, %L, 'Essai', %L)
+  returning jsonb_build_object('id', id, 'intervention', intervention_id, 'chambre', chambre_id, 'valideur', valideur)$q$,
+  :'c104', :'i5', :'gouv'))) \g /dev/null
+select essai.verifier('désigner qui valide demande le droit Inspecter ; un contrôle écrit à la main ne se lie pas à une intervention',
+  essai.code(essai.r('t31b')) = 'VALIDEUR_RESERVE' and essai.code(essai.r('t31c')) = 'VALIDEUR_RESERVE'
+  and (essai.r('t31d') -> 'intervention') = 'null'::jsonb and (essai.r('t31d') ->> 'chambre') = :'c104'
+  and (essai.r('t31d') ->> 'valideur') = :'gouv',
+  essai.r('t31b')::text || ' ' || essai.r('t31c')::text || ' ' || essai.r('t31d')::text) \g /dev/null
 
 select essai.geste(:'fdc', :'i3', 'commencer') \g /dev/null
 select essai.garder('t32', essai.geste(:'fdc', :'i3', 'terminer')) \g /dev/null
@@ -607,6 +629,22 @@ select essai.verifier('statut et catégorie hors liste refusés par les contrain
 select essai.verifier('QR public : « à vérifier » se lit « prise » (lecture du corps de la fonction)',
   pg_get_functiondef('public.demande_chambre_suivi(text, text)'::regprocedure) like '%when ''a_verifier'' then ''prise''%'
   and has_function_privilege('anon', 'public.demande_chambre_suivi(text, text)', 'execute')) \g /dev/null
+
+-- ----------------------------------------------------------------------------
+-- Sortie de « hors service » vers propre : refusée tant qu'un contrôle bloque
+-- ----------------------------------------------------------------------------
+select essai.garder('t65', essai.sous(:'gouv', format($q$
+  insert into public.controles (etablissement_id, chambre_id, titre, bloque) values ('etab-h', %L, 'Chauffage', array['chambre_prete'])
+  returning jsonb_build_object('id', id)$q$, :'c105'))) \g /dev/null
+update public.chambres set statut_menage = 'hors_service' where id = :'c105';
+select essai.garder('t66', essai.sous(:'gouv', format($q$
+  with u as (update public.chambres set statut_menage = 'propre' where id = %L returning 1) select jsonb_build_object('n', count(*)) from u$q$, :'c105'))) \g /dev/null
+select essai.verifier('une chambre hors service ne passe pas propre tant qu''un contrôle la bloque',
+  essai.code(essai.r('t66')) = 'CONTROLE_BLOQUANT'
+  and (select statut_menage from public.chambres where id = :'c105') = 'hors_service',
+  essai.r('t66')::text) \g /dev/null
+select essai.cgeste(:'patron', (essai.r('t65') ->> 'id')::uuid, 'annuler', 'Chauffage réparé') \g /dev/null
+update public.chambres set statut_menage = 'a_faire' where id = :'c105';
 
 -- ----------------------------------------------------------------------------
 -- Sans checklist de ménage : le circuit d'avant, sans contrôle (front déployé)
