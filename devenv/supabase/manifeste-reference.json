@@ -481,7 +481,7 @@
           "Pièces d'achat (<maison>/achats/<document>/<fichier>, forme exacte) : droit d'ouvrir l'Inventaire (user_peut_ouvrir, nouvelle fonction, même lecture que l'écran) ; dépôt seulement pour un document d'achat pas encore enregistré ; jamais remplacées ni déplacées ; suppression par le droit Modifier de l'Inventaire (droit factures_achat en plus pour un document réglé), ou par la personne qui a déposé quand le document n'existe pas (retour arrière d'un import). Flux de l'Inventaire inchangé.",
           "Fonctions SECURITY DEFINER, search_path vide, références qualifiées ; documents_stockage_ecriture et user_peut_ouvrir exécutables par authenticated et service_role seulement ; fonction du déclencheur sans droit d'exécution. Aucune donnée modifiée ni supprimée ; relevé NOTICE des lignes et objets hors forme. Gardes sur les colonnes, fonctions et policies ; idempotente ; begin et commit dans le fichier ; lock_timeout 3 s. Essayée en local : application, rejeu, retour arrière, rejeu du retour, reprise, dans une transaction annulée.",
           "Aucune livraison front nécessaire : l'écran Documents garde déjà l'écriture par canManageModule(role, 'documents') et l'Inventaire ouvre le dépôt à qui a le module.",
-        "Garde de rejeu (lot P0-B-22-PRE, commit 3ff09956, solution A de la revue de P0-B-23) : rejouée après 20261204_documents_fichiers_orphelins (P0-B-23), la migration réécrivait documents_storage_update et documents_storage_delete sans document_fichier_lisible et rouvrait les fichiers orphelins ; son retour arrière, joué sous P0-B-23, réussissait sans erreur et laissait un état incohérent. La migration et son retour arrière refusent désormais de s'exécuter quand P0-B-23 est installée (fonction document_fichier_lisible présente ou policy de storage.objects qui la lit) : 55000, DOCUMENTS_REJEU_REFUSE et DOCUMENTS_RETOUR_REFUSE, rien n'est fait. Sans P0-B-23, le rejeu reste idempotent. Aucun objet neuf, effets inchangés. Six séquences testées dans devenv/tests/documents.test.mjs (P0-B-11 seule, puis P0-B-23, rejeu de chacune, retour arrière dans le mauvais ordre, ordre sûr), empreinte des définitions inchangée, parcours Storage intacts, témoin du rejeu d'avant qui affaiblissait P0-B-23. Ordre sûr : retour arrière de P0-B-23, puis de P0-B-11 ; reprise de P0-B-11, puis de P0-B-23."
+          "Garde de rejeu (lot P0-B-22-PRE, commit 3ff09956, solution A de la revue de P0-B-23) : rejouée après 20261204_documents_fichiers_orphelins (P0-B-23), la migration réécrivait documents_storage_update et documents_storage_delete sans document_fichier_lisible et rouvrait les fichiers orphelins ; son retour arrière, joué sous P0-B-23, réussissait sans erreur et laissait un état incohérent. La migration et son retour arrière refusent désormais de s'exécuter quand P0-B-23 est installée (fonction document_fichier_lisible présente ou policy de storage.objects qui la lit) : 55000, DOCUMENTS_REJEU_REFUSE et DOCUMENTS_RETOUR_REFUSE, rien n'est fait. Sans P0-B-23, le rejeu reste idempotent. Aucun objet neuf, effets inchangés. Six séquences testées dans devenv/tests/documents.test.mjs (P0-B-11 seule, puis P0-B-23, rejeu de chacune, retour arrière dans le mauvais ordre, ordre sûr), empreinte des définitions inchangée, parcours Storage intacts, témoin du rejeu d'avant qui affaiblissait P0-B-23. Ordre sûr : retour arrière de P0-B-23, puis de P0-B-11 ; reprise de P0-B-11, puis de P0-B-23."
         ]
       },
       "production": {
@@ -527,7 +527,7 @@
           "absences_motif_neutre() rend NULL dans cette étape ; absence_motif_corriger(id, motif) corrige un motif par la voie confidentielle (droit et maison exigés, 22023 ABSENCE_MOTIF_INCONNU pour un motif hors liste). Fonctions SECURITY DEFINER, search_path vide, références qualifiées ; la fonction du déclencheur sans droit d'exécution.",
           "Données : chaque absence existante reçoit sa ligne confidentielle (copie de absences.motif), relevé NOTICE et refus si le compte diffère ; rien n'est modifié ni supprimé dans absences. Gardes de structure et refus si le Contract est déjà passé ; idempotente ; begin et commit dans le fichier ; lock_timeout 3 s. Essayée en local : application, rejeu, retour arrière, rejeu du retour, reprise (devenv/tests/absences.test.mjs).",
           "Correctif de la réserve de la revue de P0-B-03 (lot P0-B-04, commit 5e7438d1) : absence_motif_corriger exige aussi le droit de gérer le planning (user_peut_gerer('planning', consultant, patron, resp_cuisine)). Défaut démontré avant le correctif (commit 170d16c9) : un compte qui n'avait que le droit absences_motifs corrigeait le motif d'un collègue par la fonction, alors que l'écriture sur absences lui était refusée. Signature, droits d'exécution, messages et codes inchangés ; aucun écran n'appelle la fonction.",
-        "Correctif de la revue de P0-B-04 (lot P0-B-20, commit 27e3e22a) : les rôles par défaut du droit planning de absence_motif_corriger étaient recopiés d'une ancienne définition et omettaient la gouvernante, que la policy absences_update de la base synchronisée porte depuis 20261127_roles_hotel_droits (relu dans pg_policy). La fonction exige désormais user_peut_gerer('planning', consultant, patron, resp_cuisine, gouvernante), comme la policy. Défaut démontré avant le correctif : une gouvernante habilitée aux motifs écrivait directement sur absences et se voyait refuser la fonction (42501 ABSENCE_MOTIF_RESERVE). Matrice des dix profils de la revue sur l'écriture directe et la fonction, et contrôle, rôle par rôle sur les onze rôles de l'application, que la policy et la fonction donnent le même droit planning (devenv/tests/absences.test.mjs). Signature, droits d'exécution, messages et codes inchangés."
+          "Correctif de la revue de P0-B-04 (lot P0-B-20, commit 27e3e22a) : les rôles par défaut du droit planning de absence_motif_corriger étaient recopiés d'une ancienne définition et omettaient la gouvernante, que la policy absences_update de la base synchronisée porte depuis 20261127_roles_hotel_droits (relu dans pg_policy). La fonction exige désormais user_peut_gerer('planning', consultant, patron, resp_cuisine, gouvernante), comme la policy. Défaut démontré avant le correctif : une gouvernante habilitée aux motifs écrivait directement sur absences et se voyait refuser la fonction (42501 ABSENCE_MOTIF_RESERVE). Matrice des dix profils de la revue sur l'écriture directe et la fonction, et contrôle, rôle par rôle sur les onze rôles de l'application, que la policy et la fonction donnent le même droit planning (devenv/tests/absences.test.mjs). Signature, droits d'exécution, messages et codes inchangés."
         ]
       },
       "production": {
@@ -691,6 +691,52 @@
         "policy:storage.objects.documents_storage_update",
         "table:public.documents_fichiers_retires",
         "table:public.documents_fichiers_retires+"
+      ]
+    },
+    {
+      "id": "20261204_planning_operations_atomiques",
+      "source": {
+        "gitCommit": "21d03188f0073af76cb15de5d3cdd17fd3a60e74",
+        "gitRef": "hi-p0b-22 (branche locale, non poussée)",
+        "chemin": "supabase/migrations/20261204_planning_operations_atomiques.sql",
+        "blob": "44866f68d18f1a0f7ec3dbb6c5ac2afa192806bb"
+      },
+      "sha256": "2832663a2e3329afd8b5c5f510f60c812a859e86da7e5b07170f582115cca803",
+      "sha256Local": "2832663a2e3329afd8b5c5f510f60c812a859e86da7e5b07170f582115cca803",
+      "fichierLocal": "20261202100015_app_20261204_planning_operations_atomiques.sql",
+      "dependances": [
+        "20261203_horaires_affectation_garde"
+      ],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-04",
+        "par": "lot P0-B-22",
+        "constats": [
+          "Migration additive : une table neuve (public.planning_operations, journal minimal des opérations du planning, RLS activée sans policy, aucun droit pour anon ni authenticated, service_role complet) et cinq fonctions neuves. Aucune table, colonne, policy ni déclencheur existant n'est modifié ; aucune donnée n'est touchée par la migration.",
+          "planning_appliquer(uuid, text, text, jsonb, jsonb) et planning_annuler(uuid) : SECURITY DEFINER, search_path vide, exécution retirée à public, anon et service_role, accordée à authenticated. planning_refus, planning_resultat et planning_verifier_acteur sont internes, sans droit d'exécution.",
+          "Contrôles repris des policies de shifts (user_can_access_etab et user_peut_gerer('planning', consultant, patron, resp_cuisine, gouvernante)), plus le compte actif, relus sous verrou partagé du profil et des droits. Le consultant n'est pas élargi : il reste borné à ses établissements.",
+          "Concurrence : verrous consultatifs par maison et par jour, pris dans l'ordre, puis verrous de ligne sur les horaires à effacer (FOR UPDATE) et partagés sur les profils et les sources. Aucun verrou global. Limite : une écriture directe dans shifts ne prend pas ces verrous (démontré par devenv/tests/planning-atomique.test.mjs) ; la fermer relève de P0-B-E3.",
+          "Défaut démontré avant le correctif par devenv/tests/planning-atomique.test.mjs (commit 1603b15e, cinq tests rouges sur de vrais comptes locaux) ; les cinq passent sur le moteur, avec la matrice des acteurs et des entrées, l'idempotence, la concurrence, l'annulation et la migration (rejeu, retour arrière, droits).",
+          "Retour arrière : 20261204_planning_operations_atomiques.rollback.sql retire les fonctions puis la table ; aucun horaire n'est touché, seule la trace des opérations part (elles ne s'annulent plus). Revenir d'abord au front d'avant P0-B-22.",
+          "Ordre : après 20261203_horaires_affectation_garde (B-02A), que l'annulation ne contourne jamais. Le front de P0-B-22 appelle ces fonctions : la migration passe avant lui."
+        ]
+      },
+      "production": {
+        "statut": "non-appliquee",
+        "preuves": [
+          "Écrite dans le lot local P0-B-22 le 04.12.2026, branche hi-p0b-22 non poussée ; application en production par Jérémy seulement, hors service, après B-02A et avant le front qui l'appelle (docs/human-intelligence/P0-B-22-LIVRAISON-2026-12-04.md)."
+        ]
+      },
+      "effets": [
+        "fonction:public.planning_annuler",
+        "fonction:public.planning_appliquer",
+        "fonction:public.planning_refus",
+        "fonction:public.planning_resultat",
+        "fonction:public.planning_verifier_acteur",
+        "index:public.planning_operations.planning_operations_etab_cree_idx",
+        "table:public.planning_operations",
+        "table:public.planning_operations+"
       ]
     }
   ],
