@@ -2758,6 +2758,27 @@ html[data-mouvement="reduit"] .ui-card--clickable:active,
 [aria-expanded="true"] > .sc-menu-chevron .sc-menu-chevron-ouvert { opacity: 1; }
 /* Fin d'une catégorie dépliée : un filet court, sous la colonne des cercles. */
 .sc-menu-filet { display: block; flex-shrink: 0; width: 32px; height: 1px; margin: 2px 6px 10px; background: var(--nav-border); }
+/* Fil d'une catégorie dépliée (04.12.2026, à la demande de Jérémy : savoir à
+   quelle catégorie appartient un module) : un trait fin le long de ses
+   modules, à gauche de la colonne des cercles, dans le rail, le menu déplié
+   et la barre de la tablette. Il reste visible quand la tête de la catégorie
+   est sortie de la vue, ne passe ni sous le nom de la catégorie ni sous la
+   pilule, et suit le dépli de la liste. */
+.sc-menu-modules,
+.sc-barre-modules { position: relative; }
+.sc-menu-modules::before,
+.sc-barre-modules::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--nav-active);
+  opacity: 0.3;
+  pointer-events: none;
+}
+.sc-menu-modules::before { left: -7px; bottom: 4px; }
+.sc-barre-modules::before { left: 0; bottom: 0; }
 /* Entrée choisie, et catégorie repliée qui contient le module ouvert :
    l'aplat --nav-active, un cercle dans le rail, une pilule dans le menu
    déplié. --nav-active ne sert pas au survol, posé sur --selection. */

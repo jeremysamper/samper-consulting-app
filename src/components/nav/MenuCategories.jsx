@@ -175,6 +175,7 @@ export default function MenuCategories({ variante = 'ordinateur', menu, currentP
             {deplie && (
               <Deplie
                 id={`sc-cat-liste-${variante}-${categorie.id}`}
+                className={barre ? 'sc-barre-modules' : 'sc-menu-modules'}
                 animer={monteRef.current}
                 style={barre ? stylesBarre.groupe : s.groupe}
               >
@@ -191,10 +192,11 @@ export default function MenuCategories({ variante = 'ordinateur', menu, currentP
 
 // Modules d'une catégorie dépliée. Le mouvement se décide au montage : une
 // liste déjà là ne rejoue pas son entrée quand le menu se redessine. Les
-// entrées arrivent ensemble (.sc-nav-deplie, app.css).
-function Deplie({ id, animer, style, children }) {
+// entrées arrivent ensemble (.sc-nav-deplie, app.css). La classe de la liste
+// porte le fil de la catégorie (.sc-menu-modules, .sc-barre-modules).
+function Deplie({ id, className, animer, style, children }) {
   const [anime] = React.useState(animer);
-  return <div id={id} className={anime ? 'sc-nav-deplie' : undefined} style={style}>{children}</div>;
+  return <div id={id} className={anime ? `${className} sc-nav-deplie` : className} style={style}>{children}</div>;
 }
 
 // Menu de l'ordinateur : la mise en page des lignes et leurs états sont dans
