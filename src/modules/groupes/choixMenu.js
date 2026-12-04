@@ -339,8 +339,13 @@ export function convives(groupe) {
 }
 
 // ── État d'une rubrique (ce qui manque) ────────────────────────────────────
-// { complet, messages: [texte], resume } ; `complet` faux bloque la mention
-// « choix complets », jamais l'enregistrement : un choix partiel se garde.
+// { complet, depasse, messages: [texte], resume } ; `complet` faux bloque la
+// mention « choix complets », jamais l'enregistrement : un choix partiel se
+// garde. La limite d'une rubrique ne bloque pas la saisie : au-delà, `depasse`
+// est vrai et l'écran écrit le compte en rouge (« 3 sur 1 »).
+const limiteDe = (r) => (r.mode === 'carte' ? (Number(r.retenir) || 3) : (Number(r.nombre) || 1));
+const phraseDepasse = (pris, n) => `Limite dépassée : ${pris} choix pour ${n} prévu${n > 1 ? 's' : ''}`;
+
 export function etatRubrique(rubrique, choix, menus, ctx) {
   const r = rubrique.regle;
   const sel = selectionRubrique(rubrique, choix, menus).filter((s) => !s.horsSaison);
@@ -360,36 +365,40 @@ export function etatRubrique(rubrique, choix, menus, ctx) {
   const formules = Array.isArray(r.formules) ? r.formules : [];
   const formule = formuleChoisie(rubrique, choix);
   if (formule?.aucunChoix) return { complet: true, messages, resume: formule.label };
+  const limite = limiteDe(r);
   if (!sel.length) {
     if (r.facultatif) return { complet: true, messages, resume: 'Pas retenu' };
-    return { complet: false, messages: ['À choisir'], resume: 'À choisir' };
+    return { complet: false, messages: ['À choisir'], resume: `0 sur ${limite}` };
   }
   if (formules.length && !formule) messages.push('Formule à choisir');
   if (formule && !formule.premium && sel.some((s) => s.ligne.premium)) {
     messages.push('Pièce premium retenue : formule premium nécessaire');
   }
 
+  const n = limite;
+  const depasse = sel.length > n;
+
   if (r.mode === 'carte') {
-    const n = Number(r.retenir) || 3;
     const v = Number(r.dontVege) || 0;
     const veges = sel.filter((s) => estVege(s.ligne)).length;
-    if (sel.length !== n) messages.push(`${sel.length} retenue${sel.length > 1 ? 's' : ''} sur ${n}`);
+    if (depasse) messages.push(phraseDepasse(sel.length, n));
+    else if (sel.length < n) messages.push(`${sel.length} retenue${sel.length > 1 ? 's' : ''} sur ${n}`);
     if (veges < v) messages.push(`dont ${v} végétarienne à retenir`);
     const total = sel.reduce((s, x) => s + (Number(x.quantite) || 0), 0);
     if (total > 0 && total !== ctx.adultes) messages.push(`${total} assiettes réparties pour ${ctx.adultes} convives`);
     const complet = sel.length === n && veges >= v;
     return {
       complet,
+      depasse,
       messages,
-      resume: total > 0 ? `${sel.length} retenues, ${total} assiettes` : `${sel.length} retenue${sel.length > 1 ? 's' : ''} sur ${n}`,
+      resume: total > 0 ? `${sel.length} sur ${n}, ${total} assiettes` : `${sel.length} sur ${n}`,
       quantitesASaisir: total === 0,
     };
   }
 
   // table
-  const n = Number(r.nombre) || 1;
   if (sel.length < n) messages.push(`${sel.length} sur ${n}`);
-  if (sel.length > n) messages.push(`${sel.length} choisis pour ${n}`);
+  if (depasse) messages.push(phraseDepasse(sel.length, n));
   const chauds = Number(r.auMoinsChaud) || 0;
   if (chauds && sel.filter((s) => s.ligne.chaud).length < chauds) {
     messages.push(`Au moins ${chauds} pièce chaude`);
@@ -397,7 +406,7 @@ export function etatRubrique(rubrique, choix, menus, ctx) {
   const besoinVege = r.versionVege && sel.length === 1 && exigeVersionVege(sel[0].ligne) && ctx.vegetariens > 0;
   if (besoinVege && !versionVege(rubrique, choix)) messages.push('Version végétarienne à choisir');
   const complet = sel.length === n && !messages.some((m) => /à choisir|nécessaire|Au moins/.test(m));
-  return { complet, messages, resume: `${sel.length} sur ${n}` };
+  return { complet, depasse, messages, resume: `${sel.length} sur ${n}` };
 }
 
 // ── Production ─────────────────────────────────────────────────────────────
