@@ -1,8 +1,9 @@
 import React from 'react';
 import { notifyLegacy } from '../../legacy/legacyApi.js';
 import { messageErreur } from '../../utils/messageErreur.js';
-import { chevauche, horairesDuModele } from './planningModeles.js';
+import { horairesDuModele } from './planningModeles.js';
 import { copieHoraire, estPointe, horaireDeplace, idCopie, regleDepot } from './planningGlisser.js';
+import { annulerDuplicationEcrite, ecrireDuplication } from './ecrituresDuplication.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Écritures des gestes de la grille : poser un modèle, déplacer ou copier un
@@ -26,6 +27,14 @@ import { copieHoraire, estPointe, horaireDeplace, idCopie, regleDepot } from './
 
 // Bandeaux d'un dépôt refusé : rien n'a été écrit.
 const REFUS = new Set(['chevauche', 'pointe']);
+
+// Sans pont (aperçu sans base) : les écritures d'une duplication restent sur
+// l'écran, avec des ids fabriqués sur l'appareil.
+const DB_LOCALE = {
+  deleteShifts: async () => {},
+  createShifts: async (liste) => liste.map((s, i) => ({ ...s, id: s.id || 'sd' + Date.now() + '-' + i })),
+  mapShiftFromDB: (s) => s,
+};
 
 // verifier({ ajouts, retraits }) : contrôle de conformité CCNT avant chaque
 // écriture (Planning.jsx, conformiteCcnt.js). Il rend true, tout de suite,
@@ -245,36 +254,21 @@ export function useEcrituresHoraires({ bridge, setPlanning, existants, canWrite,
   // leurs ids et leurs champs (Remplacer n'efface jamais un horaire pointé),
   // sauf là où un autre horaire occupe désormais leur créneau.
   const annulerDuplication = async (geste) => {
-    const partants = geste.crees.map(c => actuel(c.id)).filter(c => c && !estPointe(c));
-    const ids = partants.map(c => c.id);
-    const restants = existantsRef.current.filter(e => !ids.includes(e.id));
-    const aRemettre = geste.remplaces.filter(r => !restants.some(e => e.id !== r.id
-      && e.userId === r.userId && e.date === r.date && chevauche(e.debut, e.fin, r.debut, r.fin)));
-    retirer(ids);
+    let r;
     try {
-      if (bridge && ids.length) await bridge.db.deleteShifts(ids);
+      r = await annulerDuplicationEcrite(bridge ? bridge.db : DB_LOCALE, { operation: geste.operation || null, crees: geste.crees, remplaces: geste.remplaces, existants: existantsRef.current });
     } catch (err) {
-      ajouter(partants);
-      occuper(geste, false);
+      if (err.etape === 'remise') { retirer(err.retires || []); oublier(geste); } else occuper(geste, false);
       notifyLegacy('Annulation impossible. ' + messageErreur(err, 'planning'), 'error');
       return false;
     }
-    if (aRemettre.length < geste.remplaces.length) {
+    retirer(r.retires);
+    if (r.incomplet) {
       notifyLegacy('Certains horaires remplacés ne reviennent pas : un autre horaire occupe leur créneau.', 'warning');
     }
-    if (aRemettre.length) {
-      ajouter(aRemettre);
-      try {
-        if (bridge) {
-          const rows = await bridge.db.createShifts(aRemettre);
-          (rows || []).map(vers).forEach(m => remplacer(m.id, m));
-        }
-      } catch (err) {
-        retirer(aRemettre.map(r => r.id));
-        oublier(geste);
-        notifyLegacy('Annulation impossible. ' + messageErreur(err, 'planning'), 'error');
-        return false;
-      }
+    if (r.remis.length) {
+      ajouter(r.remis);
+      r.remis.forEach(m => remplacer(m.id, m));
     }
     return true;
   };
@@ -322,11 +316,10 @@ export function useEcrituresHoraires({ bridge, setPlanning, existants, canWrite,
   };
 
   // ─── Duplication (fenêtres Dupliquer et « Dupliquer vers… ») ───
-  // Un effacement groupé (ce qui est remplacé) puis une création groupée. Si la
-  // création échoue après l'effacement, les horaires effacés sont remis.
+  // Écritures : ecrituresDuplication.js.
   // mode 'bandeau' : « N horaires copiés. Annuler » ; 'toast' : le message de
   // « Dupliquer vers… ».
-  const appliquerDuplication = async ({ aCreer, aSupprimer }, { mode = 'bandeau' } = {}) => {
+  const appliquerDuplication = async ({ aCreer, aSupprimer }, { mode = 'bandeau', operation = null } = {}) => {
     // Retour sans enregistrer depuis la confirmation CCNT : la fenêtre de
     // duplication reste ouverte (elle garde sa fenêtre ouverte sur une erreur).
     const ok = verifier ? verifier({ ajouts: aCreer, retraits: aSupprimer }) : true;
@@ -338,25 +331,16 @@ export function useEcrituresHoraires({ bridge, setPlanning, existants, canWrite,
     const aEffacer = new Set(aSupprimer);
     const remplaces = existantsRef.current.filter(s => aEffacer.has(s.id));
     let crees;
-    let efface = false;
     try {
-      if (bridge) {
-        if (aSupprimer.length) { await bridge.db.deleteShifts(aSupprimer); efface = true; }
-        const rows = await bridge.db.createShifts(aCreer);
-        crees = (rows || []).map(vers);
-      } else {
-        crees = aCreer.map((s, i) => ({ ...s, id: 'sd' + Date.now() + '-' + i }));
-      }
+      ({ crees } = await ecrireDuplication(bridge ? bridge.db : DB_LOCALE, { operation, plan: { aCreer, aSupprimer }, remplaces }));
     } catch (err) {
-      if (efface) {
-        try { await bridge.db.createShifts(remplaces); } catch { retirer(aSupprimer); }
-      }
+      if (err.compensation === 'echec') retirer(aSupprimer);
       notifyLegacy('Duplication impossible. ' + messageErreur(err, 'planning'), 'error');
       throw err;
     }
     setPlanning(prev => [...prev.filter(s => !aEffacer.has(s.id)), ...crees.filter(c => !prev.some(p => p.id === c.id))]);
     if (mode === 'bandeau') {
-      retenir({ type: 'duplication', n: crees.length }, { type: 'duplication', crees, remplaces, promesse: Promise.resolve() });
+      retenir({ type: 'duplication', n: crees.length }, { type: 'duplication', crees, remplaces, operation, promesse: Promise.resolve() });
     } else {
       let msg = `${crees.length} horaire${crees.length > 1 ? 's' : ''} créé${crees.length > 1 ? 's' : ''}`;
       if (remplaces.length) msg += ` (${remplaces.length} remplacé${remplaces.length > 1 ? 's' : ''})`;

@@ -4,6 +4,7 @@ import { bootDedupeRead, buildPasswordResetRedirectUrl, getSupabaseConfig, inval
 import { resilientFetch } from './netResilience.js';
 import { subscribeResume } from './resumeCoordinator.js';
 import { readText, writeText } from '../utils/storage.js';
+import { horaireDepuisLigne, ligneDepuisHoraire } from '../modules/planning/horairesLignes.js';
 
 // ═══════════════════════════════════════════════════════════════
 // MODULE SUPABASE - Client + helpers pour auth et data
@@ -469,21 +470,7 @@ export function installLegacySupabase() {
     },
 
     async createShift(shift) {
-      const payload = {
-        id: shift.id || ('s' + Date.now() + Math.floor(Math.random() * 1000)),
-        etablissement_id: shift.etablissementId,
-        user_id: shift.userId,
-        date: shift.date,
-        debut: shift.debut,
-        fin: shift.fin,
-        pause: shift.pause ?? 0,
-        poste: shift.poste || null,
-        type_shift: shift.typeShift || 'simple',
-        statut: shift.statut || 'confirmé',
-        pointage_debut: shift.pointageDebut || null,
-        pointage_fin: shift.pointageFin || null,
-        note: shift.note || null,
-      };
+      const payload = ligneDepuisHoraire(shift, shift.id || ('s' + Date.now() + Math.floor(Math.random() * 1000)));
       const { data, error } = await client.from('shifts').insert(payload).select().single();
       if (error) throw error;
       return data;
@@ -494,21 +481,7 @@ export function installLegacySupabase() {
       const list = (shifts || []);
       if (list.length === 0) return [];
       const stamp = Date.now();
-      const payload = list.map((shift, i) => ({
-        id: shift.id || ('s' + stamp + '-' + i + '-' + Math.floor(Math.random() * 1000)),
-        etablissement_id: shift.etablissementId,
-        user_id: shift.userId,
-        date: shift.date,
-        debut: shift.debut,
-        fin: shift.fin,
-        pause: shift.pause ?? 0,
-        poste: shift.poste || null,
-        type_shift: shift.typeShift || 'simple',
-        statut: shift.statut || 'confirmé',
-        pointage_debut: shift.pointageDebut || null,
-        pointage_fin: shift.pointageFin || null,
-        note: shift.note || null,
-      }));
+      const payload = list.map((shift, i) => ligneDepuisHoraire(shift, shift.id || ('s' + stamp + '-' + i + '-' + Math.floor(Math.random() * 1000))));
       const { data, error } = await client.from('shifts').insert(payload).select();
       if (error) throw error;
       return data;
@@ -577,25 +550,10 @@ export function installLegacySupabase() {
     },
 
     // Mapper row DB → objet JS camelCase
+    // Ligne de shifts vers l'horaire de l'écran (horairesLignes.js, partagé
+    // avec les tests de la base locale).
     mapShiftFromDB(row) {
-      if (!row) return null;
-      return {
-        id: row.id,
-        etablissementId: row.etablissement_id,
-        userId: row.user_id,
-        date: row.date,
-        debut: row.debut ? row.debut.slice(0, 5) : '',
-        fin: row.fin ? row.fin.slice(0, 5) : '',
-        pause: row.pause || 0,
-        poste: row.poste || '',
-        typeShift: row.type_shift || 'simple',
-        statut: row.statut || 'confirmé',
-        pointageDebut: row.pointage_debut ? row.pointage_debut.slice(0, 5) : null,
-        pointageFin: row.pointage_fin ? row.pointage_fin.slice(0, 5) : null,
-        // Départ clos d'office (clore_pointages_oublies) ; absent = false.
-        pointageFinAuto: row.pointage_fin_auto === true,
-        note: row.note || '',
-      };
+      return horaireDepuisLigne(row);
     },
 
     // ─── EDGE FUNCTIONS (création/suppression user) ───
