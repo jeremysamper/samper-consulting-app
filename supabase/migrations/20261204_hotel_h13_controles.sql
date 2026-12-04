@@ -77,13 +77,18 @@ create index if not exists idx_sops_menage_checklist on public.sops (etablisseme
 -- de checklist reviennent à la direction ou au droit Inspecter : sans cette
 -- garde, la personne contrôlée retirerait le point critique avant la fin de
 -- son ménage. Une procédure qui n'est pas une checklist reste libre, comme
--- avant (le front déployé ne pose aucune de ces colonnes).
+-- avant (le front déployé ne pose aucune de ces colonnes). Sur une checklist,
+-- seules les colonnes de la liste libre changent sans ce droit : l'ordre, la
+-- date de création ou l'identifiant décident de la checklist choisie par
+-- interventions_controles.
 create or replace function public.sops_menage_garde()
 returns trigger
 language plpgsql
 set search_path = public, pg_temp
 as $$
 declare
+  v_libres constant text[] := array['titre', 'description', 'categorie', 'tags', 'frequence', 'updated_at',
+                                    'roles_designes', 'rappel_actif', 'rappel_moment', 'rappel_heure', 'rappel_jours'];
   v_change boolean;
 begin
   if (select auth.uid()) is null then
@@ -95,9 +100,7 @@ begin
   elsif tg_op = 'UPDATE' then
     v_change := row(new.menage_checklist, new.menage_categories, new.menage_types, new.controle_double_validation, new.controle_photo_requise)
         is distinct from row(old.menage_checklist, old.menage_categories, old.menage_types, old.controle_double_validation, old.controle_photo_requise)
-      or (old.menage_checklist and (new.sections is distinct from old.sections
-                                    or new.actif is distinct from old.actif
-                                    or new.etablissement_id is distinct from old.etablissement_id));
+      or (old.menage_checklist and (to_jsonb(new) - v_libres) is distinct from (to_jsonb(old) - v_libres));
   else
     v_change := old.menage_checklist;
   end if;

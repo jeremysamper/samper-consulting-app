@@ -670,6 +670,12 @@ create function essai.majsop(p_uid text, p_sop text, p_set text) returns jsonb l
 $f$;
 select essai.garder('s1', essai.majsop(:'fdc', 'sop-double', $q$sections = '[{"id":"s1","titre":"Salle de bain","etapes":[{"id":"e1","label":"Lavabo propre","critique":false}]}]'$q$)) \g /dev/null
 select essai.garder('s2', essai.majsop(:'fdc', 'sop-suite', 'actif = false')) \g /dev/null
+select essai.garder('s2b', essai.majsop(:'fdc', 'sop-generique', 'ordre = -10')) \g /dev/null
+select essai.garder('s2c', essai.majsop(:'fdc', 'sop-generique', 'created_at = now() - interval ''10 years''')) \g /dev/null
+select essai.verifier('ni l''ordre ni la date de création d''une checklist ne changent : ils décident de la checklist choisie',
+  essai.code(essai.r('s2b')) = 'MENAGE_REGLAGE_RESERVE' and essai.code(essai.r('s2c')) = 'MENAGE_REGLAGE_RESERVE'
+  and (select ordre from public.sops where id = 'sop-generique') is distinct from -10,
+  concat_ws(' ', essai.r('s2b'), essai.r('s2c'))) \g /dev/null
 select essai.garder('s3', essai.sous(:'fdc', $q$with u as (delete from public.sops where id = 'sop-double' returning 1) select jsonb_build_object('n', count(*)) from u$q$)) \g /dev/null
 select essai.verifier('la femme de chambre ne change pas les étapes, l''état ni l''existence d''une checklist de ménage',
   essai.code(essai.r('s1')) = 'MENAGE_REGLAGE_RESERVE' and essai.code(essai.r('s2')) = 'MENAGE_REGLAGE_RESERVE'
