@@ -106,7 +106,14 @@ test('appareil partagé : l\'arrivée de A, restée en file, n\'est pas rejouée
   expect(pointages(), 'rien n\'est appliqué sous B').toBe('-|-');
   expect(journal(uuid), 'rien n\'arrive au serveur').toBe('aucun');
   expect(await enFile(uuid), 'l\'élément de A reste en file').toBe(true);
+  // Caches de données du service worker (offlineCaches.js) : remplis pendant
+  // la session de B, vidés à sa déconnexion ; la file, elle, reste.
+  const cachesDeDonnees = () => page.evaluate(async () => (await caches.keys()).filter((n) => n.startsWith('sb-') || n === 'supabase-cache').sort());
+  await expect.poll(cachesDeDonnees, { timeout: 10_000, message: 'la session de B a rempli au moins un cache de données' }).not.toEqual([]);
+  const pendantB = await cachesDeDonnees();
   await deconnecter();
+  await expect.poll(cachesDeDonnees, { timeout: 10_000, message: 'caches de données vidés à la déconnexion' }).toEqual([]);
+  test.info().annotations.push({ type: 'mesure', description: `caches de données pendant la session de B : ${pendantB.join(', ')} ; après sa déconnexion : aucun` });
   expect(await enFile(uuid), 'la déconnexion ne purge pas la file').toBe(true);
   await connecter(A);
   await retourDuReseau();
