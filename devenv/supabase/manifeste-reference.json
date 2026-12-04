@@ -859,6 +859,47 @@
       "effets": [
         "table:public.shifts"
       ]
+    },
+    {
+      "id": "20261204c_planning_garde_chevauchement",
+      "source": {
+        "gitCommit": "9a97b668c383297c9d437784691066430f7c75ca",
+        "gitRef": "hi-p0b-e3 (branche locale, non poussée)",
+        "chemin": "supabase/migrations/20261204c_planning_garde_chevauchement.sql",
+        "blob": "5731b14c80bc70a7f4a652b836dffa36d41783e5"
+      },
+      "sha256": "05d2d8283a6dd90f630651b5630d26400a6cf43dc845bda3e5379d266bad96c7",
+      "sha256Local": "05d2d8283a6dd90f630651b5630d26400a6cf43dc845bda3e5379d266bad96c7",
+      "fichierLocal": "20261202100019_app_20261204c_planning_garde_chevauchement.sql",
+      "dependances": [
+        "20261204b_planning_fermeture_suppression"
+      ],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-04",
+        "par": "lot P0-B-E3 (E3-C2, variante par instruction en portée maison tranchée par le Lead sur délégation de Jérémy)",
+        "constats": [
+          "Migration additive : une fonction SECURITY DEFINER (search_path vide, aucun droit d'exécution accordé) et deux déclencheurs par instruction sur public.shifts, insertion et mise à jour. Aucune table, colonne, policy ni droit de table n'est modifié ; aucune donnée n'est touchée.",
+          "Règle : une personne ne peut avoir deux horaires qui se recoupent dans la même maison ; intervalle [début, fin), bornes jointives permises ; règle de nuit du moteur ; horaire vide ignoré ; jours passés compris ; portée maison seule. Refus 23P01, détail HORAIRE_CHEVAUCHEMENT, message en clair.",
+          "Jamais contrôlé : une mise à jour qui ne change ni la personne, ni la maison, ni le jour, ni le début, ni la fin ; les colonnes de pointage ne sont jamais lues. Les chevauchements déjà là restent tels quels (23 paires dans la maison Démo en production, relevé E3-C3 du 04.12.2026). La vitrine écrit en mode réplique et ne passe pas par la garde.",
+          "Verrous consultatifs sur les clés du moteur (planning|maison|jour, la veille, le jour et le lendemain), rassemblées pour toute l'instruction et prises triées par maison puis par jour : un ajout direct et une opération du moteur sur les mêmes jours passent l'un après l'autre. Verrou mortel résiduel dans un cas étroit (mise à jour directe d'un horaire que le moteur remplace au même moment) : refus 40P01 sans perte, accepté par le Lead, message de l'écran à relire puis réessayer.",
+          "Garde d'ordre : la migration lève PLANNING_GARDE_SANS_FERMETURE et ne change rien tant que authenticated garde le droit DELETE sur public.shifts. Dépendance de production : 20261204b_planning_fermeture_suppression appliquée avant, puis B-02A, puis cette garde.",
+          "Démontré par devenv/tests/planning-garde-chevauchement.test.mjs (garde officielle posée sur des chevauchements déjà là, comparée aux variantes par ligne et par instruction des deux portées ; migration rejouée, retirée, reprise, refusée sans a2).",
+          "Retour arrière : 20261204c_planning_garde_chevauchement.rollback.sql retire les deux déclencheurs puis la fonction ; le schéma public revient octet pour octet. À jouer avant le retour arrière de a2."
+        ]
+      },
+      "production": {
+        "statut": "non-appliquee",
+        "preuves": [
+          "Écrite dans le lot local P0-B-E3 le 04.12.2026, branche hi-p0b-e3 non poussée ; application en production par Jérémy seulement, en dernier : après le moteur, planning_supprimer et le front V2, a2 puis B-02A (docs/human-intelligence/P0-B-E3-LIVRAISON-2026-12-04.md, section 21)."
+        ]
+      },
+      "effets": [
+        "declencheur:public.shifts.trg_shifts_verif_chevauchement_ins",
+        "declencheur:public.shifts.trg_shifts_verif_chevauchement_maj",
+        "fonction:public.shifts_verif_chevauchement"
+      ]
     }
   ],
   "sandboxOverlays": [
