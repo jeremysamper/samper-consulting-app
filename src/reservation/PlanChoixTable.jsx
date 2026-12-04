@@ -92,7 +92,7 @@ export default function PlanChoixTable({ salles, choisie, onChoisir }) {
               const h = d.hauteur * c.k;
               const nom = d.type === 'zone' ? d.libelle : NOM_DECOR[d.type];
               // Le libellé tient s'il loge son plus long mot, sur deux lignes au plus.
-              const mot = nom ? Math.max(...nom.split(/s+/).map((x) => x.length)) : 0;
+              const mot = nom ? Math.max(...nom.split(/\s+/).map((x) => x.length)) : 0;
               const lignes = nom && nom.length * 7 + 8 > w ? 2 : 1;
               return (
                 <div
