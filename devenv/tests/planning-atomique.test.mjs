@@ -1279,17 +1279,25 @@ testSchema('migration : rejeu idempotent, retour arrière (horaires intacts, rej
     || ':' || (select count(*) from pg_policies where tablename = 'planning_operations')
     || ':' || (select string_agg(proname || '=' || prosecdef || '/' || coalesce(array_to_string(proconfig, ';'), ''), ',' order by proname) from pg_proc where pronamespace = 'public'::regnamespace and proname in ('planning_appliquer', 'planning_annuler'))`;
   const DONNEES = `(select count(*) || ':' || md5(coalesce(string_agg(to_jsonb(s)::text, ',' order by s.id), '')) from public.shifts s)`;
+  const JOURNAL = `(select count(*) || ':' || md5(coalesce(string_agg(to_jsonb(o)::text, ',' order by o.id), '')) from public.planning_operations o)`;
+  // Une ligne de journal posée dans la transaction : le retour arrière
+  // ordinaire doit la garder (D2), la reprise la retrouver intacte.
   const r = lignesSortie(psql(`begin;
+insert into public.planning_operations (id, etablissement_id, acteur_id, type, empreinte, crees, supprimes)
+  values (gen_random_uuid(), (select id from public.etablissements order by id limit 1), 'temoin-d2', 'semaines', 'temoin', '[{"id":"x"}]'::jsonb, '[{"id":"y","note":"remplacé"}]'::jsonb);
 select 'depart=' || ${ETAT};
 select 'empreinte_depart=' || ${EMPREINTE};
 select 'droits=' || ${DROITS};
 select 'donnees=' || ${DONNEES};
+select 'journal=' || ${JOURNAL};
 ${sansTransaction(MIGRATION)}
 select 'rejeu=' || ${ETAT};
 select 'empreinte_rejeu=' || ${EMPREINTE};
 ${sansTransaction(RETOUR)}
 select 'retour=' || ${ETAT};
 select 'donnees_retour=' || ${DONNEES};
+select 'journal_retour=' || ${JOURNAL};
+select 'acces_retour=' || has_table_privilege('authenticated', 'public.planning_operations', 'select') || '/' || has_table_privilege('anon', 'public.planning_operations', 'select') || '/' || (select relrowsecurity from pg_class where oid = 'public.planning_operations'::regclass);
 ${sansTransaction(RETOUR)}
 select 'retour_rejeu=' || ${ETAT};
 ${sansTransaction(MIGRATION)}
@@ -1297,20 +1305,73 @@ select 'reprise=' || ${ETAT};
 select 'empreinte_reprise=' || ${EMPREINTE};
 select 'droits_reprise=' || ${DROITS};
 select 'donnees_fin=' || ${DONNEES};
+select 'journal_fin=' || ${JOURNAL};
 rollback;`));
   assert.equal(r.depart, '5:true', 'migration installée dans la base locale');
   assert.equal(r.rejeu, '5:true');
   assert.equal(r.empreinte_rejeu, r.empreinte_depart, 'rejeu idempotent');
-  assert.equal(r.retour, '0:false', 'retour arrière complet');
+  assert.equal(r.retour, '0:true', 'retour arrière ordinaire : fonctions retirées, journal gardé (D2)');
   assert.equal(r.donnees_retour, r.donnees, 'le retour arrière ne touche aucun horaire');
-  assert.equal(r.retour_rejeu, '0:false', 'retour arrière rejouable');
+  assert.equal(r.journal_retour, r.journal, 'le journal et ses lignes restent intacts');
+  assert.equal(r.acces_retour, 'false/false/true', 'journal gardé illisible : ni authenticated ni anon, RLS active');
+  assert.equal(r.retour_rejeu, '0:true', 'retour arrière rejouable');
   assert.equal(r.reprise, '5:true');
+  assert.equal(r.journal_fin, r.journal, 'la reprise retrouve le journal intact');
   assert.equal(r.empreinte_reprise, r.empreinte_depart, 'reprise identique');
   assert.equal(r.droits_reprise, r.droits);
   assert.equal(r.droits, 'anon=false/false/false,authenticated=true/true/false,service_role=false/false/true:true:0:planning_annuler=true/search_path="",planning_appliquer=true/search_path=""',
     'exécution pour authenticated seulement, journal sous RLS sans policy, SECURITY DEFINER et search_path vide');
   assert.equal(r.donnees_fin, r.donnees);
   assert.equal(psql(`select ${ETAT};`), '5:true', 'état d\'origine après l\'annulation de la transaction');
+});
+
+// D2 (04.12.2026, lot P0-B-E3) : retirer le journal est une procédure
+// distincte, refusée tant que les fonctions sont là ou sans confirmation.
+const DEMANTELEMENT = fichier('20261204_planning_operations_atomiques.rollback-demantelement.sql');
+testSchema('démantèlement du journal : procédure distincte, refusée avec les fonctions installées ou sans confirmation (rien ne change), puis table retirée et migration rejouable ; horaires intacts', () => {
+  const ETAT = `(select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname in ('planning_appliquer', 'planning_annuler', 'planning_verifier_acteur', 'planning_resultat', 'planning_refus'))
+    || ':' || (to_regclass('public.planning_operations') is not null)`;
+  const DONNEES = `(select count(*) || ':' || md5(coalesce(string_agg(to_jsonb(s)::text, ',' order by s.id), '')) from public.shifts s)`;
+  const refus = (sql) => {
+    try { psql(sql); } catch (e) { return String(e.stderr || e.message); }
+    return null;
+  };
+  const avant = psql(`select ${ETAT} || '|' || ${DONNEES};`);
+
+  // Fonctions encore installées : refus, même confirmé.
+  const r1 = refus(`begin;
+set local samper.planning_demantelement = 'confirme';
+${sansTransaction(DEMANTELEMENT)}
+rollback;`);
+  assert.match(String(r1), /PLANNING_DEMANTELEMENT_REFUSE/, 'refus nommé');
+  assert.match(String(r1), /fonctions du moteur sont encore installées/);
+  // Retour arrière ordinaire joué, mais sans confirmation : refus.
+  const r2 = refus(`begin;
+${sansTransaction(RETOUR)}
+${sansTransaction(DEMANTELEMENT)}
+rollback;`);
+  assert.match(String(r2), /PLANNING_DEMANTELEMENT_REFUSE/);
+  assert.match(String(r2), /confirmation absente/);
+  assert.equal(psql(`select ${ETAT} || '|' || ${DONNEES};`), avant, 'deux refus : rien n\'a changé');
+
+  // Ordre complet, confirmé : table retirée, rejouable, puis migration rejouée.
+  const r = lignesSortie(psql(`begin;
+select 'donnees=' || ${DONNEES};
+${sansTransaction(RETOUR)}
+set local samper.planning_demantelement = 'confirme';
+${sansTransaction(DEMANTELEMENT)}
+select 'demantele=' || ${ETAT};
+select 'donnees_demantele=' || ${DONNEES};
+${sansTransaction(DEMANTELEMENT)}
+select 'demantele_rejeu=' || ${ETAT};
+${sansTransaction(MIGRATION)}
+select 'reprise=' || ${ETAT};
+rollback;`));
+  assert.equal(r.demantele, '0:false', 'fonctions et journal retirés');
+  assert.equal(r.donnees_demantele, r.donnees, 'aucun horaire touché');
+  assert.equal(r.demantele_rejeu, '0:false', 'sans la table, le démantèlement ne fait rien');
+  assert.equal(r.reprise, '5:true', 'la migration se rejoue sur une base démantelée');
+  assert.equal(psql(`select ${ETAT} || '|' || ${DONNEES};`), avant, 'état d\'origine après l\'annulation de la transaction');
 });
 
 // Les fonctions SECURITY DEFINER passent outre la RLS de shifts : elles
