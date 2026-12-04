@@ -138,6 +138,18 @@ export function mapChambre(r) {
     ordre: Number(r.ordre) || 0,
     actif: r.actif !== false,
     updatedAt: r.updated_at || null,
+    // Refonte Hôtel, migration H11a : lues quand la colonne existe. Avant
+    // elle, hors service se lit dans l'ancien statut de ménage.
+    batiment: r.batiment || '',
+    secteur: r.secteur || '',
+    surfaceM2: r.surface_m2 == null ? null : Number(r.surface_m2),
+    lits: r.lits == null ? null : Number(r.lits),
+    accessible: r.accessible === true,
+    horsService: r.hors_service == null ? r.statut_menage === 'hors_service' : r.hors_service === true,
+    horsServiceJusquAu: r.hors_service_jusqu_au || null,
+    horsServiceOrdreId: r.hors_service_ordre_id || null,
+    nePasDerangerDepuis: r.ne_pas_deranger_depuis || null,
+    nePasDerangerJusquA: r.ne_pas_deranger_jusqu_a || null,
   };
 }
 

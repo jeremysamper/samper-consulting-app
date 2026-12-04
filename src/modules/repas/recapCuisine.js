@@ -23,7 +23,7 @@ import { ageAu } from '../hebergement/serieHotel.js';
 
 // Les services de réservation de table qui comptent pour un repas de l'hôtel.
 const SERVICES_DU_REPAS = { petit_dejeuner: [], dejeuner: ['midi', 'brunch'], diner: ['soir'] };
-const RESAS_ANNULEES = new Set(['annule', 'annulee', 'annulée', 'refuse', 'refusee', 'no_show', 'demande']);
+export const RESAS_ANNULEES = new Set(['annule', 'annulee', 'annulée', 'refuse', 'refusee', 'no_show', 'demande']);
 // Âge sous lequel un occupant compte comme enfant (même seuil que la taxe de
 // séjour la plus courante) ; la cuisine lit surtout l'âge écrit.
 const AGE_ENFANT = 16;
