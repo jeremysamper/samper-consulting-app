@@ -5,9 +5,10 @@
 //
 // Le premier parcours reproduit le défaut tel qu'il est aujourd'hui : V0 efface
 // la semaine cible par DELETE direct, l'insertion est refusée, la semaine est
-// perdue. Aucune protection serveur n'est encore arbitrée (options a et c du
-// plan : fermeture d'un accès direct à shifts, point d'arrêt). Le second
-// parcours, attendu une fois la protection en place, reste en todo nommé.
+// perdue. Aucune protection serveur n'est encore arbitrée (options a, c et d
+// d'E3-05 : fermeture d'un accès direct à shifts, point d'arrêt). Le second
+// parcours joue le prototype a2 en variante locale ; le parcours attendu une
+// fois la protection livrée reste en todo nommé.
 import { test, expect } from '@playwright/test';
 import { lireGenerations } from '../../devenv/scripts/generations-pwa.mjs';
 import { PERSONAS, MOT_DE_PASSE_LOCAL } from '../../devenv/scripts/generer-donnees.mjs';
@@ -112,4 +113,41 @@ test('reproduction : V0 installé, Remplacer, personne désactivée après l\'ap
   verifierTentatives(tentatives);
 });
 
+// Prototype de l'option a d'E3-05, variante a2, jamais livrée (point
+// d'arrêt) : le droit DELETE de authenticated sur shifts est retiré le temps
+// du parcours, puis remis dans un finally et comparé octet pour octet
+// (relacl). Le vrai V0 fait le même geste : son effacement est refusé, il
+// s'arrête avant de créer, le refus s'affiche. La variante a1 (policy
+// retirée) est mesurée à part (devenv/tests/planning-fermeture-suppression
+// .test.mjs) : effacement muet, Remplacer qui ajoute à côté.
+const DROITS_SHIFTS = 'select array_to_string(relacl, \',\') from pg_class where oid = \'public.shifts\'::regclass;';
+test('variante E3-05 a2 (prototype local, droit DELETE retiré à authenticated) : V0 installé, Remplacer, personne désactivée après l\'aperçu : la semaine cible reste intacte et le refus s\'affiche', async () => {
+  const { V0 } = lireGenerations();
+  const tentatives = [];
+  const avant = psql(DROITS_SHIFTS);
+  expect(avant, 'droit DELETE de authenticated en place au départ').toMatch(/authenticated=[a-zA-Z]*d[a-zA-Z]*\/postgres/);
+  const serveur = await servir(V0.racine);
+  const contexte = await ouvrirNavigateur(nouveauProfil('v0-planning-a2'), tentatives);
+  try {
+    poser(DONNEES);
+    psql('revoke delete on public.shifts from authenticated;');
+    const page = await contexte.newPage();
+    await parcoursV0(page, V0);
+    await expect(page.getByText(/Duplication impossible\. Vous n'avez pas le droit de faire cette action\./).first()).toBeVisible();
+    expect(idsSemaine(S2), 'semaine cible intacte').toEqual(['e2e-ac-1x', 'e2e-ac-1y']);
+    expect(idsSemaine(S1), 'semaine source intacte').toEqual(['e2e-ac-1a', 'e2e-ac-1b']);
+    expect(psql(`select count(*) from public.shifts where etablissement_id = '${A}' and date between '${S2}' and '${jour(S2, 6)}';`), 'aucune copie écrite').toBe('2');
+    expect(psql(`select count(*) from public.planning_operations where etablissement_id = '${A}' and cree_le >= ${sqlTexte(debut)}::timestamptz;`), 'V0 ne passe pas par le moteur').toBe('0');
+    expect(await entreeDeLaPage(page)).toBe(V0.entree);
+  } finally {
+    psql('grant delete on public.shifts to authenticated;');
+    await contexte.close();
+    await serveur.arreter();
+  }
+  expect(psql(DROITS_SHIFTS), 'droits de shifts remis octet pour octet').toBe(avant);
+  verifierTentatives(tentatives);
+});
+
+// La protection n'est pas livrée : la base de production garde la
+// suppression directe, ce parcours attend l'arbitrage.
 test.fixme('P0-B : V0 installé, Remplacer, personne désactivée après l\'aperçu : la semaine cible reste intacte (protection serveur, E3-05 options a ou c, arbitrage)', async () => {});

@@ -1,0 +1,315 @@
+// Prototype de l'étape 2 d'E3-05 (lot P0-B-E3) : fermer la suppression
+// directe d'horaires pour authenticated. Variante de test locale, jamais
+// livrée : aucun fichier de migration, manifeste inchangé, point d'arrêt
+// (arbitrage ChatGPT puis Jérémy). Deux façons de fermer :
+//   a1, retrait de la policy shifts_delete : un DELETE direct ne voit plus
+//       aucune ligne, réussit et n'efface rien, sans erreur ;
+//   a2, retrait du droit DELETE de authenticated sur shifts : un DELETE
+//       direct est refusé (42501), l'écran le voit.
+// Chaque variante est validée le temps de ses mesures (les appels passent par
+// l'API avec de vrais jetons), puis remise dans un finally et comparée à son
+// état de départ, octet pour octet : policy telle que pg_policy la rend
+// (commande, rôles, expression) et droits de la table (relacl). La policy est
+// remise depuis sa définition effective, relue dans pg_policy avant le
+// retrait : celle du schéma de référence est plus ancienne
+// (20261127_roles_hotel_droits y ajoute gouvernante après lui).
+//
+// Mesuré sans fermeture, puis sous a1 et sous a2, B-02A en place :
+//   - V2 : planning_supprimer par suppressionHoraires.js ;
+//   - V0 (1603b15e, écritures de la duplication extraites du commit, avec les
+//     mêmes appels que son pont) : Remplacer avec une personne désactivée
+//     après l'aperçu, Remplacer avec des personnes actives, suppression d'un
+//     horaire (même requête que V0 et que l'application historique,
+//     components/supabase.js) ;
+//   - la suppression d'une maison par le consultant (Paramètres), qui efface
+//     ses horaires en cascade.
+//
+// Phase schéma seulement (DDL sur des objets partagés, un fichier à la
+// fois). Base locale ; maisons, profils et comptes d'essai (MARQUE).
+import { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { clientAnonyme, clientService, psql, sqlTexte, testSchema } from './outils.mjs';
+import { MOT_DE_PASSE_LOCAL } from '../scripts/generer-donnees.mjs';
+import { supprimerHoraires } from '../../src/modules/planning/suppressionHoraires.js';
+import { horaireDepuisLigne } from '../../src/modules/planning/horairesLignes.js';
+
+const V0 = '1603b15e';
+const MARQUE = `essai-e3f-${Date.now().toString(36)}`;
+const L = sqlTexte;
+const RACINE = fileURLToPath(new URL('../..', import.meta.url));
+
+// État de la suppression directe : policy et droits de la table.
+const ETAT = `select coalesce((select p.polname || '|' || p.polcmd::text || '|' || p.polpermissive::text || '|' || array_to_string(p.polroles::regrole[]::text[], ',') || '|' || pg_get_expr(p.polqual, p.polrelid)
+    from pg_policy p where p.polrelid = 'public.shifts'::regclass and p.polname = 'shifts_delete'), 'policy absente')
+  || '#' || (select array_to_string(relacl, ',') from pg_class where oid = 'public.shifts'::regclass);`;
+// Définition effective de la policy, relue avant le retrait.
+const DEFINITION_POLICY = `select 'create policy shifts_delete on public.shifts as '
+    || case when p.polpermissive then 'permissive' else 'restrictive' end
+    || ' for delete to ' || array_to_string(array(select quote_ident(r::regrole::text) from unnest(p.polroles) r), ', ')
+    || ' using (' || pg_get_expr(p.polqual, p.polrelid) || ');'
+  from pg_policy p where p.polrelid = 'public.shifts'::regclass and p.polname = 'shifts_delete' and p.polcmd = 'd' and p.polwithcheck is null;`;
+const VARIANTES = {
+  a1: { fermer: 'drop policy shifts_delete on public.shifts;', remise: () => psql(DEFINITION_POLICY) },
+  a2: { fermer: 'revoke delete on public.shifts from authenticated;', remise: () => 'grant delete on public.shifts to authenticated;' },
+};
+
+const comptes = [];
+const clients = [];
+const profils = [];
+const maisons = [];
+let service;
+let consultant;
+let ancien;
+let n = 0;
+const jour = (debut, i) => {
+  const d = new Date(`${debut}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + i);
+  return d.toISOString().slice(0, 10);
+};
+const codeDe = (e) => (e ? `${e.code || ''} ${e.details || ''}`.trim() : 'aucune');
+
+// Extrait un module du commit et ses imports relatifs (modèle de
+// contract-anciens-clients-rh.test.mjs).
+function extraire(commit, depart, dossier) {
+  const vus = new Set();
+  const pile = [depart];
+  while (pile.length) {
+    const rel = pile.pop();
+    if (vus.has(rel)) continue;
+    vus.add(rel);
+    const texte = execFileSync('git', ['show', `${commit}:${rel}`], { cwd: RACINE, encoding: 'utf8' });
+    const cible = path.join(dossier, rel);
+    fs.mkdirSync(path.dirname(cible), { recursive: true });
+    fs.writeFileSync(cible, texte);
+    for (const m of texte.matchAll(/^\s*(?:import|export)\s[^'"]*?from\s+['"](\.{1,2}\/[^'"]+)['"]/gm)) {
+      pile.push(path.posix.normalize(path.posix.join(path.posix.dirname(rel), m[1])));
+    }
+  }
+  return vus;
+}
+
+async function compteEssai(libelle, role, maisonsDe) {
+  const email = `${MARQUE}-${libelle}@essai.test`;
+  const { data, error } = await service.auth.admin.createUser({ email, password: MOT_DE_PASSE_LOCAL, email_confirm: true });
+  if (error) throw new Error(`compte d'essai ${libelle} : ${error.message}`);
+  const uid = data.user.id;
+  comptes.push(uid);
+  psql(`insert into public.profiles (id, email, prenom, nom, role, etablissement_ids, actif)
+    values (${L(uid)}, ${L(email)}, 'Essai', ${L(libelle)}, ${L(role)}, array[${maisonsDe.map(L).join(',')}]::text[], true);`);
+  const client = clientAnonyme();
+  clients.push(client);
+  const r = await client.auth.signInWithPassword({ email, password: MOT_DE_PASSE_LOCAL });
+  if (r.error) throw new Error(`connexion du compte d'essai ${libelle} : ${r.error.message}`);
+  return { id: uid, client };
+}
+
+// Une maison d'essai, deux personnes, deux semaines : source lundi et mardi
+// 9 h à 14 h, cible lundi 10 h à 15 h et mardi 8 h à 12 h.
+let CIBLE;
+let SOURCE;
+let JOUR;
+function maison(nom, gerant) {
+  const id = `${MARQUE}-${nom}`;
+  maisons.push(id);
+  psql(`insert into public.etablissements (id, nom) values (${L(id)}, ${L(`Maison ${id}`)});
+update public.profiles set etablissement_ids = array_append(etablissement_ids, ${L(id)}) where id = ${L(gerant.id)};`);
+  const equipe = [randomUUID(), randomUUID()];
+  equipe.forEach((p, i) => {
+    profils.push(p);
+    psql(`insert into public.profiles (id, email, prenom, nom, role, etablissement_ids, actif)
+      values (${L(p)}, ${L(`${MARQUE}-${nom}-${i}@essai.test`)}, 'Essai', ${L(`${nom}-${i}`)}, 'cuisinier', array[${L(id)}]::text[], true);`);
+  });
+  const lignes = [];
+  equipe.forEach((p) => {
+    lignes.push([p, jour(SOURCE, 0), '09:00', '14:00'], [p, jour(SOURCE, 1), '09:00', '14:00'], [p, jour(CIBLE, 0), '10:00', '15:00'], [p, jour(CIBLE, 1), '08:00', '12:00']);
+  });
+  psql(`insert into public.shifts (id, etablissement_id, user_id, date, debut, fin, poste) values
+${lignes.map(([p, d, de, fi]) => `(${L(`${MARQUE}-h-${(n += 1)}`)}, ${L(id)}, ${L(p)}, ${L(d)}, ${L(de)}, ${L(fi)}, 'cuisinier')`).join(',\n')};`);
+  return { id, equipe };
+}
+const lire = (m) => JSON.parse(psql(`select coalesce(json_agg(s order by s.date, s.debut, s.id), '[]') from public.shifts s where s.etablissement_id = ${L(m)};`)).map(horaireDepuisLigne);
+const semaineCible = (m) => psql(`select coalesce(string_agg(id || '@' || date || ' ' || debut || '-' || fin, ',' order by id), '') from public.shifts where etablissement_id = ${L(m)} and date between ${L(CIBLE)} and ${L(jour(CIBLE, 6))};`);
+const plage = (t) => `tsrange(${t}.date + ${t}.debut, ${t}.date + ${t}.fin + case when ${t}.fin < ${t}.debut then interval '1 day' else interval '0' end, '[)')`;
+const chevauchements = (m) => Number(psql(`select count(*) from public.shifts a join public.shifts b on a.user_id = b.user_id and a.id < b.id and ${plage('a')} && ${plage('b')} where a.etablissement_id = ${L(m)};`));
+
+// Le pont de V0, mêmes requêtes que legacySupabase.js de 1603b15e
+// (deleteShifts, createShifts, deleteShift) ; lignes de V0 (horairesLignes.js
+// extrait du commit).
+const pontV0 = (client) => ({
+  async deleteShifts(ids) {
+    const list = (ids || []).filter(Boolean);
+    if (list.length === 0) return;
+    const { error } = await client.from('shifts').delete().in('id', list);
+    if (error) throw error;
+  },
+  async deleteShift(id) {
+    const { error } = await client.from('shifts').delete().eq('id', id);
+    if (error) throw error;
+  },
+  async createShifts(shifts) {
+    const list = shifts || [];
+    if (list.length === 0) return [];
+    const stamp = Date.now();
+    const payload = list.map((s, i) => ancien.ligneDepuisHoraire(s, s.id || (`s${stamp}-${i}-${Math.floor(Math.random() * 1000)}`)));
+    const { data, error } = await client.from('shifts').insert(payload).select();
+    if (error) throw error;
+    return data;
+  },
+  mapShiftFromDB: (r) => ancien.horaireDepuisLigne(r),
+});
+const pontV2 = (client) => ({
+  async planningSupprimer({ etablissementId, horaires }) {
+    const { data, error } = await client.rpc('planning_supprimer', { p_etablissement_id: etablissementId, p_horaires: horaires });
+    if (error) throw error;
+    return data;
+  },
+});
+
+async function remplacerV0(patron, m, { desactiver = null } = {}) {
+  const existants = lire(m.id);
+  const plan = ancien.planSemaines({ debutSource: SOURCE, offsets: [7], existants, personneId: null, remplacer: true, estAbsent: null, etablissementId: m.id, aPartirDu: JOUR });
+  const remplaces = existants.filter((s) => plan.aSupprimer.includes(s.id));
+  if (desactiver) psql(`update public.profiles set actif = false where id = ${L(desactiver)};`);
+  try {
+    await ancien.ecrireDuplication(pontV0(patron.client), { operation: null, plan, remplaces });
+    return { err: null, plan };
+  } catch (err) {
+    return { err, plan };
+  }
+}
+
+// Une colonne de la matrice : chaque geste sur une maison neuve.
+async function mesurer(t, nom) {
+  const patron = await compteEssai(`patron-${nom}`, 'patron', []);
+  const r = {};
+
+  const m1 = maison(`${nom}-desact`, patron);
+  const avant1 = semaineCible(m1.id);
+  const d1 = await remplacerV0(patron, m1, { desactiver: m1.equipe[0] });
+  r.v0RemplacerDesactivee = { erreur: codeDe(d1.err), compensation: d1.err?.compensation || null, intacte: semaineCible(m1.id) === avant1, cible: semaineCible(m1.id) };
+
+  const m2 = maison(`${nom}-actif`, patron);
+  const avant2 = semaineCible(m2.id);
+  const d2 = await remplacerV0(patron, m2);
+  r.v0RemplacerActif = { erreur: codeDe(d2.err), compensation: d2.err?.compensation || null, inchangee: semaineCible(m2.id) === avant2, lignes: lire(m2.id).filter((s) => s.date >= CIBLE).length, chevauchements: chevauchements(m2.id) };
+
+  const m3 = maison(`${nom}-un`, patron);
+  const un = lire(m3.id)[0];
+  let e3 = null;
+  try { await pontV0(patron.client).deleteShift(un.id); } catch (err) { e3 = err; }
+  r.v0SuppressionUnitaire = { erreur: codeDe(e3), toujoursLa: psql(`select count(*) from public.shifts where id = ${L(un.id)};`) === '1' };
+
+  const v2 = lire(m3.id).filter((s) => s.id !== un.id).slice(0, 2);
+  let e4 = null;
+  let res4 = null;
+  try { res4 = await supprimerHoraires(pontV2(patron.client), { etablissementId: m3.id, horaires: v2 }); } catch (err) { e4 = err; }
+  r.v2PlanningSupprimer = { erreur: codeDe(e4), supprimes: res4?.supprimes?.length ?? 0, restants: Number(psql(`select count(*) from public.shifts where id in (${v2.map((s) => L(s.id)).join(',')});`)) };
+
+  const m4 = maison(`${nom}-cascade`, consultant);
+  const { error: e5 } = await consultant.client.from('etablissements').delete().eq('id', m4.id);
+  r.cascadeMaison = { erreur: codeDe(e5), horairesRestants: Number(psql(`select count(*) from public.shifts where etablissement_id = ${L(m4.id)};`)) };
+
+  t.diagnostic(`${nom} : ${JSON.stringify(r)}`);
+  return r;
+}
+
+async function avecVariante(nom, f) {
+  const v = VARIANTES[nom];
+  const avant = psql(ETAT);
+  const remise = v.remise();
+  assert.match(remise, /^(create policy shifts_delete|grant delete)/, `${nom} : remise prête avant la fermeture`);
+  try {
+    psql(v.fermer);
+    return await f(psql(ETAT));
+  } finally {
+    psql(remise);
+    assert.equal(psql(ETAT), avant, `${nom} remise octet pour octet (policy et droits de shifts)`);
+  }
+}
+
+before(async () => {
+  service = clientService();
+  JOUR = psql(`select (now() at time zone 'Europe/Zurich')::date::text;`);
+  CIBLE = psql(`select date_trunc('week', (now() at time zone 'Europe/Zurich')::date + 14)::date::text;`);
+  SOURCE = jour(CIBLE, -7);
+  const dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'samper-v0-planning-'));
+  extraire(V0, 'src/modules/planning/ecrituresDuplication.js', dossier);
+  extraire(V0, 'src/modules/planning/planningDuplication.js', dossier);
+  extraire(V0, 'src/modules/planning/horairesLignes.js', dossier);
+  const mod = (rel) => import(pathToFileURL(path.join(dossier, rel)).href);
+  ancien = {
+    ...(await mod('src/modules/planning/ecrituresDuplication.js')),
+    ...(await mod('src/modules/planning/planningDuplication.js')),
+    ...(await mod('src/modules/planning/horairesLignes.js')),
+  };
+  consultant = await compteEssai('consultant', 'consultant', []);
+});
+
+after(async () => {
+  for (const client of clients) {
+    await client.removeAllChannels?.();
+    client.realtime?.disconnect?.();
+  }
+  const ms = maisons.map(L).join(',') || `''`;
+  psql(`delete from public.planning_operations where etablissement_id in (${ms});
+delete from public.shifts where etablissement_id in (${ms});
+delete from public.profiles where id in (${[...profils, ...comptes].map(L).join(',') || `''`});
+delete from public.etablissements where id in (${ms});`);
+  for (const uid of comptes) await service.auth.admin.deleteUser(uid);
+});
+
+testSchema('prototype E3-05 étape 2, a1 (policy retirée) et a2 (droit DELETE retiré) contre V0, V2, l\'application historique et la cascade d\'une maison ; chaque variante remise et comparée octet pour octet', async (t) => {
+  const etatDepart = psql(ETAT);
+  assert.ok(etatDepart.startsWith('shifts_delete|d|true|authenticated|'), 'policy de suppression en place au départ');
+  assert.match(etatDepart, /authenticated=[a-zA-Z]*d[a-zA-Z]*\/postgres/, 'droit DELETE de authenticated en place au départ');
+  t.diagnostic(`état de départ : md5 ${psql(`select md5(${L(etatDepart)});`)}`);
+
+  // Sans fermeture : le défaut reproduit (semaine perdue sous B-02A).
+  const aucune = await mesurer(t, 'aucune');
+  assert.equal(aucune.v0RemplacerDesactivee.intacte, false, 'sans fermeture : V0 perd la semaine cible (défaut connu, 953217cf)');
+  assert.equal(aucune.v0RemplacerActif.erreur, 'aucune');
+  assert.equal(aucune.v0RemplacerActif.chevauchements, 0);
+  assert.equal(aucune.v0SuppressionUnitaire.toujoursLa, false);
+
+  const a1 = await avecVariante('a1', async (etat) => {
+    assert.ok(etat.startsWith('policy absente#'));
+    return mesurer(t, 'a1');
+  });
+  // a1 : rien n'est effacé, mais rien n'est dit, et Remplacer ajoute à côté.
+  assert.equal(a1.v0RemplacerDesactivee.intacte, true, 'a1 : semaine intacte (le DELETE n\'a rien effacé)');
+  assert.equal(a1.v0RemplacerDesactivee.compensation, 'echec', 'a1 : V0 croit avoir effacé et annonce une remise échouée');
+  assert.equal(a1.v0RemplacerActif.erreur, 'aucune', 'a1 : V0 croit avoir remplacé');
+  assert.ok(a1.v0RemplacerActif.chevauchements > 0, 'a1 : les copies s\'ajoutent aux anciens horaires, chevauchements');
+  assert.equal(a1.v0SuppressionUnitaire.erreur, 'aucune', 'a1 : suppression muette');
+  assert.equal(a1.v0SuppressionUnitaire.toujoursLa, true, 'a1 : l\'horaire reste en base');
+
+  const a2 = await avecVariante('a2', async (etat) => {
+    assert.ok(etat.startsWith('shifts_delete|'));
+    assert.doesNotMatch(etat, /authenticated=[a-zA-Z]*d[a-zA-Z]*\/postgres/);
+    return mesurer(t, 'a2');
+  });
+  // a2 : refus visible, rien n'est effacé, rien n'est ajouté.
+  assert.equal(a2.v0RemplacerDesactivee.intacte, true, 'a2 : semaine intacte');
+  assert.match(a2.v0RemplacerDesactivee.erreur, /^42501/, 'a2 : refus visible à l\'effacement');
+  assert.equal(a2.v0RemplacerDesactivee.compensation, null, 'a2 : rien à remettre');
+  assert.match(a2.v0RemplacerActif.erreur, /^42501/, 'a2 : Remplacer de V0 refusé aussi pour une personne active');
+  assert.equal(a2.v0RemplacerActif.inchangee, true);
+  assert.equal(a2.v0RemplacerActif.chevauchements, 0);
+  assert.match(a2.v0SuppressionUnitaire.erreur, /^42501/, 'a2 : suppression d\'un horaire refusée, visible');
+  assert.equal(a2.v0SuppressionUnitaire.toujoursLa, true);
+
+  for (const [nom, r] of [['aucune', aucune], ['a1', a1], ['a2', a2]]) {
+    assert.equal(r.v2PlanningSupprimer.erreur, 'aucune', `${nom} : V2 supprime par planning_supprimer`);
+    assert.equal(r.v2PlanningSupprimer.supprimes, 2);
+    assert.equal(r.v2PlanningSupprimer.restants, 0);
+    assert.equal(r.cascadeMaison.erreur, 'aucune', `${nom} : la suppression d'une maison passe`);
+    assert.equal(r.cascadeMaison.horairesRestants, 0, `${nom} : ses horaires partent en cascade`);
+  }
+  assert.equal(psql(ETAT), etatDepart, 'état final identique à l\'état de départ');
+});
