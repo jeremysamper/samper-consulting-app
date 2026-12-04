@@ -20,6 +20,7 @@
     "preview": "vite build --mode demo && vite preview --mode demo --host 127.0.0.1",
     "build:localpwa": "node devenv/scripts/garde-local.mjs && vite build --mode localpwa",
     "preview:localpwa": "node devenv/scripts/verrou.mjs verifier && npm run build:localpwa && vite preview --mode localpwa",
+    "test:pwa": "node devenv/scripts/synchroniser.mjs verifier && node devenv/scripts/verrou.mjs verifier && playwright test -c e2e/pwa/playwright.pwa.config.mjs",
     "garde:local": "node devenv/scripts/garde-local.mjs",
     "db:local": "node devenv/scripts/supabase-local.mjs demarrer",
     "db:reset:local": "node devenv/scripts/supabase-local.mjs reinitialiser",
