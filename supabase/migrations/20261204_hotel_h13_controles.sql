@@ -71,6 +71,52 @@ comment on column public.sops.menage_types is
 
 create index if not exists idx_sops_menage_checklist on public.sops (etablissement_id) where menage_checklist;
 
+-- Toute l'équipe écrit les procédures (sops_write). Marquer une procédure
+-- comme checklist de ménage, régler ses cibles, sa double validation et sa
+-- photo, puis changer les étapes, l'état ou supprimer une procédure qui sert
+-- de checklist reviennent à la direction ou au droit Inspecter : sans cette
+-- garde, la personne contrôlée retirerait le point critique avant la fin de
+-- son ménage. Une procédure qui n'est pas une checklist reste libre, comme
+-- avant (le front déployé ne pose aucune de ces colonnes).
+create or replace function public.sops_menage_garde()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $$
+declare
+  v_change boolean;
+begin
+  if (select auth.uid()) is null then
+    return case when tg_op = 'DELETE' then old else new end;
+  end if;
+  if tg_op = 'INSERT' then
+    v_change := new.menage_checklist or cardinality(new.menage_categories) > 0 or cardinality(new.menage_types) > 0
+      or new.controle_double_validation or new.controle_photo_requise;
+  elsif tg_op = 'UPDATE' then
+    v_change := row(new.menage_checklist, new.menage_categories, new.menage_types, new.controle_double_validation, new.controle_photo_requise)
+        is distinct from row(old.menage_checklist, old.menage_categories, old.menage_types, old.controle_double_validation, old.controle_photo_requise)
+      or (old.menage_checklist and (new.sections is distinct from old.sections
+                                    or new.actif is distinct from old.actif
+                                    or new.etablissement_id is distinct from old.etablissement_id));
+  else
+    v_change := old.menage_checklist;
+  end if;
+  if v_change and not (public.current_user_role() in ('consultant', 'patron')
+                       or public.user_peut_gerer('inspection', array['consultant', 'patron', 'gouvernante'])) then
+    raise exception 'MENAGE_REGLAGE_RESERVE: une checklist de ménage se règle avec la direction ou le droit Inspecter'
+      using errcode = '42501';
+  end if;
+  return case when tg_op = 'DELETE' then old else new end;
+end;
+$$;
+
+revoke all on function public.sops_menage_garde() from public, anon, authenticated;
+
+drop trigger if exists trg_sops_menage_garde on public.sops;
+create trigger trg_sops_menage_garde
+  before insert or update or delete on public.sops
+  for each row execute function public.sops_menage_garde();
+
 -- ── 2. Contrôles ───────────────────────────────────────────────────────────
 -- Points : [{ id, libelle, critique, section, resultat, note }], resultat
 -- nul (pas encore vu), conforme, non_conforme ou sans_objet.

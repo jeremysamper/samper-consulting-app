@@ -663,6 +663,44 @@ select essai.verifier('sans checklist de ménage active, aucun contrôle : la go
 update public.sops set actif = true where menage_checklist;
 
 -- ----------------------------------------------------------------------------
+-- Réglages de ménage des procédures : direction ou droit Inspecter
+-- ----------------------------------------------------------------------------
+create function essai.majsop(p_uid text, p_sop text, p_set text) returns jsonb language sql as $f$
+  select essai.sous(p_uid, format('with u as (update public.sops set %s where id = %L returning 1) select jsonb_build_object(''n'', count(*)) from u', p_set, p_sop));
+$f$;
+select essai.garder('s1', essai.majsop(:'fdc', 'sop-double', $q$sections = '[{"id":"s1","titre":"Salle de bain","etapes":[{"id":"e1","label":"Lavabo propre","critique":false}]}]'$q$)) \g /dev/null
+select essai.garder('s2', essai.majsop(:'fdc', 'sop-suite', 'actif = false')) \g /dev/null
+select essai.garder('s3', essai.sous(:'fdc', $q$with u as (delete from public.sops where id = 'sop-double' returning 1) select jsonb_build_object('n', count(*)) from u$q$)) \g /dev/null
+select essai.verifier('la femme de chambre ne change pas les étapes, l''état ni l''existence d''une checklist de ménage',
+  essai.code(essai.r('s1')) = 'MENAGE_REGLAGE_RESERVE' and essai.code(essai.r('s2')) = 'MENAGE_REGLAGE_RESERVE'
+  and essai.code(essai.r('s3')) = 'MENAGE_REGLAGE_RESERVE'
+  and (select actif and jsonb_array_length(sections) = 2 from public.sops where id = 'sop-double')
+  and (select actif from public.sops where id = 'sop-suite'),
+  concat_ws(' ', essai.r('s1'), essai.r('s2'), essai.r('s3'))) \g /dev/null
+select essai.garder('s4', essai.majsop(:'fdc', 'sop-autre', 'menage_checklist = true')) \g /dev/null
+select essai.garder('s5', essai.majsop(:'recep', 'sop-double', 'controle_photo_requise = true')) \g /dev/null
+select essai.garder('s6', essai.sous(:'recep', $q$
+  insert into public.sops (etablissement_id, titre, categorie, menage_types) values ('etab-h', 'Recouche', 'Ménage', array['recouche'])
+  returning jsonb_build_object('id', id)$q$)) \g /dev/null
+select essai.verifier('marquer, cibler ou régler une checklist est refusé sans la direction ni le droit Inspecter',
+  essai.code(essai.r('s4')) = 'MENAGE_REGLAGE_RESERVE' and essai.code(essai.r('s5')) = 'MENAGE_REGLAGE_RESERVE'
+  and essai.code(essai.r('s6')) = 'MENAGE_REGLAGE_RESERVE'
+  and not (select menage_checklist from public.sops where id = 'sop-autre'),
+  concat_ws(' ', essai.r('s4'), essai.r('s5'), essai.r('s6'))) \g /dev/null
+select essai.garder('s7', essai.majsop(:'fdc', 'sop-autre', $q$titre = 'Ouverture du bar, version 2', sections = '[{"id":"s1","titre":"Bar","etapes":[]}]'$q$)) \g /dev/null
+select essai.garder('s8', essai.majsop(:'fdc', 'sop-double', 'titre = ''Contrôle double, version 2''')) \g /dev/null
+select essai.verifier('une procédure qui n''est pas une checklist reste libre, et le titre d''une checklist aussi',
+  (essai.r('s7') ->> 'n') = '1' and (essai.r('s8') ->> 'n') = '1', concat_ws(' ', essai.r('s7'), essai.r('s8'))) \g /dev/null
+select essai.garder('s9', essai.majsop(:'gouv', 'sop-double', $q$controle_photo_requise = true, menage_categories = array['Double', 'Twin']$q$)) \g /dev/null
+select essai.garder('s10', essai.majsop(:'patron', 'sop-autre', 'menage_checklist = true')) \g /dev/null
+select essai.verifier('la gouvernante (droit Inspecter) et la direction règlent les checklists',
+  (essai.r('s9') ->> 'n') = '1' and (essai.r('s10') ->> 'n') = '1'
+  and (select controle_photo_requise from public.sops where id = 'sop-double'),
+  concat_ws(' ', essai.r('s9'), essai.r('s10'))) \g /dev/null
+update public.sops set controle_photo_requise = false, menage_categories = array['Double'], titre = 'Contrôle chambre double' where id = 'sop-double';
+update public.sops set menage_checklist = false where id = 'sop-autre';
+
+-- ----------------------------------------------------------------------------
 -- Retour arrière puis rejeu
 -- ----------------------------------------------------------------------------
 delete from storage.objects where bucket_id = 'controles-photos';
@@ -674,6 +712,7 @@ select essai.verifier('retour arrière : contrôles, fonctions, déclencheurs, b
   and not exists (select 1 from storage.buckets where id = 'controles-photos')
   and not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'demandes' and column_name = 'verification_requise')
   and not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'sops' and column_name = 'menage_checklist')
+  and to_regprocedure('public.sops_menage_garde()') is null
   and (select count(*) from public.demandes) = 2
   and (select count(*) from public.interventions) = 6
   and pg_get_functiondef('public.demande_chambre_suivi(text, text)'::regprocedure) not like '%a_verifier%') \g /dev/null

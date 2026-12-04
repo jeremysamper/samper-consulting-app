@@ -38,6 +38,8 @@ drop function if exists public.hotel_controles_bloquants(uuid, uuid);
 drop function if exists public.controles_points_squelette(jsonb);
 drop function if exists public.controles_points_valides(jsonb);
 
+drop trigger if exists trg_sops_menage_garde on public.sops;
+drop function if exists public.sops_menage_garde();
 drop index if exists public.idx_sops_menage_checklist;
 alter table public.sops drop constraint if exists sops_menage_types_check;
 alter table public.sops drop constraint if exists sops_menage_categories_check;
