@@ -9,6 +9,8 @@ import { getPendingEncaissementCount, subscribePendingEncaissements } from '../s
 import { applyPwaUpdate, isPwaUpdateReady, subscribePwaUpdate, verifierMiseAJour } from '../pwa/registerPwa.js';
 import { getCompatibilite, subscribeCompatibilite, suivreCompatibilite } from '../pwa/compatibilite.js';
 import { dbService } from '../services/dbService.js';
+import { ETAT_VIDE, libelleAutresComptes, retenir } from '../pwa/filesEnAttente.js';
+import { abonnerFilesAppareil, lireFilesAppareil } from '../pwa/suiviFilesAppareil.js';
 import UpdatePrompt from './UpdatePrompt.jsx';
 
 /**
@@ -33,6 +35,12 @@ import UpdatePrompt from './UpdatePrompt.jsx';
  * bandeau le dit, la nouvelle version est cherchée tout de suite, et la
  * fenêtre en parle. Jamais de mise à jour forcée : elle reste au geste, et
  * elle attend toujours la fin de l'envoi des files hors ligne.
+ *
+ * Appareil partagé (P0-B-E3, I-8, tranché le 04.12.2026) : seul ce que la
+ * session courante enverra fait attendre la mise à jour. Les éléments d'un
+ * autre compte restent en file (IndexedDB survit au changement de version) et
+ * sont annoncés à part, sans bloquer la proposition. Tant que la lecture des
+ * files n'est pas à jour, toute la file bloque, comme avant (retenir).
  */
 export default function OfflineBanner() {
   const online = useOnlineStatus();
@@ -43,6 +51,12 @@ export default function OfflineBanner() {
   const ventes = useSyncExternalStore(subscribePendingEncaissements, getPendingEncaissementCount, () => 0);
   const updateReady = useSyncExternalStore(subscribePwaUpdate, isPwaUpdateReady, () => false);
   const compat = useSyncExternalStore(subscribeCompatibilite, getCompatibilite, getCompatibilite);
+  const files = useSyncExternalStore(abonnerFilesAppareil, lireFilesAppareil, () => ETAT_VIDE);
+  const { bloquants, autres } = retenir(files, {
+    pointages: pending, inventaire: saisies, haccp: relevesHaccp, etages: gestesEtages, caisse: ventes,
+  });
+  const phraseAutres = libelleAutresComptes(autres);
+  const avecAutres = (texte) => (phraseAutres ? `${texte} ${phraseAutres}` : texte);
   const niveau = compat.niveau >= 2 ? compat.niveau : 0;
 
   // Un seul suivi pour les deux bandeaux montés (barre mobile et bureau).
@@ -51,33 +65,34 @@ export default function OfflineBanner() {
     if (niveau >= 2 && !updateReady) verifierMiseAJour();
   }, [niveau, updateReady]);
 
-  const punchLabel = `${pending} pointage${pending > 1 ? 's' : ''} en attente de synchronisation`;
-  const saisieLabel = `${saisies} quantité${saisies > 1 ? 's' : ''} d'inventaire en attente de synchronisation`;
-  const releveLabel = `${relevesHaccp} relevé${relevesHaccp > 1 ? 's' : ''} HACCP en attente de synchronisation`;
-  const venteLabel = `${ventes} vente${ventes > 1 ? 's' : ''} en espèces en attente d'envoi`;
+  const n = bloquants;
+  const punchLabel = `${n.pointages} pointage${n.pointages > 1 ? 's' : ''} en attente de synchronisation`;
+  const saisieLabel = `${n.inventaire} quantité${n.inventaire > 1 ? 's' : ''} d'inventaire en attente de synchronisation`;
+  const releveLabel = `${n.haccp} relevé${n.haccp > 1 ? 's' : ''} HACCP en attente de synchronisation`;
+  const venteLabel = `${n.caisse} vente${n.caisse > 1 ? 's' : ''} en espèces en attente d'envoi`;
   // Les files coexistent : on annonce ce qui attend réellement plutôt
   // qu'un compteur agrégé, qui ne dirait pas à qui s'adresser en cas de blocage.
   const enAttente = [
-    pending > 0 ? punchLabel : null,
-    saisies > 0 ? saisieLabel : null,
-    relevesHaccp > 0 ? releveLabel : null,
-    gestesEtages > 0 ? libelleBandeau(gestesEtages) : null,
-    ventes > 0 ? venteLabel : null,
+    n.pointages > 0 ? punchLabel : null,
+    n.inventaire > 0 ? saisieLabel : null,
+    n.haccp > 0 ? releveLabel : null,
+    n.etages > 0 ? libelleBandeau(n.etages) : null,
+    n.caisse > 0 ? venteLabel : null,
   ].filter(Boolean).join(', ');
 
   if (!online) {
     return (
       <Band
         kind="warning"
-        text={enAttente
-          ? `Hors ligne : ${enAttente}`
+        text={enAttente || phraseAutres
+          ? `Hors ligne : ${enAttente ? avecAutres(phraseAutres ? `${enAttente}.` : enAttente) : phraseAutres}`
           : 'Hors ligne : pointages, comptages d\'inventaire, relevés HACCP et fiches déjà chargées restent disponibles'}
       />
     );
   }
   if (enAttente) {
     const suite = niveau >= 2 ? ' Une mise à jour est nécessaire : elle vous sera proposée une fois l\'envoi terminé.' : '';
-    return <Band kind="info" text={`${enAttente}...${suite}`} />;
+    return <Band kind="info" text={avecAutres(`${enAttente}...${suite}`)} />;
   }
   if (updateReady) {
     const titres = { 0: 'Nouvelle version de l\'app disponible', 2: 'Mise à jour nécessaire de l\'app', 3: 'Mise à jour urgente de l\'app' };
@@ -85,7 +100,7 @@ export default function OfflineBanner() {
       <>
         <Band
           kind={niveau >= 2 ? 'warning' : 'info'}
-          text={titres[niveau]}
+          text={avecAutres(phraseAutres ? `${titres[niveau]}.` : titres[niveau])}
           action={{ label: 'Mettre à jour', onClick: applyPwaUpdate }}
         />
         <UpdatePrompt niveau={niveau} message={compat.messages[0] || ''} />
@@ -96,12 +111,13 @@ export default function OfflineBanner() {
     return (
       <Band
         kind="warning"
-        text={niveau === 3
+        text={avecAutres(niveau === 3
           ? 'Cette version de l\'app n\'est plus compatible : certaines actions sont refusées. La nouvelle version se télécharge.'
-          : 'Cette version de l\'app doit être mise à jour : certaines actions sont suspendues. La nouvelle version se télécharge.'}
+          : 'Cette version de l\'app doit être mise à jour : certaines actions sont suspendues. La nouvelle version se télécharge.')}
       />
     );
   }
+  if (phraseAutres) return <Band kind="info" text={phraseAutres} />;
   return null;
 }
 
