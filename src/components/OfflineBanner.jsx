@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { useOnlineStatus } from '../hooks/useOnlineStatus.js';
 import { getPendingPunchCount, subscribePendingPunches } from '../services/offline/punchSync.js';
 import { getPendingSaisieCount, subscribePendingSaisies } from '../services/offline/inventaireSync.js';
@@ -6,7 +6,9 @@ import { getPendingReleveCount, subscribePendingReleves } from '../services/offl
 import { getPendingGesteCount, subscribePendingGestes } from '../services/offline/etagesSync.js';
 import { libelleBandeau } from '../modules/etages/statutsHorsLigne.js';
 import { getPendingEncaissementCount, subscribePendingEncaissements } from '../services/offline/caisseSync.js';
-import { applyPwaUpdate, isPwaUpdateReady, subscribePwaUpdate } from '../pwa/registerPwa.js';
+import { applyPwaUpdate, isPwaUpdateReady, subscribePwaUpdate, verifierMiseAJour } from '../pwa/registerPwa.js';
+import { getCompatibilite, subscribeCompatibilite, suivreCompatibilite } from '../pwa/compatibilite.js';
+import { dbService } from '../services/dbService.js';
 import UpdatePrompt from './UpdatePrompt.jsx';
 
 /**
@@ -25,6 +27,12 @@ import UpdatePrompt from './UpdatePrompt.jsx';
  *                             tant qu'une saisie attend d'être synchronisée
  *
  * Aucun bouton « Ignorer » : c'est un état, pas une notification.
+ *
+ * Registre de compatibilité (P0-B-E3, E3-03) : quand le serveur attend une
+ * capacité que ce build n'a pas, au niveau 2 (requise) ou 3 (critique), le
+ * bandeau le dit, la nouvelle version est cherchée tout de suite, et la
+ * fenêtre en parle. Jamais de mise à jour forcée : elle reste au geste, et
+ * elle attend toujours la fin de l'envoi des files hors ligne.
  */
 export default function OfflineBanner() {
   const online = useOnlineStatus();
@@ -34,6 +42,14 @@ export default function OfflineBanner() {
   const gestesEtages = useSyncExternalStore(subscribePendingGestes, getPendingGesteCount, () => 0);
   const ventes = useSyncExternalStore(subscribePendingEncaissements, getPendingEncaissementCount, () => 0);
   const updateReady = useSyncExternalStore(subscribePwaUpdate, isPwaUpdateReady, () => false);
+  const compat = useSyncExternalStore(subscribeCompatibilite, getCompatibilite, getCompatibilite);
+  const niveau = compat.niveau >= 2 ? compat.niveau : 0;
+
+  // Un seul suivi pour les deux bandeaux montés (barre mobile et bureau).
+  useEffect(() => suivreCompatibilite(() => dbService.getDb()), []);
+  useEffect(() => {
+    if (niveau >= 2 && !updateReady) verifierMiseAJour();
+  }, [niveau, updateReady]);
 
   const punchLabel = `${pending} pointage${pending > 1 ? 's' : ''} en attente de synchronisation`;
   const saisieLabel = `${saisies} quantité${saisies > 1 ? 's' : ''} d'inventaire en attente de synchronisation`;
@@ -60,18 +76,30 @@ export default function OfflineBanner() {
     );
   }
   if (enAttente) {
-    return <Band kind="info" text={`${enAttente}...`} />;
+    const suite = niveau >= 2 ? ' Une mise à jour est nécessaire : elle vous sera proposée une fois l\'envoi terminé.' : '';
+    return <Band kind="info" text={`${enAttente}...${suite}`} />;
   }
   if (updateReady) {
+    const titres = { 0: 'Nouvelle version de l\'app disponible', 2: 'Mise à jour nécessaire de l\'app', 3: 'Mise à jour urgente de l\'app' };
     return (
       <>
         <Band
-          kind="info"
-          text="Nouvelle version de l'app disponible"
+          kind={niveau >= 2 ? 'warning' : 'info'}
+          text={titres[niveau]}
           action={{ label: 'Mettre à jour', onClick: applyPwaUpdate }}
         />
-        <UpdatePrompt />
+        <UpdatePrompt niveau={niveau} message={compat.messages[0] || ''} />
       </>
+    );
+  }
+  if (niveau >= 2) {
+    return (
+      <Band
+        kind="warning"
+        text={niveau === 3
+          ? 'Cette version de l\'app n\'est plus compatible : certaines actions sont refusées. La nouvelle version se télécharge.'
+          : 'Cette version de l\'app doit être mise à jour : certaines actions sont suspendues. La nouvelle version se télécharge.'}
+      />
     );
   }
   return null;

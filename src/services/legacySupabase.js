@@ -559,6 +559,15 @@ export function installLegacySupabase() {
       return data;
     },
 
+    // Registre de compatibilité des clients (P0-B-E3, E3-03) : lecture seule,
+    // { protocole, capacites: [{ capacite, niveau, module, operations, message }] }.
+    // Coordination seulement, jamais une autorisation (src/pwa/compatibilite.js).
+    async compatibiliteLire() {
+      const { data, error } = await client.rpc('compatibilite_lire');
+      if (error) throw error;
+      return data;
+    },
+
     // Pointage sécurisé via RPC (l'heure est générée côté serveur, pas manipulable par le client)
     async pointerArrivee(shiftId) {
       const { data, error } = await client.rpc('pointer_arrivee', { shift_id: shiftId });

@@ -18,6 +18,7 @@ const UPDATE_CHECK_MS = 60 * 60 * 1000; // 1 h
 const listeners = new Set();
 let updateReady = false;
 let applyUpdateFn = null;
+let registrationCourante = null;
 
 function emit() {
   listeners.forEach((listener) => {
@@ -37,6 +38,7 @@ export function initPwa() {
       },
       onRegisteredSW(swUrl, registration) {
         if (!registration) return;
+        registrationCourante = registration;
         setInterval(() => {
           registration.update().catch(() => { /* hors-ligne : sans importance */ });
         }, UPDATE_CHECK_MS);
@@ -55,6 +57,13 @@ export function subscribePwaUpdate(listener) {
 
 export function isPwaUpdateReady() {
   return updateReady;
+}
+
+// Demande au navigateur de chercher une nouvelle version tout de suite (registre
+// de compatibilité, niveau 2 ou 3). Ne recharge rien et n'active rien : la mise
+// à jour reste au geste de l'utilisateur.
+export function verifierMiseAJour() {
+  registrationCourante?.update?.().catch(() => { /* hors-ligne : sans importance */ });
 }
 
 // Active le SW en attente puis recharge la page (action utilisateur).

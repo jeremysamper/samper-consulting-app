@@ -1153,6 +1153,12 @@ const RPC = {
     op.statut = 'annulee';
     return { operation_id: a.p_operation_id, statut: 'annulee', rejoue: false, retires: op.copies.map((c) => c.id), remis };
   },
+  // Registre de compatibilité (lot P0-B-E3, E3-03, migration
+  // 20261204_compatibilite_clients) : la démo n'attend aucune capacité.
+  compatibilite_lire(ctx) {
+    if (!ctx.uid) throw Object.assign(new Error('permission denied for function compatibilite_lire'), { code: '42501' });
+    return { protocole: 1, capacites: [] };
+  },
   // Suppression d'horaires par le serveur (lot P0-B-E3, E3-05, migration
   // 20261204_planning_supprimer) : droit et maison ; un horaire absent ou
   // d'une autre maison est ignoré, un horaire changé depuis sa lecture refuse
