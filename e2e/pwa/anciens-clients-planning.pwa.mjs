@@ -1,14 +1,14 @@
 // Ancien client du Planning (lot P0-B-E3, E3-05, section 15) : le vrai build V0
 // (1603b15e, avant le moteur atomique), son service worker installé, contre la
-// base locale qui porte le moteur (P0-B-22) et la garde des affectations
-// (B-02A). Mode Remplacer, personne désactivée après l'aperçu.
+// base locale qui porte le moteur (P0-B-22), la garde des affectations
+// (B-02A) et la fermeture de la suppression directe (a2, tranchée le
+// 04.12.2026). Mode Remplacer, personne désactivée après l'aperçu.
 //
-// Le premier parcours reproduit le défaut tel qu'il est aujourd'hui : V0 efface
-// la semaine cible par DELETE direct, l'insertion est refusée, la semaine est
-// perdue. Aucune protection serveur n'est encore arbitrée (options a, c et d
-// d'E3-05 : fermeture d'un accès direct à shifts, point d'arrêt). Le second
-// parcours joue le prototype a2 en variante locale ; le parcours attendu une
-// fois la protection livrée reste en todo nommé.
+// Le premier parcours est le témoin sans fermeture (retour arrière de a2 le
+// temps du parcours) : V0 efface la semaine cible par DELETE direct,
+// l'insertion est refusée, la semaine est perdue. Le second joue l'état
+// livré : l'effacement de V0 est refusé, le refus s'affiche, rien n'est perdu.
+import fs from 'node:fs';
 import { test, expect } from '@playwright/test';
 import { lireGenerations } from '../../devenv/scripts/generations-pwa.mjs';
 import { PERSONAS, MOT_DE_PASSE_LOCAL } from '../../devenv/scripts/generer-donnees.mjs';
@@ -87,50 +87,66 @@ const DONNEES = [
   ['e2e-ac-1y', DUBOIS, jour(S2, 1), '08:00', '10:00'],
 ];
 
-test('reproduction : V0 installé, Remplacer, personne désactivée après l\'aperçu : la semaine cible est perdue (défaut ouvert, protection serveur à arbitrer)', async () => {
+// Droits de shifts, relus avant et après chaque parcours.
+const DROITS_SHIFTS = 'select array_to_string(relacl, \',\') from pg_class where oid = \'public.shifts\'::regclass;';
+const DROIT_DELETE = /authenticated=[a-zA-Z]*d[a-zA-Z]*\/postgres/;
+const migration = (nom) => fs.readFileSync(new URL(`../../supabase/migrations/${nom}`, import.meta.url), 'utf8');
+const FERMETURE = migration('20261204b_planning_fermeture_suppression.sql');
+const RETOUR_FERMETURE = migration('20261204b_planning_fermeture_suppression.rollback.sql');
+
+// Témoin sans fermeture : le retour arrière de a2 rend le droit DELETE le
+// temps du parcours, la migration le retire de nouveau dans un finally, et
+// les droits sont comparés octet pour octet (relacl). V0 efface la semaine
+// cible par DELETE direct, l'insertion est refusée, la semaine est perdue :
+// le défaut que la fermeture corrige.
+test('témoin sans fermeture (retour arrière de a2) : V0 installé, Remplacer, personne désactivée après l\'aperçu : la semaine cible est perdue', async () => {
   const { V0 } = lireGenerations();
   const tentatives = [];
+  const avant = psql(DROITS_SHIFTS);
+  expect(avant, 'a2 livrée : droit DELETE de authenticated retiré au départ').not.toMatch(DROIT_DELETE);
   const serveur = await servir(V0.racine);
-  const contexte = await ouvrirNavigateur(nouveauProfil('v0-planning'), tentatives);
+  const contexte = await ouvrirNavigateur(nouveauProfil('v0-planning-sans-fermeture'), tentatives);
   try {
     poser(DONNEES);
     expect(idsSemaine(S2)).toEqual(['e2e-ac-1x', 'e2e-ac-1y']);
+    psql(RETOUR_FERMETURE);
+    expect(psql(DROITS_SHIFTS)).toMatch(DROIT_DELETE);
     const page = await contexte.newPage();
     await parcoursV0(page, V0);
     // V0 efface d'abord la cible (DELETE direct), puis l'insertion des copies
     // est refusée (personne désactivée) et la remise aussi.
     await expect.poll(() => idsSemaine(S2), { timeout: 20_000 }).not.toContain('e2e-ac-1y');
     const restants = idsSemaine(S2);
-    test.info().annotations.push({ type: 'constat', description: `semaine cible après le geste V0 : [${restants.join(', ')}]` });
+    test.info().annotations.push({ type: 'constat', description: `semaine cible après le geste V0, sans fermeture : [${restants.join(', ')}]` });
     expect(restants, 'horaire de Dubois en semaine cible effacé sans remplacement').not.toContain('e2e-ac-1y');
     expect(psql(`select count(*) from public.shifts where etablissement_id = '${A}' and user_id = ${sqlTexte(DUBOIS)} and date between '${S2}' and '${jour(S2, 6)}';`), 'aucune copie de Dubois écrite').toBe('0');
     expect(psql(`select count(*) from public.planning_operations where etablissement_id = '${A}' and cree_le >= ${sqlTexte(debut)}::timestamptz;`), 'V0 ne passe pas par le moteur').toBe('0');
     expect(await entreeDeLaPage(page)).toBe(V0.entree);
   } finally {
+    psql(FERMETURE);
     await contexte.close();
     await serveur.arreter();
   }
+  expect(psql(DROITS_SHIFTS), 'droits de shifts remis octet pour octet').toBe(avant);
   verifierTentatives(tentatives);
 });
 
-// Prototype de l'option a d'E3-05, variante a2, jamais livrée (point
-// d'arrêt) : le droit DELETE de authenticated sur shifts est retiré le temps
-// du parcours, puis remis dans un finally et comparé octet pour octet
-// (relacl). Le vrai V0 fait le même geste : son effacement est refusé, il
-// s'arrête avant de créer, le refus s'affiche. La variante a1 (policy
-// retirée) est mesurée à part (devenv/tests/planning-fermeture-suppression
-// .test.mjs) : effacement muet, Remplacer qui ajoute à côté.
-const DROITS_SHIFTS = 'select array_to_string(relacl, \',\') from pg_class where oid = \'public.shifts\'::regclass;';
-test('variante E3-05 a2 (prototype local, droit DELETE retiré à authenticated) : V0 installé, Remplacer, personne désactivée après l\'aperçu : la semaine cible reste intacte et le refus s\'affiche', async () => {
+// Option a2 d'E3-05, tranchée par le Lead sur délégation de Jérémy le
+// 04.12.2026 (migration 20261204b_planning_fermeture_suppression, appliquée à
+// la base locale par la synchronisation) : le droit DELETE de authenticated
+// sur shifts est retiré. Le vrai V0 fait son geste : son effacement est
+// refusé, il s'arrête avant de créer, le refus s'affiche. La variante a1
+// (policy retirée) reste mesurée à part (devenv/tests/planning-fermeture-
+// suppression.test.mjs) : effacement muet, Remplacer qui ajoute à côté.
+test('P0-B, a2 livrée : V0 installé, Remplacer, personne désactivée après l\'aperçu : la semaine cible reste intacte et le refus s\'affiche', async () => {
   const { V0 } = lireGenerations();
   const tentatives = [];
   const avant = psql(DROITS_SHIFTS);
-  expect(avant, 'droit DELETE de authenticated en place au départ').toMatch(/authenticated=[a-zA-Z]*d[a-zA-Z]*\/postgres/);
+  expect(avant, 'a2 livrée : droit DELETE de authenticated retiré').not.toMatch(DROIT_DELETE);
   const serveur = await servir(V0.racine);
   const contexte = await ouvrirNavigateur(nouveauProfil('v0-planning-a2'), tentatives);
   try {
     poser(DONNEES);
-    psql('revoke delete on public.shifts from authenticated;');
     const page = await contexte.newPage();
     await parcoursV0(page, V0);
     await expect(page.getByText(/Duplication impossible\. Vous n'avez pas le droit de faire cette action\./).first()).toBeVisible();
@@ -140,14 +156,9 @@ test('variante E3-05 a2 (prototype local, droit DELETE retiré à authenticated)
     expect(psql(`select count(*) from public.planning_operations where etablissement_id = '${A}' and cree_le >= ${sqlTexte(debut)}::timestamptz;`), 'V0 ne passe pas par le moteur').toBe('0');
     expect(await entreeDeLaPage(page)).toBe(V0.entree);
   } finally {
-    psql('grant delete on public.shifts to authenticated;');
     await contexte.close();
     await serveur.arreter();
   }
-  expect(psql(DROITS_SHIFTS), 'droits de shifts remis octet pour octet').toBe(avant);
+  expect(psql(DROITS_SHIFTS), 'droits de shifts inchangés').toBe(avant);
   verifierTentatives(tentatives);
 });
-
-// La protection n'est pas livrée : la base de production garde la
-// suppression directe, ce parcours attend l'arbitrage.
-test.fixme('P0-B : V0 installé, Remplacer, personne désactivée après l\'aperçu : la semaine cible reste intacte (protection serveur, E3-05 options a ou c, arbitrage)', async () => {});

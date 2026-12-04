@@ -1096,8 +1096,10 @@ ${sql}`;
 // la voit pas), c'est la relecture sous verrou : existence, version
 // (updated_at) et chevauchement. La seule écriture qui échappe est un ajout
 // validé entre ce contrôle et la fin de l'opération : démontré ci-dessous,
-// non fermé sans E3.
-test('concurrence : suppression, modification et ajout directs par l\'API (ancien bundle) pendant planning_appliquer ; le contrôle de version les voit, pas la file d\'attente ; un ajout validé après le contrôle de chevauchement reste une limite (E3)', async (t) => {
+// non fermé sans E3. Depuis E3-05 a2 (20261204b_planning_fermeture_suppression),
+// la suppression directe est refusée sur-le-champ (42501) : elle ne court
+// plus pendant l'opération.
+test('concurrence : modification et ajout directs par l\'API (ancien bundle) pendant planning_appliquer ; le contrôle de version les voit, pas la file d\'attente ; la suppression directe est refusée depuis E3-05 a2 ; un ajout validé après le contrôle de chevauchement reste une limite (E3)', async (t) => {
   const maison = H.direct;
   const lundi = jour(CIBLE, 0);
   const tour = `select pg_advisory_xact_lock(hashtextextended('planning|' || ${L(maison)} || '|' || ${L(lundi)}, 0));`;
@@ -1128,25 +1130,42 @@ test('concurrence : suppression, modification et ajout directs par l\'API (ancie
     assert.equal(lignesDe(maison, p), apresDirect, `${nom} : seule l'écriture directe a eu lieu`);
     assert.equal(journalDe(op.id), '0');
   };
-  await pendantLeTour('suppression', ({ cibleLundi }) => responsable.client.from('shifts').delete().eq('id', cibleLundi), 'modifie');
+  // 1, depuis E3-05 a2 : la suppression directe pendant que l'opération
+  // attend son tour est refusée sur-le-champ ; l'opération passe ensuite,
+  // rien n'a changé sous elle.
+  {
+    const { cibleLundi, op, proposition } = await preparerPersonne('suppression');
+    const fond = await enFond('direct-suppression', tour);
+    const appel = lancer(op, proposition);
+    await attendreTour(maison, lundi);
+    const direct = await chrono(async () => ({ err: (await responsable.client.from('shifts').delete().eq('id', cibleLundi)).error }));
+    const r = await appel;
+    await fond.fin;
+    t.diagnostic(`suppression directe : ${codeDe(direct.err)} en ${direct.ms} ms ; opération : ${codeDe(r.err)} après ${r.ms} ms`);
+    assert.equal(direct.err?.code, '42501', 'suppression directe refusée (a2)');
+    assert.ok(direct.ms < 1000, `refus immédiat (${direct.ms} ms)`);
+    assert.equal(r.err, null, 'l\'opération passe ensuite');
+    assert.equal(journalDe(op.id), '1');
+  }
   await pendantLeTour('modification', ({ cibleLundi }) => responsable.client.from('shifts').update({ note: 'modifié par l\'API' }).eq('id', cibleLundi), 'modifie');
   await pendantLeTour('ajout', ({ p }) => responsable.client.from('shifts')
     .insert(ligneDepuisHoraire({ etablissementId: maison, userId: p, date: lundi, debut: '13:00', fin: '17:00', poste: 'cuisinier' }, nouvelId('direct'))), 'occupe');
 
-  // 4 : une suppression directe dont la transaction est encore ouverte quand
-  // l'opération arrive : l'opération attend le verrou de ligne, puis voit
-  // l'horaire disparu et refuse.
+  // 4, depuis E3-05 a2 : une suppression directe ne tient plus de transaction
+  // ouverte pendant l'opération ; elle est refusée dès sa première instruction
+  // (avant a2 : l'opération attendait le verrou de ligne, puis refusait,
+  // PLANNING_APERCU_PERIME).
   {
-    const { p, cibleLundi, op, proposition } = await preparerPersonne('suppression-ouverte');
-    const fond = await enFond('direct-suppr-ouverte', commeCompte(responsable, `delete from public.shifts where id = ${L(cibleLundi)};`));
-    const r = await lancer(op, proposition);
-    await fond.fin;
-    t.diagnostic(`suppression ouverte pendant l'opération : ${codeDe(r.err)} ${r.err?.hint || ''} après ${r.ms} ms`);
-    assert.ok(r.ms >= 1000, `l'opération a attendu le verrou de ligne (${r.ms} ms)`);
-    assert.equal(r.err?.details, 'PLANNING_APERCU_PERIME');
-    assert.equal(r.err?.hint, 'modifie');
-    assert.equal(psql(`select count(*) from public.shifts where id = ${L(cibleLundi)};`), '0');
-    assert.ok(!lignesDe(maison, p).includes(`|${lundi}|09:00:00|`), 'aucune copie posée');
+    const { cibleLundi } = await preparerPersonne('suppression-ouverte');
+    let refus4 = null;
+    try {
+      psql(`begin;
+${commeCompte(responsable, `delete from public.shifts where id = ${L(cibleLundi)};`)}
+rollback;`);
+    } catch (e) { refus4 = String(e.stderr || e.message); }
+    t.diagnostic(`suppression ouverte : ${String(refus4).split('\n')[0]}`);
+    assert.match(String(refus4), /permission denied for table shifts/, 'refus dès la première instruction');
+    assert.equal(psql(`select count(*) from public.shifts where id = ${L(cibleLundi)};`), '1', 'horaire intact');
   }
 
   // 5, limite : un ajout direct dont la transaction court pendant les
@@ -1242,7 +1261,10 @@ insert into public.points_shifts_suivi (shift_id, planifie_le, retouche_par_soi_
 // Section 17 : ancien chemin (bundles d'avant P0-B-22), témoin
 // ---------------------------------------------------------------------------
 
-test('témoin, ancien chemin : un bundle d\'avant P0-B-22 qui efface puis crée reste destructeur avec B-02A ; seul E3 le fermera', async (t) => {
+// Avant E3-05 a2, ce chemin effaçait la semaine cible sans la recréer (B-02A
+// refusait la copie de la personne partie) ; le témoin sans fermeture est
+// mesuré dans planning-fermeture-suppression.test.mjs.
+test('ancien chemin : un bundle d\'avant P0-B-22 qui efface puis crée est arrêté dès l\'effacement depuis E3-05 a2 (42501) ; la semaine cible reste intacte', async (t) => {
   const maison = H.ancien;
   const team = ['e1', 'e2'].map((x) => personne(maison, x));
   const partie = personne(maison, 'partie');
@@ -1252,12 +1274,12 @@ test('témoin, ancien chemin : un bundle d\'avant P0-B-22 qui efface puis crée 
   const { plan } = await planDe(maison);
   const avant = empreinteSemaine(maison, CIBLE);
   const db = pont(patron.client);
-  // L'ancien geste : effacer, puis créer (ecrituresDuplication.js de 1603b15e).
-  await db.deleteShifts(plan.aSupprimer);
-  const creation = await tenter(() => db.createShifts(plan.aCreer));
+  // L'ancien geste : effacer, puis créer (ecrituresDuplication.js de 1603b15e),
+  // qui s'arrête au premier refus.
+  const effacement = await tenter(() => db.deleteShifts(plan.aSupprimer));
   t.diagnostic(`ancien chemin : ${JSON.stringify(db.journal)} ; semaine cible avant ${avant}, après ${empreinteSemaine(maison, CIBLE)}`);
-  assert.equal(creation.err?.code, '23514', 'B-02A refuse la copie de la personne partie');
-  assert.notEqual(empreinteSemaine(maison, CIBLE), avant, 'témoin : l\'ancien chemin a effacé sans recréer ; les écritures directes restent ouvertes jusqu\'à E3');
+  assert.equal(effacement.err?.code, '42501', 'effacement direct refusé (a2)');
+  assert.equal(empreinteSemaine(maison, CIBLE), avant, 'semaine cible intacte');
 });
 
 // ---------------------------------------------------------------------------

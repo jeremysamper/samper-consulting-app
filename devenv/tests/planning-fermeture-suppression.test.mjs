@@ -1,20 +1,20 @@
-// Prototype de l'étape 2 d'E3-05 (lot P0-B-E3) : fermer la suppression
-// directe d'horaires pour authenticated. Variante de test locale, jamais
-// livrée : aucun fichier de migration, manifeste inchangé, point d'arrêt
-// (arbitrage ChatGPT puis Jérémy). Deux façons de fermer :
-//   a1, retrait de la policy shifts_delete : un DELETE direct ne voit plus
-//       aucune ligne, réussit et n'efface rien, sans erreur ;
-//   a2, retrait du droit DELETE de authenticated sur shifts : un DELETE
-//       direct est refusé (42501), l'écran le voit.
-// Chaque variante est validée le temps de ses mesures (les appels passent par
-// l'API avec de vrais jetons), puis remise dans un finally et comparée à son
-// état de départ, octet pour octet : policy telle que pg_policy la rend
-// (commande, rôles, expression) et droits de la table (relacl). La policy est
-// remise depuis sa définition effective, relue dans pg_policy avant le
-// retrait : celle du schéma de référence est plus ancienne
+// Étape 2 d'E3-05 (lot P0-B-E3) : la suppression directe d'horaires est
+// fermée à authenticated par l'option a2, tranchée par le Lead sur délégation
+// de Jérémy le 04.12.2026 (migration 20261204b_planning_fermeture_suppression,
+// inscrite non appliquée en production) : le droit DELETE de authenticated sur
+// shifts est retiré, un DELETE direct est refusé (42501), l'écran le voit.
+// L'option a1 (retrait de la policy shifts_delete : un DELETE direct ne voit
+// plus aucune ligne, réussit et n'efface rien, sans erreur) reste mesurée
+// pour comparaison, comme l'état sans fermeture (retour arrière de a2).
+// Chacun de ces deux états est posé le temps de ses mesures (les appels
+// passent par l'API avec de vrais jetons), puis remis dans un finally et
+// comparé à l'état livré, octet pour octet : policy telle que pg_policy la
+// rend (commande, rôles, expression) et droits de la table (relacl). La
+// policy est remise depuis sa définition effective, relue dans pg_policy
+// avant le retrait : celle du schéma de référence est plus ancienne
 // (20261127_roles_hotel_droits y ajoute gouvernante après lui).
 //
-// Mesuré sans fermeture, puis sous a1 et sous a2, B-02A en place :
+// Mesuré sous a2 (état livré), sans fermeture et sous a1, B-02A en place :
 //   - V2 : planning_supprimer par suppressionHoraires.js ;
 //   - V0 (1603b15e, écritures de la duplication extraites du commit, avec les
 //     mêmes appels que son pont) : Remplacer avec une personne désactivée
@@ -23,6 +23,8 @@
 //     components/supabase.js) ;
 //   - la suppression d'une maison par le consultant (Paramètres), qui efface
 //     ses horaires en cascade.
+// Et la migration elle-même : rejeu, retour arrière, reprise, refus sans
+// planning_supprimer.
 //
 // Phase schéma seulement (DDL sur des objets partagés, un fichier à la
 // fois). Base locale ; maisons, profils et comptes d'essai (MARQUE).
@@ -45,18 +47,30 @@ const L = sqlTexte;
 const RACINE = fileURLToPath(new URL('../..', import.meta.url));
 
 // État de la suppression directe : policy et droits de la table.
-const ETAT = `select coalesce((select p.polname || '|' || p.polcmd::text || '|' || p.polpermissive::text || '|' || array_to_string(p.polroles::regrole[]::text[], ',') || '|' || pg_get_expr(p.polqual, p.polrelid)
+const ETAT_EXPR = `coalesce((select p.polname || '|' || p.polcmd::text || '|' || p.polpermissive::text || '|' || array_to_string(p.polroles::regrole[]::text[], ',') || '|' || pg_get_expr(p.polqual, p.polrelid)
     from pg_policy p where p.polrelid = 'public.shifts'::regclass and p.polname = 'shifts_delete'), 'policy absente')
-  || '#' || (select array_to_string(relacl, ',') from pg_class where oid = 'public.shifts'::regclass);`;
+  || '#' || (select array_to_string(relacl, ',') from pg_class where oid = 'public.shifts'::regclass)`;
+const ETAT = `select ${ETAT_EXPR};`;
+const DROIT_DELETE = /authenticated=[a-zA-Z]*d[a-zA-Z]*\/postgres/;
 // Définition effective de la policy, relue avant le retrait.
 const DEFINITION_POLICY = `select 'create policy shifts_delete on public.shifts as '
     || case when p.polpermissive then 'permissive' else 'restrictive' end
     || ' for delete to ' || array_to_string(array(select quote_ident(r::regrole::text) from unnest(p.polroles) r), ', ')
     || ' using (' || pg_get_expr(p.polqual, p.polrelid) || ');'
   from pg_policy p where p.polrelid = 'public.shifts'::regclass and p.polname = 'shifts_delete' and p.polcmd = 'd' and p.polwithcheck is null;`;
+const fichier = (nom) => new URL(`../../supabase/migrations/${nom}`, import.meta.url);
+const texte = (f) => fs.readFileSync(f, 'utf8');
+const sansTransaction = (f) => texte(f).split(/\r?\n/).filter((l) => !/^\s*(begin|commit)\s*;\s*$/i.test(l)).join('\n');
+const FERMETURE = fichier('20261204b_planning_fermeture_suppression.sql');
+const RETOUR_FERMETURE = fichier('20261204b_planning_fermeture_suppression.rollback.sql');
+// États mesurés à côté de l'état livré (a2) : posés le temps des mesures,
+// remis par la migration elle-même.
 const VARIANTES = {
-  a1: { fermer: 'drop policy shifts_delete on public.shifts;', remise: () => psql(DEFINITION_POLICY) },
-  a2: { fermer: 'revoke delete on public.shifts from authenticated;', remise: () => 'grant delete on public.shifts to authenticated;' },
+  aucune: { poser: () => texte(RETOUR_FERMETURE), remise: () => texte(FERMETURE) },
+  a1: {
+    poser: () => `${texte(RETOUR_FERMETURE)}\ndrop policy shifts_delete on public.shifts;`,
+    remise: () => `${psql(DEFINITION_POLICY)}\n${texte(FERMETURE)}`,
+  },
 };
 
 const comptes = [];
@@ -223,13 +237,14 @@ async function avecVariante(nom, f) {
   const v = VARIANTES[nom];
   const avant = psql(ETAT);
   const remise = v.remise();
-  assert.match(remise, /^(create policy shifts_delete|grant delete)/, `${nom} : remise prête avant la fermeture`);
+  assert.match(remise, /revoke delete on table public\.shifts from authenticated;/, `${nom} : remise prête avant le changement`);
+  if (nom === 'a1') assert.match(remise, /^create policy shifts_delete/, 'a1 : définition de la policy relue avant le retrait');
   try {
-    psql(v.fermer);
+    psql(v.poser());
     return await f(psql(ETAT));
   } finally {
     psql(remise);
-    assert.equal(psql(ETAT), avant, `${nom} remise octet pour octet (policy et droits de shifts)`);
+    assert.equal(psql(ETAT), avant, `${nom} remis à l'état livré octet pour octet (policy et droits de shifts)`);
   }
 }
 
@@ -264,14 +279,29 @@ delete from public.etablissements where id in (${ms});`);
   for (const uid of comptes) await service.auth.admin.deleteUser(uid);
 });
 
-testSchema('prototype E3-05 étape 2, a1 (policy retirée) et a2 (droit DELETE retiré) contre V0, V2, l\'application historique et la cascade d\'une maison ; chaque variante remise et comparée octet pour octet', async (t) => {
+testSchema('E3-05 étape 2, a2 livrée (droit DELETE retiré) contre V0, V2, l\'application historique et la cascade d\'une maison ; sans fermeture et a1 (policy retirée) mesurés pour comparaison, chacun remis et comparé octet pour octet', async (t) => {
   const etatDepart = psql(ETAT);
-  assert.ok(etatDepart.startsWith('shifts_delete|d|true|authenticated|'), 'policy de suppression en place au départ');
-  assert.match(etatDepart, /authenticated=[a-zA-Z]*d[a-zA-Z]*\/postgres/, 'droit DELETE de authenticated en place au départ');
+  assert.ok(etatDepart.startsWith('shifts_delete|d|true|authenticated|'), 'policy de suppression en place, inerte');
+  assert.doesNotMatch(etatDepart, DROIT_DELETE, 'a2 livrée : droit DELETE de authenticated retiré au départ');
   t.diagnostic(`état de départ : md5 ${psql(`select md5(${L(etatDepart)});`)}`);
 
-  // Sans fermeture : le défaut reproduit (semaine perdue sous B-02A).
-  const aucune = await mesurer(t, 'aucune');
+  // a2, état livré : refus visible, rien n'est effacé, rien n'est ajouté.
+  const a2 = await mesurer(t, 'a2');
+  assert.equal(a2.v0RemplacerDesactivee.intacte, true, 'a2 : semaine intacte');
+  assert.match(a2.v0RemplacerDesactivee.erreur, /^42501/, 'a2 : refus visible à l\'effacement');
+  assert.equal(a2.v0RemplacerDesactivee.compensation, null, 'a2 : rien à remettre');
+  assert.match(a2.v0RemplacerActif.erreur, /^42501/, 'a2 : Remplacer de V0 refusé aussi pour une personne active');
+  assert.equal(a2.v0RemplacerActif.inchangee, true);
+  assert.equal(a2.v0RemplacerActif.chevauchements, 0);
+  assert.match(a2.v0SuppressionUnitaire.erreur, /^42501/, 'a2 : suppression d\'un horaire refusée, visible');
+  assert.equal(a2.v0SuppressionUnitaire.toujoursLa, true);
+
+  // Sans fermeture (retour arrière de a2) : le défaut reproduit (semaine
+  // perdue sous B-02A).
+  const aucune = await avecVariante('aucune', async (etat) => {
+    assert.match(etat, DROIT_DELETE, 'sans fermeture : droit DELETE rendu');
+    return mesurer(t, 'aucune');
+  });
   assert.equal(aucune.v0RemplacerDesactivee.intacte, false, 'sans fermeture : V0 perd la semaine cible (défaut connu, 953217cf)');
   assert.equal(aucune.v0RemplacerActif.erreur, 'aucune');
   assert.equal(aucune.v0RemplacerActif.chevauchements, 0);
@@ -279,6 +309,7 @@ testSchema('prototype E3-05 étape 2, a1 (policy retirée) et a2 (droit DELETE r
 
   const a1 = await avecVariante('a1', async (etat) => {
     assert.ok(etat.startsWith('policy absente#'));
+    assert.match(etat, DROIT_DELETE);
     return mesurer(t, 'a1');
   });
   // a1 : rien n'est effacé, mais rien n'est dit, et Remplacer ajoute à côté.
@@ -289,22 +320,7 @@ testSchema('prototype E3-05 étape 2, a1 (policy retirée) et a2 (droit DELETE r
   assert.equal(a1.v0SuppressionUnitaire.erreur, 'aucune', 'a1 : suppression muette');
   assert.equal(a1.v0SuppressionUnitaire.toujoursLa, true, 'a1 : l\'horaire reste en base');
 
-  const a2 = await avecVariante('a2', async (etat) => {
-    assert.ok(etat.startsWith('shifts_delete|'));
-    assert.doesNotMatch(etat, /authenticated=[a-zA-Z]*d[a-zA-Z]*\/postgres/);
-    return mesurer(t, 'a2');
-  });
-  // a2 : refus visible, rien n'est effacé, rien n'est ajouté.
-  assert.equal(a2.v0RemplacerDesactivee.intacte, true, 'a2 : semaine intacte');
-  assert.match(a2.v0RemplacerDesactivee.erreur, /^42501/, 'a2 : refus visible à l\'effacement');
-  assert.equal(a2.v0RemplacerDesactivee.compensation, null, 'a2 : rien à remettre');
-  assert.match(a2.v0RemplacerActif.erreur, /^42501/, 'a2 : Remplacer de V0 refusé aussi pour une personne active');
-  assert.equal(a2.v0RemplacerActif.inchangee, true);
-  assert.equal(a2.v0RemplacerActif.chevauchements, 0);
-  assert.match(a2.v0SuppressionUnitaire.erreur, /^42501/, 'a2 : suppression d\'un horaire refusée, visible');
-  assert.equal(a2.v0SuppressionUnitaire.toujoursLa, true);
-
-  for (const [nom, r] of [['aucune', aucune], ['a1', a1], ['a2', a2]]) {
+  for (const [nom, r] of [['a2', a2], ['aucune', aucune], ['a1', a1]]) {
     assert.equal(r.v2PlanningSupprimer.erreur, 'aucune', `${nom} : V2 supprime par planning_supprimer`);
     assert.equal(r.v2PlanningSupprimer.supprimes, 2);
     assert.equal(r.v2PlanningSupprimer.restants, 0);
@@ -312,4 +328,46 @@ testSchema('prototype E3-05 étape 2, a1 (policy retirée) et a2 (droit DELETE r
     assert.equal(r.cascadeMaison.horairesRestants, 0, `${nom} : ses horaires partent en cascade`);
   }
   assert.equal(psql(ETAT), etatDepart, 'état final identique à l\'état de départ');
+});
+
+const lignesSortie = (sortie) => Object.fromEntries(sortie.split(/\r?\n/).map((l) => /^([a-z_0-9]+)=(.*)$/.exec(l)).filter(Boolean).map((m) => [m[1], m[2]]));
+const refus = (sql) => {
+  try { psql(sql); } catch (e) { return String(e.stderr || e.message); }
+  return null;
+};
+
+testSchema('migration 20261204b (a2) : rejeu idempotent, retour arrière qui rend le droit à l\'identique, retour rejouable, reprise identique, aucune donnée touchée ; refusée sans planning_supprimer, rien ne change', () => {
+  const DONNEES = `(select count(*) || ':' || md5(coalesce(string_agg(to_jsonb(s)::text, ',' order by s.id), '')) from public.shifts s)`;
+  const r = lignesSortie(psql(`begin;
+select 'depart=' || ${ETAT_EXPR};
+select 'donnees=' || ${DONNEES};
+${sansTransaction(FERMETURE)}
+select 'rejeu=' || ${ETAT_EXPR};
+${sansTransaction(RETOUR_FERMETURE)}
+select 'retour=' || ${ETAT_EXPR};
+select 'donnees_retour=' || ${DONNEES};
+${sansTransaction(RETOUR_FERMETURE)}
+select 'retour_rejeu=' || ${ETAT_EXPR};
+${sansTransaction(FERMETURE)}
+select 'reprise=' || ${ETAT_EXPR};
+select 'donnees_fin=' || ${DONNEES};
+rollback;`));
+  assert.doesNotMatch(r.depart, DROIT_DELETE, 'migration installée dans la base locale');
+  assert.equal(r.rejeu, r.depart, 'rejeu idempotent');
+  assert.match(r.retour, DROIT_DELETE, 'retour arrière : droit DELETE rendu');
+  assert.equal(r.retour.split('#')[0], r.depart.split('#')[0], 'la policy ne bouge pas');
+  assert.equal(r.retour_rejeu, r.retour, 'retour arrière rejouable');
+  assert.equal(r.reprise, r.depart, 'reprise identique, octet pour octet');
+  assert.equal(r.donnees_retour, r.donnees, 'aucun horaire touché');
+  assert.equal(r.donnees_fin, r.donnees);
+
+  const avant = psql(ETAT);
+  const sansFonction = refus(`begin;
+${sansTransaction(RETOUR_FERMETURE)}
+drop function public.planning_supprimer(text, jsonb);
+${sansTransaction(FERMETURE)}
+rollback;`);
+  assert.match(String(sansFonction), /PLANNING_FERMETURE_SANS_SUPPRIMER/, 'refus nommé sans planning_supprimer');
+  assert.equal(psql(ETAT), avant, 'refus : rien n\'a changé');
+  assert.equal(psql(`select to_regprocedure('public.planning_supprimer(text, jsonb)') is not null;`), 't', 'planning_supprimer toujours là');
 });
