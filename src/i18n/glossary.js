@@ -8191,6 +8191,27 @@ export const UI_GLOSSARY = {
   "Le PDF n'a pas pu être lu. Réessayez.": "The PDF could not be read. Try again.",
   // Carte interactive : relevé du PDF après un tri (lot 4).
   "Toutes les zones proposées ont été gardées ou écartées.": "All the suggested areas have been kept or dismissed.",
+  // Hôtel : récapitulatif cuisine (refonte, lot 2a).
+  "Récapitulatif cuisine": "Kitchen summary",
+  "Imprimer la feuille": "Print the sheet",
+  "Allergies non renseignées. Demandez à la réception.": "Allergies not recorded. Ask reception.",
+  "Aucune allergie déclarée": "No allergy declared",
+  "Aucune allergie déclarée pour ce repas.": "No allergy declared for this meal.",
+  "Régimes et préférences": "Diets and preferences",
+  "Aucun régime ni occasion noté pour ce repas.": "No diet or occasion noted for this meal.",
+  "Par chambre": "By room",
+  "Autre, à lire": "Other, to read",
+  "personne allergique": "person with allergies",
+  "personnes allergiques": "people with allergies",
+  "chambre concernée": "room concerned",
+  "chambres concernées": "rooms concerned",
+  "couvert au dîner": "cover at dinner",
+  "couverts au dîner": "covers at dinner",
+  "Toutes les chambres renseignées": "All rooms recorded",
+  "Non renseignées, à demander à la réception :": "Not recorded, ask reception:",
+  "Ce récapitulatif reprend les fiches des hôtes. Il ne remplace pas le contrôle des allergènes au passe. Une erreur sur une fiche se signale à la réception.": "This summary is taken from the guest records. It does not replace the allergen check at the pass. Report any error on a record to reception.",
+  "table à": "table at",
+  "Lu à": "Read at",
 };
 
 // Chaînes à ne JAMAIS traduire : marques, sigles métier, unités.

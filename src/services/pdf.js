@@ -2778,6 +2778,155 @@ export const pdfUtils = {
   },
 
   // ═══════════════════════════════════════════════════════════════
+  // HOTEL - recapitulatif cuisine d'un repas (jsPDF natif, vectoriel)
+  // Feuille du passe : allergenes du service avec les chambres, regimes et
+  // occasions, chambres dont les allergies ne sont pas renseignees, puis une
+  // ligne par chambre. Construite depuis les donnees (recapCuisine.js), en
+  // francais, jamais depuis l'ecran. Une allergie porte un triangle en plus de
+  // sa couleur : la feuille reste lisible imprimee en noir et blanc.
+  // payload : { titre, sousTitre, meta,
+  //   allergenes:[{ label, detail }], autres:[{ chambre, texte }],
+  //   regimes:[{ label, detail }], nonRenseignes, mention,
+  //   lignes:[{ chambre, nom, personnes, allergies, manque, consignes, pension }] }
+  // options : { etablissement, autoPrint, filename, logoDataUrl }
+  // ═══════════════════════════════════════════════════════════════
+  async exportRecapCuisinePdf(payload, options = {}) {
+    try {
+      const jsPDF = await this._loadJsPdf();
+      const etab = options.etablissement || this._getCurrentEtablissement();
+      const logoDataUrl = options.logoDataUrl !== undefined
+        ? options.logoDataUrl
+        : await this._resolveLogoDataUrl(etab);
+      const doc = this._nouveauDocA4(jsPDF);
+      this._renderRecapCuisine(doc, payload || {}, { ...options, etablissement: etab, logoDataUrl });
+      if (options.autoPrint) {
+        doc.autoPrint();
+        const win = getBrowserWindow();
+        const url = doc.output('bloburl');
+        if (win) win.open(url, '_blank'); else doc.save(options.filename || 'recapitulatif-cuisine.pdf');
+      } else {
+        doc.save(options.filename || 'recapitulatif-cuisine.pdf');
+      }
+      return doc;
+    } catch (err) {
+      console.error('[pdf exportRecapCuisinePdf]', err);
+      notifyLegacy('Export PDF échoué : ' + (err?.message || 'erreur inconnue'), 'error');
+      throw err;
+    }
+  },
+
+  _renderRecapCuisine(doc, payload, options = {}) {
+    const PAGE_W = 210, PAGE_H = 297, M = BRAND.page.marginMm;
+    const contentW = PAGE_W - 2 * M;
+    const bodyBottom = PAGE_H - M;
+    const LINE_H = 4.4;
+    const txt = (v) => pdfSafeText(String(v ?? ''));
+    const drawHeader = () => this._enTeteDocument(doc, {
+      titre: txt(payload.titre || 'Récapitulatif cuisine'),
+      sousTitre: txt(payload.sousTitre || ''),
+      meta: txt(payload.meta || ''),
+      etablissement: txt(options.etablissement?.nom || 'Samper Consulting'),
+      logoDataUrl: options.logoDataUrl || null,
+    });
+    let y = drawHeader();
+    const ensureSpace = (h) => { if (y + h > bodyBottom) { doc.addPage(); y = drawHeader(); } };
+    const triangle = (x, base) => {
+      doc.setFillColor(...PDF.alert);
+      doc.triangle(x, base, x + 3.2, base, x + 1.6, base - 2.8, 'F');
+    };
+    // Une ligne « libelle : detail », le libelle en Lora, le detail a la ligne si besoin.
+    const ligneCle = (label, detail, { alerte = false } = {}) => {
+      setBrandFont(doc, 'data'); doc.setFontSize(BRAND.size.body);
+      const xDetail = M + 46;
+      const lignes = doc.splitTextToSize(txt(detail), contentW - (xDetail - M));
+      const h = Math.max(1, lignes.length) * LINE_H + 1.6;
+      ensureSpace(h);
+      if (alerte) triangle(M + 2.5, y);
+      setBrandFont(doc, 'voice'); doc.setFontSize(BRAND.size.body); doc.setTextColor(...(alerte ? PDF.alert : PDF.primary));
+      doc.text(txt(label), M + (alerte ? 7 : 2.5), y);
+      setBrandFont(doc, 'data'); doc.setFontSize(BRAND.size.body); doc.setTextColor(...PDF.ink);
+      lignes.forEach((l, k) => doc.text(l, xDetail, y + k * LINE_H));
+      y += h;
+    };
+    const note = (texte, couleur = PDF.stone) => {
+      setBrandFont(doc, 'voiceItalic'); doc.setFontSize(BRAND.size.note); doc.setTextColor(...couleur);
+      const lignes = doc.splitTextToSize(txt(texte), contentW - 5);
+      ensureSpace(lignes.length * LINE_H + 2);
+      lignes.forEach((l, k) => doc.text(l, M + 2.5, y + k * LINE_H));
+      y += lignes.length * LINE_H + 2;
+    };
+
+    const allergenes = Array.isArray(payload.allergenes) ? payload.allergenes : [];
+    const autres = Array.isArray(payload.autres) ? payload.autres : [];
+    ensureSpace(20);
+    y = this._titreBloc(doc, 'Allergènes du service', M, y, contentW);
+    if (!allergenes.length && !autres.length) note('Aucune allergie déclarée pour ce service.');
+    allergenes.forEach((a) => ligneCle(a.label, a.detail, { alerte: true }));
+    autres.forEach((a) => ligneCle('Autre, à lire', `${a.chambre} : ${a.texte}`, { alerte: true }));
+    if (payload.nonRenseignes) note(`Allergies non renseignées, à demander à la réception : ${payload.nonRenseignes}.`, PDF.alert);
+    if (payload.mention) note(payload.mention);
+    y += 3;
+
+    const regimes = Array.isArray(payload.regimes) ? payload.regimes : [];
+    if (regimes.length) {
+      ensureSpace(20);
+      y = this._titreBloc(doc, 'Régimes, préférences et occasions', M, y, contentW);
+      regimes.forEach((r) => ligneCle(r.label, r.detail));
+      y += 3;
+    }
+
+    const lignes = Array.isArray(payload.lignes) ? payload.lignes : [];
+    ensureSpace(24);
+    y = this._titreBloc(doc, 'Par chambre', M, y, contentW);
+    const xCh = M + 2.5, xNom = M + 18, xAll = M + 76, xPen = PAGE_W - M - 2.5;
+    const wNom = xAll - xNom - 4, wAll = xPen - xAll - 26;
+    const bande = () => { y = this._bandeTableau(doc, [
+      { label: 'Chambre', x: xCh }, { label: 'Client et personnes', x: xNom },
+      { label: 'Allergies et consignes', x: xAll }, { label: 'Pension', x: xPen, align: 'right' },
+    ], M, y - 4, contentW); };
+    bande();
+    if (!lignes.length) note('Personne pour ce repas.');
+    lignes.forEach((l, index) => {
+      setBrandFont(doc, 'data'); doc.setFontSize(BRAND.size.cell);
+      const nom = doc.splitTextToSize(txt(l.nom), wNom);
+      const pers = doc.splitTextToSize(txt(l.personnes), wNom);
+      const all = l.allergies ? doc.splitTextToSize(txt(l.allergies), wAll - 5) : [];
+      const manque = l.manque ? doc.splitTextToSize(txt(l.manque), wAll) : [];
+      const cons = l.consignes ? doc.splitTextToSize(txt(l.consignes), wAll) : [];
+      const n = Math.max(nom.length + pers.length, all.length + manque.length + cons.length, 1);
+      const rowH = n * LINE_H + 2.6;
+      if (y + rowH > bodyBottom) { doc.addPage(); y = drawHeader(); bande(); }
+      this._fondZebre(doc, index, M, y - 4, contentW, rowH);
+      setBrandFont(doc, 'voice'); doc.setFontSize(BRAND.size.body); doc.setTextColor(...PDF.primary);
+      doc.text(txt(l.chambre), xCh, y);
+      setBrandFont(doc, 'data'); doc.setFontSize(BRAND.size.cell); doc.setTextColor(...PDF.ink);
+      nom.forEach((t, k) => doc.text(t, xNom, y + k * LINE_H));
+      doc.setTextColor(...PDF.stone);
+      pers.forEach((t, k) => doc.text(t, xNom, y + (nom.length + k) * LINE_H));
+      let yy = y;
+      if (all.length) {
+        triangle(xAll, yy);
+        doc.setTextColor(...PDF.alert);
+        all.forEach((t, k) => doc.text(t, xAll + 5, yy + k * LINE_H));
+        yy += all.length * LINE_H;
+      }
+      if (manque.length) {
+        // Une information manquante n'est pas une allergie : pas de triangle, l'italique d'alerte.
+        setBrandFont(doc, 'voiceItalic'); doc.setFontSize(BRAND.size.cell); doc.setTextColor(...PDF.alert);
+        manque.forEach((t, k) => doc.text(t, xAll, yy + k * LINE_H));
+        yy += manque.length * LINE_H;
+        setBrandFont(doc, 'data'); doc.setFontSize(BRAND.size.cell);
+      }
+      doc.setTextColor(...PDF.ink);
+      cons.forEach((t, k) => doc.text(t, xAll, yy + k * LINE_H));
+      doc.setTextColor(...PDF.stone);
+      this._texteDroite(doc, txt(l.pension), xPen, y);
+      this._filetInterne(doc, M, y + rowH - 4, M + contentW);
+      y += rowH;
+    });
+  },
+
+  // ═══════════════════════════════════════════════════════════════
   // GROUPES - fiche menu d'un evenement (jsPDF natif, vectoriel, DA Samper)
   // Sert deux usages avec le meme rendu : la fiche d'un groupe reserve (avec
   // date, couverts, allergies, modifications) et le menu seul, imprime depuis

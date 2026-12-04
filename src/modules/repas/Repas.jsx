@@ -1,5 +1,5 @@
 import React from 'react';
-import { BellRing, Croissant, Moon, Plus, Sun } from 'lucide-react';
+import { BellRing, ChefHat, Croissant, Moon, Plus, Printer, Sun } from 'lucide-react';
 import AccueilModule from '../../components/parcours/AccueilModule.jsx';
 import EcranTache from '../../components/parcours/EcranTache.jsx';
 import { ECRAN_ACCUEIL, useEcranModule } from '../../components/parcours/useEcranModule.js';
@@ -15,22 +15,25 @@ import { Puce } from '../dashboard/tableauUi.jsx';
 import { CarteHotel, Champ, Liste, PageHotel, ReperesHotel, Vide, h } from '../hebergement/hotelUi.jsx';
 import {
   PENSIONS, REPAS, STATUTS_ROOM_SERVICE, chf, commandeOuverte, couvertsRepas, dateCourte, heureZurich, isoZurich, libelleDe, nomPersonne, personnes,
-  sejoursActifs, tonDe, totalArticles, useChambres, useHotes, useLignesSejour, useRoomService, useSejours,
+  sejoursActifs, tonDe, totalArticles, useChambres, useHotes, useLignesSejour, useOccupants, useReservationsLegeres, useRoomService, useSejourLiens, useSejours,
 } from '../hebergement/hotelData.js';
+import RecapCuisine from './RecapCuisine.jsx';
+import { recapCuisine } from './recapCuisine.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Repas hôtel (branche Hôtel, lot H7) : les couverts des repas d'après les
 // pensions des séjours (petit-déjeuner, déjeuner, dîner, aujourd'hui et
 // demain, avec les allergies des fiches hôtes), et le room service (prendre
 // une commande, la passer en cuisine, la livrer, la porter sur la note de
-// séjour). Un écran par tâche sur le socle des parcours.
+// séjour). Un écran par tâche sur le socle des parcours. Refonte Hôtel, lot
+// 2a (04.12.2026) : le récapitulatif cuisine (RecapCuisine.jsx), en tête.
 //
 // Droits : toute l'équipe lit, prend une commande et la fait avancer ;
 // corriger les articles ou supprimer demande la case Modifier de Repas hôtel ;
 // porter sur la note demande la case Modifier d'Hébergement (lignes de note).
 // ─────────────────────────────────────────────────────────────────────────────
 
-const TITRES = { couverts: 'Les couverts', room_service: 'Le room service' };
+const TITRES = { cuisine: 'Récapitulatif cuisine', couverts: 'Les couverts', room_service: 'Le room service' };
 // Lot 6b : « 15 petits-déjeuners », jamais « 15 petit-déjeuner ».
 const MOTS_REPAS = {
   petit_dejeuner: ['petit-déjeuner', 'petits-déjeuners'],
@@ -162,7 +165,15 @@ export default function Repas({ user, etablissement }) {
   // Lot 6b : horaires, room service et carte (Réglages, Repas hôtel).
   const { reglages: reglagesRepas } = useReglagesModule(etabId, 'repas');
 
-  const { ecran, setEcran, retourAccueil } = useEcranModule('repas', { repris: ['couverts', 'room_service'] });
+  const { ecran, setEcran, retourAccueil } = useEcranModule('repas', { repris: ['cuisine', 'couverts', 'room_service'] });
+  // Récapitulatif cuisine : les tables reliées ne sont lues que sur son écran ;
+  // les occupants (âges, fiches propres) seulement pour qui gère l'hébergement,
+  // seul rôle que la base laisse les lire (sejour_occupants_select).
+  const surRecap = ecran === 'cuisine';
+  const actionImprimer = React.useRef(null);
+  const occupants = useOccupants(etabId, { actif: surRecap && peutNoter });
+  const liens = useSejourLiens(etabId, { actif: surRecap });
+  const reservations = useReservationsLegeres(etabId, { actif: surRecap });
   const [jour, setJour] = React.useState('aujourdhui');
   const [vue, setVue] = React.useState('ouvertes');
   const [form, setForm] = React.useState(null); // { commande }
@@ -195,7 +206,10 @@ export default function Repas({ user, etablissement }) {
   };
 
   const etat = (n, un, plusieurs) => <><span>{n}</span> <span>{n === 1 ? un : plusieurs}</span></>;
+  const recapDuSoir = React.useMemo(() => recapCuisine({ sejours: sejours.rows, chambres: chambres.rows, hotes: hotes.rows, jour: aujourdhui, repas: 'diner' }), [sejours.rows, chambres.rows, hotes.rows, aujourdhui]);
+  const allergiquesDuSoir = recapDuSoir.lignes.reduce((n, l) => n + l.personnes.length, 0);
   const tuiles = [
+    { id: 'cuisine', libelle: 'Récapitulatif cuisine', Icone: ChefHat, etat: <>{etat(recapDuSoir.couverts, 'couvert au dîner', 'couverts au dîner')}, {etat(allergiquesDuSoir, 'personne allergique', 'personnes allergiques')}</>, onClick: () => setEcran('cuisine') },
     { id: 'couverts', libelle: 'Couverts du jour', Icone: Croissant, etat: <>{REPAS.map((r, i) => { const n = nb(couvertsRepas(sejours.rows, aujourdhui, r.id)); return <React.Fragment key={r.id}>{i > 0 && <span>, </span>}<span>{n}</span> <span>{motRepas(r.id, n)}</span></React.Fragment>; })}</>, onClick: () => { setJour('aujourdhui'); setEcran('couverts'); } },
     { id: 'room_service', libelle: 'Room service', Icone: BellRing, etat: <>{etat(ouvertes.length, 'commande à préparer', 'commandes à préparer')}{reglagesRepas.room_service.heures && <>, <span>ouvert de</span> <PlageHoraire plage={reglagesRepas.room_service.heures} /></>}</>, onClick: () => setEcran('room_service') },
     { id: 'nouvelle', libelle: 'Nouvelle commande', Icone: Plus, onClick: () => setForm({ commande: null }) },
@@ -224,13 +238,22 @@ export default function Repas({ user, etablissement }) {
         <EcranTache
           titre={TITRES[ecran] || ''}
           onRetour={retourAccueil}
-          actions={ecran === 'room_service' ? (
+          actions={ecran === 'cuisine' ? (
+            <Btn variant="primary" onClick={() => actionImprimer.current?.imprimer()} style={{ minHeight: 48, padding: '10px 16px', fontSize: 14 }}>
+              <Printer size={18} strokeWidth={1.75} aria-hidden="true" />
+              <span>Imprimer</span>
+            </Btn>
+          ) : ecran === 'room_service' ? (
             <Btn variant="primary" onClick={() => setForm({ commande: null })} style={{ minHeight: 48, padding: '10px 16px', fontSize: 14 }}>
               <Plus size={18} strokeWidth={1.75} aria-hidden="true" />
               <span>Nouvelle commande</span>
             </Btn>
           ) : null}
         />
+      )}
+
+      {etabId && ecran === 'cuisine' && (
+        <RecapCuisine sejours={sejours} chambres={chambres} hotes={hotes} occupants={occupants} liens={liens} reservations={reservations} aujourdhui={aujourdhui} etablissement={etablissement} actionImprimer={actionImprimer} />
       )}
 
       {etabId && ecran === 'couverts' && (
