@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { gardeLocaldb } from './devenv/vite-garde-localdb.mjs';
 import { gardeCible } from './devenv/vite-garde-cible.mjs';
+import { gardeLocalpwa, motifsLocalpwa } from './devenv/vite-garde-localpwa.mjs';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -150,6 +151,9 @@ export default defineConfig({
     gardeCible(),
     // Inerte hors du mode localdb (npm run dev:localdb), voir devenv/README.md.
     gardeLocaldb(),
+    // Inerte hors du mode localpwa (npm run build:localpwa, preview:localpwa,
+    // lot P0-B-E3) : vraie app et vrai service worker sur la base locale.
+    gardeLocalpwa(),
     legacyRawComponentsPlugin(),
     reservationPubliqueDevPlugin(),
     demoEmpreintePlugin(),
@@ -164,6 +168,10 @@ export default defineConfig({
       // On fournit notre propre manifest.json dans public/ : pas de génération auto
       manifest: false,
       includeAssets: ['favicon.ico', 'favicon.svg', 'icons/*.png'],
+      // Aperçu PWA local (lot P0-B-E3) : en mode localpwa seulement, chaque
+      // cache d'exécution qui vise https://*.supabase.co reçoit son équivalent
+      // sur la pile locale. Sans effet sur tout autre build.
+      integration: { configureOptions: motifsLocalpwa },
       workbox: {
         // Notifications push (nouvelles réservations en ligne) : gestionnaires
         // push / notificationclick, dans public/push-sw.js.

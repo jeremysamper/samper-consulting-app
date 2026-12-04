@@ -23,16 +23,19 @@ import { verifierAdresse, REF_PROD, estHoteLocal } from './scripts/garde-local.m
 export const PORT_LOCALDB = 5175;
 const ORIGINE_LOCALE = `http://127.0.0.1:${PORT_LOCALDB}`;
 
-/** Remplacements appliqués au code servi en mode localdb (adresse de production -> locale). */
-export function remplacementsLocaux(urlApi) {
+/**
+ * Remplacements appliqués au code servi en mode localdb (adresse de production -> locale).
+ * `origine` : origine locale de l'app (5175 en localdb ; 4177 pour l'aperçu PWA local, lot P0-B-E3).
+ */
+export function remplacementsLocaux(urlApi, origine = ORIGINE_LOCALE) {
   const api = new URL(urlApi);
   return [
     [`https://${REF_PROD}.supabase.co`, api.origin],
     [`wss://${REF_PROD}.supabase.co`, `ws://${api.host}`],
-    ['https://www.jouanet.com', ORIGINE_LOCALE],
-    ['https://jouanet.com', ORIGINE_LOCALE],
-    ['https://www.samperconsulting-app.com', ORIGINE_LOCALE],
-    ['https://samperconsulting-app.com', ORIGINE_LOCALE],
+    ['https://www.jouanet.com', origine],
+    ['https://jouanet.com', origine],
+    ['https://www.samperconsulting-app.com', origine],
+    ['https://samperconsulting-app.com', origine],
   ];
 }
 

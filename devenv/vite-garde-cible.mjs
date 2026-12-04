@@ -33,6 +33,8 @@ import { REF_PROD, estAdresseLocale } from './scripts/garde-local.mjs';
 import { neutraliserAdresses, remplacementsLocaux, scriptNavigation } from './vite-garde-localdb.mjs';
 
 export const MODES_SERVEUR = ['localdb', 'demo'];
+// Aperçu PWA local (lot P0-B-E3) : build et aperçu seulement, jamais de serveur de développement.
+export const MODE_LOCALPWA = 'localpwa';
 export const PORT_DEMO = 5176;
 export const PORT_APERCU_DEMO = 4176;
 export const DOSSIER_DEMO = 'dist-demo';
@@ -134,14 +136,18 @@ export function fautesVariables(env) {
 }
 
 /**
- * Cible d'une invocation de Vite : 'localdb', 'demo', ou null (build hors demo : inchangé).
- * Lève RefusCible pour tout serveur sans cible permise.
+ * Cible d'une invocation de Vite : 'localdb', 'demo', 'localpwa', ou null (build hors demo et
+ * localpwa : inchangé). Lève RefusCible pour tout serveur sans cible permise.
+ * localpwa (lot P0-B-E3) : build et aperçu seulement, sous la garde de vite-garde-localpwa.mjs.
  */
 export function cibleDe({ command, mode, isPreview = false }) {
-  if (command === 'build') return mode === 'demo' ? 'demo' : null;
+  if (command === 'build') return mode === 'demo' || mode === MODE_LOCALPWA ? mode : null;
   if (isPreview) {
-    if (mode === 'demo') return 'demo';
-    throw new RefusCible(`« vite preview » en mode « ${mode} » refusé. Seul le build de démo isolé se prévisualise : « npm run preview ». Le build de production (dist-vite) vise la base de production.`);
+    if (mode === 'demo' || mode === MODE_LOCALPWA) return mode;
+    throw new RefusCible(`« vite preview » en mode « ${mode} » refusé. Seuls le build de démo isolé (« npm run preview ») et l'aperçu PWA local (« npm run preview:localpwa ») se prévisualisent. Le build de production (dist-vite) vise la base de production.`);
+  }
+  if (mode === MODE_LOCALPWA) {
+    throw new RefusCible("le mode localpwa ne sert qu'un build vérifié : « npm run preview:localpwa ». Pour le développement : « npm run dev ».");
   }
   if (MODES_SERVEUR.includes(mode)) return mode;
   throw new RefusCible(`aucune cible explicite (mode « ${mode} »). En local : « npm run dev » sert la base locale, « npm run dev:demo » la démo isolée. Aucun serveur de développement sur la production (décision du 02.12.2026).`);
@@ -221,7 +227,7 @@ export function gardeCible() {
   const routes = ({ developpement }) => (req, res, next) => {
     const [chemin, requete] = (req.url || '').split('?');
     if (cible === 'demo') res.setHeader('Content-Security-Policy', politiqueDemo());
-    if (/^\/(dist-vite|dist-demo)(\/|$)/.test(chemin)) {
+    if (/^\/(dist-vite|dist-demo|dist-localpwa)(\/|$)/.test(chemin)) {
       res.statusCode = 403;
       res.end('Garde de cible : un dossier de build ne se sert pas par le serveur de développement.');
       return;

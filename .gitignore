@@ -21,6 +21,7 @@ node_modules/
 dist/
 dist-vite/
 dist-demo/
+dist-localpwa/
 build/
 out/
 .next/
