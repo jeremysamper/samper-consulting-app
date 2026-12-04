@@ -139,6 +139,11 @@ begin
   if old.statut <> 'active' and v_uid is not null then
     raise exception 'VIGILANCE_CLOSE: une vigilance levée ou expirée ne se modifie plus' using errcode = '23514';
   end if;
+  -- Une personne lève une vigilance, avec un motif signé ; l'expiration ne
+  -- vient que d'une écriture sans session (tâche planifiée sur la date de fin).
+  if new.statut = 'expiree' and v_uid is not null then
+    raise exception 'VIGILANCE_EXPIRATION: une vigilance se lève avec un motif, elle n''expire que par sa date de fin' using errcode = '42501';
+  end if;
   if new.statut = 'levee' and old.statut <> 'levee' then
     new.leve_par := coalesce(v_uid, new.leve_par);
     new.leve_at := now();

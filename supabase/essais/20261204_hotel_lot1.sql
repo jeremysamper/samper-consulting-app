@@ -285,6 +285,10 @@ select essai.verifier('H11b : une intervention close n''accepte plus de geste (c
   (essai.sous(:'fdc', format($q$select public.intervention_geste(gen_random_uuid(), %L, 'commencer', null)$q$, essai.m('r102'))) ->> 'resultat') = 'conflit'
   and (select statut from public.interventions where id = essai.m('r102')::uuid) = 'conforme') \g /dev/null
 
+select essai.verifier('H11b : le contrôle d''une intervention close ne change plus, même pour la gouvernance',
+  essai.code(essai.sous(:'gouv', format($q$with u as (update public.interventions set controle_requis = false where id = %L returning 1) select to_jsonb(count(*)) from u$q$, essai.m('r102')))) = 'INTERVENTION_CLOSE'
+  and essai.etat(essai.sous(:'gouv', format($q$with u as (update public.interventions set consignes = 'Vu' where id = %L returning 1) select to_jsonb(count(*)) from u$q$, essai.m('r102')))) = 'ok') \g /dev/null
+
 select essai.verifier('H11b : heure du geste bornée (futur, plus de 48 heures)',
   essai.code(essai.sous(:'fdc', format($q$select public.intervention_geste(gen_random_uuid(), %L, 'commencer', null, null, now() + interval '1 hour')$q$, essai.m('p104')))) = 'GESTE_HEURE_REFUSEE'
   and essai.code(essai.sous(:'fdc', format($q$select public.intervention_geste(gen_random_uuid(), %L, 'commencer', null, null, now() - interval '3 days')$q$, essai.m('p104')))) = 'GESTE_HEURE_REFUSEE') \g /dev/null
@@ -327,6 +331,10 @@ select essai.verifier('H11b : ancien front « propre » : la préparation 104 se
   essai.etat(essai.r('a')) = 'ok'
   and (select statut in ('conforme', 'a_controler') and fin_at is not null from public.interventions where id = essai.m('p104')::uuid)
   and (select statut_menage from public.chambres where numero = '104') = 'propre', essai.r('a')::text) \g /dev/null
+
+select essai.verifier('H11b : la réception ne pose pas un contrôle après coup (la chambre ne devient pas inspectée)',
+  essai.code(essai.sous(:'recep', format($q$with u as (update public.interventions set controle_requis = not controle_requis where id = %L returning 1) select to_jsonb(count(*)) from u$q$, essai.m('p104')))) = 'INTERVENTION_CLOSE'
+  and (select statut_menage from public.chambres where numero = '104') = 'propre') \g /dev/null
 
 select essai.garder('a', essai.sous(:'gouv', $q$with u as (update public.chambres set statut_menage = 'inspectee' where numero = '104' returning 1) select to_jsonb(count(*)) from u$q$)) \g /dev/null
 select essai.verifier('H11b : ancien front « inspectée » par la gouvernante : conforme, et la chambre reste inspectée',
@@ -411,6 +419,10 @@ select essai.verifier('H12 : « lu par la cuisine » : pour soi et son service, 
   essai.etat(essai.sous(:'cuisinier', format($q$with u as (insert into public.vigilance_lectures (vigilance_id, etablissement_id, pole, lu_par) values (%L, 'etab-h', 'cuisine', %L) returning 1) select to_jsonb(count(*)) from u$q$, essai.m('v1'), :'cuisinier'))) = 'ok'
   and essai.etat(essai.sous(:'cuisinier', format($q$with u as (insert into public.vigilance_lectures (vigilance_id, etablissement_id, pole, lu_par) values (%L, 'etab-h', 'restaurant', %L) returning 1) select to_jsonb(count(*)) from u$q$, essai.m('v1'), :'cuisinier'))) = '42501'
   and essai.etat(essai.sous(:'fdc', format($q$with u as (insert into public.vigilance_lectures (vigilance_id, etablissement_id, pole, lu_par) values (%L, 'etab-h', 'etages', %L) returning 1) select to_jsonb(count(*)) from u$q$, essai.m('v1'), :'fdc'))) = '42501') \g /dev/null
+
+select essai.verifier('H12 : une personne ne fait pas expirer une vigilance (pas de fermeture sans motif)',
+  essai.code(essai.sous(:'recep', format($q$with u as (update public.vigilances set statut = 'expiree' where id = %L returning 1) select to_jsonb(count(*)) from u$q$, essai.m('v1')))) = 'VIGILANCE_EXPIRATION'
+  and (select statut = 'active' from public.vigilances where id = essai.m('v1')::uuid)) \g /dev/null
 
 select essai.garder('a1', essai.sous(:'recep', format($q$with u as (update public.vigilances set statut = 'levee' where id = %L returning 1) select to_jsonb(count(*)) from u$q$, essai.m('v1')))) \g /dev/null
 select essai.garder('a2', essai.sous(:'recep', format($q$with u as (update public.vigilances set statut = 'levee', motif_levee = 'Erreur de saisie, confirmé avec le client' where id = %L returning 1) select to_jsonb(count(*)) from u$q$, essai.m('v1')))) \g /dev/null

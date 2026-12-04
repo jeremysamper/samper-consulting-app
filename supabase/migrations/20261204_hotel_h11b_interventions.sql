@@ -140,6 +140,13 @@ begin
     raise exception 'INTERVENTION_CIRCUIT: l''avancement d''une intervention passe par ses gestes (Commencer, Terminer, Valider)'
       using errcode = '42501';
   end if;
+  -- Une intervention terminée ou annulée garde son contrôle : le poser après
+  -- coup ferait dériver la chambre en « inspectée » sans le geste Valider,
+  -- réservé au droit d'inspection.
+  if new.controle_requis <> old.controle_requis and old.statut in ('a_controler', 'conforme', 'annulee') then
+    raise exception 'INTERVENTION_CLOSE: le contrôle d''une intervention terminée ou annulée ne change plus'
+      using errcode = '42501';
+  end if;
   if (new.assignee is distinct from old.assignee
       or new.priorite <> old.priorite
       or new.controle_requis <> old.controle_requis
