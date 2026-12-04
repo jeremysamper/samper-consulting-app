@@ -214,7 +214,7 @@ const EtabForm = ({ etab, onSave, onCancel, modulesReady, getLabel }) => {
               <div style={{...ps.toggle, background:f.actif?'var(--accent)':'var(--border)'}} onClick={()=>setF({...f,actif:!f.actif})}>
                 <div style={{...ps.toggleThumb, left:f.actif?'calc(100% - 20px)':'2px'}}/>
               </div>
-              <span style={{ fontSize: 'var(--t2)', color:'var(--text)', fontWeight: 'var(--g2)' }}>Établissement actif (visible dans l'application)</span>
+              <span style={{ fontSize: 'var(--t2)', color:'var(--text)', fontWeight: 'var(--g2)' }}>Maison ouverte au public (carte, commande et demandes par QR)</span>
             </div>
             {estTypeSpa(f.type) && (
               <div style={{ fontSize: 'var(--t1)', lineHeight:1.5, padding: '10px 0 10px 12px',   color:'var(--info-text)', borderLeft: '2px solid var(--info-bd)' }}>
