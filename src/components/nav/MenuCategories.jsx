@@ -152,8 +152,9 @@ export default function MenuCategories({ variante = 'ordinateur', menu, currentP
     );
   };
 
-  // Sans fond ni cadre : la fin d'une catégorie dépliée est un filet fin
-  // (--nav-border) posé après son dernier module.
+  // Les modules d'une catégorie dépliée sont posés sur l'aplat de sélection,
+  // un fil à leur gauche (.sc-menu-modules, .sc-barre-modules) ; l'espace
+  // qui suit sépare la catégorie suivante.
   const barre = variante === 'barre';
   return (
     <>
@@ -213,8 +214,8 @@ const s = {
 // l'entrée Réglages du pied de la barre (AppLayout) prend les mêmes.
 export const stylesBarre = {
   groupe: { display: 'flex', flexDirection: 'column', gap: 8 },
-  // Fin d'une catégorie dépliée : un filet court sous son dernier module.
-  filetFin: { alignSelf: 'center', width: 32, height: 1, margin: '0 0 6px', background: 'var(--nav-border)' },
+  // Fin d'une catégorie dépliée : l'espace sous son fond (.sc-barre-modules).
+  filetFin: { alignSelf: 'center', width: 32, height: 1, margin: '0 0 6px' },
   raccourci: {
     position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, flexShrink: 0,
     width: '100%', minHeight: 44, padding: 0, border: 'none', background: 'none', color: 'var(--nav-text)',
