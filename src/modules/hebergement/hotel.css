@@ -40,7 +40,7 @@
    il n'est pas une bande pour defilementSouris.js). Colonne des chambres
    collée à gauche. Couleurs par jetons seulement.
    ───────────────────────────────────────────────────────────────────────────── */
-.hotel-plan-masque {
+.hotel-masque, .hotel-plan-masque {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border-width: 0;
 }
@@ -114,3 +114,80 @@
   .hotel-plan tbody th, .hotel-plan tbody td { height: 52px; }
   .hotel-plan .hotel-plan-case { height: 51px; }
 }
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   Cockpit « Chambres et séjours » (lot 2 de la refonte Hôtel, 04.12.2026).
+   .hotel-cockpit et .hotel-chambres sont les conteneurs (aucune fenêtre
+   dedans) ; leurs grilles vivent sur un enfant. Paliers : 560, 760, 900 et
+   1080 px de contenu. Couleurs par jetons seulement.
+   ───────────────────────────────────────────────────────────────────────────── */
+.hotel-cockpit { container-type: inline-size; container-name: cockpit; min-width: 0; }
+.hotel-cockpit-grille { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.hotel-cockpit-duo, .hotel-cockpit-trio { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; align-items: start; }
+.hotel-cockpit-tuiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+
+/* Compteurs : une bande qui défile au téléphone, une grille dès 560 px. */
+.hotel-compteurs {
+  display: flex; gap: 4px; overflow-x: auto; overflow-y: hidden; min-width: 0; padding: 8px;
+  background: var(--zone); border-radius: var(--r-lg); box-shadow: var(--sh);
+  border-width: 1px; border-style: solid; border-color: var(--rule-soft);
+  scrollbar-width: none;
+}
+.hotel-compteurs::-webkit-scrollbar { display: none; }
+.hotel-compteur {
+  flex: 0 0 auto; min-width: 92px; min-height: 72px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 6px;
+  padding: 10px 12px; box-sizing: border-box; text-align: left; cursor: pointer;
+  background: transparent; color: var(--text); font-family: var(--font); border-radius: var(--r);
+  border-width: 0; border-style: solid; border-color: transparent;
+}
+.hotel-compteur:hover { background: var(--selection); }
+.hotel-compteur:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.hotel-compteur-chiffre { font-family: var(--font-num); font-size: var(--t5); font-weight: var(--g-chiffre); line-height: 1; }
+.hotel-compteur-libelle { display: inline-flex; align-items: center; gap: 6px; font-size: var(--t1); color: var(--text3); line-height: 1.3; }
+.hotel-point { display: inline-block; width: 8px; height: 8px; border-radius: var(--r-full); flex-shrink: 0; }
+
+.hotel-lien {
+  min-height: 44px; padding: 0 4px; background: transparent; cursor: pointer;
+  font-family: var(--font); font-size: var(--t1); font-weight: var(--g2); color: var(--lien);
+  border-width: 0; border-style: solid; border-color: transparent; border-radius: var(--r);
+}
+.hotel-lien:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 0; }
+
+@container cockpit (min-width: 560px) {
+  .hotel-cockpit-grille { gap: 24px; }
+  .hotel-compteurs { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); overflow: visible; }
+  .hotel-compteur { min-width: 0; }
+}
+@container cockpit (min-width: 760px) {
+  .hotel-cockpit-trio { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+  .hotel-cockpit-duo { gap: 24px; }
+}
+@container cockpit (min-width: 900px) {
+  .hotel-cockpit-duo { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+}
+@container cockpit (min-width: 1080px) {
+  .hotel-cockpit-trio { grid-template-columns: repeat(var(--trio-n, 3), minmax(0, 1fr)); }
+}
+
+/* Grille des chambres : cases au rayon --r-sm, deux de front au téléphone. */
+.hotel-chambres { container-type: inline-size; container-name: chambres; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.hotel-chambres-barre { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.hotel-chambres-grille { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; min-width: 0; }
+@container chambres (min-width: 420px) {
+  .hotel-chambres-grille { grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); }
+}
+.hotel-case {
+  display: flex; flex-direction: column; align-items: stretch; gap: 4px; min-width: 0; min-height: 96px;
+  padding: 10px 12px; box-sizing: border-box; text-align: left; cursor: pointer; font-family: var(--font);
+  background: var(--zone); color: var(--text); border-radius: var(--r-sm); box-shadow: var(--sh);
+  border-width: 1px; border-style: solid; border-color: var(--rule-soft);
+}
+.hotel-case:hover { background: var(--selection); }
+.hotel-case:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.hotel-case[data-hors-service] { background: var(--piste); color: var(--text3); box-shadow: none; }
+.hotel-case-tete { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
+.hotel-case-numero { font-family: var(--font-num); font-size: var(--t4); font-weight: var(--g-chiffre); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.hotel-case-signes { display: inline-flex; align-items: center; gap: 4px; color: var(--text2); flex-shrink: 0; }
+.hotel-case-ligne { display: flex; align-items: center; gap: 6px; font-size: var(--t1); color: var(--text2); line-height: 1.35; min-width: 0; }
+.hotel-case-nom { font-size: var(--t1); font-weight: var(--g2); color: var(--text); line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.hotel-case[data-hors-service] .hotel-case-nom, .hotel-case[data-hors-service] .hotel-case-ligne { color: var(--text3); }

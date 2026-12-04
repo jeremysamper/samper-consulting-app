@@ -1,5 +1,5 @@
 import React from 'react';
-import { BedDouble, BookOpen, CalendarRange, Croissant, LogIn, LogOut, Plus, Receipt, Users } from 'lucide-react';
+import { BedDouble, BookOpen, CalendarRange, Croissant, DoorOpen, LayoutDashboard, LogIn, LogOut, Plus, Receipt, Users } from 'lucide-react';
 import AccueilModule from '../../components/parcours/AccueilModule.jsx';
 import EcranTache from '../../components/parcours/EcranTache.jsx';
 import { ECRAN_ACCUEIL, useEcranModule } from '../../components/parcours/useEcranModule.js';
@@ -8,11 +8,16 @@ import { notify } from '../../components/toast/index.js';
 import { canManageModule, getPermissionsForRole } from '../../data/demoData.js';
 import { isModuleActiveForEtab, isPageActiveForEtab, peutOuvrirPage } from '../moduleConfig.js';
 import { zurichToday } from '../../utils/zurichTime.js';
+import { navigateToPage } from '../../services/navigationService.js';
 import {
   aVenir, arriveesDu, couvertsPetitDejeuner, departsDu, enMaison, libelleGroupe, libelleReservation, totauxNote, trierChambres,
   useChambres, useDemandes, useForfaits, useGroupesLegers, useHotes, useLignesSejour, useOccupants, useReglagesHotel, useResaClients, useReservationsLegeres,
-  useActivites, useInscriptions, useSejourLiens, useSejours, useSpaClients, useTarifs,
+  useActivites, useInscriptions, useJournalChambres, useOrdresTravail, useSejourLiens, useSejours, useSpaClients, useTarifs,
 } from './hotelData.js';
+import { aTraiter, compteurs, demandesPressantes, dimensionsDesChambres, journee, ordresPressants } from './cockpit.js';
+import CockpitAujourdhui from './CockpitAujourdhui.jsx';
+import GrilleChambres from './GrilleChambres.jsx';
+import FicheChambre from './FicheChambre.jsx';
 import { LigneSejour, Liste, PageHotel, ReperesHotel, Vide, h } from './hotelUi.jsx';
 import SejourForm from './SejourForm.jsx';
 import SejourGroupeForm from './SejourGroupeForm.jsx';
@@ -38,6 +43,7 @@ import PlanOccupation from './PlanOccupation.jsx';
 // ─────────────────────────────────────────────────────────────────────────────
 
 const TITRES = {
+  aujourdhui: 'Aujourd\'hui',
   arrivees: 'Les arrivées du jour',
   departs: 'Les départs du jour',
   en_maison: 'En maison',
@@ -49,14 +55,17 @@ const TITRES = {
   plan: 'Plan d\'occupation',
 };
 
-// Date de Zurich, relue chaque minute : un écran ouvert à minuit change de jour.
+const SANS_LIGNES = [];
+
+// Date de Zurich et instant présent, relus chaque minute : un écran ouvert à
+// minuit change de jour, une demande passe en retard sans recharger.
 function useAujourdhui() {
-  const [jour, setJour] = React.useState(() => zurichToday());
+  const [moment, setMoment] = React.useState(() => ({ jour: zurichToday(), maintenantIso: new Date().toISOString() }));
   React.useEffect(() => {
-    const id = setInterval(() => setJour(zurichToday()), 60000);
+    const id = setInterval(() => setMoment({ jour: zurichToday(), maintenantIso: new Date().toISOString() }), 60000);
     return () => clearInterval(id);
   }, []);
-  return jour;
+  return moment;
 }
 
 export default function Hebergement({ user, etablissement }) {
@@ -64,7 +73,7 @@ export default function Hebergement({ user, etablissement }) {
   const role = user?.role;
   const peutGerer = canManageModule(role, 'hebergement');
   const direction = estDirectionHotel(role);
-  const aujourdhui = useAujourdhui();
+  const { jour: aujourdhui, maintenantIso } = useAujourdhui();
 
   const chambres = useChambres(etabId);
   const sejours = useSejours(etabId);
@@ -123,8 +132,30 @@ export default function Hebergement({ user, etablissement }) {
     };
   };
 
+  // Cockpit (lot 2 de la refonte Hôtel) : la technique et les demandes ne
+  // sont lues et montrées que si la maison a ouvert leur module ; la flèche
+  // d'une carte ne mène qu'à une page que la personne peut ouvrir.
+  const avecTechnique = isPageActiveForEtab(etablissement, 'technique');
+  const avecDemandes = isPageActiveForEtab(etablissement, 'demandes');
+  const ordres = useOrdresTravail(etabId, { actif: avecTechnique });
+  const versPage = (page) => (isPageActiveForEtab(etablissement, page) && peutOuvrirPage(page, user, getPermissionsForRole(role))
+    ? () => navigateToPage(page) : null);
+  const vers = { etages: versPage('etages'), demandes: versPage('demandes'), technique: versPage('technique') };
+  const [filtreChambres, setFiltreChambres] = React.useState('toutes');
+  const [rechercheChambres, setRechercheChambres] = React.useState('');
+  const [ficheChambre, setFicheChambre] = React.useState(null); // { id, onglet }
+  const journal = useJournalChambres(etabId, { actif: !!ficheChambre });
+  const ordresLus = avecTechnique ? ordres.rows : SANS_LIGNES;
+  const dims = React.useMemo(
+    () => dimensionsDesChambres(chambres.rows, { sejours: sejours.rows, ordres: ordresLus, demandes: demandes.rows, jour: aujourdhui, maintenantIso }),
+    [chambres.rows, sejours.rows, ordresLus, demandes.rows, aujourdhui, maintenantIso],
+  );
+  const cpt = compteurs({ dims, sejours: sejours.rows, demandes: avecDemandes ? demandes.rows : [], jour: aujourdhui });
+  const points = aTraiter({ dims, chambres: chambres.rows, sejours: sejours.rows, demandes: avecDemandes ? demandes.rows : [], ordres: ordresLus, hotes: hotes.rows, jour: aujourdhui, maintenantIso });
+
   const ecransRepris = [
-    ...(direction ? ['arrivees', 'departs', 'en_maison', 'plan', 'chambres', 'hotes', 'tarifs', 'registre'] : ['arrivees', 'departs', 'en_maison', 'plan', 'hotes']),
+    'aujourdhui', 'chambres',
+    ...(direction ? ['arrivees', 'departs', 'en_maison', 'plan', 'hotes', 'tarifs', 'registre'] : ['arrivees', 'departs', 'en_maison', 'plan', 'hotes']),
     ...(avecCaisse ? ['tickets'] : []),
   ];
   const { ecran, setEcran, retourAccueil } = useEcranModule('hebergement', { repris: ecransRepris });
@@ -208,6 +239,16 @@ export default function Hebergement({ user, etablissement }) {
   );
 
   const tuiles = [
+    {
+      id: 'aujourdhui', libelle: 'Aujourd\'hui', Icone: LayoutDashboard,
+      etat: points.length ? etat(points.length, 'point à traiter', 'points à traiter') : <span>Rien à traiter</span>,
+      onClick: () => setEcran('aujourdhui'),
+    },
+    {
+      id: 'chambres', libelle: 'Chambres', Icone: DoorOpen,
+      etat: <><span>{cpt.occupees}</span> <span>sur</span> <span>{cpt.total}</span> <span>{cpt.occupees > 1 ? 'occupées ce soir' : 'occupée ce soir'}</span></>,
+      onClick: () => setEcran('chambres'),
+    },
     { id: 'arrivees', libelle: 'Arrivées du jour', Icone: LogIn, etat: etat(arrivees.length, 'arrivée', 'arrivées'), onClick: () => setEcran('arrivees') },
     { id: 'departs', libelle: 'Départs du jour', Icone: LogOut, etat: etat(departs.length, 'départ', 'départs'), onClick: () => setEcran('departs') },
     {
@@ -239,6 +280,17 @@ export default function Hebergement({ user, etablissement }) {
       ? <Liste>{liste.map((s) => <LigneSejour key={s.id} sejour={s} chambre={chambreDe(s)} aujourdhui={aujourdhui} onClick={() => setFicheId(s.id)} />)}</Liste>
       : <Vide>{vide}</Vide>
   );
+
+  // Un point à traiter s'ouvre là où il se règle : la fiche de la chambre sur
+  // l'onglet qui le concerne, sinon le séjour, sinon le module.
+  const ouvrirPoint = (p) => {
+    const onglet = p.type === 'demande' ? 'demandes' : ['ordre', 'arrivee_ordre', 'retour_service'].includes(p.type) ? 'technique' : 'synthese';
+    if (p.chambreId) setFicheChambre({ id: p.chambreId, onglet });
+    else if (p.sejourId) setFicheId(p.sejourId);
+    else if (p.type === 'demande') vers.demandes?.();
+    else if (p.type === 'ordre') vers.technique?.();
+  };
+  const ficheChambreDims = ficheChambre ? dims.find((d) => d.chambre.id === ficheChambre.id) || null : null;
 
   const etatLecture = sejours.status === 'absent' || chambres.status === 'absent'
     ? 'Le socle hôtel n\'est pas encore activé sur la base de données.'
@@ -272,7 +324,7 @@ export default function Hebergement({ user, etablissement }) {
           titre={TITRES[ecran] || ''}
           etat={ecran === 'en_maison' ? <><span>{couverts}</span> <span>{couverts === 1 ? 'couvert petit-déjeuner demain' : 'couverts petit-déjeuner demain'}</span></> : null}
           onRetour={retourAccueil}
-          actions={peutGerer && !['chambres', 'hotes', 'tarifs', 'registre', 'tickets'].includes(ecran) ? (
+          actions={peutGerer && !['hotes', 'tarifs', 'registre', 'tickets'].includes(ecran) ? (
             <Btn variant="primary" onClick={() => setForm({ sejour: null })} style={{ minHeight: 48, padding: '10px 16px', fontSize: 14 }}>
               <Plus size={18} strokeWidth={1.75} aria-hidden="true" />
               <span>Nouveau séjour</span>
@@ -292,6 +344,28 @@ export default function Hebergement({ user, etablissement }) {
           )}
         </>
       )}
+      {etabId && ecran === 'aujourdhui' && (planPret ? (
+        <CockpitAujourdhui
+          c={cpt} points={points} dims={dims} chambres={chambres.rows} maintenantIso={maintenantIso} vers={vers}
+          j={journee({ sejours: sejours.rows, chambres: chambres.rows, liens: liens.rows, reservations: reservations.rows, jour: aujourdhui })}
+          demandes={avecDemandes ? demandesPressantes(demandes.rows, maintenantIso) : null}
+          totalDemandes={cpt.demandes}
+          ordres={avecTechnique ? ordresPressants(ordresLus) : null}
+          onFiltre={(f) => { setFiltreChambres(f); setRechercheChambres(''); setEcran('chambres'); }}
+          onPoint={ouvrirPoint}
+          onOuvrirSejour={(id) => setFicheId(id)}
+          onOuvrirChambre={(id, onglet) => setFicheChambre({ id, onglet })}
+          onVoirTout={(e) => setEcran(e)}
+        />
+      ) : <Vide>{etatLecture || 'Chargement…'}</Vide>)}
+      {etabId && ecran === 'chambres' && (
+        <GrilleChambres
+          dims={dims} filtre={filtreChambres} onFiltre={setFiltreChambres}
+          recherche={rechercheChambres} onRecherche={setRechercheChambres}
+          onOuvrirChambre={(id) => setFicheChambre({ id, onglet: 'synthese' })}
+          etatLecture={planPret ? null : (etatLecture || 'Chargement…')}
+        />
+      )}
       {etabId && ecran === 'departs' && listeDe(departs, 'Aucun départ aujourd\'hui.')}
       {etabId && ecran === 'plan' && (planPret ? (
         <PlanOccupation
@@ -304,8 +378,9 @@ export default function Hebergement({ user, etablissement }) {
         <TicketsAPorter etabId={etabId} tickets={ticketsAPorter} onPorte={lignes.reload} />
       )}
       {etabId && ecran === 'en_maison' && listeDe(presents, 'Personne en maison pour l\'instant.')}
-      {/* Chambres : dans la page des réglages (section 'hebergement_chambres'),
-          la tuile y mène. */}
+      {/* La liste des chambres à créer et modifier reste dans la page des
+          réglages (section 'hebergement_chambres') ; l'écran « chambres » est
+          la grille du cockpit. */}
 
       {etabId && ecran === 'hotes' && (
         <HotesGestion
@@ -358,6 +433,16 @@ export default function Hebergement({ user, etablissement }) {
           initial={form.initial || null}
           onPlusieurs={form.sejour ? null : () => setForm({ sejour: null, plusieurs: true })}
           onClose={() => setForm(null)}
+        />
+      )}
+      {ficheChambreDims && !fiche && !form && !hoteForm && (
+        <FicheChambre
+          d={ficheChambreDims} sejours={sejours.rows} demandes={avecDemandes ? demandes.rows : []} ordres={ordresLus} journal={journal}
+          jour={aujourdhui} peutGerer={peutGerer} vers={vers}
+          onglet={ficheChambre.onglet} onOnglet={(onglet) => setFicheChambre((x) => ({ ...x, onglet }))}
+          onOuvrirSejour={(id) => setFicheId(id)}
+          onNouveauSejour={(initial) => setForm({ sejour: null, initial })}
+          onClose={() => setFicheChambre(null)}
         />
       )}
       {fiche && !form && !hoteForm && (
