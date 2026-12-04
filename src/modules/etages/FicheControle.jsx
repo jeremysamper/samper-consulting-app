@@ -214,6 +214,7 @@ export default function FicheControle({ controle: c, chambre, etabId, user, gere
         <BoutonActions
           id={`controle-gestes-${c.id}`}
           label="Gérer"
+          style={st.secondaire}
           disabled={occupe}
           titre={<span data-no-translate>{c.titre}</span>}
           sections={[{ titre: 'Le contrôle', items: gestes.map((g) => ({ titre: LIBELLES_GESTES_CONTROLE[g], onClick: () => faireGeste(g), danger: g === 'annuler' })) }]}
