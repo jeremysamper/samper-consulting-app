@@ -29,8 +29,11 @@
 //     après l'aperçu, Remplacer avec des personnes actives, suppression d'un
 //     horaire (même requête que V0 et que l'application historique,
 //     components/supabase.js) ;
-//   - la suppression d'une maison par le consultant (Paramètres), qui efface
-//     ses horaires en cascade.
+//   - la suppression d'une maison, qui efface ses horaires en cascade. Depuis
+//     l'étage P0 de P0-B-E3-B (20261205_etablissements_suppression_fermee),
+//     le consultant ne supprime plus aucune maison (refus 42501, rien
+//     d'effacé) : la maison d'essai est retirée par la clé de service, comme
+//     une maintenance, et la cascade mesurée sur ce retrait.
 // Et la migration elle-même : rejeu, retour arrière, reprise, refus sans
 // planning_supprimer.
 //
@@ -234,8 +237,13 @@ async function mesurer(t, nom) {
   r.v2PlanningSupprimer = { erreur: codeDe(e4), supprimes: res4?.supprimes?.length ?? 0, restants: Number(psql(`select count(*) from public.shifts where id in (${v2.map((s) => L(s.id)).join(',')});`)) };
 
   const m4 = maison(`${nom}-cascade`, consultant);
-  const { error: e5 } = await consultant.client.from('etablissements').delete().eq('id', m4.id);
-  r.cascadeMaison = { erreur: codeDe(e5), horairesRestants: Number(psql(`select count(*) from public.shifts where etablissement_id = ${L(m4.id)};`)) };
+  const { error: e5c } = await consultant.client.from('etablissements').delete().eq('id', m4.id);
+  const horairesApresRefus = Number(psql(`select count(*) from public.shifts where etablissement_id = ${L(m4.id)};`));
+  const { error: e5 } = await service.from('etablissements').delete().eq('id', m4.id);
+  r.cascadeMaison = {
+    refusConsultant: codeDe(e5c), horairesApresRefus,
+    erreur: codeDe(e5), horairesRestants: Number(psql(`select count(*) from public.shifts where etablissement_id = ${L(m4.id)};`)),
+  };
 
   t.diagnostic(`${nom} : ${JSON.stringify(r)}`);
   return r;
@@ -341,7 +349,9 @@ testSchema('E3-05 étape 2, a2 livrée (droit DELETE retiré) contre V0, V2, l\'
     assert.equal(r.v2PlanningSupprimer.erreur, 'aucune', `${nom} : V2 supprime par planning_supprimer`);
     assert.equal(r.v2PlanningSupprimer.supprimes, 2);
     assert.equal(r.v2PlanningSupprimer.restants, 0);
-    assert.equal(r.cascadeMaison.erreur, 'aucune', `${nom} : la suppression d'une maison passe`);
+    assert.match(r.cascadeMaison.refusConsultant, /^42501/, `${nom} : le consultant ne supprime plus la maison (étage P0 de P0-B-E3-B)`);
+    assert.ok(r.cascadeMaison.horairesApresRefus > 0, `${nom} : rien n'est effacé par le refus`);
+    assert.equal(r.cascadeMaison.erreur, 'aucune', `${nom} : la suppression d'une maison par la clé de service (maintenance) passe`);
     assert.equal(r.cascadeMaison.horairesRestants, 0, `${nom} : ses horaires partent en cascade`);
   }
   assert.equal(psql(ETAT), etatDepart, 'état final identique à l\'état de départ');

@@ -953,6 +953,52 @@
         "validation": "devenv/tests/planning-garde-chevauchement.test.mjs, planning-concurrence-e3.test.mjs.",
         "retourArriere": "20261204c_planning_garde_chevauchement.rollback.sql retire les deux déclencheurs puis la fonction ; à jouer avant tout retour de B-02A et d'a2."
       }
+    },
+    {
+      "id": "20261205_etablissements_suppression_fermee",
+      "source": {
+        "gitCommit": "2bd455d827a503c3dc80d8cc4b21d2c5abf745dd",
+        "gitRef": "hi-p0b-e3b (branche locale, non poussée)",
+        "chemin": "supabase/migrations/20261205_etablissements_suppression_fermee.sql",
+        "blob": "e9824cd150c9ba7ecf15822dc15dce283e8a0921"
+      },
+      "sha256": "c14f420e5b7fe82f35e9a5d3182678ed8493e5612983b4abd64c8a3c5ba20f6c",
+      "sha256Local": "c14f420e5b7fe82f35e9a5d3182678ed8493e5612983b4abd64c8a3c5ba20f6c",
+      "fichierLocal": "20261202100021_app_20261205_etablissements_suppression_fermee.sql",
+      "dependances": [],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-04",
+        "par": "lot P0-B-E3-B-CORRECTIF (étage P0, décision D-E3B-2 du Lead)",
+        "constats": [
+          "Policies seulement : etabs_write (ALL, authenticated, current_user_role() = 'consultant') retirée, etabs_insert (INSERT) et etabs_update (UPDATE) créées à la même condition, aucune policy DELETE ; DELETE retiré à authenticated sur public.etablissements. etabs_read, les autres droits et les données ne changent pas.",
+          "Gardes : refus nommé ETABLISSEMENTS_FERMETURE_FORME si les policies ne sont ni dans l'état d'avant (instantané du 02.12.2026) ni dans l'état d'après, ou si etabs_read diffère ; transaction annulée (ETABLISSEMENTS_FERMETURE_DROITS) si authenticated ou anon garde DELETE par PUBLIC ou par un rôle hérité, ou si INSERT, UPDATE ou SELECT manquent. lock_timeout de 3 s.",
+          "Aucune dépendance technique : les objets lus (current_user_role, user_can_access_etab, la table) sont dans la structure de référence. Rejouable : l'état d'après est accepté et reconduit à l'identique.",
+          "TRUNCATE reste accordé à authenticated (audit TRUNCATE en B2). La cascade d'une suppression par le propriétaire de la table ou par la clé de service est inchangée."
+        ]
+      },
+      "production": {
+        "statut": "non-appliquee",
+        "preuves": [
+          "Écrite dans le lot local P0-B-E3-B-CORRECTIF le 04.12.2026, branche hi-p0b-e3b non poussée ; application en production par Jérémy seulement, hors de la chaîne HI (DJ-E3B-1), après le relevé D-E3B-5 (docs/human-intelligence/P0-B-E3-B-CORRECTIF-2026-12-04.md)."
+        ]
+      },
+      "effets": [
+        "policy:public.etablissements.etabs_insert",
+        "policy:public.etablissements.etabs_update",
+        "policy:public.etablissements.etabs_write",
+        "table:public.etablissements"
+      ],
+      "livraison": {
+        "etapeProduction": "hors chaîne HI : mise en production anticipée de l'étage P0 (DJ-E3B-1), indépendante des étapes 0 à 7 du Planning d'E3",
+        "prerequisFonctionnels": [
+          "Relevé D-E3B-5 en lecture seule juste avant (policies et droits de public.etablissements, comptes consultant actifs, règles des clés étrangères), sur accord écrit de Jérémy.",
+          "Aucun front requis : le front en ligne et les anciens bundles enregistrent toujours (upsert) ; leur « Supprimer l'établissement » reçoit un refus 42501 affiché, rien n'est effacé."
+        ],
+        "validation": "devenv/tests/etablissements-consultant.test.mjs, devenv/tests/etablissements-suppression-garde.test.mjs, devenv/tests/planning-fermeture-suppression.test.mjs (cascade par la clé de service), e2e/pwa/etablissement-suppression-fermee.pwa.mjs (vrai V1 installé).",
+        "retourArriere": "20261205_etablissements_suppression_fermee.rollback.sql recrée etabs_write et rend DELETE à authenticated. Il rouvre le chemin destructeur : seulement sur décision écrite de Jérémy, hors service, jamais pour accompagner un retour arrière du front (le front reste compatible avec la fermeture)."
+      }
     }
   ],
   "sandboxOverlays": [
