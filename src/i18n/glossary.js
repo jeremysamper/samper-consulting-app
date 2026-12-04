@@ -22,6 +22,8 @@ import { normalizeSearch } from '../utils/searchText.js';
 import { splitAffixes } from './affixes.js';
 
 export const UI_GLOSSARY = {
+  // Fiche d'établissement, interrupteur de la maison ouverte au public (Paramètres, 04.12.2026).
+  "Maison ouverte au public (carte, commande et demandes par QR)": "Venue open to the public (menu, ordering and requests by QR)",
   // Ranger le menu (Réglages, Mon menu et Menu de l'établissement, 02.12.2026).
   "Mon menu": "My menu",
   "Menu de l'établissement": "Establishment menu",

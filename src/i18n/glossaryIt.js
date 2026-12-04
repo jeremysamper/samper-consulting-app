@@ -27,6 +27,8 @@
 // ════════════════════════════════════════════════════════════════
 
 export const UI_GLOSSARY_IT = {
+  // Fiche d'établissement, interrupteur de la maison ouverte au public (Paramètres, 04.12.2026).
+  "Maison ouverte au public (carte, commande et demandes par QR)": "Locale aperto al pubblico (menu, ordini e richieste tramite QR)",
   // Ranger le menu (Réglages, Mon menu et Menu de l'établissement, 02.12.2026).
   "Mon menu": "Il mio menu",
   "Menu de l'établissement": "Menu della struttura",
