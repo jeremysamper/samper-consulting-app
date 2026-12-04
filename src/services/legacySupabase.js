@@ -2927,6 +2927,29 @@ export function installLegacySupabase() {
       if (error) throw error;
       return this.mapAchatsDocumentFromDB(data);
     },
+    // Un document par son identifiant, ou null s'il n'existe pas. Lève sur une
+    // erreur de lecture : « absent » et « inconnu » ne se confondent pas (import
+    // dont la réponse s'est perdue, P0-B-24 étape 4).
+    async getAchatsDocument(id) {
+      const { data, error } = await client.from('achats_documents').select('*').eq('id', id).maybeSingle();
+      if (error) throw error;
+      return data ? this.mapAchatsDocumentFromDB(data) : null;
+    },
+    // Documents de la maison qui portent ce numéro (avertissement de doublon à
+    // l'import, décision D-24-6 : calculé sur la base, sans contrainte
+    // d'unicité ; le fournisseur et le type se comparent à l'appelant).
+    async listAchatsDocumentsParNumero(etabId, numero) {
+      const num = String(numero || '').trim();
+      if (!num) return [];
+      const { data, error } = await client
+        .from('achats_documents')
+        .select('*')
+        .eq('etablissement_id', etabId)
+        .eq('numero', num)
+        .limit(50);
+      if (error) throw error;
+      return (data || []).map(r => this.mapAchatsDocumentFromDB(r));
+    },
     async deleteAchatsDocument(id) {
       const { error } = await client.from('achats_documents').delete().eq('id', id);
       if (error) throw error;
@@ -3030,14 +3053,19 @@ export function installLegacySupabase() {
         url: urls?.[i]?.signedUrl || null,
       }));
     },
+    // Rend le nombre de pièces restées (0 : tout est retiré). Un retrait que
+    // les règles du bucket refusent ne lève pas d'erreur : la réponse ne liste
+    // simplement pas la pièce. Les appelants qui ignoraient le retour restent
+    // valables (P0-B-24 étape 4).
     async removeAchatsPieces(etabId, docId) {
       const dossier = `${etabId}/achats/${docId}`;
       const { data, error } = await client.storage.from('documents').list(dossier, { limit: 100 });
       if (error) throw error;
       const chemins = (data || []).filter(f => f.id).map(f => `${dossier}/${f.name}`);
-      if (!chemins.length) return;
-      const { error: errRm } = await client.storage.from('documents').remove(chemins);
+      if (!chemins.length) return 0;
+      const { data: retirees, error: errRm } = await client.storage.from('documents').remove(chemins);
       if (errRm) throw errRm;
+      return Math.max(0, chemins.length - (retirees || []).length);
     },
     mapAchatsDocumentFromDB(row) {
       if (!row) return null;

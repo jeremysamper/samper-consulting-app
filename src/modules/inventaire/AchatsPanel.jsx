@@ -38,6 +38,9 @@ import { messageErreur } from '../../utils/messageErreur.js';
 // appelé par Inventaire.jsx, ImportDocumentsAchats, achatsPieces).
 // ─────────────────────────────────────────────────────────────────────────────
 
+// Phrase fixe : le glossaire la traduit sans appel IA.
+const PIECES_RESTEES = "Document supprimé. Sa photo ou son PDF n'a pas pu être retiré du serveur : il reste à retirer.";
+
 const chf = (n) => (Number(n) || 0).toLocaleString('fr-CH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const qte = (n) => (n == null ? '-' : String(+Number(n).toFixed(3)));
 
@@ -101,9 +104,18 @@ export default function AchatsPanel({
     majDocs(liste => liste.filter(d => d.id !== doc.id));
     try { await legacySB.db.deleteAchatsDocument(doc.id); }
     catch (err) { notifyLegacy('Suppression impossible. ' + messageErreur(err, 'achats'), 'error'); reload(); return; }
-    // Toujours tenté : la liste des photos a pu ne pas se charger.
+    // Toujours tenté : la liste des photos a pu ne pas se charger. Une pièce
+    // que le serveur garde (refus, réseau coupé) est annoncée, plus jamais
+    // laissée en silence (P0-B-24, étape 4).
     setAvecPieces(s => { const n = new Set(s); n.delete(doc.id); return n; });
-    legacySB.db.removeAchatsPieces(etabId, doc.id).catch(err => console.error('[AchatsPanel pièces]', err));
+    let restees = 0;
+    try {
+      restees = await legacySB.db.removeAchatsPieces(etabId, doc.id);
+    } catch (err) {
+      console.error('[AchatsPanel pièces]', err);
+      restees = 1;
+    }
+    if (restees) notifyLegacy(PIECES_RESTEES, 'warning', { duration: 9000 });
   };
 
   // Délier une ligne depuis la liste des documents : même propagation qu'un
@@ -293,7 +305,10 @@ export default function AchatsPanel({
                     style={{ ...st.select, ...(d.dateDocument ? {} : { borderColor: 'var(--warning-bd)' }) }}
                     aria-label="Date du document"
                   />
-                  <select value={d.typeDocument} onChange={e => enregistrerDoc({ ...d, typeDocument: e.target.value })} style={st.select} aria-label="Type de document">
+                  {/* Type d'une facture réglée : figé en base comme sa date
+                      (achats_documents_garde_colonnes). */}
+                  <select value={d.typeDocument} onChange={e => enregistrerDoc({ ...d, typeDocument: e.target.value })} style={st.select} aria-label="Type de document"
+                    disabled={!!d.regleLe && !canRegler}>
                     {TYPES_DOCUMENT.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
                   </select>
                   <span style={{ ...st.statut, ...(s?.compte && !horsPeriode ? st.statutOk : {}) }}>
@@ -342,8 +357,9 @@ export default function AchatsPanel({
                     >
                       {Array.from(new Set([...(perimetres || []), (d.perimetre || '').trim() || 'Général'])).map(p => <option key={p} value={p}>Périmètre : {p}</option>)}
                     </select>
-                    {/* Exclure, supprimer, délier : case « Modifier » du module (canModifierDocs). */}
-                    {canModifierDocs && (
+                    {/* Exclure, supprimer, délier : case « Modifier » du module (canModifierDocs).
+                        Une facture réglée garde son exclusion en base sans le droit de régler. */}
+                    {canModifierDocs && !(d.regleLe && !canRegler) && (
                       <button type="button" style={st.btnMini} onClick={() => enregistrerDoc({ ...d, exclu: !d.exclu })}>
                         {d.exclu ? 'Réintégrer au calcul' : 'Exclure du calcul'}
                       </button>
