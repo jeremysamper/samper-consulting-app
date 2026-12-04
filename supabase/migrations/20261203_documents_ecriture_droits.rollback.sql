@@ -19,6 +19,10 @@
 -- les policies de remplacement et de retrait du lot 5 à la place de celles de
 -- P0-B-23 et retirerait documents_stockage_ecriture, que son propre retour
 -- arrière relit. Ordre sûr : retour arrière de P0-B-23, puis celui-ci.
+-- Cet ordre rouvre le défaut des fichiers orphelins (P0-B-E3-PRE, décision D6
+-- du 04.12.2026) : procédure exceptionnelle ; en production, autorisation
+-- écrite de Jérémy, créneau hors service et protection de la fenêtre ; un
+-- correctif en avant est préféré.
 -- =============================================================================
 
 begin;
@@ -35,7 +39,7 @@ begin
   then
     raise exception 'retour arrière de documents_ecriture_droits refusé : 20261204_documents_fichiers_orphelins (P0-B-23) est installée, rien n''est fait.'
       using errcode = '55000', detail = 'DOCUMENTS_RETOUR_REFUSE',
-            hint = 'Jouer d''abord 20261204_documents_fichiers_orphelins.rollback.sql, puis ce fichier.';
+            hint = 'Procédure exceptionnelle : retirer P0-B-23 rouvre temporairement le défaut de confidentialité des fichiers orphelins. Ne jamais effectuer cette opération en production sans autorisation écrite de Jérémy, créneau hors service et mesures de protection empêchant l''exploitation de cette fenêtre. Préférer un correctif en avant. Si elle est décidée, l''ordre est : 20261204_documents_fichiers_orphelins.rollback.sql, puis ce fichier.';
   end if;
 end;
 $garde$;

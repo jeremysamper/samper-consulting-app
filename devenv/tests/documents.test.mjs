@@ -453,6 +453,8 @@ const EMPREINTE = `(select 'p:' || md5(coalesce(string_agg(schemaname || '.' || 
   || ' j:' || coalesce((select c.relrowsecurity || '|' || coalesce(array_to_string(c.relacl, ','), '') from pg_class c where c.oid = to_regclass('public.documents_fichiers_retires')), 'absent')`;
 const MIGRATION_23 = fichier('20261204_documents_fichiers_orphelins.sql');
 const RETOUR_23 = fichier('20261204_documents_fichiers_orphelins.rollback.sql');
+// Indice des deux refus (P0-B-E3-PRE, décision D6) : lu dans la sortie de psql (ligne HINT).
+const INDICE_D6 = /HINT:\s+Procédure exceptionnelle : retirer P0-B-23 rouvre temporairement le défaut de confidentialité des fichiers orphelins\. Ne jamais effectuer cette opération en production sans autorisation écrite de Jérémy, créneau hors service et mesures de protection empêchant l'exploitation de cette fenêtre\. Préférer un correctif en avant\./;
 const lignesSortie = (sortie) => Object.fromEntries(sortie.split(/\r?\n/).map((l) => /^([a-z_0-9]+)=(.*)$/.exec(l)).filter(Boolean).map((m) => [m[1], m[2]]));
 
 testSchema('migration, séquences 1 et 2 : P0-B-11 seule (rejeu idempotent, retour arrière, rejeu du retour, reprise), puis P0-B-11 suivie de P0-B-23 ; aucune donnée touchée', async () => {
@@ -545,6 +547,7 @@ rollback;`));
     try { psql(fs.readFileSync(MIGRATION, 'utf8')); } catch (e) { refus = String(e.stderr || e.message); }
     assert.ok(refus, 'le rejeu de P0-B-11 sous P0-B-23 échoue');
     assert.match(refus, /DOCUMENTS_REJEU_REFUSE/, 'refus explicite et nommé');
+    assert.match(refus, INDICE_D6, "l'indice dit que l'ordre qui permettrait le rejeu est une procédure exceptionnelle (D6)");
     assert.equal(psql(`select ${EMPREINTE};`), avant, 'rejeu refusé : aucune définition ne change');
 
     // Séquence 5 : retour arrière réel de P0-B-11 dans le mauvais ordre.
@@ -552,6 +555,7 @@ rollback;`));
     try { psql(fs.readFileSync(RETOUR, 'utf8')); } catch (e) { refus = String(e.stderr || e.message); }
     assert.ok(refus, 'le retour arrière de P0-B-11 sous P0-B-23 échoue');
     assert.match(refus, /DOCUMENTS_RETOUR_REFUSE/);
+    assert.match(refus, INDICE_D6, 'même indice pour le retour arrière (D6)');
     assert.equal(psql(`select ${EMPREINTE};`), avant, 'retour refusé : aucune définition ne change');
 
     // Parcours Storage effectifs après les deux refus : P0-B-11 et P0-B-23 tiennent.
