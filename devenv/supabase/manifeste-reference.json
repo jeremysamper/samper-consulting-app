@@ -820,6 +820,45 @@
         "table:public.compatibilite_capacites",
         "table:public.compatibilite_capacites+"
       ]
+    },
+    {
+      "id": "20261204b_planning_fermeture_suppression",
+      "source": {
+        "gitCommit": "c0116798ed1feacde3275d52b828e2b0fc77713c",
+        "gitRef": "hi-p0b-e3 (branche locale, non poussée)",
+        "chemin": "supabase/migrations/20261204b_planning_fermeture_suppression.sql",
+        "blob": "97f4d82f9691b17fb7547f46d1f74fd6f7274ebd"
+      },
+      "sha256": "e5e1c0c92febb1409433a4f6b6caf14d5a55d7f7de1e4afa6254e967da72a9fa",
+      "sha256Local": "e5e1c0c92febb1409433a4f6b6caf14d5a55d7f7de1e4afa6254e967da72a9fa",
+      "fichierLocal": "20261202100018_app_20261204b_planning_fermeture_suppression.sql",
+      "dependances": [
+        "20261204_planning_supprimer"
+      ],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-04",
+        "par": "lot P0-B-E3 (E3-05 étape 2, option a2 tranchée par le Lead sur délégation de Jérémy)",
+        "constats": [
+          "Changement de droits, pas une migration additive : retire le droit DELETE de authenticated sur public.shifts. La policy shifts_delete reste en place, inerte sans le droit ; aucune table, colonne, fonction ni déclencheur n'est modifié ; aucune donnée n'est touchée.",
+          "Garde d'ordre : la migration lève PLANNING_FERMETURE_SANS_SUPPRIMER et ne change rien si public.planning_supprimer(text, jsonb) manque. Dépendance de production : 20261204_planning_supprimer appliquée et front qui supprime par elle (suppressionHoraires.js) déployé avant.",
+          "Effets mesurés en local : le front actuel supprime par planning_supprimer et remplace par planning_appliquer (SECURITY DEFINER) ; un bundle d'avant le moteur (V0, 1603b15e) voit Remplacer et la suppression d'un horaire refusés (42501), le refus s'affiche, rien n'est effacé ni ajouté ; la suppression d'une maison efface toujours ses horaires en cascade ; clé de service, Edge Functions et pg_cron inchangés.",
+          "L'application historique (/index.html avec components/) n'existe qu'en développement : en production, productionIndexPlugin (vite.config.js) copie vite-index.html sur index.html dans dist-vite, sans components/.",
+          "anon garde ses droits de table sur shifts, sans policy qui les ouvre : hors du périmètre arbitré.",
+          "Démontré par devenv/tests/planning-fermeture-suppression.test.mjs (état livré, sans fermeture et a1 mesurés et remis octet pour octet ; migration rejouée, retirée, reprise, refusée sans planning_supprimer), devenv/tests/planning-atomique.test.mjs (suppression directe refusée sur-le-champ, ancien chemin arrêté dès l'effacement) et e2e/pwa/anciens-clients-planning.pwa.mjs (vrai V0 installé : refus visible, semaine intacte).",
+          "Retour arrière : 20261204b_planning_fermeture_suppression.rollback.sql rend le droit DELETE ; relacl revient à l'identique. Retirer d'abord la garde de chevauchement si elle est posée."
+        ]
+      },
+      "production": {
+        "statut": "non-appliquee",
+        "preuves": [
+          "Écrite dans le lot local P0-B-E3 le 04.12.2026, branche hi-p0b-e3 non poussée ; application en production par Jérémy seulement, après planning_supprimer et le front V2, avant B-02A et la garde (docs/human-intelligence/P0-B-E3-LIVRAISON-2026-12-04.md, section 21)."
+        ]
+      },
+      "effets": [
+        "table:public.shifts"
+      ]
     }
   ],
   "sandboxOverlays": [
