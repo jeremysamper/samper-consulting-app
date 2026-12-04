@@ -1153,6 +1153,24 @@ const RPC = {
     op.statut = 'annulee';
     return { operation_id: a.p_operation_id, statut: 'annulee', rejoue: false, retires: op.copies.map((c) => c.id), remis };
   },
+  // Suppression d'horaires par le serveur (lot P0-B-E3, E3-05, migration
+  // 20261204_planning_supprimer) : droit et maison ; un horaire absent ou
+  // d'une autre maison est ignoré, un horaire changé depuis sa lecture refuse
+  // tout ; tout ou rien.
+  planning_supprimer(ctx, a) {
+    const etab = a.p_etablissement_id;
+    if (!ctx.uid) throw refusPlanning('Connectez-vous pour modifier le planning.', '42501', 'PLANNING_CONNEXION_REQUISE');
+    if (!accesEtab(ctx, etab) || !gerePlanning(ctx)) throw refusPlanning('Vous ne pouvez pas modifier le planning de cet établissement.', '42501', 'PLANNING_NON_AUTORISE');
+    const demandes = Array.isArray(a.p_horaires) ? a.p_horaires : [];
+    const trouves = demandes
+      .map((x) => ({ x, h: ctx.db.shifts.find((y) => y.id === x?.id && y.etablissement_id === etab) }))
+      .filter((t) => t.h);
+    if (trouves.some(({ x, h }) => x.maj && h.updated_at && x.maj !== h.updated_at)) {
+      throw refusPlanning('Un horaire a changé depuis que vous l\'avez ouvert : relisez le planning avant de le supprimer.', '40001', 'PLANNING_APERCU_PERIME');
+    }
+    for (const { h } of trouves) ctx.supprimer('shifts', h);
+    return { supprimes: trouves.map((t) => t.h.id), ignores: demandes.length - trouves.length };
+  },
 
   // Export et effacement des données d'une personne (lot SI3, migration
   // 20261104_export_effacement_personne_2) : consultant et patron actifs de

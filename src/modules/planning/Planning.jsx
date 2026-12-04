@@ -30,6 +30,7 @@ import BandeauAnnuler from './BandeauAnnuler.jsx';
 import BandeauNonActualise from '../previsions/BandeauNonActualise.jsx';
 import { useEcrituresHoraires } from './useEcrituresHoraires.js';
 import { ecrireDuplication, idOperationDe } from './ecrituresDuplication.js';
+import { supprimerHoraires } from './suppressionHoraires.js';
 import { useGlisserHoraires } from './useGlisserHoraires.js';
 import { cleCase, lireCase, regleDepot } from './planningGlisser.js';
 import ExportModal from './ExportModal.jsx';
@@ -571,10 +572,14 @@ const Planning = ({ user, etablissement, initialTab }) => {
     if (!canWrite || !confirmLegacy('Supprimer cet horaire ?')) return;
     if (legacySB) {
       try {
-        await legacySB.db.deleteShift(id);
+        // Par le serveur (suppressionHoraires.js) : un horaire modifié depuis
+        // son ouverture est refusé, rien n'est effacé.
+        await supprimerHoraires(legacySB.db, { etablissementId: etabId, horaires: [planning.find(s => s.id === id) || { id }] });
         // Optimistic update local (realtime fera aussi le refresh)
         setPlanning(prev => prev.filter(s => s.id !== id));
       } catch (err) {
+        // Horaire changé depuis son ouverture : le planning est relu.
+        if (err?.details === 'PLANNING_APERCU_PERIME') reloadShiftsRef.current?.();
         notifyLegacy('Suppression impossible. ' + messageErreur(err, 'planning'), 'error');
         return;
       }
@@ -928,7 +933,10 @@ const Planning = ({ user, etablissement, initialTab }) => {
     setBulkDeleting(true);
     try {
       if (legacySB) {
-        await legacySB.db.deleteShifts(ids); // une seule requête delete().in('id', [...])
+        // Une seule écriture, tout ou rien, par le serveur
+        // (suppressionHoraires.js) ; versions lues par l'écran.
+        const parId = new Map(planning.map(s => [s.id, s]));
+        await supprimerHoraires(legacySB.db, { etablissementId: etabId, horaires: ids.map(id => parId.get(id) || { id }) });
       }
       const idSet = new Set(ids);
       setPlanning(prev => prev.filter(s => !idSet.has(s.id)));
@@ -937,6 +945,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
       setSelectionMode(false);
       setShowBulkDeleteConfirm(false);
     } catch (err) {
+      if (err?.details === 'PLANNING_APERCU_PERIME') reloadShiftsRef.current?.();
       notifyLegacy('Suppression impossible. ' + messageErreur(err, 'planning'), 'error');
     } finally {
       setBulkDeleting(false);

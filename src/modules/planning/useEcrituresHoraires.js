@@ -4,6 +4,7 @@ import { messageErreur } from '../../utils/messageErreur.js';
 import { horairesDuModele } from './planningModeles.js';
 import { copieHoraire, estPointe, horaireDeplace, idCopie, regleDepot } from './planningGlisser.js';
 import { annulerDuplicationEcrite, ecrireDuplication, raisonsAnnulation } from './ecrituresDuplication.js';
+import { supprimerHoraires } from './suppressionHoraires.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Écritures des gestes de la grille : poser un modèle, déplacer ou copier un
@@ -236,7 +237,9 @@ export function useEcrituresHoraires({ bridge, setPlanning, existants, canWrite,
     retirer([id]);
     marquer(id, 1);
     try {
-      if (bridge) await bridge.db.deleteShifts([id]);
+      // Par le serveur (suppressionHoraires.js) : une copie pointée ou
+      // modifiée depuis est refusée et reste en place.
+      if (bridge) await supprimerHoraires(bridge.db, { etablissementId: courant.etablissementId || etabId, horaires: [courant] });
       return true;
     } catch (err) {
       ajouter([courant]);

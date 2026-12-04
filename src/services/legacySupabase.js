@@ -546,6 +546,19 @@ export function installLegacySupabase() {
       return data;
     },
 
+    // Suppression d'horaires par le serveur (P0-B-E3, E3-05) : tout ou rien,
+    // droits relus, sous verrou ; horaires [{ id, maj }]. La réponse porte les
+    // ids effacés et le nombre d'horaires ignorés (déjà effacés ou d'une autre
+    // maison).
+    async planningSupprimer({ etablissementId, horaires }) {
+      const { data, error } = await client.rpc('planning_supprimer', {
+        p_etablissement_id: etablissementId,
+        p_horaires: horaires,
+      });
+      if (error) throw error;
+      return data;
+    },
+
     // Pointage sécurisé via RPC (l'heure est générée côté serveur, pas manipulable par le client)
     async pointerArrivee(shiftId) {
       const { data, error } = await client.rpc('pointer_arrivee', { shift_id: shiftId });
