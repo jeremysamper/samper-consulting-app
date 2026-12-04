@@ -430,6 +430,12 @@ test('P0-B-23 puis P0-B-24, pièces d\'achat : une pièce sans document n\'est p
 
 testSchema('migration : rejeu idempotent, retour arrière (le défaut revient), rejeu du retour, reprise ; aucune donnée touchée', async () => {
   const sansTransaction = (f) => fs.readFileSync(f, 'utf8').split(/\r?\n/).filter((l) => !/^\s*(begin|commit)\s*;\s*$/i.test(l)).join('\n');
+  // P0-B-24-CORRECTIF est posé par-dessus dans la base locale, et P0-B-23 refuse
+  // son rejeu sous l'étape 2 (D-24C-2). La séquence retire d'abord P0-B-24
+  // (ordre sûr : 3, 2, 1) et le repose à la fin, dans la même transaction annulée.
+  const P24 = ['20261205b_achats_documents_droits', '20261205c_achats_pieces_confidentialite', '20261205d_inventaire_droits_gestes'];
+  const SANS_24 = [...P24].reverse().map((m) => sansTransaction(fichier(`${m}.rollback.sql`))).join('\n') + '\nset local search_path to default;';
+  const AVEC_24 = P24.map((m) => sansTransaction(fichier(`${m}.sql`))).join('\n') + '\nset local search_path to default;';
   const orphelin = `${A}/${nom('migration')}.pdf`;
   assert.equal((await service.storage.from('documents').upload(orphelin, PDF, TYPE)).error, null);
   try {
@@ -449,6 +455,7 @@ select set_config('request.jwt.claims', '', true);`;
     const sortie = psql(`begin;
 select 'depart=' || ${ETAT};
 select 'donnees=' || ${DONNEES};
+${SANS_24}
 ${sansTransaction(MIGRATION)}
 select 'rejeu=' || ${ETAT};
 ${vu('avec')}
@@ -460,6 +467,8 @@ select 'retour_rejeu=' || ${ETAT};
 ${sansTransaction(MIGRATION)}
 select 'reprise=' || ${ETAT};
 ${vu('reprise_vu')}
+${AVEC_24}
+select 'repose=' || ${ETAT};
 select 'donnees_fin=' || ${DONNEES};
 rollback;`);
     const r = Object.fromEntries(sortie.split(/\r?\n/).map((l) => /^([a-z_]+)=(.*)$/.exec(l)).filter(Boolean).map((m) => [m[1], m[2]]));
@@ -471,6 +480,7 @@ rollback;`);
     assert.equal(r.retour_rejeu, r.retour);
     assert.equal(r.reprise, '3:true:2:true');
     assert.equal(r.reprise_vu, '0');
+    assert.equal(r.repose, r.depart, 'P0-B-24 reposé : état de départ');
     assert.equal(r.donnees_fin, r.donnees, 'ni l\'aller ni le retour ne touchent aux documents ni aux fichiers');
     assert.equal(psql(`select ${ETAT};`), r.depart, 'état d\'origine après l\'annulation');
   } finally {

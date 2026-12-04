@@ -62,6 +62,25 @@
 -- sur son feu vert écrit, hors service. Aucun front n'en dépend.
 -- Retour arrière : 20261203_comptes_desactives.rollback.sql (définitions
 -- relevées dans la base synchronisée avant le correctif).
+--
+-- Rejeu sous P0-B-24 (décision D-24C-3 du Lead, 04.12.2026) :
+-- 20261205d_inventaire_droits_gestes (P0-B-24, étape 3) réécrit les policies
+-- des journaux hors ligne de l'Inventaire (insertion limitée à
+-- applique = false et raison nulle, modification retirée : journaux en
+-- insertion seule). Rejouer ce fichier après elle recréerait la modification
+-- et une insertion sans condition sur applique, sans refus. La garde refuse
+-- donc le rejeu (55000, COMPTES_DESACTIVES_REJEU_REFUSE), rien n'est fait,
+-- dès qu'une policy de inventaire_saisies_offline ou de
+-- inventaire_modifs_offline mentionne la colonne applique ou raison : c'est la
+-- forme de l'étape 3, jamais celle d'ici. Le repère se lit sur l'expression
+-- des policies telle que la base la restitue (pg_policies), pas sur le texte
+-- du fichier : il ne dépend ni des fins de ligne ni de la mise en page. La
+-- seule colonne raison ne suffit pas : le retour arrière de l'étape 3 la
+-- garde, et le rejeu de ce fichier doit repasser après lui. Première
+-- application et rejeu sur la forme d'ici restent permis. Procédure
+-- exceptionnelle si le rejeu est décidé : retour arrière de l'étape 3, puis
+-- ce fichier, puis l'étape 3 ; le retour arrière de l'étape 3 rouvre
+-- l'écriture des journaux pendant la fenêtre.
 -- =============================================================================
 
 begin;
@@ -73,6 +92,18 @@ do $garde$
 declare
   v_manque text;
 begin
+  -- Rejeu sous P0-B-24 étape 3 (D-24C-3) : voir l'en-tête.
+  if exists (
+    select 1 from pg_policies p
+     where p.schemaname = 'public'
+       and p.tablename in ('inventaire_saisies_offline', 'inventaire_modifs_offline')
+       and (coalesce(p.qual, '') || ' ' || coalesce(p.with_check, '')) ~ '\m(applique|raison)\M')
+  then
+    raise exception 'P0-B-20 : les policies des journaux hors ligne de l''Inventaire portent déjà la forme de 20261205d_inventaire_droits_gestes (P0-B-24 étape 3) ; rejouer P0-B-20 la déferait, rien n''est fait.'
+      using errcode = '55000', detail = 'COMPTES_DESACTIVES_REJEU_REFUSE',
+            hint = 'Procédure exceptionnelle : retirer l''étape 3 de P0-B-24 rouvre l''écriture des journaux hors ligne. Ne jamais effectuer cette opération en production sans autorisation écrite de Jérémy, créneau hors service et protection de la fenêtre. Préférer un correctif en avant. Si elle est décidée, l''ordre est : 20261205d_inventaire_droits_gestes.rollback.sql, puis P0-B-20, puis 20261205d_inventaire_droits_gestes.sql.';
+  end if;
+
   select string_agg(t, ', ') into v_manque
   from unnest(array['public.contrats_travail', 'public.private_messages', 'public.appels',
                     'public.user_settings', 'public.profile_contacts', 'public.profiles',

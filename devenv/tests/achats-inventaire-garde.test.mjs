@@ -29,6 +29,17 @@ const R23 = sql('20261204_documents_fichiers_orphelins.rollback.sql');
 const M23 = sql('20261204_documents_fichiers_orphelins.sql');
 const R11 = sql('20261203_documents_ecriture_droits.rollback.sql');
 const M20 = sql('20261203_comptes_desactives.sql');
+const R20 = sql('20261203_comptes_desactives.rollback.sql');
+// Définition de document_fichier_lisible de P0-B-23, prise dans son fichier :
+// sert à poser des états hybrides (lecture de P0-B-23, écriture de l'étape 2)
+// ou une forme inconnue (même définition, corps retouché).
+const DEF_LECTURE_23 = (() => {
+  const texte = fs.readFileSync(fichier('20261204_documents_fichiers_orphelins.sql'), 'utf8');
+  const debut = texte.indexOf('create or replace function public.document_fichier_lisible');
+  const fin = texte.indexOf('\n$$;', debut);
+  return texte.slice(debut, fin + 4);
+})();
+const DEF_LECTURE_INCONNUE = DEF_LECTURE_23.replace(/\r?\nbegin\r?\n/, '\nbegin\n  -- variante inconnue\n');
 
 const POLICIES = (table) => `(select coalesce(string_agg(policyname || '/' || cmd || '/' || array_to_string(roles, ',') || '/' || coalesce(qual, '-') || '/' || coalesce(with_check, '-'), ';' order by policyname), '')
     from pg_policies where schemaname = 'public' and tablename = '${table}')`;
@@ -252,29 +263,96 @@ testSchema('ordre des retours arrière : celui de P0-B-11 est refusé par la bas
   assert.equal(psql(ETAT), depart);
 });
 
-testSchema('constat, décision attendue du Lead : un rejeu de P0-B-23 sous l\'étape 2 rend à document_fichier_lisible sa forme de P0-B-23 sans refus (la lecture des pièces d\'achat repasse à la maison) ; documents_stockage_ecriture ne bouge pas', () => {
-  const r = lignes(psql(`begin;
-${M23}
-select 'apres=' || ${ETAT2};
-rollback;`));
-  assert.equal(empreinte(r.apres, 'document_fichier_lisible'), STOCKAGE_P0B23.document_fichier_lisible, 'rejeu de P0-B-23 : forme de P0-B-23 rendue');
-  assert.equal(empreinte(r.apres, 'documents_stockage_ecriture'), empreinte(depart.split('#')[1], 'documents_stockage_ecriture'), 'l\'écriture de l\'étape 2 reste');
+// Étape 3b (décisions D-24C-2 et D-24C-3 du Lead) : les deux migrations plus
+// anciennes que les étapes 2 et 3 refusent leur propre rejeu par-dessus elles.
+// Les deux constats (b) et (d) de la livraison sont devenus ces refus.
+const REFUS_23 = /DETAIL:\s+DOCUMENTS_ORPHELINS_REJEU_REFUSE[\s\S]*HINT:\s+Procédure exceptionnelle : retirer l'étape 2 de P0-B-24 rouvre la lecture des pièces d'achat à toute la maison\./;
+const REFUS_20 = /DETAIL:\s+COMPTES_DESACTIVES_REJEU_REFUSE[\s\S]*HINT:\s+Procédure exceptionnelle : retirer l'étape 3 de P0-B-24 rouvre l'écriture des journaux hors ligne\./;
+
+testSchema('étape 3b, P0-B-23 : son rejeu sous l\'étape 2 est refusé par un refus nommé, les deux fonctions restent sous la forme de l\'étape 2 (ancien constat b)', () => {
+  const refus = essayer('', M23);
+  assert.match(refus || '', REFUS_23, 'rejeu sous l\'étape 2 : refus nommé avec la procédure');
+  assert.match(refus || '', /forme plus récente que P0-B-23/);
+  assert.equal(psql(ETAT), depart, 'rien n\'est fait : fonctions, policies et droits inchangés');
+});
+
+testSchema('étape 3b, P0-B-23 : chaque repère refuse seul (écriture de l\'étape 2 avec la lecture de P0-B-23 ; lecture d\'une forme inconnue avec l\'écriture de P0-B-11)', () => {
+  const hybride = essayer(DEF_LECTURE_23, M23);
+  assert.match(hybride || '', REFUS_23, 'documents_stockage_ecriture de l\'étape 2 suffit à refuser');
+  const inconnue = essayer(`${R2}\n${DEF_LECTURE_INCONNUE}`, M23);
+  assert.match(inconnue || '', REFUS_23, 'un corps de document_fichier_lisible inconnu est refusé');
   assert.equal(psql(ETAT), depart);
 });
 
-testSchema('constat, décision attendue du Lead : un rejeu de P0-B-20 sous l\'étape 3 recrée les policies de modification des deux journaux et une insertion sans condition sur applique ni raison, sans refus (P0-B-24-17 rouvert) ; la garde de forme de l\'étape 3 accepte ensuite de la reposer', () => {
+testSchema('étape 3b, P0-B-23 : rejeu permis après le retour arrière de l\'étape 2 ; première application et rejeu permis ; l\'étape 2 se repose ensuite à l\'identique', () => {
   const r = lignes(psql(`begin;
+${R2}
+select 'sans2=' || ${ETAT2};
+${M23}
+select 'rejeu23=' || ${ETAT2};
+${M23}
+select 'rejeu23_bis=' || ${ETAT2};
+${R23}
+select 'sans23=' || (to_regprocedure('public.document_fichier_lisible(text, text, timestamp with time zone)') is null);
+${M23}
+select 'premiere=' || ${ETAT2};
+${M23}
+select 'premiere_rejeu=' || ${ETAT2};
+${E2}
+select 'reprise=' || ${ETAT2};
+rollback;`));
+  assert.equal(empreinte(r.sans2, 'document_fichier_lisible'), STOCKAGE_P0B23.document_fichier_lisible);
+  assert.equal(r.rejeu23, r.sans2, 'rejeu après le retour arrière de l\'étape 2 : permis, état inchangé');
+  assert.equal(r.rejeu23_bis, r.sans2);
+  assert.equal(r.sans23, 'true', 'retour arrière de P0-B-23 : fonction de lecture retirée');
+  assert.equal(r.premiere, r.sans2, 'première application : forme de P0-B-23');
+  assert.equal(r.premiere_rejeu, r.sans2, 'rejeu de la première application');
+  assert.equal(r.reprise, depart.split('#')[1], 'étape 2 reposée : état livré');
+  assert.equal(psql(ETAT), depart);
+});
+
+testSchema('étape 3b, P0-B-20 : son rejeu sous l\'étape 3 est refusé par un refus nommé, les policies des journaux restent en insertion seule (ancien constat d)', () => {
+  const refus = essayer('', M20);
+  assert.match(refus || '', REFUS_20, 'rejeu sous l\'étape 3 : refus nommé avec la procédure');
+  assert.match(refus || '', /portent déjà la forme de 20261205d_inventaire_droits_gestes/);
+  assert.equal(psql(ETAT), depart, 'rien n\'est fait : policies, fonctions et droits inchangés');
+});
+
+testSchema('étape 3b, P0-B-20 : une seule table sous la forme de l\'étape 3 suffit à refuser', () => {
+  const refus = essayer(`${R3}
+drop policy inventaire_modifs_offline_insert_own on public.inventaire_modifs_offline;
+create policy inventaire_modifs_offline_insert_own on public.inventaire_modifs_offline for insert
+  with check (user_id = (select auth.uid())::text and (select public.current_user_role()) <> '' and applique = false and raison is null);`, M20);
+  assert.match(refus || '', REFUS_20);
+  assert.equal(psql(ETAT), depart);
+});
+
+testSchema('étape 3b, P0-B-20 : rejeu permis après le retour arrière de l\'étape 3 (qui garde la colonne raison) ; première application et rejeu permis ; l\'étape 3 se repose ensuite à l\'identique', () => {
+  const JOURNAUX = `${POLICIES('inventaire_saisies_offline')} || '|' || ${POLICIES('inventaire_modifs_offline')}`;
+  const r = lignes(psql(`begin;
+${R3}
+select 'sans3=' || ${JOURNAUX};
+select 'raison=' || (select count(*) from information_schema.columns where table_schema = 'public' and column_name = 'raison' and table_name in ('inventaire_saisies_offline', 'inventaire_modifs_offline'));
 ${M20}
-select 'saisies=' || ${POLICIES('inventaire_saisies_offline')};
-select 'modifs=' || ${POLICIES('inventaire_modifs_offline')};
+select 'rejeu20=' || ${JOURNAUX};
+${M20}
+select 'rejeu20_bis=' || ${JOURNAUX};
+${R20}
+select 'avant20=' || ${JOURNAUX};
+${M20}
+select 'premiere=' || ${JOURNAUX};
+${M20}
+select 'premiere_rejeu=' || ${JOURNAUX};
 ${E3}
 select 'reprise=' || ${ETAT3};
 rollback;`));
-  for (const [cle, table] of [['saisies', 'inventaire_saisies_offline'], ['modifs', 'inventaire_modifs_offline']]) {
-    assert.match(r[cle], new RegExp(`${table}_update_own/UPDATE/`), `${table} : policy de modification recréée`);
-    const insertion = r[cle].split(';').find((p) => p.startsWith(`${table}_insert_own/`)) || '';
-    assert.doesNotMatch(insertion, /applique = false/, `${table} : insertion sans condition sur applique`);
-  }
+  assert.equal(r.raison, '2', 'le retour arrière de l\'étape 3 garde la colonne raison');
+  assert.match(r.sans3, /inventaire_saisies_offline_update_own\/UPDATE\//, 'retour arrière de l\'étape 3 : policies de P0-B-20');
+  assert.equal(r.rejeu20, r.sans3, 'rejeu après le retour arrière de l\'étape 3 : permis, état inchangé');
+  assert.equal(r.rejeu20_bis, r.sans3);
+  assert.notEqual(r.avant20, r.sans3, 'retour arrière de P0-B-20 : policies d\'avant');
+  assert.equal(r.premiere, r.sans3, 'première application : forme de P0-B-20');
+  assert.equal(r.premiere_rejeu, r.sans3);
   assert.equal(r.reprise, depart.split('#')[2], 'étape 3 reposée : état livré');
   assert.equal(psql(ETAT), depart);
 });
