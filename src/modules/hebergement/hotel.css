@@ -145,6 +145,9 @@
 }
 .hotel-compteur:hover { background: var(--selection); }
 .hotel-compteur:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+/* Compteur qui filtre, choisi (Étages, lot 3) : l'aplat du choix en cours. */
+.hotel-compteur[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.hotel-compteur[aria-pressed="true"] .hotel-compteur-libelle { color: var(--on-accent); }
 .hotel-compteur-chiffre { font-family: var(--font-num); font-size: var(--t5); font-weight: var(--g-chiffre); line-height: 1; }
 .hotel-compteur-libelle { display: inline-flex; align-items: center; gap: 6px; font-size: var(--t1); color: var(--text3); line-height: 1.3; }
 .hotel-point { display: inline-block; width: 8px; height: 8px; border-radius: var(--r-full); flex-shrink: 0; }

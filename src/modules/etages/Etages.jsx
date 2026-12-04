@@ -14,8 +14,10 @@ import { Puce } from '../dashboard/tableauUi.jsx';
 import {
   STATUTS_MENAGE, STATUTS_OBJET, TYPES_LINGE, dateCourte, dateHeureZurich, equipeDe, libelleDe, messageErreur, nomPersonne,
   sejourDeLaChambre, tonDe, totauxLinge, trierChambres, useChambres, useJournalChambres, useLinge, useMinibar,
-  useObjetsTrouves, useSejours, useTurndown,
+  useObjetsTrouves, useSejours, useTurndown, useInterventions, gesteIntervention,
 } from '../hebergement/hotelData.js';
+import { GESTES_AVEC_MOTIF, LIBELLES_GESTES, TYPES_INTERVENTION, compteursCases, couleurCase, filtrerCases, gestesPossibles, interventionsDeLaChambre } from './interventions.js';
+import { nePasDeranger } from '../hebergement/cockpit.js';
 import { changerStatutOuGarder, getPendingGesteCount, listPendingGestes, subscribePendingGestes } from '../../services/offline/etagesSync.js';
 import { PHRASE_GARDE, PHRASE_IGNORE, appliquerEnAttente } from './statutsHorsLigne.js';
 import { Champ, Liste, Vide, h } from '../hebergement/hotelUi.jsx';
@@ -42,14 +44,37 @@ const ONGLETS = [
 ];
 const ORDRE_MENAGE = { a_faire: 0, en_cours: 1, hors_service: 2, propre: 3, inspectee: 4 };
 
+// Lot 3 de la refonte : jetons de chaque rang de case (section 16.2). Fond et
+// bord de la carte, encre de l'état ; les statuts gardent leurs jetons, seul
+// « À contrôler » a sa famille (--controle-*, app.css). L'état se lit en
+// texte coloré, comme toute étiquette de statut (« Pastilles en texte », app.css).
+const TONS_CASE = {
+  hors_service: { fond: 'var(--piste)', bord: 'var(--text3)', encre: 'var(--text)', point: 'var(--text2)' },
+  npd: { fond: 'var(--piste)', bord: 'var(--border)', encre: 'var(--text2)', point: 'var(--text3)' },
+  en_cours: { fond: 'var(--info-bg)', bord: 'var(--info-bd)', encre: 'var(--info-text)', point: 'var(--info-strong)' },
+  a_controler: { fond: 'var(--controle-bg)', bord: 'var(--controle-bd)', encre: 'var(--controle-text)', point: 'var(--controle-text)' },
+  a_reprendre: { fond: 'var(--danger-bg)', bord: 'var(--danger-bd)', encre: 'var(--danger-text)', point: 'var(--danger-strong)' },
+  complet: { fond: 'var(--danger-bg)', bord: 'var(--danger-bd)', encre: 'var(--danger-text)', point: 'var(--danger-strong)' },
+  recouche: { fond: 'var(--warning-bg)', bord: 'var(--warning-bd)', encre: 'var(--warning-text)', point: 'var(--warning-strong)' },
+  propre: { fond: 'var(--success-bg)', bord: 'var(--success-bd)', encre: 'var(--success-text)', point: 'var(--success-strong)' },
+};
+// Geste qui a son statut de ménage : il passe sans réseau par la file d'avant.
+const STATUT_HORS_LIGNE = { commencer: 'en_cours', terminer: 'propre', valider: 'inspectee' };
+const MESSAGES_GESTES = {
+  commencer: 'ménage commencé', pause: 'en pause', reprendre: 'ménage repris', terminer: 'prête',
+  valider: 'contrôle validé', refuser: 'à reprendre', annuler: 'intervention annulée',
+};
+const TITRES_MOTIF = { refuser: 'Faire reprendre la chambre', annuler: "Annuler l'intervention" };
+
 export default function Etages({ user, etablissement }) {
   const etabId = etablissement?.id || null;
   const role = user?.role;
   const peutGerer = canManageModule(role, 'etages') || canManageModule(role, 'hebergement');
   const peutInspecter = peutGerer && canManageModule(role, 'inspection');
   const [aujourdhui, setAujourdhui] = React.useState(() => zurichToday());
+  const [maintenantIso, setMaintenantIso] = React.useState(() => new Date().toISOString());
   React.useEffect(() => {
-    const id = setInterval(() => setAujourdhui(zurichToday()), 60000);
+    const id = setInterval(() => { setAujourdhui(zurichToday()); setMaintenantIso(new Date().toISOString()); }, 60000);
     return () => clearInterval(id);
   }, []);
 
@@ -60,9 +85,15 @@ export default function Etages({ user, etablissement }) {
   const objets = useObjetsTrouves(etabId);
   const linge = useLinge(etabId);
   const turndown = useTurndown(etabId);
+  // Refonte Hôtel, lot 3 : interventions du jour (migration H11b). Tant que
+  // la table n'est pas lue, les cases suivent le statut de ménage d'avant.
+  const interventions = useInterventions(etabId, aujourdhui);
+  const avecInterventions = interventions.status === 'ready';
   const equipe = React.useMemo(() => equipeDe(etabId), [etabId]);
 
   const [onglet, setOnglet] = React.useState('chambres');
+  const [filtre, setFiltre] = React.useState('toutes');
+  const [motifGeste, setMotifGeste] = React.useState(null); // { chambre, intervention, geste }
   const [motifPour, setMotifPour] = React.useState(null);
   const [historiquePour, setHistoriquePour] = React.useState(null);
   const [minibarPour, setMinibarPour] = React.useState(null);
@@ -103,6 +134,17 @@ export default function Etages({ user, etablissement }) {
   const turndownDe = (c) => turndown.rows.find((t) => t.chambreId === c.id && t.jour === aujourdhui) || null;
   const natureDe = (c) => natureMenage(c, sejours.rows, aujourdhui);
   const minutesDe = (c) => tempsMenage(reglagesEtages, c.categorie, natureDe(c) === 'recouche' ? 'recouche' : 'depart');
+  // Lot 3 : couleur de chaque case (section 16.2), compteurs qui filtrent.
+  const couleurs = new Map(actives.map((c) => [c.id, couleurCase({
+    chambre: c,
+    interventions: avecInterventions ? interventionsDeLaChambre(interventions.rows, c.id, aujourdhui) : [],
+    npd: nePasDeranger(c, maintenantIso),
+    nature: natureDe(c),
+  })]));
+  const compteurs = compteursCases(actives.map((c) => ({ id: c.id, couleur: couleurs.get(c.id) })));
+  const filtreActif = compteurs.some((x) => x.id === filtre) ? filtre : 'toutes';
+  const visibles = new Set(filtrerCases(actives.map((c) => ({ id: c.id, couleur: couleurs.get(c.id) })), filtreActif).map((x) => x.id));
+  const visible = (c) => visibles.has(c.id);
   const totalMinutes = (liste) => liste.filter((c) => c.statutMenage === 'a_faire' || c.statutMenage === 'en_cours').reduce((n, c) => n + minutesDe(c), 0);
   // Ma tournée : mes chambres, les arrivées du jour puis les « à faire » d'abord.
   const maTournee = actives.filter((c) => c.attribueeA === user?.id)
@@ -173,6 +215,48 @@ export default function Etages({ user, etablissement }) {
     else if (message) notify(message, 'success');
     return { error: null };
   };
+  // Lot 3 : un geste du circuit par la RPC intervention_geste (compare-and-set,
+  // clé de l'appareil). Sans réseau, Commencer, Terminer et Valider passent par
+  // la file d'avant (statut de ménage), que la base reporte sur l'intervention
+  // ouverte du jour ; les autres gestes attendent le réseau.
+  const verrouGeste = React.useRef(false);
+  const faireGeste = async (c, iv, geste, motif = null) => {
+    if (GESTES_AVEC_MOTIF.includes(geste) && !motif) { setMotifGeste({ chambre: c, intervention: iv, geste }); return { error: null }; }
+    if (verrouGeste.current) return { error: null };
+    const statutHorsLigne = STATUT_HORS_LIGNE[geste];
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      if (statutHorsLigne) return ecrireStatut(c, statutHorsLigne, null, null);
+      notify('Pas de réseau : ce geste attend le retour de la connexion.', 'warning');
+      return { error: 'hors ligne' };
+    }
+    verrouGeste.current = true;
+    setEnCours(c.id);
+    let res;
+    try {
+      res = await gesteIntervention({ intervention: iv, action: geste, motif });
+    } catch (err) {
+      res = { error: { message: String(err?.message || err), code: 'reseau' } };
+    } finally {
+      verrouGeste.current = false;
+    }
+    if (res.error) {
+      setEnCours('');
+      if (statutHorsLigne && (res.error.code === 'reseau' || /failed to fetch|network/i.test(String(res.error.message || '')))) {
+        return ecrireStatut(c, statutHorsLigne, null, null);
+      }
+      const texte = res.error.code === 'local' ? 'Pas enregistré. Réessayez.' : messageErreur(res.error);
+      notify(texte, 'error');
+      return { error: texte };
+    }
+    await Promise.all([interventions.reload(), chambres.reload(), journal.reload()]);
+    setEnCours('');
+    if (res.resultat === 'conflit') {
+      notify(res.par ? `Chambre ${c.numero} : déjà changée par ${nomPersonne(res.par)}. L'écran est à jour.` : `Chambre ${c.numero} : déjà changée. L'écran est à jour.`, 'info');
+    } else if (res.resultat !== 'deja_recu') {
+      notify(`Chambre ${c.numero} : ${geste === 'terminer' && iv.controleRequis ? 'à contrôler' : MESSAGES_GESTES[geste]}.`, 'success');
+    }
+    return { error: null };
+  };
   const changerStatut = (c, statut) => {
     if (statut === c.statutMenage) return;
     if (statut === 'hors_service') { setMotifPour(c); return; }
@@ -190,11 +274,12 @@ export default function Etages({ user, etablissement }) {
     else notify(fait ? `Chambre ${c.numero} : couverture annulée.` : `Chambre ${c.numero} : couverture faite.`, 'success');
   };
 
-  const nbParStatut = STATUTS_MENAGE.map((s) => ({ ...s, n: actives.filter((c) => c.statutMenage === s.id).length }));
   const props = (c) => ({
     chambre: c, sejour: sejourDe(c), aujourdhui, peutGerer, peutInspecter, enCours: enCours === c.id || enCours === 'tournee', turndownFait: !!turndownDe(c),
     onStatut: changerStatut, onAttribuer: setAttribuerPour, onHistorique: setHistoriquePour, onMinibar: setMinibarPour, onLinge: setLingePour, onTurndown: basculerTurndown,
     arrivee: arriveAujourdhui(c), minutes: minutesDe(c), nature: natureDe(c),
+    couleur: couleurs.get(c.id) || null, avecInterventions, onGeste: faireGeste,
+    gestes: gestesPossibles(couleurs.get(c.id)?.ouverte, { peutFaire: peutGerer, peutInspecter, peutAnnuler: peutGerer && (canManageModule(role, 'etages') || canManageModule(role, 'hebergement')) }),
   });
 
   const etatLecture = chambres.status === 'absent' ? 'Le socle hôtel n\'est pas encore activé sur la base de données.'
@@ -213,12 +298,20 @@ export default function Etages({ user, etablissement }) {
         </>
       )}
 
-      {etabId && (onglet === 'chambres' || onglet === 'tournee') && (
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }} aria-label="Chambres par statut">
-          {nbParStatut.map((s) => (
-            <Puce key={s.id} ton={s.ton} style={{ fontSize: 13, padding: '4px 10px' }}>
-              <span>{s.n}</span><span aria-hidden="true"> </span><span>{s.label}</span>
-            </Puce>
+      {etabId && onglet === 'chambres' && compteurs.length > 0 && (
+        <div className="hotel-compteurs" data-cadre="" role="group" aria-label="Chambres par état" data-etages-compteurs="">
+          <button type="button" className="hotel-compteur" aria-pressed={filtreActif === 'toutes'} onClick={() => setFiltre('toutes')} data-compteur="toutes">
+            <span className="hotel-compteur-chiffre"><span data-no-translate>{actives.length}</span></span>
+            <span className="hotel-compteur-libelle"><span>Toutes</span></span>
+          </button>
+          {compteurs.map((x) => (
+            <button key={x.id} type="button" className="hotel-compteur" aria-pressed={filtreActif === x.id} onClick={() => setFiltre(filtreActif === x.id ? 'toutes' : x.id)} data-compteur={x.id}>
+              <span className="hotel-compteur-chiffre"><span data-no-translate>{x.n}</span></span>
+              <span className="hotel-compteur-libelle">
+                <span className="hotel-point" style={{ background: TONS_CASE[x.id].point }} aria-hidden="true" />
+                <span>{x.label}</span>
+              </span>
+            </button>
           ))}
         </div>
       )}
@@ -226,14 +319,14 @@ export default function Etages({ user, etablissement }) {
       {etabId && onglet === 'chambres' && (
         <>
           {chambres.status === 'ready' && !actives.length && <Vide>Aucune chambre active. Les chambres se créent dans Hébergement.</Vide>}
-          {enTete.length > 0 && (
+          {enTete.some(visible) && (
             <Groupe titre={<span>Arrivées du jour</span>}>
-              {enTete.map((c) => <CarteChambre key={c.id} {...props(c)} />)}
+              {enTete.filter(visible).map((c) => <CarteChambre key={c.id} {...props(c)} />)}
             </Groupe>
           )}
-          {etages.map((etage) => (
+          {etages.filter((etage) => parEtage.some((c) => (c.etage || '') === etage && visible(c))).map((etage) => (
             <Groupe key={etage || 'sans'} titre={!etage ? <span>Sans étage</span> : /\p{L}/u.test(etage) ? <span data-no-translate>{etage}</span> : <><span>Étage</span> <span data-no-translate>{etage}</span></>}>
-              {parEtage.filter((c) => (c.etage || '') === etage).map((c) => <CarteChambre key={c.id} {...props(c)} />)}
+              {parEtage.filter((c) => (c.etage || '') === etage && visible(c)).map((c) => <CarteChambre key={c.id} {...props(c)} />)}
             </Groupe>
           ))}
         </>
@@ -291,6 +384,17 @@ export default function Etages({ user, etablissement }) {
           }}
         />
       )}
+      {motifGeste && (
+        <MotifGeste
+          chambre={motifGeste.chambre} geste={motifGeste.geste}
+          onClose={() => setMotifGeste(null)}
+          onValider={async (motif) => {
+            if (!motif) { notify('Un motif est demandé.', 'warning'); return; }
+            const res = await faireGeste(motifGeste.chambre, motifGeste.intervention, motifGeste.geste, motif);
+            if (!res.error) setMotifGeste(null);
+          }}
+        />
+      )}
       {historiquePour && <Historique chambre={historiquePour} journal={journal} onClose={() => setHistoriquePour(null)} />}
       {minibarPour && (
         <MinibarChambre
@@ -331,7 +435,7 @@ function Groupe({ titre, children }) {
   );
 }
 
-function CarteChambre({ chambre: c, sejour: s, aujourdhui, peutGerer, peutInspecter, enCours, turndownFait, onStatut, onAttribuer, onHistorique, onMinibar, onLinge, onTurndown, arrivee, minutes, nature }) {
+function CarteChambre({ chambre: c, sejour: s, aujourdhui, peutGerer, peutInspecter, enCours, turndownFait, onStatut, onAttribuer, onHistorique, onMinibar, onLinge, onTurndown, arrivee, minutes, nature, couleur, avecInterventions, gestes = [], onGeste }) {
   const occupant = s ? (
     <span style={h.detail}>
       {s.statut === 'en_maison'
@@ -344,17 +448,33 @@ function CarteChambre({ chambre: c, sejour: s, aujourdhui, peutGerer, peutInspec
   // Lot 6b : une seule action visible, l'étape suivante du ménage ; le reste
   // (autre statut, attribution, minibar, linge, couverture, historique) passe
   // dans « Gérer ». Avant : cinq statuts, une liste et quatre boutons par carte.
-  const etape = peutGerer ? etapeSuivante(c.statutMenage, peutInspecter) : null;
+  // Lot 3 de la refonte : une chambre qui a ses interventions du jour avance
+  // par leur circuit (premier geste visible, les autres dans « Gérer ») ; seuls
+  // « Hors service » et « Inspectée » gardent leur statut écrit. Sans
+  // intervention ce jour-là, la carte garde les statuts d'avant.
+  const circuit = Boolean(avecInterventions && couleur?.circuit);
+  const iv = circuit ? couleur.ouverte : null;
+  const etape = !peutGerer ? null : circuit ? null : etapeSuivante(c.statutMenage, peutInspecter);
+  const premierGeste = iv && gestes.length ? gestes[0] : null;
   const aFaire = c.statutMenage === 'a_faire' || c.statutMenage === 'en_cours';
-  const autresStatuts = STATUTS_MENAGE.filter((x) => x.id !== c.statutMenage && x.id !== etape?.statut && (x.id !== 'inspectee' || peutInspecter));
+  const autresStatuts = STATUTS_MENAGE.filter((x) => x.id !== c.statutMenage && x.id !== etape?.statut && (x.id !== 'inspectee' || peutInspecter)
+    && (!circuit || x.id === 'hors_service' || (x.id === 'inspectee' && !iv)));
+  const sectionStatut = [
+    ...(iv ? gestes.slice(1).map((g) => ({ titre: LIBELLES_GESTES[g], onClick: () => onGeste(c, iv, g) })) : []),
+    ...autresStatuts.map((x) => ({ titre: x.label, onClick: () => onStatut(c, x.id) })),
+  ];
+  const ton = couleur ? TONS_CASE[couleur.ton] : null;
 
   return (
-    <div style={{ ...h.carte, ...(arrivee ? e.carteArrivee : null) }} data-cadre="" data-chambre={c.numero} data-statut={c.statutMenage}>
+    <div style={{ ...h.carte, ...(ton ? { background: ton.fond, borderColor: ton.bord } : null), ...(arrivee ? e.carteArrivee : null) }} data-cadre="" data-chambre={c.numero} data-statut={c.statutMenage} data-case={couleur?.ton}>
       <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
         <span style={e.numero} data-no-translate>{c.numero}</span>
         <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
           {turndownFait && <Puce ton="info">Couverture faite</Puce>}
-          <Puce ton={tonDe(STATUTS_MENAGE, c.statutMenage)}>{libelleDe(STATUTS_MENAGE, c.statutMenage)}</Puce>
+          {(couleur?.puces || []).map((p) => <Puce key={p} ton="info">{TYPES_INTERVENTION[p]}</Puce>)}
+          {ton
+            ? <span style={{ ...e.etat, color: ton.encre }}>{couleur.libelle}</span>
+            : <Puce ton={tonDe(STATUTS_MENAGE, c.statutMenage)}>{libelleDe(STATUTS_MENAGE, c.statutMenage)}</Puce>}
         </span>
       </div>
       {(c.categorie || aFaire) && (
@@ -365,6 +485,9 @@ function CarteChambre({ chambre: c, sejour: s, aujourdhui, peutGerer, peutInspec
         </span>
       )}
       {occupant}
+      {couleur?.sousTitre && <span style={h.detail}>{couleur.sousTitre}</span>}
+      {iv?.consignes && <span style={h.detail}><span>Consigne :</span> {iv.consignes}</span>}
+      {iv?.reprises > 0 && iv.motif && <span style={h.detail}><span>À reprendre :</span> {iv.motif}</span>}
       {c.enAttente && <span style={h.detail} data-geste-attente="">En attente d'envoi</span>}
       {c.statutMenage === 'hors_service' && c.horsServiceMotif && (
         <span style={h.detail}><span>Motif :</span> <span data-no-translate>{c.horsServiceMotif}</span></span>
@@ -378,6 +501,11 @@ function CarteChambre({ chambre: c, sejour: s, aujourdhui, peutGerer, peutInspec
             {etape.label}
           </button>
         )}
+        {premierGeste && (
+          <button type="button" className="ui-btn" style={e.etape} disabled={enCours} onClick={() => onGeste(c, iv, premierGeste)} data-geste={premierGeste}>
+            {LIBELLES_GESTES[premierGeste]}
+          </button>
+        )}
         {peutGerer ? (
           <BoutonActions
             id={`chambre-gerer-${c.id}`}
@@ -386,7 +514,7 @@ function CarteChambre({ chambre: c, sejour: s, aujourdhui, peutGerer, peutInspec
             disabled={enCours}
             titre={<><span>Chambre</span> <span data-no-translate>{c.numero}</span></>}
             sections={[
-              { titre: 'Statut', items: autresStatuts.map((x) => ({ titre: x.label, onClick: () => onStatut(c, x.id) })) },
+              { titre: 'Statut', items: sectionStatut },
               { titre: 'La chambre', items: [
                 { titre: c.attribueeA ? 'Changer la personne' : 'Attribuer la chambre', onClick: () => onAttribuer(c) },
                 { titre: 'Linge', onClick: () => onLinge(c) },
@@ -438,6 +566,29 @@ function MotifHorsService({ chambre, onClose, onValider }) {
     >
       <Champ label="Motif">
         <input style={h.saisie} value={motif} onChange={(ev) => setMotif(ev.target.value)} placeholder="Fuite, travaux, chauffage…" autoFocus />
+      </Champ>
+    </Fenetre>
+  );
+}
+
+// Lot 3 : motif d'une reprise ou d'une annulation, demandé par la base.
+function MotifGeste({ chambre, geste, onClose, onValider }) {
+  const [motif, setMotif] = React.useState('');
+  return (
+    <Fenetre
+      id="intervention-motif"
+      titre={<><span>{TITRES_MOTIF[geste]}</span> <span data-no-translate>{chambre.numero}</span></>}
+      sousTitre="Le motif est écrit au journal de la chambre."
+      onClose={onClose}
+      pied={(
+        <>
+          <button type="button" style={st.secondaire} onClick={onClose}>Fermer</button>
+          <button type="button" style={st.primaire} onClick={() => onValider(motif.trim())}>{LIBELLES_GESTES[geste]}</button>
+        </>
+      )}
+    >
+      <Champ label="Motif">
+        <input style={h.saisie} value={motif} maxLength={500} onChange={(ev) => setMotif(ev.target.value)} placeholder={geste === 'refuser' ? 'Salle de bain, poussière, lit…' : 'Client parti tard, chambre bloquée…'} autoFocus />
       </Champ>
     </Fenetre>
   );
@@ -760,6 +911,8 @@ const e = {
   // La carte de la chambre est h.carte (hotelUi.jsx) ; une arrivée du jour
   // garde son bord d'accent.
   carteArrivee: { borderColor: 'var(--accent)' },
+  // Lot 3 : état de la case, à l'encre de son rang (TONS_CASE).
+  etat: { fontSize: 'var(--t1)', fontWeight: 'var(--g3)', whiteSpace: 'nowrap' },
   numero: { fontFamily: 'var(--font-num)', fontSize: 'var(--t5)', fontWeight: 'var(--g-chiffre)', lineHeight: 1.05, color: 'var(--text)', fontVariantNumeric: 'tabular-nums' },
   nombre: { fontFamily: 'var(--font-num)', fontSize: 'var(--t4)', fontWeight: 'var(--g-chiffre)', color: 'var(--text)', fontVariantNumeric: 'tabular-nums' },
   // Lot 6b : l'étape suivante et « Gérer », deux pilules secondaires (une
