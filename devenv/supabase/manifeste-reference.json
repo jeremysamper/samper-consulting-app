@@ -683,14 +683,14 @@
           "Révision du 04.12.2026 (commit 67892764, revue du superviseur) : un horaire, une source ou une personne d'une autre maison se refuse comme un élément absent (même code, même indice, même message) et ne reçoit aucun verrou ; avant, un horaire d'une autre maison donnait PLANNING_NON_AUTORISE et un identifiant absent PLANNING_APERCU_PERIME (test de visibilité rouge sur 21d03188). Borne neuve : proposition de 4 000 000 caractères au plus. Rôles de planning_verifier_acteur comparés à pg_policy de shifts par un test de schéma ; matrice des rôles par défaut avec et sans case personnelle ; un test par borne.",
           "Défaut démontré avant le correctif par devenv/tests/planning-atomique.test.mjs (commit 1603b15e, cinq tests rouges sur de vrais comptes locaux) ; les cinq passent sur le moteur, avec la matrice des acteurs et des entrées, l'idempotence, la concurrence, l'annulation et la migration (rejeu, retour arrière, droits).",
           "Retour arrière (révisé dans le lot P0-B-E3, décision D2 du 04.12.2026) : 20261204_planning_operations_atomiques.rollback.sql retire les cinq fonctions et garde le journal public.planning_operations et ses lignes (RLS active, aucun droit pour anon ni authenticated) ; rejouer la migration remet les fonctions sur le journal intact. Retirer le journal est une procédure distincte et exceptionnelle (20261204_planning_operations_atomiques.rollback-demantelement.sql) : refusée tant que les fonctions sont installées ou sans confirmation de session, en production sur décision écrite de Jérémy, hors service, journal exporté avant. Aucun horaire n'est touché. Revenir d'abord au front d'avant P0-B-22.",
-          "Ordre : après 20261203_horaires_affectation_garde (B-02A). Dépendance de validation, pas dépendance technique (lot P0-B-E3, devenv/tests/planning-sans-b02a.test.mjs, commit ad5bf36f, décision du superviseur du 04.12.2026) : sans B-02A, le moteur refuse seul la personne retirée de la maison et la personne désactivée (PLANNING_PERSONNE_ECARTEE), l'annulation refuse seule de remettre une personne désactivée depuis (PLANNING_ANNULATION_CONFLIT, raison personne) ; droits, atomicité, idempotence et concurrence tiennent, et aucune fonction du moteur ne référence B-02A. L'ordre du manifeste garde la séquence validée en local. Le front de P0-B-22 appelle ces fonctions : la migration passe avant lui.",
+          "Ordre (corrigé dans le lot P0-B-24-PRE, remarque 3 du Product Architect) : aucune dépendance technique à B-02A. Démontré en P0-B-E3 (devenv/tests/planning-sans-b02a.test.mjs, commit ad5bf36f, preuves conservées) : sans B-02A, le moteur refuse seul la personne retirée de la maison et la personne désactivée (PLANNING_PERSONNE_ECARTEE), l'annulation refuse seule de remettre une personne désactivée depuis (PLANNING_ANNULATION_CONFLIT, raison personne) ; droits, atomicité, idempotence et concurrence tiennent, et aucune fonction du moteur ne référence B-02A. Jusqu'au 04.12.2026 le manifeste le rangeait après B-02A ; depuis la garde d'ordre de B-02A, B-02A vient après a2, donc après le moteur, en local comme en production. Le front de P0-B-22 appelle ces fonctions : la migration passe avant lui.",
           "Règle de nuit (lot P0-B-E3, E3-C1, commit a7ec6009, feu vert du superviseur le 04.12.2026) : le chevauchement suit la règle de durée de l'app (dureeHoraire.js) aux étapes 9 et 10 et dans le contrôle « occupe » de l'annulation. Une fin avant le début tombe le lendemain (tsrange avec un jour ajouté), une fin égale au début est un horaire vide qui ne recoupe rien, bornes jointives permises (service coupé). Étape 10 et annulation : jour même et jours voisins, dans la maison de l'opération ; étape 9 : seul un horaire du même jour justifie un effacement, celui d'un jour voisin fait refuser la copie. Même règle à l'écran (chevauche et chevaucheHoraire de planningModeles.js). Démontré par devenv/tests/planning-concurrence-e3.test.mjs (nuit du même jour et de la veille refusées en entier, PLANNING_APERCU_PERIME occupe ; deux horaires d'un jour sur l'autre refusés, PLANNING_PROPOSITION_INCOHERENTE ; service coupé gardé)."
         ]
       },
       "production": {
         "statut": "non-appliquee",
         "preuves": [
-          "Écrite dans le lot local P0-B-22 le 04.12.2026, branche hi-p0b-22 non poussée ; application en production par Jérémy seulement, hors service, après B-02A et avant le front qui l'appelle (docs/human-intelligence/P0-B-22-LIVRAISON-2026-12-04.md)."
+          "Écrite dans le lot local P0-B-22 le 04.12.2026, branche hi-p0b-22 non poussée ; application en production par Jérémy seulement, hors service, en premier (étape 1), avant planning_supprimer et le front qui l'appelle (docs/human-intelligence/P0-B-E3-PROCEDURE-LIVRAISON.md)."
         ]
       },
       "effets": [
@@ -702,7 +702,16 @@
         "index:public.planning_operations.planning_operations_etab_cree_idx",
         "table:public.planning_operations",
         "table:public.planning_operations+"
-      ]
+      ],
+      "livraison": {
+        "etapeProduction": 1,
+        "prerequisFonctionnels": [
+          "Étape 0 faite : chaîne HI intégrée sur la référence main actualisée, previews Vercel protégées, parité et sauvegarde, batterie complète verte.",
+          "Aucun front ne l'appelle encore : migration additive, le front en ligne reste fonctionnel."
+        ],
+        "validation": "devenv/tests/planning-atomique.test.mjs et planning-concurrence-e3.test.mjs ; indépendance de B-02A démontrée par planning-sans-b02a.test.mjs (ad5bf36f, preuves conservées).",
+        "retourArriere": "20261204_planning_operations_atomiques.rollback.sql retire les cinq fonctions et garde le journal planning_operations. Seulement après le retour arrière de planning_supprimer, donc jamais tant qu'a2 est posée ; revenir d'abord au front d'avant P0-B-22. Démantèlement du journal : procédure distincte et exceptionnelle."
+      }
     },
     {
       "id": "20261204_planning_supprimer",
@@ -737,12 +746,20 @@
       "production": {
         "statut": "non-appliquee",
         "preuves": [
-          "Écrite dans le lot local P0-B-E3 le 04.12.2026, branche hi-p0b-e3 non poussée ; application en production par Jérémy seulement, après 20261204_planning_operations_atomiques et avant le front qui l'appelle (docs/human-intelligence/P0-B-E3-LIVRAISON-2026-12-04.md)."
+          "Écrite dans le lot local P0-B-E3 le 04.12.2026, branche hi-p0b-e3 non poussée ; application en production par Jérémy seulement, à l'étape 2, après le moteur et avant le front V2 qui l'appelle (docs/human-intelligence/P0-B-E3-PROCEDURE-LIVRAISON.md)."
         ]
       },
       "effets": [
         "fonction:public.planning_supprimer"
-      ]
+      ],
+      "livraison": {
+        "etapeProduction": 2,
+        "prerequisFonctionnels": [
+          "Étape 1 faite. Migration additive : le front en ligne ne l'appelle pas encore."
+        ],
+        "validation": "devenv/tests/planning-supprimer.test.mjs.",
+        "retourArriere": "20261204_planning_supprimer.rollback.sql retire la fonction ; interdit tant qu'a2 est posée, sinon le planning n'aurait plus aucun chemin pour supprimer."
+      }
     },
     {
       "id": "20261204_compatibilite_clients",
@@ -774,14 +791,22 @@
       "production": {
         "statut": "non-appliquee",
         "preuves": [
-          "Écrite dans le lot local P0-B-E3 le 04.12.2026, branche hi-p0b-e3 non poussée ; application en production par Jérémy seulement. Le front qui la lit tolère son absence (PGRST202, 42883) et peut partir avant elle (docs/human-intelligence/P0-B-E3-LIVRAISON-2026-12-04.md)."
+          "Écrite dans le lot local P0-B-E3 le 04.12.2026, branche hi-p0b-e3 non poussée ; application en production par Jérémy seulement, à l'étape 2, obligatoirement avant le front V2 (remarque 2 du Product Architect). Le front tolère son absence (PGRST202, 42883), ce qui ne dispense pas de l'ordre (docs/human-intelligence/P0-B-E3-PROCEDURE-LIVRAISON.md)."
         ]
       },
       "effets": [
         "fonction:public.compatibilite_lire",
         "table:public.compatibilite_capacites",
         "table:public.compatibilite_capacites+"
-      ]
+      ],
+      "livraison": {
+        "etapeProduction": 2,
+        "prerequisFonctionnels": [
+          "Obligatoire avant le front V2 (remarque 2 du Product Architect, 04.12.2026) : le front tolère son absence, mais produirait volontairement des erreurs au montage et à chaque contrôle périodique. Le registre coordonne les clients à jour ; il ne protège aucun ancien client et n'est jamais une autorisation de sécurité."
+        ],
+        "validation": "devenv/tests/compatibilite.test.mjs, src/pwa/compatibilite.test.mjs.",
+        "retourArriere": "20261204_compatibilite_clients.rollback.sql retire la fonction puis la table ; le front tolère l'absence de la fonction. Jamais pendant qu'une capacité du registre demande un niveau 2 ou 3 sans l'avoir d'abord baissée."
+      }
     },
     {
       "id": "20261204b_planning_fermeture_suppression",
@@ -820,7 +845,15 @@
       },
       "effets": [
         "table:public.shifts"
-      ]
+      ],
+      "livraison": {
+        "etapeProduction": 4,
+        "prerequisFonctionnels": [
+          "Front V2 en ligne (étape 3) : il supprime par planning_supprimer et remplace par planning_appliquer. Un ancien front (V0) voit alors Remplacer et la suppression refusés, le refus s'affiche, rien n'est effacé : indisponibilité acceptée, préférable à une perte."
+        ],
+        "validation": "devenv/tests/planning-fermeture-suppression.test.mjs, e2e/pwa/anciens-clients-planning.pwa.mjs (vrai V0 installé).",
+        "retourArriere": "20261204b_planning_fermeture_suppression.rollback.sql rend le droit DELETE à authenticated. Il réintroduit le chemin destructeur de V0 : jamais pour accompagner un retour arrière du front (Instant Rollback Vercel), seulement après le retrait de la garde de chevauchement puis de B-02A, sur décision écrite de Jérémy, hors service. Le retour sûr après a2 est un front V2 antérieur, pas un ancien bundle avec les anciens droits."
+      }
     },
     {
       "id": "20261203_horaires_affectation_garde",
@@ -860,7 +893,16 @@
       "effets": [
         "declencheur:public.shifts.trg_shifts_verif_affectation",
         "fonction:public.shifts_verif_affectation"
-      ]
+      ],
+      "livraison": {
+        "etapeProduction": 5,
+        "prerequisFonctionnels": [
+          "Front V2 en ligne : la garde d'ordre vérifie le moteur, planning_supprimer et a2, jamais le déploiement du front.",
+          "Proposition front du planning de P0-B-02 (la duplication écarte les personnes qui ne sont plus actives dans la maison) revue, acceptée par Jérémy et en ligne."
+        ],
+        "validation": "devenv/tests/planning-b02a-garde-ordre.test.mjs (garde d'ordre), affectations.test.mjs (règle), planning-sans-b02a.test.mjs (indépendance du moteur).",
+        "retourArriere": "20261203_horaires_affectation_garde.rollback.sql retire le déclencheur et la fonction ; après le retrait de la garde de chevauchement si elle est posée, avant tout retour d'a2."
+      }
     },
     {
       "id": "20261204c_planning_garde_chevauchement",
@@ -901,7 +943,16 @@
         "declencheur:public.shifts.trg_shifts_verif_chevauchement_ins",
         "declencheur:public.shifts.trg_shifts_verif_chevauchement_maj",
         "fonction:public.shifts_verif_chevauchement"
-      ]
+      ],
+      "livraison": {
+        "etapeProduction": 6,
+        "prerequisFonctionnels": [
+          "Isolation READ COMMITTED sur tous les chemins qui écrivent dans shifts (prérequis formel de la garde, addendum B du Product Architect) : relevé à faire à l'étape 6, voir la procédure.",
+          "Nouveau relevé agrégé des chevauchements avant l'étape (E3-C3 refait, lecture seule, accord écrit de Jérémy)."
+        ],
+        "validation": "devenv/tests/planning-garde-chevauchement.test.mjs, planning-concurrence-e3.test.mjs.",
+        "retourArriere": "20261204c_planning_garde_chevauchement.rollback.sql retire les deux déclencheurs puis la fonction ; à jouer avant tout retour de B-02A et d'a2."
+      }
     }
   ],
   "sandboxOverlays": [
@@ -1022,5 +1073,13 @@
       }
     ],
     "pariteProductionActualisee": "non vérifiée : aucun relevé distant après le 02.12.2026 pour le schéma et le 03.12.2026 pour le stockage."
+  },
+  "notionsLivraison": {
+    "dependances": "Dépendance technique : la migration échoue ou refuse sans elle (objet référencé, garde d'ordre). Seule notion vérifiée par la synchronisation : chaque dépendance figure plus haut dans le manifeste.",
+    "ordreReconstructionLocale": "Position dans migrations (et ordre des noms locaux) : séquence rejouée par la base locale. Elle respecte les dépendances techniques ; elle ne dit rien de l'ordre de production.",
+    "livraison.etapeProduction": "Étape de l'ordre de production confirmé par le Product Architect (P0-B-E3-REVUE-CHATGPT-2026-12-04.md, Partie 3, section 7) : 0 intégration et protections, 1 moteur, 2 planning_supprimer et registre, 3 front V2, 4 a2, 5 B-02A, 6 garde de chevauchement, 7 contrôles. Chaque étape sur feu vert écrit de Jérémy. Procédure : docs/human-intelligence/P0-B-E3-PROCEDURE-LIVRAISON.md.",
+    "livraison.prerequisFonctionnels": "Ce qui doit être vrai hors du SQL avant l'étape (front en ligne, décision, relevé) : aucune garde de migration ne le prouve.",
+    "livraison.validation": "Tests locaux qui portent la migration ; une validation n'est pas une dépendance.",
+    "livraison.retourArriere": "Fichier de retour arrière, ordre de retrait et conditions. Un retour arrière ne réintroduit jamais en silence un chemin destructeur."
   }
 }

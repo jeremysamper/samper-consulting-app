@@ -165,3 +165,30 @@ testComportement('manifeste : B-02A dépend d\'a2 et vient après elle, le moteu
   assert.ok(ids.indexOf('20261203_horaires_affectation_garde') > ids.indexOf('20261204b_planning_fermeture_suppression'), 'B-02A après a2 dans la séquence locale');
   assert.ok(!moteur.dependances.includes('20261203_horaires_affectation_garde'), 'le moteur ne dépend pas de B-02A');
 });
+
+// Cinq notions distinctes (remarque 3) : l'étape de production ne se déduit pas
+// des dépendances, mais ne les contredit jamais.
+testComportement('manifeste : chaque migration du Planning d\'E3 porte son étape de production, ses prérequis, sa validation et son retour arrière ; aucune dépendance technique livrée après la migration qui en dépend', () => {
+  const m = JSON.parse(fs.readFileSync(new URL('../supabase/manifeste-reference.json', import.meta.url), 'utf8'));
+  const ETAPES = {
+    '20261204_planning_operations_atomiques': 1,
+    '20261204_planning_supprimer': 2,
+    '20261204_compatibilite_clients': 2,
+    '20261204b_planning_fermeture_suppression': 4,
+    '20261203_horaires_affectation_garde': 5,
+    '20261204c_planning_garde_chevauchement': 6,
+  };
+  const parId = Object.fromEntries(m.migrations.map((x) => [x.id, x]));
+  for (const [id, etape] of Object.entries(ETAPES)) {
+    const l = parId[id]?.livraison;
+    assert.ok(l, `${id} : livraison absente`);
+    assert.equal(l.etapeProduction, etape, `${id} : étape de production (Partie 3, section 7)`);
+    assert.ok(Array.isArray(l.prerequisFonctionnels) && l.prerequisFonctionnels.length > 0, `${id} : prérequis fonctionnels`);
+    assert.ok(l.validation && l.retourArriere, `${id} : validation et retour arrière`);
+    for (const d of parId[id].dependances) {
+      const ld = parId[d]?.livraison;
+      if (ld) assert.ok(ld.etapeProduction <= etape, `${id} dépend de ${d}, livrée plus tard`);
+    }
+  }
+  assert.ok(m.notionsLivraison?.dependances && m.notionsLivraison['livraison.retourArriere'], 'légende des cinq notions');
+});
