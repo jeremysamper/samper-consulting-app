@@ -7940,4 +7940,5 @@ export const UI_GLOSSARY_DE = {
   "Un document de ce fournisseur porte déjà ce numéro. Vérifiez qu'il ne s'agit pas d'un doublon avant de l'importer quand même.": "Ein Dokument dieses Lieferanten trägt bereits diese Nummer. Prüfen Sie, dass es kein Duplikat ist, bevor Sie es trotzdem importieren.",
   "Importer quand même": "Trotzdem importieren",
   "Document supprimé. Sa photo ou son PDF n'a pas pu être retiré du serveur : il reste à retirer.": "Dokument gelöscht. Sein Foto oder PDF konnte nicht vom Server entfernt werden: Es muss noch entfernt werden.",
+  "Facture réglée : fournisseur, numéro, date et montants ne se modifient plus qu'avec le droit de régler les factures.": "Bezahlte Rechnung: Lieferant, Nummer, Datum und Beträge lassen sich nur noch mit dem Recht zum Begleichen von Rechnungen ändern.",
 };

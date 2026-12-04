@@ -7734,4 +7734,5 @@ export const UI_GLOSSARY_PT = {
   "Un document de ce fournisseur porte déjà ce numéro. Vérifiez qu'il ne s'agit pas d'un doublon avant de l'importer quand même.": "Um documento deste fornecedor já tem este número. Verifique que não é um duplicado antes de o importar mesmo assim.",
   "Importer quand même": "Importar mesmo assim",
   "Document supprimé. Sa photo ou son PDF n'a pas pu être retiré du serveur : il reste à retirer.": "Documento eliminado. A sua foto ou o seu PDF não pôde ser retirado do servidor: falta retirá-lo.",
+  "Facture réglée : fournisseur, numéro, date et montants ne se modifient plus qu'avec le droit de régler les factures.": "Fatura paga: o fornecedor, o número, a data e os valores só podem agora ser alterados com o direito de pagar faturas.",
 };

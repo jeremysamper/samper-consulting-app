@@ -12,9 +12,11 @@
 // des files (samper-offline, version 7) ne change pas.
 //
 // Aucune file n'est modifiée. Les règles ci-dessous recopient le filtre
-// d'envoi de chaque module (pointages et inventaire : élément sans personne ou
-// de la session ; HACCP et Étages : de la session ; Caisse : vente en attente
-// de la session) ; filesEnAttente.test.mjs vérifie qu'elles restent écrites à
+// d'envoi de chaque module (pointages : élément sans personne ou de la
+// session ; inventaire : élément de la session, et élément sans personne,
+// qui quitte la file sous la session présente pour la liste à régulariser
+// sans être envoyé, P0-B-24 étape 4 ; HACCP et Étages : de la session ;
+// Caisse : vente en attente de la session) ; filesEnAttente.test.mjs vérifie qu'elles restent écrites à
 // l'identique dans chaque module d'envoi.
 
 export const FILES = Object.freeze(['pointages', 'inventaire', 'haccp', 'etages', 'caisse']);

@@ -644,19 +644,22 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
     const fournisseur = n && (fournisseurs.find(f => normalizeName(f.nom) === n)
       || fournisseurs.find(f => { const y = normalizeName(f.nom); return y && (y.includes(n) || n.includes(y)); }));
     const facture = doc.typeDocument === 'facture';
-    const totalTTCApres = facture && v.totalTTC !== undefined ? v.totalTTC : avant.totalTTC;
-    // Facture réglée, sans le droit de régler : son montant de TVA ne change
-    // plus (déclencheur achats_documents_garde_tva), il n'est pas renvoyé.
+    // Facture réglée, sans le droit de régler : fournisseur, numéro, date,
+    // montants et TVA sont figés en base (achats_documents_garde_colonnes,
+    // garde du règlement, achats_documents_garde_tva). VerifierLecture les
+    // montre en lecture ; ils repartent tels qu'ils sont en base.
     const tvaVerrouillee = !!avant.regleLe && !canRegler;
+    const figee = tvaVerrouillee;
+    const totalTTCApres = figee ? avant.totalTTC : facture && v.totalTTC !== undefined ? v.totalTTC : avant.totalTTC;
     // Case « valider telle quelle » : la date de la première validation est gardée.
     const tvaValideeLe = facture && v.tvaValidee ? (avant.tvaValideeLe || new Date().toISOString()) : null;
     const identite = {
       ...avant,
-      fournisseurNom: v.fournisseurNom,
-      fournisseurId: fournisseur?.id || null,
-      numero: v.numero,
-      dateDocument: v.dateDocument,
-      totalHT: v.totalHT,
+      fournisseurNom: figee ? avant.fournisseurNom : v.fournisseurNom,
+      fournisseurId: figee ? avant.fournisseurId : fournisseur?.id || null,
+      numero: figee ? avant.numero : v.numero,
+      dateDocument: figee ? avant.dateDocument : v.dateDocument,
+      totalHT: figee ? avant.totalHT : v.totalHT,
       perimetre: v.perimetre,
       // Le taux ne change qu'avec le droit de régler (champ absent sinon) ; le
       // montant suit les totaux saisis, sauf sur une facture réglée sans ce droit.
@@ -664,13 +667,13 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
       montantTva: tvaVerrouillee ? avant.montantTva : montantTvaAEnregistrer({ totalHT: v.totalHT, totalTTC: totalTTCApres }),
     };
     const apres = facture
-      ? { ...identite, tvaValideeLe, totalTTC: v.totalTTC ?? avant.totalTTC, dateEcheance: v.dateEcheance === undefined ? avant.dateEcheance : v.dateEcheance }
+      ? { ...identite, tvaValideeLe, totalTTC: totalTTCApres, dateEcheance: v.dateEcheance === undefined ? avant.dateEcheance : v.dateEcheance }
       : identite;
     achats.majDocs(liste => liste.map(d => (d.id === doc.id ? apres : d)));
     try {
       await legacySB.db.upsertAchatsDocument(identite);
       if (facture) {
-        const patch = { totalTTC: v.totalTTC, tvaValideeLe };
+        const patch = { totalTTC: totalTTCApres, tvaValideeLe };
         if (!tvaVerrouillee) patch.montantTva = identite.montantTva;
         if (v.dateEcheance !== undefined) patch.dateEcheance = v.dateEcheance;
         // Le taux ne part que s'il a été choisi (champ réservé au droit de régler).

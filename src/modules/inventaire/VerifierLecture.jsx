@@ -32,6 +32,8 @@ const lireMontant = (texte) => {
   return Number.isFinite(n) ? Math.round(n * 100) / 100 : undefined;
 };
 const DATE_VALIDE = /^20\d{2}-\d{2}-\d{2}$/;
+// Phrase fixe : le glossaire la traduit sans appel IA.
+const FACTURE_FIGEE = "Facture réglée : fournisseur, numéro, date et montants ne se modifient plus qu'avec le droit de régler les factures.";
 
 export default function VerifierLecture({
   doc, position, total, libelleSuivant, perimetres, fournisseurs, avecPiece, etabId,
@@ -39,6 +41,10 @@ export default function VerifierLecture({
   onEnregistrer, onRetour, onSuivant, onTerminer,
 }) {
   const facture = doc.typeDocument === 'facture';
+  // Facture réglée, sans le droit de régler : ce qui part en comptabilité est
+  // figé en base (achats_documents_garde_colonnes et garde du règlement).
+  // L'écran le montre en lecture au lieu d'un champ que la base refuserait.
+  const figee = !!doc.regleLe && !canRegler;
   const [v, setV] = React.useState(() => ({
     fournisseurNom: doc.fournisseurNom || '',
     dateDocument: doc.dateDocument || '',
@@ -120,6 +126,8 @@ export default function VerifierLecture({
     </label>
   );
   const styleChamp = (cle) => ({ ...st.input, ...(nonLu[cle] ? { borderColor: 'var(--warning-bd)' } : {}) });
+  const enLecture = (texte) => <span style={st.lecture} data-no-translate>{texte || '-'}</span>;
+  const montantLu = (t) => (lireMontant(t) == null ? '' : `CHF ${chf(lireMontant(t))}`);
 
   return (
     <EcranTache
@@ -144,8 +152,9 @@ export default function VerifierLecture({
                 Les lignes lues font <span data-no-translate>CHF {chf(somme)}</span>, le total lu <span data-no-translate>CHF {chf(totalHTSaisi)}</span> : vérifiez sur le document.
               </div>
             )}
+            {figee && <div style={st.alerte}>{FACTURE_FIGEE}</div>}
             <div style={st.grille}>
-              {champ('fournisseur', 'Fournisseur', (
+              {champ('fournisseur', 'Fournisseur', figee ? enLecture(v.fournisseurNom) : (
                 <>
                   <input
                     type="text"
@@ -161,16 +170,16 @@ export default function VerifierLecture({
                   </datalist>
                 </>
               ))}
-              {champ('date', 'Date du document', (
+              {champ('date', 'Date du document', figee ? enLecture(v.dateDocument ? dateCH(v.dateDocument) : '') : (
                 <input type="date" value={v.dateDocument} min="2000-01-01" max="2099-12-31" onChange={e => maj({ dateDocument: e.target.value })} style={styleChamp('date')} />
               ))}
-              {champ('numero', 'Numéro', (
+              {champ('numero', 'Numéro', figee ? enLecture(v.numero) : (
                 <input type="text" value={v.numero} onChange={e => maj({ numero: e.target.value })} style={styleChamp('numero')} autoComplete="off" />
               ))}
-              {champ('totalHT', 'Total HT', (
+              {champ('totalHT', 'Total HT', figee ? enLecture(montantLu(v.totalHT)) : (
                 <input type="text" inputMode="decimal" value={v.totalHT} onChange={e => maj({ totalHT: e.target.value })} placeholder="0.00" style={styleChamp('totalHT')} />
               ))}
-              {facture && champ('totalTTC', 'Total TTC', (
+              {facture && champ('totalTTC', 'Total TTC', figee ? enLecture(montantLu(v.totalTTC)) : (
                 <input type="text" inputMode="decimal" value={v.totalTTC} onChange={e => maj({ totalTTC: e.target.value })} placeholder="0.00" style={styleChamp('totalTTC')} />
               ))}
               {facture && champ('tva', 'Taux de TVA', canRegler

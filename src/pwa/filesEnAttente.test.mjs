@@ -133,7 +133,10 @@ test('parité : les filtres d\'envoi des modules sont ceux que recopient les rè
   const lire = (f) => fs.readFileSync(path.join(ICI, '..', 'services', 'offline', f), 'utf8');
   const attendus = {
     'punchSync.js': ['.filter((item) => !item.userId || item.userId === sessionUserId)'],
-    'inventaireSync.js': ['.filter((item) => !item.userId || item.userId === sessionUserId)'],
+    // Inventaire (P0-B-24, étape 4) : l'élément sans personne n'est plus
+    // envoyé ; il quitte la file sous la session présente, pour la liste à
+    // régulariser. La règle d'ici le compte donc avec la session.
+    'inventaireSync.js': ['for (const item of file.filter((x) => !x.userId)) {', '.filter((item) => item.userId && item.userId === sessionUserId)'],
     'haccpReleveSync.js': ['.filter((item) => item.userId === sessionUserId)'],
     'etagesSync.js': ['.filter((item) => item.userId === sessionUserId)'],
     'caisseSync.js': [".filter((e) => e.etat === 'attente' && e.userId === sessionUserId)", "pendingCount = items.filter((e) => e.etat === 'attente').length;"],

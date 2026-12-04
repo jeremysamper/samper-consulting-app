@@ -8011,6 +8011,7 @@ export const UI_GLOSSARY = {
   "Un document de ce fournisseur porte déjà ce numéro. Vérifiez qu'il ne s'agit pas d'un doublon avant de l'importer quand même.": "A document from this supplier already has this number. Check that it is not a duplicate before importing it anyway.",
   "Importer quand même": "Import anyway",
   "Document supprimé. Sa photo ou son PDF n'a pas pu être retiré du serveur : il reste à retirer.": "Document deleted. Its photo or PDF could not be removed from the server: it still has to be removed.",
+  "Facture réglée : fournisseur, numéro, date et montants ne se modifient plus qu'avec le droit de régler les factures.": "Paid invoice: the supplier, number, date and amounts can now only be changed with the right to pay invoices.",
 };
 
 // Chaînes à ne JAMAIS traduire : marques, sigles métier, unités.
