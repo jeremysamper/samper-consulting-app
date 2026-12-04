@@ -256,6 +256,19 @@ test('P0-B-24 corrigé : un document d\'achat ne change pas de maison, même pou
   assert.match(etatDoc(doc), new RegExp(`^${A}\\|`));
 });
 
+test('P0-B-24 corrigé : un inventaire ne change pas de maison, en cours ou validé, même pour un patron des deux maisons (23514, INVENTAIRE_ETABLISSEMENT_FIXE) ; il se renomme toujours', async () => {
+  for (const statut of ['en cours', 'validé']) {
+    const inv = inventaire(A, { statut });
+    const r = await c.patron_multi.from('inventaires').update({ etablissement_id: B }).eq('id', inv);
+    assert.equal(r.error?.code, '23514', `${statut} : ${r.error?.message}`);
+    assert.equal(r.error?.details, 'INVENTAIRE_ETABLISSEMENT_FIXE');
+    assert.equal(psql(`select etablissement_id || '|' || ${L(statut)} from public.inventaires where id = ${L(inv)};`), `${A}|${statut}`);
+    const n = await c.patron_multi.from('inventaires').update({ nom: 'Essai P0-B-24 renommé' }).eq('id', inv).select('nom');
+    assert.equal(n.error, null, `${statut} : renommage ${n.error?.message}`);
+    assert.equal(n.data?.[0]?.nom, 'Essai P0-B-24 renommé');
+  }
+});
+
 test('P0-B-24 corrigé : un serveur ne compte pas un inventaire, ni par inventaire_saisir_stock, ni par _zone, ni par inventaire_modifier_ligne (droit_absent, journalisé avec la maison)', async () => {
   const inv = inventaire(A);
   const avant = etatInv(inv);

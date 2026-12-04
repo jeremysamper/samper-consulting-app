@@ -1100,13 +1100,13 @@
     {
       "id": "20261205d_inventaire_droits_gestes",
       "source": {
-        "gitCommit": "e587c230ef0c289fd2279ba97bc54a4e5e16cf3f",
+        "gitCommit": "9dffac83e13c6f3bd105d6ef0cc93ee60c33d962",
         "gitRef": "hi-p0b24-correctif (branche locale, non poussée)",
         "chemin": "supabase/migrations/20261205d_inventaire_droits_gestes.sql",
-        "blob": "2f9f0065e6429e3c206b3bf149ed5a21901a8c4d"
+        "blob": "f1f8d3da41ae222798c9473db68f32e5bddf88bd"
       },
-      "sha256": "c019afed35fbe181b8793255476c8d88952d45199a09f8eac6e83e0236a23a5f",
-      "sha256Local": "c019afed35fbe181b8793255476c8d88952d45199a09f8eac6e83e0236a23a5f",
+      "sha256": "80e48eb9054400059e854fd90205ee583c492079a1a441df3a445e9895d78a1e",
+      "sha256Local": "80e48eb9054400059e854fd90205ee583c492079a1a441df3a445e9895d78a1e",
       "fichierLocal": "20261202100024_app_20261205d_inventaire_droits_gestes.sql",
       "dependances": [
         "20261203_documents_ecriture_droits",
@@ -1119,7 +1119,7 @@
         "par": "lot P0-B-24-CORRECTIF (étapes 1 à 3, décisions D-24-1 à D-24-7 du Lead)",
         "constats": [
           "Colonne raison (text, nullable) ajoutée aux deux journaux hors ligne ; policies de modification des journaux retirées, insertion limitée aux lignes non appliquées sans raison : les journaux ne se remplissent que par les RPC (P0-B-24-17).",
-          "Policies de public.inventaires : insertion et modification à qui ouvre l'Inventaire, suppression à « Modifier » ; lecture inchangée. Déclencheur inventaires_garde (SECURITY INVOKER, search_path vide) : un inventaire validé est figé (lignes, valeur, date), réouverture réservée à « Modifier », valide_par posé par la base.",
+          "Policies de public.inventaires : insertion et modification à qui ouvre l'Inventaire, suppression à « Modifier » ; lecture inchangée. Déclencheur inventaires_garde (SECURITY INVOKER, search_path vide) : un inventaire ne change pas de maison (23514, INVENTAIRE_ETABLISSEMENT_FIXE) ; un inventaire validé est figé (lignes, valeur, date), réouverture réservée à « Modifier », valide_par posé par la base.",
           "Trois RPC (inventaire_saisir_stock, inventaire_saisir_stock_zone, inventaire_modifier_ligne) passées en SECURITY DEFINER avec search_path vide et noms qualifiés, mêmes signatures ; contrôles dans l'ordre : rejeu par client_uuid (duplicate), inventaire absent, hors maison (journalisé hors_maison, répondu inventaire_absent), page Inventaire absente, inventaire validé ; chaque refus est journalisé avant la réponse. Le calcul est celui d'avant. +3 SECURITY DEFINER exécutables par authenticated, justifiés dans l'en-tête : sans eux, les journaux devraient rester ouverts en écriture au client.",
           "Gardes : INVENTAIRE_DROITS_FORME refuse si les RPC, les policies de inventaires ou celles des journaux ne sont ni dans l'état d'avant (forme posée par P0-B-20) ni dans l'état d'après, si une colonne raison existe sous un autre type ou si une fonction de droits manque ; INVENTAIRE_DROITS_EFFECTIFS annule si anon peut exécuter une RPC ou garde un droit sur une table, ou si authenticated perd un droit attendu. lock_timeout de 3 s.",
           "Constat transmis au Lead : un rejeu de P0-B-20 après cette étape recrée les policies de modification des journaux sans refus (P0-B-24-17 rouvert). P0-B-20 passe avant, jamais après."
