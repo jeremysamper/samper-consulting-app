@@ -223,6 +223,11 @@ select essai.verifier('Lecture : la cuisine confirme, le récapitulatif la rend 
   and (select jsonb_array_length(essai.recap(:'recep') -> 'lectures')) = 1
   and (select l ->> 'pole' = 'cuisine' and l ->> 'lu_par' = :'cuisinier' from jsonb_array_elements(essai.recap(:'recep') -> 'lectures') l)) \g /dev/null
 
+select essai.verifier('Lecture : un service ne voit que ses lectures (la salle ne voit pas celle de la cuisine)',
+  (select jsonb_array_length(essai.recap(:'serveur') -> 'lectures')) = 0
+  and (select jsonb_array_length(essai.recap(:'cuisinier') -> 'lectures')) = 1
+  and (select jsonb_array_length(essai.recap(:'consultant') -> 'lectures')) = 1) \g /dev/null
+
 select essai.verifier('Realtime : les lectures sont publiées',
   exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'vigilance_lectures')) \g /dev/null
 

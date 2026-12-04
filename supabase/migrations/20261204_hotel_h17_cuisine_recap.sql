@@ -159,6 +159,9 @@ begin
     from public.vigilance_lectures lc
    where lc.etablissement_id = p_etab
      and lc.pole in ('cuisine', 'restaurant')
+     -- Même règle que vigilance_lectures_select : la réception et la direction
+     -- voient toutes les lectures, un service les siennes.
+     and (v_pole in ('reception', 'direction') or lc.pole = v_pole)
      and lc.vigilance_id in (select (x ->> 'id')::uuid from jsonb_array_elements(v_vigilances) x);
 
   return jsonb_build_object(
