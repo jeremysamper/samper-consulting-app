@@ -999,6 +999,163 @@
         "validation": "devenv/tests/etablissements-consultant.test.mjs, devenv/tests/etablissements-suppression-garde.test.mjs, devenv/tests/planning-fermeture-suppression.test.mjs (cascade par la clé de service), e2e/pwa/etablissement-suppression-fermee.pwa.mjs (vrai V1 installé).",
         "retourArriere": "20261205_etablissements_suppression_fermee.rollback.sql recrée etabs_write et rend DELETE à authenticated. Il rouvre le chemin destructeur : seulement sur décision écrite de Jérémy, hors service, jamais pour accompagner un retour arrière du front (le front reste compatible avec la fermeture)."
       }
+    },
+    {
+      "id": "20261205b_achats_documents_droits",
+      "source": {
+        "gitCommit": "690712c7bc0d320410a4dfc33c680acb8f24be14",
+        "gitRef": "hi-p0b24-correctif (branche locale, non poussée)",
+        "chemin": "supabase/migrations/20261205b_achats_documents_droits.sql",
+        "blob": "2c63da8d1b02d7e3c53c8a6b2678d3ee36a7ebc7"
+      },
+      "sha256": "d3e5c9367f28b55331120bfc998625a1a4015443bf6ff03f4edc8ae2f1e6eb32",
+      "sha256Local": "d3e5c9367f28b55331120bfc998625a1a4015443bf6ff03f4edc8ae2f1e6eb32",
+      "fichierLocal": "20261202100022_app_20261205b_achats_documents_droits.sql",
+      "dependances": [
+        "20261203_documents_ecriture_droits"
+      ],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-04",
+        "par": "lot P0-B-24-CORRECTIF (étapes 1 à 3, décisions D-24-1 à D-24-7 du Lead)",
+        "constats": [
+          "Policies de public.achats_documents réécrites pour authenticated : lecture inchangée (maison, B2) ; insertion à qui ouvre l'Inventaire (user_peut_ouvrir) ; modification à qui ouvre l'Inventaire ou règle les factures (user_peut_gerer sur factures_achat) ; suppression à « Modifier » de l'Inventaire (user_peut_gerer).",
+          "Déclencheur achats_documents_garde_colonnes (BEFORE INSERT OR UPDATE, SECURITY INVOKER, search_path vide) : maison fixe (23514 ACHATS_ETABLISSEMENT_FIXE), created_by posé par la base à l'insertion et conservé ensuite, exclusion réservée à « Modifier » de l'Inventaire, à la création comme à la modification (le renvoi par upsert d'un document déjà exclu reste permis), facture réglée figée sur exclu, type, HT, fournisseur et numéro sauf pour qui règle les factures (P0-B-24-03, 42501).",
+          "Journal d'activité : journal_activite_log() branché en AFTER INSERT OR UPDATE OR DELETE (opération, acteur, colonnes modifiées).",
+          "Gardes : ACHATS_DROITS_FORME refuse si les policies ne sont ni dans l'état d'avant ni dans l'état d'après, si les déclencheurs du règlement et de la TVA ne sont pas tous deux actifs ou si une fonction de droits ou du journal manque (user_peut_ouvrir(text, text[]) vient de P0-B-11) ; ACHATS_DROITS_EFFECTIFS annule si anon garde un droit (direct ou hérité) ou si authenticated perd SELECT, INSERT, UPDATE ou DELETE. lock_timeout de 3 s. Rejouable : l'état d'après est reconduit à l'identique.",
+          "Compatibilité : l'upsert de l'écran en ligne et des anciens bundles passe pour qui ouvre l'Inventaire (une facture réglée revient inchangée) ; la Comptabilité règle et rapproche toujours. Signatures relevées : user_peut_ouvrir(text, text[]) et user_peut_gerer(text, text[])."
+        ]
+      },
+      "production": {
+        "statut": "non-appliquee",
+        "preuves": [
+          "Écrite dans le lot local P0-B-24-CORRECTIF le 04.12.2026, branche hi-p0b24-correctif non poussée ; application en production par Jérémy seulement, sur son feu vert écrit, après ses dépendances (docs/human-intelligence/P0-B-24-CORRECTIF-2026-12-04.md)."
+        ]
+      },
+      "effets": [
+        "declencheur:public.achats_documents.achats_documents_garde_colonnes",
+        "declencheur:public.achats_documents.trg_journal_activite",
+        "fonction:public.achats_documents_garde_colonnes",
+        "policy:public.achats_documents.achats_doc_del",
+        "policy:public.achats_documents.achats_doc_ins",
+        "policy:public.achats_documents.achats_doc_upd"
+      ],
+      "livraison": {
+        "etapeProduction": "à fixer à l'intégration du lot (point d'arrêt avant le front, étape 4) ; ordre : P0-B-11, P0-B-23 et P0-B-20 d'abord, puis les étapes 1, 2 et 3 de P0-B-24 dans cet ordre",
+        "prerequisFonctionnels": [
+          "Aucune des dépendances n'est en production au 04.12.2026 : P0-B-11 (20261203_documents_ecriture_droits), P0-B-23 (20261204_documents_fichiers_orphelins) et P0-B-20 (20261203_comptes_desactives) attendent leur propre mise en production.",
+          "Aucun front requis : le front en ligne et les anciens bundles continuent d'enregistrer ; un geste désormais refusé reçoit une erreur affichée ou une réponse not_applied, rien n'est effacé."
+        ],
+        "validation": "devenv/tests/achats-inventaire-audit.test.mjs (comportement), devenv/tests/achats-inventaire-garde.test.mjs (schéma), devenv/tests/documents.test.mjs, devenv/tests/confidentialite-documents.test.mjs, devenv/tests/desactivation.test.mjs, devenv/scripts/audit-p0b24-matrice.mjs.",
+        "retourArriere": "20261205b_achats_documents_droits.rollback.sql recrée les quatre policies maison seule (rôle public, état de l'instantané) et retire le déclencheur de garde, sa fonction et le journal. Il se joue avant le retour arrière de P0-B-11, qui est refusé par la base tant que cette étape lit user_peut_ouvrir."
+      }
+    },
+    {
+      "id": "20261205c_achats_pieces_confidentialite",
+      "source": {
+        "gitCommit": "e587c230ef0c289fd2279ba97bc54a4e5e16cf3f",
+        "gitRef": "hi-p0b24-correctif (branche locale, non poussée)",
+        "chemin": "supabase/migrations/20261205c_achats_pieces_confidentialite.sql",
+        "blob": "ef7f62645a755b2d695ae2f9274941f185de4974"
+      },
+      "sha256": "c8a0b4fd5553fe7106d587816f2dced1f9b545bcc7111b686ebc7befa21b48bc",
+      "sha256Local": "c8a0b4fd5553fe7106d587816f2dced1f9b545bcc7111b686ebc7befa21b48bc",
+      "fichierLocal": "20261202100023_app_20261205c_achats_pieces_confidentialite.sql",
+      "dependances": [
+        "20261203_documents_ecriture_droits",
+        "20261204_documents_fichiers_orphelins"
+      ],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-04",
+        "par": "lot P0-B-24-CORRECTIF (étapes 1 à 3, décisions D-24-1 à D-24-7 du Lead)",
+        "constats": [
+          "Deux fonctions de P0-B-23 réécrites, mêmes signatures, mêmes droits : document_fichier_lisible lit une pièce d'achat pour qui ouvre l'Inventaire ou la Comptabilité ; sans document, pour le déposant ou « Modifier » de l'Inventaire. documents_stockage_ecriture accepte un dépôt seulement dans un dossier vide ou ne contenant que les pièces du déposant ; la pièce d'un document enregistré n'est retirée par aucun compte (D-24-3).",
+          "Garde de forme : refus nommé si les deux fonctions ne sont ni dans la forme de P0-B-23 ni dans la forme livrée (empreintes des corps), ou si les policies du stockage diffèrent ; garde de droits : exécution refusée à anon, y compris par un rôle hérité. lock_timeout de 3 s.",
+          "Constat transmis au Lead : un rejeu de P0-B-23 après cette étape rend document_fichier_lisible à sa forme de P0-B-23 sans refus (lecture des pièces à toute la maison). L'ordre de production l'évite ; une garde dans P0-B-23 reste à décider."
+        ]
+      },
+      "production": {
+        "statut": "non-appliquee",
+        "preuves": [
+          "Écrite dans le lot local P0-B-24-CORRECTIF le 04.12.2026, branche hi-p0b24-correctif non poussée ; application en production par Jérémy seulement, sur son feu vert écrit, après ses dépendances (docs/human-intelligence/P0-B-24-CORRECTIF-2026-12-04.md)."
+        ]
+      },
+      "effets": [
+        "fonction:public.document_fichier_lisible",
+        "fonction:public.documents_stockage_ecriture"
+      ],
+      "livraison": {
+        "etapeProduction": "à fixer à l'intégration du lot (point d'arrêt avant le front, étape 4) ; ordre : P0-B-11, P0-B-23 et P0-B-20 d'abord, puis les étapes 1, 2 et 3 de P0-B-24 dans cet ordre",
+        "prerequisFonctionnels": [
+          "Aucune des dépendances n'est en production au 04.12.2026 : P0-B-11 (20261203_documents_ecriture_droits), P0-B-23 (20261204_documents_fichiers_orphelins) et P0-B-20 (20261203_comptes_desactives) attendent leur propre mise en production.",
+          "Aucun front requis : le front en ligne et les anciens bundles continuent d'enregistrer ; un geste désormais refusé reçoit une erreur affichée ou une réponse not_applied, rien n'est effacé."
+        ],
+        "validation": "devenv/tests/achats-inventaire-audit.test.mjs (comportement), devenv/tests/achats-inventaire-garde.test.mjs (schéma), devenv/tests/documents.test.mjs, devenv/tests/confidentialite-documents.test.mjs, devenv/tests/desactivation.test.mjs, devenv/scripts/audit-p0b24-matrice.mjs.",
+        "retourArriere": "20261205c_achats_pieces_confidentialite.rollback.sql rend les deux fonctions à leur forme de P0-B-23 à l'identique (empreintes vérifiées). À jouer avant le retour arrière de P0-B-23."
+      }
+    },
+    {
+      "id": "20261205d_inventaire_droits_gestes",
+      "source": {
+        "gitCommit": "e587c230ef0c289fd2279ba97bc54a4e5e16cf3f",
+        "gitRef": "hi-p0b24-correctif (branche locale, non poussée)",
+        "chemin": "supabase/migrations/20261205d_inventaire_droits_gestes.sql",
+        "blob": "2f9f0065e6429e3c206b3bf149ed5a21901a8c4d"
+      },
+      "sha256": "c019afed35fbe181b8793255476c8d88952d45199a09f8eac6e83e0236a23a5f",
+      "sha256Local": "c019afed35fbe181b8793255476c8d88952d45199a09f8eac6e83e0236a23a5f",
+      "fichierLocal": "20261202100024_app_20261205d_inventaire_droits_gestes.sql",
+      "dependances": [
+        "20261203_documents_ecriture_droits",
+        "20261203_comptes_desactives"
+      ],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-04",
+        "par": "lot P0-B-24-CORRECTIF (étapes 1 à 3, décisions D-24-1 à D-24-7 du Lead)",
+        "constats": [
+          "Colonne raison (text, nullable) ajoutée aux deux journaux hors ligne ; policies de modification des journaux retirées, insertion limitée aux lignes non appliquées sans raison : les journaux ne se remplissent que par les RPC (P0-B-24-17).",
+          "Policies de public.inventaires : insertion et modification à qui ouvre l'Inventaire, suppression à « Modifier » ; lecture inchangée. Déclencheur inventaires_garde (SECURITY INVOKER, search_path vide) : un inventaire validé est figé (lignes, valeur, date), réouverture réservée à « Modifier », valide_par posé par la base.",
+          "Trois RPC (inventaire_saisir_stock, inventaire_saisir_stock_zone, inventaire_modifier_ligne) passées en SECURITY DEFINER avec search_path vide et noms qualifiés, mêmes signatures ; contrôles dans l'ordre : rejeu par client_uuid (duplicate), inventaire absent, hors maison (journalisé hors_maison, répondu inventaire_absent), page Inventaire absente, inventaire validé ; chaque refus est journalisé avant la réponse. Le calcul est celui d'avant. +3 SECURITY DEFINER exécutables par authenticated, justifiés dans l'en-tête : sans eux, les journaux devraient rester ouverts en écriture au client.",
+          "Gardes : INVENTAIRE_DROITS_FORME refuse si les RPC, les policies de inventaires ou celles des journaux ne sont ni dans l'état d'avant (forme posée par P0-B-20) ni dans l'état d'après, si une colonne raison existe sous un autre type ou si une fonction de droits manque ; INVENTAIRE_DROITS_EFFECTIFS annule si anon peut exécuter une RPC ou garde un droit sur une table, ou si authenticated perd un droit attendu. lock_timeout de 3 s.",
+          "Constat transmis au Lead : un rejeu de P0-B-20 après cette étape recrée les policies de modification des journaux sans refus (P0-B-24-17 rouvert). P0-B-20 passe avant, jamais après."
+        ]
+      },
+      "production": {
+        "statut": "non-appliquee",
+        "preuves": [
+          "Écrite dans le lot local P0-B-24-CORRECTIF le 04.12.2026, branche hi-p0b24-correctif non poussée ; application en production par Jérémy seulement, sur son feu vert écrit, après ses dépendances (docs/human-intelligence/P0-B-24-CORRECTIF-2026-12-04.md)."
+        ]
+      },
+      "effets": [
+        "colonne:public.inventaire_modifs_offline.raison",
+        "colonne:public.inventaire_saisies_offline.raison",
+        "declencheur:public.inventaires.inventaires_garde",
+        "fonction:public.inventaire_modifier_ligne",
+        "fonction:public.inventaire_saisir_stock",
+        "fonction:public.inventaire_saisir_stock_zone",
+        "fonction:public.inventaires_garde",
+        "policy:public.inventaire_modifs_offline.inventaire_modifs_offline_insert_own",
+        "policy:public.inventaire_modifs_offline.inventaire_modifs_offline_update_own",
+        "policy:public.inventaire_saisies_offline.inventaire_saisies_offline_insert_own",
+        "policy:public.inventaire_saisies_offline.inventaire_saisies_offline_update_own",
+        "policy:public.inventaires.inventaires_delete",
+        "policy:public.inventaires.inventaires_insert",
+        "policy:public.inventaires.inventaires_update"
+      ],
+      "livraison": {
+        "etapeProduction": "à fixer à l'intégration du lot (point d'arrêt avant le front, étape 4) ; ordre : P0-B-11, P0-B-23 et P0-B-20 d'abord, puis les étapes 1, 2 et 3 de P0-B-24 dans cet ordre",
+        "prerequisFonctionnels": [
+          "Aucune des dépendances n'est en production au 04.12.2026 : P0-B-11 (20261203_documents_ecriture_droits), P0-B-23 (20261204_documents_fichiers_orphelins) et P0-B-20 (20261203_comptes_desactives) attendent leur propre mise en production.",
+          "Aucun front requis : le front en ligne et les anciens bundles continuent d'enregistrer ; un geste désormais refusé reçoit une erreur affichée ou une réponse not_applied, rien n'est effacé."
+        ],
+        "validation": "devenv/tests/achats-inventaire-audit.test.mjs (comportement), devenv/tests/achats-inventaire-garde.test.mjs (schéma), devenv/tests/documents.test.mjs, devenv/tests/confidentialite-documents.test.mjs, devenv/tests/desactivation.test.mjs, devenv/scripts/audit-p0b24-matrice.mjs.",
+        "retourArriere": "20261205d_inventaire_droits_gestes.rollback.sql retire le déclencheur et sa fonction, rend les policies de inventaires et des journaux à leur forme de P0-B-20 et les trois RPC à leur définition de l'instantané (SECURITY INVOKER, search_path public, pg_temp, mêmes droits) ; la colonne raison reste (additive). À jouer avant le retour arrière de P0-B-11."
+      }
     }
   ],
   "sandboxOverlays": [

@@ -304,7 +304,8 @@ test('pièces d\'achat, flux légitime : le responsable de cuisine dépose les p
   const signes = await rc.storage.from('documents').createSignedUrls(pieces, 60);
   assert.equal(signes.error, null);
   assert.equal((await fetch(signes.data[0].signedUrl)).status, 200, 'pièce lue par son lien');
-  assert.ok((await c.cuisinier_alpha.storage.from('documents').download(pieces[0])).data, 'la maison lit les pièces (lecture inchangée)');
+  assert.ok((await c.patron_alpha.storage.from('documents').download(pieces[0])).data, 'qui ouvre l\'Inventaire ou la Comptabilité lit les pièces');
+  assert.equal((await c.cuisinier_alpha.storage.from('documents').download(pieces[0])).data, null, 'un cuisinier sans ces pages ne les lit plus (P0-B-24, étape 2)');
   assert.equal((await rc.from('achats_documents').delete().eq('id', achat).select('id')).data?.length, 1, 'document supprimé');
   const { data } = await rc.storage.from('documents').remove(pieces);
   assert.equal(data.length, 2, 'ses pièces retirées ensuite');
@@ -344,19 +345,21 @@ test('pièces d\'achat : sans rattachement valide ou hors de la forme exacte, re
   }
 });
 
-test('pièces d\'achat : une pièce ne se remplace ni ne se déplace ; celle d\'un document réglé ne se retire qu\'avec le droit de régler les factures', async () => {
-  const achat = nom('achat');
-  const piece = `${A}/achats/${achat}/1-facture.pdf`;
-  assert.equal((await poser(c.resp_cuisine_alpha, piece)).error, null);
-  psql(`insert into public.achats_documents (id, etablissement_id, numero, regle_le) values (${L(achat)}, ${L(A)}, ${L(MARQUE)}, current_date);`);
-  const p = c.patron_alpha.storage.from('documents');
-  assert.ok((await p.update(piece, AUTRE, TYPE)).error, 'le patron ne remplace pas une pièce');
-  assert.ok((await p.upload(piece, AUTRE, { ...TYPE, upsert: true })).error, 'ni par upsert');
-  assert.ok((await p.move(piece, `${A}/achats/${nom('achat')}/1-facture.pdf`)).error, 'ni ne la déplace');
-  assert.deepEqual(await contenu(piece), PDF);
-  assert.equal((await retirer(c.resp_cuisine_alpha, piece)).retires, 0, 'document réglé : le responsable de cuisine (sans le droit de régler) ne retire pas la pièce');
-  assert.ok(existe(piece));
-  assert.equal((await retirer(c.patron_alpha, piece)).retires, 1, 'le patron (droit de régler) la retire');
+test('pièces d\'achat : une pièce ne se remplace ni ne se déplace ; celle d\'un document enregistré, réglé ou non, ne se retire par aucun compte (P0-B-24, D-24-3)', async () => {
+  for (const regle of [true, false]) {
+    const achat = nom('achat');
+    const piece = `${A}/achats/${achat}/1-facture.pdf`;
+    assert.equal((await poser(c.resp_cuisine_alpha, piece)).error, null);
+    psql(`insert into public.achats_documents (id, etablissement_id, numero, regle_le) values (${L(achat)}, ${L(A)}, ${L(MARQUE)}, ${regle ? 'current_date' : 'null'});`);
+    const p = c.patron_alpha.storage.from('documents');
+    assert.ok((await p.update(piece, AUTRE, TYPE)).error, 'le patron ne remplace pas une pièce');
+    assert.ok((await p.upload(piece, AUTRE, { ...TYPE, upsert: true })).error, 'ni par upsert');
+    assert.ok((await p.move(piece, `${A}/achats/${nom('achat')}/1-facture.pdf`)).error, 'ni ne la déplace');
+    assert.deepEqual(await contenu(piece), PDF);
+    assert.equal((await retirer(c.resp_cuisine_alpha, piece)).retires, 0, `document ${regle ? 'réglé' : 'à régler'} : la personne qui a déposé ne retire pas la pièce`);
+    assert.equal((await retirer(c.patron_alpha, piece)).retires, 0, `document ${regle ? 'réglé' : 'à régler'} : le patron (droits de régler et de modifier) ne la retire pas non plus`);
+    assert.ok(existe(piece), 'la pièce reste avec son document');
+  }
 });
 
 // ── Liens signés, échecs, risques résiduels ─────────────────────────────────
@@ -453,6 +456,13 @@ const EMPREINTE = `(select 'p:' || md5(coalesce(string_agg(schemaname || '.' || 
   || ' j:' || coalesce((select c.relrowsecurity || '|' || coalesce(array_to_string(c.relacl, ','), '') from pg_class c where c.oid = to_regclass('public.documents_fichiers_retires')), 'absent')`;
 const MIGRATION_23 = fichier('20261204_documents_fichiers_orphelins.sql');
 const RETOUR_23 = fichier('20261204_documents_fichiers_orphelins.rollback.sql');
+// P0-B-24-CORRECTIF (étapes 1 à 3) est posé par-dessus dans la base locale : ses
+// policies lisent user_peut_ouvrir et son étape 2 réécrit les deux fonctions du
+// stockage. Les séquences ci-dessous le retirent d'abord (ordre sûr : 3, 2, 1)
+// et le reposent à la fin, dans la même transaction annulée.
+const P24 = ['20261205b_achats_documents_droits', '20261205c_achats_pieces_confidentialite', '20261205d_inventaire_droits_gestes'];
+const SANS_24 = () => [...P24].reverse().map((m) => sansTransaction(fichier(`${m}.rollback.sql`))).join('\n') + '\nset local search_path to default;';
+const AVEC_24 = () => P24.map((m) => sansTransaction(fichier(`${m}.sql`))).join('\n') + '\nset local search_path to default;';
 // Indice des deux refus (P0-B-E3-PRE, décision D6) : lu dans la sortie de psql (ligne HINT).
 const INDICE_D6 = /HINT:\s+Procédure exceptionnelle : retirer P0-B-23 rouvre temporairement le défaut de confidentialité des fichiers orphelins\. Ne jamais effectuer cette opération en production sans autorisation écrite de Jérémy, créneau hors service et mesures de protection empêchant l'exploitation de cette fenêtre\. Préférer un correctif en avant\./;
 const lignesSortie = (sortie) => Object.fromEntries(sortie.split(/\r?\n/).map((l) => /^([a-z_0-9]+)=(.*)$/.exec(l)).filter(Boolean).map((m) => [m[1], m[2]]));
@@ -480,6 +490,8 @@ insert into public.documents (id, etablissement_id, type, nom) values (${L(doc)}
 select 'depart=' || ${ETAT} || '/' || ${ETAT23};
 select 'empreinte_depart=' || ${EMPREINTE};
 select 'donnees=' || ${DONNEES};
+${SANS_24()}
+select 'sans24=' || ${EMPREINTE};
 ${sansTransaction(RETOUR_23)}
 select 'seule=' || ${ETAT} || '/' || ${ETAT23};
 ${renommer('serveur_alpha', 'seule_serveur')}
@@ -500,6 +512,8 @@ ${vu('vu_sans23')}
 ${sansTransaction(MIGRATION_23)}
 select 'avec23=' || ${ETAT} || '/' || ${ETAT23};
 ${vu('vu_avec23')}
+select 'avant24=' || ${EMPREINTE};
+${AVEC_24()}
 select 'empreinte_fin=' || ${EMPREINTE};
 select 'donnees_fin=' || ${DONNEES};
 rollback;`));
@@ -518,7 +532,9 @@ rollback;`));
     assert.equal(r.vu_sans23, '1', 'P0-B-11 seule : l\'orphelin se lit par la maison (défaut corrigé par P0-B-23)');
     assert.equal(r.avec23, '6:true:1/3:true:2', 'séquence 2 : P0-B-11 puis P0-B-23');
     assert.equal(r.vu_avec23, '0', 'P0-B-23 par-dessus : l\'orphelin est fermé');
-    assert.equal(r.empreinte_fin, r.empreinte_depart, 'la chaîne dans l\'ordre redonne exactement les définitions installées');
+    assert.equal(r.avant24, r.sans24, 'P0-B-11 puis P0-B-23 redonnent l\'état d\'avant P0-B-24');
+    assert.notEqual(r.sans24, r.empreinte_depart, 'P0-B-24 (étape 2) réécrit bien les fonctions du stockage');
+    assert.equal(r.empreinte_fin, r.empreinte_depart, 'la chaîne dans l\'ordre, P0-B-24 compris, redonne exactement les définitions installées');
     assert.equal(r.donnees_fin, r.donnees, 'ni l\'aller ni le retour ne touchent aux documents');
     assert.equal(psql(`select ${ETAT} || '/' || ${ETAT23};`), r.depart, 'état d\'origine après l\'annulation');
     assert.equal(ligne(doc), 'absente');
@@ -569,6 +585,8 @@ rollback;`));
 
     // Séquence 4 et ordre sûr, en transaction annulée.
     const r = lignesSortie(psql(`begin;
+${SANS_24()}
+select 'sans24=' || ${EMPREINTE};
 ${sansTransaction(MIGRATION_23)}
 select 'rejeu23=' || ${EMPREINTE};
 ${sansTransaction(RETOUR_23)}
@@ -577,10 +595,13 @@ select 'sans_les_deux=' || ${ETAT23} || '/' || (to_regprocedure('public.document
 ${sansTransaction(MIGRATION)}
 ${sansTransaction(MIGRATION_23)}
 select 'ordre_sur=' || ${EMPREINTE};
+${AVEC_24()}
+select 'fin24=' || ${EMPREINTE};
 rollback;`));
-    assert.equal(r.rejeu23, avant, 'séquence 4 : le rejeu de P0-B-23 ne change aucune définition');
+    assert.equal(r.rejeu23, r.sans24, 'séquence 4 : sous P0-B-23 seule, le rejeu de P0-B-23 ne change aucune définition');
     assert.equal(r.sans_les_deux, '0:false:0/false', 'ordre sûr : retour de P0-B-23 puis de P0-B-11, accepté');
-    assert.equal(r.ordre_sur, avant, 'P0-B-11 puis P0-B-23 rejouées redonnent les mêmes définitions');
+    assert.equal(r.ordre_sur, r.sans24, 'P0-B-11 puis P0-B-23 rejouées redonnent les mêmes définitions');
+    assert.equal(r.fin24, avant, 'P0-B-24 reposé : les définitions installées reviennent à l\'identique');
     assert.equal(psql(`select ${EMPREINTE};`), avant, 'état d\'origine après l\'annulation');
   } finally {
     await service.storage.from('documents').remove([orphelin]);

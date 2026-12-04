@@ -568,6 +568,12 @@ test('P0-B : la borne devrait garder la personne d\'un geste refusé pour compte
 const fichier = (nom) => new URL(`../../supabase/migrations/${nom}`, import.meta.url);
 const MIGRATION = fichier('20261203_comptes_desactives.sql');
 const RETOUR = fichier('20261203_comptes_desactives.rollback.sql');
+// P0-B-24-CORRECTIF, étape 3, est posé par-dessus dans la base locale : il retire
+// les policies de modification des deux journaux hors ligne (deux des vingt
+// policies ci-dessous). La séquence le retire d'abord et le repose à la fin,
+// dans la même transaction annulée.
+const INVENTAIRE_24 = fichier('20261205d_inventaire_droits_gestes.sql');
+const RETOUR_24 = fichier('20261205d_inventaire_droits_gestes.rollback.sql');
 
 testSchema('migration : rejeu idempotent, retour arrière (l\'ancienne règle revient), rejeu du retour, reprise ; aucune donnée touchée', () => {
   const sansTransaction = (f) => fs.readFileSync(f, 'utf8').split(/\r?\n/).filter((l) => !/^\s*(begin|commit)\s*;\s*$/i.test(l)).join('\n');
@@ -603,6 +609,9 @@ select set_config('request.jwt.claims', '', true);`;
   // Phase schéma (un fichier à la fois, après les tests comportementaux) : aucune
   // relance, un verrou mortel (40P01) fait échouer le test.
   const sortie = psql(`begin;
+select 'avec_correctif=' || ${ETAT};
+${sansTransaction(RETOUR_24)}
+set local search_path to default;
 insert into public.profiles (id, email, prenom, nom, role, etablissement_ids, actif) values
   (${L(moi)}, ${L(`${MARQUE}-migration@essai.test`)}, 'Essai', 'migration', 'cuisinier', array[${L(A)}]::text[], true),
   (${L(autre)}, ${L(`${MARQUE}-migration-autre@essai.test`)}, 'Essai', 'migration autre', 'cuisinier', array[${L(A)}]::text[], true);
@@ -626,9 +635,13 @@ update public.profiles set actif = true where id = ${L(moi)};
 ${vu('reactive')}
 update public.profiles set actif = false where id = ${L(moi)};
 select 'donnees_fin=' || ${DONNEES};
+${sansTransaction(INVENTAIRE_24)}
+set local search_path to default;
+select 'reprise_correctif=' || ${ETAT};
 rollback;`);
   const r = Object.fromEntries(sortie.split(/\r?\n/).map((l) => /^([a-z_]+)=(.*)$/.exec(l)).filter(Boolean).map((m) => [m[1], m[2]]));
-  assert.equal(r.depart, '20:6', 'migration installée dans la base locale');
+  assert.equal(r.avec_correctif, '18:6', 'base locale : P0-B-20 puis P0-B-24 (étape 3, journaux en insertion seule)');
+  assert.equal(r.depart, '20:6', 'migration installée dans la base locale, P0-B-24 retiré');
   assert.equal(r.rejeu, '20:6');
   assert.equal(vuPar(r, 'avec'), '0:false', 'avec la migration, le compte désactivé ne lit plus ses messages et ne pointe plus');
   assert.equal(r.retour, '0:0');
@@ -638,6 +651,7 @@ rollback;`);
   assert.equal(vuPar(r, 'reprise_vu'), '0:false', 'reprise : la garde revient');
   assert.equal(vuPar(r, 'reactive'), '1:true', 'réactivé, il retrouve ses messages et son pointage');
   assert.equal(r.donnees_fin, r.donnees, 'ni l\'aller ni le retour ne touchent aux messages ni aux horaires');
-  assert.equal(psql(`select ${ETAT};`), r.depart, 'état d\'origine après l\'annulation');
+  assert.equal(r.reprise_correctif, r.avec_correctif, 'P0-B-24 reposé : état installé');
+  assert.equal(psql(`select ${ETAT};`), r.avec_correctif, 'état d\'origine après l\'annulation');
   assert.equal(psql(`select count(*) from public.profiles where id in (${L(moi)}, ${L(autre)});`), '0');
 });

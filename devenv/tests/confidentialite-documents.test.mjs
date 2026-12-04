@@ -411,12 +411,15 @@ test('P0-B-23, métadonnées et dossiers : une ligne cachée parmi plusieurs fer
 
 // ── Pièces d'achat (prompt, section 10) ─────────────────────────────────────
 
-test('P0-B-23, pièces d\'achat : règle de P0-B-11 inchangée ; une pièce sans document reste lisible par la maison (dépendance P0-B-24, constat)', async () => {
+test('P0-B-23 puis P0-B-24, pièces d\'achat : une pièce sans document n\'est plus lue par toute la maison ; la personne qui l\'a déposée et « Modifier » de l\'Inventaire la lisent (P0-B-24, étape 2)', async () => {
   const piece = `${A}/achats/${nom('achat')}/1-facture.pdf`;
   assert.equal((await c.resp_cuisine_alpha.storage.from('documents').upload(piece, PDF, TYPE)).error, null, 'dépôt avant le document (flux de l\'Inventaire)');
   vieillir(piece);
-  for (const cle of ['cuisinier_alpha', 'serveur_alpha', 'patron_alpha']) {
-    assert.equal(await lit(c[cle], piece), true, `${cle} : lit la pièce sans document (règle de P0-B-11 inchangée)`);
+  for (const cle of ['cuisinier_alpha', 'serveur_alpha']) {
+    assert.equal(await lit(c[cle], piece), false, `${cle} : ne lit plus la pièce sans document`);
+  }
+  for (const cle of ['resp_cuisine_alpha', 'patron_alpha']) {
+    assert.equal(await lit(c[cle], piece), true, `${cle} : lit la pièce sans document (déposant, ou « Modifier » de l'Inventaire)`);
   }
   assert.equal(await lit(c.patron_beta, piece), false, 'une autre maison non');
   const ligne = await c.patron_alpha.from('documents').insert({ id: nom('ligne'), etablissement_id: A, type: 'file', nom: 'x.pdf', storage_path: piece });
