@@ -97,22 +97,9 @@ export default function ChoixGroupe({
       appliquer(avecSection(rub.id, { ...s, items: s.items.filter((i) => i.id !== ligne.id) }));
       return;
     }
-    const r = rub.regle;
+    // La limite de la rubrique ne bloque pas : au-delà, son compte passe en
+    // rouge (« 3 sur 1 ») et la rubrique n'est pas complète.
     const item = { id: ligne.id, libelle: ligne.libelle, quantite: null };
-    const max = r.mode === 'carte' ? (Number(r.retenir) || 3) : (Number(r.nombre) || 1);
-    if (r.mode === 'table' && max === 1) {
-      // Un seul choix pour la table : le nouveau remplace l'ancien, emprunt compris.
-      appliquer({
-        ...avecSection(rub.id, { items: [item], vege: exigeVersionVege(ligne) ? s.vege : null }),
-        emprunts: choix.emprunts.filter((e) => e.section !== rub.id),
-      });
-      return;
-    }
-    const pris = s.items.length + choix.emprunts.filter((e) => e.section === rub.id).length;
-    if (pris >= max) {
-      notify(`Déjà ${max} retenu${max > 1 ? 's' : ''} dans « ${rub.label} » : retirez-en un d'abord.`, 'info');
-      return;
-    }
     appliquer(avecSection(rub.id, { ...s, items: [...s.items, item] }));
   }
 
@@ -178,17 +165,7 @@ export default function ChoixGroupe({
       supplement,
       quantite: null,
     };
-    const unSeul = rub.regle.mode === 'table' && (Number(rub.regle.nombre) || 1) === 1;
-    const pris = sectionDe(rub.id).items.length + choix.emprunts.filter((x) => x.section === rub.id).length;
-    const max = rub.regle.mode === 'carte' ? (Number(rub.regle.retenir) || 3) : (Number(rub.regle.nombre) || 1);
-    if (!unSeul && pris >= max) {
-      notify(`Déjà ${max} retenu${max > 1 ? 's' : ''} dans « ${rub.label} » : retirez-en un d'abord.`, 'info');
-      return;
-    }
-    appliquer({
-      ...(unSeul ? avecSection(rub.id, { items: [], vege: sectionDe(rub.id).vege }) : choix),
-      emprunts: [...(unSeul ? choix.emprunts.filter((x) => x.section !== rub.id) : choix.emprunts), e],
-    });
+    appliquer({ ...choix, emprunts: [...choix.emprunts, e] });
     setEmprunt(null);
   }
 
@@ -393,7 +370,9 @@ function Rubrique({
       <div style={st.rubriqueEntete}>
         <div style={st.rubriqueTitre}>{rub.label}</div>
         {r.mode !== 'servi' && (
-          <span style={{ ...st.etat, color: etat.complet ? 'var(--success-text)' : 'var(--warning-text)' }}>
+          <span
+            style={{ ...st.etat, color: etat.depasse ? 'var(--danger-text)' : etat.complet ? 'var(--success-text)' : 'var(--warning-text)' }}
+          >
             {etat.resume}
           </span>
         )}
@@ -541,7 +520,7 @@ function Rubrique({
       )}
 
       {etat.messages.length > 0 && (
-        <div style={st.messages}>{etat.messages.join('. ')}.</div>
+        <div style={{ ...st.messages, ...(etat.depasse ? { color: 'var(--danger-text)' } : null) }}>{etat.messages.join('. ')}.</div>
       )}
       {etat.quantitesASaisir && (
         <div style={st.aide}>
