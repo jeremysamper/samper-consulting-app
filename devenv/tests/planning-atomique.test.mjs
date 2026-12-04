@@ -35,7 +35,7 @@ import { horaireDepuisLigne, ligneDepuisHoraire } from '../../src/modules/planni
 const MARQUE = `essai-p0b22-${Date.now().toString(36)}`;
 const L = sqlTexte;
 const MAISONS = ['partie', 'coupure', 'reponse', 'annulation', 'concurrence', 'matrice', 'autre', 'entrees', 'idem', 'duel', 'pendant',
-  'verrous', 'verrous2', 'annul', 'types', 'passe', 'ancien'];
+  'verrous', 'verrous2', 'annul', 'types', 'passe', 'ancien', 'roles', 'direct', 'bornes', 'visible'];
 const H = Object.fromEntries(MAISONS.map((m) => [m, `${MARQUE}-${m}`]));
 const TOUTES = Object.values(H);
 const comptes = [];
@@ -108,6 +108,28 @@ const casesDuPlan = (plan) => plan.aCreer.map((s) => `${s.userId}|${s.date}|${s.
 // qu'un refus doit laisser identique.
 const etatMaison = (maison) => psql(`select count(*) || ':' || coalesce(md5(string_agg(to_jsonb(s)::text, ',' order by s.id)), '') from public.shifts s where s.etablissement_id = ${L(maison)};`);
 const journalDe = (id) => psql(`select count(*) from public.planning_operations where id = ${L(id)};`);
+// Les horaires d'une personne dans la semaine cible.
+const lignesDe = (maison, p) => lignesSemaine(maison, CIBLE).split('\n').filter((l) => l.includes(p)).join('\n');
+// Ids, personnes, jours et heures de toute la maison, sans les versions : ce
+// qu'une annulation doit remettre.
+const casesMaison = (maison) => psql(`select count(*) || ':' || coalesce(md5(string_agg(id || '|' || user_id || '|' || date || '|' || debut || '|' || fin, ',' order by id)), '')
+  from public.shifts where etablissement_id = ${L(maison)};`);
+
+// Une équipe posée en une requête (profils d'essai sans compte).
+function equipeLot(maison, nb, libelle) {
+  const ids = Array.from({ length: nb }, () => randomUUID());
+  equipe.push(...ids);
+  psql(`insert into public.profiles (id, email, prenom, nom, role, etablissement_ids, actif) values
+${ids.map((id, i) => `(${L(id)}, ${L(`${MARQUE}-${libelle}${i}-${id.slice(0, 8)}@essai.test`)}, 'Essai', ${L(`${libelle}${i}`)}, 'cuisinier', array[${L(maison)}]::text[], true)`).join(',\n')};`);
+  return ids;
+}
+
+// Un objet dont le texte jsonb (::text, tel que la fonction le mesure) fait
+// exactement n caractères.
+function rembourre(base, n) {
+  const sans = Number(psql(`select length(${L(JSON.stringify({ ...base, x: '' }))}::jsonb::text);`));
+  return { ...base, x: 'a'.repeat(n - sans) };
+}
 
 // Un client qui ne porte que ce jeton, avec un fetch choisi.
 function clientJeton(session, fetchChoisi = fetch) {
@@ -294,6 +316,18 @@ before(async () => {
   A.idem = await compteEssai('idem', 'patron');
   A.pendantMaison = await compteEssai('pendant-maison', 'patron');
   A.pendantDroit = await compteEssai('pendant-droit', 'resp_cuisine', TOUTES, { 'manage:planning': true });
+  // Rôles par défaut du planning, avec la case personnelle donnée ou retirée
+  // (sans case : patron, responsable, gouvernante, cuisinier ci-dessus).
+  A.consultantRoles = await compteEssai('consultant-roles', 'consultant');
+  A.consultantVrai = await compteEssai('consultant-vrai', 'consultant', TOUTES, { 'manage:planning': true });
+  A.consultantFaux = await compteEssai('consultant-faux', 'consultant', TOUTES, { 'manage:planning': false });
+  A.patronVrai = await compteEssai('patron-vrai', 'patron', TOUTES, { 'manage:planning': true });
+  A.respVrai = await compteEssai('resp-vrai', 'resp_cuisine', TOUTES, { 'manage:planning': true });
+  A.respFaux = await compteEssai('resp-faux', 'resp_cuisine', TOUTES, { 'manage:planning': false });
+  A.gouvVrai = await compteEssai('gouv-vrai', 'gouvernante', TOUTES, { 'manage:planning': true });
+  A.gouvFaux = await compteEssai('gouv-faux', 'gouvernante', TOUTES, { 'manage:planning': false });
+  A.cuisinierFaux = await compteEssai('cuisinier-faux', 'cuisinier', TOUTES, { 'manage:planning': false });
+  A.patronVisible = await compteEssai('patron-visible', 'patron', [H.visible]);
   desactiver(A.desactive.id); // garde son ancien jeton
 });
 
@@ -513,6 +547,54 @@ test('matrice des acteurs : seuls les comptes actifs qui gèrent le planning de 
   assert.equal(err?.code, '42501');
 });
 
+// Chaque rôle par défaut du planning (policies de shifts : consultant, patron,
+// resp_cuisine, gouvernante) et un témoin hors de la liste (cuisinier), sans
+// case personnelle, avec la case donnée, avec la case retirée. Pour chaque
+// compte, la policy (écriture directe par l'API, avec son jeton) et la
+// fonction répondent pareil.
+test('matrice des rôles par défaut : trois lignes par rôle (sans case, case donnée, case retirée) ; la fonction et la policy de shifts donnent la même réponse à chaque compte', async (t) => {
+  const maison = H.roles;
+  const cas = [
+    ['consultant', 'sans case', A.consultantRoles, true],
+    ['consultant', 'case donnée', A.consultantVrai, true],
+    ['consultant', 'case retirée', A.consultantFaux, true],
+    ['patron', 'sans case', patron, true],
+    ['patron', 'case donnée', A.patronVrai, true],
+    ['patron', 'case retirée', A.patronRetire, false],
+    ['resp_cuisine', 'sans case', responsable, true],
+    ['resp_cuisine', 'case donnée', A.respVrai, true],
+    ['resp_cuisine', 'case retirée', A.respFaux, false],
+    ['gouvernante', 'sans case', A.gouvernante, true],
+    ['gouvernante', 'case donnée', A.gouvVrai, true],
+    ['gouvernante', 'case retirée', A.gouvFaux, false],
+    ['cuisinier (témoin)', 'sans case', A.cuisinier, false],
+    ['cuisinier (témoin)', 'case donnée', A.cuisinierDroit, true],
+    ['cuisinier (témoin)', 'case retirée', A.cuisinierFaux, false],
+  ];
+  const team = equipeLot(maison, cas.length, 'r');
+  semaines(maison, team);
+  for (const [i, [role, casePerso, acteur, attendu]] of cas.entries()) {
+    const idDirect = nouvelId('policy');
+    const { error: refusPolicy } = await acteur.client.from('shifts')
+      .insert(ligneDepuisHoraire({ etablissementId: maison, userId: team[i], date: jour(CIBLE, 6), debut: '20:00', fin: '22:00', poste: 'cuisinier' }, idDirect));
+    psql(`delete from public.shifts where id = ${L(idDirect)};`);
+    const { plan, remplaces, attendues } = await planDe(maison, { personneId: team[i] });
+    const op = operationPersonne(maison, team[i]);
+    const avant = etatMaison(maison);
+    const { error } = await appelDirect(acteur.client, op, propositionDe(plan, remplaces));
+    t.diagnostic(`${role}, ${casePerso} : policy ${refusPolicy ? `refuse (${refusPolicy.code})` : 'écrit'} ; fonction ${error ? `refuse (${error.code} ${error.details})` : 'écrit'}`);
+    assert.equal(!refusPolicy, attendu, `${role}, ${casePerso} : policy ${JSON.stringify(refusPolicy)}`);
+    assert.equal(!error, !refusPolicy, `${role}, ${casePerso} : la fonction répond comme la policy (${JSON.stringify(error)})`);
+    if (error) {
+      assert.equal(error.details, 'PLANNING_NON_AUTORISE');
+      assert.equal(etatMaison(maison), avant, `${role}, ${casePerso} : rien n'a changé`);
+      assert.equal(journalDe(op.id), '0');
+    } else {
+      assert.equal(casesSemaine(maison, CIBLE).split(',').filter((c) => c.startsWith(team[i])).join(','), attendues, `${role}, ${casePerso} : copie complète`);
+    }
+  }
+});
+
 test('journal : illisible pour anonyme et authenticated, même pour le compte qui a fait l\'opération', async () => {
   for (const client of [clientAnonyme(), patron.client, A.consultant.client]) {
     const { data, error } = await client.from('planning_operations').select('*').limit(1);
@@ -539,7 +621,8 @@ test('entrées manipulées : horaire d\'une autre maison, personne externe, poin
   const base = propositionDe(plan, remplaces);
   const majAilleurs = psql(`select to_jsonb(updated_at) #>> '{}' from public.shifts where id = ${L(ailleurs)};`);
   const essais = [
-    ['horaire d\'une autre maison à effacer', operation(maison), { ...base, supprimer: [...base.supprimer, { id: ailleurs, maj: majAilleurs }] }, 'PLANNING_NON_AUTORISE'],
+    // Refusé comme un horaire absent : rien ne dit qu'il existe ailleurs.
+    ['horaire d\'une autre maison à effacer', operation(maison), { ...base, supprimer: [...base.supprimer, { id: ailleurs, maj: majAilleurs }] }, 'PLANNING_APERCU_PERIME'],
     ['personne externe à la maison', operation(maison, { type: 'saisie', params: { userIds: [externe], dates: [jour(CIBLE, 3)], segments: [{ debut: '09:00', fin: '12:00', pause: 0, typeShift: 'simple' }], poste: '', remplacer: false } }),
       { creer: [{ source: null, userId: externe, date: jour(CIBLE, 3), debut: '09:00', fin: '12:00', pause: 0, poste: null, typeShift: 'simple', note: null }], supprimer: [] }, 'PLANNING_PERSONNE_ECARTEE'],
     ['date illisible', operation(maison, { type: 'saisie', params: { userIds: [a], dates: ['2026-02-30'], segments: [{ debut: '09:00', fin: '12:00' }], poste: '', remplacer: false } }),
@@ -647,6 +730,168 @@ test('jours passés : une copie vers une semaine passée est refusée en entier'
   const r = await appliquer(patron, operation(maison, { params: { debutSource: debut, offsets: [7], personneId: null, remplacer: true } }), plan, remplaces);
   assert.equal(r.err?.details, 'PLANNING_JOUR_PASSE');
   assert.equal(etatMaison(maison), avant);
+});
+
+// Section 20 : bornes de taille. Deux fonctions publiques : planning_appliquer
+// (les quatre types, dont la saisie groupée) et planning_annuler, bornée par
+// l'opération qu'elle défait. Chaque borne est essayée à sa valeur (acceptée)
+// puis juste au-dessus (refusée, rien n'est écrit).
+test('bornes de taille : chaque borne à sa valeur puis juste au-dessus ; l\'opération la plus grande (4000 créations et 4000 effacements) passe et s\'annule', async (t) => {
+  const maison = H.bornes;
+  const team = equipeLot(maison, 200, 'b');
+  const dates = Array.from({ length: 20 }, (_, i) => jour(CIBLE, i));
+  const seg = (debut, fin) => ({ debut, fin, pause: 0, typeShift: 'simple' });
+  const saisie = (segment, remplacer) => ({ id: randomUUID(), etablissementId: maison, type: 'saisie', params: { userIds: team, dates, segments: [segment], poste: '', remplacer } });
+  const lignes = (segment) => team.flatMap((u) => dates.map((d) => ({ source: null, userId: u, date: d, debut: segment.debut, fin: segment.fin, pause: 0, poste: null, typeShift: 'simple', note: null })));
+  const rpc = async (nom, args) => {
+    const t0 = Date.now();
+    const { data, error } = await patron.client.rpc(nom, args);
+    return { data, err: error, ms: Date.now() - t0 };
+  };
+  const appel = (op, proposition) => rpc('planning_appliquer', { p_operation_id: op.id, p_etablissement_id: op.etablissementId, p_type: op.type, p_params: op.params, p_proposition: proposition });
+
+  // 4000 créations (borne des créations), puis 4000 créations et 4000
+  // effacements en Remplacer (les deux bornes ensemble), puis l'annulation.
+  const op1 = saisie(seg('09:00', '14:00'), false);
+  const a1 = await appel(op1, { creer: lignes(seg('09:00', '14:00')), supprimer: [] });
+  assert.equal(a1.err, null, codeDe(a1.err));
+  assert.equal(a1.data.crees.length, 4000);
+  const apres1 = casesMaison(maison);
+  const op2 = saisie(seg('10:00', '15:00'), true);
+  const a2 = await appel(op2, { creer: lignes(seg('10:00', '15:00')), supprimer: a1.data.crees.map((s) => ({ id: s.id, maj: s.updated_at })) });
+  assert.equal(a2.err, null, codeDe(a2.err));
+  assert.equal(a2.data.crees.length, 4000);
+  assert.equal(a2.data.supprimes.length, 4000);
+  const a3 = await rpc('planning_annuler', { p_operation_id: op2.id });
+  assert.equal(a3.err, null, codeDe(a3.err));
+  assert.equal(a3.data.retires.length, 4000);
+  assert.equal(a3.data.remis.length, 4000);
+  assert.equal(casesMaison(maison), apres1, 'l\'annulation remet exactement les 4000 horaires remplacés');
+  t.diagnostic(`4000 créations : ${a1.ms} ms ; 4000 créations et 4000 effacements : ${a2.ms} ms ; annulation de cette opération : ${a3.ms} ms`);
+
+  const avant = etatMaison(maison);
+  const op = (type, params) => ({ id: randomUUID(), etablissementId: maison, type, params });
+  const vide = { creer: [], supprimer: [] };
+  const faux = (n, s) => Array.from({ length: n }, (_, i) => `${MARQUE}-${s}-${i}`);
+  const jours = (n, depart = 0) => Array.from({ length: n }, (_, i) => jour(CIBLE, depart + i));
+  const decalages = (n) => Array.from({ length: n }, (_, i) => 7 * (i + 1));
+  const semainesDe = (offsets) => op('semaines', { debutSource: SOURCE, offsets, personneId: null, remplacer: false });
+  const jourDe = (n) => op('jour', { jourSource: jour(CIBLE, 60), joursCibles: jours(n), remplacer: false });
+  const selectionDe = (s, u, d) => op('selection', { sourceIds: faux(s, 's'), userIds: faux(u, 'u'), dates: jours(d) });
+  const saisieDe = (u, d, g) => op('saisie', { userIds: faux(u, 'u'), dates: jours(d), segments: Array.from({ length: g }, (_, i) => seg(`${String(8 + i).padStart(2, '0')}:00`, `${String(9 + i).padStart(2, '0')}:00`)), poste: '', remplacer: false });
+  const paramsDe = (n) => op('saisie', rembourre({ userIds: [team[0]], dates: [jour(CIBLE, 30)], segments: [seg('09:00', '10:00')], poste: '', remplacer: false }, n));
+  const unCree = lignes(seg('09:00', '14:00'))[0];
+  const TROP = 'PLANNING_PROPOSITION_TROP_GRANDE';
+  const INVALIDE = 'PLANNING_PARAMETRES_INVALIDES';
+  const bornes = [
+    ['horaires créés (4000, jouée plus haut)', null, [op1, { creer: Array.from({ length: 4001 }, () => unCree), supprimer: [] }], TROP],
+    ['horaires effacés (4000, jouée plus haut)', null, [op1, { creer: [], supprimer: faux(4001, 'e').map((id) => ({ id, maj: null })) }], TROP],
+    ['paramètres : 200 000 caractères', [paramsDe(200000), vide], [paramsDe(200001), vide], TROP],
+    ['proposition : 4 000 000 caractères', [saisieDe(1, 1, 1), rembourre(vide, 4000000)], [saisieDe(1, 1, 1), rembourre(vide, 4000001)], TROP],
+    ['semaines : 12 décalages', [semainesDe(decalages(12)), vide], [semainesDe(decalages(13)), vide], INVALIDE],
+    ['semaines : décalage de 364 jours', [semainesDe([364]), vide], [semainesDe([371]), vide], INVALIDE],
+    ['jour : 31 jours cibles', [jourDe(31), vide], [jourDe(32), vide], INVALIDE],
+    ['selection : 500 sources', [selectionDe(500, 1, 1), vide], [selectionDe(501, 1, 1), vide], INVALIDE],
+    ['selection : 200 personnes', [selectionDe(1, 200, 1), vide], [selectionDe(1, 201, 1), vide], INVALIDE],
+    ['selection : 31 jours', [selectionDe(1, 1, 31), vide], [selectionDe(1, 1, 32), vide], INVALIDE],
+    ['saisie : 200 personnes', [saisieDe(200, 1, 1), vide], [saisieDe(201, 1, 1), vide], INVALIDE],
+    ['saisie : 366 jours', [saisieDe(1, 366, 1), vide], [saisieDe(1, 367, 1), vide], INVALIDE],
+    ['saisie : 4 segments', [saisieDe(1, 1, 4), vide], [saisieDe(1, 1, 5), vide], INVALIDE],
+    ['saisie : au moins 1 segment', [saisieDe(1, 1, 1), vide], [saisieDe(1, 1, 0), vide], INVALIDE],
+  ];
+  for (const [nom, aLaBorne, auDessus, attendu] of bornes) {
+    if (aLaBorne) {
+      const [o, p] = aLaBorne;
+      const r = await appel(o, p);
+      assert.equal(r.err, null, `${nom}, à la borne : ${codeDe(r.err)}`);
+      assert.equal(journalDe(o.id), '1');
+    }
+    const [o, p] = auDessus;
+    const essai = { ...o, id: randomUUID() };
+    const r = await appel(essai, p);
+    t.diagnostic(`${nom} : à la borne ${aLaBorne ? 'acceptée' : 'acceptée plus haut'}, au-dessus ${codeDe(r.err)}`);
+    assert.equal(r.err?.details, attendu, `${nom}, au-dessus : ${codeDe(r.err)}`);
+    assert.equal(journalDe(essai.id), '0', `${nom} : le refus n'écrit aucun journal`);
+  }
+  assert.equal(etatMaison(maison), avant, 'aucun horaire n\'a changé');
+
+  // planning_annuler ne prend qu'un identifiant d'opération (uuid) : rien
+  // d'autre n'entre.
+  const autre = await rpc('planning_annuler', { p_operation_id: 'pas-un-identifiant' });
+  assert.equal(autre.err?.code, '22P02', codeDe(autre.err));
+});
+
+// Section 20 : rien d'une autre maison. Un horaire, une source ou une personne
+// d'une autre maison se refuse exactement comme s'il n'existait pas (même
+// erreur), sans attendre un verrou tenu là-bas (aucun verrou posé sur eux) ;
+// une réponse ne rend que des lignes de la maison, que le compte lit déjà.
+test('visibilité : un refus ne dit rien d\'une autre maison (même erreur qu\'une absence, aucun verrou) ; une réponse ne rend que des lignes de la maison lisibles par le compte', async (t) => {
+  const maison = H.visible;
+  const acteur = A.patronVisible; // une seule maison
+  const [a] = equipeLot(maison, 1, 'v');
+  semaines(maison, [a]);
+  const externe = personne(H.autre, 'externe-visible');
+  const ailleurs = poser(H.autre, externe, jour(CIBLE, 2), '09:00', '14:00', 'note-de-l-autre-maison');
+  const majAilleurs = psql(`select to_jsonb(updated_at) #>> '{}' from public.shifts where id = ${L(ailleurs)};`);
+  const absent = `${MARQUE}-absent`;
+  const personneAbsente = randomUUID();
+  const secrets = [ailleurs, externe, H.autre, 'externe-visible', 'note-de-l-autre-maison'];
+  const avant = etatMaison(maison);
+  const { plan, remplaces } = await planDe(maison, { lecteur: acteur });
+  const base = propositionDe(plan, remplaces);
+  const essais = [
+    ['horaire à effacer', `update public.shifts set note = 'tenu' where id = ${L(ailleurs)};`,
+      (id) => [operation(maison), { ...base, supprimer: [...base.supprimer, { id, maj: majAilleurs }] }], ailleurs, absent],
+    ['source d\'une copie', `update public.shifts set note = 'tenu' where id = ${L(ailleurs)};`,
+      (id) => [operation(maison, { type: 'selection', params: { sourceIds: [id], userIds: [a], dates: [jour(CIBLE, 5)] } }),
+        { creer: [{ source: id, userId: a, date: jour(CIBLE, 5), debut: '09:00', fin: '14:00', pause: 0, poste: 'cuisinier', typeShift: 'simple', note: 'note-de-l-autre-maison' }], supprimer: [] }],
+      ailleurs, absent],
+    ['personne', `update public.profiles set prenom = 'tenu' where id = ${L(externe)};`,
+      (id) => [operation(maison, { type: 'saisie', params: { userIds: [id], dates: [jour(CIBLE, 5)], segments: [{ debut: '09:00', fin: '12:00', pause: 0, typeShift: 'simple' }], poste: '', remplacer: false } }),
+        { creer: [{ source: null, userId: id, date: jour(CIBLE, 5), debut: '09:00', fin: '12:00', pause: 0, poste: null, typeShift: 'simple', note: null }], supprimer: [] }],
+      externe, personneAbsente],
+  ];
+  const forme = (e) => JSON.stringify({ code: e?.code, details: e?.details, hint: e?.hint, message: e?.message });
+  for (const [nom, tenir, demande, etranger, inconnu] of essais) {
+    const fond = await enFond(`visible-${nom.slice(0, 8)}`, tenir);
+    const [opE, propE] = demande(etranger);
+    const e = await chrono(async () => ({ err: (await appelDirect(acteur.client, opE, propE)).error }));
+    await fond.fin;
+    const [opI, propI] = demande(inconnu);
+    const i = await chrono(async () => ({ err: (await appelDirect(acteur.client, opI, propI)).error }));
+    t.diagnostic(`${nom} d'une autre maison : ${codeDe(e.err)} ${e.err?.hint || ''} en ${e.ms} ms ; absent : ${codeDe(i.err)} ${i.err?.hint || ''}`);
+    assert.ok(e.err, `${nom} : refusé`);
+    assert.equal(forme(e.err), forme(i.err), `${nom} : même erreur qu'une absence`);
+    for (const s of secrets) assert.ok(!JSON.stringify(e.err).includes(s), `${nom} : le refus ne contient rien de l'autre maison`);
+    assert.ok(e.ms < 1500, `${nom} : aucun verrou attendu dans l'autre maison (${e.ms} ms)`);
+    assert.equal(journalDe(opE.id), '0');
+  }
+  assert.equal(etatMaison(maison), avant);
+
+  // Réponse d'une opération réussie, puis de son annulation. L'état de
+  // l'autre maison est pris ici, après les sessions de fond du test (qui y
+  // écrivent elles-mêmes pour tenir la ligne).
+  const avantAutre = etatMaison(H.autre);
+  const op = operation(maison);
+  const { data: res, error } = await appelDirect(acteur.client, op, base);
+  assert.equal(error, null, codeDe(error));
+  assert.deepEqual(Object.keys(res).sort(), ['crees', 'operation_id', 'rejoue', 'resume', 'statut', 'supprimes']);
+  const parId = (x, y) => (x.id < y.id ? -1 : Number(x.id > y.id));
+  const lus = async (ids) => {
+    const { data, error: e } = await acteur.client.from('shifts').select('*').in('id', ids);
+    assert.equal(e, null);
+    return data.sort(parId);
+  };
+  assert.ok(res.crees.length > 0 && res.crees.every((s) => s.etablissement_id === maison), 'copies de la maison seulement');
+  assert.deepEqual([...res.crees].sort(parId), await lus(res.crees.map((s) => s.id)), 'chaque copie rendue est lisible telle quelle par le compte');
+  assert.deepEqual([...res.supprimes].sort(), remplaces.map((s) => s.id).sort(), 'effacés : les ids que le compte lisait dans l\'aperçu');
+  const { data: ann, error: errAnn } = await acteur.client.rpc('planning_annuler', { p_operation_id: op.id });
+  assert.equal(errAnn, null, codeDe(errAnn));
+  assert.deepEqual(Object.keys(ann).sort(), ['operation_id', 'rejoue', 'remis', 'retires', 'statut']);
+  assert.ok(ann.remis.every((s) => s.etablissement_id === maison));
+  assert.deepEqual([...ann.remis].sort(parId), await lus(ann.remis.map((s) => s.id)), 'chaque horaire remis est lisible tel quel par le compte');
+  assert.deepEqual([...ann.retires].sort(), res.crees.map((s) => s.id).sort());
+  assert.equal(etatMaison(H.autre), avantAutre, 'l\'autre maison est intacte');
 });
 
 // ---------------------------------------------------------------------------
@@ -770,6 +1015,105 @@ test('concurrence : les verrous consultatifs sont par maison et par jour, ils ne
   // chevauche pas les copies (16 h à 18 h), elle passe donc et le garde.
   assert.equal(meme.err, null, codeDe(meme.err));
   assert.equal(psql(`select count(*) from public.shifts where etablissement_id = ${L(m1)} and date = ${L(lundi)} and debut = '16:00';`), '1');
+});
+
+// L'opération attend son tour : le verrou consultatif du jour est tenu par
+// une session de fond (une autre opération du même jour). Rendu quand elle
+// attend vraiment (pg_locks, clé bigint : moitié haute dans classid, basse
+// dans objid).
+async function attendreTour(maison, date) {
+  const cle = `hashtextextended('planning|' || ${L(maison)} || '|' || ${L(date)}, 0)`;
+  const t0 = Date.now();
+  while (psql(`select count(*) from pg_locks l where l.locktype = 'advisory' and not l.granted and l.objsubid = 1
+      and l.classid::bigint = ((${cle} >> 32) & 4294967295) and l.objid::bigint = (${cle} & 4294967295);`) === '0') {
+    if (Date.now() - t0 > 10000) throw new Error(`l'opération n'attend pas son tour (${maison}, ${date})`);
+    await pause(50);
+  }
+}
+// Une écriture authenticated dans une session de fond (RLS de shifts, avec
+// le jeton du compte), transaction ouverte quelques secondes.
+const commeCompte = (acteur, sql) => `set local role authenticated;
+select set_config('request.jwt.claims', ${L(JSON.stringify({ sub: acteur.id, role: 'authenticated' }))}, true);
+${sql}`;
+
+// Un ancien bundle écrit sur shifts par l'API, sans verrou consultatif. Ce
+// n'est pas la file d'attente qui protège l'opération (l'écriture directe ne
+// la voit pas), c'est la relecture sous verrou : existence, version
+// (updated_at) et chevauchement. La seule écriture qui échappe est un ajout
+// validé entre ce contrôle et la fin de l'opération : démontré ci-dessous,
+// non fermé sans E3.
+test('concurrence : suppression, modification et ajout directs par l\'API (ancien bundle) pendant planning_appliquer ; le contrôle de version les voit, pas la file d\'attente ; un ajout validé après le contrôle de chevauchement reste une limite (E3)', async (t) => {
+  const maison = H.direct;
+  const lundi = jour(CIBLE, 0);
+  const tour = `select pg_advisory_xact_lock(hashtextextended('planning|' || ${L(maison)} || '|' || ${L(lundi)}, 0));`;
+  const preparerPersonne = async (nom) => {
+    const [p] = equipeLot(maison, 1, nom);
+    const [cibleLundi] = semaines(maison, [p]);
+    const { plan, remplaces } = await planDe(maison, { personneId: p });
+    return { p, cibleLundi, op: operationPersonne(maison, p), proposition: propositionDe(plan, remplaces) };
+  };
+  const lancer = (op, proposition) => chrono(async () => ({ err: (await appelDirect(patron.client, op, proposition)).error }));
+
+  // 1 à 3 : l'écriture directe passe pendant que l'opération attend son tour.
+  const pendantLeTour = async (nom, ecrire, indice) => {
+    const { p, cibleLundi, op, proposition } = await preparerPersonne(nom);
+    const fond = await enFond(`direct-${nom}`, tour);
+    const appel = lancer(op, proposition);
+    await attendreTour(maison, lundi);
+    const direct = await chrono(async () => ({ err: (await ecrire({ p, cibleLundi })).error }));
+    const apresDirect = lignesDe(maison, p);
+    const r = await appel;
+    await fond.fin;
+    t.diagnostic(`${nom} direct : ${codeDe(direct.err)} en ${direct.ms} ms ; opération : ${codeDe(r.err)} ${r.err?.hint || ''} après ${r.ms} ms`);
+    assert.equal(direct.err, null, `${nom} : l'écriture directe passe`);
+    assert.ok(direct.ms < 1000, `${nom} : l'écriture directe ne fait pas la queue (${direct.ms} ms)`);
+    assert.ok(r.ms >= 1000, `${nom} : l'opération attendait son tour (${r.ms} ms)`);
+    assert.equal(r.err?.details, 'PLANNING_APERCU_PERIME', `${nom} : ${codeDe(r.err)}`);
+    assert.equal(r.err?.hint, indice, `${nom} : refus par le contrôle (${indice})`);
+    assert.equal(lignesDe(maison, p), apresDirect, `${nom} : seule l'écriture directe a eu lieu`);
+    assert.equal(journalDe(op.id), '0');
+  };
+  await pendantLeTour('suppression', ({ cibleLundi }) => responsable.client.from('shifts').delete().eq('id', cibleLundi), 'modifie');
+  await pendantLeTour('modification', ({ cibleLundi }) => responsable.client.from('shifts').update({ note: 'modifié par l\'API' }).eq('id', cibleLundi), 'modifie');
+  await pendantLeTour('ajout', ({ p }) => responsable.client.from('shifts')
+    .insert(ligneDepuisHoraire({ etablissementId: maison, userId: p, date: lundi, debut: '13:00', fin: '17:00', poste: 'cuisinier' }, nouvelId('direct'))), 'occupe');
+
+  // 4 : une suppression directe dont la transaction est encore ouverte quand
+  // l'opération arrive : l'opération attend le verrou de ligne, puis voit
+  // l'horaire disparu et refuse.
+  {
+    const { p, cibleLundi, op, proposition } = await preparerPersonne('suppression-ouverte');
+    const fond = await enFond('direct-suppr-ouverte', commeCompte(responsable, `delete from public.shifts where id = ${L(cibleLundi)};`));
+    const r = await lancer(op, proposition);
+    await fond.fin;
+    t.diagnostic(`suppression ouverte pendant l'opération : ${codeDe(r.err)} ${r.err?.hint || ''} après ${r.ms} ms`);
+    assert.ok(r.ms >= 1000, `l'opération a attendu le verrou de ligne (${r.ms} ms)`);
+    assert.equal(r.err?.details, 'PLANNING_APERCU_PERIME');
+    assert.equal(r.err?.hint, 'modifie');
+    assert.equal(psql(`select count(*) from public.shifts where id = ${L(cibleLundi)};`), '0');
+    assert.ok(!lignesDe(maison, p).includes(`|${lundi}|09:00:00|`), 'aucune copie posée');
+  }
+
+  // 5, limite : un ajout direct dont la transaction court pendant les
+  // contrôles n'est ni vu ni attendu ; validé après, il chevauche une copie.
+  // Rien dans cette migration ne le ferme : il faudrait que toute écriture sur
+  // shifts passe par le serveur (P0-B-E3), ou une contrainte de non
+  // chevauchement sur shifts (refonte, point d'arrêt).
+  {
+    const { p, op, proposition } = await preparerPersonne('ajout-ouvert');
+    const id = nouvelId('direct-ouvert');
+    const fond = await enFond('direct-ajout-ouvert', commeCompte(responsable, `insert into public.shifts (id, etablissement_id, user_id, date, debut, fin, poste)
+      values (${L(id)}, ${L(maison)}, ${L(p)}, ${L(lundi)}, '13:00', '17:00', 'cuisinier');`));
+    const r = await lancer(op, proposition);
+    await fond.fin;
+    const chevauchements = psql(`select count(*) from public.shifts a join public.shifts b on a.user_id = b.user_id and a.date = b.date and a.id < b.id
+      and a.debut < b.fin and b.debut < a.fin where a.etablissement_id = ${L(maison)} and a.user_id = ${L(p)};`);
+    t.diagnostic(`ajout ouvert pendant l'opération : opération ${codeDe(r.err)} en ${r.ms} ms ; chevauchements après coup : ${chevauchements}`);
+    assert.equal(r.err, null, 'l\'opération ne voit pas l\'ajout encore ouvert');
+    assert.ok(r.ms < 1000, `rien ne l'arrête (${r.ms} ms)`);
+    assert.equal(psql(`select count(*) from public.shifts where id = ${L(id)};`), '1', 'l\'ajout direct est validé ensuite');
+    assert.equal(chevauchements, '1', 'limite : un chevauchement reste possible (E3)');
+  }
 });
 
 // ---------------------------------------------------------------------------
@@ -912,4 +1256,31 @@ rollback;`));
     'exécution pour authenticated seulement, journal sous RLS sans policy, SECURITY DEFINER et search_path vide');
   assert.equal(r.donnees_fin, r.donnees);
   assert.equal(psql(`select ${ETAT};`), '5:true', 'état d\'origine après l\'annulation de la transaction');
+});
+
+// Les fonctions SECURITY DEFINER passent outre la RLS de shifts : elles
+// reprennent l'expression effective des policies d'écriture, lue ici dans
+// pg_policy de la base synchronisée, jamais dans une ancienne migration.
+testSchema('droits : planning_verifier_acteur reprend l\'expression effective des policies d\'écriture de shifts lue dans pg_policy (mêmes rôles par défaut, même accès à la maison)', (t) => {
+  const policies = psql(`select polname || '|' || polcmd::text || '|' || polpermissive::text || '|' || coalesce(pg_get_expr(polqual, polrelid), '') || '|' || coalesce(pg_get_expr(polwithcheck, polrelid), '')
+    from pg_policy where polrelid = 'public.shifts'::regclass order by polname;`).split(/\r?\n/).map((l) => l.split('|'));
+  const fonction = psql(`select pg_get_functiondef('public.planning_verifier_acteur(text)'::regprocedure);`);
+  const roles = (texte) => [...texte.matchAll(/user_peut_gerer\('planning'(?:::text)?,\s*array\[([^\]]*)\]\)/gi)]
+    .map((m) => m[1].split(',').map((r) => r.trim().replace(/::text$/, '').replace(/^'|'$/g, '')).sort().join(','));
+  assert.deepEqual(policies.map(([nom, cmd, permissive]) => `${nom}|${cmd}|${permissive}`),
+    ['shifts_delete|d|true', 'shifts_insert|a|true', 'shifts_select|r|true', 'shifts_update|w|true'], 'une policy par commande, aucune autre écriture permise');
+  const ecriture = policies.filter(([, cmd]) => cmd !== 'r').flatMap(([nom, cmd, , qual, check]) => [
+    ...(cmd === 'a' ? [] : [[`${nom} (using)`, qual]]),
+    ...(cmd === 'd' ? [] : [[`${nom} (with check)`, check]]),
+  ]);
+  const attendus = 'consultant,gouvernante,patron,resp_cuisine';
+  for (const [nom, expr] of ecriture) {
+    t.diagnostic(`${nom} : ${expr}`);
+    assert.deepEqual(roles(expr), [attendus], `${nom} : un seul user_peut_gerer('planning', ...) et ses rôles par défaut`);
+    assert.match(expr, /user_can_access_etab\(etablissement_id\)/, `${nom} : accès à la maison`);
+  }
+  assert.deepEqual(roles(fonction), [attendus], 'la fonction : mêmes rôles par défaut que les policies');
+  assert.match(fonction, /user_can_access_etab\(p_etablissement_id\)/, 'la fonction : même accès à la maison');
+  assert.match(fonction, /actif is not false/, 'la fonction : compte actif (plus strict que la policy, jamais plus large)');
+  assert.equal(policies.find(([nom]) => nom === 'shifts_select')[3], 'user_can_access_etab(etablissement_id)', 'lecture : tout compte de la maison lit ses horaires (base des réponses des fonctions)');
 });
