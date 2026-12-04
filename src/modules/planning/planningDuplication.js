@@ -6,7 +6,11 @@
 //
 // Règles tenues partout :
 // - conflit = chevauchement horaire, jamais « même personne, même jour » : un
-//   midi et un soir coexistent (service coupé) ;
+//   midi et un soir coexistent (service coupé) ; règle de nuit de l'app
+//   (chevaucheHoraire) : un horaire de nuit recoupe le soir du même jour et le
+//   matin du lendemain ; seul un horaire du même jour est remplacé, celui d'un
+//   jour voisin qui recoupe la copie est gardé et la copie sautée (le serveur
+//   tient la même règle, planning_appliquer, étapes 9 et 10) ;
 // - un horaire déjà pointé n'est jamais effacé, et rien n'est posé par-dessus ;
 // - une personne absente (congé, formation, absence) ce jour-là n'en reçoit pas ;
 // - un jour déjà passé (avant `aPartirDu`, quand il est donné) n'est ni rempli
@@ -25,7 +29,7 @@
 // protection : une liste de personnes vide, absente ou en retard n'écarte
 // rien ici, et c'est le serveur qui refuse alors l'opération entière.
 // ─────────────────────────────────────────────────────────────────────────────
-import { ajouterJours, chevauche } from './planningModeles.js';
+import { ajouterJours, chevaucheHoraire } from './planningModeles.js';
 import { cleCase, estPointe } from './planningGlisser.js';
 
 // Qui peut recevoir un horaire de la maison : la règle de la base (P0-B-02),
@@ -93,14 +97,18 @@ export function planDuplication({ sources, cibles, existants, remplacer = false,
     cibles(src).forEach(date => {
       if (estPasse(date)) { passes.add(date); return; }
       if (estAbsent && estAbsent(src.userId, date)) { absences.add(cleCase(src.userId, date)); return; }
-      const enPlace = existants.filter(e => e.userId === src.userId && e.date === date && !aSupprimer.has(e.id) && chevauche(e.debut, e.fin, src.debut, src.fin));
+      const cible = { date, debut: src.debut, fin: src.fin };
+      const recoupes = existants.filter(e => e.userId === src.userId && !aSupprimer.has(e.id) && chevaucheHoraire(e, cible));
+      const voisins = recoupes.filter(e => e.date !== date);
+      if (voisins.length) { voisins.forEach(e => presents.add(e.id)); return; }
+      const enPlace = recoupes;
       if (enPlace.length) {
         if (!remplacer) { enPlace.forEach(e => presents.add(e.id)); return; }
         const bloquants = enPlace.filter(estPointe);
         if (bloquants.length) { bloquants.forEach(e => pointes.add(e.id)); return; }
         enPlace.forEach(e => aSupprimer.add(e.id));
       }
-      if (aCreer.some(c => c.userId === src.userId && c.date === date && chevauche(c.debut, c.fin, src.debut, src.fin))) { doublons += 1; return; }
+      if (aCreer.some(c => c.userId === src.userId && chevaucheHoraire(c, cible))) { doublons += 1; return; }
       aCreer.push(copieDe(src, src.userId, date, etablissementId));
     });
   });
@@ -168,6 +176,7 @@ export const planVersSuivante = ({ semaine, existants, estAbsent, etablissementI
 export function planCopieVers({ sources, userIds, dates, existants, estAbsent, etablissementId }) {
   const aCreer = [];
   const aSupprimer = new Set();
+  const presents = new Set();
   const absences = new Set();
   const pointes = new Set();
   let doublons = 0;
@@ -179,17 +188,21 @@ export function planCopieVers({ sources, userIds, dates, existants, estAbsent, e
       if (estAbsent && estAbsent(userId, date)) { absences.add(cleCase(userId, date)); return; }
       cases += 1;
       sources.forEach(src => {
-        const enPlace = existants.filter(e => e.userId === userId && e.date === date && chevauche(e.debut, e.fin, src.debut, src.fin));
+        const cible = { date, debut: src.debut, fin: src.fin };
+        const recoupes = existants.filter(e => e.userId === userId && !aSupprimer.has(e.id) && chevaucheHoraire(e, cible));
+        const voisins = recoupes.filter(e => e.date !== date);
+        if (voisins.length) { voisins.forEach(e => presents.add(e.id)); return; }
+        const enPlace = recoupes;
         const bloquants = enPlace.filter(estPointe);
         if (bloquants.length) { bloquants.forEach(e => pointes.add(e.id)); return; }
-        if (aCreer.some(c => c.userId === userId && c.date === date && chevauche(c.debut, c.fin, src.debut, src.fin))) { doublons += 1; return; }
+        if (aCreer.some(c => c.userId === userId && chevaucheHoraire(c, cible))) { doublons += 1; return; }
         enPlace.forEach(e => aSupprimer.add(e.id));
         aCreer.push(copieDe(src, userId, date, etablissementId));
       });
     });
   });
 
-  return { sources, aCreer, aSupprimer: [...aSupprimer], dejaPresents: 0, joursAbsence: absences.size, pointesGardes: pointes.size, doublons, cases };
+  return { sources, aCreer, aSupprimer: [...aSupprimer], dejaPresents: presents.size, joursAbsence: absences.size, pointesGardes: pointes.size, doublons, cases };
 }
 
 // Accord d'une phrase du résumé : 0 et 1 au singulier.

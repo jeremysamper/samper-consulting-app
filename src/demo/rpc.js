@@ -6,6 +6,7 @@ import { planEnLigne } from '../reservation/choixTable.js';
 import { nettoyerQuestions } from '../reservation/questionsEnLigne.js';
 import { repartirFormule } from '../modules/caisse/formules.js';
 import { portionRendue } from '../modules/caisse/rupture.js';
+import { chevaucheHoraire } from '../modules/planning/planningModeles.js';
 
 const heureZurich = () => new Intl.DateTimeFormat('fr-CH', { timeZone: 'Europe/Zurich', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(new Date());
 const jourZurich = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Zurich', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -1140,8 +1141,9 @@ const RPC = {
       if (ctx.db.shifts.some((y) => y.id === r.id)) raisons.add('id_reutilise');
       const pr = profilDe(ctx, r.user_id);
       if (!pr || pr.actif === false || !(pr.etablissement_ids || []).includes(op.etab)) raisons.add('personne');
-      if (ctx.db.shifts.some((y) => y.etablissement_id === op.etab && y.user_id === r.user_id && y.date === r.date
-        && !op.copies.some((c) => c.id === y.id) && y.debut < r.fin && r.debut < y.fin)) raisons.add('occupe');
+      // Règle de nuit du moteur (lot P0-B-E3, E3-C1) : jour même et jours voisins.
+      if (ctx.db.shifts.some((y) => y.etablissement_id === op.etab && y.user_id === r.user_id
+        && !op.copies.some((c) => c.id === y.id) && chevaucheHoraire(y, r))) raisons.add('occupe');
     }
     if (raisons.size) {
       throw Object.assign(refusPlanning('Le planning a changé depuis cette opération : rien n\'a été annulé.', '40001', 'PLANNING_ANNULATION_CONFLIT'), { hint: [...raisons].join(',') });

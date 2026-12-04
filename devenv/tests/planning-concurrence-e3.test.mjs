@@ -7,7 +7,9 @@
 // inverse et les cas métier qu'une protection devra tenir : horaire de nuit,
 // chevauchement sur deux dates, même personne dans deux maisons, service
 // coupé aux bornes jointives. Chaque test affirme l'état d'aujourd'hui, limite
-// comprise : aucune protection n'est posée ici (point d'arrêt, arbitrage).
+// comprise : aucune garde n'est posée ici sur shifts (point d'arrêt,
+// arbitrage). La règle de nuit (E3-C1, feu vert du superviseur le 04.12.2026)
+// est livrée à l'écran et dans le moteur : son test vérifie qu'elle tient.
 //
 // Base locale seulement. Maisons d'essai créées et retirées par le test
 // (MARQUE), comptes du serveur d'authentification local (@essai.test), profils
@@ -193,29 +195,64 @@ test('limite, ordre inverse : planning_appliquer fini mais pas encore validé, u
   assert.equal(chevauchementsReels(p), '1', 'limite : 07:00-09:30 et la copie 09:00-14:00 coexistent');
 });
 
-test('limite, horaire de nuit et chevauchement sur deux dates : la règle du moteur et de l\'écran compare les heures du même jour, une fin après minuit lui échappe', async (t) => {
+test('règle de nuit (E3-C1) : l\'écran saute la copie qui recoupe une nuit, le même jour ou la veille ; le moteur refuse en entier la proposition de l\'ancienne règle', async (t) => {
   const maison = H.nuit;
   const pNuit = personne([maison], 'nuit');
   const pDeux = personne([maison], 'deux-dates');
   const lundi = jour(CIBLE, 0);
   const mardi = jour(CIBLE, 1);
   poser(maison, pNuit, jour(SOURCE, 0), '20:00', '23:00');
-  poser(maison, pNuit, lundi, '18:00', '01:30');
+  const nuit = poser(maison, pNuit, lundi, '18:00', '01:30');
   poser(maison, pDeux, jour(SOURCE, 1), '01:00', '05:00');
-  poser(maison, pDeux, lundi, '22:00', '03:00');
+  const nuitLundi = poser(maison, pDeux, lundi, '22:00', '03:00');
   assert.equal(dureeMinutes('18:00', '01:30', 0), 450, 'dureeHoraire : 18:00 à 01:30 finit le lendemain');
-  assert.equal(chevauche('18:00', '01:30', '20:00', '23:00'), false, 'la règle de l\'écran ne voit pas 20:00-23:00 dans 18:00-01:30');
+  assert.equal(chevauche('18:00', '01:30', '20:00', '23:00'), true, 'la règle de l\'écran suit la durée');
+
+  // Écran : les deux copies sont sautées et comptées comme déjà présentes ; l'opération passe sans elles.
   const op = operation(maison, { remplacer: false });
   const { plan, remplaces } = await planDe(patron, maison, { remplacer: false });
   const r = await appliquer(patron, op, plan, remplaces);
-  t.diagnostic(`opération : ${codeDe(r.err)} ; copies ${plan.aCreer.map((s) => `${s.date} ${s.debut}-${s.fin}`).join(', ')} ; nuit : réels ${chevauchementsReels(pNuit)}, vus ${chevauchementsVusParLaRegle(pNuit)} ; deux dates : réels ${chevauchementsReels(pDeux)}, vus ${chevauchementsVusParLaRegle(pDeux)}`);
+  t.diagnostic(`écran : ${codeDe(r.err)} ; copies ${plan.aCreer.map((s) => `${s.date} ${s.debut}-${s.fin}`).join(', ') || 'aucune'} ; déjà présents ${plan.dejaPresents}`);
   assert.equal(r.err, null, codeDe(r.err));
-  assert.ok(plan.aCreer.some((s) => s.userId === pNuit && s.date === lundi && s.debut === '20:00'));
-  assert.ok(plan.aCreer.some((s) => s.userId === pDeux && s.date === mardi && s.debut === '01:00'));
-  assert.equal(chevauchementsVusParLaRegle(pNuit), '0');
-  assert.equal(chevauchementsReels(pNuit), '1', 'limite : la copie 20:00-23:00 tombe dans le service 18:00-01:30');
-  assert.equal(chevauchementsVusParLaRegle(pDeux), '0');
-  assert.equal(chevauchementsReels(pDeux), '1', 'limite : mardi 01:00-05:00 recoupe lundi 22:00-03:00');
+  assert.equal(plan.aCreer.length, 0);
+  assert.equal(plan.dejaPresents, 2);
+  assert.equal(chevauchementsReels(pNuit), '0');
+  assert.equal(chevauchementsReels(pDeux), '0');
+
+  // Ancien client (règle d'avant : même jour, heures telles quelles) : son plan
+  // ne voit pas les nuits et propose les deux copies. Le moteur relit la base
+  // sous verrou et refuse tout (créneau occupé), rien n'est écrit.
+  const existants = (await lireMaison(patron.client, maison)).filter((s) => s.id !== nuit && s.id !== nuitLundi);
+  const ancien = planSemaines({ debutSource: SOURCE, offsets: [7], existants, remplacer: false, estAbsent: null, etablissementId: maison, aPartirDu: JOUR });
+  assert.ok(ancien.aCreer.some((s) => s.userId === pNuit && s.date === lundi && s.debut === '20:00'));
+  assert.ok(ancien.aCreer.some((s) => s.userId === pDeux && s.date === mardi && s.debut === '01:00'));
+  for (const [nom, aCreer] of [['nuit du même jour', ancien.aCreer.filter((s) => s.userId === pNuit)], ['nuit de la veille', ancien.aCreer.filter((s) => s.userId === pDeux)]]) {
+    const o = operation(maison, { remplacer: false });
+    const { error } = await patron.client.rpc('planning_appliquer', { p_operation_id: o.id, p_etablissement_id: maison, p_type: 'semaines', p_params: o.params, p_proposition: propositionDe({ aCreer, aSupprimer: [] }, []) });
+    t.diagnostic(`${nom} : ${error ? `${error.code} ${error.details} ${error.hint}` : 'accepté'}`);
+    assert.equal(error?.code, '40001', nom);
+    assert.equal(error?.details, 'PLANNING_APERCU_PERIME', nom);
+    assert.equal(error?.hint, 'occupe', nom);
+    assert.equal(psql(`select count(*) from public.planning_operations where id = ${L(o.id)};`), '0', `${nom} : rien n'est écrit`);
+  }
+  assert.equal(chevauchementsReels(pNuit), '0');
+  assert.equal(chevauchementsReels(pDeux), '0');
+
+  // Saisie groupée de deux horaires qui se recoupent d'un jour sur l'autre :
+  // refus entier aussi (étape 10, entre copies).
+  const jeudi = jour(CIBLE, 3);
+  const vendredi = jour(CIBLE, 4);
+  const segments = [{ debut: '22:00', fin: '03:00', pause: 0, typeShift: 'simple' }, { debut: '01:00', fin: '05:00', pause: 0, typeShift: 'simple' }];
+  const deuxCopies = [{ userId: pDeux, date: jeudi, debut: '22:00', fin: '03:00' }, { userId: pDeux, date: vendredi, debut: '01:00', fin: '05:00' }]
+    .map((c) => ({ ...c, pause: 0, poste: null, typeShift: 'simple', source: null, note: null }));
+  const opSaisie = { id: randomUUID(), params: { userIds: [pDeux], dates: [jeudi, vendredi], segments, poste: '', remplacer: false } };
+  const { error: e2 } = await patron.client.rpc('planning_appliquer', { p_operation_id: opSaisie.id, p_etablissement_id: maison, p_type: 'saisie', p_params: opSaisie.params, p_proposition: { creer: deuxCopies, supprimer: [] } });
+  t.diagnostic(`deux horaires d'un jour sur l'autre : ${e2 ? `${e2.code} ${e2.details}` : 'acceptés'}`);
+  assert.equal(e2?.code, '22023');
+  assert.equal(e2?.details, 'PLANNING_PROPOSITION_INCOHERENTE');
+  // Un seul des deux passe : la saisie est juste, la règle ne refuse que le recoupement.
+  const { error: e3 } = await patron.client.rpc('planning_appliquer', { p_operation_id: randomUUID(), p_etablissement_id: maison, p_type: 'saisie', p_params: opSaisie.params, p_proposition: { creer: deuxCopies.slice(0, 1), supprimer: [] } });
+  assert.equal(e3, null, codeDe(e3));
   // Une contrainte naïve sur tsrange(date + debut, date + fin) refuserait tout
   // horaire de nuit : la borne basse dépasse la borne haute.
   assert.throws(() => psql(`select tsrange(${L(lundi)}::date + '22:00'::time, ${L(lundi)}::date + '03:00'::time);`), /range lower bound must be less than or equal to range upper bound/);

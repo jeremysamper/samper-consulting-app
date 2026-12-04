@@ -11,7 +11,7 @@
 // - un horaire déjà pointé ne se déplace pas, il se copie (sans son pointage) ;
 // - un jour d'absence est permis, mais signalé.
 // ─────────────────────────────────────────────────────────────────────────────
-import { chevauche } from './planningModeles.js';
+import { chevaucheHoraire } from './planningModeles.js';
 
 export const estPointe = (s) => Boolean(s && (s.pointageDebut || s.pointageFin));
 
@@ -51,8 +51,8 @@ export function regleDepot({ horaire, cible, copie = false, existants = [], abse
   // L'horaire déplacé n'est jamais compté contre lui-même (même personne,
   // autre jour : il quitte sa case).
   const conflit = existants.find(e => e.id !== horaire.id
-    && e.userId === cible.userId && e.date === cible.date
-    && chevauche(e.debut, e.fin, horaire.debut, horaire.fin)) || null;
+    && e.userId === cible.userId
+    && chevaucheHoraire(e, { date: cible.date, debut: horaire.debut, fin: horaire.fin })) || null;
   // Le chevauchement passe avant le pointage : « Copier ici » n'est proposé
   // que si la copie est possible.
   if (conflit) return { effet: 'rien', bloque: 'chevauche', conflit, absence: null, etat: 'refus' };

@@ -265,3 +265,49 @@ test('resumeDuplication : les horaires hors équipe non copiés sont dits', () =
   const tous = resumeDuplication({ aCreer: [], aSupprimer: [], horairesEcartes: 3 });
   assert.deepEqual(tous.map(p => [p.n, p.texte]), [[0, 'horaire sera copié'], [3, 'horaires hors équipe non copiés']]);
 });
+
+// Règle de nuit (lot P0-B-E3, E3-C1) : un horaire de nuit recoupe le soir du
+// même jour et le matin du lendemain ; seul un horaire du même jour se remplace.
+test('Compléter : une copie du soir n\'est pas posée sous une nuit déjà prévue le même jour', () => {
+  const source = h('marco', S1, '20:00', '23:00');
+  const nuit = h('marco', S2, '18:00', '01:30');
+  const plan = planSemaines({ debutSource: S1, offsets: [7], existants: [source, nuit], estAbsent: aucuneAbsence, etablissementId: 'e1' });
+  assert.equal(plan.aCreer.length, 0);
+  assert.equal(plan.dejaPresents, 1);
+});
+
+test('deux dates : la copie du mardi matin n\'est pas posée sous la nuit du lundi, en Compléter comme en Remplacer ; la nuit reste', () => {
+  const source = h('marco', '2026-10-27', '01:00', '05:00');
+  const nuitLundi = h('marco', '2026-11-02', '22:00', '03:00');
+  const cibles = () => ['2026-11-03'];
+  for (const remplacer of [false, true]) {
+    const plan = planDuplication({ sources: [source], cibles, existants: [source, nuitLundi], remplacer, estAbsent: aucuneAbsence, etablissementId: 'e1' });
+    assert.equal(plan.aCreer.length, 0, `remplacer=${remplacer}`);
+    assert.deepEqual(plan.aSupprimer, [], 'un horaire d\'un autre jour n\'est jamais effacé');
+    assert.equal(plan.dejaPresents, 1);
+  }
+});
+
+test('Remplacer : une nuit du même jour qui recoupe la copie est remplacée', () => {
+  const source = h('marco', '2026-10-27', '20:00', '23:00');
+  const nuit = h('marco', '2026-11-03', '18:00', '01:30');
+  const plan = planDuplication({ sources: [source], cibles: () => ['2026-11-03'], existants: [source, nuit], remplacer: true, estAbsent: aucuneAbsence, etablissementId: 'e1' });
+  assert.deepEqual(plan.aSupprimer, [nuit.id]);
+  assert.equal(plan.aCreer.length, 1);
+});
+
+test('service coupé aux bornes jointives : les trois services sont copiés', () => {
+  const sources = [h('marco', S1, '10:00', '14:00'), h('marco', S1, '14:00', '18:00'), h('marco', S1, '18:00', '22:00')];
+  const plan = planSemaines({ debutSource: S1, offsets: [7], existants: sources, estAbsent: aucuneAbsence, etablissementId: 'e1' });
+  assert.equal(plan.aCreer.length, 3);
+  assert.equal(plan.doublons, 0);
+});
+
+test('planCopieVers : la nuit de la veille garde sa place, la copie du matin est sautée et comptée', () => {
+  const source = h('marco', '2026-10-27', '01:00', '05:00');
+  const nuitVeille = h('julie', '2026-11-02', '22:00', '03:00');
+  const plan = planCopieVers({ sources: [source], userIds: new Set(['julie']), dates: new Set(['2026-11-03']), existants: [source, nuitVeille], estAbsent: aucuneAbsence, etablissementId: 'e1' });
+  assert.equal(plan.aCreer.length, 0);
+  assert.deepEqual(plan.aSupprimer, []);
+  assert.equal(plan.dejaPresents, 1);
+});

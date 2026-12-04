@@ -80,10 +80,36 @@ export const libelleModele = (m) => {
   return pause ? `${heures}, pause ${pause} min` : heures;
 };
 
-// Deux créneaux se chevauchent-ils ? Bornes adjacentes (fin = début) : non.
-// Un midi et un soir coexistent, le service coupé reste possible.
+// Plage d'un créneau en minutes depuis le début de sa date, avec la règle de
+// durée de l'app (dureeHoraire.js) : une fin avant le début tombe le lendemain
+// (22:00 à 02:00 finit à 26:00), une fin égale au début est un créneau vide.
+const JOUR_MIN = 1440;
+const plageMinutes = (debut, fin, decalage = 0) => {
+  const d = minutes(debut);
+  const f = minutes(fin);
+  return [d + decalage, (f < d ? f + JOUR_MIN : f) + decalage];
+};
+const plagesRecoupees = ([a0, a1], [b0, b1]) => a0 < a1 && b0 < b1 && a0 < b1 && b0 < a1;
+
+// Deux créneaux du même jour se chevauchent-ils ? Bornes adjacentes (fin =
+// début) : non. Un midi et un soir coexistent, le service coupé reste
+// possible. Un créneau de nuit (18:00 à 01:30) recoupe ce qui suit dans la
+// soirée (20:00 à 23:00) ; un créneau vide ne recoupe rien. Même règle que le
+// serveur (planning_appliquer, étapes 9 et 10, lot P0-B-E3).
 export const chevauche = (aDebut, aFin, bDebut, bFin) =>
-  minutes(aDebut) < minutes(bFin) && minutes(bDebut) < minutes(aFin);
+  plagesRecoupees(plageMinutes(aDebut, aFin), plageMinutes(bDebut, bFin));
+
+// Écart en jours entre deux dates 'YYYY-MM-DD' (b moins a).
+const ecartJours = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000);
+
+// Deux horaires { date, debut, fin } se chevauchent-ils, la veille et le
+// lendemain compris ? Un horaire de nuit du lundi (22:00 à 03:00) recoupe le
+// mardi de 01:00 à 05:00. Plus d'un jour d'écart : jamais.
+export const chevaucheHoraire = (a, b) => {
+  const ecart = ecartJours(a.date, b.date);
+  if (!Number.isFinite(ecart) || Math.abs(ecart) > 1) return false;
+  return plagesRecoupees(plageMinutes(a.debut, a.fin), plageMinutes(b.debut, b.fin, ecart * JOUR_MIN));
+};
 
 // Horaires à créer pour poser `modele` chez `userId` le `date`, en laissant de
 // côté les segments qui chevauchent un horaire existant. Retourne
@@ -92,7 +118,7 @@ export const horairesDuModele = (modele, { userId, date, etablissementId, exista
   const aCreer = [];
   let ignores = 0;
   (modele?.segments || []).forEach((s) => {
-    const occupe = existants.some(e => e.userId === userId && e.date === date && chevauche(e.debut, e.fin, s.debut, s.fin));
+    const occupe = existants.some(e => e.userId === userId && chevaucheHoraire(e, { date, debut: s.debut, fin: s.fin }));
     if (occupe) { ignores += 1; return; }
     aCreer.push({
       etablissementId,
