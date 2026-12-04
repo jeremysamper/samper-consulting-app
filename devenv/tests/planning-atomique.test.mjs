@@ -35,7 +35,7 @@ import { horaireDepuisLigne, ligneDepuisHoraire } from '../../src/modules/planni
 const MARQUE = `essai-p0b22-${Date.now().toString(36)}`;
 const L = sqlTexte;
 const MAISONS = ['partie', 'coupure', 'reponse', 'annulation', 'concurrence', 'matrice', 'autre', 'entrees', 'idem', 'duel', 'pendant',
-  'verrous', 'verrous2', 'annul', 'types', 'passe', 'ancien', 'roles', 'direct', 'bornes', 'visible'];
+  'verrous', 'verrous2', 'annul', 'types', 'passe', 'ancien', 'roles', 'direct', 'bornes', 'visible', 'empreinte'];
 const H = Object.fromEntries(MAISONS.map((m) => [m, `${MARQUE}-${m}`]));
 const TOUTES = Object.values(H);
 const comptes = [];
@@ -939,6 +939,61 @@ test('idempotence : double validation simultanée, rejeu, réseau absent, même 
   const d = await appliquer(A.idem, op, plan, remplaces);
   assert.equal(d.err?.details, 'PLANNING_NON_AUTORISE');
   assert.equal(psql(`select count(*) from public.planning_operations where etablissement_id = ${L(maison)};`), '1');
+});
+
+// Suites de P0-B-22 (revue du 04.12.2026, section 4) : ce que couvre
+// l'empreinte d'idempotence, et un rejeu brut de planning_appliquer après
+// l'annulation, sans la garde du front.
+test('idempotence, empreinte et rejeu après annulation : md5 de la maison, du type, des paramètres, des créations et des effacements, sans l\'acteur, comparé à part ; un autre paramètre sous le même id est refusé ; un rejeu brut après l\'annulation n\'écrit rien et rend le statut annulé', async (t) => {
+  const maison = H.empreinte;
+  const { plan, remplaces } = await preparer(maison, 2);
+  const op = operation(maison);
+  const r = await appliquer(patron, op, plan, remplaces);
+  assert.equal(r.err, null, codeDe(r.err));
+  const proposition = propositionDe(plan, remplaces);
+
+  // 1. Empreinte enregistrée = md5 des cinq éléments, recalculé sans l'acteur.
+  const prop = `${L(JSON.stringify(proposition))}::jsonb`;
+  const attendue = psql(`select md5(${L(maison)} || '|' || 'semaines' || '|' || ${L(JSON.stringify(op.params))}::jsonb::text || '|' || coalesce(${prop} -> 'creer', '[]'::jsonb)::text || '|' || coalesce(${prop} -> 'supprimer', '[]'::jsonb)::text);`);
+  const [empreinte, acteur] = psql(`select empreinte || '|' || acteur_id from public.planning_operations where id = ${L(op.id)};`).split('|');
+  assert.equal(empreinte, attendue, 'l\'empreinte couvre la maison, le type, les paramètres, les créations et les effacements, et rien d\'autre');
+  assert.equal(acteur, patron.id, 'l\'acteur est gardé à part, sur la ligne du journal');
+  const avecActeur = psql(`select md5(${L(patron.id)} || '|' || ${L(maison)} || '|' || 'semaines' || '|' || ${L(JSON.stringify(op.params))}::jsonb::text || '|' || coalesce(${prop} -> 'creer', '[]'::jsonb)::text || '|' || coalesce(${prop} -> 'supprimer', '[]'::jsonb)::text);`);
+  assert.notEqual(empreinte, avecActeur, 'l\'acteur n\'entre pas dans le md5');
+
+  // 2. L'acteur est comparé à part, avant tout résultat : même id, même
+  // contenu, autre compte, refusé sans rien écrire.
+  const avant = etatMaison(maison);
+  const autre = await appliquer(responsable, op, plan, remplaces);
+  assert.equal(autre.err?.details, 'PLANNING_OPERATION_ID_REUTILISE', 'autre compte, même id et même contenu');
+  // 3. Paramètres métier couverts : même id, même proposition, un seul
+  // paramètre change.
+  const p1 = await appliquer(patron, { ...op, params: { ...op.params, remplacer: false } }, plan, remplaces);
+  const p2 = await appliquer(patron, { ...op, params: { ...op.params, offsets: [14] } }, plan, remplaces);
+  t.diagnostic(`autre compte : ${codeDe(autre.err)} ; remplacer changé : ${codeDe(p1.err)} ; décalage changé : ${codeDe(p2.err)}`);
+  for (const c of [p1, p2]) assert.equal(c.err?.details, 'PLANNING_OPERATION_ID_REUTILISE');
+  assert.equal(etatMaison(maison), avant);
+  assert.equal(psql(`select count(*) from public.planning_operations where etablissement_id = ${L(maison)};`), '1');
+
+  // 4. Annulation, puis rejeu brut du même appel (sans ecrireDuplication).
+  const a = await annuler(patron, op);
+  assert.equal(a.err, null, codeDe(a.err));
+  const apres = etatMaison(maison);
+  const journal = () => psql(`select statut || '|' || coalesce(annulee_le::text, '') || '|' || coalesce(annulee_par, '') || '|' || md5(crees::text || supprimes::text) from public.planning_operations where id = ${L(op.id)};`);
+  const journalAvant = journal();
+  assert.match(journalAvant, /^annulee\|/);
+  const { data, error } = await clientDe(patron).rpc('planning_appliquer', { p_operation_id: op.id, p_etablissement_id: maison, p_type: 'semaines', p_params: op.params, p_proposition: proposition });
+  t.diagnostic(`rejeu brut après annulation : erreur ${error ? texteErreur(error) : 'aucune'} ; statut ${data?.statut} ; rejoue ${data?.rejoue} ; créés ${data?.crees?.length} ; supprimés listés ${data?.supprimes?.length}`);
+  assert.equal(error, null);
+  assert.equal(data.statut, 'annulee', 'le serveur rend le statut enregistré, pas un succès');
+  assert.equal(data.rejoue, true);
+  assert.deepEqual(data.crees, [], 'aucune copie rendue : elles ont été retirées par l\'annulation');
+  assert.equal(etatMaison(maison), apres, 'rien n\'est réécrit');
+  assert.equal(journal(), journalAvant, 'le journal ne change pas');
+  // 5. Par l'écran : le statut annulé est un refus.
+  const f = await appliquer(patron, op, plan, remplaces);
+  assert.equal(f.err?.details, 'PLANNING_OPERATION_ID_REUTILISE');
+  assert.equal(etatMaison(maison), apres);
 });
 
 // ---------------------------------------------------------------------------
