@@ -781,6 +781,45 @@
       "effets": [
         "fonction:public.planning_supprimer"
       ]
+    },
+    {
+      "id": "20261204_compatibilite_clients",
+      "source": {
+        "gitCommit": "12c4ef545cca822676ab73a5d0e269a9eca21d72",
+        "gitRef": "hi-p0b-e3 (branche locale, non poussée)",
+        "chemin": "supabase/migrations/20261204_compatibilite_clients.sql",
+        "blob": "1e86d04b0939fb726cfb66b536511d41338bb0ea"
+      },
+      "sha256": "754b514f26eb8c3af79ef16a5265dc2e2b344776b9deb67d027135d8ff35a1e8",
+      "sha256Local": "754b514f26eb8c3af79ef16a5265dc2e2b344776b9deb67d027135d8ff35a1e8",
+      "fichierLocal": "20261202100017_app_20261204_compatibilite_clients.sql",
+      "dependances": [],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-04",
+        "par": "lot P0-B-E3 (E3-03, registre B)",
+        "constats": [
+          "Migration additive : une table neuve, public.compatibilite_capacites, et une fonction de lecture, public.compatibilite_lire(). Rien de l'existant n'est modifié, aucune donnée n'est touchée ; la table naît vide (tous les clients compatibles, comme aujourd'hui).",
+          "Le client n'écrit jamais : RLS activée sans aucune policy, tous les droits de la table retirés à public, anon et authenticated. Une ligne s'écrit par migration ou par Jérémy en SQL.",
+          "Lecture : compatibilite_lire, SECURITY DEFINER, search_path vide, références qualifiées, exécution retirée à public, anon et service_role, accordée à authenticated seulement. La page de connexion n'en a pas besoin (avant la connexion, aucune opération du registre n'est possible) ; la borne de pointage (anon) ne la lit pas, un pointage n'est jamais suspendu.",
+          "Données : capacité fonctionnelle (nom pointé, borné), niveau 1 à 3, module, opérations suspendues (20 au plus, sans valeur nulle), message de 280 caractères au plus. Ni appareil, ni personne, ni navigation, ni version de build.",
+          "Coordination seulement : une valeur déclarée par un client ne prouve rien ; un ancien client sans le mécanisme ne lit jamais le registre. Toute protection reste dans les refus du serveur, opération par opération.",
+          "Démontré par devenv/tests/compatibilite.test.mjs (droits de la table et de la fonction, anon refusé, lecture d'un compte connecté, aucune écriture par l'API pour aucun rôle) et src/pwa/compatibilite.test.mjs (trois niveaux, registre illisible ou plus récent, fonction absente, erreur passagère).",
+          "Retour arrière : 20261204_compatibilite_clients.rollback.sql retire la fonction puis la table ; le front tolère l'absence de la fonction et revient à l'état d'avant."
+        ]
+      },
+      "production": {
+        "statut": "non-appliquee",
+        "preuves": [
+          "Écrite dans le lot local P0-B-E3 le 04.12.2026, branche hi-p0b-e3 non poussée ; application en production par Jérémy seulement. Le front qui la lit tolère son absence (PGRST202, 42883) et peut partir avant elle (docs/human-intelligence/P0-B-E3-LIVRAISON-2026-12-04.md)."
+        ]
+      },
+      "effets": [
+        "fonction:public.compatibilite_lire",
+        "table:public.compatibilite_capacites",
+        "table:public.compatibilite_capacites+"
+      ]
     }
   ],
   "sandboxOverlays": [
