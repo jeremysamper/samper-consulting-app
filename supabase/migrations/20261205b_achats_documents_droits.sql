@@ -29,7 +29,9 @@
 --          (clé étrangère en on delete set null) reste permise ;
 --       2. un document ne change pas de maison (23514, ACHATS_ETABLISSEMENT_FIXE) ;
 --       3. exclure ou réintégrer un document demande « Modifier » de
---          l'Inventaire, comme l'écran ;
+--          l'Inventaire, comme l'écran ; à la création aussi, un document ne
+--          naît pas exclu sans ce droit (le renvoi par upsert d'un document
+--          déjà exclu reste permis : la branche UPDATE juge) ;
 --       4. created_by est posé par la base : l'auteur de la session à la
 --          création, inchangé ensuite ;
 --   - journal d'activité (journal_activite_log, générique) sur la table.
@@ -153,6 +155,15 @@ begin
   end if;
 
   if tg_op = 'INSERT' then
+    -- 3 à la création : un document ne naît pas exclu sans « Modifier ». Un
+    -- upsert passe d'abord ici avec la ligne proposée, avant le conflit : le
+    -- renvoi d'un document déjà exclu reste permis, la branche UPDATE juge.
+    if new.exclu
+       and not coalesce(public.user_peut_gerer('inventaire', array['consultant', 'patron', 'resp_cuisine']), false)
+       and not exists (select 1 from public.achats_documents d where d.id = new.id and d.exclu) then
+      raise exception using errcode = '42501',
+        message = 'Seule une personne autorisée à modifier l''Inventaire peut exclure un document du calcul.';
+    end if;
     new.created_by := v_uid;
     return new;
   end if;
