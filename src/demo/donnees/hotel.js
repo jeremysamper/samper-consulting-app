@@ -588,6 +588,39 @@ export function genererTechnique() {
   return { equipements, maintenance_plans: plans, ordres_travail: ordres };
 }
 
+// Refonte Hôtel, lot 3 : interventions de ménage du jour (table interventions,
+// migration H11b), accordées aux statuts de ménage semés plus haut : la
+// couleur des cases d'Étages se lit sur elles (section 16.2 du dossier).
+// [numéro, type, statut, contrôle requis, début, reprises, priorité, consignes]
+const INTERVENTIONS_BRUTES = [
+  ['101', 'depart', 'conforme', true, '08:10', 0, 'normale', ''],
+  ['102', 'depart', 'a_faire', false, null, 0, 'normale', ''],
+  ['103', 'recouche', 'conforme', false, '08:40', 0, 'normale', ''],
+  ['104', 'recouche', 'en_cours', false, '10:05', 0, 'normale', ''],
+  ['201', 'preparation_arrivee', 'a_faire', false, null, 0, 'normale', 'Bouteille de bienvenue sur la table.'],
+  ['201', 'couverture', 'a_faire', false, null, 0, 'normale', ''],
+  ['202', 'recouche', 'a_controler', true, '09:10', 0, 'normale', ''],
+  ['203', 'preparation_arrivee', 'conforme', true, '09:45', 0, 'normale', ''],
+  ['301', 'recouche', 'a_faire', true, null, 1, 'normale', 'Changer aussi les draps.'],
+  ['302', 'preparation_arrivee', 'a_faire', true, null, 0, 'haute', 'Lit bébé à installer avant 15 h.'],
+  ['303', 'recouche', 'pause', false, '10:30', 0, 'normale', ''],
+  ['304', 'depart', 'a_faire', false, null, 0, 'normale', ''],
+];
+export function genererInterventions() {
+  return INTERVENTIONS_BRUTES.map(([numero, type, statut, controle, debut, reprises, priorite, consignes], i) => ({
+    id: uid('27', i + 1), etablissement_id: ETAB, chambre_id: ch(numero).id, sejour_id: null, jour: aujourdhui(), type, statut,
+    priorite, assignee: ['102', '201', '301', '302'].includes(numero) || statut === 'en_cours' || statut === 'pause' ? HOTE : null,
+    controle_requis: controle, duree_prevue_min: type === 'recouche' ? 20 : 45,
+    debut_at: debut ? instant(aujourdhui(), debut) : null,
+    fin_at: ['conforme', 'a_controler'].includes(statut) && debut ? new Date(Date.parse(instant(aujourdhui(), debut)) + 35 * 60000).toISOString() : null,
+    pause_depuis: statut === 'pause' ? instant(aujourdhui(), '10:50') : null, pause_cumulee_s: 0, reprises,
+    origine: type === 'recouche' ? 'recouche' : type === 'preparation_arrivee' ? 'arrivee' : type === 'depart' ? 'depart' : 'manuel', origine_id: null,
+    consignes: consignes || null, motif: reprises > 0 ? 'Miroir de la salle de bain.' : null, cle: `${ch(numero).id}:${aujourdhui()}:${type}`,
+    statut_par: debut ? (controle && statut === 'conforme' ? PATRON : HOTE) : null, statut_at: instant(aujourdhui(), debut || '05:00'),
+    created_by: null, created_at: instant(aujourdhui(), '05:00'), updated_at: instant(aujourdhui(), debut || '05:00'),
+  }));
+}
+
 export function genererHotel({ ticketsChambre = [] } = {}) {
   return {
     hotel_reglages: HOTEL_REGLAGES,
@@ -602,6 +635,9 @@ export function genererHotel({ ticketsChambre = [] } = {}) {
     sejour_liens: [],
     room_service_commandes: genererRoomService(),
     ...genererEtages(),
+    interventions: genererInterventions(),
+    interventions_journal: [],
+    interventions_gestes: [],
     ...genererDemandes(),
     ...genererActivites(),
     ...genererPassations(),

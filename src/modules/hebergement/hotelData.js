@@ -227,6 +227,13 @@ export function messageErreur(error) {
   if (/^COMMANDE_PORTEE:/.test(msg)) return 'Cette commande est portée sur la note : elle ne change plus. La note se corrige avec le droit Modifier d\'Hébergement.';
   if (/^DATE_FUTURE:/.test(msg)) return 'La dernière fois ne peut pas être dans le futur.';
   if (/^(EQUIPEMENT|PLAN|ASSIGNE)_INCONNU:|^DEMANDE_INCONNUE:/.test(msg)) return 'Cet élément n\'appartient pas à l\'établissement.';
+  // Lot 3 de la refonte : circuit des interventions de ménage (intervention_geste).
+  if (/^INSPECTION_RESERVEE:/.test(msg)) return 'Valider ou faire reprendre une chambre demande le droit Inspecter les chambres.';
+  if (/^ANNULATION_RESERVEE:/.test(msg)) return 'Annuler une intervention demande la gouvernance des étages.';
+  if (/^ETAGES_RESERVE:/.test(msg)) return "Faire avancer le ménage demande le droit Modifier d'Étages.";
+  if (/^MOTIF_REQUIS:/.test(msg)) return 'Un motif est demandé pour faire reprendre ou annuler.';
+  if (/^INTERVENTION_INCONNUE:/.test(msg)) return "Cette intervention n'existe plus.";
+  if (/^GESTE_HEURE_REFUSEE:/.test(msg)) return "L'heure de ce geste est refusée : vérifiez l'heure de l'appareil.";
   if (error.code === '42501' && /CHAMBRE_FICHE_RESERVEE/.test(error.message || '')) {
     return 'La fiche de la chambre se modifie avec le droit Hébergement.';
   }
@@ -921,6 +928,35 @@ export function mapOrdre(r) {
 export const useEquipements = (etabId, options = {}) => useTableHotel('equipements', etabId, { map: mapEquipement, order: [['categorie', true], ['nom', true]], limit: 2000, ...options });
 export const useMaintenancePlans = (etabId, options = {}) => useTableHotel('maintenance_plans', etabId, { map: mapPlan, order: [['prochaine_fois', true]], limit: 2000, ...options });
 export const useOrdresTravail = (etabId, options = {}) => useTableHotel('ordres_travail', etabId, { map: mapOrdre, order: [['created_at', false]], limit: 5000, ...options });
+// Lot 3 de la refonte (migration H11b) : interventions de ménage du jour.
+// Statut 'absent' tant que la table n'est pas posée : Étages garde alors son
+// écran d'avant, sur le statut de ménage des chambres.
+export function mapIntervention(r) {
+  return {
+    id: r.id, chambreId: r.chambre_id, sejourId: r.sejour_id || null, jour: r.jour || '', type: r.type || 'supplementaire', statut: r.statut || 'a_faire',
+    priorite: r.priorite || 'normale', assignee: r.assignee || null, controleRequis: r.controle_requis === true,
+    dureePrevueMin: r.duree_prevue_min == null ? null : Number(r.duree_prevue_min), debutAt: r.debut_at || null, finAt: r.fin_at || null,
+    pauseDepuis: r.pause_depuis || null, pauseCumuleeS: Number(r.pause_cumulee_s) || 0, reprises: Number(r.reprises) || 0,
+    origine: r.origine || 'manuel', consignes: r.consignes || '', motif: r.motif || '', statutPar: r.statut_par || null, statutAt: r.statut_at || null,
+  };
+}
+export const useInterventions = (etabId, jour, options = {}) => useTableHotel('interventions', etabId, {
+  map: mapIntervention, filtres: [['jour', 'eq', jour]], cle: jour, order: [['created_at', true]], limit: 2000, ...options,
+});
+
+// Un geste du circuit (commencer, pause, reprendre, terminer, valider,
+// refuser, annuler) par la RPC intervention_geste : compare-and-set sur
+// l'état lu à l'écran, clé posée sur l'appareil (un geste rejoué ne compte
+// qu'une fois). Rend { resultat: 'applique' | 'deja_recu' | 'conflit', statut, par } ou { error }.
+export async function gesteIntervention({ intervention, action, motif = null }) {
+  const cle = (globalThis.crypto && typeof globalThis.crypto.randomUUID === 'function') ? globalThis.crypto.randomUUID() : null;
+  if (!cle) return { error: { message: 'GESTE_INCOMPLET: clé absente', code: 'local' } };
+  const { data, error } = await supabase.rpc('intervention_geste', {
+    p_cle: cle, p_intervention_id: intervention.id, p_action: action, p_etat_attendu: intervention.statut, p_motif: motif, p_geste_at: new Date().toISOString(),
+  });
+  if (error) return { error };
+  return data || { resultat: 'applique' };
+}
 export const ordreOuvert = (o) => o.statut === 'ouvert' || o.statut === 'planifie' || o.statut === 'en_cours';
 export const planEnRetard = (p, jour) => p.actif && p.prochaineFois && p.prochaineFois < jour;
 export const planDu = (p, jour) => p.actif && p.prochaineFois && p.prochaineFois <= jour;

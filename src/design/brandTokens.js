@@ -193,6 +193,9 @@ export const THEME_VAR_OVERRIDES = `
     --info-text: ${BRAND.color.primary};
     --info-bd: ${BRAND.color.rule};
     --info-strong: ${BRAND.color.accent};
+    --controle-bg: ${BRAND.color.tint};
+    --controle-text: ${BRAND.color.primary};
+    --controle-bd: ${BRAND.color.rule};
     /* Rôles d'Office (app.css) : chacun reprend la valeur de marque du jeton
        qu'il remplace à l'écran, pour qu'une vue capturée sorte comme avant
        (bouton secondaire sans contour, texte d'accent en pétrole). */

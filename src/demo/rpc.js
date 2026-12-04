@@ -262,6 +262,27 @@ const ROLES_PLAN_SALLE = ['consultant', 'patron', 'resp_cuisine', 'hote'];
 // Étages) et du droit Inspecter les chambres.
 const STATUTS_CHAMBRE = ['a_faire', 'en_cours', 'propre', 'inspectee', 'hors_service'];
 const ROLES_ETAGES = ['consultant', 'patron', 'gouvernante', 'femme_de_chambre', 'receptionniste'];
+// Lot 3 de la refonte : états de départ de chaque geste d'intervention, et
+// statut de ménage dérivé des interventions du jour (hotel_menage_derive).
+const SOURCES_GESTE = {
+  commencer: ['a_faire'], pause: ['en_cours'], reprendre: ['pause'], terminer: ['en_cours', 'pause'],
+  valider: ['a_controler'], refuser: ['a_controler'], annuler: ['a_faire', 'en_cours', 'pause', 'a_controler'],
+};
+const TYPES_REMISE_EN_ETAT = ['recouche', 'depart', 'preparation_arrivee', 'a_blanc'];
+function deriverMenageDemo(ctx, chambreId, jourIv) {
+  const ivs = (ctx.db.interventions || []).filter((i) => i.chambre_id === chambreId && i.jour === jourIv
+    && TYPES_REMISE_EN_ETAT.includes(i.type) && i.statut !== 'annulee');
+  const c = (ctx.db.chambres || []).find((x) => x.id === chambreId);
+  if (!ivs.length || !c || c.statut_menage === 'hors_service') return;
+  const statut = ivs.some((i) => i.statut === 'en_cours' || i.statut === 'pause') ? 'en_cours'
+    : ivs.some((i) => i.statut === 'a_faire') ? 'a_faire'
+      : ivs.some((i) => i.statut === 'a_controler') ? 'propre'
+        : ivs.some((i) => i.controle_requis) ? 'inspectee' : 'propre';
+  if (c.statut_menage === statut) return;
+  const ancien = c.statut_menage;
+  ctx.maj('chambres', c, { statut_menage: statut, statut_menage_at: maintenant(), updated_at: maintenant() });
+  ctx.inserer('chambres_statut_journal', { etablissement_id: c.etablissement_id, chambre_id: c.id, ancien, nouveau: statut, par: ctx.uid, at: maintenant() });
+}
 const ROLES_INSPECTION = ['consultant', 'patron', 'gouvernante'];
 // Remise en service d'une chambre (migration 20261127_roles_hotel_droits) :
 // Technique, Étages ou Hébergement.
@@ -1261,6 +1282,55 @@ const RPC = {
       ctx.inserer('chambres_statut_journal', { etablissement_id: c.etablissement_id, chambre_id: c.id, ancien, nouveau: a.p_statut, par: ctx.uid, at: maintenant() });
     }
     return 'applique';
+  },
+  // Refonte Hôtel, lot 3 : un geste du circuit d'une intervention de ménage
+  // (intervention_geste, migration H11b). Compare-and-set sur l'état attendu,
+  // une clé ne compte qu'une fois, statut de ménage de la chambre dérivé.
+  intervention_geste(ctx, a) {
+    if (!a.p_cle || !a.p_intervention_id) throw new ErreurRpc('GESTE_INCOMPLET: clé et intervention requises', '22023');
+    const sources = SOURCES_GESTE[a.p_action];
+    if (!sources) throw new ErreurRpc('GESTE_INCONNU: geste d\'intervention inconnu', '22023');
+    const motif = String(a.p_motif || '').trim() || null;
+    if ((a.p_action === 'refuser' || a.p_action === 'annuler') && !motif) throw new ErreurRpc('MOTIF_REQUIS: un motif est demandé pour reprendre ou annuler', '22023');
+    const now = Date.now();
+    const geste = a.p_geste_at ? Date.parse(a.p_geste_at) : now;
+    if (!Number.isFinite(geste) || geste > now + 5 * 60000 || geste < now - 48 * 3600000) throw new ErreurRpc('GESTE_HEURE_REFUSEE: heure du geste refusée', '22007');
+    const gestes = (ctx.db.interventions_gestes ||= []);
+    const iv = (ctx.db.interventions || []).find((x) => x.id === a.p_intervention_id);
+    if (gestes.some((g) => g.cle === a.p_cle)) return { resultat: 'deja_recu', statut: iv?.statut || null };
+    const role = profilDe(ctx)?.role;
+    if ((a.p_action === 'valider' || a.p_action === 'refuser') && !ROLES_INSPECTION.includes(role)) {
+      throw new ErreurRpc('INSPECTION_RESERVEE: valider ou reprendre une chambre demande le droit Inspecter les chambres', '42501');
+    }
+    if (a.p_action === 'annuler' && !['consultant', 'patron', 'gouvernante', 'receptionniste'].includes(role)) {
+      throw new ErreurRpc('ANNULATION_RESERVEE: annuler une intervention demande la gouvernance des étages', '42501');
+    }
+    if (!iv || !accesEtab(ctx, iv.etablissement_id)) throw new ErreurRpc('INTERVENTION_INCONNUE: intervention introuvable', 'P0002');
+    if (!ROLES_ETAGES.includes(role)) throw new ErreurRpc('ETAGES_RESERVE: faire avancer une intervention demande le droit Modifier d\'Étages', '42501');
+    const at = new Date(Math.min(geste, now)).toISOString();
+    if (!sources.includes(iv.statut) || (a.p_etat_attendu && iv.statut !== a.p_etat_attendu)) {
+      gestes.push({ cle: a.p_cle, etablissement_id: iv.etablissement_id, intervention_id: iv.id, action: a.p_action, geste_at: at, resultat: 'conflit', par: ctx.uid, recu_at: maintenant() });
+      return { resultat: 'conflit', statut: iv.statut, par: iv.statut_par };
+    }
+    gestes.push({ cle: a.p_cle, etablissement_id: iv.etablissement_id, intervention_id: iv.id, action: a.p_action, geste_at: at, resultat: 'applique', par: ctx.uid, recu_at: maintenant() });
+    const pause = iv.statut === 'pause' && iv.pause_depuis && (a.p_action === 'reprendre' || a.p_action === 'terminer')
+      ? Math.max(0, Math.floor((Date.parse(at) - Date.parse(iv.pause_depuis)) / 1000)) : 0;
+    const cible = {
+      commencer: 'en_cours', pause: 'pause', reprendre: 'en_cours', terminer: iv.controle_requis ? 'a_controler' : 'conforme',
+      valider: 'conforme', refuser: 'a_faire', annuler: 'annulee',
+    }[a.p_action];
+    const ancien = iv.statut;
+    ctx.maj('interventions', iv, {
+      statut: cible, statut_par: ctx.uid, statut_at: at, updated_at: maintenant(),
+      debut_at: a.p_action === 'commencer' || a.p_action === 'terminer' ? (iv.debut_at || at) : iv.debut_at,
+      fin_at: a.p_action === 'terminer' ? at : a.p_action === 'refuser' ? null : iv.fin_at,
+      pause_depuis: a.p_action === 'pause' ? at : null, pause_cumulee_s: (iv.pause_cumulee_s || 0) + pause,
+      reprises: (iv.reprises || 0) + (a.p_action === 'refuser' ? 1 : 0), motif: motif || iv.motif,
+      assignee: a.p_action === 'commencer' ? (iv.assignee || ctx.uid) : iv.assignee,
+    });
+    ctx.inserer('interventions_journal', { etablissement_id: iv.etablissement_id, intervention_id: iv.id, chambre_id: iv.chambre_id, action: a.p_action, ancien, nouveau: cible, par: ctx.uid, at: maintenant(), geste_at: at, motif });
+    deriverMenageDemo(ctx, iv.chambre_id, iv.jour);
+    return { resultat: 'applique', statut: cible, par: ctx.uid };
   },
   // Revue des rôles hôtel (27.11.2026) : une chambre hors service repasse à
   // « à faire », motif effacé, comme chambre_remettre_en_service en base.

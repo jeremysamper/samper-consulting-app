@@ -285,6 +285,12 @@
   --ai-text: #6d28d9;
   --ai-bd: #c4b5fd;
 
+  /* Ménage à contrôler (Étages, refonte Hôtel lot 3) : la case d'une
+     chambre terminée qui attend son contrôle. */
+  --controle-bg: #ede9fe;
+  --controle-text: #5b21b6;
+  --controle-bd: #c4b5fd;
+
   /* Services de réservation : midi orange, soir bleu (le brunch est le midi
      du dimanche). Les mêmes partout (planning de la semaine, vue jour, mode
      service). */
@@ -473,6 +479,9 @@
     --ai-bg-soft: oklch(26% 0.05 305);
   --ai-text: oklch(82% 0.10 305);
   --ai-bd: oklch(42% 0.10 305);
+  --controle-bg: oklch(28% 0.07 300);
+  --controle-text: oklch(82% 0.10 300);
+  --controle-bd: oklch(45% 0.11 300);
     --svc-midi: oklch(80% 0.12 55);
     --svc-midi-bg: oklch(23% 0.05 50);
     --svc-midi-bd: oklch(45% 0.11 50);
@@ -632,6 +641,9 @@ html[data-theme="dark"] {
   --ai-bg-soft: oklch(26% 0.05 305);
   --ai-text: oklch(82% 0.10 305);
   --ai-bd: oklch(42% 0.10 305);
+  --controle-bg: oklch(28% 0.07 300);
+  --controle-text: oklch(82% 0.10 300);
+  --controle-bd: oklch(45% 0.11 300);
     --svc-midi: oklch(80% 0.12 55);
     --svc-midi-bg: oklch(23% 0.05 50);
     --svc-midi-bd: oklch(45% 0.11 50);
