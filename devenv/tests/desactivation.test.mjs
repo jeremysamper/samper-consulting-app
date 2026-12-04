@@ -362,14 +362,27 @@ async function attendreQue(condition, libelle, delaiMs = 15000) {
 // arrive à tout abonné de la table (le temps réel n'applique pas la RLS aux
 // suppressions), ce qui prouve que l'abonnement est actif et que les
 // événements d'avant lui sont passés.
-async function temoin(listes, delaiMs = 60000) {
+// La même preuve pour la table des horaires (temoinHoraires) : un horaire
+// témoin d'un collègue, sur un créneau que le test n'occupe pas, posé puis
+// retiré.
+const poserMessageTemoin = () => {
+  const id = randomUUID();
+  psql(`insert into public.private_messages (id, sender_id, recipient_id, message) values (${L(id)}, ${L(u.collegue.id)}, ${L(u.gouv.id)}, 'Témoin');
+delete from public.private_messages where id = ${L(id)};`);
+  return id;
+};
+const poserHoraireTemoin = () => {
+  const id = horaire(A, u.collegue, DEMAIN, '02:00', '02:30');
+  psql(`delete from public.shifts where id = ${L(id)};`);
+  return id;
+};
+const temoinHoraires = (liste, delaiMs) => temoin([liste], delaiMs, poserHoraireTemoin);
+async function temoin(listes, delaiMs = 60000, poser = poserMessageTemoin) {
   const fin = Date.now() + delaiMs;
   const poses = [];
   const actifs = () => listes.every((l) => poses.some((id) => recu(l, 'DELETE', id)));
   while (Date.now() < fin) {
-    const id = randomUUID();
-    psql(`insert into public.private_messages (id, sender_id, recipient_id, message) values (${L(id)}, ${L(u.collegue.id)}, ${L(u.gouv.id)}, 'Témoin');
-delete from public.private_messages where id = ${L(id)};`);
+    const id = poser();
     poses.push(id);
     const finEssai = Math.min(fin, Date.now() + 3000);
     while (Date.now() < finEssai) {
@@ -385,7 +398,14 @@ test('temps réel : un abonnement ouvert avant la désactivation ne reçoit plus
   const recus = { msg: [], horaires: [] };
   await abonner(x.client, 'private_messages', recus.msg, 'abonne-messages');
   await abonner(x.client, 'shifts', recus.horaires, 'abonne-horaires');
+  // SUBSCRIBED peut arriver avant que le temps réel suive la table : chaque
+  // abonnement est prouvé par son propre témoin avant l'événement attendu
+  // (l'abonnement aux horaires ne l'était pas : seule étape non prouvée du
+  // test, cause plausible de l'échec du passage 2 de la batterie du
+  // 04.12.2026, lancé quelques secondes après le redémarrage du temps réel ;
+  // jamais reproduit en 86 essais).
   await temoin([recus.msg]);
+  await temoinHoraires(recus.horaires);
   // Témoins, compte actif : un message reçu et l'horaire d'un collègue arrivent.
   const avant = randomUUID();
   psql(`insert into public.private_messages (id, sender_id, recipient_id, message) values (${L(avant)}, ${L(u.collegue.id)}, ${L(x.id)}, 'Avant la désactivation');`);
