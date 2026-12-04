@@ -696,13 +696,13 @@
     {
       "id": "20261204_planning_operations_atomiques",
       "source": {
-        "gitCommit": "21d03188f0073af76cb15de5d3cdd17fd3a60e74",
+        "gitCommit": "6789276411d588d927da411a47dfb953a6a46df2",
         "gitRef": "hi-p0b-22 (branche locale, non poussée)",
         "chemin": "supabase/migrations/20261204_planning_operations_atomiques.sql",
-        "blob": "44866f68d18f1a0f7ec3dbb6c5ac2afa192806bb"
+        "blob": "cdc53e469ab74d35edd9fb982a80d52c166f1366"
       },
-      "sha256": "2832663a2e3329afd8b5c5f510f60c812a859e86da7e5b07170f582115cca803",
-      "sha256Local": "2832663a2e3329afd8b5c5f510f60c812a859e86da7e5b07170f582115cca803",
+      "sha256": "cb25f9fdb3ad31dba83bbc73ad2aae36a2f75105bacdf5832cf24be25200df8a",
+      "sha256Local": "cb25f9fdb3ad31dba83bbc73ad2aae36a2f75105bacdf5832cf24be25200df8a",
       "fichierLocal": "20261202100015_app_20261204_planning_operations_atomiques.sql",
       "dependances": [
         "20261203_horaires_affectation_garde"
@@ -716,7 +716,8 @@
           "Migration additive : une table neuve (public.planning_operations, journal minimal des opérations du planning, RLS activée sans policy, aucun droit pour anon ni authenticated, service_role complet) et cinq fonctions neuves. Aucune table, colonne, policy ni déclencheur existant n'est modifié ; aucune donnée n'est touchée par la migration.",
           "planning_appliquer(uuid, text, text, jsonb, jsonb) et planning_annuler(uuid) : SECURITY DEFINER, search_path vide, exécution retirée à public, anon et service_role, accordée à authenticated. planning_refus, planning_resultat et planning_verifier_acteur sont internes, sans droit d'exécution.",
           "Contrôles repris des policies de shifts (user_can_access_etab et user_peut_gerer('planning', consultant, patron, resp_cuisine, gouvernante)), plus le compte actif, relus sous verrou partagé du profil et des droits. Le consultant n'est pas élargi : il reste borné à ses établissements.",
-          "Concurrence : verrous consultatifs par maison et par jour, pris dans l'ordre, puis verrous de ligne sur les horaires à effacer (FOR UPDATE) et partagés sur les profils et les sources. Aucun verrou global. Limite : une écriture directe dans shifts ne prend pas ces verrous (démontré par devenv/tests/planning-atomique.test.mjs) ; la fermer relève de P0-B-E3.",
+          "Concurrence : verrous consultatifs par maison et par jour, pris dans l'ordre, puis verrous de ligne sur les horaires à effacer (FOR UPDATE) et partagés sur les profils et les sources, tous limités à la maison de l'opération. Aucun verrou global. Une écriture directe dans shifts ne prend pas les verrous consultatifs : une suppression, une modification ou un ajout validé avant les contrôles est vu par le contrôle d'existence, de version ou de chevauchement, et l'opération refuse en entier ; seul un ajout validé entre le contrôle de chevauchement et la fin de l'opération n'est pas vu (démontré par devenv/tests/planning-atomique.test.mjs) ; le fermer relève de P0-B-E3.",
+          "Révision du 04.12.2026 (commit 67892764, revue du superviseur) : un horaire, une source ou une personne d'une autre maison se refuse comme un élément absent (même code, même indice, même message) et ne reçoit aucun verrou ; avant, un horaire d'une autre maison donnait PLANNING_NON_AUTORISE et un identifiant absent PLANNING_APERCU_PERIME (test de visibilité rouge sur 21d03188). Borne neuve : proposition de 4 000 000 caractères au plus. Rôles de planning_verifier_acteur comparés à pg_policy de shifts par un test de schéma ; matrice des rôles par défaut avec et sans case personnelle ; un test par borne.",
           "Défaut démontré avant le correctif par devenv/tests/planning-atomique.test.mjs (commit 1603b15e, cinq tests rouges sur de vrais comptes locaux) ; les cinq passent sur le moteur, avec la matrice des acteurs et des entrées, l'idempotence, la concurrence, l'annulation et la migration (rejeu, retour arrière, droits).",
           "Retour arrière : 20261204_planning_operations_atomiques.rollback.sql retire les fonctions puis la table ; aucun horaire n'est touché, seule la trace des opérations part (elles ne s'annulent plus). Revenir d'abord au front d'avant P0-B-22.",
           "Ordre : après 20261203_horaires_affectation_garde (B-02A), que l'annulation ne contourne jamais. Le front de P0-B-22 appelle ces fonctions : la migration passe avant lui."

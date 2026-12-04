@@ -43,6 +43,9 @@
 --     sont verrouillées en partage jusqu'à la fin : une désactivation, un
 --     retrait de maison ou un retrait de droit concurrent attend la fin de
 --     l'opération, ou passe avant et l'opération est refusée ;
+--   - un horaire, une source ou une personne d'une autre maison se refuse
+--     comme s'il n'existait pas (même code, même texte, même chemin) et ne
+--     reçoit aucun verrou : un refus ne dit rien d'une autre maison ;
 --   - chaque horaire à effacer existe, est de la maison, n'a pas changé depuis
 --     l'aperçu (updated_at relu sous verrou de ligne), n'est pas pointé, n'a
 --     pas de pointage hors ligne en attente, et est justifié par le type
@@ -58,7 +61,12 @@
 --   - jours déjà passés (avant aujourd'hui à Zurich, heure du serveur) : ni
 --     remplis ni vidés pour semaines et jour, comme l'écran ; selection et
 --     saisie gardent la règle de l'écran (aucune) ;
---   - au plus 4000 horaires créés et 4000 effacés par opération.
+--   - au plus 4000 horaires créés et 4000 effacés par opération, une
+--     proposition de 4 000 000 caractères et des paramètres de 200 000 au
+--     plus ; bornes de chaque type : semaines 1 à 12 décalages d'au plus
+--     364 jours, jour 1 à 31 jours cibles, selection 500 sources, 200
+--     personnes et 31 jours, saisie 200 personnes, 366 jours et 1 à 4
+--     segments.
 -- Un refus lève une erreur et n'écrit rien. DETAIL porte un code stable :
 --   PLANNING_CONNEXION_REQUISE, PLANNING_NON_AUTORISE (42501)
 --   PLANNING_PARAMETRES_INVALIDES, PLANNING_SUPPRESSION_NON_JUSTIFIEE,
@@ -79,10 +87,14 @@
 -- l'autre ; deux semaines ou deux maisons indépendantes ne s'attendent pas.
 -- Aucun verrou global. Limite : une écriture directe sur shifts (ancien
 -- bundle, saisie d'un horaire, glisser) ne prend pas ces verrous consultatifs.
--- Une modification ou une suppression directe d'un horaire visé attend le
--- verrou de ligne, puis l'opération voit le changement et refuse ; un AJOUT
--- direct concurrent n'est pas bloqué et peut laisser un chevauchement validé
--- en même temps. Fermer les écritures directes relève de P0-B-E3.
+-- Ce n'est pas la file d'attente qui les arrête, c'est le contrôle de
+-- version : une modification, une suppression ou un ajout direct validé avant
+-- les contrôles (même pendant que l'opération attend son tour) est vu et
+-- l'opération refuse en entier (horaire changé ou disparu, créneau occupé) ;
+-- une modification ou une suppression qui arrive après attend le verrou de
+-- ligne. Seul un AJOUT direct validé entre le contrôle de chevauchement et la
+-- fin de l'opération n'est pas vu : il peut laisser un chevauchement. Fermer
+-- les écritures directes relève de P0-B-E3.
 --
 -- Idempotence : p_operation_id est fourni par l'écran, une fois par geste
 -- validé. Il est lié à la personne, à la maison, au type et à l'empreinte de
@@ -259,7 +271,8 @@ begin
      or jsonb_typeof(v_params) <> 'object' or jsonb_typeof(v_creer) <> 'array' or jsonb_typeof(v_supprimer) <> 'array' then
     perform public.planning_refus('PLANNING_PARAMETRES_INVALIDES', '22023', 'Cette demande de planning est incomplète.');
   end if;
-  if jsonb_array_length(v_creer) > 4000 or jsonb_array_length(v_supprimer) > 4000 or length(v_params::text) > 200000 then
+  if jsonb_array_length(v_creer) > 4000 or jsonb_array_length(v_supprimer) > 4000 or length(v_params::text) > 200000
+     or length(p_proposition::text) > 4000000 then
     perform public.planning_refus('PLANNING_PROPOSITION_TROP_GRANDE', '54000', 'Cette opération est trop grande : faites-la en plusieurs fois.');
   end if;
 
@@ -342,10 +355,10 @@ begin
     return public.planning_resultat(v_op, true);
   end if;
 
+  -- Un horaire d'une autre maison suit le chemin d'un horaire absent : aucun
+  -- verrou sur lui, refus « aperçu périmé » à l'étape 6. Rien ne dit qu'il
+  -- existe.
   v_ids := array(select d.id from jsonb_to_recordset(v_supprimer) d(id text));
-  if exists (select 1 from public.shifts s where s.id = any (v_ids) and s.etablissement_id <> p_etablissement_id) then
-    perform public.planning_refus('PLANNING_NON_AUTORISE', '42501', 'Vous ne pouvez pas modifier le planning de cet établissement.');
-  end if;
 
   -- 5. Verrous : jours touchés (consultatifs, dans l'ordre), profils
   -- concernés (partage), horaires à effacer et sources (ligne).
@@ -360,12 +373,15 @@ begin
 
   perform 1 from public.profiles p
    where p.id in (select c."userId" from jsonb_to_recordset(v_creer) c("userId" text)
-                  union select s.user_id from public.shifts s where s.id = any (v_ids))
+                  union select s.user_id from public.shifts s where s.id = any (v_ids) and s.etablissement_id = p_etablissement_id)
+     and p_etablissement_id = any (coalesce(p.etablissement_ids, '{}'::text[]))
    order by p.id for share;
 
-  select count(*) into v_n from (select 1 from public.shifts s where s.id = any (v_ids) order by s.id for update) x;
+  select count(*) into v_n
+    from (select 1 from public.shifts s where s.id = any (v_ids) and s.etablissement_id = p_etablissement_id order by s.id for update) x;
   perform 1 from public.shifts s
    where s.id in (select c.source from jsonb_to_recordset(v_creer) c(source text) where c.source is not null)
+     and s.etablissement_id = p_etablissement_id
      and not (s.id = any (v_ids))
    order by s.id for share;
 
@@ -430,11 +446,12 @@ begin
               and c."userId" = s.user_id and (c.date - s.date) = any (v_offsets)))
         or (p_type = 'jour' and not (s.date = v_jour and c."userId" = s.user_id and c.date = any (v_cibles)))
         or (p_type = 'selection' and not (s.id = any (v_sources) and c."userId" = any (v_users) and c.date = any (v_cibles)));
-    -- Une source disparue depuis l'aperçu : périmé ; une source jamais
-    -- permise : demande non justifiée.
+    -- Une source disparue depuis l'aperçu, ou d'une autre maison : périmé ;
+    -- une source de la maison hors de l'opération : demande non justifiée.
     select count(*) into v_m
       from jsonb_to_recordset(v_creer) c(source text)
-     where c.source is not null and not exists (select 1 from public.shifts s where s.id = c.source);
+     where c.source is not null
+       and not exists (select 1 from public.shifts s where s.id = c.source and s.etablissement_id = p_etablissement_id);
     if v_m > 0 then
       perform public.planning_refus('PLANNING_APERCU_PERIME', '40001', 'Le planning a changé depuis l''aperçu : relisez-le avant de valider.', 'source');
     end if;
