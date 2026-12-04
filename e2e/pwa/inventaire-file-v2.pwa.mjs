@@ -18,7 +18,11 @@
 //      se perd après l'enregistrement : le document est relu, gardé avec sa
 //      pièce ; le même numéro réimporté est averti (D-24-6), « Importer quand
 //      même » l'enregistre ; un import que le serveur n'enregistre pas retire
-//      sa pièce et le dit.
+//      sa pièce et le dit ;
+//   6. « Vérifier la lecture » d'une facture réglée par la cuisine, qui n'a
+//      pas « Régler les factures » : fournisseur, numéro, date et montants en
+//      lecture, phrase de la facture figée ; « Enregistrer » passe sans refus
+//      de la base et le document ne change pas.
 // Tout ce qui est posé est retiré à la fin, contrôle à zéro.
 import { randomUUID } from 'node:crypto';
 import { test, expect } from '@playwright/test';
@@ -40,7 +44,8 @@ const RESP = PERSONAS.find((p) => p.cle === 'resp_cuisine_alpha');
 const INV = 'e2e-v2-inv-1';
 const PRODUIT = 'Farine V2 d\'essai';
 const FOURNISSEUR = 'Fournisseur V2 d\'essai';
-const NUMEROS = ['E2E-V2-001', 'E2E-V2-002'];
+const NUMEROS = ['E2E-V2-001', 'E2E-V2-002', 'E2E-V2-003'];
+const DOC_REGLE = 'e2e-v2-doc-regle';
 const ATTENTE = 'Hors ligne : 1 quantité d\'inventaire en attente de synchronisation';
 const L = sqlTexte;
 const tentatives = [];
@@ -307,4 +312,38 @@ test('V2, import d\'une facture dont la réponse de création se perd : document
   creation = null;
   await capturer('v2-import-non-enregistre.png');
   test.info().annotations.push({ type: 'import V2', description: 'réponse perdue : document relu, pièce gardée ; doublon averti sur la base puis importé à la demande ; échec réel : pièce retirée et annoncée' });
+});
+
+test('V2, « Vérifier la lecture » d\'une facture réglée par la cuisine sans « Régler les factures » : champs figés en lecture, phrase de la facture figée, enregistrement accepté par la base, document inchangé', async () => {
+  // Facture réglée, datée de plus d'un an avant son enregistrement : la bande
+  // « Vérifier ces dates » l'ouvre. Écriture de maintenance sur la base locale.
+  psql(`insert into public.achats_documents (id, etablissement_id, perimetre, type_document, fournisseur_nom, numero, date_document, total_ht, total_ttc, tva_taux, montant_tva, regle_le, regle_mode, source)
+values (${L(DOC_REGLE)}, ${L(A)}, 'Général', 'facture', ${L(FOURNISSEUR)}, ${L(NUMEROS[2])}, '2024-03-01', 100, 108.10, 8.1, 8.10, current_date, 'virement', 'e2e');`);
+  const etat = () => psql(`select fournisseur_nom || '|' || numero || '|' || date_document || '|' || total_ht::float8 || '|' || total_ttc::float8 || '|' || montant_tva::float8 || '|' || regle_le from public.achats_documents where id = ${L(DOC_REGLE)};`);
+  const avant = etat();
+  await page.evaluate(() => window.setPage('dashboard'));
+  await page.evaluate(() => window.setPage('achats'));
+  // Le module reprend son dernier écran (l'import) : attendre qu'il soit rendu.
+  const bande = page.getByRole('button', { name: 'Vérifier ces dates' });
+  const retour = page.getByRole('button', { name: 'Retour' });
+  await expect(bande.or(retour).first()).toBeVisible({ timeout: 15_000 });
+  if (!(await bande.isVisible())) await retour.first().click();
+  await bande.click();
+  await expect(page.getByText("Facture réglée : fournisseur, numéro, date et montants ne se modifient plus qu'avec le droit de régler les factures.")).toBeVisible({ timeout: 15_000 });
+  for (const libelle of ['Fournisseur', 'Date du document', 'Numéro', 'Total HT', 'Total TTC']) {
+    expect(await page.locator('label').filter({ hasText: libelle }).locator('input').count(), `${libelle} : aucun champ de saisie`).toBe(0);
+  }
+  await expect(page.getByText(NUMEROS[2], { exact: true })).toBeVisible();
+  await expect(page.getByText('01.03.2024', { exact: true })).toBeVisible();
+  await capturer('v2-facture-reglee-figee.png');
+  // L'écran d'import du parcours 5 garde sa ligne « Document non enregistré » :
+  // seul ce qui naît de l'enregistrement compte.
+  const echecs = page.getByText(/Document non enregistré/);
+  const echecsAvant = await echecs.count();
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(page.getByRole('button', { name: 'Terminer' }).first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(/Cette facture est réglée/)).toHaveCount(0);
+  expect(await echecs.count(), 'aucun échec annoncé par l\'enregistrement').toBe(echecsAvant);
+  expect(etat(), 'la facture réglée ne change pas').toBe(avant);
+  test.info().annotations.push({ type: 'facture réglée V2', description: `champs en lecture, enregistrement accepté, état ${avant} inchangé` });
 });
