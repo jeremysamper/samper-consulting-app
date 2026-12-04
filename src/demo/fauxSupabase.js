@@ -199,6 +199,11 @@ const DEFAUTS = {
   taches_faites: { fait_par: () => sessionUid, at: () => new Date().toISOString() },
   room_service_commandes: { articles: [], total: 0, statut: 'recue', portee_sur_note: false, created_by: () => sessionUid },
   sejour_liens: { created_by: () => sessionUid },
+  // Refonte Hôtel, lot 4 : défauts de vigilances et vigilance_lectures (H12).
+  // L'auteur, la levée signée et l'horodatage viennent de vigilances_garde,
+  // reproduit dans avantEcriture.
+  vigilances: { allergenes: [], services: [], consentement: false, statut: 'active', debut: null, fin: null, detail: null, motif_levee: null, leve_par: null, leve_at: null },
+  vigilance_lectures: { lu_par: () => sessionUid, lu_at: () => new Date().toISOString() },
   equipements: { categorie: 'autre', actif: true },
   maintenance_plans: { categorie: 'autre', actif: true },
   ordres_travail: { categorie: 'autre', priorite: 'normale', statut: 'ouvert', created_by: () => sessionUid },
@@ -286,6 +291,10 @@ function gardeEcriture(type, table, nouvelle, ancienne) {
   // Lot 5a des devis : groupe_devis_versions n'est écrite que par le
   // déclencheur des devis ; l'API n'a que la lecture, même message que la base.
   if (table === TABLE_VERSIONS) throw Object.assign(new Error(REFUS_VERSIONS), { code: '42501' });
+  // Refonte Hôtel, H17 : contrainte vigilances_sans_detail, même code que la base.
+  if (table === 'vigilances' && nouvelle?.detail != null) {
+    throw Object.assign(new Error('new row for relation "vigilances" violates check constraint "vigilances_sans_detail"'), { code: '23514' });
+  }
   // Lot 4a des devis : déclencheurs, contraintes et clé étrangère du catalogue.
   if (TABLES_CATALOGUE.includes(table)) {
     const refus = refusCatalogue(type, table, nouvelle, ancienne, db);
@@ -385,6 +394,13 @@ function avantEcriture(type, table, ligne, avant) {
     if (ligne.statut === 'annulee' && avant?.statut !== 'annulee') ligne.annulee_le = maintenant;
   }
   if (table === 'groupe_paiements' && type === 'INSERT') ligne.created_by = sessionUid;
+  // vigilances_garde (H12) : l'auteur à la création, la levée signée et datée,
+  // updated_at à chaque écriture.
+  if (table === 'vigilances') {
+    if (type === 'INSERT') { ligne.created_by = sessionUid; ligne.statut = 'active'; ligne.leve_par = null; ligne.leve_at = null; }
+    if (type === 'UPDATE' && ligne.statut === 'levee' && avant?.statut !== 'levee') { ligne.leve_par = sessionUid; ligne.leve_at = maintenant; }
+    ligne.updated_at = maintenant;
+  }
   // set_updated_at des trois tables du catalogue des devis (lot 4a).
   if (TABLES_CATALOGUE.includes(table) && type === 'UPDATE') ligne.updated_at = maintenant;
   // Déclencheur groupe_evenements_avant_maj : à relire, horodatages de l'état

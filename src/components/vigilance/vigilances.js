@@ -66,7 +66,7 @@ export function mapVigilance(r) {
     hoteId: r.hote_id || null, occupantId: r.occupant_id || null, sejourId: r.sejour_id || null,
     chambreId: r.chambre_id || null, demandeId: r.demande_id || null,
     personne: r.personne || '', allergenes: Array.isArray(r.allergenes) ? r.allergenes : [],
-    libelle: r.libelle || '', detail: r.detail || '', consignes: r.consignes || '',
+    libelle: r.libelle || '', consignes: r.consignes || '',
     services: Array.isArray(r.services) ? r.services : [], consentement: r.consentement === true,
     debut: r.debut || null, fin: r.fin || null, statut: r.statut || 'active',
     motifLevee: r.motif_levee || '', levePar: r.leve_par || null, leveAt: r.leve_at || null,
@@ -183,7 +183,7 @@ export function lecturePar(v, lectures, pole) {
 
 // Valeurs d'insertion d'une vigilance depuis le formulaire, ou { erreur }.
 //   f : { niveau, nature, personneCle, personneTexte, allergenes, libelle,
-//         consignes, detail, services, ficheHote, fin }
+//         consignes, services, ficheHote, fin }
 //   ctx : { sejour, chambre, hote, personnes: [{ cle, nom, occupantId, hoteId }] }
 // La cible : l'occupant choisi, sinon la fiche hôte (avec l'accord du
 // client, pour ses prochains séjours), sinon le séjour, sinon la chambre.
@@ -212,7 +212,6 @@ export function valeursVigilance(f, ctx) {
     allergenes: alimentaire ? allergenes : [],
     libelle,
     consignes: String(f.consignes || '').trim() || null,
-    detail: String(f.detail || '').trim() || null,
     services,
     fin: f.fin || null,
   };

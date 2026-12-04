@@ -11,6 +11,9 @@ import { NATURES, NIVEAUX, SERVICES, natureDe, niveauDe, servicesParDefaut, titr
 // Créer et lever : réception et direction (droit Modifier d'Hébergement,
 // policies vigilances_insert et vigilances_update).
 //
+// Pas de détail médical ici : la colonne detail serait lue par chaque service
+// qui lit la vigilance ; la base la refuse (vigilances_sans_detail, H17).
+//
 // La cible se déduit des choix : la personne choisie (occupant saisi), la
 // fiche du client quand il a donné son accord pour ses prochains séjours,
 // sinon le séjour, sinon la chambre.
@@ -54,7 +57,6 @@ export default function VigilanceForm({ contexte, natureInitiale = 'allergie_ali
     allergenes: [],
     libelle: '',
     consignes: '',
-    detail: '',
     services: servicesParDefaut(nature0.id),
     ficheHote: false,
     fin: '',
@@ -149,9 +151,6 @@ export default function VigilanceForm({ contexte, natureInitiale = 'allergie_ali
         </Champ>
         <Champ label="Consignes pour les services" large>
           <input style={st.champ} value={v.consignes} maxLength={1000} onChange={(e) => maj('consignes', e.target.value)} placeholder="Aucune trace. Plats préparés à part." />
-        </Champ>
-        <Champ label="Détail (réception et direction seulement)" large>
-          <input style={st.champ} value={v.detail} maxLength={2000} onChange={(e) => maj('detail', e.target.value)} placeholder="Gravité dite par le client, réaction connue" />
         </Champ>
       </div>
 

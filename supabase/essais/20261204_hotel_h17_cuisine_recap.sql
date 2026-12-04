@@ -143,7 +143,7 @@ insert into public.sejour_liens (etablissement_id, sejour_id, type, cible_id) va
 
 -- Vigilances, posées sans session (le déclencheur garde alors les valeurs).
 insert into public.vigilances (id, etablissement_id, niveau, nature, cible_type, occupant_id, sejour_id, hote_id, personne, allergenes, libelle, detail, consignes, services, consentement, fin, statut, motif_levee) values
-  ('90000000-0000-4000-a000-000000000001', 'etab-h', 'critique', 'allergie_alimentaire', 'occupant', 'e0000000-0000-4000-a000-000000000002', null, null, 'Lena Keller, 8 ans', '{arachides}', 'Arachides', 'Choc anaphylactique en 2024', 'Aucune trace', '{cuisine,restaurant}', false, null, 'active', null),
+  ('90000000-0000-4000-a000-000000000001', 'etab-h', 'critique', 'allergie_alimentaire', 'occupant', 'e0000000-0000-4000-a000-000000000002', null, null, 'Lena Keller, 8 ans', '{arachides}', 'Arachides', null, 'Aucune trace', '{cuisine,restaurant}', false, null, 'active', null),
   ('90000000-0000-4000-a000-000000000002', 'etab-h', 'information', 'regime', 'sejour', null, 'd0000000-0000-4000-a000-000000000101', null, null, '{}', 'Sans porc', null, null, '{cuisine}', false, null, 'active', null),
   ('90000000-0000-4000-a000-000000000003', 'etab-h', 'critique', 'allergie_entretien', 'sejour', null, 'd0000000-0000-4000-a000-000000000101', null, null, '{}', 'Javel', null, 'Produits sans chlore', '{etages}', false, null, 'active', null),
   ('90000000-0000-4000-a000-000000000004', 'etab-h', 'information', 'preference', 'hote', null, null, 'b0000000-0000-4000-a000-000000000001', 'Anna Keller', '{}', 'Table près de la fenêtre', null, null, '{restaurant}', true, null, 'active', null),
@@ -252,6 +252,19 @@ select essai.verifier('Expiration : rejouée, rien de plus ; la tâche du matin 
 select essai.verifier('Expiration : une vigilance expirée reste close pour une personne',
   essai.code(essai.sous(:'recep', $q$with u as (update public.vigilances set libelle = 'Autre' where libelle = 'Gluten' returning 1) select to_jsonb(count(*)) from u$q$)) = 'VIGILANCE_CLOSE') \g /dev/null
 
+-- ── Détail médical ───────────────────────────────────────────────────────────
+select essai.verifier('Détail : refusé à l''insertion et à la modification (vigilances_sans_detail)',
+  essai.etat(essai.sous(:'recep', $q$with u as (insert into public.vigilances (etablissement_id, niveau, nature, cible_type, sejour_id, libelle, detail, services)
+      values ('etab-h', 'critique', 'allergie_alimentaire', 'sejour', 'd0000000-0000-4000-a000-000000000101', 'Lait', 'Choc en 2024', '{cuisine}') returning 1)
+      select to_jsonb(count(*)) from u$q$)) = '23514'
+  and essai.etat(essai.sous(:'recep', $q$with u as (update public.vigilances set detail = 'Choc en 2024' where libelle = 'Arachides' returning 1)
+      select to_jsonb(count(*)) from u$q$)) = '23514'
+  and essai.etat(essai.sous(:'recep', $q$with u as (insert into public.vigilances (etablissement_id, niveau, nature, cible_type, sejour_id, libelle, services)
+      values ('etab-h', 'information', 'regime', 'sejour', 'd0000000-0000-4000-a000-000000000101', 'Sans lactose', '{cuisine}') returning 1)
+      select to_jsonb(count(*)) from u$q$)) = 'ok',
+  'sans détail, la réception écrit toujours') \g /dev/null
+delete from public.vigilances where libelle = 'Sans lactose';
+
 -- ── Grille de relecture ──────────────────────────────────────────────────────
 select essai.verifier('Relecture : fonctions en SECURITY DEFINER avec search_path fixé',
   (select bool_and(prosecdef and proconfig is not null and array_to_string(proconfig, ',') like '%search_path=public, pg_temp%')
@@ -268,6 +281,7 @@ select essai.verifier('retour arrière : fonctions, tâche et publication retir�
   and not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'vigilance_lectures')
   and (select count(*) from public.vigilances) = 9
   and (select count(*) from public.vigilance_lectures) = 1
+  and not exists (select 1 from pg_constraint where conname = 'vigilances_sans_detail')
   and exists (select 1 from cron.job where jobname = 'hotel-interventions-5h')) \g /dev/null
 
 begin;
@@ -279,6 +293,7 @@ commit;
 select essai.verifier('migration appliquée de nouveau, deux fois de suite (idempotente)',
   to_regprocedure('public.cuisine_recap(text, date)') is not null
   and (select count(*) from cron.job where jobname = 'hotel-vigilances-expiration') = 1
+  and (select count(*) from pg_constraint where conname = 'vigilances_sans_detail') = 1
   and essai.etat(essai.recap(:'cuisinier')) = 'ok') \g /dev/null
 
 -- ----------------------------------------------------------------------------

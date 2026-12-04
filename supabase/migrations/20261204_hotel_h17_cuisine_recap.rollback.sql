@@ -23,3 +23,5 @@ begin
     alter publication supabase_realtime drop table public.vigilance_lectures;
   end if;
 end $$;
+
+alter table public.vigilances drop constraint if exists vigilances_sans_detail;

@@ -25,6 +25,12 @@
 --    Idempotente, appelée par pg_cron chaque matin.
 -- 3. vigilance_lectures dans la publication Realtime : une lecture confirmée
 --    par la cuisine se voit tout de suite à la réception.
+-- 4. vigilances_sans_detail : la colonne detail reste vide. Chaque service
+--    qui lit une vigilance lit la ligne entière (vigilances_select, Realtime) :
+--    un détail médical y serait lu par les étages ou la salle. Il attendra une
+--    table lue par la réception et la direction seules. Le front n'écrit plus
+--    cette colonne. Si une ligne en porte déjà un, la migration échoue en
+--    entier (23514) et rien n'est effacé : relire la ligne d'abord.
 
 -- ── 1. Récapitulatif cuisine ───────────────────────────────────────────────
 create or replace function public.cuisine_recap(p_etab text, p_jour date)
@@ -231,5 +237,16 @@ begin
     where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'vigilance_lectures'
   ) then
     alter publication supabase_realtime add table public.vigilance_lectures;
+  end if;
+end $$;
+
+-- ── 4. Pas de détail médical sur la vigilance ──────────────────────────────
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'vigilances_sans_detail' and conrelid = 'public.vigilances'::regclass
+  ) then
+    alter table public.vigilances add constraint vigilances_sans_detail check (detail is null);
   end if;
 end $$;

@@ -103,6 +103,7 @@ test('formulaire : cible occupant, fiche hôte avec accord, séjour, chambre', (
   assert.equal(occ.valeurs.personne, 'Lena Keller (8 ans)');
   assert.deepEqual(occ.valeurs.allergenes, ['arachides']);
   assert.deepEqual(occ.valeurs.services, ['cuisine']);
+  assert.equal('detail' in occ.valeurs, false, 'aucun détail médical écrit sur la vigilance');
 
   const fiche = valeursVigilance({ ...base, personneCle: 'hote:h1', ficheHote: true }, { sejour, hote: { id: 'h1' }, personnes });
   assert.equal(fiche.valeurs.cible_type, 'hote');
