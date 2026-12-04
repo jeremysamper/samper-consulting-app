@@ -1,8 +1,16 @@
 // Garde de chevauchement sur shifts (lot P0-B-E3, E3-C2) : prototype en
-// variante locale, jamais livré. La variante (variantes/e3c2-garde-
-// chevauchement.sql) est posée dans chaque portée, maison puis toutes, puis
-// retirée dans un finally ; le schéma public est comparé octet pour octet
-// avant et après (inventaire). Toute garde sur shifts attend l'arbitrage.
+// variante locale, jamais livré. Deux variantes, chacune posée dans chaque
+// portée, maison puis toutes, puis retirée dans un finally ; le schéma public
+// est comparé octet pour octet avant et après (inventaire). Toute garde sur
+// shifts attend l'arbitrage.
+//   - par ligne (variantes/e3c2-garde-chevauchement.sql) : verrous pris ligne
+//     après ligne ;
+//   - par instruction (variantes/e3c2-garde-chevauchement-instruction.sql) :
+//     clés de toute l'instruction rassemblées, triées, prises dans l'ordre.
+// Verrous mortels (40P01), mesurés dans les deux : un ajout direct de deux
+// lignes à dates décroissantes contre planning_appliquer, et une mise à jour
+// directe d'un horaire que le moteur remplace au même moment (avec un témoin
+// sans garde).
 //
 // Exigences du superviseur, une par test :
 //   - une mise à jour qui ne change ni la personne, ni le jour, ni le début,
@@ -32,15 +40,29 @@ import { ecrireDuplication, propositionDe } from '../../src/modules/planning/ecr
 import { horaireDepuisLigne, ligneDepuisHoraire } from '../../src/modules/planning/horairesLignes.js';
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
-const POSE = fs.readFileSync(path.join(ICI, 'variantes', 'e3c2-garde-chevauchement.sql'), 'utf8');
-const RETRAIT = fs.readFileSync(path.join(ICI, 'variantes', 'e3c2-garde-chevauchement.retrait.sql'), 'utf8');
+const lireVariante = (fichier) => fs.readFileSync(path.join(ICI, 'variantes', fichier), 'utf8');
+const VARIANTES = {
+  ligne: {
+    pose: lireVariante('e3c2-garde-chevauchement.sql'),
+    retrait: lireVariante('e3c2-garde-chevauchement.retrait.sql'),
+    attendus: (p) => [`AFTER INSERT OR UPDATE OF user_id, etablissement_id, date, debut, fin ON public.shifts FOR EACH ROW EXECUTE FUNCTION shifts_garde_chevauchement('${p}')`],
+  },
+  instruction: {
+    pose: lireVariante('e3c2-garde-chevauchement-instruction.sql'),
+    retrait: lireVariante('e3c2-garde-chevauchement-instruction.retrait.sql'),
+    attendus: (p) => [
+      `trg_shifts_garde_chevauchement_ins AFTER INSERT ON public.shifts REFERENCING NEW TABLE AS nouveaux FOR EACH STATEMENT EXECUTE FUNCTION shifts_garde_chevauchement_instruction('${p}')`,
+      `trg_shifts_garde_chevauchement_maj AFTER UPDATE ON public.shifts REFERENCING OLD TABLE AS anciens NEW TABLE AS nouveaux FOR EACH STATEMENT EXECUTE FUNCTION shifts_garde_chevauchement_instruction('${p}')`,
+    ],
+  },
+};
 const PORTEES = ['maison', 'toutes'];
 const B02A = 'b4fffa2c4e626454d4d7e31c0b58d1da';
 const MESSAGE = 'Cet horaire chevauche un autre horaire de la même personne.';
 
 const MARQUE = `essai-e3c2-${Date.now().toString(36)}`;
 const L = sqlTexte;
-const MAISONS = ['pt', 'conc', 'm1', 'm2'];
+const MAISONS = ['pt', 'conc', 'm1', 'm2', 'vm'];
 const H = Object.fromEntries(MAISONS.map((m) => [m, `${MARQUE}-${m}`]));
 const TOUTES = Object.values(H);
 const comptes = [];
@@ -66,16 +88,19 @@ const jour = (debut, i) => {
 const pause = (ms) => new Promise((r) => { setTimeout(r, ms); });
 const codeDe = (e) => (e ? `${e.code || ''} ${e.details || ''}`.trim() : 'aucune');
 
-function poserGarde(portee) {
+function poserGarde(nom, portee) {
   if (!PORTEES.includes(portee)) throw new Error(`portée inconnue : ${portee}`);
   // Remplacement par fonction : une chaîne de remplacement interpréterait les $.
-  psql(POSE.replace("'__PORTEE__'", () => `'${portee}'`));
-  const def = psql(`select pg_get_triggerdef(oid) from pg_trigger where tgrelid = 'public.shifts'::regclass and tgname = 'trg_shifts_garde_chevauchement';`);
-  assert.ok(def.includes(`AFTER INSERT OR UPDATE OF user_id, etablissement_id, date, debut, fin ON public.shifts FOR EACH ROW EXECUTE FUNCTION shifts_garde_chevauchement('${portee}')`), def);
+  psql(VARIANTES[nom].pose.replaceAll("'__PORTEE__'", () => `'${portee}'`));
+  const defs = psql(`select string_agg(pg_get_triggerdef(oid), E'\\n' order by tgname) from pg_trigger
+    where tgrelid = 'public.shifts'::regclass and tgname like 'trg\\_shifts\\_garde\\_chevauchement%';`);
+  const attendus = VARIANTES[nom].attendus(portee);
+  assert.equal(defs.split('\n').length, attendus.length, defs);
+  for (const a of attendus) assert.ok(defs.includes(a), `${a}\n${defs}`);
 }
-const retirerGarde = () => psql(RETRAIT);
-const gardePosee = () => psql(`select count(*) from pg_trigger where tgname = 'trg_shifts_garde_chevauchement';`) !== '0'
-  || psql(`select (to_regprocedure('public.shifts_garde_chevauchement()') is not null)::text;`) === 'true';
+const retirerGarde = (nom) => psql(VARIANTES[nom].retrait);
+const gardePosee = () => psql(`select count(*) from pg_trigger where tgname like 'trg\\_shifts\\_garde\\_chevauchement%';`) !== '0'
+  || psql(`select (to_regprocedure('public.shifts_garde_chevauchement()') is not null or to_regprocedure('public.shifts_garde_chevauchement_instruction()') is not null)::text;`) === 'true';
 
 async function compteEssai(libelle, role, maisons = TOUTES) {
   const email = `${MARQUE}-${libelle}@essai.test`;
@@ -187,7 +212,9 @@ insert into public.reglages_maison (etablissement_id, pointage) values (${L(H.pt
   patron = await compteEssai('patron', 'patron');
   responsable = await compteEssai('responsable', 'resp_cuisine');
   patronSeul = await compteEssai('patron-seul', 'patron', [H.m1]);
-  for (const portee of PORTEES) pointeurs[portee] = await compteEssai(`pointeur-${portee}`, 'cuisinier', [H.pt]);
+  for (const nom of Object.keys(VARIANTES)) {
+    for (const portee of PORTEES) pointeurs[`${nom}-${portee}`] = await compteEssai(`pointeur-${nom}-${portee}`, 'cuisinier', [H.pt]);
+  }
   const jeton = crypto.randomBytes(32).toString('hex');
   borne = { jeton, id: psql(`insert into public.bornes_pointage (etablissement_id, nom, jeton_empreinte)
     values (${L(H.pt)}, ${L(`${MARQUE}-borne`)}, public.pointage_empreinte(${L(jeton)})) returning id;`) };
@@ -195,7 +222,7 @@ insert into public.reglages_maison (etablissement_id, pointage) values (${L(H.pt
 
 after(async () => {
   // Filet : la variante ne reste jamais posée, même après un échec.
-  if (gardePosee()) retirerGarde();
+  if (gardePosee()) Object.keys(VARIANTES).forEach(retirerGarde);
   for (const client of clients) {
     await client.removeAllChannels?.();
     client.realtime?.disconnect?.();
@@ -235,11 +262,12 @@ delete from public.profiles where id in (${ids});`);
 });
 
 // Chevauchements déjà là, posés avant la garde.
-function historiques(portee) {
-  const P = pointeurs[portee];
+function historiques(nom, portee) {
+  const P = pointeurs[`${nom}-${portee}`];
   const demain = jour(JOUR, 1);
   const hier = jour(JOUR, -1);
-  const code = (k) => String(1000 + ((PORTEES.indexOf(portee) * 10 + k) % 9000));
+  const rang = Object.keys(VARIANTES).indexOf(nom) * PORTEES.length + PORTEES.indexOf(portee);
+  const code = (k) => String(1000 + ((rang * 10 + k) % 9000));
   const q = { Q1: personne([H.pt], 'borne-arrivee'), Q2: personne([H.pt], 'borne-depart'), Q3: personne([H.pt], 'borne-hors') };
   Object.entries(q).forEach(([, id], k) => psql(`insert into public.pointage_codes (user_id, etablissement_id, code_empreinte)
     values (${L(id)}, ${L(H.pt)}, public.pointage_empreinte(${L(`${H.pt}:${code(k + 1)}`)}));`));
@@ -421,22 +449,122 @@ async function deuxMaisons(t, portee) {
   t.diagnostic(`moteur de la maison 1, personne prise dans la maison 2 : ${codeDe(r.err)} ; ajouts parallèles dans deux maisons : ${codeDe(second.error)} après ${ms} ms ; chevauchements ${chevauchements(pm)} et ${chevauchements(pc)}`);
 }
 
-for (const portee of PORTEES) {
-  test(`variante E3-C2, portée ${portee} (prototype local, jamais livré) : pointages et clés inchangées passent sur un chevauchement déjà là, refus stable, concurrence fermée ; remise octet pour octet`, async (t) => {
-    const avant = inventaire();
-    const d = historiques(portee);
-    poserGarde(portee);
-    try {
-      await t.test('clé inchangée jamais contrôlée ; clé changée contrôlée', (st) => cleInchangee(st, d));
-      await t.test('pointages, borne et clôture d\'office passent', (st) => pointages(st, d));
-      await t.test('refus stable, rien sur une autre maison', (st) => refusStable(st, portee));
-      await t.test('moteur et ajout direct, les deux ordres', (st) => concurrence(st, portee));
-      await t.test('même personne dans deux maisons', (st) => deuxMaisons(st, portee));
-    } finally {
-      retirerGarde();
-    }
-    assert.equal(gardePosee(), false);
-    assert.equal(inventaire(), avant, 'schéma public remis octet pour octet');
-    t.diagnostic(`schéma public : ${avant}`);
-  });
+// Attend que n sessions de la base soient en attente d'un verrou. Rend la
+// durée d'attente, ou null si le scénario ne s'établit pas dans le délai.
+async function attenteVerrous(n, delai = 3000) {
+  const t0 = Date.now();
+  for (;;) {
+    const k = Number(psql(`select count(*) from pg_stat_activity where datname = current_database() and backend_type = 'client backend' and wait_event_type = 'Lock';`));
+    if (k >= n) return Date.now() - t0;
+    if (Date.now() - t0 > delai) return null;
+    await pause(50);
+  }
+}
+const issue = (e) => (e ? `${e.code}${e.details && e.code !== '40P01' ? ` ${e.details}` : ''}` : 'passe');
+
+// Ajout direct de deux lignes à dates décroissantes contre le moteur. Un
+// verrou de départ tient le quatrième jour de la semaine copiée : le moteur,
+// qui prend ses clés dans l'ordre des jours, s'y arrête en tenant la veille et
+// les trois premiers jours. L'ajout direct écrit le lendemain de la semaine,
+// puis son premier jour. Par ligne, il prend les clés du lendemain (libres),
+// puis attend la veille (tenue par le moteur) ; le moteur, libéré, attend
+// alors ces clés-là : cycle. Par instruction, l'ajout attend la veille sans
+// rien tenir.
+async function verrouInsertion(t, nom, portee) {
+  const maison = H.vm;
+  const X = personne([maison], `vi-x-${nom}-${portee}`);
+  const Y = personne([maison], `vi-y-${nom}-${portee}`);
+  for (let i = 0; i < 6; i += 1) poser(maison, X, jour(SOURCE, i), '09:00', '14:00');
+  const op = operation(maison, { remplacer: false, personneId: X });
+  const { plan, remplaces } = await planDe(patron, maison, { remplacer: false, personneId: X });
+  assert.equal(plan.aCreer.length, 6);
+  const bloqueur = await enFond(`vi-${nom}-${portee}`, `select pg_advisory_xact_lock(pg_catalog.hashtextextended(${L(`planning|${maison}|${jour(CIBLE, 3)}`)}, 0));`, 4);
+  const t0 = Date.now();
+  const moteur = appliquer(patron, op, plan, remplaces).then(({ err }) => ({ err, ms: Date.now() - t0 }));
+  const attenteMoteur = await attenteVerrous(1);
+  const lignes = [jour(CIBLE, 6), jour(CIBLE, 0)].map((date) => ligneDepuisHoraire({ etablissementId: maison, userId: Y, date, debut: '07:00', fin: '08:30', poste: 'cuisinier' }, nouvelId('vi')));
+  const direct = responsable.client.from('shifts').insert(lignes).select('id').then(({ error }) => ({ err: error, ms: Date.now() - t0 }));
+  const attenteDeux = await attenteVerrous(2);
+  const [m, d] = await Promise.all([moteur, direct]);
+  await bloqueur.fin;
+  assert.ok(attenteMoteur !== null && attenteDeux !== null, `scénario établi avant la fin du verrou de départ (${attenteMoteur} ms, ${attenteDeux} ms)`);
+  const mortels = [m.err, d.err].filter((e) => e?.code === '40P01').length;
+  if (nom === 'ligne') {
+    assert.equal(mortels, 1, `un verrou mortel attendu : moteur ${issue(m.err)}, ajout direct ${issue(d.err)}`);
+  } else {
+    assert.equal(m.err, null, `moteur : ${issue(m.err)}`);
+    assert.equal(d.err, null, `ajout direct : ${issue(d.err)}`);
+    assert.equal(operationValidee(op), '1');
+  }
+  t.diagnostic(`moteur ${issue(m.err)} après ${m.ms} ms ; ajout direct à dates décroissantes ${issue(d.err)} après ${d.ms} ms ; verrous mortels ${mortels}`);
+  return { moteur: issue(m.err), direct: issue(d.err), mortels };
+}
+
+// Mise à jour directe d'un horaire que le moteur remplace au même moment. Un
+// verrou de départ tient le profil de la personne : le moteur s'y arrête après
+// avoir pris ses clés du jour, avant de verrouiller l'horaire. La mise à jour
+// verrouille l'horaire (sa ligne), puis la garde attend une clé du jour, que
+// le moteur tient ; le moteur, libéré, attend la ligne : cycle, dans les deux
+// variantes. Sans garde (témoin), la mise à jour ne prend aucune clé : elle
+// passe, et le moteur refuse ensuite son aperçu périmé.
+async function verrouMiseAJour(t, nom, portee) {
+  const maison = H.vm;
+  const X = personne([maison], `vm-${nom}-${portee}`);
+  poser(maison, X, jour(SOURCE, 2), '09:00', '14:00');
+  const T = poser(maison, X, jour(CIBLE, 2), '15:00', '19:00');
+  const op = operation(maison, { remplacer: true, personneId: X });
+  const { plan, remplaces } = await planDe(patron, maison, { remplacer: true, personneId: X });
+  assert.deepEqual(plan.aSupprimer, [T]);
+  const bloqueur = await enFond(`vm-${nom}-${portee}`, `select 1 from public.profiles where id = ${L(X)} for update;`, 4);
+  const t0 = Date.now();
+  const moteur = appliquer(patron, op, plan, remplaces).then(({ err }) => ({ err, ms: Date.now() - t0 }));
+  const attenteMoteur = await attenteVerrous(1);
+  const direct = patron.client.from('shifts').update({ debut: '16:00' }).eq('id', T).select('id').then(({ error }) => ({ err: error, ms: Date.now() - t0 }));
+  const attenteDeux = nom === 'sans-garde' ? 0 : await attenteVerrous(2);
+  const [m, d] = await Promise.all([moteur, direct]);
+  await bloqueur.fin;
+  assert.ok(attenteMoteur !== null && attenteDeux !== null, `scénario établi avant la fin du verrou de départ (${attenteMoteur} ms, ${attenteDeux} ms)`);
+  const mortels = [m.err, d.err].filter((e) => e?.code === '40P01').length;
+  const t2 = ligne(T);
+  const etat = t2 ? `horaire gardé, début ${t2.debut}` : 'horaire remplacé par la copie';
+  if (nom === 'sans-garde') {
+    assert.equal(d.err, null, `mise à jour directe : ${issue(d.err)}`);
+    assert.equal(`${m.err?.code} ${m.err?.details}`, '40001 PLANNING_APERCU_PERIME', `moteur : ${issue(m.err)}`);
+    assert.equal(mortels, 0);
+  } else {
+    assert.equal(mortels, 1, `un verrou mortel attendu : moteur ${issue(m.err)}, mise à jour ${issue(d.err)}`);
+  }
+  // Rien de perdu : soit l'horaire et sa mise à jour, soit la copie du moteur.
+  assert.ok(t2 ? t2.debut === (d.err ? '15:00:00' : '16:00:00') : operationValidee(op) === '1', etat);
+  t.diagnostic(`moteur ${issue(m.err)} après ${m.ms} ms ; mise à jour directe ${issue(d.err)} après ${d.ms} ms ; verrous mortels ${mortels} ; ${etat}`);
+  return { moteur: issue(m.err), direct: issue(d.err), mortels };
+}
+
+test('témoin sans garde : mise à jour directe d\'un horaire que le moteur remplace au même moment, aucun verrou mortel', async (t) => {
+  assert.equal(gardePosee(), false);
+  await verrouMiseAJour(t, 'sans-garde', 'aucune');
+});
+
+for (const nom of Object.keys(VARIANTES)) {
+  for (const portee of PORTEES) {
+    test(`variante E3-C2 par ${nom}, portée ${portee} (prototype local, jamais livré) : pointages et clés inchangées passent sur un chevauchement déjà là, refus stable, concurrence fermée, verrous mortels mesurés ; remise octet pour octet`, async (t) => {
+      const avant = inventaire();
+      const d = historiques(nom, portee);
+      poserGarde(nom, portee);
+      try {
+        await t.test('clé inchangée jamais contrôlée ; clé changée contrôlée', (st) => cleInchangee(st, d));
+        await t.test('pointages, borne et clôture d\'office passent', (st) => pointages(st, d));
+        await t.test('refus stable, rien sur une autre maison', (st) => refusStable(st, portee));
+        await t.test('moteur et ajout direct, les deux ordres', (st) => concurrence(st, portee));
+        await t.test('même personne dans deux maisons', (st) => deuxMaisons(st, portee));
+        await t.test('verrou mortel : ajout direct à dates décroissantes contre le moteur', (st) => verrouInsertion(st, nom, portee));
+        await t.test('verrou mortel : mise à jour directe d\'un horaire que le moteur remplace', (st) => verrouMiseAJour(st, nom, portee));
+      } finally {
+        retirerGarde(nom);
+      }
+      assert.equal(gardePosee(), false);
+      assert.equal(inventaire(), avant, 'schéma public remis octet pour octet');
+      t.diagnostic(`schéma public : ${avant}`);
+    });
+  }
 }
