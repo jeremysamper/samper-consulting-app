@@ -433,24 +433,55 @@ rollback;`);
   assert.match(r, /role=true:true/, 'case du rôle lue');
 });
 
-testSchema('migration : rejeu idempotent, retour arrière (l\'ancienne règle revient), rejeu du retour, reprise ; aucune donnée touchée', () => {
-  const sansTransaction = (f) => fs.readFileSync(f, 'utf8').split(/\r?\n/).filter((l) => !/^\s*(begin|commit)\s*;\s*$/i.test(l)).join('\n');
+// ── Migration, rejeu et ordre avec P0-B-23 (P0-B-22-PRE) ───────────────────
+
+const sansTransaction = (f) => fs.readFileSync(f, 'utf8').split(/\r?\n/).filter((l) => !/^\s*(begin|commit)\s*;\s*$/i.test(l)).join('\n');
+/** Le fichier sans son bloc de garde : ce que faisait le rejeu avant P0-B-22-PRE. */
+const sansGarde = (f) => sansTransaction(f).replace(/do \$garde\$[\s\S]*?\$garde\$;/, '');
+// État de P0-B-23 : policies du stockage qui lisent document_fichier_lisible, fonction, déclencheurs.
+const ETAT23 = `(select count(*) from pg_policies where schemaname = 'storage' and policyname in ('documents_storage_select', 'documents_storage_update', 'documents_storage_delete')
+    and coalesce(qual, '') like '%document_fichier_lisible%')
+  || ':' || (to_regprocedure('public.document_fichier_lisible(text, text, timestamptz)') is not null)
+  || ':' || (select count(*) from pg_trigger where tgrelid = 'public.documents'::regclass and tgname in ('trg_documents_garde_fichier', 'trg_documents_noter_retrait'))`;
+// Empreinte des définitions effectives : policies de documents et du bucket,
+// fonctions (corps et droits), déclencheurs, journal (RLS et droits).
+const EMPREINTE = `(select 'p:' || md5(coalesce(string_agg(schemaname || '.' || tablename || '.' || policyname || '|' || cmd || '|' || array_to_string(roles, ',') || '|' || coalesce(qual, '') || '|' || coalesce(with_check, ''), chr(10) order by schemaname, tablename, policyname), ''))
+     from pg_policies where (schemaname = 'public' and tablename in ('documents', 'documents_fichiers_retires')) or (schemaname = 'storage' and tablename = 'objects' and policyname like 'documents_storage_%'))
+  || ' f:' || (select md5(coalesce(string_agg(p.proname || '|' || md5(pg_get_functiondef(p.oid)) || '|' || coalesce(array_to_string(p.proacl, ','), ''), chr(10) order by p.proname), ''))
+     from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'public' and p.proname in ('documents_stockage_ecriture', 'user_peut_ouvrir', 'documents_garde_etablissement', 'document_fichier_lisible', 'documents_garde_fichier', 'documents_noter_retrait', 'document_visible', 'document_objet_visible'))
+  || ' t:' || (select md5(coalesce(string_agg(pg_get_triggerdef(t.oid), chr(10) order by t.tgname), '')) from pg_trigger t where t.tgrelid = 'public.documents'::regclass and not t.tgisinternal)
+  || ' j:' || coalesce((select c.relrowsecurity || '|' || coalesce(array_to_string(c.relacl, ','), '') from pg_class c where c.oid = to_regclass('public.documents_fichiers_retires')), 'absent')`;
+const MIGRATION_23 = fichier('20261204_documents_fichiers_orphelins.sql');
+const RETOUR_23 = fichier('20261204_documents_fichiers_orphelins.rollback.sql');
+const lignesSortie = (sortie) => Object.fromEntries(sortie.split(/\r?\n/).map((l) => /^([a-z_0-9]+)=(.*)$/.exec(l)).filter(Boolean).map((m) => [m[1], m[2]]));
+
+testSchema('migration, séquences 1 et 2 : P0-B-11 seule (rejeu idempotent, retour arrière, rejeu du retour, reprise), puis P0-B-11 suivie de P0-B-23 ; aucune donnée touchée', async () => {
   const doc = nom('migration');
-  const ETAT = `(select count(*) from pg_policies where policyname in ('documents_insert', 'documents_update', 'documents_delete', 'documents_storage_insert', 'documents_storage_update', 'documents_storage_delete')
-      and (coalesce(qual, '') || coalesce(with_check, '')) ~ '(user_peut_gerer|documents_stockage_ecriture)')
-    || ':' || (to_regprocedure('public.documents_stockage_ecriture(text, text, text)') is not null)
-    || ':' || (select count(*) from pg_trigger where tgname = 'trg_documents_garde_etablissement')`;
-  const DONNEES = `(select count(*) || ':' || md5(coalesce(string_agg(id || etablissement_id || nom || coalesce(storage_path, ''), ',' order by id), '')) from public.documents where id not like 'essai%')`;
-  const renommer = (cle, etiquette) => `set local role authenticated;
+  const orphelin = `${A}/${nom('orphelin-migration')}.pdf`;
+  assert.equal((await service.storage.from('documents').upload(orphelin, PDF, TYPE)).error, null);
+  try {
+    const ETAT = `(select count(*) from pg_policies where policyname in ('documents_insert', 'documents_update', 'documents_delete', 'documents_storage_insert', 'documents_storage_update', 'documents_storage_delete')
+        and (coalesce(qual, '') || coalesce(with_check, '')) ~ '(user_peut_gerer|documents_stockage_ecriture)')
+      || ':' || (to_regprocedure('public.documents_stockage_ecriture(text, text, text)') is not null)
+      || ':' || (select count(*) from pg_trigger where tgname = 'trg_documents_garde_etablissement')`;
+    const DONNEES = `(select count(*) || ':' || md5(coalesce(string_agg(id || etablissement_id || nom || coalesce(storage_path, ''), ',' order by id), '')) from public.documents where id not like 'essai%')`;
+    const sous = (cle, requete) => `set local role authenticated;
 select set_config('request.jwt.claims', json_build_object('sub', ${L(id(cle))}, 'role', 'authenticated')::text, true);
-with u as (update public.documents set nom = 'renommé' where id = ${L(doc)} returning 1) select '${etiquette}=' || count(*) from u;
-reset role;`;
-  // Phase schéma (un fichier à la fois, après les tests comportementaux) : aucune
-  // relance, un verrou mortel (40P01) fait échouer le test.
-  const sortie = psql(`begin;
+${requete}
+reset role;
+select set_config('request.jwt.claims', '', true);`;
+    const renommer = (cle, etiquette) => sous(cle, `with u as (update public.documents set nom = 'renommé' where id = ${L(doc)} returning 1) select '${etiquette}=' || count(*) from u;`);
+    const vu = (etiquette) => sous('cuisinier_alpha', `select '${etiquette}=' || count(*) from storage.objects where bucket_id = 'documents' and name = ${L(orphelin)};`);
+    // Phase schéma (un fichier à la fois) : aucune relance, un verrou mortel fait échouer le test.
+    const r = lignesSortie(psql(`begin;
 insert into public.documents (id, etablissement_id, type, nom) values (${L(doc)}, ${L(A)}, 'folder', 'Essai migration');
-select 'depart=' || ${ETAT};
+select 'depart=' || ${ETAT} || '/' || ${ETAT23};
+select 'empreinte_depart=' || ${EMPREINTE};
 select 'donnees=' || ${DONNEES};
+${sansTransaction(RETOUR_23)}
+select 'seule=' || ${ETAT} || '/' || ${ETAT23};
+${renommer('serveur_alpha', 'seule_serveur')}
+${renommer('patron_alpha', 'seule_patron')}
 ${sansTransaction(MIGRATION)}
 select 'rejeu=' || ${ETAT};
 ${renommer('serveur_alpha', 'avec')}
@@ -463,19 +494,91 @@ ${sansTransaction(MIGRATION)}
 select 'reprise=' || ${ETAT};
 ${renommer('cuisinier_alpha', 'reprise_cuisinier')}
 ${renommer('patron_alpha', 'reprise_patron')}
+${vu('vu_sans23')}
+${sansTransaction(MIGRATION_23)}
+select 'avec23=' || ${ETAT} || '/' || ${ETAT23};
+${vu('vu_avec23')}
+select 'empreinte_fin=' || ${EMPREINTE};
 select 'donnees_fin=' || ${DONNEES};
-rollback;`);
-  const r = Object.fromEntries(sortie.split(/\r?\n/).map((l) => /^([a-z_]+)=(.*)$/.exec(l)).filter(Boolean).map((m) => [m[1], m[2]]));
-  assert.equal(r.depart, '6:true:1', 'migration installée dans la base locale');
-  assert.equal(r.rejeu, '6:true:1');
-  assert.equal(r.avec, '0', 'avec la migration, le serveur ne renomme pas');
-  assert.equal(r.retour, '0:false:0');
-  assert.equal(r.sans, '1', 'sans elle, il renomme (comportement d\'avant)');
-  assert.equal(r.retour_rejeu, '0:false:0');
-  assert.equal(r.reprise, '6:true:1');
-  assert.equal(r.reprise_cuisinier, '0');
-  assert.equal(r.reprise_patron, '1');
-  assert.equal(r.donnees_fin, r.donnees, 'ni l\'aller ni le retour ne touchent aux documents');
-  assert.equal(psql(`select ${ETAT};`), r.depart, 'état d\'origine après l\'annulation');
-  assert.equal(ligne(doc), 'absente');
+rollback;`));
+    assert.equal(r.depart, '6:true:1/3:true:2', 'P0-B-11 et P0-B-23 installées dans la base locale');
+    assert.equal(r.seule, '6:true:1/0:false:0', 'séquence 1 : P0-B-11 seule, ses policies en place');
+    assert.equal(r.seule_serveur, '0', 'P0-B-11 seule : le serveur ne renomme pas');
+    assert.equal(r.seule_patron, '1', 'P0-B-11 seule : le patron renomme');
+    assert.equal(r.rejeu, '6:true:1', 'sans P0-B-23, le rejeu de P0-B-11 reste idempotent');
+    assert.equal(r.avec, '0');
+    assert.equal(r.retour, '0:false:0');
+    assert.equal(r.sans, '1', 'sans P0-B-11, le serveur renomme (comportement d\'avant)');
+    assert.equal(r.retour_rejeu, '0:false:0');
+    assert.equal(r.reprise, '6:true:1');
+    assert.equal(r.reprise_cuisinier, '0');
+    assert.equal(r.reprise_patron, '1');
+    assert.equal(r.vu_sans23, '1', 'P0-B-11 seule : l\'orphelin se lit par la maison (défaut corrigé par P0-B-23)');
+    assert.equal(r.avec23, '6:true:1/3:true:2', 'séquence 2 : P0-B-11 puis P0-B-23');
+    assert.equal(r.vu_avec23, '0', 'P0-B-23 par-dessus : l\'orphelin est fermé');
+    assert.equal(r.empreinte_fin, r.empreinte_depart, 'la chaîne dans l\'ordre redonne exactement les définitions installées');
+    assert.equal(r.donnees_fin, r.donnees, 'ni l\'aller ni le retour ne touchent aux documents');
+    assert.equal(psql(`select ${ETAT} || '/' || ${ETAT23};`), r.depart, 'état d\'origine après l\'annulation');
+    assert.equal(ligne(doc), 'absente');
+  } finally {
+    await service.storage.from('documents').remove([orphelin]);
+  }
+});
+
+testSchema('P0-B-22-PRE, séquences 3 à 5 : rejeu de P0-B-11 et son retour arrière refusés sous P0-B-23 (rien ne change, parcours Storage intacts), rejeu de P0-B-23 sans changement, ordre sûr démontré ; témoin : sans la garde, le rejeu affaiblissait P0-B-23', async () => {
+  const orphelin = `${A}/${nom('orphelin-rejeu')}.pdf`;
+  assert.equal((await service.storage.from('documents').upload(orphelin, PDF, TYPE)).error, null);
+  const suivi = await fichierSuivi();
+  try {
+    const avant = psql(`select ${EMPREINTE};`);
+    assert.equal(psql(`select ${ETAT23};`), '3:true:2', 'P0-B-23 installée');
+
+    // Témoin, en transaction annulée : le fichier sans sa garde (rejeu d'avant P0-B-22-PRE).
+    const temoin = lignesSortie(psql(`begin;
+${sansGarde(MIGRATION)}
+select 'temoin=' || ${ETAT23};
+rollback;`));
+    assert.equal(temoin.temoin, '1:true:2', 'sans la garde, le rejeu remettait les policies de remplacement et de retrait de P0-B-11 (seule la lecture gardait P0-B-23)');
+
+    // Séquence 3 : rejeu réel du fichier tel qu'il est livré (avec begin et commit).
+    let refus = null;
+    try { psql(fs.readFileSync(MIGRATION, 'utf8')); } catch (e) { refus = String(e.stderr || e.message); }
+    assert.ok(refus, 'le rejeu de P0-B-11 sous P0-B-23 échoue');
+    assert.match(refus, /DOCUMENTS_REJEU_REFUSE/, 'refus explicite et nommé');
+    assert.equal(psql(`select ${EMPREINTE};`), avant, 'rejeu refusé : aucune définition ne change');
+
+    // Séquence 5 : retour arrière réel de P0-B-11 dans le mauvais ordre.
+    refus = null;
+    try { psql(fs.readFileSync(RETOUR, 'utf8')); } catch (e) { refus = String(e.stderr || e.message); }
+    assert.ok(refus, 'le retour arrière de P0-B-11 sous P0-B-23 échoue');
+    assert.match(refus, /DOCUMENTS_RETOUR_REFUSE/);
+    assert.equal(psql(`select ${EMPREINTE};`), avant, 'retour refusé : aucune définition ne change');
+
+    // Parcours Storage effectifs après les deux refus : P0-B-11 et P0-B-23 tiennent.
+    const s = c.patron_alpha.storage.from('documents');
+    assert.ok((await s.update(orphelin, AUTRE, TYPE)).error, 'le patron ne remplace pas un fichier sans ligne (P0-B-23)');
+    assert.equal((await retirer(c.patron_alpha, orphelin)).retires, 0, 'ni ne le retire');
+    assert.equal((await c.cuisinier_alpha.storage.from('documents').download(orphelin)).error ? 'refusé' : 'lu', 'refusé', 'la maison ne lit pas l\'orphelin');
+    assert.ok((await c.serveur_alpha.storage.from('documents').update(suivi.chemin, AUTRE, TYPE)).error, 'le serveur ne remplace pas un fichier suivi (P0-B-11)');
+    assert.equal((await c.serveur_alpha.from('documents').update({ nom: 'renommé' }).eq('id', suivi.doc).select('id')).data?.length || 0, 0, 'ni ne renomme sa ligne');
+    assert.equal(await contenu(orphelin).then((b) => b && b.equals(PDF)), true, 'contenu intact');
+
+    // Séquence 4 et ordre sûr, en transaction annulée.
+    const r = lignesSortie(psql(`begin;
+${sansTransaction(MIGRATION_23)}
+select 'rejeu23=' || ${EMPREINTE};
+${sansTransaction(RETOUR_23)}
+${sansTransaction(RETOUR)}
+select 'sans_les_deux=' || ${ETAT23} || '/' || (to_regprocedure('public.documents_stockage_ecriture(text, text, text)') is not null);
+${sansTransaction(MIGRATION)}
+${sansTransaction(MIGRATION_23)}
+select 'ordre_sur=' || ${EMPREINTE};
+rollback;`));
+    assert.equal(r.rejeu23, avant, 'séquence 4 : le rejeu de P0-B-23 ne change aucune définition');
+    assert.equal(r.sans_les_deux, '0:false:0/false', 'ordre sûr : retour de P0-B-23 puis de P0-B-11, accepté');
+    assert.equal(r.ordre_sur, avant, 'P0-B-11 puis P0-B-23 rejouées redonnent les mêmes définitions');
+    assert.equal(psql(`select ${EMPREINTE};`), avant, 'état d\'origine après l\'annulation');
+  } finally {
+    await service.storage.from('documents').remove([orphelin]);
+  }
 });

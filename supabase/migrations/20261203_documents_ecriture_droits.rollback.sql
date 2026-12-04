@@ -12,11 +12,33 @@
 -- Attention : rend à tout compte actif de la maison qui voit un document le
 -- droit de le remplacer, de le déplacer et de le supprimer (défaut P0-B-11).
 -- Idempotent.
+--
+-- Ordre (P0-B-22-PRE, 04.12.2026) : refusé tant que
+-- 20261204_documents_fichiers_orphelins (P0-B-23) est installée (55000,
+-- DOCUMENTS_RETOUR_REFUSE), rien n'est fait. Joué sous elle, il remettrait
+-- les policies de remplacement et de retrait du lot 5 à la place de celles de
+-- P0-B-23 et retirerait documents_stockage_ecriture, que son propre retour
+-- arrière relit. Ordre sûr : retour arrière de P0-B-23, puis celui-ci.
 -- =============================================================================
 
 begin;
 
 set local lock_timeout = '3s';
+
+do $garde$
+begin
+  if to_regprocedure('public.document_fichier_lisible(text, text, timestamp with time zone)') is not null
+     or exists (
+       select 1 from pg_policies p
+        where p.schemaname = 'storage' and p.tablename = 'objects'
+          and (coalesce(p.qual, '') || coalesce(p.with_check, '')) like '%document_fichier_lisible%')
+  then
+    raise exception 'retour arrière de documents_ecriture_droits refusé : 20261204_documents_fichiers_orphelins (P0-B-23) est installée, rien n''est fait.'
+      using errcode = '55000', detail = 'DOCUMENTS_RETOUR_REFUSE',
+            hint = 'Jouer d''abord 20261204_documents_fichiers_orphelins.rollback.sql, puis ce fichier.';
+  end if;
+end;
+$garde$;
 
 drop policy if exists documents_insert on public.documents;
 create policy documents_insert on public.documents
