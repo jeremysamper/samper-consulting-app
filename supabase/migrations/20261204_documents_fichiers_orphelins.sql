@@ -69,6 +69,24 @@
 -- Gardes : colonnes, fonctions et policies attendues ; sinon rien n'est fait.
 -- Idempotente. Verrou court sur documents et storage.objects, lock_timeout
 -- 3 s. Retour arrière : 20261204_documents_fichiers_orphelins.rollback.sql.
+--
+-- Rejeu sous P0-B-24 (décision D-24C-2 du Lead, 04.12.2026) :
+-- 20261205c_achats_pieces_confidentialite (P0-B-24, étape 2) réécrit
+-- document_fichier_lisible et documents_stockage_ecriture pour les pièces
+-- d'achat. Rejouer ce fichier après elle remettrait document_fichier_lisible
+-- d'ici, sans refus, et rendrait la lecture des pièces d'achat à toute la
+-- maison. La garde refuse donc le rejeu (55000,
+-- DOCUMENTS_ORPHELINS_REJEU_REFUSE), rien n'est fait, quand :
+--   - document_fichier_lisible existe sous un autre corps que celui d'ici
+--     (forme de l'étape 2, ou toute forme inconnue) ;
+--   - ou documents_stockage_ecriture porte le corps de l'étape 2.
+-- Les corps se comparent par empreinte md5 prise sans retour chariot : le
+-- même fichier collé avec des fins de ligne Windows ou Unix donne la même
+-- empreinte, sur le banc comme en production. Première application
+-- (document_fichier_lisible absente) et rejeu sur la forme d'ici restent
+-- permis. Procédure exceptionnelle si le rejeu est décidé : retour arrière de
+-- l'étape 2, puis ce fichier, puis l'étape 2 ; le retour arrière de l'étape 2
+-- rouvre la lecture des pièces d'achat pendant la fenêtre.
 -- =============================================================================
 
 begin;
@@ -78,7 +96,21 @@ set local lock_timeout = '3s';
 do $garde$
 declare
   v_n int;
+  v_lecture text;
+  v_ecriture text;
 begin
+  -- Rejeu sous P0-B-24 étape 2 (D-24C-2) : voir l'en-tête.
+  select md5(replace(p.prosrc, chr(13), '')) into v_lecture
+    from pg_proc p where p.oid = to_regprocedure('public.document_fichier_lisible(text, text, timestamp with time zone)');
+  select md5(replace(p.prosrc, chr(13), '')) into v_ecriture
+    from pg_proc p where p.oid = to_regprocedure('public.documents_stockage_ecriture(text, text, text)');
+  if (v_lecture is not null and v_lecture <> '2b29d5f02603ccbece5498521a49af15')
+     or v_ecriture = 'c11565f410853be28e0f34834508f61c' then
+    raise exception 'documents_fichiers_orphelins : document_fichier_lisible ou documents_stockage_ecriture porte déjà une forme plus récente que P0-B-23 (20261205c_achats_pieces_confidentialite, P0-B-24 étape 2) ; rejouer P0-B-23 la déferait, rien n''est fait.'
+      using errcode = '55000', detail = 'DOCUMENTS_ORPHELINS_REJEU_REFUSE',
+            hint = 'Procédure exceptionnelle : retirer l''étape 2 de P0-B-24 rouvre la lecture des pièces d''achat à toute la maison. Ne jamais effectuer cette opération en production sans autorisation écrite de Jérémy, créneau hors service et protection de la fenêtre. Préférer un correctif en avant. Si elle est décidée, l''ordre est : 20261205c_achats_pieces_confidentialite.rollback.sql, puis P0-B-23, puis 20261205c_achats_pieces_confidentialite.sql.';
+  end if;
+
   select count(*) into v_n
     from information_schema.columns c
    where (c.table_schema, c.table_name, c.column_name, c.data_type) in (
