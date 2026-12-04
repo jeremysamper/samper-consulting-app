@@ -50,7 +50,9 @@
 --     l'aperçu (updated_at relu sous verrou de ligne), n'est pas pointé, n'a
 --     pas de pointage hors ligne en attente, et est justifié par le type
 --     d'opération (semaine cible d'une personne copiée en mode Remplacer,
---     sinon chevauchement d'une copie de la même personne le même jour) ;
+--     sinon chevauchement d'une copie de la même personne le même jour, règle
+--     ci-dessous ; un horaire d'un jour voisin qui recoupe une copie n'est
+--     jamais effacé, il fait refuser la copie) ;
 --     jamais un horaire d'une personne qui n'est plus active dans la maison ;
 --   - chaque horaire à créer vise une personne active de la maison ; pour
 --     une copie (semaines, jour, selection), elle n'est pas absente ce
@@ -58,6 +60,13 @@
 --     ayant jamais eu ; la copie recopie exactement sa source
 --     telle qu'elle est en base (sinon l'aperçu est périmé), et ne chevauche
 --     ni une autre copie ni un horaire qui reste ;
+--   - chevauchement (lot P0-B-E3, E3-C1) : la règle de durée de l'app
+--     (src/modules/planning/dureeHoraire.js, chevauche de planningModeles.js) :
+--     une fin avant le début tombe le lendemain (22:00 à 02:00), une fin égale
+--     au début est un horaire vide qui ne recoupe rien, des bornes jointives
+--     ne se recoupent pas (service coupé) ; comparé sur le jour même et sur
+--     les jours voisins (un horaire de nuit recoupe le matin du lendemain),
+--     dans la maison de l'opération ;
 --   - jours déjà passés (avant aujourd'hui à Zurich, heure du serveur) : ni
 --     remplis ni vidés pour semaines et jour, comme l'écran ; selection et
 --     saisie gardent la règle de l'écran (aucune) ;
@@ -81,7 +90,8 @@
 -- ne nomme personne d'une autre maison.
 --
 -- Concurrence : verrous consultatifs de transaction par maison et par jour
--- touché (pg_advisory_xact_lock, pris dans l'ordre des jours), puis verrous de
+-- touché, plus le jour d'avant et le lendemain de chacun (règle de nuit, lot
+-- P0-B-E3) (pg_advisory_xact_lock, pris dans l'ordre des jours), puis verrous de
 -- ligne sur les profils concernés (partage) et sur les horaires à effacer et
 -- leurs sources. Deux opérations sur la même semaine passent l'une après
 -- l'autre ; deux semaines ou deux maisons indépendantes ne s'attendent pas.
@@ -363,10 +373,10 @@ begin
   -- 5. Verrous : jours touchés (consultatifs, dans l'ordre), profils
   -- concernés (partage), horaires à effacer et sources (ligne).
   for v_d in
-    select x.d from (
+    select distinct x.d + v.k as d from (
       select c.date as d from jsonb_to_recordset(v_creer) c(date date)
       union select s.date from public.shifts s where s.id = any (v_ids) and s.etablissement_id = p_etablissement_id
-    ) x order by x.d
+    ) x cross join (values (-1), (0), (1)) v(k) order by 1
   loop
     perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('planning|' || p_etablissement_id || '|' || v_d::text, 0));
   end loop;
@@ -501,7 +511,9 @@ begin
         from public.shifts s
        where s.id = any (v_ids)
          and not exists (select 1 from jsonb_to_recordset(v_creer) c("userId" text, date date, debut time, fin time)
-                          where c."userId" = s.user_id and c.date = s.date and c.debut < s.fin and s.debut < c.fin);
+                          where c."userId" = s.user_id and c.date = s.date
+                            and pg_catalog.tsrange(c.date + c.debut, c.date + c.fin + case when c.fin < c.debut then interval '1 day' else interval '0' end, '[)')
+                             && pg_catalog.tsrange(s.date + s.debut, s.date + s.fin + case when s.fin < s.debut then interval '1 day' else interval '0' end, '[)'));
     end if;
     if v_n > 0 then
       perform public.planning_refus('PLANNING_SUPPRESSION_NON_JUSTIFIEE', '22023', 'Un horaire à effacer ne fait pas partie de l''opération demandée.');
@@ -512,13 +524,18 @@ begin
   if exists (select 1
                from rows from (jsonb_to_recordset(v_creer) as ("userId" text, date date, debut time, fin time)) with ordinality a("userId", date, debut, fin, n)
                join rows from (jsonb_to_recordset(v_creer) as ("userId" text, date date, debut time, fin time)) with ordinality b("userId", date, debut, fin, n)
-                 on b."userId" = a."userId" and b.date = a.date and b.n > a.n and a.debut < b.fin and b.debut < a.fin) then
+                 on b."userId" = a."userId" and b.date between a.date - 1 and a.date + 1 and b.n > a.n
+                and pg_catalog.tsrange(a.date + a.debut, a.date + a.fin + case when a.fin < a.debut then interval '1 day' else interval '0' end, '[)')
+                 && pg_catalog.tsrange(b.date + b.debut, b.date + b.fin + case when b.fin < b.debut then interval '1 day' else interval '0' end, '[)')) then
     perform public.planning_refus('PLANNING_PROPOSITION_INCOHERENTE', '22023', 'Deux copies se chevauchent : relisez l''aperçu.');
   end if;
   if exists (select 1
                from jsonb_to_recordset(v_creer) c("userId" text, date date, debut time, fin time)
-               join public.shifts s on s.etablissement_id = p_etablissement_id and s.user_id = c."userId" and s.date = c.date
-              where not (s.id = any (v_ids)) and c.debut < s.fin and s.debut < c.fin) then
+               join public.shifts s on s.etablissement_id = p_etablissement_id and s.user_id = c."userId"
+                and s.date between c.date - 1 and c.date + 1
+              where not (s.id = any (v_ids))
+                and pg_catalog.tsrange(c.date + c.debut, c.date + c.fin + case when c.fin < c.debut then interval '1 day' else interval '0' end, '[)')
+                 && pg_catalog.tsrange(s.date + s.debut, s.date + s.fin + case when s.fin < s.debut then interval '1 day' else interval '0' end, '[)')) then
     perform public.planning_refus('PLANNING_APERCU_PERIME', '40001', 'Le planning a changé depuis l''aperçu : relisez-le avant de valider.', 'occupe');
   end if;
 
@@ -587,10 +604,10 @@ begin
 
   -- Verrous : jours touchés, profils des horaires à remettre, copies.
   for v_d in
-    select x.d from (
+    select distinct x.d + v.k as d from (
       select s.date as d from public.shifts s where s.id = any (v_ids)
       union select (r ->> 'date')::date from jsonb_array_elements(v_op.supprimes) r
-    ) x order by x.d
+    ) x cross join (values (-1), (0), (1)) v(k) order by 1
   loop
     perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('planning|' || v_op.etablissement_id || '|' || v_d::text, 0));
   end loop;
@@ -618,8 +635,9 @@ begin
   end if;
   if exists (select 1 from jsonb_array_elements(v_op.supprimes) r
                join public.shifts s on s.etablissement_id = v_op.etablissement_id and s.user_id = r ->> 'user_id'
-                and s.date = (r ->> 'date')::date and not (s.id = any (v_ids))
-                and s.debut < (r ->> 'fin')::time and (r ->> 'debut')::time < s.fin) then
+                and s.date between (r ->> 'date')::date - 1 and (r ->> 'date')::date + 1 and not (s.id = any (v_ids))
+                and pg_catalog.tsrange(s.date + s.debut, s.date + s.fin + case when s.fin < s.debut then interval '1 day' else interval '0' end, '[)')
+                 && pg_catalog.tsrange((r ->> 'date')::date + (r ->> 'debut')::time, (r ->> 'date')::date + (r ->> 'fin')::time + case when (r ->> 'fin')::time < (r ->> 'debut')::time then interval '1 day' else interval '0' end, '[)')) then
     v_raisons := pg_catalog.array_append(v_raisons, 'occupe'::text);
   end if;
   if cardinality(v_raisons) > 0 then

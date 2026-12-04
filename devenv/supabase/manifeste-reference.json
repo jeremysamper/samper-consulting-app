@@ -697,13 +697,13 @@
     {
       "id": "20261204_planning_operations_atomiques",
       "source": {
-        "gitCommit": "6789276411d588d927da411a47dfb953a6a46df2",
-        "gitRef": "hi-p0b-22 (branche locale, non poussée)",
+        "gitCommit": "a7ec60096706a7d8f468268964039ccf7372b336",
+        "gitRef": "hi-p0b-e3 (branche locale, non poussée)",
         "chemin": "supabase/migrations/20261204_planning_operations_atomiques.sql",
-        "blob": "cdc53e469ab74d35edd9fb982a80d52c166f1366"
+        "blob": "d06cdf0261602a52793c766d617971f05dac0428"
       },
-      "sha256": "cb25f9fdb3ad31dba83bbc73ad2aae36a2f75105bacdf5832cf24be25200df8a",
-      "sha256Local": "cb25f9fdb3ad31dba83bbc73ad2aae36a2f75105bacdf5832cf24be25200df8a",
+      "sha256": "d2f3ef81d769c0035163a49a5e8a3280c88d23b31e80a1872260e328143c66e1",
+      "sha256Local": "d2f3ef81d769c0035163a49a5e8a3280c88d23b31e80a1872260e328143c66e1",
       "fichierLocal": "20261202100015_app_20261204_planning_operations_atomiques.sql",
       "dependances": [
         "20261203_horaires_affectation_garde"
@@ -712,16 +712,17 @@
       "inspection": {
         "statut": "approuvee",
         "date": "2026-12-04",
-        "par": "lot P0-B-22",
+        "par": "lot P0-B-22, règle de nuit ajoutée dans le lot P0-B-E3 (E3-C1)",
         "constats": [
           "Migration additive : une table neuve (public.planning_operations, journal minimal des opérations du planning, RLS activée sans policy, aucun droit pour anon ni authenticated, service_role complet) et cinq fonctions neuves. Aucune table, colonne, policy ni déclencheur existant n'est modifié ; aucune donnée n'est touchée par la migration.",
           "planning_appliquer(uuid, text, text, jsonb, jsonb) et planning_annuler(uuid) : SECURITY DEFINER, search_path vide, exécution retirée à public, anon et service_role, accordée à authenticated. planning_refus, planning_resultat et planning_verifier_acteur sont internes, sans droit d'exécution.",
           "Contrôles repris des policies de shifts (user_can_access_etab et user_peut_gerer('planning', consultant, patron, resp_cuisine, gouvernante)), plus le compte actif, relus sous verrou partagé du profil et des droits. Le consultant n'est pas élargi : il reste borné à ses établissements.",
-          "Concurrence : verrous consultatifs par maison et par jour, pris dans l'ordre, puis verrous de ligne sur les horaires à effacer (FOR UPDATE) et partagés sur les profils et les sources, tous limités à la maison de l'opération. Aucun verrou global. Une écriture directe dans shifts ne prend pas les verrous consultatifs : une suppression, une modification ou un ajout validé avant les contrôles est vu par le contrôle d'existence, de version ou de chevauchement, et l'opération refuse en entier ; seul un ajout validé entre le contrôle de chevauchement et la fin de l'opération n'est pas vu (démontré par devenv/tests/planning-atomique.test.mjs) ; le fermer relève de P0-B-E3.",
+          "Concurrence : verrous consultatifs par maison et par jour, le jour d'avant et le lendemain compris depuis la règle de nuit (lot P0-B-E3), pris dans l'ordre, puis verrous de ligne sur les horaires à effacer (FOR UPDATE) et partagés sur les profils et les sources, tous limités à la maison de l'opération. Aucun verrou global. Une écriture directe dans shifts ne prend pas les verrous consultatifs : une suppression, une modification ou un ajout validé avant les contrôles est vu par le contrôle d'existence, de version ou de chevauchement, et l'opération refuse en entier ; seul un ajout validé entre le contrôle de chevauchement et la fin de l'opération n'est pas vu (démontré par devenv/tests/planning-atomique.test.mjs) ; le fermer relève de P0-B-E3.",
           "Révision du 04.12.2026 (commit 67892764, revue du superviseur) : un horaire, une source ou une personne d'une autre maison se refuse comme un élément absent (même code, même indice, même message) et ne reçoit aucun verrou ; avant, un horaire d'une autre maison donnait PLANNING_NON_AUTORISE et un identifiant absent PLANNING_APERCU_PERIME (test de visibilité rouge sur 21d03188). Borne neuve : proposition de 4 000 000 caractères au plus. Rôles de planning_verifier_acteur comparés à pg_policy de shifts par un test de schéma ; matrice des rôles par défaut avec et sans case personnelle ; un test par borne.",
           "Défaut démontré avant le correctif par devenv/tests/planning-atomique.test.mjs (commit 1603b15e, cinq tests rouges sur de vrais comptes locaux) ; les cinq passent sur le moteur, avec la matrice des acteurs et des entrées, l'idempotence, la concurrence, l'annulation et la migration (rejeu, retour arrière, droits).",
           "Retour arrière (révisé dans le lot P0-B-E3, décision D2 du 04.12.2026) : 20261204_planning_operations_atomiques.rollback.sql retire les cinq fonctions et garde le journal public.planning_operations et ses lignes (RLS active, aucun droit pour anon ni authenticated) ; rejouer la migration remet les fonctions sur le journal intact. Retirer le journal est une procédure distincte et exceptionnelle (20261204_planning_operations_atomiques.rollback-demantelement.sql) : refusée tant que les fonctions sont installées ou sans confirmation de session, en production sur décision écrite de Jérémy, hors service, journal exporté avant. Aucun horaire n'est touché. Revenir d'abord au front d'avant P0-B-22.",
-          "Ordre : après 20261203_horaires_affectation_garde (B-02A), que l'annulation ne contourne jamais. Le front de P0-B-22 appelle ces fonctions : la migration passe avant lui."
+          "Ordre : après 20261203_horaires_affectation_garde (B-02A). Dépendance de validation, pas dépendance technique (lot P0-B-E3, devenv/tests/planning-sans-b02a.test.mjs, commit ad5bf36f, décision du superviseur du 04.12.2026) : sans B-02A, le moteur refuse seul la personne retirée de la maison et la personne désactivée (PLANNING_PERSONNE_ECARTEE), l'annulation refuse seule de remettre une personne désactivée depuis (PLANNING_ANNULATION_CONFLIT, raison personne) ; droits, atomicité, idempotence et concurrence tiennent, et aucune fonction du moteur ne référence B-02A. L'ordre du manifeste garde la séquence validée en local. Le front de P0-B-22 appelle ces fonctions : la migration passe avant lui.",
+          "Règle de nuit (lot P0-B-E3, E3-C1, commit a7ec6009, feu vert du superviseur le 04.12.2026) : le chevauchement suit la règle de durée de l'app (dureeHoraire.js) aux étapes 9 et 10 et dans le contrôle « occupe » de l'annulation. Une fin avant le début tombe le lendemain (tsrange avec un jour ajouté), une fin égale au début est un horaire vide qui ne recoupe rien, bornes jointives permises (service coupé). Étape 10 et annulation : jour même et jours voisins, dans la maison de l'opération ; étape 9 : seul un horaire du même jour justifie un effacement, celui d'un jour voisin fait refuser la copie. Même règle à l'écran (chevauche et chevaucheHoraire de planningModeles.js). Démontré par devenv/tests/planning-concurrence-e3.test.mjs (nuit du même jour et de la veille refusées en entier, PLANNING_APERCU_PERIME occupe ; deux horaires d'un jour sur l'autre refusés, PLANNING_PROPOSITION_INCOHERENTE ; service coupé gardé)."
         ]
       },
       "production": {
