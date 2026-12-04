@@ -17,7 +17,10 @@ import { CarteHotel, Champ, Liste, PageHotel, ReperesHotel, Vide, h } from '../h
 import {
   PENSIONS, REPAS, STATUTS_ROOM_SERVICE, chf, commandeOuverte, couvertsRepas, dateCourte, heureZurich, isoZurich, libelleDe, nomPersonne, personnes,
   sejoursActifs, tonDe, totalArticles, useChambres, useHotes, useLignesSejour, useOccupants, useReservationsLegeres, useRoomService, useSejourLiens, useSejours,
+  useVigilances,
 } from '../hebergement/hotelData.js';
+import { VigilancesCourtes } from '../../components/vigilance/Vigilance.jsx';
+import { pourLaCuisineEtLaSalle, vigilancesDuSejour } from '../../components/vigilance/vigilances.js';
 import RecapCuisine from './RecapCuisine.jsx';
 import { recapCuisine } from './recapCuisine.js';
 
@@ -32,6 +35,11 @@ import { recapCuisine } from './recapCuisine.js';
 // Droits : toute l'équipe lit, prend une commande et la fait avancer ;
 // corriger les articles ou supprimer demande la case Modifier de Repas hôtel ;
 // porter sur la note demande la case Modifier d'Hébergement (lignes de note).
+//
+// Lot 4 de la refonte : les points de vigilance destinés à la cuisine ou à la
+// salle s'affichent sur chaque couvert et sur chaque commande. Le
+// récapitulatif cuisine les lit par la fonction cuisine_recap, qui retrouve
+// aussi ceux des fiches des autres personnes du séjour.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const TITRES = { cuisine: 'Récapitulatif cuisine', couverts: 'Les couverts', room_service: 'Le room service' };
@@ -57,7 +65,7 @@ function useAujourdhui() {
 
 const articleVide = () => ({ libelle: '', quantite: 1, prix: '' });
 
-function CommandeForm({ commande, sejours, chambres, roomService, aujourdhui, carte = [], frais = 0, onClose }) {
+function CommandeForm({ commande, sejours, chambres, roomService, aujourdhui, carte = [], frais = 0, vigilancesDe = null, onClose }) {
   const [f, setF] = React.useState(() => (commande
     ? { sejourId: commande.sejourId, articles: commande.articles.map((a) => ({ ...a, prix: String(a.prix) })), heure: commande.souhaiteA ? heureZurich(commande.souhaiteA) : '', note: commande.note }
     : { sejourId: '', articles: [articleVide()], heure: '', note: '' }));
@@ -116,6 +124,17 @@ function CommandeForm({ commande, sejours, chambres, roomService, aujourdhui, ca
         <Champ label="Heure souhaitée"><input type="time" style={h.saisie} value={f.heure} onChange={(ev) => setF((p) => ({ ...p, heure: ev.target.value }))} /></Champ>
         <Champ label="Note"><input style={h.saisie} value={f.note} onChange={(ev) => setF((p) => ({ ...p, note: ev.target.value }))} placeholder="Sans oignon, frapper doucement…" /></Champ>
       </div>
+      {(() => {
+        const choisi = vigilancesDe ? sejours.find((x) => x.id === f.sejourId) : null;
+        const liste = choisi ? vigilancesDe(choisi) : [];
+        if (!liste.length) return null;
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }} data-vigilances-commande="">
+            <div style={h.sousTitre}>Points de vigilance de la chambre</div>
+            <VigilancesCourtes vigilances={liste} max={6} />
+          </div>
+        );
+      })()}
       {carte.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={h.sousTitre}>La carte</div>
@@ -175,6 +194,7 @@ export default function Repas({ user, etablissement }) {
   const occupants = useOccupants(etabId, { actif: surRecap && peutNoter });
   const liens = useSejourLiens(etabId, { actif: surRecap });
   const reservations = useReservationsLegeres(etabId, { actif: surRecap });
+  const vigilances = useVigilances(etabId);
   const [jour, setJour] = React.useState('aujourdhui');
   const [vue, setVue] = React.useState('ouvertes');
   const [form, setForm] = React.useState(null); // { commande }
@@ -186,6 +206,7 @@ export default function Repas({ user, etablissement }) {
   const numero = (s) => chambres.rows.find((c) => c.id === s.chambreId)?.numero || '';
   const hoteDe = (s) => hotes.rows.find((x) => x.id === s.hoteId) || null;
   const sejourDe = (id) => sejours.rows.find((s) => s.id === id) || null;
+  const vigilancesDe = (s, j = aujourdhui) => pourLaCuisineEtLaSalle(vigilancesDuSejour(vigilances.rows, s, { occupants: occupants.rows, jour: j }));
   const ouvertes = roomService.rows.filter(commandeOuverte);
   const commandes = roomService.rows.filter((c) => (vue === 'ouvertes' ? commandeOuverte(c) : !commandeOuverte(c) && String(c.createdAt || '').slice(0, 10) >= zurichAjouterJours(aujourdhui, -2)));
 
@@ -207,7 +228,7 @@ export default function Repas({ user, etablissement }) {
   };
 
   const etat = (n, un, plusieurs) => <><span>{n}</span> <span>{n === 1 ? un : plusieurs}</span></>;
-  const recapDuSoir = React.useMemo(() => recapCuisine({ sejours: sejours.rows, chambres: chambres.rows, hotes: hotes.rows, jour: aujourdhui, repas: 'diner' }), [sejours.rows, chambres.rows, hotes.rows, aujourdhui]);
+  const recapDuSoir = React.useMemo(() => recapCuisine({ sejours: sejours.rows, chambres: chambres.rows, hotes: hotes.rows, vigilances: vigilances.rows, jour: aujourdhui, repas: 'diner' }), [sejours.rows, chambres.rows, hotes.rows, vigilances.rows, aujourdhui]);
   const allergiquesDuSoir = recapDuSoir.lignes.reduce((n, l) => n + l.personnes.length, 0);
   const tuiles = [
     { id: 'cuisine', libelle: 'Récapitulatif cuisine', Icone: ChefHat, etat: <>{etat(recapDuSoir.couverts, 'couvert au dîner', 'couverts au dîner')}, {etat(allergiquesDuSoir, 'personne allergique', 'personnes allergiques')}</>, onClick: () => setEcran('cuisine') },
@@ -255,7 +276,7 @@ export default function Repas({ user, etablissement }) {
       )}
 
       {etabId && ecran === 'cuisine' && (
-        <RecapCuisine sejours={sejours} chambres={chambres} hotes={hotes} occupants={occupants} liens={liens} reservations={reservations} aujourdhui={aujourdhui} etablissement={etablissement} actionImprimer={actionImprimer} />
+        <RecapCuisine sejours={sejours} chambres={chambres} hotes={hotes} occupants={occupants} liens={liens} reservations={reservations} vigilances={vigilances} user={user} aujourdhui={aujourdhui} etablissement={etablissement} actionImprimer={actionImprimer} />
       )}
 
       {etabId && ecran === 'couverts' && (
@@ -268,11 +289,14 @@ export default function Repas({ user, etablissement }) {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                   {parRepas[r.id].map((s) => {
                     const ho = hoteDe(s);
+                    const vigs = vigilancesDe(s, jourChoisi);
                     return (
                       <div key={s.id} style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap', padding: '4px 0', borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-soft)' }}>
                         <span style={{ fontSize: 14, color: 'var(--text)' }} data-no-translate>{s.nomHote}</span>
                         <span style={h.detail}>{numero(s) && <><span>ch.</span> <span data-no-translate>{numero(s)}</span>, </>}<span data-no-translate>{personnes(s)}</span> <span>{personnes(s) > 1 ? 'personnes' : 'personne'}</span>, <span>{libelleDe(PENSIONS, s.pension)}</span></span>
                         {ho?.allergies && <span style={{ ...h.detail, color: 'var(--danger-text)' }} data-no-translate>{ho.allergies}</span>}
+                        {s.allergiesEtat === 'refus' && <span style={h.detail}>Refus de répondre sur les allergies</span>}
+                        {vigs.length > 0 && <span style={{ flex: '1 1 100%', minWidth: 0 }}><VigilancesCourtes vigilances={vigs} /></span>}
                         {s.demandesSpeciales && <span style={h.detail} data-no-translate>{s.demandesSpeciales}</span>}
                       </div>
                     );
@@ -316,6 +340,7 @@ export default function Repas({ user, etablissement }) {
                   </div>
                   <div style={{ fontSize: 14, color: 'var(--text)' }} data-no-translate>{c.articles.map((a) => `${a.quantite > 1 ? `${a.quantite} x ` : ''}${a.libelle}`).join(', ')}</div>
                   {c.note && <div style={h.detail} data-no-translate>{c.note}</div>}
+                  {s && commandeOuverte(c) && <VigilancesCourtes vigilances={vigilancesDe(s)} />}
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                     <span style={h.detail}><span>Prise par</span> <span data-no-translate>{nomPersonne(c.createdBy)}</span>{c.livreePar && <>, <span>livrée par</span> <span data-no-translate>{nomPersonne(c.livreePar)}</span></>}</span>
                     <span style={{ flex: 1 }} />
@@ -332,7 +357,7 @@ export default function Repas({ user, etablissement }) {
         </>
       )}
 
-      {form && <CommandeForm commande={form.commande} sejours={sejours.rows} chambres={chambres.rows} roomService={roomService} aujourdhui={aujourdhui} carte={reglagesRepas.carte} frais={reglagesRepas.room_service.frais} onClose={() => setForm(null)} />}
+      {form && <CommandeForm commande={form.commande} sejours={sejours.rows} chambres={chambres.rows} roomService={roomService} aujourdhui={aujourdhui} carte={reglagesRepas.carte} frais={reglagesRepas.room_service.frais} vigilancesDe={vigilancesDe} onClose={() => setForm(null)} />}
     </section>
   );
 }

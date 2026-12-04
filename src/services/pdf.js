@@ -2786,7 +2786,7 @@ export const pdfUtils = {
   // sa couleur : la feuille reste lisible imprimee en noir et blanc.
   // payload : { titre, sousTitre, meta,
   //   allergenes:[{ label, detail }], autres:[{ chambre, texte }],
-  //   regimes:[{ label, detail }], nonRenseignes, mention,
+  //   regimes:[{ label, detail }], nonRenseignes, refus, aPreciser, mention,
   //   lignes:[{ chambre, nom, personnes, allergies, manque, consignes, pension }] }
   // options : { etablissement, autoPrint, filename, logoDataUrl }
   // ═══════════════════════════════════════════════════════════════
@@ -2864,6 +2864,9 @@ export const pdfUtils = {
     allergenes.forEach((a) => ligneCle(a.label, a.detail, { alerte: true }));
     autres.forEach((a) => ligneCle('Autre, à lire', `${a.chambre} : ${a.texte}`, { alerte: true }));
     if (payload.nonRenseignes) note(`Allergies non renseignées, à demander à la réception : ${payload.nonRenseignes}.`, PDF.alert);
+    // Lot 4 de la refonte Hôtel : la réponse du check-in, jamais lue comme « aucune ».
+    if (payload.aPreciser) note(`Allergies déclarées, pas encore écrites, à préciser avec la réception : ${payload.aPreciser}.`, PDF.alert);
+    if (payload.refus) note(`Le client n'a pas souhaité répondre sur ses allergies : ${payload.refus}.`, PDF.alert);
     if (payload.mention) note(payload.mention);
     y += 3;
 

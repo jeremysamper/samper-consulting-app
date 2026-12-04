@@ -6,6 +6,7 @@ import { makeSearchMatcher } from '../../utils/searchText.js';
 import { STATUTS_MENAGE, libelleDe } from './hotelData.js';
 import { FILTRES, filtrer, parEtage } from './cockpit.js';
 import { Vide, h } from './hotelUi.jsx';
+import { PictosCase } from '../../components/vigilance/Vigilance.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Grille des chambres du cockpit (lot 2 de la refonte Hôtel, planche 2) : une
@@ -34,7 +35,7 @@ const POINT = {
   danger: 'var(--danger-strong)',
 };
 
-function Case({ d, onOuvrir }) {
+function Case({ d, vigilances, onOuvrir }) {
   const c = d.chambre;
   const hs = d.occupation === 'hors_service';
   const nom = d.arrivee?.nomHote || d.sejourNuit?.nomHote || d.depart?.nomHote || '';
@@ -47,6 +48,7 @@ function Case({ d, onOuvrir }) {
       <span className="hotel-case-tete">
         <span className="hotel-case-numero" data-no-translate>{c.numero}</span>
         <span className="hotel-case-signes">
+          {vigilances?.length > 0 && <PictosCase vigilances={vigilances} />}
           {d.npd && <><BellOff size={14} strokeWidth={1.8} aria-hidden="true" /><span className="hotel-masque">Ne pas déranger</span></>}
           {d.technique === 'signale' && <><Wrench size={14} strokeWidth={1.8} aria-hidden="true" /><span className="hotel-masque">Intervention technique ouverte</span></>}
           {d.demandesOuvertes.length > 0 && <><MessageSquare size={14} strokeWidth={1.8} aria-hidden="true" /><span className="hotel-masque">Demande ouverte</span></>}
@@ -66,7 +68,8 @@ function Case({ d, onOuvrir }) {
 }
 
 //   dims : dimensionsDesChambres() ; filtre, recherche : état d'Hebergement.jsx
-export default function GrilleChambres({ dims, filtre, onFiltre, recherche, onRecherche, onOuvrirChambre, etatLecture }) {
+//   vigilances : Map(chambreId, vigilances) de vigilancesParChambre() (lot 4)
+export default function GrilleChambres({ dims, vigilances = null, filtre, onFiltre, recherche, onRecherche, onOuvrirChambre, etatLecture }) {
   const match = makeSearchMatcher(recherche);
   const visibles = filtrer(dims, filtre).filter((d) => match(
     d.chambre.numero, d.chambre.categorie, d.chambre.etage,
@@ -94,7 +97,7 @@ export default function GrilleChambres({ dims, filtre, onFiltre, recherche, onRe
             <span style={{ color: 'var(--text3)', fontWeight: 'var(--g1)' }} data-no-translate>{g.dims.length}</span>
           </h2>
           <div className="hotel-chambres-grille">
-            {g.dims.map((d) => <Case key={d.chambre.id} d={d} onOuvrir={onOuvrirChambre} />)}
+            {g.dims.map((d) => <Case key={d.chambre.id} d={d} vigilances={vigilances?.get(d.chambre.id)} onOuvrir={onOuvrirChambre} />)}
           </div>
         </section>
       ))}

@@ -191,6 +191,8 @@ const SEJOURS_BRUTS = [
   [24, '204', 7, -1, 1, 'no_show', 'petit_dejeuner', 2, 0, 'Booking', null, '', ''],
 ];
 
+const ALLERGIES_ETAT = { 7: 'refus', 10: 'declarees', 11: 'aucune', 9: null, 12: null };
+
 export const SEJOURS = SEJOURS_BRUTS.map(([n, numero, iHote, a, d, statut, pension, nb_adultes, nb_enfants, origine, forfait_id, identifiant, demandes]) => {
   const chambre = ch(numero);
   const hote = HOTES[iHote];
@@ -219,6 +221,9 @@ export const SEJOURS = SEJOURS_BRUTS.map(([n, numero, iHote, a, d, statut, pensi
     origine,
     demandes_speciales: demandes || null,
     notes: null,
+    // Lot 4 de la refonte : la réponse sur les allergies. Deux arrivées du jour
+    // sans réponse (le check-in la demande), un refus en maison.
+    allergies_etat: ALLERGIES_ETAT[n] !== undefined ? ALLERGIES_ETAT[n] : (statut === 'prevu' ? null : (hote.allergies ? 'declarees' : 'aucune')),
     created_by: HOTE,
     created_at: instant(jour(Math.min(a, 0) - 12), '10:00'),
     updated_at: instant(jour(Math.min(a, 0)), '15:00'),
@@ -621,6 +626,34 @@ export function genererInterventions() {
   }));
 }
 
+// ── Points de vigilance (lot 4 de la refonte) ──────────────────────────────
+// [séjour, niveau, nature, cible, personne, allergènes, titre, consignes, services]
+const VIGILANCES_BRUTES = [
+  [2, 'critique', 'allergie_alimentaire', 'hote', 'Thomas Weber', ['fruits_coque'], 'Noix', 'Aucune trace. Plats préparés à part.', ['cuisine', 'restaurant']],
+  [3, 'critique', 'allergie_alimentaire', 'occupant', 'Zoé Fournier (10 ans)', ['arachides'], 'Arachides', 'Auto-injecteur dans le sac des parents.', ['cuisine', 'restaurant']],
+  [3, 'controle_strict', 'controle', 'sejour', null, [], 'Lit bébé installé et vérifié', 'Barreaux serrés, matelas ferme.', ['etages']],
+  [6, 'critique', 'allergie_alimentaire', 'sejour', 'Sophie Delacroix', ['gluten'], 'Gluten, maladie cœliaque', 'Pain sans gluten au petit-déjeuner.', ['cuisine', 'restaurant']],
+  [4, 'critique', 'allergie_entretien', 'sejour', 'Giulia Bianchi', [], 'Produits parfumés', 'Produits sans parfum uniquement.', ['etages']],
+  [8, 'information', 'information', 'sejour', 'Isabelle Roux', [], 'Fleurs blanches, jamais de lys', '', ['etages']],
+  [10, 'information', 'intolerance', 'sejour', 'Lucía Fernández', ['lactose'], 'Lactose', 'Lait végétal au petit-déjeuner.', ['cuisine', 'restaurant']],
+];
+export function genererVigilances() {
+  const vigilances = VIGILANCES_BRUTES.map(([n, niveau, nature, cible, personne, allergenes, libelle, consignes, services], i) => {
+    const s = sj(n);
+    const occupant = cible === 'occupant' ? SEJOUR_OCCUPANTS.find((o) => o.sejour_id === s.id && o.prenom === 'Zoé') : null;
+    return {
+      id: uid('28', i + 1), etablissement_id: ETAB, niveau, nature, cible_type: occupant ? 'occupant' : cible,
+      hote_id: cible === 'hote' ? s.hote_id : null, occupant_id: occupant?.id || null, sejour_id: s.id, chambre_id: null, demande_id: null,
+      personne, allergenes, libelle, detail: null, consignes: consignes || null, services,
+      consentement: cible === 'hote', debut: null, fin: null, statut: 'active', motif_levee: null, leve_par: null, leve_at: null,
+      created_by: HOTE, created_at: instant(s.arrivee, '15:30'), updated_at: instant(s.arrivee, '15:30'),
+    };
+  });
+  // La cuisine a lu les noix ; les arachides de la chambre 302 attendent.
+  const vigilance_lectures = [{ id: 1, vigilance_id: vigilances[0].id, etablissement_id: ETAB, pole: 'cuisine', lu_par: CHEF, lu_at: instant(aujourdhui(), '10:05') }];
+  return { vigilances, vigilance_lectures };
+}
+
 export function genererHotel({ ticketsChambre = [] } = {}) {
   return {
     hotel_reglages: HOTEL_REGLAGES,
@@ -644,5 +677,6 @@ export function genererHotel({ ticketsChambre = [] } = {}) {
     ...genererTechnique(),
     demandes_qr_parametres: DEMANDES_QR_PARAMETRES,
     demandes_qr_chambres: DEMANDES_QR_CHAMBRES,
+    ...genererVigilances(),
   };
 }

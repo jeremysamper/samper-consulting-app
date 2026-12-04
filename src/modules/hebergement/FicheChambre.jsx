@@ -10,6 +10,7 @@ import {
 } from './hotelData.js';
 import { prochainSejour, sejoursPassesDeLaChambre } from './cockpit.js';
 import { h } from './hotelUi.jsx';
+import { BlocVigilances } from '../../components/vigilance/Vigilance.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Fiche d'une chambre (lot 2 de la refonte Hôtel, planche 3) : six onglets,
@@ -77,6 +78,7 @@ function ResumeSejour({ s, onOuvrir }) {
 export default function FicheChambre({
   d, sejours, demandes, ordres, journal, jour, peutGerer, onglet, onOnglet,
   onOuvrirSejour, onNouveauSejour, vers, onClose,
+  vigilances = [], lectures = null, onAjouterVigilance = null, onLeverVigilance = null,
 }) {
   const c = d.chambre;
   const hs = d.occupation === 'hors_service';
@@ -109,6 +111,14 @@ export default function FicheChambre({
         <SegmentedTabs tabs={ONGLETS_FICHE} active={onglet} onChange={onOnglet} size="sm" titre="Rubriques de la fiche" />
       </div>
 
+      {onglet === 'synthese' && (vigilances.length > 0 || (peutGerer && onAjouterVigilance)) && (
+        <BlocVigilances
+          vigilances={vigilances} lectures={lectures}
+          onAjouter={peutGerer && onAjouterVigilance ? () => onAjouterVigilance(d) : null}
+          onLever={peutGerer ? onLeverVigilance : null}
+          vide="Aucun point de vigilance pour cette chambre aujourd'hui."
+        />
+      )}
       {onglet === 'synthese' && (
         <div className="hotel-liste">
           <Paire label="Occupation">{OCCUPATION[d.occupation]}</Paire>

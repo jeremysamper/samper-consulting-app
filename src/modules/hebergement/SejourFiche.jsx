@@ -5,6 +5,9 @@ import { Puce } from '../dashboard/tableauUi.jsx';
 import { Champ, h } from './hotelUi.jsx';
 import { chambreProposee } from './checkin.js';
 import InscriptionsSejour from '../activites/InscriptionsSejour.jsx';
+import SegmentedTabs from '../../components/ui/SegmentedTabs.jsx';
+import { BlocVigilances } from '../../components/vigilance/Vigilance.jsx';
+import { ETATS_ALLERGIES, estAlimentaire, libelleEtatAllergies } from '../../components/vigilance/vigilances.js';
 import {
   PENSIONS, STATUTS_SEJOUR, chf, dateCourte, libelleDe, personnes, sejourEnConflit, tonDe, trierChambres,
 } from './hotelData.js';
@@ -16,9 +19,14 @@ import {
 // base les refuse de même (RLS sejours_update). Le check-out remet la chambre
 // « à faire » : c'est le module qui le fait (onCheckOut), et le journal des
 // étages le note par déclencheur.
+//
+// Lot 4 de la refonte : les points de vigilance du séjour et l'étape
+// « allergies demandées ». Le check-in attend une réponse (aucune allergie,
+// allergies déclarées ou refus de répondre) ; une allergie déclarée s'écrit
+// en vigilance, que la cuisine et la salle lisent.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export default function SejourFiche({ sejour, chambres, sejours, hotes = [], tarifs = [], forfaits = [], restaurant = null, note = null, activites = null, onNote, onOccupants, onLierHote, onCreerHote, aujourdhui, peutGerer, onModifier, onAffecter, onStatut, onCheckOut, onClose, onOuvrirSejour = null }) {
+export default function SejourFiche({ sejour, chambres, sejours, hotes = [], tarifs = [], forfaits = [], restaurant = null, note = null, activites = null, onNote, onOccupants, onLierHote, onCreerHote, aujourdhui, peutGerer, onModifier, onAffecter, onStatut, onCheckOut, onClose, onOuvrirSejour = null, vigilances = null, onAllergies = null }) {
   const s = sejour;
   // Lot 6b : un séjour prévu sans chambre se voit proposer une chambre libre
   // (catégorie du tarif, prête d'abord) : le check-in l'affecte en un toucher.
@@ -60,6 +68,7 @@ export default function SejourFiche({ sejour, chambres, sejours, hotes = [], tar
   const checkIn = () => lancer('check_in', async () => {
     const cible = chambreId || s.chambreId || null;
     if (!cible) return { error: 'Choisissez une chambre avant le check-in.' };
+    if (s.allergiesEtat === null) return { error: 'Demandez les allergies et les régimes avant le check-in : aucune, déclarées ou refus de répondre.' };
     if (cible !== s.chambreId) {
       const conflit = sejourEnConflit(sejours, { ...s, chambreId: cible });
       if (conflit) return { error: `Chambre déjà prise du ${dateCourte(conflit.arrivee)} au ${dateCourte(conflit.depart)} (${conflit.nomHote}).` };
@@ -67,6 +76,15 @@ export default function SejourFiche({ sejour, chambres, sejours, hotes = [], tar
       if (res?.error) return res;
     }
     return onStatut(s, 'en_maison');
+  });
+
+  // Allergies déclarées sans vigilance alimentaire : la fenêtre s'ouvre pour
+  // l'écrire tout de suite.
+  const choisirAllergies = (etat) => lancer('allergies', async () => {
+    if (etat === s.allergiesEtat) return null;
+    const res = await onAllergies(s, etat);
+    if (!res?.error && etat === 'declarees' && vigilances?.onAjouter && !vigilances.liste.some(estAlimentaire)) vigilances.onAjouter('allergie_alimentaire');
+    return res;
   });
 
   const ligne = (label, valeur, brut = false) => (
@@ -116,6 +134,25 @@ export default function SejourFiche({ sejour, chambres, sejours, hotes = [], tar
         {s.statut === 'prevu' && s.arrivee === aujourdhui && <span style={h.detail}>Arrive aujourd'hui</span>}
         {s.statut === 'en_maison' && s.depart === aujourdhui && <span style={h.detail}>Part aujourd'hui</span>}
       </div>
+
+      {occupe && s.allergiesEtat !== undefined && (
+        <div style={f.bloc} data-allergies-etat={s.allergiesEtat || 'non_demande'}>
+          <div style={h.sousTitre}>Allergies et régimes</div>
+          {peutGerer && onAllergies
+            ? <SegmentedTabs tabs={ETATS_ALLERGIES} active={s.allergiesEtat || ''} onChange={choisirAllergies} size="sm" retourLigne titre="Allergies et régimes demandés au client" />
+            : <span style={f.valeur}>{libelleEtatAllergies(s.allergiesEtat)}</span>}
+          {!s.allergiesEtat && <span style={{ ...h.detail, color: 'var(--warning-text)', fontWeight: 'var(--g2)' }}>Pas encore demandé. La réponse est attendue avant le check-in.</span>}
+          {s.allergiesEtat === 'refus' && <span style={h.detail}>Le client n'a pas souhaité répondre. La cuisine le voit sur son récapitulatif.</span>}
+        </div>
+      )}
+      {vigilances && (vigilances.liste.length > 0 || (peutGerer && occupe)) && (
+        <BlocVigilances
+          vigilances={vigilances.liste} lectures={vigilances.lectures}
+          onAjouter={peutGerer && occupe && vigilances.onAjouter ? () => vigilances.onAjouter(s.allergiesEtat === 'declarees' ? 'allergie_alimentaire' : 'information') : null}
+          onLever={peutGerer && vigilances.onLever ? vigilances.onLever : null}
+          vide="Aucun point de vigilance sur ce séjour."
+        />
+      )}
 
       <div style={f.bloc}>
         {/* Lot H3 : la fiche hôte du séjour (VIP, langue, préférences en un coup d'œil). */}

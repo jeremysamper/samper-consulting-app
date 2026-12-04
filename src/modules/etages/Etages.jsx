@@ -14,8 +14,10 @@ import { Puce } from '../dashboard/tableauUi.jsx';
 import {
   STATUTS_MENAGE, STATUTS_OBJET, TYPES_LINGE, dateCourte, dateHeureZurich, equipeDe, libelleDe, messageErreur, nomPersonne,
   sejourDeLaChambre, tonDe, totauxLinge, trierChambres, useChambres, useJournalChambres, useLinge, useMinibar,
-  useObjetsTrouves, useSejours, useTurndown, useInterventions, gesteIntervention,
+  useObjetsTrouves, useSejours, useTurndown, useInterventions, gesteIntervention, useVigilances,
 } from '../hebergement/hotelData.js';
+import { VigilancesCourtes } from '../../components/vigilance/Vigilance.jsx';
+import { pourLeService, vigilancesDeLaChambre } from '../../components/vigilance/vigilances.js';
 import { GESTES_AVEC_MOTIF, LIBELLES_GESTES, TYPES_INTERVENTION, compteursCases, couleurCase, filtrerCases, gestesPossibles, interventionsDeLaChambre } from './interventions.js';
 import { nePasDeranger } from '../hebergement/cockpit.js';
 import { changerStatutOuGarder, getPendingGesteCount, listPendingGestes, subscribePendingGestes } from '../../services/offline/etagesSync.js';
@@ -80,6 +82,7 @@ export default function Etages({ user, etablissement }) {
 
   const chambres = useChambres(etabId);
   const sejours = useSejours(etabId);
+  const vigilances = useVigilances(etabId);
   const journal = useJournalChambres(etabId);
   const minibar = useMinibar(etabId);
   const objets = useObjetsTrouves(etabId);
@@ -126,6 +129,13 @@ export default function Etages({ user, etablissement }) {
 
   const actives = trierChambres(appliquerEnAttente(chambres.rows, attente, etabId).filter((c) => c.actif));
   const sejourDe = (c) => sejourDeLaChambre(sejours.rows, c.id, aujourdhui);
+  // Lot 4 de la refonte : les vigilances destinées aux étages, des séjours du
+  // jour de la chambre et de la chambre elle-même (la base ne rend à une femme
+  // de chambre que celles-là).
+  const vigilancesDe = (c) => pourLeService(vigilancesDeLaChambre(vigilances.rows, c.id, {
+    sejoursDuJour: sejours.rows.filter((s) => s.chambreId === c.id && (s.statut === 'prevu' || s.statut === 'en_maison') && s.arrivee <= aujourdhui && s.depart >= aujourdhui),
+    jour: aujourdhui,
+  }), 'etages');
   const arriveAujourdhui = (c) => sejours.rows.some((s) => s.chambreId === c.id && s.statut === 'prevu' && s.arrivee === aujourdhui);
   const enTete = actives.filter(arriveAujourdhui);
   // Une chambre d'arrivée est dite une fois, en tête : elle ne revient pas dans son étage.
@@ -278,7 +288,7 @@ export default function Etages({ user, etablissement }) {
     chambre: c, sejour: sejourDe(c), aujourdhui, peutGerer, peutInspecter, enCours: enCours === c.id || enCours === 'tournee', turndownFait: !!turndownDe(c),
     onStatut: changerStatut, onAttribuer: setAttribuerPour, onHistorique: setHistoriquePour, onMinibar: setMinibarPour, onLinge: setLingePour, onTurndown: basculerTurndown,
     arrivee: arriveAujourdhui(c), minutes: minutesDe(c), nature: natureDe(c),
-    couleur: couleurs.get(c.id) || null, avecInterventions, onGeste: faireGeste,
+    couleur: couleurs.get(c.id) || null, avecInterventions, onGeste: faireGeste, vigilances: vigilancesDe(c),
     gestes: gestesPossibles(couleurs.get(c.id)?.ouverte, { peutFaire: peutGerer, peutInspecter, peutAnnuler: peutGerer && (canManageModule(role, 'etages') || canManageModule(role, 'hebergement')) }),
   });
 
@@ -435,7 +445,7 @@ function Groupe({ titre, children }) {
   );
 }
 
-function CarteChambre({ chambre: c, sejour: s, aujourdhui, peutGerer, peutInspecter, enCours, turndownFait, onStatut, onAttribuer, onHistorique, onMinibar, onLinge, onTurndown, arrivee, minutes, nature, couleur, avecInterventions, gestes = [], onGeste }) {
+function CarteChambre({ chambre: c, sejour: s, aujourdhui, peutGerer, peutInspecter, enCours, turndownFait, onStatut, onAttribuer, onHistorique, onMinibar, onLinge, onTurndown, arrivee, minutes, nature, couleur, avecInterventions, gestes = [], onGeste, vigilances = [] }) {
   const occupant = s ? (
     <span style={h.detail}>
       {s.statut === 'en_maison'
@@ -485,6 +495,7 @@ function CarteChambre({ chambre: c, sejour: s, aujourdhui, peutGerer, peutInspec
         </span>
       )}
       {occupant}
+      <VigilancesCourtes vigilances={vigilances} />
       {couleur?.sousTitre && <span style={h.detail}>{couleur.sousTitre}</span>}
       {iv?.consignes && <span style={h.detail}><span>Consigne :</span> {iv.consignes}</span>}
       {iv?.reprises > 0 && iv.motif && <span style={h.detail}><span>À reprendre :</span> {iv.motif}</span>}

@@ -1460,7 +1460,72 @@ const RPC = {
     const sejours = vider('sejours', null, { nom_hote: 'Client effacé', notes: null, demandes_speciales: null, updated_at: h });
     return { type: 'client_reservation', client: 1, reservations, tags: tags.length, sejours };
   },
+  // Lot 4 de la refonte Hôtel (H17) : même forme et mêmes gardes que
+  // cuisine_recap en base (donnée minimale, âges sans dates de naissance,
+  // vigilances de la cuisine et de la salle filtrées par service).
+  cuisine_recap(ctx, a) {
+    const p = profilDe(ctx);
+    const etab = a.p_etab;
+    const jourR = a.p_jour;
+    if (!p || !etab || !jourR || !accesEtab(ctx, etab)) throw new ErreurRpc('CUISINE_RECAP_RESERVE: connexion requise', '42501');
+    const pole = poleDemo(p.role);
+    if (!['cuisine', 'restaurant', 'reception', 'direction'].includes(pole)) {
+      throw new ErreurRpc('CUISINE_RECAP_RESERVE: le récapitulatif est lu par la cuisine, la salle, la réception et la direction', '42501');
+    }
+    const db = ctx.db;
+    const ageAuJour = (naissance) => {
+      const [y, m, d] = String(naissance).split('-').map(Number);
+      const [Y, M, D] = jourR.split('-').map(Number);
+      return Y - y - (M < m || (M === m && D < d) ? 1 : 0);
+    };
+    const sejours = (db.sejours || []).filter((s) => s.etablissement_id === etab && ['prevu', 'en_maison'].includes(s.statut) && s.arrivee <= jourR && s.depart >= jourR);
+    const occupants = (db.sejour_occupants || []).filter((o) => o.etablissement_id === etab);
+    const hoteDe = (id) => (db.hotes || []).find((h) => h.id === id && h.etablissement_id === etab) || null;
+    const sortie = sejours.map((s) => {
+      const h = hoteDe(s.hote_id);
+      const siens = occupants.filter((o) => o.sejour_id === s.id);
+      const liens = (db.sejour_liens || []).filter((l) => l.sejour_id === s.id && l.type === 'reservation');
+      return {
+        id: s.id, chambre_id: s.chambre_id, numero: (db.chambres || []).find((c) => c.id === s.chambre_id)?.numero || null,
+        nom_hote: s.nom_hote, nb_adultes: s.nb_adultes, nb_enfants: s.nb_enfants, arrivee: s.arrivee, depart: s.depart, statut: s.statut,
+        pension: s.pension, demandes_speciales: s.demandes_speciales, allergies_etat: s.allergies_etat ?? null,
+        hote: h ? { id: h.id, prenom: h.prenom, nom: h.nom, allergies: h.allergies, preferences: h.preferences, occasions: h.occasions, vip: h.vip } : null,
+        ages_enfants: siens.filter((o) => o.date_naissance).map((o) => ageAuJour(o.date_naissance)).filter((x) => x < 16).sort((x, y) => x - y),
+        personnes: siens.filter((o) => o.hote_id && o.hote_id !== s.hote_id).map((o) => ({ o, h: hoteDe(o.hote_id) })).filter((x) => x.h)
+          .map(({ o, h: f }) => ({ hote_id: f.id, prenom: o.prenom || f.prenom, nom: o.nom || f.nom, allergies: f.allergies })),
+        tables: liens.map((l) => (db.reservations || []).find((r) => String(r.id) === l.cible_id && r.etablissement_id === etab && r.date_service === jourR)).filter(Boolean)
+          .map((r) => ({ id: r.id, service: r.service, heure_arrivee: r.heure_arrivee, nb_couverts: r.nb_couverts, statut: r.statut, date_service: r.date_service })),
+      };
+    });
+    const idsSejours = new Set(sortie.map((s) => s.id));
+    const idsChambres = new Set(sortie.map((s) => s.chambre_id).filter(Boolean));
+    const idsHotes = new Set(sortie.flatMap((s) => [s.hote?.id, ...s.personnes.map((x) => x.hote_id)]).filter(Boolean));
+    const occupantsLies = new Map(occupants.filter((o) => idsSejours.has(o.sejour_id)).map((o) => [o.id, o.sejour_id]));
+    const vigilances = (db.vigilances || []).filter((v) => v.etablissement_id === etab && v.statut === 'active'
+      && (!v.debut || v.debut <= jourR) && (!v.fin || v.fin >= jourR)
+      && (v.services || []).some((x) => x === 'cuisine' || x === 'restaurant')
+      && (pole === 'reception' || pole === 'direction' || (v.services || []).includes(pole))
+      && (idsSejours.has(v.sejour_id) || occupantsLies.has(v.occupant_id) || idsHotes.has(v.hote_id) || idsChambres.has(v.chambre_id)))
+      .map((v) => ({
+        id: v.id, niveau: v.niveau, nature: v.nature, cible_type: v.cible_type, sejour_id: v.sejour_id || occupantsLies.get(v.occupant_id) || null,
+        occupant_id: v.occupant_id, hote_id: v.hote_id, chambre_id: v.chambre_id, personne: v.personne, allergenes: v.allergenes || [],
+        libelle: v.libelle, consignes: v.consignes, services: v.services || [], created_at: v.created_at,
+      }));
+    const idsVig = new Set(vigilances.map((v) => v.id));
+    const lectures = (db.vigilance_lectures || []).filter((l) => l.etablissement_id === etab && idsVig.has(l.vigilance_id)
+      && ['cuisine', 'restaurant'].includes(l.pole) && (pole === 'reception' || pole === 'direction' || l.pole === pole))
+      .map((l) => ({ vigilance_id: l.vigilance_id, pole: l.pole, lu_par: l.lu_par, lu_at: l.lu_at }));
+    return { jour: jourR, lu_at: maintenant(), sejours: sortie, vigilances, lectures };
+  },
 };
+
+// Miroir de pole_du_role() en base (H12).
+function poleDemo(role) {
+  return ({
+    receptionniste: 'reception', hote: 'reception', gouvernante: 'etages', femme_de_chambre: 'etages', technicien: 'technique',
+    cuisinier: 'cuisine', resp_cuisine: 'cuisine', serveur: 'restaurant', praticien_spa: 'spa', consultant: 'direction', patron: 'direction',
+  })[role] || null;
+}
 
 const OUVERTS = ['propose', 'repris'];
 const accesEtab = (ctx, etab) => (profilDe(ctx)?.etablissement_ids || []).includes(etab);

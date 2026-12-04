@@ -14,7 +14,10 @@ import {
   aVenir, arriveesDu, couvertsPetitDejeuner, departsDu, enMaison, libelleGroupe, libelleReservation, totauxNote, trierChambres,
   useChambres, useDemandes, useForfaits, useGroupesLegers, useHotes, useLignesSejour, useOccupants, useReglagesHotel, useResaClients, useReservationsLegeres,
   useActivites, useInscriptions, useJournalChambres, useOrdresTravail, useSejourLiens, useSejours, useSpaClients, useTarifs,
+  ageAu, useVigilanceLectures, useVigilances,
 } from './hotelData.js';
+import VigilanceForm, { LeverVigilance } from '../../components/vigilance/VigilanceForm.jsx';
+import { personnesDuSejour, vigilancesDuSejour, vigilancesParChambre } from '../../components/vigilance/vigilances.js';
 import { aTraiter, compteurs, demandesPressantes, dimensionsDesChambres, journee, ordresPressants } from './cockpit.js';
 import CockpitAujourdhui from './CockpitAujourdhui.jsx';
 import GrilleChambres from './GrilleChambres.jsx';
@@ -153,6 +156,16 @@ export default function Hebergement({ user, etablissement }) {
   );
   const cpt = compteurs({ dims, sejours: sejours.rows, demandes: avecDemandes ? demandes.rows : [], jour: aujourdhui });
   const points = aTraiter({ dims, chambres: chambres.rows, sejours: sejours.rows, demandes: avecDemandes ? demandes.rows : [], ordres: ordresLus, hotes: hotes.rows, jour: aujourdhui, maintenantIso });
+  // Lot 4 de la refonte : points de vigilance et lectures confirmées par la
+  // cuisine (la base ne rend à chacun que ce que son service peut lire).
+  const vigilances = useVigilances(etabId);
+  const lectures = useVigilanceLectures(etabId);
+  const vigilancesChambres = React.useMemo(
+    () => vigilancesParChambre(dims, vigilances.rows, { occupants: occupants.rows, jour: aujourdhui }),
+    [dims, vigilances.rows, occupants.rows, aujourdhui],
+  );
+  const [vigForm, setVigForm] = React.useState(null); // { contexte, natureInitiale }
+  const [vigLever, setVigLever] = React.useState(null); // vigilance
 
   const ecransRepris = [
     'aujourdhui', 'chambres',
@@ -269,6 +282,43 @@ export default function Hebergement({ user, etablissement }) {
       onClick: () => setEcran('tickets'),
     },
   ];
+  // Une vigilance s'écrit pour un séjour (ses personnes au choix) ou, sans
+  // séjour ce soir, pour la chambre.
+  const ouvrirVigilance = ({ sejour = null, chambre = null, natureInitiale = 'information' }) => {
+    const ch = chambre || (sejour ? chambreDe(sejour) : null);
+    const hote = sejour ? hotes.rows.find((x) => x.id === sejour.hoteId) || null : null;
+    setVigForm({
+      natureInitiale,
+      contexte: {
+        sejour, chambre: ch, hote,
+        personnes: sejour ? personnesDuSejour(sejour, { hote, occupants: occupants.rows, ageAu, jour: aujourdhui }) : [],
+        sousTitre: (
+          <>
+            {ch && <><span>Chambre</span> <span data-no-translate>{ch.numero}</span></>}
+            {ch && sejour && <span>, </span>}
+            {sejour && <span data-no-translate>{sejour.nomHote}</span>}
+          </>
+        ),
+      },
+    });
+  };
+  const enregistrerVigilance = async (valeurs) => {
+    const res = await vigilances.inserer(valeurs);
+    if (!res.error) notify('Vigilance enregistrée. Les services prévenus la voient.', 'success');
+    return res;
+  };
+  const leverVigilance = async (v, motif) => {
+    const res = await vigilances.modifier(v.id, { statut: 'levee', motif_levee: motif });
+    if (!res.error) notify('Vigilance levée.', 'success');
+    return res;
+  };
+  const changerAllergies = async (s, etat) => {
+    const res = await sejours.modifier(s.id, { allergies_etat: etat });
+    if (!res.error) notify(etat === 'aucune' ? 'Aucune allergie : c\'est noté.' : etat === 'refus' ? 'Refus de répondre : c\'est noté.' :'Allergies déclarées : écrivez chacune en vigilance.', 'success');
+    return res;
+  };
+  const vigilancesFenetre = vigForm || vigLever;
+
   const lierHote = async (s, hoteId) => {
     const res = await sejours.modifier(s.id, { hote_id: hoteId || null });
     if (res.error) notify(res.error, 'error');
@@ -285,6 +335,7 @@ export default function Hebergement({ user, etablissement }) {
   // Un point à traiter s'ouvre là où il se règle : la fiche de la chambre sur
   // l'onglet qui le concerne, sinon le séjour, sinon le module.
   const ouvrirPoint = (p) => {
+    if (p.type === 'allergies_non_demandees') { setFicheId(p.sejourId); return; }
     const onglet = p.type === 'demande' ? 'demandes' : ['ordre', 'arrivee_ordre', 'retour_service'].includes(p.type) ? 'technique' : 'synthese';
     if (p.chambreId) setFicheChambre({ id: p.chambreId, onglet });
     else if (p.sejourId) setFicheId(p.sejourId);
@@ -362,7 +413,7 @@ export default function Hebergement({ user, etablissement }) {
       ) : <Vide>{etatLecture || 'Chargement…'}</Vide>)}
       {etabId && ecran === 'chambres' && (
         <GrilleChambres
-          dims={dims} filtre={filtreChambres} onFiltre={setFiltreChambres}
+          dims={dims} vigilances={vigilancesChambres} filtre={filtreChambres} onFiltre={setFiltreChambres}
           recherche={rechercheChambres} onRecherche={setRechercheChambres}
           onOuvrirChambre={(id) => setFicheChambre({ id, onglet: 'synthese' })}
           etatLecture={planPret ? null : (etatLecture || 'Chargement…')}
@@ -437,17 +488,20 @@ export default function Hebergement({ user, etablissement }) {
           onClose={() => setForm(null)}
         />
       )}
-      {ficheChambreDims && !fiche && !form && !hoteForm && (
+      {ficheChambreDims && !fiche && !form && !hoteForm && !vigilancesFenetre && (
         <FicheChambre
           d={ficheChambreDims} sejours={sejours.rows} demandes={avecDemandes ? demandes.rows : []} ordres={ordresLus} journal={journal}
           jour={aujourdhui} peutGerer={peutGerer} vers={vers}
           onglet={ficheChambre.onglet} onOnglet={(onglet) => setFicheChambre((x) => ({ ...x, onglet }))}
           onOuvrirSejour={(id) => setFicheId(id)}
           onNouveauSejour={(initial) => setForm({ sejour: null, initial })}
+          vigilances={vigilancesChambres.get(ficheChambreDims.chambre.id) || []} lectures={lectures.rows}
+          onAjouterVigilance={peutGerer ? (d) => ouvrirVigilance({ sejour: d.sejourNuit || d.arrivee || null, chambre: d.chambre }) : null}
+          onLeverVigilance={setVigLever}
           onClose={() => setFicheChambre(null)}
         />
       )}
-      {fiche && !form && !hoteForm && (
+      {fiche && !form && !hoteForm && !vigilancesFenetre && (
         <SejourFiche
           sejour={fiche}
           chambres={chambres.rows}
@@ -470,7 +524,20 @@ export default function Hebergement({ user, etablissement }) {
           onCheckOut={checkOut}
           onClose={() => setFicheId(null)}
           onOuvrirSejour={(x) => setFicheId(x.id)}
+          vigilances={{
+            liste: vigilancesDuSejour(vigilances.rows, fiche, { occupants: occupants.rows, jour: aujourdhui }),
+            lectures: lectures.rows,
+            onAjouter: peutGerer ? (natureInitiale) => ouvrirVigilance({ sejour: fiche, natureInitiale }) : null,
+            onLever: setVigLever,
+          }}
+          onAllergies={peutGerer ? changerAllergies : null}
         />
+      )}
+      {vigForm && peutGerer && (
+        <VigilanceForm contexte={vigForm.contexte} natureInitiale={vigForm.natureInitiale} onEnregistrer={enregistrerVigilance} onClose={() => setVigForm(null)} />
+      )}
+      {vigLever && !vigForm && peutGerer && (
+        <LeverVigilance vigilance={vigLever} onLever={(motif) => leverVigilance(vigLever, motif)} onClose={() => setVigLever(null)} />
       )}
       {sejourNote && peutGerer && (
         <SejourNote
