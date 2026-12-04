@@ -1,6 +1,6 @@
 import React from 'react';
 import { notifyLegacy } from '../../legacy/legacyApi.js';
-import { messageErreur } from '../../utils/messageErreur.js';
+import { messageEcriturePlanning } from './messageEcriture.js';
 import { horairesDuModele } from './planningModeles.js';
 import { copieHoraire, estPointe, horaireDeplace, idCopie, regleDepot } from './planningGlisser.js';
 import { annulerDuplicationEcrite, ecrireDuplication, raisonsAnnulation } from './ecrituresDuplication.js';
@@ -123,7 +123,7 @@ export function useEcrituresHoraires({ bridge, setPlanning, existants, canWrite,
       ajouter(crees);
       if (ignores && !silencieux) notifyLegacy('Une partie était déjà occupée : seul le créneau libre a été posé.', 'info');
     } catch (err) {
-      notifyLegacy('Enregistrement impossible. ' + messageErreur(err, 'planning'), 'error');
+      notifyLegacy('Enregistrement impossible. ' + messageEcriturePlanning(err), 'error');
     }
   };
 
@@ -142,7 +142,7 @@ export function useEcrituresHoraires({ bridge, setPlanning, existants, canWrite,
       .catch((err) => {
         remplacer(avant.id, avant);
         oublier(geste);
-        notifyLegacy('Déplacement impossible. ' + messageErreur(err, 'planning'), 'error');
+        notifyLegacy('Déplacement impossible. ' + messageEcriturePlanning(err), 'error');
       })
       .finally(() => marquer(avant.id, -1));
     return promesse;
@@ -163,7 +163,7 @@ export function useEcrituresHoraires({ bridge, setPlanning, existants, canWrite,
       .catch((err) => {
         retirer([copie.id]);
         oublier(geste);
-        notifyLegacy('Copie impossible. ' + messageErreur(err, 'planning'), 'error');
+        notifyLegacy('Copie impossible. ' + messageEcriturePlanning(err), 'error');
       })
       .finally(() => marquer(copie.id, -1));
     return promesse;
@@ -222,7 +222,7 @@ export function useEcrituresHoraires({ bridge, setPlanning, existants, canWrite,
     } catch (err) {
       remplacer(id, courant);
       occuper(geste, false);
-      notifyLegacy('Annulation impossible. ' + messageErreur(err, 'planning'), 'error');
+      notifyLegacy('Annulation impossible. ' + messageEcriturePlanning(err), 'error');
       return false;
     } finally {
       marquer(id, -1);
@@ -244,7 +244,7 @@ export function useEcrituresHoraires({ bridge, setPlanning, existants, canWrite,
     } catch (err) {
       ajouter([courant]);
       occuper(geste, false);
-      notifyLegacy('Annulation impossible. ' + messageErreur(err, 'planning'), 'error');
+      notifyLegacy('Annulation impossible. ' + messageEcriturePlanning(err), 'error');
       return false;
     } finally {
       marquer(id, -1);
@@ -263,7 +263,7 @@ export function useEcrituresHoraires({ bridge, setPlanning, existants, canWrite,
     } catch (err) {
       if (ANNULATION_FINIE.has(err.details)) oublier(geste); else occuper(geste, false);
       const raisons = raisonsAnnulation(err);
-      notifyLegacy('Annulation impossible. ' + messageErreur(err, 'planning') + (raisons.length ? ' (' + raisons.join(', ') + ')' : ''), 'error');
+      notifyLegacy('Annulation impossible. ' + messageEcriturePlanning(err) + (raisons.length ? ' (' + raisons.join(', ') + ')' : ''), 'error');
       if (err.details === 'PLANNING_ANNULATION_CONFLIT') relire?.();
       return false;
     }
@@ -338,7 +338,7 @@ export function useEcrituresHoraires({ bridge, setPlanning, existants, canWrite,
       if (bridge) ({ crees } = await ecrireDuplication(bridge.db, { operation, plan: { aCreer, aSupprimer }, remplaces }));
       else crees = aCreer.map((s, i) => ({ ...s, id: 'sd' + Date.now() + '-' + i }));
     } catch (err) {
-      notifyLegacy('Duplication impossible. ' + messageErreur(err, 'planning'), 'error');
+      notifyLegacy('Duplication impossible. ' + messageEcriturePlanning(err), 'error');
       if (RELIRE.has(err.details)) relire?.();
       throw err;
     }

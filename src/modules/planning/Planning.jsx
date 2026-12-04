@@ -41,6 +41,7 @@ import { usePlanningMasques } from '../../hooks/usePlanningMasques.js';
 import { usePlanningGroupes } from '../../hooks/usePlanningGroupes.js';
 import { usePlanningModeles } from '../../hooks/usePlanningModeles.js';
 import { messageErreur } from '../../utils/messageErreur.js';
+import { messageEcriturePlanning } from './messageEcriture.js';
 import EcranTache from '../../components/parcours/EcranTache.jsx';
 import { ECRAN_ACCUEIL, useEcranModule } from '../../components/parcours/useEcranModule.js';
 import AccueilPlanning from './AccueilPlanning.jsx';
@@ -580,7 +581,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
       } catch (err) {
         // Horaire changé depuis son ouverture : le planning est relu.
         if (err?.details === 'PLANNING_APERCU_PERIME') reloadShiftsRef.current?.();
-        notifyLegacy('Suppression impossible. ' + messageErreur(err, 'planning'), 'error');
+        notifyLegacy('Suppression impossible. ' + messageEcriturePlanning(err), 'error');
         return;
       }
     } else {
@@ -632,7 +633,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
           setPlanning(prev => [...prev, mapped]);
         }
       } catch (err) {
-        notifyLegacy('Enregistrement impossible. ' + messageErreur(err, 'planning'), 'error');
+        notifyLegacy('Enregistrement impossible. ' + messageEcriturePlanning(err), 'error');
         return;
       }
     } else {
@@ -946,7 +947,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
       setShowBulkDeleteConfirm(false);
     } catch (err) {
       if (err?.details === 'PLANNING_APERCU_PERIME') reloadShiftsRef.current?.();
-      notifyLegacy('Suppression impossible. ' + messageErreur(err, 'planning'), 'error');
+      notifyLegacy('Suppression impossible. ' + messageEcriturePlanning(err), 'error');
     } finally {
       setBulkDeleting(false);
     }
@@ -1105,7 +1106,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
       notifyLegacy(msg, 'success');
       if (batchOuvertureRef.current === ouverture) setShowBatchModal(false);
     } catch (err) {
-      notifyLegacy('Saisie groupée impossible. ' + messageErreur(err, 'planning'), 'error');
+      notifyLegacy('Saisie groupée impossible. ' + messageEcriturePlanning(err), 'error');
     } finally {
       setBatchSaving(false);
     }
