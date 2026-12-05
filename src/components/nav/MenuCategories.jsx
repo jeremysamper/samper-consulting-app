@@ -45,7 +45,8 @@ export default function MenuCategories({ variante = 'ordinateur', menu, currentP
   const libelle = (item) => getLabel(item.id, variante === 'barre' ? (item.mobileLabel || item.label) : item.label);
 
   // ── Une entrée de module ────────────────────────────────────────────────
-  const rendreModule = (item) => {
+  // `tete` : entrée hors catégorie, en tête du menu (le tableau de bord).
+  const rendreModule = (item, tete = false) => {
     const actif = estActif(item);
     const nom = libelle(item);
     const Icone = getModuleIcon(item.id);
@@ -53,12 +54,14 @@ export default function MenuCategories({ variante = 'ordinateur', menu, currentP
       // Le libellé reste dans la ligne dans les deux états : il nomme le
       // bouton pour le lecteur d'écran. Dans le rail il est transparent, et
       // l'info-bulle le montre à la souris. La pastille se pose au coin du
-      // cercle, à la même place dans les deux états.
+      // cercle, à la même place dans les deux états. Une entrée de tête porte
+      // son nom sous le cercle dans le rail, comme une catégorie : son cercle
+      // ne colle plus à celui de la première catégorie.
       return (
         <button
           key={item.id}
           type="button"
-          className="sc-nav-item sc-menu-ligne"
+          className={tete ? 'sc-nav-item sc-menu-ligne sc-menu-ligne--tete' : 'sc-nav-item sc-menu-ligne'}
           aria-current={actif ? 'page' : undefined}
           title={menuDeplie ? undefined : nom}
           onClick={() => onNavigate(item.id)}
@@ -67,6 +70,7 @@ export default function MenuCategories({ variante = 'ordinateur', menu, currentP
             <Icone size={20} strokeWidth={1.75} />
           </span>
           <span className="sc-menu-texte">{nom}</span>
+          {tete && <span className="sc-menu-nom-rail" aria-hidden="true">{nom}</span>}
           <NavBadge itemId={item.id} badges={badges} style={s.badge} />
         </button>
       );
@@ -158,7 +162,7 @@ export default function MenuCategories({ variante = 'ordinateur', menu, currentP
   const barre = variante === 'barre';
   return (
     <>
-      {menu.tete.map((item) => rendreModule(item))}
+      {menu.tete.map((item) => rendreModule(item, true))}
       {menu.categories.map((categorie) => {
         const deplie = toutOuvert || ouverte === categorie.id;
         const contientActif = categorie.items.some(estActif);

@@ -2739,6 +2739,12 @@ html[data-mouvement="reduit"] .ui-card--clickable:active,
   transition: opacity var(--mvt-1) var(--courbe) calc(var(--mvt-menu) * 0.6);
 }
 .sc-menu[data-deplie] .sc-menu-nom-rail { opacity: 0; transition: opacity var(--mvt-1) var(--courbe-depart); }
+/* Entrée de tête (le tableau de bord, 05.12.2026, à la demande de Jérémy :
+   son cercle collait à celui de Cuisine) : son nom sous le cercle dans le
+   rail, comme une catégorie, sur deux lignes au plus (« Tableau de bord »
+   ne tient pas sur une). Sa place est gardée dans le menu déplié. */
+.sc-menu-ligne--tete { margin-bottom: 38px; }
+.sc-menu-ligne--tete .sc-menu-nom-rail { white-space: normal; max-height: 32px; }
 /* Chevron d'une catégorie (menu déplié) : deux pictos superposés qui
    s'échangent en fondu, à la durée et à la courbe du dépli de la liste. */
 .sc-menu-chevron {
