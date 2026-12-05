@@ -2,8 +2,9 @@
 //
 // Un build Vercel ne se vérifie pas avant d'exister : ces tests rejouent en
 // local, avec des variables d'environnement factices, ce que Vercel ferait.
-// Rien n'est poussé, rien ne contacte Vercel. vercel.json n'est pas modifié
-// dans la branche : les diffs A et B restent des propositions.
+// Rien n'est poussé, rien ne contacte Vercel. Dans la branche, vercel.json ne
+// porte que la garde des branches Human Intelligence (981339e6) : les diffs A
+// et B restent des propositions.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -70,17 +71,24 @@ test('garde des builds Vercel : le script arrête le build (code 1) et laisse pa
   assert.equal(lancer({}).status, 0, 'poste local');
 });
 
-test('vercel.json inchangé dans la branche ; diff A proposé : motifs git.deploymentEnabled au sens de minimatch (celui de Vercel)', () => {
+// Règle documentée par Vercel : une branche visée par plusieurs motifs se déploie
+// si au moins l'un vaut true ; une branche visée par aucun motif se déploie.
+const deploiePar = (motifs) => (b) => {
+  const regles = Object.entries(motifs).filter(([motif]) => minimatch(b, motif));
+  return regles.length === 0 || regles.some(([, v]) => v === true);
+};
+
+test('vercel.json de la branche : garde des branches Human Intelligence posée (981339e6), diff B non appliqué ; diff A proposé : motifs git.deploymentEnabled au sens de minimatch (celui de Vercel)', () => {
   const actuel = JSON.parse(fs.readFileSync(path.join(RACINE, 'vercel.json'), 'utf8'));
-  assert.equal(actuel.git, undefined, 'vercel.json n\'a pas de section git (diff A non appliqué)');
+  assert.deepEqual(actuel.git?.deploymentEnabled, { 'hi-b1qa': false, 'hi-*': false, 'hi/**': false, 'feat/hi-*': false }, 'garde des branches Human Intelligence (revue de QA-L-a, 981339e6)');
   assert.equal(actuel.buildCommand, 'npm run build', 'commande de build inchangée (diff B non appliqué)');
-  const propose = { ...actuel, git: { deploymentEnabled: { '**': false, main: true } } };
-  // Règle documentée par Vercel : une branche visée par plusieurs motifs se déploie
-  // si au moins l'un vaut true ; une branche visée par aucun motif se déploie.
-  const deploie = (b) => {
-    const regles = Object.entries(propose.git.deploymentEnabled).filter(([motif]) => minimatch(b, motif));
-    return regles.length === 0 || regles.some(([, v]) => v === true);
-  };
-  assert.ok(deploie('main'), 'main se déploie');
-  for (const b of ['hi-p0a1-sandbox', 'feat/hi-p0a-environnement-local', 'feat/carte-qr-interactive', 'fix/a/b/c', 'demo/planche-mouvement', 'mainline', 'main2']) assert.ok(!deploie(b), `${b} se déploierait`);
+  // Garde en place : aucune branche du chantier ne se déploie ; main et les autres
+  // branches se déploient encore (P0-B-16 reste ouvert tant que le diff A n'est pas posé).
+  const enPlace = deploiePar(actuel.git.deploymentEnabled);
+  for (const b of ['hi-b1qa', 'hi-p0a1-sandbox', 'hi/a/b', 'feat/hi-p0a-environnement-local']) assert.ok(!enPlace(b), `${b} se déploierait`);
+  for (const b of ['main', 'feat/carte-qr-interactive', 'demo/planche-mouvement']) assert.ok(enPlace(b), `${b} ne se déploierait plus`);
+  // Diff A proposé : seule main se déploie.
+  const propose = deploiePar({ '**': false, main: true });
+  assert.ok(propose('main'), 'main se déploie');
+  for (const b of ['hi-p0a1-sandbox', 'feat/hi-p0a-environnement-local', 'feat/carte-qr-interactive', 'fix/a/b/c', 'demo/planche-mouvement', 'mainline', 'main2']) assert.ok(!propose(b), `${b} se déploierait`);
 });
