@@ -369,9 +369,26 @@
         ]
       },
       "production": {
-        "statut": "non-appliquee",
+        "statut": "appliquee",
+        "verification": "catalogue-production-lecture-seule",
+        "migrationVersion": "20261205021545",
+        "appliedAt": "2026-12-05T02:15:45Z",
+        "verifiedOn": "2026-12-05",
+        "releve": "pose M1 du dossier B1-PROD-G1G2 par la session de supervision, avec l'accord écrit de Jérémy (« M1 à M5, arrêt au 1er écart ») ; contrôles après application en lecture seule, consignés par la revue du Lead du 05.12.2026.",
         "preuves": [
-          "Écrite dans le lot local P0-B-01 le 03.12.2026, branche hi-p0b-01 non poussée ; application en production par Jérémy seulement, hors service, après un contrôle de parité."
+          "Revue du Lead du 05.12.2026, contrôles après application conformes (docs/human-intelligence/B1-PROD-G1G2-REVUE-LEAD-2026-12-05.md, sections 1 à 3).",
+          "Historique supabase_migrations.schema_migrations : version 20261205021545 (02:15:45 UTC, 3 h 15 à Zurich, le 05.12.2026).",
+          "sha256 du texte exact du fichier vérifié en tête de l'appel, rien appliqué en cas d'écart : 5ae4c76560d7b8bb0662813e76a63899c24f1e3af2952fc0adcf98792b3c931a, celui de ce manifeste (docs/human-intelligence/B1-PROD-G1G2-2026-12-05.md, section 4).",
+          "Relevés R-02 à R-07 après la pose, comparaison releves-attendus.mjs conforme ; seul écart R-18 (publication Realtime), hors de l'accord de Jérémy et absent par construction (G1G2-M1).",
+          "Écrite dans le lot local P0-B-01 le 03.12.2026, branche hi-p0b-01 non poussée ; application en production par Jérémy seulement, hors service, après un contrôle de parité. (ancienne preuve gardée)"
+        ],
+        "deploymentOrderVerified": false,
+        "limites": [
+          "Texte exécuté : le fichier avec son begin, son lock_timeout de 3 s, ses gardes et son commit ; seuls l'en-tête de commentaires et les commentaires hors des corps de fonction sont omis. Les corps de fonction sont identiques au fichier (R-02 et R-03 mesurent pg_get_functiondef et concordent).",
+          "L'outil de production ne rend pas les raise notice : les relevés de fin de fichier sont rejoués à part en select, en lecture seule.",
+          "R-18 (publication Realtime) n'est pas relu : hors de l'accord de Jérémy.",
+          "Aucun front requis : le front en ligne (6dcc042a) reste valable. L'ordre migration avant front sera acquis avec le front de la chaîne HI, il n'est pas relevé ici.",
+          "Retour arrière non exercé en production ; fichier prêt, ordre inverse seulement (M5 d'abord), sur décision écrite de Jérémy, hors service."
         ]
       },
       "effets": [
@@ -409,9 +426,26 @@
         ]
       },
       "production": {
-        "statut": "non-appliquee",
+        "statut": "appliquee",
+        "verification": "catalogue-production-lecture-seule",
+        "migrationVersion": "20261205021729",
+        "appliedAt": "2026-12-05T02:17:29Z",
+        "verifiedOn": "2026-12-05",
+        "releve": "pose M2 du dossier B1-PROD-G1G2 par la session de supervision, avec l'accord écrit de Jérémy (« M1 à M5, arrêt au 1er écart ») ; contrôles après application en lecture seule, consignés par la revue du Lead du 05.12.2026.",
         "preuves": [
-          "Écrite dans le lot local P0-B-02 le 03.12.2026, branche hi-p0b-02 non poussée ; application en production par Jérémy seulement."
+          "Revue du Lead du 05.12.2026, contrôles après application conformes (docs/human-intelligence/B1-PROD-G1G2-REVUE-LEAD-2026-12-05.md, sections 1 à 3).",
+          "Historique supabase_migrations.schema_migrations : version 20261205021729 (02:17:29 UTC, 3 h 17 à Zurich, le 05.12.2026).",
+          "sha256 du texte exact du fichier vérifié en tête de l'appel, rien appliqué en cas d'écart : 146976a5ed239d1c789489d2eea06b86fd373d8c1f884063203544a613943af0, celui de ce manifeste (docs/human-intelligence/B1-PROD-G1G2-2026-12-05.md, section 4).",
+          "Relevés X-M2 tous à 0 ; relevés R-02 à R-07 après la pose, comparaison releves-attendus.mjs conforme ; seul écart R-18 (publication Realtime), hors de l'accord de Jérémy et absent par construction (G1G2-M2).",
+          "Écrite dans le lot local P0-B-02 le 03.12.2026, branche hi-p0b-02 non poussée ; application en production par Jérémy seulement. (ancienne preuve gardée)"
+        ],
+        "deploymentOrderVerified": false,
+        "limites": [
+          "Texte exécuté : le fichier avec son begin, son lock_timeout de 3 s, ses gardes et son commit ; seuls l'en-tête de commentaires et les commentaires hors des corps de fonction sont omis. Les corps de fonction sont identiques au fichier (R-02 et R-03 mesurent pg_get_functiondef et concordent).",
+          "L'outil de production ne rend pas les raise notice : les relevés de fin de fichier sont rejoués à part en select, en lecture seule.",
+          "R-18 (publication Realtime) n'est pas relu : hors de l'accord de Jérémy.",
+          "Aucun front requis : le front en ligne (6dcc042a) reste valable. L'ordre migration avant front sera acquis avec le front de la chaîne HI, il n'est pas relevé ici.",
+          "Retour arrière non exercé en production ; fichier prêt, ordre inverse seulement (M5 d'abord), sur décision écrite de Jérémy, hors service."
         ]
       },
       "effets": [
@@ -450,9 +484,26 @@
         ]
       },
       "production": {
-        "statut": "non-appliquee",
+        "statut": "appliquee",
+        "verification": "catalogue-production-lecture-seule",
+        "migrationVersion": "20261205022003",
+        "appliedAt": "2026-12-05T02:20:03Z",
+        "verifiedOn": "2026-12-05",
+        "releve": "pose M3 du dossier B1-PROD-G1G2 par la session de supervision, avec l'accord écrit de Jérémy (« M1 à M5, arrêt au 1er écart ») ; contrôles après application en lecture seule, consignés par la revue du Lead du 05.12.2026.",
         "preuves": [
-          "Écrite dans le lot local P0-B-11 le 03.12.2026, branche hi-p0b-11 non poussée ; application en production par Jérémy seulement, hors service, après le relevé en lecture seule décrit dans la livraison."
+          "Revue du Lead du 05.12.2026, contrôles après application conformes (docs/human-intelligence/B1-PROD-G1G2-REVUE-LEAD-2026-12-05.md, sections 1 à 3).",
+          "Historique supabase_migrations.schema_migrations : version 20261205022003 (02:20:03 UTC, 3 h 20 à Zurich, le 05.12.2026).",
+          "sha256 du texte exact du fichier vérifié en tête de l'appel, rien appliqué en cas d'écart : 9f6a9335100359285cf6ce17635c3995ffbaac8ca93e3dd8a7c8780e06ec1da3, celui de ce manifeste (docs/human-intelligence/B1-PROD-G1G2-2026-12-05.md, section 4).",
+          "Relevé d'application en lecture seule : 5 lignes de documents hors de leur maison ou vers une pièce d'achat, 0 objet sous achats/ hors de la forme attendue (attendu du dossier : 5 et 0) ; relevés R-02 à R-07 après la pose, comparaison releves-attendus.mjs conforme ; seul écart R-18 (publication Realtime), hors de l'accord de Jérémy et absent par construction (G1G2-M3).",
+          "Écrite dans le lot local P0-B-11 le 03.12.2026, branche hi-p0b-11 non poussée ; application en production par Jérémy seulement, hors service, après le relevé en lecture seule décrit dans la livraison. (ancienne preuve gardée)"
+        ],
+        "deploymentOrderVerified": false,
+        "limites": [
+          "Texte exécuté : le fichier avec son begin, son lock_timeout de 3 s, ses gardes et son commit ; seuls l'en-tête de commentaires et les commentaires hors des corps de fonction sont omis. Les corps de fonction sont identiques au fichier (R-02 et R-03 mesurent pg_get_functiondef et concordent).",
+          "L'outil de production ne rend pas les raise notice : les relevés de fin de fichier sont rejoués à part en select, en lecture seule.",
+          "R-18 (publication Realtime) n'est pas relu : hors de l'accord de Jérémy.",
+          "Aucun front requis : le front en ligne (6dcc042a) reste valable. L'ordre migration avant front sera acquis avec le front de la chaîne HI, il n'est pas relevé ici.",
+          "Retour arrière non exercé en production ; fichier prêt, ordre inverse seulement (M5 d'abord), sur décision écrite de Jérémy, hors service."
         ]
       },
       "effets": [
@@ -577,9 +628,26 @@
         ]
       },
       "production": {
-        "statut": "non-appliquee",
+        "statut": "appliquee",
+        "verification": "catalogue-production-lecture-seule",
+        "migrationVersion": "20261205022652",
+        "appliedAt": "2026-12-05T02:26:52Z",
+        "verifiedOn": "2026-12-05",
+        "releve": "pose M5 du dossier B1-PROD-G1G2 par la session de supervision, avec l'accord écrit de Jérémy (« M1 à M5, arrêt au 1er écart ») ; contrôles après application en lecture seule, consignés par la revue du Lead du 05.12.2026.",
         "preuves": [
-          "Écrite dans le lot local P0-B-20 le 03.12.2026, branche hi-p0b-20 non poussée ; application en production par Jérémy seulement, hors service, après le relevé en lecture seule décrit dans la livraison (docs/human-intelligence/P0-B-20-LIVRAISON-2026-12-03.md)."
+          "Revue du Lead du 05.12.2026, contrôles après application conformes (docs/human-intelligence/B1-PROD-G1G2-REVUE-LEAD-2026-12-05.md, sections 1 à 3).",
+          "Historique supabase_migrations.schema_migrations : version 20261205022652 (02:26:52 UTC, 3 h 26 à Zurich, le 05.12.2026).",
+          "sha256 du texte exact du fichier vérifié en tête de l'appel, rien appliqué en cas d'écart : b2d526d9c9d089dd93d9d5bb309b8d12c24356d46066b6ce42f567c93f728c67, celui de ce manifeste (docs/human-intelligence/B1-PROD-G1G2-2026-12-05.md, section 4).",
+          "Relevé R-08 juste avant la pose : 0 profil actif sans rôle, 0 actif nul, 0 rôle inconnu ; relevés R-02 à R-07 après la pose, comparaison releves-attendus.mjs conforme ; seul écart R-18 (publication Realtime), hors de l'accord de Jérémy et absent par construction (G1G2-M5) ; R-07 requête 2 lue par sa règle : on_auth_user_deleted présent sur auth.users avec handle_user_delete().",
+          "Écrite dans le lot local P0-B-20 le 03.12.2026, branche hi-p0b-20 non poussée ; application en production par Jérémy seulement, hors service, après le relevé en lecture seule décrit dans la livraison (docs/human-intelligence/P0-B-20-LIVRAISON-2026-12-03.md). (ancienne preuve gardée)"
+        ],
+        "deploymentOrderVerified": false,
+        "limites": [
+          "Texte exécuté : le fichier avec son begin, son lock_timeout de 3 s, ses gardes et son commit ; seuls l'en-tête de commentaires et les commentaires hors des corps de fonction sont omis. Les corps de fonction sont identiques au fichier (R-02 et R-03 mesurent pg_get_functiondef et concordent).",
+          "L'outil de production ne rend pas les raise notice : les relevés de fin de fichier sont rejoués à part en select, en lecture seule.",
+          "R-18 (publication Realtime) n'est pas relu : hors de l'accord de Jérémy.",
+          "Aucun front requis : le front en ligne (6dcc042a) reste valable. L'ordre migration avant front sera acquis avec le front de la chaîne HI, il n'est pas relevé ici.",
+          "Retour arrière non exercé en production ; fichier prêt, ordre inverse seulement (M5 d'abord), sur décision écrite de Jérémy, hors service."
         ]
       },
       "effets": [
@@ -641,9 +709,26 @@
         ]
       },
       "production": {
-        "statut": "non-appliquee",
+        "statut": "appliquee",
+        "verification": "catalogue-production-lecture-seule",
+        "migrationVersion": "20261205022347",
+        "appliedAt": "2026-12-05T02:23:47Z",
+        "verifiedOn": "2026-12-05",
+        "releve": "pose M4 du dossier B1-PROD-G1G2 par la session de supervision, avec l'accord écrit de Jérémy (« M1 à M5, arrêt au 1er écart ») ; contrôles après application en lecture seule, consignés par la revue du Lead du 05.12.2026.",
         "preuves": [
-          "Écrite dans le lot local P0-B-23 le 04.12.2026, branche hi-p0b-23 non poussée ; application en production par Jérémy seulement, hors service, après P0-B-11 et les relevés en lecture seule décrits dans la livraison (docs/human-intelligence/P0-B-23-LIVRAISON-2026-12-04.md)."
+          "Revue du Lead du 05.12.2026, contrôles après application conformes (docs/human-intelligence/B1-PROD-G1G2-REVUE-LEAD-2026-12-05.md, sections 1 à 3).",
+          "Historique supabase_migrations.schema_migrations : version 20261205022347 (02:23:47 UTC, 3 h 23 à Zurich, le 05.12.2026).",
+          "sha256 du texte exact du fichier vérifié en tête de l'appel, rien appliqué en cas d'écart : 08224080751fe5b07b1d3d763168bd325c32d013da38109fe99b39f16ddead3a, celui de ce manifeste (docs/human-intelligence/B1-PROD-G1G2-2026-12-05.md, section 4).",
+          "Relevé d'application en lecture seule : 0 fichier sans ligne, 0 chemin suivi par plusieurs lignes, 5 lignes incohérentes, 5 lignes sans fichier (attendu : 0, 0, 5, 5) ; journal documents_fichiers_retires vide, RLS active, aucun droit de lecture pour anon ni authenticated ; relevés R-02 à R-07 après la pose, comparaison releves-attendus.mjs conforme ; seul écart R-18 (publication Realtime), hors de l'accord de Jérémy et absent par construction (G1G2-M4).",
+          "Écrite dans le lot local P0-B-23 le 04.12.2026, branche hi-p0b-23 non poussée ; application en production par Jérémy seulement, hors service, après P0-B-11 et les relevés en lecture seule décrits dans la livraison (docs/human-intelligence/P0-B-23-LIVRAISON-2026-12-04.md). (ancienne preuve gardée)"
+        ],
+        "deploymentOrderVerified": false,
+        "limites": [
+          "Texte exécuté : le fichier avec son begin, son lock_timeout de 3 s, ses gardes et son commit ; seuls l'en-tête de commentaires et les commentaires hors des corps de fonction sont omis. Les corps de fonction sont identiques au fichier (R-02 et R-03 mesurent pg_get_functiondef et concordent).",
+          "L'outil de production ne rend pas les raise notice : les relevés de fin de fichier sont rejoués à part en select, en lecture seule.",
+          "R-18 (publication Realtime) n'est pas relu : hors de l'accord de Jérémy.",
+          "Aucun front requis : le front en ligne (6dcc042a) reste valable. L'ordre migration avant front sera acquis avec le front de la chaîne HI, il n'est pas relevé ici.",
+          "Retour arrière non exercé en production ; fichier prêt, ordre inverse seulement (M5 d'abord), sur décision écrite de Jérémy, hors service."
         ]
       },
       "effets": [
