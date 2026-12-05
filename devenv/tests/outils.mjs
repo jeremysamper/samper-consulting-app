@@ -123,7 +123,9 @@ export const testSchema = PHASE === 'comportement' ? ignorer : testNode;
 // synchronisation depuis la copie locale du manifeste. Un test qui la retire le
 // temps d'une mesure (phase schéma seulement) la remet depuis la même copie,
 // mêmes octets que la synchronisation, puis compare son état : deux
-// déclencheurs actifs et l'empreinte du corps de sa fonction.
+// déclencheurs actifs et l'empreinte du corps de sa fonction, sans ses CR,
+// comme les relevés et les gardes des migrations (L-QAP0-9) : une copie de
+// travail en CRLF (core.autocrlf) installe des corps avec CR.
 const ID_GARDE_CHEVAUCHEMENT = '20261204c_planning_garde_chevauchement';
 export const gardeChevauchement = {
   pose() {
@@ -133,6 +135,6 @@ export const gardeChevauchement = {
     return fs.readFileSync(path.join(ICI, '..', 'supabase', 'migrations', entree.fichierLocal), 'utf8');
   },
   retrait: () => fs.readFileSync(path.join(ICI, '..', '..', 'supabase', 'migrations', `${ID_GARDE_CHEVAUCHEMENT}.rollback.sql`), 'utf8'),
-  etat: () => psql(`select count(*) || '|' || coalesce((select md5(pg_get_functiondef(oid)) from pg_proc where oid = to_regprocedure('public.shifts_verif_chevauchement()')), 'absente')
+  etat: () => psql(`select count(*) || '|' || coalesce((select md5(replace(pg_get_functiondef(oid), chr(13), '')) from pg_proc where oid = to_regprocedure('public.shifts_verif_chevauchement()')), 'absente')
     from pg_trigger where tgrelid = 'public.shifts'::regclass and tgname like 'trg\_shifts\_verif\_chevauchement%' and tgenabled = 'O';`),
 };

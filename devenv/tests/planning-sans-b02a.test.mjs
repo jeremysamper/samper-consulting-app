@@ -39,9 +39,11 @@ const sansTransaction = (f) => fs.readFileSync(f, 'utf8').split(/\r?\n/)
 const lignesSortie = (s) => Object.fromEntries(s.split('\n').filter((l) => l.includes('=')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
 const MOTEUR = ['planning_appliquer', 'planning_annuler', 'planning_verifier_acteur', 'planning_resultat', 'planning_refus'];
 
-// État de B-02A : déclencheur, fonction, définition et droits.
+// État de B-02A : déclencheur, fonction, définition et droits. Corps comparé
+// sans ses CR (L-QAP0-9) : sansTransaction rejoue en LF, une copie de travail en
+// CRLF (core.autocrlf) installe des corps avec CR.
 const ETAT_B02A = `(select count(*) from pg_trigger where tgrelid = 'public.shifts'::regclass and tgname = 'trg_shifts_verif_affectation' and not tgisinternal)
-  || ':' || coalesce((select md5(pg_get_functiondef(p.oid)) || '/' || coalesce(array_to_string(p.proacl, ','), '') from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'shifts_verif_affectation'), 'absente')
+  || ':' || coalesce((select md5(replace(pg_get_functiondef(p.oid), chr(13), '')) || '/' || coalesce(array_to_string(p.proacl, ','), '') from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'shifts_verif_affectation'), 'absente')
   || ':' || coalesce((select md5(pg_get_triggerdef(t.oid)) from pg_trigger t where t.tgrelid = 'public.shifts'::regclass and t.tgname = 'trg_shifts_verif_affectation'), 'absent')`;
 
 const jour = (debut, i) => {

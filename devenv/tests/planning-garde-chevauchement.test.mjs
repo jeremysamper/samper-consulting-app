@@ -656,9 +656,11 @@ for (const { nom, portee } of CONFIGS) {
 const sansTransaction = (sql) => sql.split(/\r?\n/).filter((l) => !/^\s*(begin|commit)\s*;\s*$/i.test(l)).join('\n');
 const lignesSortie = (sortie) => Object.fromEntries(sortie.split(/\r?\n/).map((l) => /^([a-z_0-9]+)=(.*)$/.exec(l)).filter(Boolean).map((m) => [m[1], m[2]]));
 const lireMigration = (nom) => fs.readFileSync(path.join(ICI, '..', '..', 'supabase', 'migrations', nom), 'utf8');
+// Corps de la fonction comparé sans ses CR (L-QAP0-9) : sansTransaction rejoue
+// en LF, une copie de travail en CRLF (core.autocrlf) installe des corps avec CR.
 const ETAT_GARDE_EXPR = `(select count(*) || '|' || coalesce(string_agg(pg_get_triggerdef(t.oid), ';' order by t.tgname), '') from pg_trigger t
     where t.tgrelid = 'public.shifts'::regclass and t.tgname like 'trg\\_shifts\\_verif\\_chevauchement%')
-  || '#' || coalesce((select md5(pg_get_functiondef(oid)) || '|' || array_to_string(proacl, ',') from pg_proc where oid = to_regprocedure('public.shifts_verif_chevauchement()')), 'absente')`;
+  || '#' || coalesce((select md5(replace(pg_get_functiondef(oid), chr(13), '')) || '|' || array_to_string(proacl, ',') from pg_proc where oid = to_regprocedure('public.shifts_verif_chevauchement()')), 'absente')`;
 const DONNEES_EXPR = `(select count(*) || ':' || md5(coalesce(string_agg(to_jsonb(s)::text, ',' order by s.id), '')) from public.shifts s)`;
 
 testSchema('migration 20261204c (garde livrée) : pose, rejeu idempotent, retour arrière qui retire déclencheurs et fonction, retour rejouable, reprise identique, aucune donnée touchée ; refusée tant que la suppression directe est ouverte (a2 absente), rien ne change', () => {
