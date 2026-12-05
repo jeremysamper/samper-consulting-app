@@ -1,5 +1,6 @@
 import { readLegacyGlobal } from '../legacy/legacyApi.js';
 import { defaultPermissions, getDefaultManageRoles, rolesEcritureBase, roles } from '../modules/moduleConfig.js';
+import { removeStorageKeys } from '../utils/storage.js';
 
 const emptyDemoData = {
   permissions: defaultPermissions,
@@ -61,4 +62,20 @@ export function getRoleInfo(role) {
 
 export function getLegacyEtablissements() {
   return getDemoData()?.etablissements || [];
+}
+
+// Clé où Rôles et accès rangeait la liste des comptes sur l'appareil, jusqu'au
+// correctif D12 (B1-QA) : elle survivait à la déconnexion et se relisait dans
+// la session du compte suivant.
+export const CLE_COMPTES_APPAREIL = 'sc_utilisateurs';
+
+// Liste des comptes lue par une session : oubliée quand la session se ferme
+// (déconnexion, session fermée ailleurs). La clé de l'appareil est retirée et
+// la liste en mémoire est vidée : le compte suivant ne retombe pas sur celle
+// du précédent si sa propre relecture échoue (la déconnexion ne recharge pas
+// la page). Rien d'autre n'est retiré.
+export function oublierComptesSession() {
+  removeStorageKeys([CLE_COMPTES_APPAREIL]);
+  const data = readLegacyGlobal('DEMO_DATA');
+  if (data) data.utilisateurs = [];
 }
