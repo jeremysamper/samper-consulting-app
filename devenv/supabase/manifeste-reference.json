@@ -1260,13 +1260,13 @@
     {
       "id": "20261205e_documents_fichiers_correctif",
       "source": {
-        "gitCommit": "8bf53737f9482e29c82ae7dd612a79af4478a8d8",
+        "gitCommit": "d28096f9322d4a87a73032f344439d9ce87f4bca",
         "gitRef": "hi-b1qa (lot P0-B-23 correctif, branche poussée sans déploiement)",
         "chemin": "supabase/migrations/20261205e_documents_fichiers_correctif.sql",
-        "blob": "ac6de342ec058171147cf9d5d986cf2ff659744a"
+        "blob": "b661ac14f0a468e7c33370792df40c433af20e6e"
       },
-      "sha256": "cdf07a9c71369e78466739107b954d29f6929eeacccd34c59c0288424f03f973",
-      "sha256Local": "cdf07a9c71369e78466739107b954d29f6929eeacccd34c59c0288424f03f973",
+      "sha256": "ffc6e2d2148ce6ad73ff17218df8246411729a2fcb31d1fb086dd87e3f4f2bf8",
+      "sha256Local": "ffc6e2d2148ce6ad73ff17218df8246411729a2fcb31d1fb086dd87e3f4f2bf8",
       "fichierLocal": "20261202100025_app_20261205e_documents_fichiers_correctif.sql",
       "dependances": [
         "20261204_documents_fichiers_orphelins",
@@ -1276,13 +1276,13 @@
       "inspection": {
         "statut": "approuvee",
         "date": "2026-12-05",
-        "par": "lot P0-B-23 correctif (décisions L-C-1 et L-C-2 du Lead, revues d22ec83d et 9187a65c)",
+        "par": "lot P0-B-23 correctif (décisions L-C-1 et L-C-2 du Lead, revues d22ec83d et 9187a65c) ; garde de volatilité (L-E-1, revue 0dc62728)",
         "constats": [
-          "documents_stockage_ecriture : la règle « destination » (WITH CHECK d'un remplacement ou d'un déplacement) demande, hors dossier achats, un objet déjà présent au nouveau nom, lu dans l'instantané de la requête : un déplacement vers un chemin référencé dont le fichier manque est refusé, aussi d'une maison à l'autre (QALC-1) ; le remplacement sur place reste permis. Texte des policies inchangé.",
+          "documents_stockage_ecriture : la règle « destination » (WITH CHECK d'un remplacement ou d'un déplacement) demande, hors dossier achats, un objet déjà présent au nouveau nom, lu avant l'écriture (le WITH CHECK d'un UPDATE est évalué avant que la nouvelle version de la ligne soit écrite, que la fonction soit STABLE ou VOLATILE, mesuré) : un déplacement vers un chemin référencé dont le fichier manque est refusé, aussi d'une maison à l'autre (QALC-1) ; le remplacement sur place reste permis. Texte des policies inchangé.",
           "document_fichier_lisible : les arguments (propriétaire, date de création) ne valent que s'ils sont ceux d'un objet présent à ce chemin, sinon seule l'exception d'un dépôt de l'heure par la personne connectée, avec ses droits de dépôt, répond vrai (QALC-3) ; l'exception de dépôt se ferme quand une ligne a été retirée après le dépôt (QALC-2) ; l'exception du journal demande un retrait postérieur à la création de l'objet (QALC-4).",
           "documents_garde_fichier : un fichier déposé puis rattaché à une ligne retirée ne se rattache plus à une ligne neuve (QALC-2, rattachement).",
           "document_objet_visible : exécution retirée à PUBLIC, anon et authenticated (QALC-3) ; elle reste appelée par les fonctions SECURITY DEFINER. document_fichier_lisible reste exécutable par authenticated : les policies l'appellent avec les droits de l'appelant.",
-          "Gardes : DOCUMENTS_CORRECTIF_FORME refuse si les trois fonctions ne sont ni sous la forme de l'étape 2 de P0-B-24 et de P0-B-23 ni sous celle d'après, hors SECURITY DEFINER au search_path vide, si une fonction ou le journal manque, ou si les policies documents_storage_* ne sont pas celles de P0-B-23 ; DOCUMENTS_CORRECTIF_DROITS annule si les empreintes ou les droits d'exécution d'après ne sont pas obtenus. lock_timeout de 3 s. Retour arrière gardé sur l'ordre (DOCUMENTS_CORRECTIF_RETOUR_FORME).",
+          "Gardes : DOCUMENTS_CORRECTIF_FORME refuse si les trois fonctions ne sont ni sous la forme de l'étape 2 de P0-B-24 et de P0-B-23 ni sous celle d'après, hors SECURITY DEFINER au search_path vide, si une fonction ou le journal manque, ou si les policies documents_storage_* ne sont pas celles de P0-B-23 ; DOCUMENTS_CORRECTIF_DROITS annule si les empreintes, documents_stockage_ecriture en STABLE (provolatile = 's', L-E-1, revue 0dc62728) ou les droits d'exécution d'après ne sont pas obtenus. lock_timeout de 3 s. Retour arrière gardé sur l'ordre (DOCUMENTS_CORRECTIF_RETOUR_FORME).",
           "Constat résiduel QALE-1 transmis au Lead : le dépôt lui-même et documents_stockage_ecriture en RPC disent encore à un gestionnaire si une ligne cachée occupe un chemin exact (inhérent au contrôle d'insertion) ; document_visible en RPC répond vrai pour un identifiant inconnu ; course possible sur la réutilisation d'un chemin pendant une suppression."
         ]
       },

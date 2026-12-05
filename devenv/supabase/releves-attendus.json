@@ -1,8 +1,8 @@
 {
   "description": "Empreintes attendues des relevés R-01 à R-18 de B1-QA (QA-PAR-1), calculées sur la base locale par devenv/scripts/releves-attendus.mjs calculer. Lues par les interventions A à D (sql, comparer).",
   "calcule": "2026-12-05",
-  "commit": "fd3f5c601ef728859cf85777c28a3fee81b5bae0",
-  "manifesteSha256": "cf91dfd03711200cf2c14a733663d076f4a84fa1869d87be1a01c61e716b37d1",
+  "commit": "d28096f9322d4a87a73032f344439d9ce87f4bca",
+  "manifesteSha256": "cb714abc5efbbd31935ded4c92c6360df44bed0f8446977177f63e1d00129a09",
   "format": "Empreinte d'une requête : md5, calculé par Postgres, des rangées converties en texte (t::text), triées en collation \"C\", jointes par un saut de ligne (releves.mjs, requeteEmpreinte). Empreinte d'un relevé : md5 des empreintes de ses requêtes, jointes par un saut de ligne. Seuls les relevés de nature schema se comparent par empreinte ; les autres ont un attendu par règle.",
   "limites": [
     "La base locale n'a pas les migrations faites hors de la chaîne depuis le 02.12.2026 (Hôtel H11a à H17 au moins, carte interactive, Caisse). Avant l'intégration, un écart sur une table qu'elles touchent entre dans le rapprochement (4.6) : ce n'est pas une panne. Après l'étape 0 de QA-P, ce fichier se recalcule sur hi-integration (A1).",

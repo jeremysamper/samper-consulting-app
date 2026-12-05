@@ -25,7 +25,8 @@
 -- Après, pour un compte connecté :
 --   - déplacement : refusé. Le nouveau nom d'un remplacement ou d'un
 --     déplacement (WITH CHECK « destination ») doit être celui d'un objet déjà
---     présent, lu dans l'instantané de la requête, avant l'écriture : seul un
+--     présent, lu avant l'écriture (le WITH CHECK d'un UPDATE est évalué
+--     avant que la nouvelle version de la ligne soit écrite) : seul un
 --     remplacement sur place passe. Aucun écran ni aucune fonction ne déplace
 --     un fichier (front, application historique, Edge Functions relus) ; un
 --     déplacement voulu passera par une opération serveur qui réécrit la ligne
@@ -69,7 +70,9 @@
 --     documents_storage_* de P0-B-23 ; document_objet_visible présente. Sinon
 --     DOCUMENTS_CORRECTIF_FORME, rien n'est fait ;
 --   - de droits, après : corps à l'empreinte d'après, SECURITY DEFINER,
---     search_path vide ; lecture et écriture exécutables par authenticated,
+--     search_path vide ; écriture en STABLE (L-E-1, revue 0dc62728 : un
+--     create or replace futur qui oublierait le mot est refusé) ; lecture et
+--     écriture exécutables par authenticated,
 --     jamais par anon ; document_objet_visible exécutable ni par anon ni par
 --     authenticated ; fonction du déclencheur exécutable par personne. Sinon
 --     DOCUMENTS_CORRECTIF_DROITS, la transaction entière est annulée.
@@ -141,9 +144,11 @@ $garde$;
 -- delete. p_proprietaire : storage.objects.owner_id, pour le seul retour
 -- arrière d'une pièce d'achat déposée par l'appelant.
 -- Seul changement depuis l'étape 2 de P0-B-24 : la destination d'un document
--- de la maison doit être un objet déjà présent (QALC-1). La fonction est
--- STABLE : sa requête lit l'instantané de la requête qui l'appelle, où la
--- ligne mise à jour porte encore son ancien nom.
+-- de la maison doit être un objet déjà présent (QALC-1). Le WITH CHECK d'un
+-- UPDATE est évalué avant l'écriture de la nouvelle version de la ligne :
+-- aucune lecture n'y voit encore le nouveau nom, que la fonction soit STABLE
+-- ou VOLATILE (mesuré, témoin dans documents-fichiers-correctif.test.mjs).
+-- Elle est STABLE ; la garde de droits fige cet attribut (L-E-1).
 create or replace function public.documents_stockage_ecriture(p_chemin text, p_operation text, p_proprietaire text default null)
 returns boolean
 language plpgsql
@@ -391,6 +396,7 @@ begin
                           'public.document_fichier_lisible(text,text,timestamp with time zone)'::regprocedure,
                           'public.documents_garde_fichier()'::regprocedure)
             and p.prosecdef and p.proconfig = array['search_path=""']) <> 3
+     or (select p.provolatile from pg_proc p where p.oid = 'public.documents_stockage_ecriture(text,text,text)'::regprocedure) is distinct from 's'
      or not has_function_privilege('authenticated', 'public.documents_stockage_ecriture(text,text,text)', 'EXECUTE')
      or not has_function_privilege('authenticated', 'public.document_fichier_lisible(text,text,timestamp with time zone)', 'EXECUTE')
      or has_function_privilege('anon', 'public.documents_stockage_ecriture(text,text,text)', 'EXECUTE')

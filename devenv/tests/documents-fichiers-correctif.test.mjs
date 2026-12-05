@@ -1,7 +1,10 @@
 // Migration 20261205e_documents_fichiers_correctif (P0-B-23, correctif ;
 // décisions L-C-1 et L-C-2 du Lead) : rejeu, retour arrière, reprise, gardes
 // de forme et de droits, garde d'ordre du retour arrière, refus du rejeu de
-// P0-B-23 et de l'étape 2 de P0-B-24 par-dessus.
+// P0-B-23 et de l'étape 2 de P0-B-24 par-dessus. Garde de volatilité
+// (L-E-1, revue 0dc62728) : documents_stockage_ecriture exigée en STABLE ;
+// témoin mesuré du déplacement en STABLE, en VOLATILE et avec les corps de
+// l'étape 2.
 //
 // Chaque essai se construit dans une transaction psql annulée à la fin : rien
 // n'est jamais validé. L'état livré est relu après chaque essai. Phase schéma
@@ -11,7 +14,7 @@
 // (QA-B6).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { psql, testSchema } from './outils.mjs';
+import { persona, psql, testSchema } from './outils.mjs';
 
 const fichier = (nom) => new URL(`../../supabase/migrations/${nom}`, import.meta.url);
 // Les migrations posent un search_path local ; l'essai le rend après chacune,
@@ -225,5 +228,84 @@ ${EX}
 select 'procedure=' || (${ETAT.slice(7, -1)});
 rollback;`));
   assert.equal(r.procedure, depart, 'correctif reposé : état livré');
+  assert.equal(psql(ETAT), depart);
+});
+
+// L-E-1 (revue 0dc62728) : la garde de droits exige documents_stockage_ecriture
+// en STABLE. Variante : le correctif réécrit sans le mot STABLE, comme le
+// ferait un create or replace futur qui l'oublierait.
+const VOLATILITE = `(select provolatile::text from pg_proc where oid = 'public.documents_stockage_ecriture(text,text,text)'::regprocedure)`;
+const EX_SANS_STABLE = EX.replace(/(create or replace function public\.documents_stockage_ecriture[^\n]*\nreturns boolean\nlanguage plpgsql\n)stable\n/, '$1');
+const EX_SANS_GARDE_VOLATILITE = EX_SANS_STABLE.replace(/\n\s*or \(select p\.provolatile[^\n]*/, '');
+
+testSchema('L-E-1 : documents_stockage_ecriture livrée en STABLE ; le correctif réécrit sans le mot STABLE est refusé par la garde de droits (DOCUMENTS_CORRECTIF_DROITS), rien ne change ; témoin : sans la ligne de volatilité de la garde, la même variante posait la fonction en VOLATILE', () => {
+  assert.equal(psql(`select ${VOLATILITE};`), 's', 'état livré : STABLE');
+  assert.notEqual(EX_SANS_STABLE, EX, 'variante : mot STABLE retiré de la définition');
+  assert.notEqual(EX_SANS_GARDE_VOLATILITE, EX_SANS_STABLE, 'témoin : ligne de volatilité retirée de la garde');
+  assert.match(String(essayer('', EX_SANS_STABLE)), REFUS_DROITS, 'sans STABLE : transaction annulée');
+  assert.equal(psql(ETAT), depart, 'refus : rien n\'a changé');
+  assert.equal(psql(`select ${VOLATILITE};`), 's');
+  const r = lignes(psql(`begin;
+${EX_SANS_GARDE_VOLATILITE}
+select 'temoin=' || ${VOLATILITE};
+rollback;`));
+  assert.equal(r.temoin, 'v', 'témoin : sans la ligne de la garde, la fonction passait en VOLATILE sans erreur');
+  assert.equal(psql(`select ${VOLATILITE};`), 's');
+  assert.equal(psql(ETAT), depart);
+});
+
+// Témoin du déplacement, mesuré pour L-E-1 : le patron d'Alpha déplace un
+// objet vers un chemin référencé par une autre ligne, sans objet (QA-B3,
+// ligne 4), par l'UPDATE que le service Storage passe sous la RLS. Le WITH
+// CHECK d'un UPDATE est évalué avant l'écriture de la nouvelle version de la
+// ligne : en STABLE comme en VOLATILE, aucune lecture n'y voit le nouveau nom,
+// et la règle de destination refuse. Avec les corps de l'étape 2 (retour du
+// correctif), le même déplacement passe : le refus tient à la règle, pas à
+// la volatilité.
+const PATRON_ALPHA = persona('patron_alpha').id;
+const SOURCE = 'etab-alpha/essai-lee1-source.pdf';
+const CIBLE = 'etab-alpha/essai-lee1-cible.pdf';
+const REFUS_RLS = /ERROR:\s+new row violates row-level security policy for table "objects"/;
+const RESTES = `(select (select count(*) from storage.objects where name like 'etab-alpha/essai-lee1-%') + (select count(*) from public.documents where id like 'essai-lee1-%'))`;
+
+function deplacer(preparation) {
+  const requete = `begin;
+${preparation}
+insert into storage.objects (bucket_id, name, owner_id, metadata) values ('documents', '${SOURCE}', '${PATRON_ALPHA}', '{}'::jsonb);
+insert into public.documents (id, etablissement_id, type, nom, storage_path, mime_type)
+  values ('essai-lee1-source', 'etab-alpha', 'file', 'source.pdf', '${SOURCE}', 'application/pdf'),
+         ('essai-lee1-cible', 'etab-alpha', 'file', 'cible.pdf', '${CIBLE}', 'application/pdf');
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"${PATRON_ALPHA}","role":"authenticated"}', true);
+select 'volatilite=' || ${VOLATILITE};
+select 'regle=' || public.documents_stockage_ecriture('${CIBLE}', 'destination') || '/' || public.documents_stockage_ecriture('${SOURCE}', 'destination');
+update storage.objects set name = '${CIBLE}' where bucket_id = 'documents' and name = '${SOURCE}';
+select 'apres=' || count(*) filter (where name = '${CIBLE}') || '/' || count(*) filter (where name = '${SOURCE}') from storage.objects where bucket_id = 'documents' and name in ('${SOURCE}', '${CIBLE}');
+rollback;`;
+  try {
+    return { ...lignes(psql(requete)), erreur: null };
+  } catch (e) {
+    return { ...lignes(String(e.stdout || '')), erreur: String(e.stderr || e.message) };
+  }
+}
+
+testSchema('L-E-1, témoin du déplacement vers un chemin référencé sans objet : refusé en STABLE et en VOLATILE (le WITH CHECK d\'un UPDATE est évalué avant l\'écriture, la règle de destination répond faux pour la cible, vrai sur place) ; avec les corps de l\'étape 2, le même déplacement passe ; rien ne reste', () => {
+  const stable = deplacer('');
+  assert.equal(stable.volatilite, 's');
+  assert.equal(stable.regle, 'false/true', 'STABLE : cible refusée, remplacement sur place permis');
+  assert.match(String(stable.erreur), REFUS_RLS, 'STABLE : déplacement refusé par la RLS');
+  assert.equal(stable.apres, undefined, 'STABLE : rien après le refus');
+
+  const volatile = deplacer('alter function public.documents_stockage_ecriture(text, text, text) volatile;');
+  assert.equal(volatile.volatilite, 'v');
+  assert.equal(volatile.regle, 'false/true', 'VOLATILE : même réponse de la règle');
+  assert.match(String(volatile.erreur), REFUS_RLS, 'VOLATILE : déplacement refusé aussi, la volatilité ne change rien');
+
+  const etape2 = deplacer(RX);
+  assert.equal(etape2.erreur, null, `étape 2 : déplacement permis (${etape2.erreur})`);
+  assert.equal(etape2.regle, 'true/true', 'étape 2 : la cible référencée passait');
+  assert.equal(etape2.apres, '1/0', 'étape 2 : objet renommé vers le chemin de l\'autre ligne');
+
+  assert.equal(psql(`select ${RESTES};`), '0', 'aucune ligne ni aucun objet d\'essai restant');
   assert.equal(psql(ETAT), depart);
 });
