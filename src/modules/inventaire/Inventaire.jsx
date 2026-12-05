@@ -52,7 +52,8 @@ import { useHaussesPrix } from '../factures-achats/haussesPrixDonnees.js';
 import { useDemandeEcran } from '../../services/demandeEcran.js';
 import { messageErreur } from '../../utils/messageErreur.js';
 import { Btn } from '../../components/ui/index.jsx';
-import { BoutonActions, Fenetre } from '../../components/ui/Fenetres.jsx';
+import { BoutonActions, Fenetre, st as stFenetre } from '../../components/ui/Fenetres.jsx';
+import { choixImportXlsx } from './importXlsx.js';
 import GererInventaire from './GererInventaire.jsx';
 import { peutGererInventaire } from './gardesInventaire.js';
 import BoutonRegler, { LigneRegler } from '../../components/ui/BoutonRegler.jsx';
@@ -266,6 +267,8 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
   // Fournisseurs connus : suggestions de « Vérifier la lecture », rattachement à l'import.
   const [fournisseurs, setFournisseurs] = React.useState([]);
   const importXlsxRef = React.useRef(null);
+  // Fenêtre « Inventaire validé », ouverte avant le sélecteur de fichier (I-9).
+  const [showImportFige, setShowImportFige] = React.useState(false);
   // Export de l'état d'inventaire en cours (Excel ou PDF).
   const [exportEnCours, setExportEnCours] = React.useState(false);
   const sel = useSelection();
@@ -981,11 +984,58 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
     notifyLegacy('Inventaire validé.', 'success');
   };
 
-  const rouvrirInventaire = async () => {
+  // sansQuestion : la réouverture vient d'un choix déjà fait dans une fenêtre
+  // de l'écran (« Inventaire validé ») ; un appel depuis un bouton (événement
+  // en argument) garde la question.
+  const rouvrirInventaire = async (options) => {
     if (!canManage || !estValide) return;
-    if (!confirmLegacy('Rouvrir cet inventaire ?\nIl repassera « en cours » et redeviendra modifiable.')) return;
+    if (options?.sansQuestion !== true && !confirmLegacy('Rouvrir cet inventaire ?\nIl repassera « en cours » et redeviendra modifiable.')) return;
     await majInventaire(base => ({ ...base, statut: 'en cours', validePar: null }));
     notifyLegacy('Inventaire rouvert.', 'info');
+  };
+
+  // Import d'un classeur (B1-QA, I-9). Sur un inventaire validé, l'import qui
+  // fusionnerait est refusé : la fenêtre « Inventaire validé » le dit avant le
+  // choix du fichier, au lieu d'un refus après. Le classeur Samper, qui crée
+  // un inventaire neuf, reste permis. Le refus après lecture, plus bas
+  // (handleImportInventoryXLSX), reste comme dernier garde-fou. Le sélecteur
+  // s'ouvre dans le geste même : aucune attente avant le clic.
+  const demanderImportXlsx = (format = 'fusion') => {
+    if (choixImportXlsx({ estValide, format }) === 'message') {
+      setShowImportFige(true);
+      return;
+    }
+    setShowImportFige(false);
+    importXlsxRef.current?.click();
+  };
+
+  const renderImportFigeModal = () => {
+    if (!showImportFige) return null;
+    const fermer = () => setShowImportFige(false);
+    return (
+      <Fenetre
+        id="inventaire-import-fige"
+        titre="Inventaire validé"
+        onClose={fermer}
+        largeur={460}
+        pied={(
+          <>
+            <button type="button" style={stFenetre.secondaire} onClick={fermer}>Annuler</button>
+            <button type="button" style={stFenetre.secondaire} onClick={() => demanderImportXlsx('multi-feuilles')}>Importer un classeur Samper</button>
+            <button type="button" style={canManage ? stFenetre.secondaire : stFenetre.primaire} onClick={() => { fermer(); openNewInventory(perimetreActif); }}>Créer un inventaire neuf</button>
+            {canManage && (
+              <button type="button" style={stFenetre.primaire} onClick={() => { fermer(); rouvrirInventaire({ sansQuestion: true }); }}>Rouvrir l'inventaire</button>
+            )}
+          </>
+        )}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, textAlign: 'left', fontSize: 'var(--t2)', color: 'var(--text)' }}>
+          <p style={{ margin: 0 }}>Cet inventaire est validé : il est figé.</p>
+          <p style={{ margin: 0 }}>Pour y importer des produits, rouvrez-le d'abord, ou créez un inventaire neuf.</p>
+          <p style={{ margin: 0, color: 'var(--text2)' }}>Un classeur Samper (feuilles Sec, Positif et Négatif) crée toujours un inventaire neuf.</p>
+        </div>
+      </Fenetre>
+    );
   };
 
   // ─── Saisie du stock compté ───
@@ -1830,7 +1880,7 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
             onRenommer: openRename,
             onRouvrir: rouvrirInventaire,
             onProduitsMaison: () => setShowMaison(true),
-            onImporterXlsx: () => importXlsxRef.current?.click(),
+            onImporterXlsx: () => demanderImportXlsx(),
             onModeleXlsx: downloadInventoryTemplate,
             onSupprimer: deleteInventory,
           }}
@@ -2054,6 +2104,7 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
 
       {renderNewInventoryModal()}
       {renderRenameModal()}
+      {renderImportFigeModal()}
 
       {showMaison && inv && (
         <ProduitsMaisonModal
