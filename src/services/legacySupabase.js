@@ -4,6 +4,7 @@ import { bootDedupeRead, buildPasswordResetRedirectUrl, getSupabaseConfig, inval
 import { resilientFetch } from './netResilience.js';
 import { subscribeResume } from './resumeCoordinator.js';
 import { readText, writeText } from '../utils/storage.js';
+import { DUREE_LIEN_APERCU, dureeLienDocument } from './dureesLiens.js';
 import { horaireDepuisLigne, ligneDepuisHoraire } from '../modules/planning/horairesLignes.js';
 
 // ═══════════════════════════════════════════════════════════════
@@ -1888,13 +1889,14 @@ export function installLegacySupabase() {
       return this.mapDocumentFromDB(data);
     },
 
-    // Générer URL signée (valide 1h) pour lire/télécharger un document.
+    // Générer URL signée pour lire (1 h) ou télécharger (1 min) un document,
+    // durées de dureesLiens.js (décision L-C-3).
     // `download` (nom de fichier) : le serveur répond en pièce jointe, seul
     // moyen fiable d'enregistrer le fichier sur iPad (l'attribut download d'un
     // lien est ignoré pour une URL d'un autre domaine).
     async getFileURL(storagePath, { download = null } = {}) {
       const opts = download ? { download } : undefined;
-      const { data, error } = await client.storage.from('documents').createSignedUrl(storagePath, 3600, opts);
+      const { data, error } = await client.storage.from('documents').createSignedUrl(storagePath, dureeLienDocument({ download }), opts);
       if (error) throw error;
       return data.signedUrl;
     },
@@ -3033,7 +3035,7 @@ export function installLegacySupabase() {
       if (error) throw error;
       return new Set((data || []).map(e => e.name));
     },
-    // Pièces d'un document, dans l'ordre des pages, avec une URL signée (1 h).
+    // Pièces d'un document, dans l'ordre des pages, avec une URL signée d'aperçu (1 h).
     async listAchatsPieces(etabId, docId) {
       const dossier = `${etabId}/achats/${docId}`;
       const { data, error } = await client.storage.from('documents').list(dossier, { limit: 100 });
@@ -3043,7 +3045,7 @@ export function installLegacySupabase() {
         .sort((a, b) => (parseInt(a.name, 10) || 0) - (parseInt(b.name, 10) || 0));
       if (!fichiers.length) return [];
       const chemins = fichiers.map(f => `${dossier}/${f.name}`);
-      const { data: urls, error: errUrls } = await client.storage.from('documents').createSignedUrls(chemins, 3600);
+      const { data: urls, error: errUrls } = await client.storage.from('documents').createSignedUrls(chemins, DUREE_LIEN_APERCU);
       if (errUrls) throw errUrls;
       return fichiers.map((f, i) => ({
         chemin: chemins[i],
