@@ -1,7 +1,7 @@
 import React from 'react';
 import { pls } from './Planning.styles.js';
 import { metaMotif } from '../../utils/absences.js';
-import { filetType, formatDuree, typeHoraire } from './planningModeles.js';
+import { filetType, fondMoment, formatDuree, typeHoraire } from './planningModeles.js';
 import { closDOffice } from './pointageRegles.js';
 
 // Absence (congé, formation, absence) posée en tête de case.
@@ -61,9 +61,10 @@ const ShiftCell = ({ userId, date, getShiftsDay, canWrite, openAddPrefill, openE
         const enPoste = shift.pointageDebut && !shift.pointageFin;
         const selected = selectionMode && selectedIds?.has(shift.id);
         const t = typeHoraire(shift.typeShift);
-        // Fond neutre pour tous les types ; seuls la sélection et le pointage en
-        // cours teintent la case. Le type se lit au filet gauche.
-        const bg = selected ? 'var(--selection)' : enPoste ? 'var(--success-bg)' : 'var(--surface2)';
+        // Le fond dit le moment du jour (matin jusqu'à 15 h, soir ensuite) ; la
+        // sélection et le pointage en cours passent devant. Le type se lit au
+        // filet gauche.
+        const bg = selected ? 'var(--selection)' : enPoste ? 'var(--success-bg)' : (fondMoment(shift.debut) || 'var(--surface2)');
         const etat = enPoste ? 'en poste' : closDOffice(shift) ? "clos d'office" : shift.pointageFin ? 'pointé' : null;
         const attrapable = Boolean(glisser) && !selectionMode && !onRemplir;
         const origine = attrapable && glisser.origineId === shift.id;

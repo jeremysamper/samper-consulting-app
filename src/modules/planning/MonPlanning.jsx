@@ -1,5 +1,5 @@
 import React from 'react';
-import { ajouterJours, filetType, formatDuree, heuresSegment, typeHoraire } from './planningModeles.js';
+import { ajouterJours, filetType, fondMoment, formatDuree, heuresSegment, typeHoraire } from './planningModeles.js';
 import { jourLong, libellePeriode } from './planningExport.js';
 import { TEXTE_SOLDE_RESERVE, formatSolde } from './soldesHeures.js';
 import { Btn, Panneau } from '../../components/ui/index.jsx';
@@ -119,7 +119,7 @@ export default function MonPlanning({ userId, shifts, absenceDe, semaineInitiale
                 {duJour.map(x => {
                   const t = typeHoraire(x.typeShift);
                   return (
-                    <div key={x.id} style={s.horaire}>
+                    <div key={x.id} style={{ ...s.horaire, ...(fondMoment(x.debut) ? { background: fondMoment(x.debut), borderRadius: 'var(--r)', padding: '6px 10px' } : null) }}>
                       <span style={{ ...s.type, color: 'var(--text2)', boxShadow: filetType(t), paddingLeft: 8 }}>{t.label}</span>
                       <span style={s.heures}>{x.debut} à {x.fin}</span>
                       <span style={s.duree}>{formatDuree(heuresSegment(x))}</span>
