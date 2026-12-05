@@ -70,7 +70,14 @@ export const RELEVES = [
    'pointer_depart', 'pointer_offline', 'inventaire_modifier_ligne', 'inventaire_saisir_stock',
    'inventaire_saisir_stock_zone', 'document_visible', 'document_objet_visible', 'user_can_access_etab',
    'current_user_role', 'user_peut_gerer'])
- order by 1;`],
+ order by 1;`,
+      // Ajoutée au plan : ffd278622ef64f823a03be4608400568, attendu du plan pour
+      // handle_user_delete, est l'empreinte du corps seul (prosrc, fins de ligne
+      // LF), mesurée comme la garde de M1 la mesure. La requête 1 mesure la
+      // définition complète (pg_get_functiondef, en-tête compris) : elle ne peut
+      // pas rendre cette valeur.
+      String.raw`select p.oid::regprocedure as fonction, md5(replace(p.prosrc, chr(13), '')) as corps_lf
+  from pg_proc p where p.oid = to_regprocedure('public.handle_user_delete()');`],
   },
   {
     id: 'R-04', intervention: 'A', nature: 'schema', titre: 'Policies des tables touchées',
@@ -123,6 +130,8 @@ export const RELEVES = [
       String.raw`select tgname, tgenabled, tgfoid::regprocedure as fonction, (tgtype & 2) > 0 as avant
   from pg_trigger where tgrelid = 'auth.users'::regclass and not tgisinternal order by 1;`,
     ],
+    // Requêtes lues par leur règle, sans empreinte attendue (numéro : raison).
+    parRegle: { 2: 'Le schéma auth de la pile locale n\'a pas le déclencheur on_auth_user_deleted : l\'empreinte locale ne vaut pas pour la production. Règle : on_auth_user_deleted présent, avec handle_user_delete().' },
   },
   {
     id: 'R-08', intervention: 'B', nature: 'donnees', titre: 'Prérequis de P0-B-20 (P0-B-20-J)',
@@ -198,7 +207,9 @@ export const RELEVES = [
     requetes: [],
   },
   {
-    id: 'R-12', intervention: 'C', nature: 'schema', titre: 'Planning, prérequis de P0-B-22',
+    // Droits et réglages des rôles : données de la maison (permissions) et
+    // réglages propres à l'hébergement (statement_timeout). Lu par sa règle.
+    id: 'R-12', intervention: 'C', nature: 'donnees', titre: 'Planning, prérequis de P0-B-22',
     requetes: [
       String.raw`select role_key, perms -> 'manage:planning' as gerer from public.permissions where perms ? 'manage:planning' order by 1;`,
       String.raw`select count(*) as cases_personnelles from public.permissions_utilisateurs where perms ? 'manage:planning';`,
