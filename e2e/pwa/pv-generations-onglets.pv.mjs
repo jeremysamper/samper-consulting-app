@@ -131,7 +131,9 @@ test('PV-19, deux onglets de générations différentes : le premier reste sur V
   c.t2_avant = { entree: await entreeDeLaPage(t2) === V2.entree ? 'V2' : 'V1', sw: await chercherMiseAJour(t2) };
   // Consentement à la mise à jour dans le second onglet : bouton de l'application
   // s'il est montré, sinon le message que ce bouton envoie au service worker en attente.
-  const bouton = t2.getByRole('button', { name: /^Mettre à jour( maintenant)?$/ });
+  // Bouton de la fenêtre « Nouvelle version disponible » (QA-L-d, QALC-16) : celui
+  // du bandeau est couvert par le voile de cette fenêtre tant qu'elle est ouverte.
+  const bouton = t2.getByRole('button', { name: 'Mettre à jour maintenant', exact: true });
   await t2.reload();
   await connecter(t2);
   etape('onglet 2 rechargé');
