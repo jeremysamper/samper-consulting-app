@@ -61,3 +61,31 @@ Empreintes des fichiers (texte du dépôt, fins de ligne LF) :
 5. Dimanche : premier usage réel (A1). Retour arrière possible tant qu'aucune demande n'est validée ; ensuite, décision de Jérémy (le fichier refuse de tourner).
 
 Fin de la revue de RH-R1.
+
+## 7. Mise en ligne du 05.12.2026
+
+Accord écrit de Jérémy, le 05.12.2026 : « oui dès que possible quand c'est prêt » (mise en ligne dans Démo, premier usage réel dimanche, aucun essai avant).
+
+- **Lecture de production, avant la pose** (agrégats, aucun nom) :
+  - aucun objet `remplacement_*` ;
+  - Démo (`etab-1781452861459`) a une liste explicite de 29 modules, sans `remplacements` ;
+  - comptes réels pouvant recevoir une proposition : 1 cuisinier dans le groupe Cuisine, 1 patron sans groupe ;
+  - aucun en Salle ni au Spa : le responsable de cuisine, les serveurs, l'hôte et la praticienne n'ont pas de compte de connexion.
+- **Migration** : posée le 05.12.2026 à 10 h 04 (Zurich) par `execute_sql`, avec le texte du fichier de `begin` à `commit`. Version inscrite `20261205090452`.
+- **Contrôle d'après** : empreintes par famille d'objets (fonctions et leurs droits, colonnes, contraintes, index, policies, droits de table, publication, RLS) identiques en production et sur la base locale où le fichier exact a été posé :
+
+| Famille | Nombre | Empreinte |
+| --- | --- | --- |
+| colonnes | 28 | `76d04b0e` |
+| fonctions | 11 | `edef444b` |
+| droits de table | 2 | `0ecc0d53` |
+| index | 10 | `5b970243` |
+| contraintes | 14 | `73ff10b6` |
+| RLS | 2 | `47312d39` |
+| policies | 2 | `5abb2edd` |
+| publication | 2 | `3d459b9d` |
+
+- **Conseillers de sécurité** : seules les cinq RPC apparaissent, sous `authenticated_security_definer_function_executable`, comme toutes les RPC de l'app. Aucune fonction interne et aucun droit `anon`.
+- **Front** : preview `feat/rh-remplacement` READY, puis `main` avancé de `c009c9d8` à `6960e9b2` en avance rapide. Aucun fichier `api/`, `vite.config.js`, `vercel.json` ni `components/` dans le diff.
+- **Production** : déploiement `dpl_4MW3ZAjJXYRpzKWwLFsRxWBihKPf` READY. La chaîne `remplacement_candidats` est trouvée dans 2 des 378 fichiers JS du précache de jouanet.com ; elle était absente des 377 fichiers d'avant. Retour arrière du front : Instant Rollback vers `dpl_8Lh4u5MGXArozD2kBSbNWqy7dXC8` (D12).
+- **Reste** : Jérémy coche « Remplacer un absent » pour Démo dans Paramètres. Tant que la case n'est pas cochée, la fonction reste invisible partout.
