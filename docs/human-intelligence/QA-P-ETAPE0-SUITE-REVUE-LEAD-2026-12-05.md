@@ -36,4 +36,13 @@ Le lot est accepté (L-QAPS-4). Je pousse `hi-integration` après cette revue et
 - **P0-B1** : rien de nouveau avant le point 9. Après l'accord, l'intervention A suit la section 5.1 du plan.
 - **Rappel DJ-QA-5** : la section « Commands » du CLAUDE.md, avant l'arrivée de la chaîne sur `main`.
 
+## 5. La production a bougé
+
+Relu à la vérification du push : le déploiement de production n'est plus celui de `6960e9b2`. Depuis le 05.12.2026 vers 21 h 47, c'est `dpl_2rBLbwLgjcVfEu2v8wjUvXp1zCRL`, commit `af8a0f36` sur `main` (« couleur du matin et du soir sur les horaires »), venu d'un autre chantier.
+
+- **Contenu** : un seul commit après `6960e9b2`, son parent. Front seul : cinq fichiers de `src/modules/planning/`, dont un test. Aucune migration, aucune route, aucune fonction Edge.
+- **Effet sur l'intervention A** : aucun. Elle ne relit que la base, et `af8a0f36` n'y écrit rien. Le point 9 n'est pas bloqué.
+- **Effet sur la chaîne** : `hi-integration` ne contient pas ce commit. Mise en production telle quelle, elle retirerait les couleurs du planning. La chaîne touche trois des cinq fichiers (`MonPlanning.jsx`, `Planning.jsx`, `planningModeles.js`). `git merge-tree` sur `HEAD` et `af8a0f36` donne un arbre sans conflit, mais une fusion propre ne prouve pas que les deux changements cohabitent à l'écran.
+- **Décision L-QAPS-5** : P0-B1 fusionne `af8a0f36` dans `hi-integration` (fusion, pas de rebasage), relit à l'écran que les couleurs du matin et du soir tiennent avec les changements de planning de la chaîne, puis lance une batterie en deux passages. Livraison avec point d'arrêt. Avant toute mise en production de la chaîne, la base de `hi-integration` se relit contre le déploiement de production du jour.
+
 Fin de la revue du lot de suite de l'étape 0 de QA-P.
