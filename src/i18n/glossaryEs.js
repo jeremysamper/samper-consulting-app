@@ -18,6 +18,15 @@
 export const UI_GLOSSARY_ES = {
   // Fiche d'établissement, interrupteur de la maison ouverte au public (Paramètres, 04.12.2026).
   "Maison ouverte au public (carte, commande et demandes par QR)": "Establecimiento abierto al público (carta, pedidos y solicitudes por QR)",
+  // Fenêtre « Supprimer l'établissement » de Paramètres, faite en maintenance (P0-B-E3-B-CORRECTIF ; QA-L-b, PV-10, D-QA-12).
+  "Supprimer l'établissement": "Eliminar el establecimiento",
+  "Nom, type, adresse, contact, couleur et modules actifs.": "Nombre, tipo, dirección, contacto, color y módulos activos.",
+  "Se fait en maintenance. Rien n'est effacé ici.": "Se hace en mantenimiento. Aquí no se borra nada.",
+  "La suppression d'un établissement ne se fait pas dans l'application.": "Un establecimiento no se elimina desde la aplicación.",
+  "Elle effacerait toutes ses données : planning, contrats, recettes, inventaires, réservations et documents. Cet effacement serait définitif.": "Borraría todos sus datos: horarios, contratos, recetas, inventarios, reservas y documentos. Este borrado sería definitivo.",
+  "Pour supprimer": "Para eliminar",
+  "adressez la demande à l'administrateur de l'application. Elle se fait en maintenance, après une sauvegarde.": "envíe la solicitud al administrador de la aplicación. Se hace en mantenimiento, tras una copia de seguridad.",
+  "Rien n'a été effacé.": "No se ha borrado nada.",
   // Ranger le menu (Réglages, Mon menu et Menu de l'établissement, 02.12.2026).
   "Mon menu": "Mi menú",
   "Menu de l'établissement": "Menú del establecimiento",

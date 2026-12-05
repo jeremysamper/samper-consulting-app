@@ -24,6 +24,15 @@ import { splitAffixes } from './affixes.js';
 export const UI_GLOSSARY = {
   // Fiche d'établissement, interrupteur de la maison ouverte au public (Paramètres, 04.12.2026).
   "Maison ouverte au public (carte, commande et demandes par QR)": "Venue open to the public (menu, ordering and requests by QR)",
+  // Fenêtre « Supprimer l'établissement » de Paramètres, faite en maintenance (P0-B-E3-B-CORRECTIF ; QA-L-b, PV-10, D-QA-12).
+  "Supprimer l'établissement": "Delete the establishment",
+  "Nom, type, adresse, contact, couleur et modules actifs.": "Name, type, address, contact, colour and active modules.",
+  "Se fait en maintenance. Rien n'est effacé ici.": "Done during maintenance. Nothing is deleted here.",
+  "La suppression d'un établissement ne se fait pas dans l'application.": "An establishment cannot be deleted in the app.",
+  "Elle effacerait toutes ses données : planning, contrats, recettes, inventaires, réservations et documents. Cet effacement serait définitif.": "It would erase all its data: schedule, contracts, recipes, inventories, reservations and documents. This erasure would be permanent.",
+  "Pour supprimer": "To delete",
+  "adressez la demande à l'administrateur de l'application. Elle se fait en maintenance, après une sauvegarde.": "send the request to the app administrator. It is done during maintenance, after a backup.",
+  "Rien n'a été effacé.": "Nothing has been deleted.",
   // Ranger le menu (Réglages, Mon menu et Menu de l'établissement, 02.12.2026).
   "Mon menu": "My menu",
   "Menu de l'établissement": "Establishment menu",
