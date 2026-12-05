@@ -447,10 +447,13 @@ const ETAT23 = `(select count(*) from pg_policies where schemaname = 'storage' a
   || ':' || (to_regprocedure('public.document_fichier_lisible(text, text, timestamptz)') is not null)
   || ':' || (select count(*) from pg_trigger where tgrelid = 'public.documents'::regclass and tgname in ('trg_documents_garde_fichier', 'trg_documents_noter_retrait'))`;
 // Empreinte des définitions effectives : policies de documents et du bucket,
-// fonctions (corps et droits), déclencheurs, journal (RLS et droits).
+// fonctions (corps et droits), déclencheurs, journal (RLS et droits). Les corps
+// sont comparés sans leurs CR, comme dans les relevés : sansTransaction rejoue
+// en LF, et une copie de travail en CRLF (core.autocrlf) installe des corps
+// avec CR ; seul le texte compte (étape 0 de QA-P).
 const EMPREINTE = `(select 'p:' || md5(coalesce(string_agg(schemaname || '.' || tablename || '.' || policyname || '|' || cmd || '|' || array_to_string(roles, ',') || '|' || coalesce(qual, '') || '|' || coalesce(with_check, ''), chr(10) order by schemaname, tablename, policyname), ''))
      from pg_policies where (schemaname = 'public' and tablename in ('documents', 'documents_fichiers_retires')) or (schemaname = 'storage' and tablename = 'objects' and policyname like 'documents_storage_%'))
-  || ' f:' || (select md5(coalesce(string_agg(p.proname || '|' || md5(pg_get_functiondef(p.oid)) || '|' || coalesce(array_to_string(p.proacl, ','), ''), chr(10) order by p.proname), ''))
+  || ' f:' || (select md5(coalesce(string_agg(p.proname || '|' || md5(replace(pg_get_functiondef(p.oid), chr(13), '')) || '|' || coalesce(array_to_string(p.proacl, ','), ''), chr(10) order by p.proname), ''))
      from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'public' and p.proname in ('documents_stockage_ecriture', 'user_peut_ouvrir', 'documents_garde_etablissement', 'document_fichier_lisible', 'documents_garde_fichier', 'documents_noter_retrait', 'document_visible', 'document_objet_visible'))
   || ' t:' || (select md5(coalesce(string_agg(pg_get_triggerdef(t.oid), chr(10) order by t.tgname), '')) from pg_trigger t where t.tgrelid = 'public.documents'::regclass and not t.tgisinternal)
   || ' j:' || coalesce((select c.relrowsecurity || '|' || coalesce(array_to_string(c.relacl, ','), '') from pg_class c where c.oid = to_regclass('public.documents_fichiers_retires')), 'absent')`;

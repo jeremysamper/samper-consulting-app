@@ -75,9 +75,11 @@ after(async () => {
   assert.equal(restes, '0', 'aucun fichier d\'essai ne reste dans le stockage local');
 });
 
+// controles-photos : bucket privé de H13 (20261204_hotel_h13_controles,
+// origin/main, en production le 04.12.2026), reconstitué à l'étape 0 de QA-P.
 test('buckets : mêmes noms et même visibilité que la production', () => {
   const lignes = psql(`select string_agg(id || ':' || public, ',' order by id) from storage.buckets;`);
-  assert.equal(lignes, 'documents:false,haccp-photos:true,messages-vocaux:false,recette-photos:true,site-medias:true');
+  assert.equal(lignes, 'controles-photos:false,documents:false,haccp-photos:true,messages-vocaux:false,recette-photos:true,site-medias:true');
 });
 
 // ── documents (privé) ────────────────────────────────────────────────────────

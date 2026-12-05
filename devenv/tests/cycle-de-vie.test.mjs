@@ -39,14 +39,18 @@ const RESTRICT = [
 const NOMS_RESTRICT = RESTRICT.map(([, , nom]) => nom);
 
 // Clés vers profiles en CASCADE ou RESTRICT attendues après la migration
-// (relevé local d'avant : 19 CASCADE, 20 NO ACTION, 35 SET NULL).
+// (relevé local d'avant : 19 CASCADE, 20 NO ACTION, 35 SET NULL). Les trois
+// clés de remplacement_demandes et remplacement_propositions viennent de RH-R1
+// (20261205_rh_remplacement, origin/main, en production le 05.12.2026), en
+// RESTRICT par leur propre migration (étape 0 de QA-P).
 const CLES_ATTENDUES = [
   'absences.user_id:r', 'appels.appelant_id:c', 'appels.appele_id:c', 'caisse_prets_avis.destinataire:c',
   'contrats_travail.profile_id:r', 'passation_lectures.user_id:r', 'permissions_utilisateurs.user_id:c',
   'planning_groupe_membres.user_id:c', 'planning_masques.user_id:c', 'pointage_codes.user_id:c',
   'pointage_codes_refus.user_id:c', 'pointage_postes.user_id:c', 'points_commandes.user_id:r',
   'points_mouvements.user_id:r', 'private_messages.recipient_id:c', 'private_messages.sender_id:c',
-  'profile_contacts.user_id:c', 'salaires_estimes.profile_id:r', 'shifts.user_id:r',
+  'profile_contacts.user_id:c', 'remplacement_demandes.absent_id:r', 'remplacement_demandes.remplacant_id:r',
+  'remplacement_propositions.candidat_id:r', 'salaires_estimes.profile_id:r', 'shifts.user_id:r',
 ].join(',');
 
 const c = {};

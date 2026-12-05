@@ -219,17 +219,19 @@ test('consultant multisite : Compléter une personne garde l\'existant ; une cop
 });
 
 // Gouvernante : la base la laisse gérer le planning par défaut (policies de
-// shifts et planning_verifier_acteur), l'écran non (defaultRoles de
-// moduleConfig.js : consultant, patron, resp_cuisine). Écart antérieur au
-// lot, écrit à la livraison : l'écran reste en lecture.
-test("gouvernante : la semaine de l'équipe en lecture, sans « Dupliquer »", async ({ page }) => {
+// shifts, planning_verifier_acteur), et l'écran aussi depuis la revue des rôles
+// hôtel d'origin/main (defaultRoles de moduleConfig.js, 27.11.2026, en
+// production). L'écart écrit à la livraison de P0-B-22 est fermé par
+// l'intégration (étape 0 de QA-P) : l'écran offre « Faire le planning » et
+// « Dupliquer », comme la base le permet.
+test("gouvernante : « Faire le planning » et « Dupliquer », comme la base le permet", async ({ page }) => {
   await seConnecter(page, 'gouvernante_beta', 'Maison Bêta');
   await page.evaluate(() => window.setPage('planning'));
-  await expect(page.getByRole('button', { name: /^La semaine de l'équipe/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Faire le planning/ })).toHaveCount(0);
-  await page.getByRole('button', { name: /^La semaine de l'équipe/ }).click();
+  await expect(page.getByRole('button', { name: /^Faire le planning/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^La semaine de l'équipe/ })).toHaveCount(0);
+  await page.getByRole('button', { name: /^Faire le planning/ }).click();
   await expect(page.getByLabel('Semaine affichée')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Dupliquer', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Dupliquer', exact: true })).toBeVisible();
 });
 
 test('cuisinier sans droit : ni « Faire le planning » ni « Dupliquer »', async ({ page }) => {

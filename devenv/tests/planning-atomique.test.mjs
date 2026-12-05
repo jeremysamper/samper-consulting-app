@@ -1331,7 +1331,10 @@ const lignesSortie = (sortie) => Object.fromEntries(sortie.split(/\r?\n/).map((l
 testSchema('migration : rejeu idempotent, retour arrière (horaires intacts, rejeu du retour), reprise identique ; droits d\'exécution et RLS du journal', () => {
   const ETAT = `(select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname in ('planning_appliquer', 'planning_annuler', 'planning_verifier_acteur', 'planning_resultat', 'planning_refus'))
     || ':' || (to_regclass('public.planning_operations') is not null)`;
-  const EMPREINTE = `(select md5(string_agg(pg_get_functiondef(p.oid), ',' order by p.proname)) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('planning_appliquer', 'planning_annuler', 'planning_verifier_acteur', 'planning_resultat', 'planning_refus'))`;
+  // Corps comparés sans leurs CR, comme dans les relevés : sansTransaction
+  // rejoue en LF, une copie de travail en CRLF (core.autocrlf) installe des
+  // corps avec CR (étape 0 de QA-P).
+  const EMPREINTE = `(select md5(string_agg(replace(pg_get_functiondef(p.oid), chr(13), ''), ',' order by p.proname)) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('planning_appliquer', 'planning_annuler', 'planning_verifier_acteur', 'planning_resultat', 'planning_refus'))`;
   const DROITS = `(select string_agg(r || '=' || has_function_privilege(r, 'public.planning_appliquer(uuid, text, text, jsonb, jsonb)', 'execute') || '/' || has_function_privilege(r, 'public.planning_annuler(uuid)', 'execute') || '/' || has_table_privilege(r, 'public.planning_operations', 'select'), ',' order by r) from unnest(array['anon', 'authenticated', 'service_role']) r)
     || ':' || (select relrowsecurity from pg_class where oid = 'public.planning_operations'::regclass)
     || ':' || (select count(*) from pg_policies where tablename = 'planning_operations')
