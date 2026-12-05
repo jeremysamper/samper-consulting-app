@@ -238,7 +238,10 @@ test('V0 (PV-08), comptage hors ligne à l\'écran par la cuisine, validation pa
   // validé. Les deux issues ont été vues (essai seul, puis batterie du
   // 04.12.2026) ; seul le silence est constant, et lui seul est imposé.
   await expect(page.getByText(/non enregistrée/)).toHaveCount(0);
-  const quantite = (await champ.count()) ? await champ.inputValue() : null;
+  // Lecture sans attente, comme dans achats-inventaire-correctif.pwa.mjs :
+  // l'écran peut relire l'inventaire validé entre un count() et un
+  // inputValue(), le champ disparaît et inputValue() attendait jusqu'au délai.
+  const quantite = await champ.evaluateAll((champs) => (champs.length ? champs[0].value : null));
   const enCours = await page.getByText(/^Inventaire du \d{2}\.\d{2}\.\d{4}, en cours$/).count();
   const ecran = quantite === '7' && enCours
     ? 'garde « en cours » et la quantité 7 « compté » : il montre une quantité qui n\'existe nulle part'
