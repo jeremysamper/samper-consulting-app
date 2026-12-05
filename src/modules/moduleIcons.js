@@ -1,6 +1,6 @@
 import {
   BedDouble, BookOpen, Briefcase, ChefHat, ClipboardList, Hotel, UtensilsCrossed, Gift, BrushCleaning, ChartLine, Croissant, NotebookPen, Ticket, CalendarCheck, CalendarClock, CircleQuestionMark, ConciergeBell, CookingPot, Flower2, FolderOpen,
-  LayoutDashboard, LayoutGrid, ListChecks, MessageSquare, Monitor, Package, Receipt, ReceiptSwissFranc, ScrollText,
+  Gauge, LayoutGrid, ListChecks, MessageSquare, Monitor, Package, Receipt, ReceiptSwissFranc, ScrollText,
   ShieldCheck, ShoppingCart, Tags, Trash2, Users, Utensils, Wallet, Wine, Wrench,
   Coffee, Star, Sparkles, Folder, CalendarDays, Calculator, TicketPercent,
 } from 'lucide-react';
@@ -9,7 +9,9 @@ import {
 // page d'accueil tactile. Jamais d'emoji. Le champ `icon` de tousLesNavItems
 // (symboles texte) reste celui de la palette de commandes.
 const ICONES = {
-  dashboard: LayoutDashboard,
+  // Le compteur d'un tableau de bord (05.12.2026, à la demande de Jérémy, à
+  // la place de la grille de blocs).
+  dashboard: Gauge,
   planning: CalendarClock,
   messages: MessageSquare,
   journal: ScrollText,
