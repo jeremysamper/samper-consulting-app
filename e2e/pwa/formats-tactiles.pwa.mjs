@@ -1,7 +1,8 @@
-// QA-L-b, PV-11 (plan B1-QA, section 2.1) : formats iPad et téléphone des
-// écrans touchés par la chaîne, sur le V2 installé, base locale.
+// PV-11 (plan B1-QA ; QA-L-b, puis batterie en QA-L-c, décision L-B-7) :
+// formats iPad et téléphone des écrans touchés par la chaîne, sur le V2
+// installé, base locale.
 //
-//   npx playwright test -c e2e/pwa/playwright.pv.config.mjs pv-formats
+//   npm run test:pwa (après node devenv/scripts/generations-pwa.mjs)
 //
 // Instrument : protocole DevTools (Emulation.setDeviceMetricsOverride et
 // Emulation.setTouchEmulationEnabled), page rechargée après chaque format pour
@@ -14,6 +15,10 @@
 // l'établissement ». Sonde : éléments interactifs qui se chevauchent (dans la
 // fenêtre ouverte s'il y en a une), éléments hors de l'écran, défilement
 // horizontal, cibles sous 44 px au doigt. Ne remplace pas l'appareil réel (PV-31).
+// Issues imposées depuis QA-L-c : chaque écran atteint dans chaque format, le
+// format tenu à chaque mesure, aucun chevauchement, rien hors de l'écran, aucun
+// défilement horizontal. Les cibles sous 44 px restent une annotation (QALB-10,
+// réservé à Jérémy).
 import fs from 'node:fs';
 import path from 'node:path';
 import { test, expect } from '@playwright/test';
@@ -38,7 +43,7 @@ let serveur = null;
 
 async function ouvrir(cle) {
   const { V2 } = lireGenerations();
-  const contexte = await ouvrirNavigateur(nouveauProfil(`pv-qalb-fmt-${cle}`), tentatives);
+  const contexte = await ouvrirNavigateur(nouveauProfil(`pwa-formats-${cle}`), tentatives);
   const page = await contexte.newPage();
   page.on('dialog', (d) => d.dismiss());
   await page.goto(PAGE_APP);
@@ -143,6 +148,22 @@ async function releve(page, cdp, cle, f, ecran) {
   return mesure;
 }
 
+/** Écarts aux issues imposées, pour une personne et ses écrans attendus. */
+function ecarts(prefixe, ecrans) {
+  const liste = [];
+  for (const f of FORMATS) {
+    const vus = Object.entries(constat[f.nom] || {}).filter(([k]) => k.startsWith(`${prefixe}:`));
+    for (const e of ecrans) if (!vus.some(([k]) => k === `${prefixe}:${e}`)) liste.push(`${f.nom} ${prefixe}:${e} non atteint`);
+    for (const [k, m] of vus) {
+      if (!m.format_tenu) liste.push(`${f.nom} ${k} : format non tenu (${m.largeur} x ${m.hauteur})`);
+      if (m.nb_chevauchements) liste.push(`${f.nom} ${k} : ${m.nb_chevauchements} chevauchement(s) ${JSON.stringify(m.chevauchements.slice(0, 3))}`);
+      if (m.hors_ecran.length) liste.push(`${f.nom} ${k} : hors de l'écran ${m.hors_ecran.join(', ')}`);
+      if (m.defilement_horizontal) liste.push(`${f.nom} ${k} : défilement horizontal`);
+    }
+  }
+  return liste;
+}
+
 async function aller(page, id) {
   await page.evaluate((p) => window.setPage(p), id);
   await page.waitForTimeout(800);
@@ -195,6 +216,7 @@ test('PV-11 : Planning, Absences, Inventaire et import des achats du patron d\'A
   } finally {
     await contexte.close().catch(() => {});
   }
+  expect(ecarts('patron', ['planning', 'absences', 'inventaire', 'import']), 'cinq formats tenus, sans chevauchement, rien hors écran, sans défilement horizontal').toEqual([]);
   test.info().annotations.push({ type: 'PV-11 patron', description: JSON.stringify(Object.fromEntries(FORMATS.map((f) => [f.nom, Object.fromEntries(Object.entries(constat[f.nom] || {}).filter(([k]) => k.startsWith('patron')).map(([k, m]) => [k, { chev: m.nb_chevauchements, hors: m.hors_ecran.length, defil: m.defilement_horizontal, petites: m.nb_petites_cibles }]))]))) });
 });
 
@@ -218,5 +240,6 @@ test('PV-11 : Paramètres et fenêtre « Supprimer l\'établissement » du consu
   } finally {
     await contexte.close().catch(() => {});
   }
+  expect(ecarts('consultant', ['parametres', 'suppression']), 'cinq formats tenus, sans chevauchement, rien hors écran, sans défilement horizontal').toEqual([]);
   test.info().annotations.push({ type: 'PV-11 consultant', description: JSON.stringify(Object.fromEntries(FORMATS.map((f) => [f.nom, Object.fromEntries(Object.entries(constat[f.nom] || {}).filter(([k]) => k.startsWith('consultant')).map(([k, m]) => [k, { chev: m.nb_chevauchements, hors: m.hors_ecran.length, defil: m.defilement_horizontal, petites: m.nb_petites_cibles }]))]))) });
 });

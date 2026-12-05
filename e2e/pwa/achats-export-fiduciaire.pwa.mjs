@@ -1,16 +1,19 @@
-// QA-L-b, PV-06 (plan B1-QA, section 2.1) : export fiduciaire avant et après
-// les étapes 1 à 3 de P0-B-24 (20261205b à 20261205d), sur le V2 installé et
-// la base locale de la chaîne, verrou réservé.
+// PV-06 (plan B1-QA ; QA-L-b, puis batterie en QA-L-c, décision L-B-7) : export
+// fiduciaire avant et après les étapes 1 à 3 de P0-B-24 (20261205b à
+// 20261205d), sur le V2 installé et la base locale de la chaîne, verrou
+// réservé. Issues imposées.
 //
-//   npx playwright test -c e2e/pwa/playwright.pv.config.mjs pv-export-fiduciaire
+//   npm run test:pwa (après node devenv/scripts/generations-pwa.mjs)
 //
 // Même jeu de données : trois factures d'Alpha du mois en cours, une de Bêta.
 // Le patron d'Alpha exporte le CSV par les boutons (« Export fiduciaire »,
 // « CSV ») avec les trois migrations posées ; puis leurs retours arrière sont
 // joués en local (d, c, b), la page est rechargée, l'export refait ; puis les
 // migrations sont reposées (b, c, d). Les deux fichiers sont comparés ligne à
-// ligne. La base est ensuite remise par db:synchroniser et db:reset:tests
-// (hors de ce fichier), puis comparée à l'empreinte de garde.
+// ligne. Dans la batterie, la garde d'état relit R-02 à R-06 et R-18 avant
+// chaque commande : l'empreinte de ces relevés est prise avant les retours
+// arrière et doit être retrouvée après la repose, sans quoi le parcours échoue
+// ici, au lieu d'arrêter la batterie plus loin (code 4).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,6 +21,7 @@ import { test, expect } from '@playwright/test';
 import { lireGenerations } from '../../devenv/scripts/generations-pwa.mjs';
 import { PERSONAS, MOT_DE_PASSE_LOCAL } from '../../devenv/scripts/generer-donnees.mjs';
 import { psql, sqlTexte } from '../../devenv/tests/outils.mjs';
+import { releverLocal, empreinteEnsemble, GARDE_BATTERIE } from '../../devenv/scripts/releves.mjs';
 import {
   PAGE_APP, nouveauProfil, ouvrirNavigateur, verifierTentatives, servir, entreeDeLaPage, etatSw,
 } from './navigateur-pwa.mjs';
@@ -114,6 +118,8 @@ test.afterAll(async () => {
 
 test('PV-06 : export fiduciaire CSV identique avec et sans 20261205b à 20261205d (retours arrière locaux, puis migrations reposées)', async () => {
   const apres = await exporterCsv('avec-b-c-d');
+  const empreinte = () => empreinteEnsemble(releverLocal(GARDE_BATTERIE), GARDE_BATTERIE);
+  const garde = empreinte();
   for (const m of [...MIGRATIONS].reverse()) psql(lireFichier(`${m}.rollback.sql`));
   constat.retours_joues = [...MIGRATIONS].reverse();
   let avant = null;
@@ -124,7 +130,9 @@ test('PV-06 : export fiduciaire CSV identique avec et sans 20261205b à 20261205
   } finally {
     for (const m of MIGRATIONS) psql(lireFichier(`${m}.sql`));
     constat.migrations_reposees = MIGRATIONS;
+    constat.empreinte_garde_retrouvee = empreinte() === garde;
   }
+  expect(constat.empreinte_garde_retrouvee, 'migrations reposées : empreinte de la garde de la batterie (R-02 à R-06, R-18) retrouvée').toBe(true);
   const la = apres.split(/\r?\n/);
   const lb = avant.split(/\r?\n/);
   const ecarts = [];
@@ -137,4 +145,6 @@ test('PV-06 : export fiduciaire CSV identique avec et sans 20261205b à 20261205
   test.info().annotations.push({ type: 'PV-06', description: JSON.stringify({ lignes: [la.length, lb.length], ecarts: ecarts.length, beta_absente: constat.facture_beta_absente }) });
   expect(constat.facture_beta_absente, 'la facture de Bêta n\'entre jamais dans l\'export d\'Alpha').toBe(true);
   expect(ecarts, 'mêmes lignes avec et sans les étapes 1 à 3').toEqual([]);
+  expect(la.length, "en-tête, trois factures d'Alpha, total et fin de fichier").toBe(6);
+  for (const f of constat.factures_alpha) expect([f.avec, f.sans], `${f.numero} dans les deux exports`).toEqual([true, true]);
 });

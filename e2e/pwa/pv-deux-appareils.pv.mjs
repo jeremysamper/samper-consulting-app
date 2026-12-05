@@ -17,8 +17,9 @@
 // PV-09 : la cuisine reste sur son écran de comptage, le bureau valide ;
 // relecture de l'écran de la cuisine attendue 15 s au plus, les deux issues
 // relevées, aucune imposée (observation 0531).
-// PV-04 : changement de maison pendant un import ouvert (lecture IA retenue),
-// puis pendant un comptage en file hors ligne.
+// PV-04 : changement de maison pendant un import ouvert (lecture IA retenue).
+// La partie « comptage en file hors ligne » est dans la batterie depuis QA-L-c
+// (décision L-B-7, inventaire-file-changement-maison.pwa.mjs, issues imposées).
 //
 // La lecture IA est simulée par l'interception d'ai-proxy (la vraie fonction
 // n'est pas jouée). Tout ce qui est posé est retiré à la fin, contrôle à zéro.
@@ -301,7 +302,7 @@ test('PV-09 : la cuisine reste sur son écran de comptage, le bureau valide ; re
   expect(etatInv().split('|')[0], 'la validation tient').toBe('validé');
 });
 
-test('PV-04 : le patron de deux maisons change de maison pendant un import ouvert (lecture IA retenue), puis pendant un comptage en file hors ligne', async () => {
+test('PV-04 : le patron de deux maisons change de maison pendant un import ouvert (lecture IA retenue)', async () => {
   const multi = await ouvrirAppareil('multi', MULTI);
   constat.pv04 = {};
   constat.pv04.vers_alpha = await choisirMaison(multi, A);
@@ -332,36 +333,5 @@ test('PV-04 : le patron de deux maisons change de maison pendant un import ouver
   await capturer(multi, 'pv04-apres-lecture.png');
   constat.pv04.documents_importes = docsImport();
   constat.pv04.pieces_par_maison = piecesImport();
-
-  // 2. Comptage en file hors ligne, puis changement de maison, puis retour du réseau.
-  await multi.keyboard.press('Escape').catch(() => {});
-  constat.pv04.retour_alpha = await choisirMaison(multi, A);
-  poserInventaire();
-  await ouvrirComptage(multi);
-  const { contexte } = appareils.multi;
-  await contexte.setOffline(true);
-  const champ = multi.getByLabel(`Quantité comptée - ${PRODUIT} (kg)`);
-  await champ.fill('5');
-  await champ.press('Enter');
-  await expect(multi.getByText('Hors ligne : 1 quantité d\'inventaire en attente de synchronisation')).toBeVisible({ timeout: 15_000 });
-  constat.pv04.changement_hors_ligne = await choisirMaison(multi, B);
-  await contexte.setOffline(false);
-  let partie = true;
-  try { await expect.poll(saisies, { timeout: 30_000 }).not.toBe('-'); } catch { partie = false; }
-  constat.pv04.quantite_partie_sous_beta = partie;
-  if (!partie) {
-    // Constat : la file attend-elle la maison de l'inventaire ? Retour sur Alpha, attente bornée.
-    constat.pv04.retour_alpha_pour_la_file = await choisirMaison(multi, A);
-    try { await expect.poll(saisies, { timeout: 30_000 }).not.toBe('-'); constat.pv04.quantite_partie_apres_retour_alpha = true; } catch { constat.pv04.quantite_partie_apres_retour_alpha = false; }
-    constat.pv04.file_de_l_appareil = await multi.getByText(/Hors ligne : \d+ quantit/).allInnerTexts().catch(() => []);
-  }
-  constat.pv04.journal_de_la_saisie = saisies();
-  constat.pv04.inventaire_alpha = etatInv();
-  constat.pv04.maison_de_l_ecran = await multi.evaluate(MAISON_ACTIVE);
-  constat.pv04.produit_alpha_visible_en_beta = await multi.getByText(PRODUIT).count();
-  await capturer(multi, 'pv04-beta-apres-rejeu.png');
   test.info().annotations.push({ type: 'PV-04', description: JSON.stringify(constat.pv04) });
-  if (constat.pv04.journal_de_la_saisie !== '-') {
-    expect(constat.pv04.journal_de_la_saisie.startsWith(`${A}|`), 'une quantité envoyée part vers la maison de l\'inventaire').toBe(true);
-  }
 });

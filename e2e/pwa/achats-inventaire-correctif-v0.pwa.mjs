@@ -1,11 +1,13 @@
-// QA-L-b, PV-08 (plan B1-QA, section 2.1) : les scénarios de
-// achats-inventaire-correctif.pwa.mjs rejoués sur la génération V0 (1603b15e,
-// le bundle le plus ancien encore servi), contre la base qui porte les étapes 1
-// à 3 de P0-B-24. Fichier généré depuis ce parcours (génération V0, titres
-// « V0 (PV-08) », profils « pv08- », toutes les assertions en expect.soft :
-// chaque écart de V0 est relevé sans arrêter la suite ; c'est un constat).
+// PV-08 (plan B1-QA ; QA-L-b, puis batterie en QA-L-c, décision L-B-7) : les
+// scénarios de achats-inventaire-correctif.pwa.mjs rejoués sur la génération
+// V0 (1603b15e, le bundle le plus ancien encore servi), contre la base qui
+// porte les étapes 1 à 3 de P0-B-24. Fichier généré depuis ce parcours
+// (génération V0, titres « V0 (PV-08) », profils « pv08- », identifiants
+// « e2e-p24v0- » pour rester indépendant du parcours de V1). Constat en
+// QA-L-b (assertions souples, aucune en échec) ; issues imposées depuis
+// QA-L-c, assertions fermes.
 //
-//   npx playwright test -c e2e/pwa/playwright.pv.config.mjs pv-v0-correctif
+//   npm run test:pwa (après node devenv/scripts/generations-pwa.mjs)
 //
 // Achats et Inventaire sous P0-B-24-CORRECTIF, étapes 1 à 3 (migrations
 // 20261205b, 20261205c et 20261205d posées par la synchronisation), sur le
@@ -45,11 +47,11 @@ test.describe.configure({ mode: 'serial' });
 const A = 'etab-alpha';
 const RESP = PERSONAS.find((p) => p.cle === 'resp_cuisine_alpha');
 const PATRON = PERSONAS.find((p) => p.cle === 'patron_alpha');
-const DOC = 'e2e-p24-achat-1';
-const INV = 'e2e-p24-inv-1';
-const RELEVE = 'e2e-p24-releve';
-const LIGNE = 'e2e-p24-releve-ligne';
-const NUMERO = 'E2E-P24-001';
+const DOC = 'e2e-p24v0-achat-1';
+const INV = 'e2e-p24v0-inv-1';
+const RELEVE = 'e2e-p24v0-releve';
+const LIGNE = 'e2e-p24v0-releve-ligne';
+const NUMERO = 'E2E-P24V0-001';
 const PRODUIT = 'Farine d\'essai P0-B-24';
 const L = sqlTexte;
 const aujourdhui = () => new Date().toISOString().slice(0, 10);
@@ -94,12 +96,12 @@ async function ouvrirAppareil(cle, generation, personne) {
   await page.goto(PAGE_APP);
   await page.waitForFunction(() => navigator.serviceWorker.ready.then(() => true));
   await page.reload();
-  expect.soft(await etatSw(page)).toMatchObject({ controle: true, actif: 'activated' });
-  expect.soft(await entreeDeLaPage(page), `bundle ${generation.nom}`).toBe(generation.entree);
+  expect(await etatSw(page)).toMatchObject({ controle: true, actif: 'activated' });
+  expect(await entreeDeLaPage(page), `bundle ${generation.nom}`).toBe(generation.entree);
   await page.locator('input[type="email"]').fill(personne.email);
   await page.locator('input[type="password"]').fill(MOT_DE_PASSE_LOCAL);
   await page.locator('form button[type="submit"]').click();
-  await expect.soft(page.locator('input[type="password"]')).toHaveCount(0);
+  await expect(page.locator('input[type="password"]')).toHaveCount(0);
   await page.waitForFunction(() => typeof window.SB?.db?.upsertAchatsDocument === 'function' && !!window.SB?.client);
   // Capteur d'essai : rend { ok, valeur } ou { ok: false, code, message } sans
   // perdre le code d'une erreur de la base (objet simple, pas une Error).
@@ -138,7 +140,7 @@ insert into public.releve_lignes (id, etablissement_id, releve_id, cle, date_ope
 insert into public.inventaires (id, etablissement_id, date, nom, statut, valeur_totale, lignes)
   values (${L(INV)}, ${L(A)}, current_date, 'Général', 'en cours', 0,
   ${L(JSON.stringify([{ id: 'l1', produit: PRODUIT, unite: 'kg', stockTheo: 10, prixUnit: 2, stockReel: null, valeur: 0 }]))}::jsonb);`);
-  expect.soft(etatInv()).toBe('en cours|-|-');
+  expect(etatInv()).toBe('en cours|-|-');
   const { V0 } = lireGenerations();
   serveur = await servir(V0.racine);
   await ouvrirAppareil('cuisine', V0, RESP);
@@ -149,7 +151,7 @@ test.afterAll(async () => {
   for (const { contexte } of Object.values(appareils)) await contexte.close().catch(() => {});
   if (serveur) await serveur.arreter();
   await retirer();
-  expect.soft(restes(), 'tout est retiré').toBe('0');
+  expect(restes(), 'tout est retiré').toBe('0');
   verifierTentatives(tentatives);
 });
 
@@ -159,43 +161,43 @@ test('V0 (PV-08), import par un responsable de cuisine : la pièce entre dans un
     const file = new File(['%PDF-1.4\n% pièce d\'essai P0-B-24, aucun contenu réel\n%%EOF\n'], 'facture-essai.pdf', { type: 'application/pdf' });
     return window.SB.db.uploadAchatsPieces(etab, doc, [{ file, contentType: 'application/pdf' }]);
   }), { etab: A, doc: DOC });
-  expect.soft(piece, 'dépôt de la pièce avant le document').toEqual({ ok: true, valeur: [`${A}/achats/${DOC}/1-facture-essai.pdf`] });
+  expect(piece, 'dépôt de la pièce avant le document').toEqual({ ok: true, valeur: [`${A}/achats/${DOC}/1-facture-essai.pdf`] });
   const cree = await dansLaPage(page, (doc) => window.__capter(() => window.SB.db.upsertAchatsDocument(doc, { creation: true })), documentImporte());
-  expect.soft(cree.ok, cree.message).toBe(true);
-  expect.soft(etatDoc()).toBe(`false|facture|100|Fournisseur d'essai|${NUMERO}|${RESP.id}|-|Farine T55`);
+  expect(cree.ok, cree.message).toBe(true);
+  expect(etatDoc()).toBe(`false|facture|100|Fournisseur d'essai|${NUMERO}|${RESP.id}|-|Farine T55`);
   const lues = await dansLaPage(appareils.bureau.page, ({ etab, doc }) => window.__capter(() => window.SB.db.listAchatsPieces(etab, doc).then((l) => l.map((p) => `${p.nom}:${!!p.url}`))), { etab: A, doc: DOC });
-  expect.soft(lues).toEqual({ ok: true, valeur: ['facture-essai.pdf:true'] });
+  expect(lues).toEqual({ ok: true, valeur: ['facture-essai.pdf:true'] });
 });
 
 test('V0 (PV-08), correction d\'une facture non réglée par la cuisine (HT et lignes) : elle passe', async () => {
   const { page } = appareils.cuisine;
   const r = await dansLaPage(page, (doc) => window.__capter(() => window.SB.db.upsertAchatsDocument(doc)), documentImporte({ totalHT: 90, lignes: [{ libelle: 'Farine T55 corrigée', quantite: 25, montantLigne: 90 }] }));
-  expect.soft(r.ok, r.message).toBe(true);
-  expect.soft(etatDoc()).toBe(`false|facture|90|Fournisseur d'essai|${NUMERO}|${RESP.id}|-|Farine T55 corrigée`);
+  expect(r.ok, r.message).toBe(true);
+  expect(etatDoc()).toBe(`false|facture|90|Fournisseur d'essai|${NUMERO}|${RESP.id}|-|Farine T55 corrigée`);
 });
 
 test('V0 (PV-08), rapprochement par le bureau (règlement « nouveau » puis liaison de la ligne) ; la cuisine ne corrige plus le HT de la facture réglée (42501, message de la base), le rattachement des lignes reste ouvert', async () => {
   const bureau = appareils.bureau.page;
   const regle = await dansLaPage(bureau, ({ doc, jour }) => window.__capter(() => window.SB.db.reglerFacturesAchat([doc], { regleLe: jour, regleMode: 'virement', regleNote: 'Relevé bancaire' }, { nouveau: true }).then((l) => l.length)), { doc: DOC, jour: aujourdhui() });
-  expect.soft(regle).toEqual({ ok: true, valeur: 1 });
+  expect(regle).toEqual({ ok: true, valeur: 1 });
   const lie = await dansLaPage(bureau, ({ ligne, doc, moi }) => window.__capter(async () => {
     const { error } = await window.SB.client.from('releve_lignes').update({ document_id: doc, rapprochement: 'manuel', rapproche_le: new Date().toISOString(), rapproche_par: moi }).eq('id', ligne);
     if (error) throw error;
     return true;
   }), { ligne: LIGNE, doc: DOC, moi: PATRON.id });
-  expect.soft(lie.ok, lie.message).toBe(true);
-  expect.soft(psql(`select document_id || '|' || rapprochement from public.releve_lignes where id = ${L(LIGNE)};`)).toBe(`${DOC}|manuel`);
-  expect.soft(etatDoc()).toBe(`false|facture|90|Fournisseur d'essai|${NUMERO}|${RESP.id}|${aujourdhui()}|Farine T55 corrigée`);
+  expect(lie.ok, lie.message).toBe(true);
+  expect(psql(`select document_id || '|' || rapprochement from public.releve_lignes where id = ${L(LIGNE)};`)).toBe(`${DOC}|manuel`);
+  expect(etatDoc()).toBe(`false|facture|90|Fournisseur d'essai|${NUMERO}|${RESP.id}|${aujourdhui()}|Farine T55 corrigée`);
 
   const cuisine = appareils.cuisine.page;
   const refus = await dansLaPage(cuisine, (doc) => window.__capter(() => window.SB.db.upsertAchatsDocument(doc)), documentImporte({ totalHT: 80, lignes: [{ libelle: 'Farine T55 corrigée', quantite: 25, montantLigne: 80 }] }));
-  expect.soft(refus.ok).toBe(false);
-  expect.soft(refus.code).toBe('42501');
-  expect.soft(refus.message).toBe('Cette facture est réglée. Seule une personne autorisée à régler les factures peut changer ce qui part en comptabilité.');
+  expect(refus.ok).toBe(false);
+  expect(refus.code).toBe('42501');
+  expect(refus.message).toBe('Cette facture est réglée. Seule une personne autorisée à régler les factures peut changer ce qui part en comptabilité.');
   test.info().annotations.push({ type: 'message rendu par le pont de V0', description: refus.message });
   const rattache = await dansLaPage(cuisine, (doc) => window.__capter(() => window.SB.db.upsertAchatsDocument(doc)), documentImporte({ totalHT: 90, lignes: [{ libelle: 'Farine T55 rattachée', quantite: 25, montantLigne: 90, produitId: 'p-farine' }] }));
-  expect.soft(rattache.ok, rattache.message).toBe(true);
-  expect.soft(etatDoc()).toBe(`false|facture|90|Fournisseur d'essai|${NUMERO}|${RESP.id}|${aujourdhui()}|Farine T55 rattachée`);
+  expect(rattache.ok, rattache.message).toBe(true);
+  expect(etatDoc()).toBe(`false|facture|90|Fournisseur d'essai|${NUMERO}|${RESP.id}|${aujourdhui()}|Farine T55 rattachée`);
 });
 
 test('V0 (PV-08), comptage hors ligne à l\'écran par la cuisine, validation par le bureau, retour du réseau : la quantité part, la base la refuse et la journalise (inventaire_valide), l\'inventaire validé ne bouge pas, la file se vide', async () => {
@@ -203,13 +205,13 @@ test('V0 (PV-08), comptage hors ligne à l\'écran par la cuisine, validation pa
   await page.evaluate(() => window.setPage('inventaire'));
   await page.getByRole('button', { name: /Je compte/ }).click();
   const champ = page.getByLabel(`Quantité comptée - ${PRODUIT} (kg)`);
-  await expect.soft(champ).toBeVisible({ timeout: 15_000 });
+  await expect(champ).toBeVisible({ timeout: 15_000 });
   await contexte.setOffline(true);
   await champ.fill('7');
   await champ.press('Enter');
-  await expect.soft(page.getByText('Hors ligne : 1 quantité d\'inventaire en attente de synchronisation')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText('Hors ligne : 1 quantité d\'inventaire en attente de synchronisation')).toBeVisible({ timeout: 15_000 });
   await capturer(page, 'v1-comptage-hors-ligne.png');
-  expect.soft(journalSaisies(), 'rien n\'est parti').toBe('-');
+  expect(journalSaisies(), 'rien n\'est parti').toBe('-');
 
   const bureau = appareils.bureau.page;
   const valide = await dansLaPage(bureau, (inv) => window.__capter(async () => {
@@ -221,13 +223,13 @@ test('V0 (PV-08), comptage hors ligne à l\'écran par la cuisine, validation pa
     });
     return enregistre.statut;
   }), INV);
-  expect.soft(valide).toEqual({ ok: true, valeur: 'validé' });
-  expect.soft(etatInv(), 'validé par le bureau, validateur posé par la base').toBe(`validé|${PATRON.id}|-`);
+  expect(valide).toEqual({ ok: true, valeur: 'validé' });
+  expect(etatInv(), 'validé par le bureau, validateur posé par la base').toBe(`validé|${PATRON.id}|-`);
 
   await contexte.setOffline(false);
   await expect.poll(journalSaisies, { timeout: 30_000 }).toBe(`${A}|false|inventaire_valide|7`);
-  await expect.soft(page.getByText('Hors ligne : 1 quantité d\'inventaire en attente de synchronisation')).toHaveCount(0, { timeout: 15_000 });
-  expect.soft(etatInv(), 'l\'inventaire validé ne bouge pas').toBe(`validé|${PATRON.id}|-`);
+  await expect(page.getByText('Hors ligne : 1 quantité d\'inventaire en attente de synchronisation')).toHaveCount(0, { timeout: 15_000 });
+  expect(etatInv(), 'l\'inventaire validé ne bouge pas').toBe(`validé|${PATRON.id}|-`);
   await capturer(page, 'v1-comptage-refuse-au-retour.png');
   // Constat pour l'étape 4 (front) : V1 ne dit rien. Son écran ne se corrige
   // que si l'événement en direct de la validation lui parvient (abonnement
@@ -235,7 +237,7 @@ test('V0 (PV-08), comptage hors ligne à l\'écran par la cuisine, validation pa
   // moment, il garde « en cours » et la quantité 7, ou relit l'inventaire
   // validé. Les deux issues ont été vues (essai seul, puis batterie du
   // 04.12.2026) ; seul le silence est constant, et lui seul est imposé.
-  await expect.soft(page.getByText(/non enregistrée/)).toHaveCount(0);
+  await expect(page.getByText(/non enregistrée/)).toHaveCount(0);
   const quantite = (await champ.count()) ? await champ.inputValue() : null;
   const enCours = await page.getByText(/^Inventaire du \d{2}\.\d{2}\.\d{4}, en cours$/).count();
   const ecran = quantite === '7' && enCours
@@ -251,12 +253,12 @@ test('V0 (PV-08), relecture des journaux : le bureau lit le journal d\'activité
     if (error) throw error;
     return data.map((e) => `${e.operation}:${e.acteur_id}:${(e.colonnes_modifiees || []).join(',') || '-'}`);
   }), DOC);
-  expect.soft(lu.ok, lu.message).toBe(true);
-  expect.soft(lu.valeur[0]).toBe(`INSERT:${RESP.id}:-`);
-  expect.soft(lu.valeur).toContain(`UPDATE:${PATRON.id}:regle_le,regle_mode,regle_note`);
+  expect(lu.ok, lu.message).toBe(true);
+  expect(lu.valeur[0]).toBe(`INSERT:${RESP.id}:-`);
+  expect(lu.valeur).toContain(`UPDATE:${PATRON.id}:regle_le,regle_mode,regle_note`);
   const cuisineEcrit = lu.valeur.filter((e) => e.startsWith(`UPDATE:${RESP.id}:`));
-  expect.soft(cuisineEcrit.length, 'correction et rattachement de la cuisine ; la correction refusée n\'écrit rien').toBe(2);
-  expect.soft(cuisineEcrit[0], 'la correction acceptée porte le HT').toMatch(/total_ht/);
+  expect(cuisineEcrit.length, 'correction et rattachement de la cuisine ; la correction refusée n\'écrit rien').toBe(2);
+  expect(cuisineEcrit[0], 'la correction acceptée porte le HT').toMatch(/total_ht/);
   test.info().annotations.push({ type: 'journal d\'activité relu par le bureau', description: lu.valeur.join(' ; ') });
 
   const cuisine = appareils.cuisine.page;
@@ -265,7 +267,7 @@ test('V0 (PV-08), relecture des journaux : le bureau lit le journal d\'activité
     if (error) throw error;
     return data.map((e) => `${e.applique}|${e.raison}|${e.stock_reel}`);
   }), INV);
-  expect.soft(propre).toEqual({ ok: true, valeur: ['false|inventaire_valide|7'] });
+  expect(propre).toEqual({ ok: true, valeur: ['false|inventaire_valide|7'] });
   const lectureCuisineAchats = await dansLaPage(cuisine, (doc) => window.__capter(async () => {
     const { data, error } = await window.SB.client.from('journal_activite').select('id').eq('ligne_id', doc);
     if (error) throw error;
