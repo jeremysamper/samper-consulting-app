@@ -112,8 +112,12 @@ export function psqlEnFond(requete) {
 export const PHASES_TESTS = ['toutes', 'comportement', 'schema'];
 const PHASE = process.env.SAMPER_PHASE_TESTS || 'toutes';
 if (!PHASES_TESTS.includes(PHASE)) throw new Error(`SAMPER_PHASE_TESTS inconnu : ${PHASE} (attendu : ${PHASES_TESTS.join(', ')})`);
-export const testComportement = (...args) => (PHASE === 'schema' ? undefined : testNode(...args));
-export const testSchema = (...args) => (PHASE === 'comportement' ? undefined : testNode(...args));
+// La fonction de node:test elle-même, pas une enveloppe : node:test situe un test
+// à l'endroit qui l'appelle. Le fichier de test reste ainsi celui que rapportent
+// les événements (trace de la batterie, devenv/tests/trace-rapporteur.mjs).
+const ignorer = () => undefined;
+export const testComportement = PHASE === 'schema' ? ignorer : testNode;
+export const testSchema = PHASE === 'comportement' ? ignorer : testNode;
 
 // Garde de chevauchement des horaires (20261204c, lot P0-B-E3), posée par la
 // synchronisation depuis la copie locale du manifeste. Un test qui la retire le

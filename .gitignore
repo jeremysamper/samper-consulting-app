@@ -82,3 +82,5 @@ devenv/supabase/seed/30-donnees.sql
 devenv/.resultats-e2e/
 devenv/.simulacre/
 devenv/.synchronisation-etat.json
+# Journaux, traces et bilans de la batterie (devenv/scripts/batterie.mjs)
+devenv/.batterie/
