@@ -34,7 +34,7 @@ import { cleCase, lireCase, regleDepot } from './planningGlisser.js';
 import ExportModal from './ExportModal.jsx';
 import MonPlanning from './MonPlanning.jsx';
 import { BoutonActions, Fenetre } from './planningUi.jsx';
-import { TYPES_HORAIRE, ajouterJours as ajouterJoursIso, filetType, formatDuree, libelleModele, typeHoraire } from './planningModeles.js';
+import { TYPES_HORAIRE, ajouterJours as ajouterJoursIso, filetType, fondMoment, formatDuree, libelleModele, typeHoraire } from './planningModeles.js';
 import { usePlanningMasques } from '../../hooks/usePlanningMasques.js';
 import { usePlanningGroupes } from '../../hooks/usePlanningGroupes.js';
 import { usePlanningModeles } from '../../hooks/usePlanningModeles.js';
@@ -1340,7 +1340,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
                 const clos = closDOffice(shift);
                 const statusLabel = enPoste ? 'En poste' : clos ? "Clos d'office" : shift.pointageFin ? 'Terminé' : shift.pointageDebut ? 'Arrivé' : null;
                 return (
-                  <div key={shift.id} style={{ ...pls.mobileCard, ...(selected ? pls.mobileCardSelected : {}) }} onClick={onCardClick}>
+                  <div key={shift.id} style={{ ...pls.mobileCard, ...(fondMoment(shift.debut) ? { background: fondMoment(shift.debut), borderColor: 'transparent' } : null),...(selected ? pls.mobileCardSelected : {}) }} onClick={onCardClick}>
                     {/* Bandeau de couleur à gauche, codé par rôle → scan des postes d'un coup d'œil */}
                     <div style={{ ...pls.mobileCardBand, background: roleColor }} />
                     <div style={pls.mobileCardBody}>

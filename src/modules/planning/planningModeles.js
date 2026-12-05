@@ -56,6 +56,21 @@ export const minutes = (t) => {
   return (h || 0) * 60 + (m || 0);
 };
 
+// Moment du jour d'un horaire, lu à son heure de début : le matin jusqu'à
+// 15 h, le soir à partir de 15 h. Le fond de la case le dit, avec les jetons
+// de service (--svc-midi-bg, --svc-soir-bg) ; sans heure de début, le fond
+// reste neutre (null).
+export const BASCULE_SOIR = 15 * 60;
+export const momentHoraire = (debut) => {
+  if (!debut) return null;
+  return minutes(debut) < BASCULE_SOIR ? 'matin' : 'soir';
+};
+export const fondMoment = (debut) => {
+  const m = momentHoraire(debut);
+  if (!m) return null;
+  return m === 'matin' ? 'var(--svc-midi-bg)' : 'var(--svc-soir-bg)';
+};
+
 // Durée travaillée d'un segment, en heures (pause déduite, fin après minuit au
 // lendemain : dureeHoraire.js) ; 0 si une heure manque.
 export const heuresSegment = (s) => dureeHeures(s?.debut, s?.fin, s?.pause) ?? 0;
