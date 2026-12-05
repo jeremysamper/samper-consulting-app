@@ -92,10 +92,12 @@ const DROITS_SHIFTS = 'select array_to_string(relacl, \',\') from pg_class where
 const DROIT_DELETE = /authenticated=[a-zA-Z]*d[a-zA-Z]*\/postgres/;
 const migration = (nom) => fs.readFileSync(new URL(`../../supabase/migrations/${nom}`, import.meta.url), 'utf8');
 const FERMETURE = migration('20261204b_planning_fermeture_suppression.sql');
-const RETOUR_FERMETURE = migration('20261204b_planning_fermeture_suppression.rollback.sql');
+// Témoin : le droit DELETE rendu sans la procédure de retour arrière de a2,
+// qui refuse tant que B-02A ou la garde de chevauchement sont posées (QALD-2).
+const RENDRE_DELETE = 'grant delete on table public.shifts to authenticated;';
 
-// Témoin sans fermeture : le retour arrière de a2 rend le droit DELETE le
-// temps du parcours, la migration le retire de nouveau dans un finally, et
+// Témoin sans fermeture : le droit DELETE de a2 est rendu le temps du
+// parcours, la migration le retire de nouveau dans un finally, et
 // les droits sont comparés octet pour octet (relacl). V0 efface la semaine
 // cible par DELETE direct, l'insertion est refusée, la semaine est perdue :
 // le défaut que la fermeture corrige.
@@ -109,7 +111,7 @@ test('témoin sans fermeture (retour arrière de a2) : V0 installé, Remplacer, 
   try {
     poser(DONNEES);
     expect(idsSemaine(S2)).toEqual(['e2e-ac-1x', 'e2e-ac-1y']);
-    psql(RETOUR_FERMETURE);
+    psql(RENDRE_DELETE);
     expect(psql(DROITS_SHIFTS)).toMatch(DROIT_DELETE);
     const page = await contexte.newPage();
     await parcoursV0(page, V0);

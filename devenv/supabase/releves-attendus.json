@@ -1,7 +1,7 @@
 {
   "description": "Empreintes attendues des relevés R-01 à R-18 de B1-QA (QA-PAR-1), calculées sur la base locale par devenv/scripts/releves-attendus.mjs calculer. Lues par les interventions A à D (sql, comparer).",
   "calcule": "2026-12-05",
-  "commit": "8bf53737f9482e29c82ae7dd612a79af4478a8d8",
+  "commit": "fd3f5c601ef728859cf85777c28a3fee81b5bae0",
   "manifesteSha256": "cf91dfd03711200cf2c14a733663d076f4a84fa1869d87be1a01c61e716b37d1",
   "format": "Empreinte d'une requête : md5, calculé par Postgres, des rangées converties en texte (t::text), triées en collation \"C\", jointes par un saut de ligne (releves.mjs, requeteEmpreinte). Empreinte d'un relevé : md5 des empreintes de ses requêtes, jointes par un saut de ligne. Seuls les relevés de nature schema se comparent par empreinte ; les autres ont un attendu par règle.",
   "limites": [
@@ -46,7 +46,7 @@
         {
           "retour": "20261204b_planning_fermeture_suppression",
           "fichier": "supabase/migrations/20261204b_planning_fermeture_suppression.rollback.sql",
-          "sha256": "3154b5d5a128062f53ffd5639880449902f5a5d208891f026b0c6e21ee232ee8"
+          "sha256": "37f94c6ed74915c4e799fefb76b263a3e9962c3f2dde340a12d33b173791eeca"
         },
         {
           "retour": "20261204_compatibilite_clients",

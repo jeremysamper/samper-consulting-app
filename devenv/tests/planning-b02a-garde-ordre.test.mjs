@@ -22,6 +22,9 @@ const sansTransaction = (nom) => fs.readFileSync(fichier(nom), 'utf8').split(/\r
 
 const B02A = sansTransaction('20261203_horaires_affectation_garde.sql');
 const RETRAIT_B02A = sansTransaction('20261203_horaires_affectation_garde.rollback.sql');
+// Le retour arrière de a2 refuse tant que la garde de chevauchement ou B-02A
+// sont posées (QALD-2) : la garde part avant lui, B-02A aussi.
+const RETRAIT_GARDE = sansTransaction('20261204c_planning_garde_chevauchement.rollback.sql');
 const RETRAIT_A2 = sansTransaction('20261204b_planning_fermeture_suppression.rollback.sql');
 const RETRAIT_SUPPRIMER = sansTransaction('20261204_planning_supprimer.rollback.sql');
 const RETRAIT_MOTEUR = sansTransaction('20261204_planning_operations_atomiques.rollback.sql');
@@ -82,17 +85,17 @@ testSchema('état de départ : B-02A, moteur, planning_supprimer et a2 en place 
 const CONFIGURATIONS = [
   {
     nom: '1. B-02A seule (ni moteur, ni planning_supprimer, ni a2) : refus',
-    preparation: [RETRAIT_B02A, RETRAIT_A2, RETRAIT_SUPPRIMER, RETRAIT_MOTEUR],
+    preparation: [RETRAIT_GARDE, RETRAIT_B02A, RETRAIT_A2, RETRAIT_SUPPRIMER, RETRAIT_MOTEUR],
     manque: [`${APPLIQUER} absente`, `${ANNULER} absente`, `${SUPPRIMER} absente`, SUPPRESSION_DIRECTE],
   },
   {
     nom: '2. moteur atomique seul, suppression directe encore ouverte : refus',
-    preparation: [RETRAIT_B02A, RETRAIT_A2, RETRAIT_SUPPRIMER],
+    preparation: [RETRAIT_GARDE, RETRAIT_B02A, RETRAIT_A2, RETRAIT_SUPPRIMER],
     manque: [`${SUPPRIMER} absente`, SUPPRESSION_DIRECTE],
   },
   {
     nom: '3. planning_supprimer présente, a2 absente : refus',
-    preparation: [RETRAIT_B02A, RETRAIT_A2],
+    preparation: [RETRAIT_GARDE, RETRAIT_B02A, RETRAIT_A2],
     manque: [SUPPRESSION_DIRECTE],
   },
   {

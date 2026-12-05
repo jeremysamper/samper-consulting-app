@@ -689,10 +689,12 @@ rollback;`));
   assert.equal(r.donnees_fin, r.donnees, 'aucun horaire touché');
   assert.equal(inventaire(), avant, 'transaction annulée : schéma inchangé');
 
+  // Droit DELETE rendu sans la procédure de retour arrière de a2, qui refuse
+  // tant que B-02A est posée (QALD-2).
   let refus = null;
   try {
     psql(`begin;
-${sansTransaction(lireMigration('20261204b_planning_fermeture_suppression.rollback.sql'))}
+grant delete on table public.shifts to authenticated;
 ${sansTransaction(GARDE)}
 rollback;`);
   } catch (e) { refus = String(e.stderr || e.message); }

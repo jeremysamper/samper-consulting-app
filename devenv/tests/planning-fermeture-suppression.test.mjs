@@ -74,12 +74,18 @@ const texte = (f) => fs.readFileSync(f, 'utf8');
 const sansTransaction = (f) => texte(f).split(/\r?\n/).filter((l) => !/^\s*(begin|commit)\s*;\s*$/i.test(l)).join('\n');
 const FERMETURE = fichier('20261204b_planning_fermeture_suppression.sql');
 const RETOUR_FERMETURE = fichier('20261204b_planning_fermeture_suppression.rollback.sql');
+const RETOUR_GARDE = fichier('20261204c_planning_garde_chevauchement.rollback.sql');
+const RETOUR_B02A = fichier('20261203_horaires_affectation_garde.rollback.sql');
+// Le droit DELETE rendu, sans la procédure de retour arrière : les variantes
+// mesurent l'état sans fermeture avec B-02A en place, que la garde du retour
+// arrière (QALD-2) refuse justement de produire.
+const RENDRE_DELETE = 'grant delete on table public.shifts to authenticated;';
 // États mesurés à côté de l'état livré (a2) : posés le temps des mesures,
 // remis par la migration elle-même.
 const VARIANTES = {
-  aucune: { poser: () => texte(RETOUR_FERMETURE), remise: () => texte(FERMETURE) },
+  aucune: { poser: () => RENDRE_DELETE, remise: () => texte(FERMETURE) },
   a1: {
-    poser: () => `${texte(RETOUR_FERMETURE)}\ndrop policy shifts_delete on public.shifts;`,
+    poser: () => `${RENDRE_DELETE}\ndrop policy shifts_delete on public.shifts;`,
     remise: () => `${psql(DEFINITION_POLICY)}\n${texte(FERMETURE)}`,
   },
 };
@@ -363,13 +369,15 @@ const refus = (sql) => {
   return null;
 };
 
-testSchema('migration 20261204b (a2) : rejeu idempotent, retour arrière qui rend le droit à l\'identique, retour rejouable, reprise identique, aucune donnée touchée ; refusée sans planning_supprimer, rien ne change', () => {
+testSchema('migration 20261204b (a2) : rejeu idempotent, retour arrière (après ceux de la garde de chevauchement et de B-02A) qui rend le droit à l\'identique, retour rejouable, reprise identique, aucune donnée touchée ; refusée sans planning_supprimer, rien ne change', () => {
   const DONNEES = `(select count(*) || ':' || md5(coalesce(string_agg(to_jsonb(s)::text, ',' order by s.id), '')) from public.shifts s)`;
   const r = lignesSortie(psql(`begin;
 select 'depart=' || ${ETAT_EXPR};
 select 'donnees=' || ${DONNEES};
 ${sansTransaction(FERMETURE)}
 select 'rejeu=' || ${ETAT_EXPR};
+${sansTransaction(RETOUR_GARDE)}
+${sansTransaction(RETOUR_B02A)}
 ${sansTransaction(RETOUR_FERMETURE)}
 select 'retour=' || ${ETAT_EXPR};
 select 'donnees_retour=' || ${DONNEES};
@@ -390,6 +398,8 @@ rollback;`));
 
   const avant = psql(ETAT);
   const sansFonction = refus(`begin;
+${sansTransaction(RETOUR_GARDE)}
+${sansTransaction(RETOUR_B02A)}
 ${sansTransaction(RETOUR_FERMETURE)}
 drop function public.planning_supprimer(text, jsonb);
 ${sansTransaction(FERMETURE)}
@@ -397,4 +407,46 @@ rollback;`);
   assert.match(String(sansFonction), /PLANNING_FERMETURE_SANS_SUPPRIMER/, 'refus nommé sans planning_supprimer');
   assert.equal(psql(ETAT), avant, 'refus : rien n\'a changé');
   assert.equal(psql(`select to_regprocedure('public.planning_supprimer(text, jsonb)') is not null;`), 't', 'planning_supprimer toujours là');
+});
+
+// QALD-2 (OPT-RETOUR-A2, décisions D-QA-9 et L-D-2) : le retour arrière de a2
+// refuse tant que la garde de chevauchement ou B-02A sont posées, en nommant
+// ce qui reste ; il passe une fois les deux retirées. Témoin : sans sa garde,
+// le même fichier rendait DELETE avec les deux en place.
+const REFUS_RETOUR = /ERROR:\s+PLANNING_FERMETURE_RETOUR_REFUSE : le droit DELETE sur public\.shifts ne revient pas tant que restent posées : ([^.]*)\. Jouer d'abord, dans cet ordre : ([^;]*) ; rien n'est fait\.[\s\S]*DETAIL:\s+PLANNING_FERMETURE_RETOUR_REFUSE[\s\S]*HINT:\s+Ordre des retours arrière : 20261204c_planning_garde_chevauchement, puis 20261203_horaires_affectation_garde, puis ce fichier/;
+
+testSchema('QALD-2, retour arrière de a2 dans les deux sens : refusé avec la garde de chevauchement et B-02A, avec B-02A seule, avec la garde seule (chaque fois ce qui reste est nommé, rien ne change) ; permis une fois les deux retirées (DELETE rendu) ; témoin sans la garde', () => {
+  const avant = psql(ETAT);
+  const cas = [
+    ['', 'la garde de chevauchement et B-02A', '20261204c_planning_garde_chevauchement.rollback.sql, puis 20261203_horaires_affectation_garde.rollback.sql'],
+    [sansTransaction(RETOUR_GARDE), 'B-02A', '20261203_horaires_affectation_garde.rollback.sql'],
+    [sansTransaction(RETOUR_B02A), 'la garde de chevauchement', '20261204c_planning_garde_chevauchement.rollback.sql'],
+    ['alter table public.shifts disable trigger trg_shifts_verif_affectation;\nalter table public.shifts disable trigger trg_shifts_verif_chevauchement_ins;\nalter table public.shifts disable trigger trg_shifts_verif_chevauchement_maj;', 'la garde de chevauchement et B-02A', '20261204c_planning_garde_chevauchement.rollback.sql, puis 20261203_horaires_affectation_garde.rollback.sql'],
+  ];
+  for (const [preparation, restent, retours] of cas) {
+    const sortie = refus(`begin;
+${preparation}
+${sansTransaction(RETOUR_FERMETURE)}
+rollback;`);
+    const m = REFUS_RETOUR.exec(String(sortie));
+    assert.ok(m, `refus nommé attendu : ${sortie}`);
+    assert.equal(m[1], restent, 'ce qui reste posé est nommé');
+    assert.equal(m[2], retours, 'les retours à jouer d\'abord, dans l\'ordre');
+    assert.equal(psql(ETAT), avant, 'refus : rien n\'a changé');
+  }
+  const r = lignesSortie(psql(`begin;
+${sansTransaction(RETOUR_GARDE)}
+${sansTransaction(RETOUR_B02A)}
+${sansTransaction(RETOUR_FERMETURE)}
+select 'permis=' || ${ETAT_EXPR};
+rollback;`));
+  assert.match(r.permis, DROIT_DELETE, 'les deux retirées : DELETE rendu');
+  const sansGarde = sansTransaction(RETOUR_FERMETURE).replace(/do \$garde\$[\s\S]*?\$garde\$;/, '');
+  assert.doesNotMatch(sansGarde, /\$garde\$|raise exception/, 'témoin : bloc de garde retiré du texte');
+  const t = lignesSortie(psql(`begin;
+${sansGarde}
+select 'temoin=' || ${ETAT_EXPR};
+rollback;`));
+  assert.match(t.temoin, DROIT_DELETE, 'témoin : sans la garde, DELETE revenait avec la garde de chevauchement et B-02A posées');
+  assert.equal(psql(ETAT), avant);
 });
