@@ -4,6 +4,7 @@ import { pls } from './Planning.styles.js';
 import { encadreStyle } from '../../components/ui/index.jsx';
 import { planCopieVers, resumeDuplication } from './planningDuplication.js';
 import { Resume } from './DupliquerModal.jsx';
+import { idOperationDe } from './ecrituresDuplication.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // « Dupliquer vers… » (mode sélection) : les horaires cochés recopiés chez
@@ -47,7 +48,12 @@ export default function DupliquerVersModal({ sources, jours, employees, existant
     if (!n || enCours) return;
     setEnCours(true);
     try {
-      await onAppliquer({ aCreer: plan.aCreer, aSupprimer: plan.aSupprimer });
+      await onAppliquer({ aCreer: plan.aCreer, aSupprimer: plan.aSupprimer }, {
+        id: idOperationDe(plan),
+        etablissementId,
+        type: 'selection',
+        params: { sourceIds: sources.map(s => s.id), userIds: [...userIds], dates: [...dates] },
+      });
       if (ouvertRef.current) onFait();
     } catch {
       // Message déjà affiché ; la fenêtre reste ouverte pour réessayer.

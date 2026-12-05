@@ -213,6 +213,7 @@ const RELATIONS = {
   'sop_executions>sop_step_states': { type: 'plusieurs', local: 'id', distant: 'execution_id' },
   'produits>produit_fournisseurs': { type: 'plusieurs', local: 'id', distant: 'produit_id' },
   'produit_fournisseurs>fournisseurs': { type: 'un', local: 'fournisseur_id', distant: 'id' },
+  'absences>absences_motifs': { type: 'un', local: 'id', distant: 'absence_id' },
 };
 
 function relation(db, parent, emb) {
@@ -238,7 +239,9 @@ function relation(db, parent, emb) {
 
 // ── Projection ──────────────────────────────────────────────────────────────
 
-function projeter(db, table, ligne, sel, filtresEmbed, chemin = '') {
+// lire(table) : les lignes d'une ressource imbriquée, passées par la lecture
+// filtrée de la démo comme la RLS de la table imbriquée (avantLecture).
+function projeter(db, table, ligne, sel, filtresEmbed, chemin = '', lire = (t) => db[t] || []) {
   let out;
   if (sel.etoile || (!sel.colonnes.length && !sel.embeds.length)) out = { ...ligne };
   else out = {};
@@ -249,7 +252,7 @@ function projeter(db, table, ligne, sel, filtresEmbed, chemin = '') {
   for (const emb of sel.embeds) {
     const rel = relation(db, table, emb);
     const prefixe = chemin + emb.alias;
-    let enfants = (db[emb.table] || []).filter((e) => e[rel.distant] != null && egal(e[rel.distant], String(ligne[rel.local])));
+    let enfants = lire(emb.table).filter((e) => e[rel.distant] != null && egal(e[rel.distant], String(ligne[rel.local])));
     const filtres = filtresEmbed.filter((f) => f.chemin === prefixe);
     for (const f of filtres) enfants = enfants.filter(f.predicat);
     const ordres = filtresEmbed.filter((f) => f.chemin === prefixe + '#order');
@@ -258,7 +261,7 @@ function projeter(db, table, ligne, sel, filtresEmbed, chemin = '') {
       out[emb.alias] = [{ count: enfants.length }];
       continue;
     }
-    const projetes = enfants.map((e) => projeter(db, emb.table, e, emb.sel, filtresEmbed, prefixe + '.'));
+    const projetes = enfants.map((e) => projeter(db, emb.table, e, emb.sel, filtresEmbed, prefixe + '.', lire));
     if (rel.type === 'un') out[emb.alias] = projetes[0] || null;
     else out[emb.alias] = projetes;
     if (emb.interne && (rel.type === 'un' ? !projetes.length : !projetes.length)) out.__exclure = true;
@@ -350,11 +353,12 @@ export function executer(db, req, options = {}) {
   const compter = /count=(exact|planned|estimated)/.test(prefer);
   const sel = lireSelect(params.get('select'));
   const { racine, embed } = lireFiltres(params);
+  const lire = (t) => (options.avantLecture ? options.avantLecture(t, db[t] || []) : db[t] || []);
 
   const filtrer = (lignes) => lignes.filter((l) => racine.every((p) => p(l)));
   const sortie = (lignes, status = 200, total = null) => {
     const projetes = lignes
-      .map((l) => projeter(db, table, l, sel, embed))
+      .map((l) => projeter(db, table, l, sel, embed, '', lire))
       .filter((l) => !l.__exclure);
     const ent = {};
     if (compter || total != null) {
@@ -376,7 +380,7 @@ export function executer(db, req, options = {}) {
     lignes = filtrer(lignes);
     // Ressources imbriquées !inner : on retire les parents sans enfant retenu.
     if (sel.embeds.some((e) => e.interne)) {
-      lignes = lignes.filter((l) => !projeter(db, table, l, sel, embed).__exclure);
+      lignes = lignes.filter((l) => !projeter(db, table, l, sel, embed, '', lire).__exclure);
     }
     lignes = trier(lignes, params.get('order'));
     const total = lignes.length;

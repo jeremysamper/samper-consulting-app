@@ -40,7 +40,7 @@ export function horaireDuService(h, service) {
 
 // reservations : [{ nb_couverts, nom, est_groupe, heure_arrivee, notes_libres, statut }]
 // equipe       : [{ nom, debut, fin }] horaires du jour (déjà nommés)
-// absents      : [{ nom, motif }]
+// absents      : [{ nom }] (jamais le motif, P0-B-03 : lu à toute l'équipe)
 // relevesHors  : [{ zoneNom, valeur, unite, heure }]
 // importantes  : [texte] passations importantes du jour
 // → { sections: [{ id, titre, lignes }], texte (pour la lecture à voix haute), couverts }
@@ -72,7 +72,7 @@ export function briefingService({ service = 'soir', reservations = [], equipe = 
     .sort((a, b) => String(a.debut).localeCompare(String(b.debut)));
   const lignesEquipe = [];
   if (presents.length) lignesEquipe.push(`Au service : ${liste(presents.map((h) => `${h.nom} (${heure(h.debut)} à ${heure(h.fin)})`))}.`);
-  if (absents.length) lignesEquipe.push(`Absents aujourd'hui : ${liste(absents.map((a) => (a.motif ? `${a.nom} (${String(a.motif).toLowerCase()})` : a.nom)))}.`);
+  if (absents.length) lignesEquipe.push(`Absents aujourd'hui : ${liste(absents.map((a) => a.nom))}.`);
   if (lignesEquipe.length) sections.push({ id: 'equipe', titre: "L'équipe", lignes: lignesEquipe });
 
   const lignesSurveiller = [];

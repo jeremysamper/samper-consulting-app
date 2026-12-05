@@ -1,7 +1,7 @@
 import React from 'react';
 import { ajouterJours, filetType, formatDuree, heuresSegment, typeHoraire } from './planningModeles.js';
 import { jourLong, libellePeriode } from './planningExport.js';
-import { formatSolde } from './soldesHeures.js';
+import { TEXTE_SOLDE_RESERVE, formatSolde } from './soldesHeures.js';
 import { Btn, Panneau } from '../../components/ui/index.jsx';
 import { notify } from '../../components/toast/index.js';
 import MesConges from './MesConges.jsx';
@@ -158,7 +158,9 @@ function LigneSolde({ solde }) {
   return (
     <div style={s.solde} data-solde="">
       <span style={s.soldeLabel}>{solde.periode.complet ? 'Solde du mois dernier' : 'Solde du mois, à hier'}</span>
-      {solde.avecContrat ? (
+      {solde.reserve ? (
+        <span style={s.soldeSans}>{TEXTE_SOLDE_RESERVE}</span>
+      ) : solde.avecContrat ? (
         <span style={{ ...s.soldeValeur, color: solde.solde < 0 ? 'var(--warning-text)' : 'var(--text)' }}>{formatSolde(solde.solde)}</span>
       ) : (
         <span style={s.soldeSans}>Pas de contrat</span>

@@ -8,6 +8,7 @@ import { repartirFormule } from '../modules/caisse/formules.js';
 import { portionRendue } from '../modules/caisse/rupture.js';
 import { creerRpcControles, refusChambrePrete } from './gardesControles.js';
 import { evaluerCandidats, trierCandidats } from '../modules/remplacements/regles.js';
+import { chevaucheHoraire } from '../modules/planning/planningModeles.js';
 
 const heureZurich = () => new Intl.DateTimeFormat('fr-CH', { timeZone: 'Europe/Zurich', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(new Date());
 const jourZurich = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Zurich', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -1528,6 +1529,102 @@ const RPC = {
     }
     return null;
   },
+  // Copie et saisie groupée du Planning en une seule écriture (P0-B-22,
+  // migration 20261204_planning_operations_atomiques). La démo garde ce qui
+  // dit l'issue à l'écran, avec les messages de la base : droit et maison,
+  // même id rejoué, horaire à effacer disparu, changé ou pointé, personne
+  // écartée ; tout ou rien. Le journal vit en mémoire, le temps de la visite.
+  planning_appliquer(ctx, a) {
+    const etab = a.p_etablissement_id;
+    if (!ctx.uid) throw refusPlanning('Connectez-vous pour modifier le planning.', '42501', 'PLANNING_CONNEXION_REQUISE');
+    if (!accesEtab(ctx, etab) || !peutGererPlanning(ctx)) throw refusPlanning('Vous ne pouvez pas modifier le planning de cet établissement.', '42501', 'PLANNING_NON_AUTORISE');
+    const empreinte = JSON.stringify([etab, a.p_type, a.p_params || {}, a.p_proposition || {}]);
+    const deja = OPERATIONS_PLANNING.get(a.p_operation_id);
+    if (deja) {
+      if (deja.acteur !== ctx.uid || deja.empreinte !== empreinte) throw refusPlanning('Cette opération a déjà servi à un autre geste : relancez-la depuis l\'écran.', '23505', 'PLANNING_OPERATION_ID_REUTILISE');
+      return { ...deja.resultat, rejoue: true };
+    }
+    const creer = a.p_proposition?.creer || [];
+    const supprimer = a.p_proposition?.supprimer || [];
+    const perime = () => refusPlanning('Le planning a changé depuis l\'aperçu : relisez-le avant de valider.', '40001', 'PLANNING_APERCU_PERIME');
+    const aEffacer = supprimer.map((x) => {
+      const h = ctx.db.shifts.find((y) => y.id === x.id);
+      if (!h || h.etablissement_id !== etab) throw perime();
+      if (x.maj && h.updated_at && x.maj !== h.updated_at) throw perime();
+      if (h.pointage_debut || h.pointage_fin) throw refusPlanning('Un horaire déjà pointé ne peut pas être remplacé.', '23514', 'PLANNING_HORAIRE_POINTE');
+      return h;
+    });
+    for (const c of creer) {
+      const pr = profilDe(ctx, c.userId);
+      if (!pr || pr.actif === false || !(pr.etablissement_ids || []).includes(etab)) {
+        throw refusPlanning('Une personne de l\'aperçu n\'est plus active dans cet établissement : relisez l\'aperçu avant de valider.', '23514', 'PLANNING_PERSONNE_ECARTEE');
+      }
+    }
+    const remplaces = aEffacer.map((h) => ({ ...h }));
+    for (const h of aEffacer) ctx.supprimer('shifts', h);
+    const h0 = maintenant();
+    const crees = creer.map((c) => ctx.inserer('shifts', {
+      id: 'sp-' + uuid(), etablissement_id: etab, user_id: c.userId, date: c.date, debut: c.debut, fin: c.fin,
+      pause: c.pause || 0, poste: c.poste || null, type_shift: c.typeShift || 'simple', statut: 'confirmé', note: c.note || null,
+      created_at: h0, updated_at: h0,
+    }));
+    const resultat = { operation_id: a.p_operation_id, statut: 'appliquee', crees, supprimes: remplaces.map((h) => h.id), rejoue: false };
+    OPERATIONS_PLANNING.set(a.p_operation_id, { acteur: ctx.uid, etab, empreinte, resultat, remplaces, copies: crees.map((h) => ({ id: h.id, maj: h.updated_at })), statut: 'appliquee' });
+    return resultat;
+  },
+  planning_annuler(ctx, a) {
+    if (!ctx.uid) throw refusPlanning('Connectez-vous pour modifier le planning.', '42501', 'PLANNING_CONNEXION_REQUISE');
+    const op = OPERATIONS_PLANNING.get(a.p_operation_id);
+    if (!op || op.acteur !== ctx.uid || !accesEtab(ctx, op.etab) || !peutGererPlanning(ctx)) throw refusPlanning('Cette opération ne peut pas être annulée.', '42501', 'PLANNING_ANNULATION_REFUSEE');
+    if (op.statut === 'annulee') return { operation_id: a.p_operation_id, statut: 'annulee', rejoue: true, retires: op.copies.map((c) => c.id), remis: op.remplaces };
+    const raisons = new Set();
+    const copies = op.copies.map((c) => {
+      const h = ctx.db.shifts.find((y) => y.id === c.id);
+      if (!h) raisons.add('supprime');
+      else if (h.pointage_debut || h.pointage_fin) raisons.add('pointe');
+      else if (c.maj && h.updated_at && h.updated_at !== c.maj) raisons.add('modifie');
+      return h;
+    });
+    for (const r of op.remplaces) {
+      if (ctx.db.shifts.some((y) => y.id === r.id)) raisons.add('id_reutilise');
+      const pr = profilDe(ctx, r.user_id);
+      if (!pr || pr.actif === false || !(pr.etablissement_ids || []).includes(op.etab)) raisons.add('personne');
+      // Règle de nuit du moteur (lot P0-B-E3, E3-C1) : jour même et jours voisins.
+      if (ctx.db.shifts.some((y) => y.etablissement_id === op.etab && y.user_id === r.user_id
+        && !op.copies.some((c) => c.id === y.id) && chevaucheHoraire(y, r))) raisons.add('occupe');
+    }
+    if (raisons.size) {
+      throw Object.assign(refusPlanning('Le planning a changé depuis cette opération : rien n\'a été annulé.', '40001', 'PLANNING_ANNULATION_CONFLIT'), { hint: [...raisons].join(',') });
+    }
+    for (const h of copies) ctx.supprimer('shifts', h);
+    const remis = op.remplaces.map((r) => ctx.inserer('shifts', { ...r }));
+    op.statut = 'annulee';
+    return { operation_id: a.p_operation_id, statut: 'annulee', rejoue: false, retires: op.copies.map((c) => c.id), remis };
+  },
+  // Registre de compatibilité (lot P0-B-E3, E3-03, migration
+  // 20261204_compatibilite_clients) : la démo n'attend aucune capacité.
+  compatibilite_lire(ctx) {
+    if (!ctx.uid) throw Object.assign(new Error('permission denied for function compatibilite_lire'), { code: '42501' });
+    return { protocole: 1, capacites: [] };
+  },
+  // Suppression d'horaires par le serveur (lot P0-B-E3, E3-05, migration
+  // 20261204_planning_supprimer) : droit et maison ; un horaire absent ou
+  // d'une autre maison est ignoré, un horaire changé depuis sa lecture refuse
+  // tout ; tout ou rien.
+  planning_supprimer(ctx, a) {
+    const etab = a.p_etablissement_id;
+    if (!ctx.uid) throw refusPlanning('Connectez-vous pour modifier le planning.', '42501', 'PLANNING_CONNEXION_REQUISE');
+    if (!accesEtab(ctx, etab) || !peutGererPlanning(ctx)) throw refusPlanning('Vous ne pouvez pas modifier le planning de cet établissement.', '42501', 'PLANNING_NON_AUTORISE');
+    const demandes = Array.isArray(a.p_horaires) ? a.p_horaires : [];
+    const trouves = demandes
+      .map((x) => ({ x, h: ctx.db.shifts.find((y) => y.id === x?.id && y.etablissement_id === etab) }))
+      .filter((t) => t.h);
+    if (trouves.some(({ x, h }) => x.maj && h.updated_at && x.maj !== h.updated_at)) {
+      throw refusPlanning('Un horaire a changé depuis que vous l\'avez ouvert : relisez le planning avant de le supprimer.', '40001', 'PLANNING_APERCU_PERIME');
+    }
+    for (const { h } of trouves) ctx.supprimer('shifts', h);
+    return { supprimes: trouves.map((t) => t.h.id), ignores: demandes.length - trouves.length };
+  },
 
   // Export et effacement des données d'une personne (lot SI3, migration
   // 20261104_export_effacement_personne_2) : consultant et patron actifs de
@@ -1656,6 +1753,25 @@ function poleDemo(role) {
 }
 
 const OUVERTS = ['propose', 'repris'];
+// Planning (P0-B-22) : droit Modifier du planning, comme
+// user_peut_gerer('planning', ...) en base : la valeur personnelle
+// 'manage:planning' d'abord, puis celle du rôle, sinon les rôles par défaut.
+// Nommée peutGererPlanning à l'intégration : gerePlanning (plus haut) est la
+// règle d'origin/main des échanges et des remplacements.
+const OPERATIONS_PLANNING = new Map();
+const ROLES_PLANNING = ['consultant', 'patron', 'resp_cuisine', 'gouvernante'];
+const DROIT_PLANNING = 'manage:planning';
+function peutGererPlanning(ctx) {
+  const pr = profilDe(ctx);
+  if (!pr || pr.actif === false) return false;
+  if (pr.role === 'consultant') return true;
+  const perso = (ctx.db.permissions_utilisateurs || []).find((x) => x.user_id === pr.id)?.perms;
+  if (perso && typeof perso[DROIT_PLANNING] === 'boolean') return perso[DROIT_PLANNING];
+  const duRole = (ctx.db.permissions || []).find((x) => x.role_key === pr.role)?.perms;
+  if (duRole && typeof duRole[DROIT_PLANNING] === 'boolean') return duRole[DROIT_PLANNING];
+  return ROLES_PLANNING.includes(pr.role);
+}
+const refusPlanning = (message, code, details) => Object.assign(new ErreurRpc(message, code), { details });
 const accesEtab = (ctx, etab) => (profilDe(ctx)?.etablissement_ids || []).includes(etab);
 
 // Bons cadeaux hors caisse : droit bons_cadeaux (défauts du code), module

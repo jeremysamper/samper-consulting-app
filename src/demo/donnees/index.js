@@ -27,6 +27,7 @@ import { SOPS_HOTEL, genererHotel } from './hotel.js';
 import { genererSpa } from './spa.js';
 import { genererFacturation } from './facturation.js';
 import { versionsDeDepart } from '../versionsDevis.js';
+import { separerMotifs } from '../gardesAbsences.js';
 import { TVA_TAUX } from './tvaTaux.js';
 import { genererCatalogueDevis } from './devisCatalogue.js';
 import { empreinteDemo } from '../rpc.js';
@@ -186,7 +187,8 @@ function baseUneMaison() {
     planning_modeles: PLANNING_MODELES,
     pointage_postes: [],
     shifts,
-    absences: ABSENCES,
+    // P0-B-03 : motifs réels dans absences_motifs, absences.motif neutre.
+    ...separerMotifs(ABSENCES),
     contrats_travail: CONTRATS_TRAVAIL,
     echanges_horaires: genererEchanges(shifts),
     // Remplacer un absent (lot RH-R1) : vide, la fonction est éteinte dans la démo.

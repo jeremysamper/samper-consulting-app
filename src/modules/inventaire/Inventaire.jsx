@@ -19,7 +19,10 @@ import {
   retirerSaisiesEnAttente,
   saisirStockOnlineOrQueue,
   subscribePendingSaisies,
+  subscribeRejeuInventaire,
 } from '../../services/offline/inventaireSync.js';
+import { messageComptageRefuse, messageModifRefusee } from '../../services/offline/inventaireRegularisation.js';
+import ARegulariser from './ARegulariser.jsx';
 import { isNetworkError } from '../../services/offline/offlineNet.js';
 import {
   recalcInventaire, parseQuantite, estCompte, cleProduit, dateCH,
@@ -49,7 +52,8 @@ import { useHaussesPrix } from '../factures-achats/haussesPrixDonnees.js';
 import { useDemandeEcran } from '../../services/demandeEcran.js';
 import { messageErreur } from '../../utils/messageErreur.js';
 import { Btn } from '../../components/ui/index.jsx';
-import { BoutonActions, Fenetre } from '../../components/ui/Fenetres.jsx';
+import { BoutonActions, Fenetre, st as stFenetre } from '../../components/ui/Fenetres.jsx';
+import { choixImportXlsx } from './importXlsx.js';
 import GererInventaire from './GererInventaire.jsx';
 import { peutGererInventaire } from './gardesInventaire.js';
 import BoutonRegler, { LigneRegler } from '../../components/ui/BoutonRegler.jsx';
@@ -263,6 +267,8 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
   // Fournisseurs connus : suggestions de « Vérifier la lecture », rattachement à l'import.
   const [fournisseurs, setFournisseurs] = React.useState([]);
   const importXlsxRef = React.useRef(null);
+  // Fenêtre « Inventaire validé », ouverte avant le sélecteur de fichier (I-9).
+  const [showImportFige, setShowImportFige] = React.useState(false);
   // Export de l'état d'inventaire en cours (Excel ou PDF).
   const [exportEnCours, setExportEnCours] = React.useState(false);
   const sel = useSelection();
@@ -301,6 +307,10 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
     unsub = legacySB.realtime.subscribeReload('inventaires', reload);
     return () => { mounted = false; reloadRef.current = null; unsub && unsub(); };
   }, [etabId]);
+  // Rejeu de la file qui a refusé des gestes (P0-B-24, étape 4) : l'inventaire
+  // est relu, la quantité refusée quitte l'écran. L'annonce et la liste à
+  // régulariser viennent de inventaireSync.js.
+  React.useEffect(() => subscribeRejeuInventaire(() => { reloadRef.current?.(); }), []);
 
   // ─── Fiches recettes (produits maison) ───
   // Lues depuis le module Cartes & Recettes, jamais modifiées d'ici.
@@ -637,19 +647,22 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
     const fournisseur = n && (fournisseurs.find(f => normalizeName(f.nom) === n)
       || fournisseurs.find(f => { const y = normalizeName(f.nom); return y && (y.includes(n) || n.includes(y)); }));
     const facture = doc.typeDocument === 'facture';
-    const totalTTCApres = facture && v.totalTTC !== undefined ? v.totalTTC : avant.totalTTC;
-    // Facture réglée, sans le droit de régler : son montant de TVA ne change
-    // plus (déclencheur achats_documents_garde_tva), il n'est pas renvoyé.
+    // Facture réglée, sans le droit de régler : fournisseur, numéro, date,
+    // montants et TVA sont figés en base (achats_documents_garde_colonnes,
+    // garde du règlement, achats_documents_garde_tva). VerifierLecture les
+    // montre en lecture ; ils repartent tels qu'ils sont en base.
     const tvaVerrouillee = !!avant.regleLe && !canRegler;
+    const figee = tvaVerrouillee;
+    const totalTTCApres = figee ? avant.totalTTC : facture && v.totalTTC !== undefined ? v.totalTTC : avant.totalTTC;
     // Case « valider telle quelle » : la date de la première validation est gardée.
     const tvaValideeLe = facture && v.tvaValidee ? (avant.tvaValideeLe || new Date().toISOString()) : null;
     const identite = {
       ...avant,
-      fournisseurNom: v.fournisseurNom,
-      fournisseurId: fournisseur?.id || null,
-      numero: v.numero,
-      dateDocument: v.dateDocument,
-      totalHT: v.totalHT,
+      fournisseurNom: figee ? avant.fournisseurNom : v.fournisseurNom,
+      fournisseurId: figee ? avant.fournisseurId : fournisseur?.id || null,
+      numero: figee ? avant.numero : v.numero,
+      dateDocument: figee ? avant.dateDocument : v.dateDocument,
+      totalHT: figee ? avant.totalHT : v.totalHT,
       perimetre: v.perimetre,
       // Le taux ne change qu'avec le droit de régler (champ absent sinon) ; le
       // montant suit les totaux saisis, sauf sur une facture réglée sans ce droit.
@@ -657,13 +670,13 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
       montantTva: tvaVerrouillee ? avant.montantTva : montantTvaAEnregistrer({ totalHT: v.totalHT, totalTTC: totalTTCApres }),
     };
     const apres = facture
-      ? { ...identite, tvaValideeLe, totalTTC: v.totalTTC ?? avant.totalTTC, dateEcheance: v.dateEcheance === undefined ? avant.dateEcheance : v.dateEcheance }
+      ? { ...identite, tvaValideeLe, totalTTC: totalTTCApres, dateEcheance: v.dateEcheance === undefined ? avant.dateEcheance : v.dateEcheance }
       : identite;
     achats.majDocs(liste => liste.map(d => (d.id === doc.id ? apres : d)));
     try {
       await legacySB.db.upsertAchatsDocument(identite);
       if (facture) {
-        const patch = { totalTTC: v.totalTTC, tvaValideeLe };
+        const patch = { totalTTC: totalTTCApres, tvaValideeLe };
         if (!tvaVerrouillee) patch.montantTva = identite.montantTva;
         if (v.dateEcheance !== undefined) patch.dateEcheance = v.dateEcheance;
         // Le taux ne part que s'il a été choisi (champ réservé au droit de régler).
@@ -971,11 +984,58 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
     notifyLegacy('Inventaire validé.', 'success');
   };
 
-  const rouvrirInventaire = async () => {
+  // sansQuestion : la réouverture vient d'un choix déjà fait dans une fenêtre
+  // de l'écran (« Inventaire validé ») ; un appel depuis un bouton (événement
+  // en argument) garde la question.
+  const rouvrirInventaire = async (options) => {
     if (!canManage || !estValide) return;
-    if (!confirmLegacy('Rouvrir cet inventaire ?\nIl repassera « en cours » et redeviendra modifiable.')) return;
+    if (options?.sansQuestion !== true && !confirmLegacy('Rouvrir cet inventaire ?\nIl repassera « en cours » et redeviendra modifiable.')) return;
     await majInventaire(base => ({ ...base, statut: 'en cours', validePar: null }));
     notifyLegacy('Inventaire rouvert.', 'info');
+  };
+
+  // Import d'un classeur (B1-QA, I-9). Sur un inventaire validé, l'import qui
+  // fusionnerait est refusé : la fenêtre « Inventaire validé » le dit avant le
+  // choix du fichier, au lieu d'un refus après. Le classeur Samper, qui crée
+  // un inventaire neuf, reste permis. Le refus après lecture, plus bas
+  // (handleImportInventoryXLSX), reste comme dernier garde-fou. Le sélecteur
+  // s'ouvre dans le geste même : aucune attente avant le clic.
+  const demanderImportXlsx = (format = 'fusion') => {
+    if (choixImportXlsx({ estValide, format }) === 'message') {
+      setShowImportFige(true);
+      return;
+    }
+    setShowImportFige(false);
+    importXlsxRef.current?.click();
+  };
+
+  const renderImportFigeModal = () => {
+    if (!showImportFige) return null;
+    const fermer = () => setShowImportFige(false);
+    return (
+      <Fenetre
+        id="inventaire-import-fige"
+        titre="Inventaire validé"
+        onClose={fermer}
+        largeur={460}
+        pied={(
+          <>
+            <button type="button" style={stFenetre.secondaire} onClick={fermer}>Annuler</button>
+            <button type="button" style={stFenetre.secondaire} onClick={() => demanderImportXlsx('multi-feuilles')}>Importer un classeur Samper</button>
+            <button type="button" style={canManage ? stFenetre.secondaire : stFenetre.primaire} onClick={() => { fermer(); openNewInventory(perimetreActif); }}>Créer un inventaire neuf</button>
+            {canManage && (
+              <button type="button" style={stFenetre.primaire} onClick={() => { fermer(); rouvrirInventaire({ sansQuestion: true }); }}>Rouvrir l'inventaire</button>
+            )}
+          </>
+        )}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, textAlign: 'left', fontSize: 'var(--t2)', color: 'var(--text)' }}>
+          <p style={{ margin: 0 }}>Cet inventaire est validé : il est figé.</p>
+          <p style={{ margin: 0 }}>Pour y importer des produits, rouvrez-le d'abord, ou créez un inventaire neuf.</p>
+          <p style={{ margin: 0, color: 'var(--text2)' }}>Un classeur Samper (feuilles Sec, Positif et Négatif) crée toujours un inventaire neuf.</p>
+        </div>
+      </Fenetre>
+    );
   };
 
   // ─── Saisie du stock compté ───
@@ -1042,7 +1102,9 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
         notifyLegacy(`« ${ligne.produit} » a été recompté plus récemment par quelqu'un d'autre : sa quantité est conservée.`, 'warning', { duration: 7000 });
         reloadRef.current?.();
       } else if (resultat?.statut === 'not_applied') {
-        notifyLegacy(`« ${ligne.produit} » n'existe plus dans cet inventaire : quantité non enregistrée.`, 'warning', { duration: 7000 });
+        // Le motif vient de la base : inventaire validé, accès retiré,
+        // inventaire ou produit supprimé.
+        notifyLegacy(messageComptageRefuse(resultat.raison, ligne.produit), 'warning', { duration: 7000 });
         reloadRef.current?.();
       }
     } catch (err) {
@@ -1087,7 +1149,7 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
         notifyLegacy(`« ${ligne.produit} » (${zone}) a été recompté plus récemment par quelqu'un d'autre : sa quantité est conservée.`, 'warning', { duration: 7000 });
         reloadRef.current?.();
       } else if (resultat?.statut === 'not_applied') {
-        notifyLegacy(`« ${ligne.produit} » n'existe plus dans cet inventaire : quantité non enregistrée.`, 'warning', { duration: 7000 });
+        notifyLegacy(messageComptageRefuse(resultat.raison, ligne.produit, zone), 'warning', { duration: 7000 });
         reloadRef.current?.();
       }
     } catch (err) {
@@ -1137,7 +1199,7 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
         return false;
       }
       if (resultat?.statut === 'not_applied') {
-        notifyLegacy('Modification non enregistrée : le produit ou l\'inventaire a changé entre-temps.', 'warning', { duration: 7000 });
+        notifyLegacy(messageModifRefusee(resultat.raison), 'warning', { duration: 7000 });
         reloadRef.current?.();
         return false;
       }
@@ -1758,6 +1820,9 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
         </div>
       )}
 
+      {/* Gestes hors ligne refusés au rejeu, gardés sur l'appareil (D-24-5). */}
+      {!achatsVue && <ARegulariser userId={user.id} etablissementId={etabId} />}
+
       {/* Factures & achats : hausses de prix, conditions de paiement et
           catégories de charges dans Réglages (plan 15, lot 2). */}
       {ecran === ECRAN_ACCUEIL && achatsVue && (
@@ -1808,12 +1873,14 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
           gerer={{
             aInventaire: !!inv,
             estValide,
-            aRecettes: recettes.length > 0,
+            // Validé, l'inventaire garde ses lignes en base (inventaires_garde) :
+            // la liaison aux fiches, qui les réécrit, attend sa réouverture.
+            aRecettes: recettes.length > 0 && !estValide,
             peutSupprimer: inventairesEtab.length > 1,
             onRenommer: openRename,
             onRouvrir: rouvrirInventaire,
             onProduitsMaison: () => setShowMaison(true),
-            onImporterXlsx: () => importXlsxRef.current?.click(),
+            onImporterXlsx: () => demanderImportXlsx(),
             onModeleXlsx: downloadInventoryTemplate,
             onSupprimer: deleteInventory,
           }}
@@ -2037,6 +2104,7 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
 
       {renderNewInventoryModal()}
       {renderRenameModal()}
+      {renderImportFigeModal()}
 
       {showMaison && inv && (
         <ProduitsMaisonModal

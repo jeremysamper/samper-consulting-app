@@ -212,8 +212,10 @@ const ETATS = {
   termine: { label: 'Terminé', couleur: 'var(--text2)' },
 };
 
+// motif : celui d'une absence, null quand il n'est pas communiqué (P0-B-03 :
+// le tableau de bord ne lit jamais les motifs) ; l'écran dit alors « Absent ».
 export function EtatEquipier({ etat, motif }) {
-  if (motif) {
+  if (motif !== undefined) {
     const m = metaMotif(motif);
     const vert = m.id === 'vacances';
     return (

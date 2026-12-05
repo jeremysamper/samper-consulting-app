@@ -16,7 +16,7 @@ import { peutOuvrirSection } from '../../components/ui/BoutonRegler.jsx';
 import { punchOnlineOrQueue } from '../../services/offline/punchSync.js';
 import { useResumeRefresh } from '../../hooks/useResumeRefresh.js';
 import { useAbsences } from '../../hooks/useAbsences.js';
-import { absenceDe, absencesDuJour, metaMotif, resteAbsence } from '../../utils/absences.js';
+import { MOTIF_RESERVE, absenceDe, absencesDuJour, metaMotif, resteAbsence, sansMotif } from '../../utils/absences.js';
 import { zurichClock, zurichLundi, zurichNowMinutes, zurichToday } from '../../utils/zurichTime.js';
 import { useEchanges } from './echanges.js';
 import AbsencesModal from './AbsencesModal.jsx';
@@ -29,6 +29,8 @@ import FantomeHoraire from './FantomeHoraire.jsx';
 import BandeauAnnuler from './BandeauAnnuler.jsx';
 import BandeauNonActualise from '../previsions/BandeauNonActualise.jsx';
 import { useEcrituresHoraires } from './useEcrituresHoraires.js';
+import { ecrireDuplication, idOperationDe } from './ecrituresDuplication.js';
+import { supprimerHoraires } from './suppressionHoraires.js';
 import { useGlisserHoraires } from './useGlisserHoraires.js';
 import { cleCase, lireCase, regleDepot } from './planningGlisser.js';
 import ExportModal from './ExportModal.jsx';
@@ -39,6 +41,7 @@ import { usePlanningMasques } from '../../hooks/usePlanningMasques.js';
 import { usePlanningGroupes } from '../../hooks/usePlanningGroupes.js';
 import { usePlanningModeles } from '../../hooks/usePlanningModeles.js';
 import { messageErreur } from '../../utils/messageErreur.js';
+import { messageEcriturePlanning } from './messageEcriture.js';
 import EcranTache from '../../components/parcours/EcranTache.jsx';
 import { ECRAN_ACCUEIL, useEcranModule } from '../../components/parcours/useEcranModule.js';
 import AccueilPlanning from './AccueilPlanning.jsx';
@@ -305,7 +308,11 @@ const Planning = ({ user, etablissement, initialTab }) => {
   // Absences de l'équipe (congé, formation, absence), posées par la direction
   // ou demandées par l'employé puis acceptées (lot L5). absencesEtab.absences
   // ne porte que les acceptées ; demandes, les demandes en attente.
-  const absencesEtab = useAbsences(etabId);
+  // Motif confidentiel (P0-B-03) : lu pour la gestion des absences, les
+  // demandes et les soldes (null sans le droit absences_motifs) ; les vues de
+  // l'équipe (grille, jour au téléphone, exports du planning, dépôt) disent
+  // « Absent », sans motif ni couleur de motif, quel que soit le droit.
+  const absencesEtab = useAbsences(etabId, { avecMotifs: true });
   const [showAbsences, setShowAbsences] = React.useState(false);
   // Personnes masquées (18.11.2026) : petit réglage rendu au module, dans le
   // menu « Gérer », direction seule ; il a quitté la page des réglages.
@@ -370,7 +377,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
 
   // Écritures des gestes de la grille (modèle posé, glisser, duplication) et
   // leur retour arrière : useEcrituresHoraires.js.
-  const ecritures = useEcrituresHoraires({ bridge: legacySB, setPlanning, existants: planningEtab, canWrite, etabId, verifier: confirmerCcnt });
+  const ecritures = useEcrituresHoraires({ bridge: legacySB, setPlanning, existants: planningEtab, canWrite, etabId, verifier: confirmerCcnt, relire: () => reloadShiftsRef.current?.() });
 
   // Téléphones saisis par chacun dans « Mon compte » (consultant et patron).
   const phones = useTeamPhones(user.role);
@@ -573,11 +580,15 @@ const Planning = ({ user, etablissement, initialTab }) => {
     if (!canWrite || !confirmLegacy('Supprimer cet horaire ?')) return;
     if (legacySB) {
       try {
-        await legacySB.db.deleteShift(id);
+        // Par le serveur (suppressionHoraires.js) : un horaire modifié depuis
+        // son ouverture est refusé, rien n'est effacé.
+        await supprimerHoraires(legacySB.db, { etablissementId: etabId, horaires: [planning.find(s => s.id === id) || { id }] });
         // Optimistic update local (realtime fera aussi le refresh)
         setPlanning(prev => prev.filter(s => s.id !== id));
       } catch (err) {
-        notifyLegacy('Suppression impossible. ' + messageErreur(err, 'planning'), 'error');
+        // Horaire changé depuis son ouverture : le planning est relu.
+        if (err?.details === 'PLANNING_APERCU_PERIME') reloadShiftsRef.current?.();
+        notifyLegacy('Suppression impossible. ' + messageEcriturePlanning(err), 'error');
         return;
       }
     } else {
@@ -629,7 +640,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
           setPlanning(prev => [...prev, mapped]);
         }
       } catch (err) {
-        notifyLegacy('Enregistrement impossible. ' + messageErreur(err, 'planning'), 'error');
+        notifyLegacy('Enregistrement impossible. ' + messageEcriturePlanning(err), 'error');
         return;
       }
     } else {
@@ -859,7 +870,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
     evaluer: (horaire, cle, copie) => {
       const cible = lireCase(cle);
       const a = cible && absenceDe(absencesVisibles, cible.userId, cible.date);
-      return regleDepot({ horaire, cible, copie, existants: planningEtab, absence: a ? metaMotif(a.motif).label : null });
+      return regleDepot({ horaire, cible, copie, existants: planningEtab, absence: a ? MOTIF_RESERVE.label : null });
     },
     onDeposer: ecritures.deposer,
   });
@@ -930,7 +941,10 @@ const Planning = ({ user, etablissement, initialTab }) => {
     setBulkDeleting(true);
     try {
       if (legacySB) {
-        await legacySB.db.deleteShifts(ids); // une seule requête delete().in('id', [...])
+        // Une seule écriture, tout ou rien, par le serveur
+        // (suppressionHoraires.js) ; versions lues par l'écran.
+        const parId = new Map(planning.map(s => [s.id, s]));
+        await supprimerHoraires(legacySB.db, { etablissementId: etabId, horaires: ids.map(id => parId.get(id) || { id }) });
       }
       const idSet = new Set(ids);
       setPlanning(prev => prev.filter(s => !idSet.has(s.id)));
@@ -939,7 +953,8 @@ const Planning = ({ user, etablissement, initialTab }) => {
       setSelectionMode(false);
       setShowBulkDeleteConfirm(false);
     } catch (err) {
-      notifyLegacy('Suppression impossible. ' + messageErreur(err, 'planning'), 'error');
+      if (err?.details === 'PLANNING_APERCU_PERIME') reloadShiftsRef.current?.();
+      notifyLegacy('Suppression impossible. ' + messageEcriturePlanning(err), 'error');
     } finally {
       setBulkDeleting(false);
     }
@@ -1060,10 +1075,31 @@ const Planning = ({ user, etablissement, initialTab }) => {
 
       let createdShifts = [];
       if (legacySB) {
-        // 'replace' : suppression en masse des conflits (1 requête) avant l'insert en masse
-        if (idsToRemove.size > 0) await legacySB.db.deleteShifts(Array.from(idsToRemove));
-        const rows = await legacySB.db.createShifts(toCreate);
-        createdShifts = (rows || []).map(r => legacySB.db.mapShiftFromDB(r));
+        // Une seule écriture, tout ou rien (planning_appliquer, P0-B-22) : les
+        // conflits remplacés et les créations partent ensemble ; un refus
+        // n'efface rien.
+        const plan = { aCreer: toCreate, aSupprimer: Array.from(idsToRemove) };
+        try {
+          ({ crees: createdShifts } = await ecrireDuplication(legacySB.db, {
+            operation: {
+              id: idOperationDe(plan),
+              etablissementId: etabId,
+              type: 'saisie',
+              params: {
+                userIds: [...batchUserIds],
+                dates,
+                segments: segments.map(s => ({ debut: s.debut, fin: s.fin, pause: s.pause || 0, typeShift: s.typeShift || 'simple' })),
+                poste: batchPoste || '',
+                remplacer: batchConflictMode === 'replace',
+              },
+            },
+            plan,
+            remplaces: planningEtab.filter(s => idsToRemove.has(s.id)),
+          }));
+        } catch (err) {
+          if (['PLANNING_APERCU_PERIME', 'PLANNING_PERSONNE_ECARTEE', 'PLANNING_HORAIRE_POINTE', 'PLANNING_POINTAGE_EN_ATTENTE'].includes(err.details)) reloadShiftsRef.current?.();
+          throw err;
+        }
       } else {
         createdShifts = toCreate.map((s, i) => ({ ...s, id: 'sb' + Date.now() + '-' + i }));
       }
@@ -1077,7 +1113,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
       notifyLegacy(msg, 'success');
       if (batchOuvertureRef.current === ouverture) setShowBatchModal(false);
     } catch (err) {
-      notifyLegacy('Saisie groupée impossible. ' + messageErreur(err, 'planning'), 'error');
+      notifyLegacy('Saisie groupée impossible. ' + messageEcriturePlanning(err), 'error');
     } finally {
       setBatchSaving(false);
     }
@@ -1282,7 +1318,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
 
           {/* Absents du jour (congé, formation, absence) */}
           {absencesDuJour(absencesVisibles, mobileDate).map(a => {
-            const m = metaMotif(a.motif);
+            const m = MOTIF_RESERVE;
             return (
               <div key={a.id} style={{ ...pls.mobileCoverage, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: '8px 12px', borderRadius: 'var(--r)', background: m.fond, color: m.texte }}>
                 <strong data-no-translate>{userDisplay(a.userId).name}</strong>
@@ -1737,7 +1773,8 @@ const Planning = ({ user, etablissement, initialTab }) => {
                   // Heures prévues sur les jours affichés, rapportées aux heures
                   // du contrat (sinon à la durée CCNT de l'établissement, dite
                   // comme telle) : gris sous 80 %, lien jusqu'à 100 %, alerte
-                  // au-delà (heures supplémentaires).
+                  // au-delà (heures supplémentaires). Motif réservé sur un jour
+                  // du contrat (P0-B-03) : aucun « sur », jamais un chiffre faux.
                   const dues = duesDe(emp.id);
                   return (
                     <React.Fragment key={emp.id}>
@@ -1748,7 +1785,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
                           {role?.label && <div style={pls.ligneSous}>{role.label}</div>}
                           <div style={pls.ligneHeures} data-heures-contrat={dues?.base || ''}>
                             <span style={{ ...pls.heuresPrevues, color: teinteHeures(totalHours, dues?.heures) }} data-no-translate>{dureeLisible(totalHours)}</span>
-                            {dues && (
+                            {dues && dues.heures != null && (
                               <> <span>sur</span> <span data-no-translate>{dureeLisible(dues.heures)}</span>{dues.base === 'ccnt' && <> <span data-no-translate>CCNT</span></>}</>
                             )}
                           </div>
@@ -1764,7 +1801,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
                         const vise = glisser.glisse && glisser.glisse.cle === cle ? glisser.glisse.etat : null;
                         return (
                           <div key={d.date} data-planning-case={cle} data-etat-depot={vise || undefined} style={vise ? { ...pls.dayCell, ...pls.caseVisee[vise] } : pls.dayCell}>
-                            <ShiftCell key={`${emp.id}-${d.date}`} userId={emp.id} date={d.date} getShiftsDay={getShiftsDay} canWrite={canWrite} openAddPrefill={openAddPrefill} openEditShift={openEditShift} calcHeures={calcHeures} selectionMode={selectionMode} selectedIds={selectedIds} toggleShiftSelected={toggleShiftSelected} absence={absenceDe(absencesVisibles, emp.id, d.date)} onRemplir={remplissage && canWrite ? remplirCase : null} glisser={glisserCase} pied={<MarqueCcnt constats={constatsCcntCase.get(cleCaseCcnt(emp.id, d.date))} />}/>
+                            <ShiftCell key={`${emp.id}-${d.date}`} userId={emp.id} date={d.date} getShiftsDay={getShiftsDay} canWrite={canWrite} openAddPrefill={openAddPrefill} openEditShift={openEditShift} calcHeures={calcHeures} selectionMode={selectionMode} selectedIds={selectedIds} toggleShiftSelected={toggleShiftSelected} absence={sansMotif(absenceDe(absencesVisibles, emp.id, d.date))} onRemplir={remplissage && canWrite ? remplirCase : null} glisser={glisserCase} pied={<MarqueCcnt constats={constatsCcntCase.get(cleCaseCcnt(emp.id, d.date))} />}/>
                           </div>
                         );
                       })}
@@ -2233,7 +2270,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
           existants={planningEtab}
           estAbsent={estAbsent}
           etablissementId={etabId}
-          onAppliquer={(plan) => ecritures.appliquerDuplication(plan, { mode: 'toast' })}
+          onAppliquer={(plan, operation) => ecritures.appliquerDuplication(plan, { mode: 'toast', operation })}
           onFait={() => { setDemultSources(null); setSelectionMode(false); setSelectedIds(new Set()); }}
           onClose={() => setDemultSources(null)}
         />
@@ -2288,7 +2325,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
           estAbsent={estAbsent}
           nonActualise={lectureEchec}
           etablissementId={etabId}
-          onDupliquer={(plan) => ecritures.appliquerDuplication(plan)}
+          onDupliquer={(plan, operation) => ecritures.appliquerDuplication(plan, { operation })}
           onFait={apresDuplication}
           onClose={() => setShowDupliquer(false)}
         />
@@ -2318,7 +2355,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
           groupeDe={groupeDeId}
           groupeNomDe={(uid) => groupesEtab.groupes.find(g => g.id === groupeDeId(uid))?.nom || ''}
           shifts={canExport ? planningVisible : planningEtab.filter(s => s.userId === user.id)}
-          absenceDe={(uid, d) => { const a = absenceDe(absencesVisibles, uid, d); return a ? metaMotif(a.motif).label : null; }}
+          absenceDe={(uid, d) => (absenceDe(absencesVisibles, uid, d) ? MOTIF_RESERVE.label : null)}
           nomDe={nomDe}
           etablissement={etablissement}
           contrats={contratsEtab.status === 'ready' ? contratsEtab.contrats : null}

@@ -4,6 +4,8 @@ import { bootDedupeRead, buildPasswordResetRedirectUrl, getSupabaseConfig, inval
 import { resilientFetch } from './netResilience.js';
 import { subscribeResume } from './resumeCoordinator.js';
 import { readText, writeText } from '../utils/storage.js';
+import { DUREE_LIEN_APERCU, dureeLienDocument } from './dureesLiens.js';
+import { horaireDepuisLigne, ligneDepuisHoraire } from '../modules/planning/horairesLignes.js';
 
 // ═══════════════════════════════════════════════════════════════
 // MODULE SUPABASE - Client + helpers pour auth et data
@@ -248,11 +250,8 @@ export function installLegacySupabase() {
       return data;
     },
 
-    async deleteEtablissement(id) {
-      const { error } = await client.from('etablissements').delete().eq('id', id);
-      if (error) throw error;
-      invalidateBootRead('etablissements:all');
-    },
+    // Pas de suppression d'établissement depuis le front : la base la refuse
+    // à authenticated (P0-B-E3-B), elle se fait en maintenance.
 
     async listPermissions() {
       const { data, error } = await client.from('permissions').select('*');
@@ -469,21 +468,7 @@ export function installLegacySupabase() {
     },
 
     async createShift(shift) {
-      const payload = {
-        id: shift.id || ('s' + Date.now() + Math.floor(Math.random() * 1000)),
-        etablissement_id: shift.etablissementId,
-        user_id: shift.userId,
-        date: shift.date,
-        debut: shift.debut,
-        fin: shift.fin,
-        pause: shift.pause ?? 0,
-        poste: shift.poste || null,
-        type_shift: shift.typeShift || 'simple',
-        statut: shift.statut || 'confirmé',
-        pointage_debut: shift.pointageDebut || null,
-        pointage_fin: shift.pointageFin || null,
-        note: shift.note || null,
-      };
+      const payload = ligneDepuisHoraire(shift, shift.id || ('s' + Date.now() + Math.floor(Math.random() * 1000)));
       const { data, error } = await client.from('shifts').insert(payload).select().single();
       if (error) throw error;
       return data;
@@ -494,21 +479,7 @@ export function installLegacySupabase() {
       const list = (shifts || []);
       if (list.length === 0) return [];
       const stamp = Date.now();
-      const payload = list.map((shift, i) => ({
-        id: shift.id || ('s' + stamp + '-' + i + '-' + Math.floor(Math.random() * 1000)),
-        etablissement_id: shift.etablissementId,
-        user_id: shift.userId,
-        date: shift.date,
-        debut: shift.debut,
-        fin: shift.fin,
-        pause: shift.pause ?? 0,
-        poste: shift.poste || null,
-        type_shift: shift.typeShift || 'simple',
-        statut: shift.statut || 'confirmé',
-        pointage_debut: shift.pointageDebut || null,
-        pointage_fin: shift.pointageFin || null,
-        note: shift.note || null,
-      }));
+      const payload = list.map((shift, i) => ligneDepuisHoraire(shift, shift.id || ('s' + stamp + '-' + i + '-' + Math.floor(Math.random() * 1000))));
       const { data, error } = await client.from('shifts').insert(payload).select();
       if (error) throw error;
       return data;
@@ -550,6 +521,51 @@ export function installLegacySupabase() {
       if (error) throw error;
     },
 
+    // Duplication, « Dupliquer vers… » et saisie groupée : une seule écriture,
+    // tout ou rien, validée sous verrou par le serveur (P0-B-22). La réponse
+    // porte les lignes créées et les ids effacés.
+    async planningAppliquer({ operationId, etablissementId, type, params, proposition }) {
+      const { data, error } = await client.rpc('planning_appliquer', {
+        p_operation_id: operationId,
+        p_etablissement_id: etablissementId,
+        p_type: type,
+        p_params: params,
+        p_proposition: proposition,
+      });
+      if (error) throw error;
+      return data;
+    },
+
+    // Annulation d'une opération de planningAppliquer, à partir de la trace du
+    // serveur ; refus entier au moindre conflit.
+    async planningAnnuler({ operationId }) {
+      const { data, error } = await client.rpc('planning_annuler', { p_operation_id: operationId });
+      if (error) throw error;
+      return data;
+    },
+
+    // Suppression d'horaires par le serveur (P0-B-E3, E3-05) : tout ou rien,
+    // droits relus, sous verrou ; horaires [{ id, maj }]. La réponse porte les
+    // ids effacés et le nombre d'horaires ignorés (déjà effacés ou d'une autre
+    // maison).
+    async planningSupprimer({ etablissementId, horaires }) {
+      const { data, error } = await client.rpc('planning_supprimer', {
+        p_etablissement_id: etablissementId,
+        p_horaires: horaires,
+      });
+      if (error) throw error;
+      return data;
+    },
+
+    // Registre de compatibilité des clients (P0-B-E3, E3-03) : lecture seule,
+    // { protocole, capacites: [{ capacite, niveau, module, operations, message }] }.
+    // Coordination seulement, jamais une autorisation (src/pwa/compatibilite.js).
+    async compatibiliteLire() {
+      const { data, error } = await client.rpc('compatibilite_lire');
+      if (error) throw error;
+      return data;
+    },
+
     // Pointage sécurisé via RPC (l'heure est générée côté serveur, pas manipulable par le client)
     async pointerArrivee(shiftId) {
       const { data, error } = await client.rpc('pointer_arrivee', { shift_id: shiftId });
@@ -577,25 +593,10 @@ export function installLegacySupabase() {
     },
 
     // Mapper row DB → objet JS camelCase
+    // Ligne de shifts vers l'horaire de l'écran (horairesLignes.js, partagé
+    // avec les tests de la base locale).
     mapShiftFromDB(row) {
-      if (!row) return null;
-      return {
-        id: row.id,
-        etablissementId: row.etablissement_id,
-        userId: row.user_id,
-        date: row.date,
-        debut: row.debut ? row.debut.slice(0, 5) : '',
-        fin: row.fin ? row.fin.slice(0, 5) : '',
-        pause: row.pause || 0,
-        poste: row.poste || '',
-        typeShift: row.type_shift || 'simple',
-        statut: row.statut || 'confirmé',
-        pointageDebut: row.pointage_debut ? row.pointage_debut.slice(0, 5) : null,
-        pointageFin: row.pointage_fin ? row.pointage_fin.slice(0, 5) : null,
-        // Départ clos d'office (clore_pointages_oublies) ; absent = false.
-        pointageFinAuto: row.pointage_fin_auto === true,
-        note: row.note || '',
-      };
+      return horaireDepuisLigne(row);
     },
 
     // ─── EDGE FUNCTIONS (création/suppression user) ───
@@ -1895,13 +1896,14 @@ export function installLegacySupabase() {
       return this.mapDocumentFromDB(data);
     },
 
-    // Générer URL signée (valide 1h) pour lire/télécharger un document.
+    // Générer URL signée pour lire (1 h) ou télécharger (1 min) un document,
+    // durées de dureesLiens.js (décision L-C-3).
     // `download` (nom de fichier) : le serveur répond en pièce jointe, seul
     // moyen fiable d'enregistrer le fichier sur iPad (l'attribut download d'un
     // lien est ignoré pour une URL d'un autre domaine).
     async getFileURL(storagePath, { download = null } = {}) {
       const opts = download ? { download } : undefined;
-      const { data, error } = await client.storage.from('documents').createSignedUrl(storagePath, 3600, opts);
+      const { data, error } = await client.storage.from('documents').createSignedUrl(storagePath, dureeLienDocument({ download }), opts);
       if (error) throw error;
       return data.signedUrl;
     },
@@ -2934,6 +2936,29 @@ export function installLegacySupabase() {
       if (error) throw error;
       return this.mapAchatsDocumentFromDB(data);
     },
+    // Un document par son identifiant, ou null s'il n'existe pas. Lève sur une
+    // erreur de lecture : « absent » et « inconnu » ne se confondent pas (import
+    // dont la réponse s'est perdue, P0-B-24 étape 4).
+    async getAchatsDocument(id) {
+      const { data, error } = await client.from('achats_documents').select('*').eq('id', id).maybeSingle();
+      if (error) throw error;
+      return data ? this.mapAchatsDocumentFromDB(data) : null;
+    },
+    // Documents de la maison qui portent ce numéro (avertissement de doublon à
+    // l'import, décision D-24-6 : calculé sur la base, sans contrainte
+    // d'unicité ; le fournisseur et le type se comparent à l'appelant).
+    async listAchatsDocumentsParNumero(etabId, numero) {
+      const num = String(numero || '').trim();
+      if (!num) return [];
+      const { data, error } = await client
+        .from('achats_documents')
+        .select('*')
+        .eq('etablissement_id', etabId)
+        .eq('numero', num)
+        .limit(50);
+      if (error) throw error;
+      return (data || []).map(r => this.mapAchatsDocumentFromDB(r));
+    },
     async deleteAchatsDocument(id) {
       const { error } = await client.from('achats_documents').delete().eq('id', id);
       if (error) throw error;
@@ -3017,7 +3042,7 @@ export function installLegacySupabase() {
       if (error) throw error;
       return new Set((data || []).map(e => e.name));
     },
-    // Pièces d'un document, dans l'ordre des pages, avec une URL signée (1 h).
+    // Pièces d'un document, dans l'ordre des pages, avec une URL signée d'aperçu (1 h).
     async listAchatsPieces(etabId, docId) {
       const dossier = `${etabId}/achats/${docId}`;
       const { data, error } = await client.storage.from('documents').list(dossier, { limit: 100 });
@@ -3027,7 +3052,7 @@ export function installLegacySupabase() {
         .sort((a, b) => (parseInt(a.name, 10) || 0) - (parseInt(b.name, 10) || 0));
       if (!fichiers.length) return [];
       const chemins = fichiers.map(f => `${dossier}/${f.name}`);
-      const { data: urls, error: errUrls } = await client.storage.from('documents').createSignedUrls(chemins, 3600);
+      const { data: urls, error: errUrls } = await client.storage.from('documents').createSignedUrls(chemins, DUREE_LIEN_APERCU);
       if (errUrls) throw errUrls;
       return fichiers.map((f, i) => ({
         chemin: chemins[i],
@@ -3037,14 +3062,19 @@ export function installLegacySupabase() {
         url: urls?.[i]?.signedUrl || null,
       }));
     },
+    // Rend le nombre de pièces restées (0 : tout est retiré). Un retrait que
+    // les règles du bucket refusent ne lève pas d'erreur : la réponse ne liste
+    // simplement pas la pièce. Les appelants qui ignoraient le retour restent
+    // valables (P0-B-24 étape 4).
     async removeAchatsPieces(etabId, docId) {
       const dossier = `${etabId}/achats/${docId}`;
       const { data, error } = await client.storage.from('documents').list(dossier, { limit: 100 });
       if (error) throw error;
       const chemins = (data || []).filter(f => f.id).map(f => `${dossier}/${f.name}`);
-      if (!chemins.length) return;
-      const { error: errRm } = await client.storage.from('documents').remove(chemins);
+      if (!chemins.length) return 0;
+      const { data: retirees, error: errRm } = await client.storage.from('documents').remove(chemins);
       if (errRm) throw errRm;
+      return Math.max(0, chemins.length - (retirees || []).length);
     },
     mapAchatsDocumentFromDB(row) {
       if (!row) return null;

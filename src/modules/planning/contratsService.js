@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useReglageModifie } from '../../services/reglagesSignal.js';
 import { supabase } from '../../services/supabase.js';
 import { dbService } from '../../services/dbService.js';
-import { estAcceptee, mapAbsenceFromDB } from '../../utils/absences.js';
+import { COLONNES_ABSENCES, COLONNES_ABSENCES_MOTIFS, RELATION_MOTIFS_ABSENTE, estAcceptee, mapAbsenceFromDB } from '../../utils/absences.js';
 import { toutesLesPages } from '../../utils/lirePages.js';
 import { readJson } from '../../utils/storage.js';
 import { zurichToday } from '../../utils/zurichTime.js';
@@ -75,9 +75,13 @@ export async function lirePeriode(etablissementId, debut, fin) {
   return { shifts: (sh.data || []).map(r => bridge.db.mapShiftFromDB(r)), absences: ab };
 }
 
+// Le motif vient de absences_motifs (P0-B-03) : la personne concernée et le
+// droit absences_motifs le lisent, null pour les autres (soldes réservés).
 export async function lireAbsences(etablissementId, debut, fin) {
-  const { data, error } = await toutesLesPages((de, a) => supabase.from('absences').select('*')
+  const lire = (colonnes) => toutesLesPages((de, a) => supabase.from('absences').select(colonnes)
     .eq('etablissement_id', etablissementId).lte('date_debut', fin).gte('date_fin', debut).order('date_debut').order('id').range(de, a));
+  let { data, error } = await lire(COLONNES_ABSENCES_MOTIFS);
+  if (error && RELATION_MOTIFS_ABSENTE.has(error.code)) ({ data, error } = await lire(COLONNES_ABSENCES));
   if (error) {
     if (RELATION_ABSENTE.has(error.code)) return [];
     throw error;
@@ -196,13 +200,17 @@ export function useRegulariteEquipe(actif) {
         const soldes = [...new Set(contrats.map(c => c.profileId))]
           .map(userId => soldePersonne({ userId, debut: periode.debut, fin: periode.fin, contrats, shifts, absences }))
           .filter(r => r.avecContrat);
-        const negatifs = soldes.filter(r => r.solde < 0);
+        // Un solde réservé (motif non communiqué, P0-B-03) rend le total
+        // faux : ni total ni nombre, l'écran dit pourquoi.
+        const soldesReserves = soldes.some(r => r.reserve);
+        const negatifs = soldes.filter(r => r.solde != null && r.solde < 0);
         setEtat({
           avecContrats: true,
           periode,
           retardsJour: retardsDuJour(shifts, aujourdhui),
-          totalNegatif: negatifs.reduce((t, r) => t + r.solde, 0),
-          personnesNegatives: negatifs.length,
+          soldesReserves,
+          totalNegatif: soldesReserves ? null : negatifs.reduce((t, r) => t + r.solde, 0),
+          personnesNegatives: soldesReserves ? null : negatifs.length,
         });
       } catch (err) {
         // Table absente ou lecture refusée : le bloc reste caché.

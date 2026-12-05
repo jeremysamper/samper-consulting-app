@@ -1,0 +1,1439 @@
+{
+  "manifestVersion": 1,
+  "description": "Séquence de la base locale (devenv/supabase/migrations/, appliquée dans l'ordre des noms par la CLI) : snapshot immuable du 02.12.2026, migrations de l'application postérieures inspectées et approuvées, protections de la sandbox. Lot P0-B1-E2, Samper Schema Sync. Empreintes : SHA-256 du texte aux fins de ligne LF.",
+  "snapshot": {
+    "date": "2026-12-02",
+    "exporteLe": "2026-12-02T22:49:20+01:00",
+    "gitCommit": "4b7dfd87fbf95909eb579e2f321e391a6119599a",
+    "gitCommitNote": "main au moment de l'export (fusion de 22:49:27), base des branches du chantier Human Intelligence.",
+    "introduitPar": "2bc2b901da3327f0ce8e926ff138ee62ed31f8ab",
+    "fichiers": [
+      {
+        "fichier": "20261202000000_schema_reference.sql",
+        "sha256": "af2c2494dbb5bb3dd67dc9eeb74280ae0868c3b59b89a5921355f10d5ebd190f",
+        "role": "schéma de la production nettoyé (supabase db dump, schéma seul, aucune donnée)"
+      },
+      {
+        "fichier": "20261202000001_reglages_roles.sql",
+        "sha256": "e13f9ec7dd38fb97e2cd79a71e56ea8c8ca76264e9057e1f49f14019ef8ad05d",
+        "role": "délais des rôles de l'API (supabase db dump --role-only)"
+      }
+    ],
+    "exportBrut": {
+      "emplacementPoste": "C:/Users/jerem/Documents/Samper-HI-export-brut/2026-12-02",
+      "schemaSha256": "9c6a93b5656277e9b7474bf876ab1476c6a8a3ce30b4ce2850e4960c9bf4fd49",
+      "rolesSha256": "25873cec56a2cc6514e204f420231777f85c03da818caa7090cdcdfa89776ecd",
+      "note": "Hors dépôt, jamais versionné. Catalogue indépendant de la base locale : npm run db:comparer-schema vérifie que son nettoyage redonne exactement le snapshot. SAMPER_EXPORT_BRUT désigne un autre emplacement."
+    }
+  },
+  "target": {
+    "gitRef": "origin/main",
+    "gitCommit": "94f1ed5cd3b94f7ea6d2de973e863bbc6abe05ec",
+    "releveLe": "2026-12-03",
+    "releveNote": "Référence locale du poste (dernière mise à jour avant ce lot) ; aucune récupération distante pendant le lot.",
+    "productionVerification": "non-verifiee",
+    "lastVerifiedAt": null
+  },
+  "migrations": [
+    {
+      "id": "20261202_caisse_servi_at",
+      "source": {
+        "chemin": "supabase/migrations/20261202_caisse_servi_at.sql",
+        "blob": "09bec2675365d6fee448da6ba7f918b9225bdc2f"
+      },
+      "sha256": "1c7048a74477007f070140a40e2833d689c3cf253a13866601e152c933a0c143",
+      "sha256Local": "1c7048a74477007f070140a40e2833d689c3cf253a13866601e152c933a0c143",
+      "fichierLocal": "20261202100001_app_20261202_caisse_servi_at.sql",
+      "dependances": [],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-03",
+        "par": "lot P0-B1-E2",
+        "constats": [
+          "Ajoute caisse_lignes.servi_at, deux fonctions et deux déclencheurs ; aucune reprise de données.",
+          "caisse_ticket_cloture_avis : SECURITY DEFINER (déclencheur), fermée à public, anon et authenticated.",
+          "Aucun appel HTTP, aucune destination externe, aucun secret, aucune donnée réelle.",
+          "Non destructive : drop trigger if exists puis create ; sans begin ni commit (transaction de la CLI)."
+        ]
+      },
+      "production": {
+        "statut": "documentee",
+        "preuves": [
+          "En-tête du fichier et docs/DIAGNOSTIC-KDS-CAISSE-SERVI-2026-12-02.md : appliquée le 02.12.2026 à 23:18, historique 20261202221835 caisse_servi_at.",
+          "Postérieure au snapshot (export terminé le 02.12.2026 à 22:49:20) : objets absents de l'export."
+        ]
+      },
+      "effets": [
+        "colonne:public.caisse_lignes.servi_at",
+        "declencheur:public.caisse_lignes.trg_caisse_ligne_servi_at",
+        "declencheur:public.caisse_tickets.trg_caisse_ticket_cloture_avis",
+        "fonction:public.caisse_ligne_servi_at",
+        "fonction:public.caisse_ticket_cloture_avis"
+      ]
+    },
+    {
+      "id": "20261202_carte_qr_tables",
+      "source": {
+        "chemin": "supabase/migrations/20261202_carte_qr_tables.sql",
+        "blob": "3200fca9c349e011ffaec816d20ffa968e2f8b7b"
+      },
+      "sha256": "3f7ad317c346de5455854bc947ba5379ec0acc5bc48d115961589c799d1fc4cc",
+      "sha256Local": "3f7ad317c346de5455854bc947ba5379ec0acc5bc48d115961589c799d1fc4cc",
+      "fichierLocal": "20261202100002_app_20261202_carte_qr_tables.sql",
+      "dependances": [],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-03",
+        "par": "lot P0-B1-E2",
+        "constats": [
+          "Colonne salle_tables.jeton_qr (défaut aléatoire pgcrypto, not null, unique, forme contrôlée), déclencheur de garde, trois fonctions neuves.",
+          "Retire puis recrée carte_publique, commande_qr_carte et commande_qr_envoyer avec un paramètre p_jeton : signatures changées, exécution par anon conservée (SECURITY DEFINER).",
+          "Écriture de premier niveau : remplit jeton_qr des tables sans jeton, sans valeur littérale (en local : tables synthétiques).",
+          "Utilise extensions.gen_random_bytes (pgcrypto, présent en local). Aucun appel HTTP, secret ni donnée réelle ; sans begin ni commit."
+        ]
+      },
+      "production": {
+        "statut": "documentee",
+        "preuves": [
+          "Déduite : le lot 3 (20261202b_carte_qr_service), appliqué en production le 03.12.2026 à 02:46 selon la mémoire du projet, exige ce fichier avant lui.",
+          "L'en-tête de 20261203_carte_qr_langues_stats cite le corps de carte_publique relu en production (md5 du lot 3), qui contient p_jeton."
+        ]
+      },
+      "effets": [
+        "colonne:public.salle_tables.jeton_qr",
+        "contrainte:public.salle_tables.salle_tables_jeton_qr_forme",
+        "declencheur:public.salle_tables.trg_salle_tables_jeton_qr",
+        "fonction:public.carte_publique",
+        "fonction:public.commande_qr_carte",
+        "fonction:public.commande_qr_envoyer",
+        "fonction:public.salle_table_changer_qr",
+        "fonction:public.salle_table_jeton_neuf",
+        "fonction:public.salle_tables_jeton_qr_garde",
+        "index:public.salle_tables.uq_salle_tables_jeton_qr"
+      ]
+    },
+    {
+      "id": "20261202b_carte_qr_service",
+      "source": {
+        "chemin": "supabase/migrations/20261202b_carte_qr_service.sql",
+        "blob": "47401bf568402f77f103bd1a96ffc17bfe5540cb"
+      },
+      "sha256": "7bcdb64f7087b399ac9f445d75c4051a4360d803919fcbc06f555fbd1211760b",
+      "sha256Local": "7bcdb64f7087b399ac9f445d75c4051a4360d803919fcbc06f555fbd1211760b",
+      "fichierLocal": "20261202100003_app_20261202b_carte_qr_service.sql",
+      "dependances": [
+        "20261202_carte_qr_tables"
+      ],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-03",
+        "par": "lot P0-B1-E2",
+        "constats": [
+          "Deux interrupteurs éteints partout, cartes_graphiques.plages, tables caisse_appels_table (RLS, lecture par l'équipe, publication temps réel) et caisse_appels_table_sources (aucun droit pour l'API).",
+          "carte_appeler : SECURITY DEFINER exécutable par anon (jeton de table obligatoire, plafonds) ; caisse_appel_traiter : SECURITY DEFINER pour authenticated ; carte_publique recréée, même signature.",
+          "Ajoute caisse_appels_table à la publication supabase_realtime (présente en local). Aucun appel HTTP, secret ni donnée réelle ; sans begin ni commit."
+        ]
+      },
+      "production": {
+        "statut": "documentee",
+        "preuves": [
+          "Mémoire du projet (carte-qr-lot3-service) : appliquée le 03.12.2026 à 02:46, fusion 37ff59bc."
+        ]
+      },
+      "effets": [
+        "colonne:public.caisse_commande_qr_parametres.appel_serveur",
+        "colonne:public.caisse_commande_qr_parametres.demande_addition",
+        "colonne:public.cartes_graphiques.plages",
+        "contrainte:public.caisse_appels_table.caisse_appels_table_forme",
+        "contrainte:public.caisse_appels_table.caisse_appels_table_type",
+        "contrainte:public.cartes_graphiques.cartes_graphiques_plages_forme",
+        "fonction:public.caisse_appel_traiter",
+        "fonction:public.carte_appeler",
+        "fonction:public.carte_publique",
+        "index:public.caisse_appels_table.idx_caisse_appels_table_etab_date",
+        "index:public.caisse_appels_table.idx_caisse_appels_table_ouverts",
+        "index:public.caisse_appels_table.idx_caisse_appels_table_table",
+        "index:public.caisse_appels_table.idx_caisse_appels_table_traite_par",
+        "index:public.caisse_appels_table.uq_caisse_appels_table_ouvert",
+        "index:public.caisse_appels_table_sources.idx_caisse_appels_sources_appareil",
+        "index:public.caisse_appels_table_sources.idx_caisse_appels_sources_etab",
+        "index:public.caisse_appels_table_sources.idx_caisse_appels_sources_source",
+        "policy:public.caisse_appels_table.caisse_appels_table_select",
+        "publication:public.caisse_appels_table",
+        "table:public.caisse_appels_table+",
+        "table:public.caisse_appels_table_sources+"
+      ]
+    },
+    {
+      "id": "20261203_caisse_formation",
+      "source": {
+        "chemin": "supabase/migrations/20261203_caisse_formation.sql",
+        "blob": "8b2f0480b5c8d4ee7d64b3d3ca46b9edb8d4aff6"
+      },
+      "sha256": "3654a4d526e0246226b9ab9325c86983a43ec862185429b2736e2a132f070551",
+      "sha256Local": "3654a4d526e0246226b9ab9325c86983a43ec862185429b2736e2a132f070551",
+      "fichierLocal": "20261202100004_app_20261203_caisse_formation.sql",
+      "dependances": [],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-03",
+        "par": "lot P0-B1-E2",
+        "constats": [
+          "Table caisse_formation (RLS, lecture seule pour authenticated), contrainte du journal du mode test élargie, caisse_test_actif réécrite (branche formation en tête), déclencheur et RPC du consultant.",
+          "caisse_formation_regler : SECURITY DEFINER pour authenticated, garde consultant dans le corps ; caisse_test_actif et caisse_ticket_formation fermées à l'API.",
+          "Aucune donnée semée (Woodland cité en commentaire seulement). Aucun appel HTTP ni secret ; begin et commit dans le fichier."
+        ]
+      },
+      "production": {
+        "statut": "documentee",
+        "preuves": [
+          "Mémoire du projet (module-caisse) : appliquée le 03.12.2026 à 3 h 45. La mise en formation de Woodland est une donnée de production, jamais reprise en local."
+        ]
+      },
+      "effets": [
+        "contrainte:public.caisse_tests_journal.caisse_tests_journal_action_check",
+        "declencheur:public.caisse_tickets.trg_caisse_ticket_formation",
+        "fonction:public.caisse_formation_regler",
+        "fonction:public.caisse_test_actif",
+        "fonction:public.caisse_ticket_formation",
+        "index:public.caisse_formation.idx_caisse_formation_par",
+        "policy:public.caisse_formation.caisse_formation_select",
+        "table:public.caisse_formation+"
+      ]
+    },
+    {
+      "id": "20261203_carte_qr_langues_stats",
+      "source": {
+        "chemin": "supabase/migrations/20261203_carte_qr_langues_stats.sql",
+        "blob": "dea920d6a0d4b2c317c5c85772869fc9aba50983"
+      },
+      "sha256": "6ddde7518a3a090f0c1aed52e79411a730b52bbe27577f191be8d8b8d9ba3553",
+      "sha256Local": "6ddde7518a3a090f0c1aed52e79411a730b52bbe27577f191be8d8b8d9ba3553",
+      "fichierLocal": "20261202100005_app_20261203_carte_qr_langues_stats.sql",
+      "dependances": [
+        "20261202b_carte_qr_service"
+      ],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-03",
+        "par": "lot P0-B1-E2",
+        "constats": [
+          "cartes_graphiques.langue et groupe, tables carte_traductions (écriture avec le droit recettes) et carte_consultations (compteurs agrégés, aucune donnée personnelle).",
+          "carte_compter : SECURITY DEFINER exécutable par anon ; carte_publique recréée, même signature.",
+          "Aucun appel HTTP, secret ni donnée réelle ; sans begin ni commit."
+        ]
+      },
+      "production": {
+        "statut": "documentee",
+        "preuves": [
+          "Mémoire du projet (carte-qr-lot4-lecture-pdf) : appliquée le 03.12.2026 à 04:05, main 80393a9f."
+        ]
+      },
+      "effets": [
+        "colonne:public.cartes_graphiques.groupe",
+        "colonne:public.cartes_graphiques.langue",
+        "contrainte:public.cartes_graphiques.cartes_graphiques_langue_liste",
+        "fonction:public.carte_compter",
+        "fonction:public.carte_publique",
+        "index:public.carte_consultations.idx_carte_consultations_etab_jour",
+        "index:public.carte_consultations.idx_carte_consultations_plat",
+        "index:public.cartes_graphiques.uq_cartes_graphiques_groupe_langue",
+        "policy:public.carte_consultations.carte_consultations_select",
+        "policy:public.carte_traductions.carte_traductions_ajout",
+        "policy:public.carte_traductions.carte_traductions_lecture",
+        "policy:public.carte_traductions.carte_traductions_modif",
+        "policy:public.carte_traductions.carte_traductions_suppr",
+        "table:public.carte_consultations+",
+        "table:public.carte_traductions+"
+      ]
+    },
+    {
+      "id": "20261127_roles_hotel_droits",
+      "source": {
+        "chemin": "supabase/migrations/20261127_roles_hotel_droits.sql",
+        "blob": "e6fc8cd3f09a59d33ae05cadabe7734bd037e83e"
+      },
+      "sha256": "6ac543a9329357b2ad0c7f2512c031dcbe5c5680d1003a73b454e16cb9a1edd6",
+      "sha256Local": "6ac543a9329357b2ad0c7f2512c031dcbe5c5680d1003a73b454e16cb9a1edd6",
+      "fichierLocal": "20261202100006_app_20261127_roles_hotel_droits.sql",
+      "dependances": [],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-03",
+        "par": "lot P0-B1-E2",
+        "constats": [
+          "Étend par ALTER POLICY dynamique 41 policies (20 du droit previsions, 1 de groupes, 20 de planning) et réécrit 4 fonctions pour la réception et la gouvernante ; ajoute chambre_remettre_en_service (SECURITY DEFINER, authenticated).",
+          "Comptes contrôlés par la migration elle-même ; prédits sur le texte du snapshot : 20, 1 et 20 policies, un seul appel à remplacer dans chacune des 4 fonctions.",
+          "Touche des tables RH (absences, contrats_travail, shifts, planning_*) : le droit Modifier du planning passe par défaut à la gouvernante.",
+          "Effets dynamiques ajoutés à la main après lecture (policies calculées sur le snapshot, fonctions nommées dans le bloc do). Aucun appel HTTP, secret ni donnée réelle ; begin et commit dans le fichier."
+        ]
+      },
+      "production": {
+        "statut": "appliquee",
+        "verification": "catalogue-production-lecture-seule",
+        "migrationVersion": "20261203132420",
+        "appliedAt": "2026-12-03T13:24:20Z",
+        "verifiedOn": "2026-12-03",
+        "releve": "relevé en lecture seule du catalogue de production par la session de supervision (Lead Software Engineer), après la livraison de B1-E2 ; écart de périmètre documenté (addendum de P0-B1-E2-LIVRAISON-2026-12-03.md), à ne pas refaire.",
+        "preuves": [
+          "Historique supabase_migrations.schema_migrations : version 20261203132420 (13:24:20 UTC).",
+          "Fonction chambre_remettre_en_service présente.",
+          "51 policies mentionnent gouvernante.",
+          "66 policies mentionnent receptionniste.",
+          "Non appliquée le 01.12.2026 à 21:47 UTC (docs/LOT0-DEVIS-GROUPES-2026-12-01.md) ; absente du snapshot du 02.12.2026 à 22:49.",
+          "Fusionnée dans main le 03.12.2026 à 14:17 (94f1ed5c, premier parent 6787f3aa) ; aucune trace d'application relevée dans le dépôt ni dans la mémoire du projet."
+        ],
+        "deploymentOrderVerified": false,
+        "limites": [
+          "Effets non vérifiés un à un contre le fichier Git : seuls la version et les objets cités ont été relevés.",
+          "Ordre migration avant front non établi : commit de fusion 94f1ed5c à 13:17:27 UTC, migration enregistrée à 13:24:20 UTC ; l'heure du push et celle du déploiement du front n'ont pas été relevées."
+        ]
+      },
+      "effets": [
+        "fonction:public.chambre_remettre_en_service",
+        "fonction:public.echange_decider",
+        "fonction:public.groupe_evenements_avant_maj",
+        "fonction:public.peut_pointer_pour",
+        "fonction:public.planning_modeles_remplacer",
+        "policy:public.absences.absences_delete",
+        "policy:public.absences.absences_insert",
+        "policy:public.absences.absences_select",
+        "policy:public.absences.absences_update",
+        "policy:public.contrats_travail.contrats_travail_delete",
+        "policy:public.contrats_travail.contrats_travail_insert",
+        "policy:public.contrats_travail.contrats_travail_select",
+        "policy:public.contrats_travail.contrats_travail_update",
+        "policy:public.groupe_evenements.groupe_evenements_insert",
+        "policy:public.planning_groupe_membres.planning_groupe_membres_delete",
+        "policy:public.planning_groupe_membres.planning_groupe_membres_insert",
+        "policy:public.planning_groupe_membres.planning_groupe_membres_update",
+        "policy:public.planning_groupes.planning_groupes_delete",
+        "policy:public.planning_groupes.planning_groupes_insert",
+        "policy:public.planning_groupes.planning_groupes_update",
+        "policy:public.planning_modeles.planning_modeles_delete",
+        "policy:public.planning_modeles.planning_modeles_insert",
+        "policy:public.planning_modeles.planning_modeles_update",
+        "policy:public.resa_clients.resa_clients_insert",
+        "policy:public.resa_clients.resa_clients_update",
+        "policy:public.reservation_tables.reservation_tables_delete",
+        "policy:public.reservation_tables.reservation_tables_insert",
+        "policy:public.reservation_tags.reservation_tags_delete",
+        "policy:public.reservation_tags.reservation_tags_insert",
+        "policy:public.reservations.reservations_insert",
+        "policy:public.reservations.reservations_update",
+        "policy:public.salle_elements.salle_elements_delete",
+        "policy:public.salle_elements.salle_elements_insert",
+        "policy:public.salle_elements.salle_elements_update",
+        "policy:public.salle_tables.salle_tables_delete",
+        "policy:public.salle_tables.salle_tables_insert",
+        "policy:public.salle_tables.salle_tables_update",
+        "policy:public.salle_tables_service.salle_tables_service_delete",
+        "policy:public.salle_tables_service.salle_tables_service_insert",
+        "policy:public.salle_tables_service.salle_tables_service_update",
+        "policy:public.salles.salles_delete",
+        "policy:public.salles.salles_insert",
+        "policy:public.salles.salles_update",
+        "policy:public.shifts.shifts_delete",
+        "policy:public.shifts.shifts_insert",
+        "policy:public.shifts.shifts_update"
+      ]
+    },
+    {
+      "id": "20261203_historiques_rh_restrict",
+      "source": {
+        "gitCommit": "b364e9ae18e065a6d6cc14a7466094d7deb94281",
+        "gitRef": "hi-p0b-01 (branche locale, non poussée)",
+        "chemin": "supabase/migrations/20261203_historiques_rh_restrict.sql",
+        "blob": "64ac9c36c7fe7e6aa305b6fe9dc78c0b0677a84d"
+      },
+      "sha256": "5ae4c76560d7b8bb0662813e76a63899c24f1e3af2952fc0adcf98792b3c931a",
+      "sha256Local": "5ae4c76560d7b8bb0662813e76a63899c24f1e3af2952fc0adcf98792b3c931a",
+      "fichierLocal": "20261202100007_app_20261203_historiques_rh_restrict.sql",
+      "dependances": [],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-03",
+        "par": "lot P0-B-01",
+        "constats": [
+          "Changement de comportement des contraintes, pas une migration additive : sept clés vers profiles passent de CASCADE à RESTRICT (shifts, absences, contrats_travail, salaires_estimes, points_mouvements, points_commandes, passation_lectures).",
+          "handle_user_delete : un refus de clé étrangère remonte (23503) et annule la suppression du compte Auth ; les autres erreurs restent un avertissement. Droits d'exécution inchangés (create or replace).",
+          "Gardes sur les définitions en place (clés, corps de fonction ramené à LF) ; idempotente ; begin et commit dans le fichier ; lock_timeout 3 s.",
+          "Aucune donnée écrite ni effacée, aucun appel HTTP, aucun secret. Essayée en local : application, rejeu, retour arrière, rejeu du retour arrière, dans une transaction annulée."
+        ]
+      },
+      "production": {
+        "statut": "appliquee",
+        "verification": "catalogue-production-lecture-seule",
+        "migrationVersion": "20261205021545",
+        "appliedAt": "2026-12-05T02:15:45Z",
+        "verifiedOn": "2026-12-05",
+        "releve": "pose M1 du dossier B1-PROD-G1G2 par la session de supervision, avec l'accord écrit de Jérémy (« M1 à M5, arrêt au 1er écart ») ; contrôles après application en lecture seule, consignés par la revue du Lead du 05.12.2026.",
+        "preuves": [
+          "Revue du Lead du 05.12.2026, contrôles après application conformes (docs/human-intelligence/B1-PROD-G1G2-REVUE-LEAD-2026-12-05.md, sections 1 à 3).",
+          "Historique supabase_migrations.schema_migrations : version 20261205021545 (02:15:45 UTC, 3 h 15 à Zurich, le 05.12.2026).",
+          "sha256 du texte exact du fichier vérifié en tête de l'appel, rien appliqué en cas d'écart : 5ae4c76560d7b8bb0662813e76a63899c24f1e3af2952fc0adcf98792b3c931a, celui de ce manifeste (docs/human-intelligence/B1-PROD-G1G2-2026-12-05.md, section 4).",
+          "Relevés R-02 à R-07 après la pose, comparaison releves-attendus.mjs conforme ; seul écart R-18 (publication Realtime), hors de l'accord de Jérémy et absent par construction (G1G2-M1).",
+          "Écrite dans le lot local P0-B-01 le 03.12.2026, branche hi-p0b-01 non poussée ; application en production par Jérémy seulement, hors service, après un contrôle de parité. (ancienne preuve gardée)"
+        ],
+        "deploymentOrderVerified": false,
+        "limites": [
+          "Texte exécuté : le fichier avec son begin, son lock_timeout de 3 s, ses gardes et son commit ; seuls l'en-tête de commentaires et les commentaires hors des corps de fonction sont omis. Les corps de fonction sont identiques au fichier (R-02 et R-03 mesurent pg_get_functiondef et concordent).",
+          "L'outil de production ne rend pas les raise notice : les relevés de fin de fichier sont rejoués à part en select, en lecture seule.",
+          "R-18 (publication Realtime) n'est pas relu : hors de l'accord de Jérémy.",
+          "Aucun front requis : le front en ligne (6dcc042a) reste valable. L'ordre migration avant front sera acquis avec le front de la chaîne HI, il n'est pas relevé ici.",
+          "Retour arrière non exercé en production ; fichier prêt, ordre inverse seulement (M5 d'abord), sur décision écrite de Jérémy, hors service."
+        ]
+      },
+      "effets": [
+        "contrainte:public.absences.absences_user_id_fkey",
+        "contrainte:public.contrats_travail.contrats_travail_profile_id_fkey",
+        "contrainte:public.passation_lectures.passation_lectures_user_id_fkey",
+        "contrainte:public.points_commandes.points_commandes_user_id_fkey",
+        "contrainte:public.points_mouvements.points_mouvements_user_id_fkey",
+        "contrainte:public.salaires_estimes.salaires_estimes_profile_id_fkey",
+        "contrainte:public.shifts.shifts_user_id_fkey",
+        "fonction:public.handle_user_delete"
+      ]
+    },
+    {
+      "id": "20261203_hotel_affectation_garde",
+      "source": {
+        "gitCommit": "bc74eabf913a5470faaf7d30ca1917913c55ef66",
+        "gitRef": "hi-p0b-02 (branche locale, non poussée)",
+        "chemin": "supabase/migrations/20261203_hotel_affectation_garde.sql",
+        "blob": "c39da130c32cfdebfde7eb8bde599234d1700dca"
+      },
+      "sha256": "146976a5ed239d1c789489d2eea06b86fd373d8c1f884063203544a613943af0",
+      "sha256Local": "146976a5ed239d1c789489d2eea06b86fd373d8c1f884063203544a613943af0",
+      "fichierLocal": "20261202100009_app_20261203_hotel_affectation_garde.sql",
+      "dependances": [],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-03",
+        "par": "lot P0-B-02",
+        "constats": [
+          "Changement de comportement, distinct de celui des horaires : chambres.attribuee_a, demandes.assignee_a, ordres_travail.assigne_a et activites.responsable ne reçoivent qu'une personne active de la maison, à l'ajout et au changement ; vide permis ; personne inchangée non contrôlée ; aucune règle de date.",
+          "Une fonction SECURITY DEFINER commune, une branche explicite par table, un déclencheur AFTER par ligne et par table, après les déclencheurs BEFORE en place et les policies ; search_path vide ; aucun droit d'exécution hors propriétaire. Colonnes d'auteur non touchées (P0-B-19).",
+          "Aucune donnée modifiée ni supprimée ; relevé NOTICE des affectations existantes hors règle. Gardes sur les colonnes et les noms de déclencheurs ; idempotente ; begin et commit dans le fichier ; lock_timeout 3 s. Essayée en local : application, rejeu, retour arrière, rejeu du retour, reprise."
+        ]
+      },
+      "production": {
+        "statut": "appliquee",
+        "verification": "catalogue-production-lecture-seule",
+        "migrationVersion": "20261205021729",
+        "appliedAt": "2026-12-05T02:17:29Z",
+        "verifiedOn": "2026-12-05",
+        "releve": "pose M2 du dossier B1-PROD-G1G2 par la session de supervision, avec l'accord écrit de Jérémy (« M1 à M5, arrêt au 1er écart ») ; contrôles après application en lecture seule, consignés par la revue du Lead du 05.12.2026.",
+        "preuves": [
+          "Revue du Lead du 05.12.2026, contrôles après application conformes (docs/human-intelligence/B1-PROD-G1G2-REVUE-LEAD-2026-12-05.md, sections 1 à 3).",
+          "Historique supabase_migrations.schema_migrations : version 20261205021729 (02:17:29 UTC, 3 h 17 à Zurich, le 05.12.2026).",
+          "sha256 du texte exact du fichier vérifié en tête de l'appel, rien appliqué en cas d'écart : 146976a5ed239d1c789489d2eea06b86fd373d8c1f884063203544a613943af0, celui de ce manifeste (docs/human-intelligence/B1-PROD-G1G2-2026-12-05.md, section 4).",
+          "Relevés X-M2 tous à 0 ; relevés R-02 à R-07 après la pose, comparaison releves-attendus.mjs conforme ; seul écart R-18 (publication Realtime), hors de l'accord de Jérémy et absent par construction (G1G2-M2).",
+          "Écrite dans le lot local P0-B-02 le 03.12.2026, branche hi-p0b-02 non poussée ; application en production par Jérémy seulement. (ancienne preuve gardée)"
+        ],
+        "deploymentOrderVerified": false,
+        "limites": [
+          "Texte exécuté : le fichier avec son begin, son lock_timeout de 3 s, ses gardes et son commit ; seuls l'en-tête de commentaires et les commentaires hors des corps de fonction sont omis. Les corps de fonction sont identiques au fichier (R-02 et R-03 mesurent pg_get_functiondef et concordent).",
+          "L'outil de production ne rend pas les raise notice : les relevés de fin de fichier sont rejoués à part en select, en lecture seule.",
+          "R-18 (publication Realtime) n'est pas relu : hors de l'accord de Jérémy.",
+          "Aucun front requis : le front en ligne (6dcc042a) reste valable. L'ordre migration avant front sera acquis avec le front de la chaîne HI, il n'est pas relevé ici.",
+          "Retour arrière non exercé en production ; fichier prêt, ordre inverse seulement (M5 d'abord), sur décision écrite de Jérémy, hors service."
+        ]
+      },
+      "effets": [
+        "declencheur:public.activites.trg_activites_verif_affectation",
+        "declencheur:public.chambres.trg_chambres_verif_affectation",
+        "declencheur:public.demandes.trg_demandes_verif_affectation",
+        "declencheur:public.ordres_travail.trg_ordres_travail_verif_affectation",
+        "fonction:public.hotel_verif_affectation"
+      ]
+    },
+    {
+      "id": "20261203_documents_ecriture_droits",
+      "source": {
+        "gitCommit": "0a160ebd24ddf7b5363de30f280688a3e2e0868a",
+        "gitRef": "hi-p0b-e3 (branche locale, non poussée)",
+        "chemin": "supabase/migrations/20261203_documents_ecriture_droits.sql",
+        "blob": "3426e10035521f5d3a3e85aa59b6a0face13ac40"
+      },
+      "sha256": "9f6a9335100359285cf6ce17635c3995ffbaac8ca93e3dd8a7c8780e06ec1da3",
+      "sha256Local": "9f6a9335100359285cf6ce17635c3995ffbaac8ca93e3dd8a7c8780e06ec1da3",
+      "fichierLocal": "20261202100010_app_20261203_documents_ecriture_droits.sql",
+      "dependances": [],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-03",
+        "par": "lot P0-B-11, garde de rejeu ajoutée dans le lot P0-B-22-PRE, indice réécrit dans le lot P0-B-E3-PRE",
+        "constats": [
+          "Changement de comportement, pas une migration additive : l'écriture devient plus stricte, la lecture ne change pas. Les policies documents_insert, documents_update, documents_delete et documents_storage_insert, documents_storage_update, documents_storage_delete sont remplacées (drop puis create, mêmes noms), jamais doublées ; documents_select et documents_storage_select restent.",
+          "Documents de la maison : droit Modifier du module (user_peut_gerer('documents', consultant et patron par défaut), case de la personne puis du rôle), maison et visibilité ; une ligne ne pointe que vers un fichier de sa maison, hors achats ; un document ne change pas de maison (déclencheur AFTER UPDATE OF etablissement_id, 23514 DOCUMENTS_ETABLISSEMENT_FIXE, sans contrôle hors session) ; dans le bucket, un remplacement ne vise qu'un fichier suivi par une ligne de sa maison, un déplacement est donc refusé.",
+          "Pièces d'achat (<maison>/achats/<document>/<fichier>, forme exacte) : droit d'ouvrir l'Inventaire (user_peut_ouvrir, nouvelle fonction, même lecture que l'écran) ; dépôt seulement pour un document d'achat pas encore enregistré ; jamais remplacées ni déplacées ; suppression par le droit Modifier de l'Inventaire (droit factures_achat en plus pour un document réglé), ou par la personne qui a déposé quand le document n'existe pas (retour arrière d'un import). Flux de l'Inventaire inchangé.",
+          "Fonctions SECURITY DEFINER, search_path vide, références qualifiées ; documents_stockage_ecriture et user_peut_ouvrir exécutables par authenticated et service_role seulement ; fonction du déclencheur sans droit d'exécution. Aucune donnée modifiée ni supprimée ; relevé NOTICE des lignes et objets hors forme. Gardes sur les colonnes, fonctions et policies ; idempotente ; begin et commit dans le fichier ; lock_timeout 3 s. Essayée en local : application, rejeu, retour arrière, rejeu du retour, reprise, dans une transaction annulée.",
+          "Aucune livraison front nécessaire : l'écran Documents garde déjà l'écriture par canManageModule(role, 'documents') et l'Inventaire ouvre le dépôt à qui a le module.",
+          "Garde de rejeu (lot P0-B-22-PRE, commit 3ff09956, solution A de la revue de P0-B-23) : rejouée après 20261204_documents_fichiers_orphelins (P0-B-23), la migration réécrivait documents_storage_update et documents_storage_delete sans document_fichier_lisible et rouvrait les fichiers orphelins ; son retour arrière, joué sous P0-B-23, réussissait sans erreur et laissait un état incohérent. La migration et son retour arrière refusent désormais de s'exécuter quand P0-B-23 est installée (fonction document_fichier_lisible présente ou policy de storage.objects qui la lit) : 55000, DOCUMENTS_REJEU_REFUSE et DOCUMENTS_RETOUR_REFUSE, rien n'est fait. Sans P0-B-23, le rejeu reste idempotent. Aucun objet neuf, effets inchangés. Six séquences testées dans devenv/tests/documents.test.mjs (P0-B-11 seule, puis P0-B-23, rejeu de chacune, retour arrière dans le mauvais ordre, ordre sûr), empreinte des définitions inchangée, parcours Storage intacts, témoin du rejeu d'avant qui affaiblissait P0-B-23. Ordre sûr : retour arrière de P0-B-23, puis de P0-B-11 ; reprise de P0-B-11, puis de P0-B-23.",
+          "Indice des refus (lot P0-B-E3-PRE, commit 0a160ebd, décision D6 du 04.12.2026) : le HINT de DOCUMENTS_REJEU_REFUSE et celui de DOCUMENTS_RETOUR_REFUSE disent que l'ordre qui permettrait l'opération passe par le retour arrière de P0-B-23, qu'il rouvre temporairement le défaut de confidentialité des fichiers orphelins, que c'est une procédure exceptionnelle (jamais en production sans autorisation écrite de Jérémy, créneau hors service et protection de la fenêtre) et qu'un correctif en avant est préféré. Seuls l'indice et des commentaires changent : aucune définition, aucun effet, gardes inchangées. Test de schéma : l'indice est lu dans la sortie de psql pour les deux refus, empreinte des définitions identique avant et après."
+        ]
+      },
+      "production": {
+        "statut": "appliquee",
+        "verification": "catalogue-production-lecture-seule",
+        "migrationVersion": "20261205022003",
+        "appliedAt": "2026-12-05T02:20:03Z",
+        "verifiedOn": "2026-12-05",
+        "releve": "pose M3 du dossier B1-PROD-G1G2 par la session de supervision, avec l'accord écrit de Jérémy (« M1 à M5, arrêt au 1er écart ») ; contrôles après application en lecture seule, consignés par la revue du Lead du 05.12.2026.",
+        "preuves": [
+          "Revue du Lead du 05.12.2026, contrôles après application conformes (docs/human-intelligence/B1-PROD-G1G2-REVUE-LEAD-2026-12-05.md, sections 1 à 3).",
+          "Historique supabase_migrations.schema_migrations : version 20261205022003 (02:20:03 UTC, 3 h 20 à Zurich, le 05.12.2026).",
+          "sha256 du texte exact du fichier vérifié en tête de l'appel, rien appliqué en cas d'écart : 9f6a9335100359285cf6ce17635c3995ffbaac8ca93e3dd8a7c8780e06ec1da3, celui de ce manifeste (docs/human-intelligence/B1-PROD-G1G2-2026-12-05.md, section 4).",
+          "Relevé d'application en lecture seule : 5 lignes de documents hors de leur maison ou vers une pièce d'achat, 0 objet sous achats/ hors de la forme attendue (attendu du dossier : 5 et 0) ; relevés R-02 à R-07 après la pose, comparaison releves-attendus.mjs conforme ; seul écart R-18 (publication Realtime), hors de l'accord de Jérémy et absent par construction (G1G2-M3).",
+          "Écrite dans le lot local P0-B-11 le 03.12.2026, branche hi-p0b-11 non poussée ; application en production par Jérémy seulement, hors service, après le relevé en lecture seule décrit dans la livraison. (ancienne preuve gardée)"
+        ],
+        "deploymentOrderVerified": false,
+        "limites": [
+          "Texte exécuté : le fichier avec son begin, son lock_timeout de 3 s, ses gardes et son commit ; seuls l'en-tête de commentaires et les commentaires hors des corps de fonction sont omis. Les corps de fonction sont identiques au fichier (R-02 et R-03 mesurent pg_get_functiondef et concordent).",
+          "L'outil de production ne rend pas les raise notice : les relevés de fin de fichier sont rejoués à part en select, en lecture seule.",
+          "R-18 (publication Realtime) n'est pas relu : hors de l'accord de Jérémy.",
+          "Aucun front requis : le front en ligne (6dcc042a) reste valable. L'ordre migration avant front sera acquis avec le front de la chaîne HI, il n'est pas relevé ici.",
+          "Retour arrière non exercé en production ; fichier prêt, ordre inverse seulement (M5 d'abord), sur décision écrite de Jérémy, hors service."
+        ]
+      },
+      "effets": [
+        "fonction:public.user_peut_ouvrir",
+        "fonction:public.documents_stockage_ecriture",
+        "fonction:public.documents_garde_etablissement",
+        "declencheur:public.documents.trg_documents_garde_etablissement",
+        "policy:public.documents.documents_insert",
+        "policy:public.documents.documents_update",
+        "policy:public.documents.documents_delete",
+        "policy:storage.objects.documents_storage_insert",
+        "policy:storage.objects.documents_storage_update",
+        "policy:storage.objects.documents_storage_delete"
+      ]
+    },
+    {
+      "id": "20261203_absences_motifs_expand",
+      "source": {
+        "gitCommit": "27e3e22ad4bcd31704fc7e69799143e268bfd6d9",
+        "gitRef": "hi-p0b-20 (branche locale, non poussée)",
+        "chemin": "supabase/migrations/20261203_absences_motifs_expand.sql",
+        "blob": "d8466317726972ff9e219447d9714fb50cc5b05b"
+      },
+      "sha256": "4f2370227972bc5b0a6b6e9aa8a9f1869bc9726983cfb2032ce6e4fc32f87f85",
+      "sha256Local": "4f2370227972bc5b0a6b6e9aa8a9f1869bc9726983cfb2032ce6e4fc32f87f85",
+      "fichierLocal": "20261202100011_app_20261203_absences_motifs_expand.sql",
+      "dependances": [],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-03",
+        "par": "lot P0-B-03, corrigée dans les lots P0-B-04 et P0-B-20",
+        "constats": [
+          "Migration additive (Expand) : public.absences, ses policies, ses privilèges, sa publication et sa colonne motif ne changent pas ; les fronts en ligne et les anciens bundles lisent comme avant.",
+          "Table public.absences_motifs : une ligne par absence (absence_id clé primaire, clé étrangère différée vers absences, on update et on delete cascade), maison, personne et motif sous la même liste que absences.motif ; index sur la maison et la personne ; RLS activée ; une seule policy, de lecture : la personne concernée dans sa maison, ou le droit absences_motifs (user_peut_gerer, consultant et patron par défaut, case par rôle ou par personne) ; aucune écriture pour authenticated ; jamais publiée en temps réel.",
+          "Déclencheur trg_absences_motif (BEFORE INSERT OR UPDATE, SECURITY DEFINER, search_path vide) : recopie le motif saisi à la création ; à la modification, ne change le motif confidentiel que s'il diffère de l'ancien et n'est pas la valeur neutre, et seulement avec le droit (42501 ABSENCE_MOTIF_RESERVE) ; changer la personne ou la maison d'une absence exige aussi le droit (revue de sécurité, commit d8e05704) ; hors session (rôle de service), aucun contrôle de droit.",
+          "absences_motif_neutre() rend NULL dans cette étape ; absence_motif_corriger(id, motif) corrige un motif par la voie confidentielle (droit et maison exigés, 22023 ABSENCE_MOTIF_INCONNU pour un motif hors liste). Fonctions SECURITY DEFINER, search_path vide, références qualifiées ; la fonction du déclencheur sans droit d'exécution.",
+          "Données : chaque absence existante reçoit sa ligne confidentielle (copie de absences.motif), relevé NOTICE et refus si le compte diffère ; rien n'est modifié ni supprimé dans absences. Gardes de structure et refus si le Contract est déjà passé ; idempotente ; begin et commit dans le fichier ; lock_timeout 3 s. Essayée en local : application, rejeu, retour arrière, rejeu du retour, reprise (devenv/tests/absences.test.mjs).",
+          "Correctif de la réserve de la revue de P0-B-03 (lot P0-B-04, commit 5e7438d1) : absence_motif_corriger exige aussi le droit de gérer le planning (user_peut_gerer('planning', consultant, patron, resp_cuisine)). Défaut démontré avant le correctif (commit 170d16c9) : un compte qui n'avait que le droit absences_motifs corrigeait le motif d'un collègue par la fonction, alors que l'écriture sur absences lui était refusée. Signature, droits d'exécution, messages et codes inchangés ; aucun écran n'appelle la fonction.",
+          "Correctif de la revue de P0-B-04 (lot P0-B-20, commit 27e3e22a) : les rôles par défaut du droit planning de absence_motif_corriger étaient recopiés d'une ancienne définition et omettaient la gouvernante, que la policy absences_update de la base synchronisée porte depuis 20261127_roles_hotel_droits (relu dans pg_policy). La fonction exige désormais user_peut_gerer('planning', consultant, patron, resp_cuisine, gouvernante), comme la policy. Défaut démontré avant le correctif : une gouvernante habilitée aux motifs écrivait directement sur absences et se voyait refuser la fonction (42501 ABSENCE_MOTIF_RESERVE). Matrice des dix profils de la revue sur l'écriture directe et la fonction, et contrôle, rôle par rôle sur les onze rôles de l'application, que la policy et la fonction donnent le même droit planning (devenv/tests/absences.test.mjs). Signature, droits d'exécution, messages et codes inchangés."
+        ]
+      },
+      "production": {
+        "statut": "non-appliquee",
+        "preuves": [
+          "Écrite dans le lot local P0-B-03 le 03.12.2026, branche hi-p0b-03 non poussée ; application en production par Jérémy seulement, avant le front qui lit absences_motifs, après un relevé en lecture seule sur son accord écrit."
+        ]
+      },
+      "effets": [
+        "declencheur:public.absences.trg_absences_motif",
+        "fonction:public.absence_motif_corriger",
+        "fonction:public.absences_motif_ecrire",
+        "fonction:public.absences_motif_neutre",
+        "index:public.absences_motifs.idx_absences_motifs_etab",
+        "index:public.absences_motifs.idx_absences_motifs_user",
+        "policy:public.absences_motifs.absences_motifs_select",
+        "table:public.absences_motifs",
+        "table:public.absences_motifs+"
+      ]
+    },
+    {
+      "id": "20261203_absences_motifs_contract",
+      "source": {
+        "gitCommit": "b33ebbc3e340eb3c92fd87e0bfa15ccce0c78c2c",
+        "gitRef": "hi-p0b-03 (branche locale, non poussée)",
+        "chemin": "supabase/migrations/20261203_absences_motifs_contract.sql",
+        "blob": "97242ca2a4bcba998f668b97a3a0521def8e19de"
+      },
+      "sha256": "d5dcef5528debc947f436d65853b6026f75936689aa555357d4bb9c11e4777ab",
+      "sha256Local": "d5dcef5528debc947f436d65853b6026f75936689aa555357d4bb9c11e4777ab",
+      "fichierLocal": "20261202100012_app_20261203_absences_motifs_contract.sql",
+      "dependances": [
+        "20261203_absences_motifs_expand"
+      ],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-03",
+        "par": "lot P0-B-03",
+        "constats": [
+          "Changement de comportement (Contract) : absences.motif ne garde plus que la valeur neutre 'absence' ; toute lecture de absences (API, temps réel, select('*') des anciens bundles) rend 'absence'. Table, policies, privilèges et publication de absences inchangés ; aucune ligne supprimée.",
+          "absences_motif_neutre() rend 'absence' ; chaque absence garde sa ligne confidentielle (complétée si besoin) avant la neutralisation ; relevé final qui refuse s'il reste une absence sans motif confidentiel ou un motif non neutre. Garde : l'Expand doit être appliqué. Idempotente ; begin et commit dans le fichier ; lock_timeout 3 s.",
+          "Anciens bundles : la valeur neutre renvoyée par une modification ne remplace jamais le motif réel, une création garde le motif saisi (prouvé en local) ; leurs soldes d'heures, calculés sur absences.motif, deviennent faux. Prérequis de production, quelle que soit la valeur neutre : anciens bundles neutralisés ou mis à jour de force (P0-B-E3), nouveau front en ligne.",
+          "Retour arrière : 20261203_absences_motifs_contract.rollback.sql remet les motifs réels dans absences.motif. Essayée en local : application, rejeu, retour arrière, rejeu du retour, reprise."
+        ]
+      },
+      "production": {
+        "statut": "non-appliquee",
+        "preuves": [
+          "Écrite dans le lot local P0-B-03 le 03.12.2026, branche hi-p0b-03 non poussée ; application en production par Jérémy seulement, hors service, après l'Expand, le nouveau front et P0-B-E3."
+        ]
+      },
+      "effets": [
+        "fonction:public.absences_motif_neutre"
+      ]
+    },
+    {
+      "id": "20261203_comptes_desactives",
+      "source": {
+        "gitCommit": "daf6fa442da89eac6c2661396eba067f19df8201",
+        "gitRef": "hi-p0b24-correctif (branche locale, non poussée)",
+        "chemin": "supabase/migrations/20261203_comptes_desactives.sql",
+        "blob": "dc6267ef75341692c11012f2dc6682ccbbdb45fb"
+      },
+      "sha256": "b2d526d9c9d089dd93d9d5bb309b8d12c24356d46066b6ce42f567c93f728c67",
+      "sha256Local": "b2d526d9c9d089dd93d9d5bb309b8d12c24356d46066b6ce42f567c93f728c67",
+      "fichierLocal": "20261202100013_app_20261203_comptes_desactives.sql",
+      "dependances": [],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-03",
+        "par": "lot P0-B-20, garde de rejeu sous P0-B-24 ajoutée dans le lot P0-B-24-CORRECTIF (étape 3b)",
+        "constats": [
+          "Changement de comportement, pas une migration additive : plus strict pour les seuls comptes désactivés (profiles.actif = false) ou retirés d'une maison, sans effet sur un compte actif dans sa maison. Vingt policies sont remplacées (drop puis create, mêmes noms, rôles et commandes), jamais doublées ; six fonctions sont redéfinies par CREATE OR REPLACE (mêmes signatures, même propriétaire, mêmes droits d'exécution, relevés avant et après).",
+          "« Compte actif » s'écrit (select public.current_user_role()) <> '', l'idiome de pm_insert et messages_vocaux_insert. Policies : contrats_travail_select (branche personnelle), pm_select, pm_update_read, pm_delete, appels_select, users_can_write_own_settings, profile_contacts (lecture personnelle, ajout, modification, suppression), profiles_self_update, pointages_offline_select_own, les six policies des journaux d'inventaire hors ligne, messages_vocaux_select et messages_vocaux_delete. La lecture de sa propre fiche reste ouverte (écran du compte désactivé) ; la direction garde sa lecture des historiques.",
+          "Fonctions : peut_pointer_pour, pointer_arrivee et pointer_depart réservent ses propres horaires à un compte actif rattaché à la maison de l'horaire ; pointer_offline suit la même règle et garde le geste refusé au journal pointages_offline avec la maison de l'horaire ; echange_retirer refuse un compte désactivé (42501) ; appel_battement refuse comme appel_repondre (42501 appel_compte_inactif). appel_terminer et appel_refuser restent ouverts.",
+          "Remplace la décision de 20261027_securite_compte_inactif.sql (L0), qui laissait à un compte inactif ses messages, ses réglages, sa fiche et le pointage de ses propres horaires jusqu'au bannissement automatique (L7a). Défaut démontré avant le correctif par devenv/tests/desactivation.test.mjs (commit 1c2587ac, six tests rouges sur de vrais comptes locaux) ; vert après.",
+          "Aucune donnée modifiée ni supprimée. Gardes sur les tables, les fonctions et la lecture de profiles.actif par current_user_role() et user_can_access_etab() ; idempotente ; begin et commit dans le fichier ; lock_timeout 3 s. Retour arrière 20261203_comptes_desactives.rollback.sql, définitions relevées dans pg_policy et pg_get_functiondef de la base synchronisée ; essayé en local : application, rejeu, retour arrière, rejeu du retour, reprise, dans une transaction annulée, puis retour appliqué et comparé à l'état relevé (policies, corps et droits identiques).",
+          "Aucune livraison front nécessaire : un refus arrive au front en ligne comme une lecture vide ou une erreur déjà gérée. Un profil actif sans rôle compterait comme désactivé : relevé en lecture seule de ce nombre en production, sur accord écrit de Jérémy, avant application.",
+          "Garde de rejeu sous P0-B-24 (étape 3b, décision D-24C-3 du Lead, 04.12.2026) : refus 55000 COMPTES_DESACTIVES_REJEU_REFUSE, rien n'est fait, dès qu'une policy de inventaire_saisies_offline ou de inventaire_modifs_offline mentionne la colonne applique ou raison (forme de 20261205d_inventaire_droits_gestes, lue dans pg_policies). La seule colonne raison ne suffit pas : après le retour arrière de l'étape 3, qui la garde, le rejeu repasse (achats-inventaire-garde.test.mjs). Policies, fonctions et droits inchangés."
+        ]
+      },
+      "production": {
+        "statut": "appliquee",
+        "verification": "catalogue-production-lecture-seule",
+        "migrationVersion": "20261205022652",
+        "appliedAt": "2026-12-05T02:26:52Z",
+        "verifiedOn": "2026-12-05",
+        "releve": "pose M5 du dossier B1-PROD-G1G2 par la session de supervision, avec l'accord écrit de Jérémy (« M1 à M5, arrêt au 1er écart ») ; contrôles après application en lecture seule, consignés par la revue du Lead du 05.12.2026.",
+        "preuves": [
+          "Revue du Lead du 05.12.2026, contrôles après application conformes (docs/human-intelligence/B1-PROD-G1G2-REVUE-LEAD-2026-12-05.md, sections 1 à 3).",
+          "Historique supabase_migrations.schema_migrations : version 20261205022652 (02:26:52 UTC, 3 h 26 à Zurich, le 05.12.2026).",
+          "sha256 du texte exact du fichier vérifié en tête de l'appel, rien appliqué en cas d'écart : b2d526d9c9d089dd93d9d5bb309b8d12c24356d46066b6ce42f567c93f728c67, celui de ce manifeste (docs/human-intelligence/B1-PROD-G1G2-2026-12-05.md, section 4).",
+          "Relevé R-08 juste avant la pose : 0 profil actif sans rôle, 0 actif nul, 0 rôle inconnu ; relevés R-02 à R-07 après la pose, comparaison releves-attendus.mjs conforme ; seul écart R-18 (publication Realtime), hors de l'accord de Jérémy et absent par construction (G1G2-M5) ; R-07 requête 2 lue par sa règle : on_auth_user_deleted présent sur auth.users avec handle_user_delete().",
+          "Écrite dans le lot local P0-B-20 le 03.12.2026, branche hi-p0b-20 non poussée ; application en production par Jérémy seulement, hors service, après le relevé en lecture seule décrit dans la livraison (docs/human-intelligence/P0-B-20-LIVRAISON-2026-12-03.md). (ancienne preuve gardée)"
+        ],
+        "deploymentOrderVerified": false,
+        "limites": [
+          "Texte exécuté : le fichier avec son begin, son lock_timeout de 3 s, ses gardes et son commit ; seuls l'en-tête de commentaires et les commentaires hors des corps de fonction sont omis. Les corps de fonction sont identiques au fichier (R-02 et R-03 mesurent pg_get_functiondef et concordent).",
+          "L'outil de production ne rend pas les raise notice : les relevés de fin de fichier sont rejoués à part en select, en lecture seule.",
+          "R-18 (publication Realtime) n'est pas relu : hors de l'accord de Jérémy.",
+          "Aucun front requis : le front en ligne (6dcc042a) reste valable. L'ordre migration avant front sera acquis avec le front de la chaîne HI, il n'est pas relevé ici.",
+          "Retour arrière non exercé en production ; fichier prêt, ordre inverse seulement (M5 d'abord), sur décision écrite de Jérémy, hors service."
+        ]
+      },
+      "effets": [
+        "fonction:public.appel_battement",
+        "fonction:public.echange_retirer",
+        "fonction:public.peut_pointer_pour",
+        "fonction:public.pointer_arrivee",
+        "fonction:public.pointer_depart",
+        "fonction:public.pointer_offline",
+        "policy:public.appels.appels_select",
+        "policy:public.contrats_travail.contrats_travail_select",
+        "policy:public.inventaire_modifs_offline.inventaire_modifs_offline_insert_own",
+        "policy:public.inventaire_modifs_offline.inventaire_modifs_offline_select_own",
+        "policy:public.inventaire_modifs_offline.inventaire_modifs_offline_update_own",
+        "policy:public.inventaire_saisies_offline.inventaire_saisies_offline_insert_own",
+        "policy:public.inventaire_saisies_offline.inventaire_saisies_offline_select_own",
+        "policy:public.inventaire_saisies_offline.inventaire_saisies_offline_update_own",
+        "policy:public.pointages_offline.pointages_offline_select_own",
+        "policy:public.private_messages.pm_delete",
+        "policy:public.private_messages.pm_select",
+        "policy:public.private_messages.pm_update_read",
+        "policy:public.profile_contacts.profile_contacts_delete_own",
+        "policy:public.profile_contacts.profile_contacts_insert_own",
+        "policy:public.profile_contacts.profile_contacts_read",
+        "policy:public.profile_contacts.profile_contacts_update_own",
+        "policy:public.profiles.profiles_self_update",
+        "policy:storage.objects.messages_vocaux_delete",
+        "policy:storage.objects.messages_vocaux_select",
+        "policy:public.user_settings.users_can_write_own_settings"
+      ]
+    },
+    {
+      "id": "20261204_documents_fichiers_orphelins",
+      "source": {
+        "gitCommit": "daf6fa442da89eac6c2661396eba067f19df8201",
+        "gitRef": "hi-p0b24-correctif (branche locale, non poussée)",
+        "chemin": "supabase/migrations/20261204_documents_fichiers_orphelins.sql",
+        "blob": "5ff6c939f41c9ce95606f6cc03b34dc7ba7072ca"
+      },
+      "sha256": "08224080751fe5b07b1d3d763168bd325c32d013da38109fe99b39f16ddead3a",
+      "sha256Local": "08224080751fe5b07b1d3d763168bd325c32d013da38109fe99b39f16ddead3a",
+      "fichierLocal": "20261202100014_app_20261204_documents_fichiers_orphelins.sql",
+      "dependances": [
+        "20261203_documents_ecriture_droits"
+      ],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-04",
+        "par": "lot P0-B-23, garde de rejeu sous P0-B-24 ajoutée dans le lot P0-B-24-CORRECTIF (étape 3b)",
+        "constats": [
+          "Changement de comportement, pas une migration additive : plus strict pour les seuls fichiers du bucket documents qui n'ont pas de ligne valide dans public.documents, sans effet sur un fichier suivi par une ligne valide ni sur les pièces d'achat. Trois policies de storage.objects sont remplacées (documents_storage_select, documents_storage_update, documents_storage_delete : drop puis create, mêmes noms, rôles et commandes) ; documents_storage_insert, documents_stockage_ecriture et les policies de public.documents ne changent pas.",
+          "Nouvelle fonction document_fichier_lisible(chemin, propriétaire, date de création), SECURITY DEFINER, search_path vide, exécutable par authenticated et service_role : fichier suivi lisible si toutes ses lignes sont des fichiers de la maison du chemin et toutes visibles (document_visible) ; fichier sans ligne fermé, sauf pendant une heure pour la personne qui l'a déposé (owner_id) ou qui vient d'en supprimer la ligne (journal), avec le droit Modifier de Documents ; pièces d'achat : document_objet_visible, règle de P0-B-11 inchangée (P0-B-24).",
+          "Nouvelle table documents_fichiers_retires (journal des lignes de fichier supprimées : chemin, maison, document, auteur, date), écrite par le déclencheur AFTER DELETE trg_documents_noter_retrait (cascades des dossiers comprises), RLS sans policy, aucun droit pour anon ni authenticated. Nouveau déclencheur BEFORE trg_documents_garde_fichier : une ligne ne prend un chemin que vers un dépôt en cours de la même personne sans autre ligne (42501 DOCUMENTS_FICHIER_NON_RATTACHABLE, verrou consultatif par chemin) ; le rôle de service n'est pas contrôlé, comme les autres gardes de documents.",
+          "Défaut démontré avant le correctif par devenv/tests/confidentialite-documents.test.mjs (commit ab308d62, quatre tests rouges sur de vrais comptes locaux et le vrai service Storage) ; vert après, avec la matrice de lecture, les liens signés, les opérations partielles et concurrentes, les métadonnées et les dossiers. Tests qui affirmaient l'ancien comportement mis à jour dans le même commit (documents, stockage, cycle de vie).",
+          "Aucune donnée modifiée ni supprimée, aucun fichier déplacé ni supprimé. Gardes sur les colonnes, les fonctions et les policies, et sur la présence de P0-B-11 (dépôt gardé par documents_stockage_ecriture) ; idempotente ; begin et commit dans le fichier ; lock_timeout 3 s ; relevé en avis (fichiers sans ligne, chemins à plusieurs lignes, lignes incohérentes, lignes sans fichier). Retour arrière 20261204_documents_fichiers_orphelins.rollback.sql (policies de P0-B-11 et du lot 5 remises, déclencheurs et fonctions retirés, journal supprimé seulement s'il est vide) ; essayé en local dans une transaction annulée : application, rejeu, retour arrière, rejeu du retour, reprise.",
+          "Ordre : après P0-B-11 (dépendance). Rejouer P0-B-11 après cette migration remettrait ses policies documents_storage_update et documents_storage_delete sans la seconde garde ; la lecture reste fermée par documents_storage_select, que PostgreSQL applique aussi aux lignes visées par UPDATE et DELETE ; rejouer alors cette migration. Aucune livraison front nécessaire : uploadFile et deleteDocument gardent leur ordre. Le rôle qui applique doit lire storage.objects (fonctions SECURITY DEFINER propriété de postgres, relevé).",
+          "Garde de rejeu sous P0-B-24 (étape 3b, décision D-24C-2 du Lead, 04.12.2026) : refus 55000 DOCUMENTS_ORPHELINS_REJEU_REFUSE, rien n'est fait, quand document_fichier_lisible existe sous un autre corps que celui de P0-B-23 ou quand documents_stockage_ecriture porte le corps de 20261205c_achats_pieces_confidentialite (empreintes md5 prises sans retour chariot). Première application, rejeu sur sa forme et rejeu après le retour arrière de l'étape 2 restent permis (achats-inventaire-garde.test.mjs). Corps des fonctions, policies et déclencheurs inchangés."
+        ]
+      },
+      "production": {
+        "statut": "appliquee",
+        "verification": "catalogue-production-lecture-seule",
+        "migrationVersion": "20261205022347",
+        "appliedAt": "2026-12-05T02:23:47Z",
+        "verifiedOn": "2026-12-05",
+        "releve": "pose M4 du dossier B1-PROD-G1G2 par la session de supervision, avec l'accord écrit de Jérémy (« M1 à M5, arrêt au 1er écart ») ; contrôles après application en lecture seule, consignés par la revue du Lead du 05.12.2026.",
+        "preuves": [
+          "Revue du Lead du 05.12.2026, contrôles après application conformes (docs/human-intelligence/B1-PROD-G1G2-REVUE-LEAD-2026-12-05.md, sections 1 à 3).",
+          "Historique supabase_migrations.schema_migrations : version 20261205022347 (02:23:47 UTC, 3 h 23 à Zurich, le 05.12.2026).",
+          "sha256 du texte exact du fichier vérifié en tête de l'appel, rien appliqué en cas d'écart : 08224080751fe5b07b1d3d763168bd325c32d013da38109fe99b39f16ddead3a, celui de ce manifeste (docs/human-intelligence/B1-PROD-G1G2-2026-12-05.md, section 4).",
+          "Relevé d'application en lecture seule : 0 fichier sans ligne, 0 chemin suivi par plusieurs lignes, 5 lignes incohérentes, 5 lignes sans fichier (attendu : 0, 0, 5, 5) ; journal documents_fichiers_retires vide, RLS active, aucun droit de lecture pour anon ni authenticated ; relevés R-02 à R-07 après la pose, comparaison releves-attendus.mjs conforme ; seul écart R-18 (publication Realtime), hors de l'accord de Jérémy et absent par construction (G1G2-M4).",
+          "Écrite dans le lot local P0-B-23 le 04.12.2026, branche hi-p0b-23 non poussée ; application en production par Jérémy seulement, hors service, après P0-B-11 et les relevés en lecture seule décrits dans la livraison (docs/human-intelligence/P0-B-23-LIVRAISON-2026-12-04.md). (ancienne preuve gardée)"
+        ],
+        "deploymentOrderVerified": false,
+        "limites": [
+          "Texte exécuté : le fichier avec son begin, son lock_timeout de 3 s, ses gardes et son commit ; seuls l'en-tête de commentaires et les commentaires hors des corps de fonction sont omis. Les corps de fonction sont identiques au fichier (R-02 et R-03 mesurent pg_get_functiondef et concordent).",
+          "L'outil de production ne rend pas les raise notice : les relevés de fin de fichier sont rejoués à part en select, en lecture seule.",
+          "R-18 (publication Realtime) n'est pas relu : hors de l'accord de Jérémy.",
+          "Aucun front requis : le front en ligne (6dcc042a) reste valable. L'ordre migration avant front sera acquis avec le front de la chaîne HI, il n'est pas relevé ici.",
+          "Retour arrière non exercé en production ; fichier prêt, ordre inverse seulement (M5 d'abord), sur décision écrite de Jérémy, hors service."
+        ]
+      },
+      "effets": [
+        "declencheur:public.documents.trg_documents_garde_fichier",
+        "declencheur:public.documents.trg_documents_noter_retrait",
+        "fonction:public.document_fichier_lisible",
+        "fonction:public.documents_garde_fichier",
+        "fonction:public.documents_noter_retrait",
+        "index:public.documents_fichiers_retires.documents_fichiers_retires_chemin_idx",
+        "policy:storage.objects.documents_storage_delete",
+        "policy:storage.objects.documents_storage_select",
+        "policy:storage.objects.documents_storage_update",
+        "table:public.documents_fichiers_retires",
+        "table:public.documents_fichiers_retires+"
+      ]
+    },
+    {
+      "id": "20261204_planning_operations_atomiques",
+      "source": {
+        "gitCommit": "a7ec60096706a7d8f468268964039ccf7372b336",
+        "gitRef": "hi-p0b-e3 (branche locale, non poussée)",
+        "chemin": "supabase/migrations/20261204_planning_operations_atomiques.sql",
+        "blob": "d06cdf0261602a52793c766d617971f05dac0428"
+      },
+      "sha256": "d2f3ef81d769c0035163a49a5e8a3280c88d23b31e80a1872260e328143c66e1",
+      "sha256Local": "d2f3ef81d769c0035163a49a5e8a3280c88d23b31e80a1872260e328143c66e1",
+      "fichierLocal": "20261202100015_app_20261204_planning_operations_atomiques.sql",
+      "dependances": [],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-04",
+        "par": "lot P0-B-22, règle de nuit ajoutée dans le lot P0-B-E3 (E3-C1)",
+        "constats": [
+          "Migration additive : une table neuve (public.planning_operations, journal minimal des opérations du planning, RLS activée sans policy, aucun droit pour anon ni authenticated, service_role complet) et cinq fonctions neuves. Aucune table, colonne, policy ni déclencheur existant n'est modifié ; aucune donnée n'est touchée par la migration.",
+          "planning_appliquer(uuid, text, text, jsonb, jsonb) et planning_annuler(uuid) : SECURITY DEFINER, search_path vide, exécution retirée à public, anon et service_role, accordée à authenticated. planning_refus, planning_resultat et planning_verifier_acteur sont internes, sans droit d'exécution.",
+          "Contrôles repris des policies de shifts (user_can_access_etab et user_peut_gerer('planning', consultant, patron, resp_cuisine, gouvernante)), plus le compte actif, relus sous verrou partagé du profil et des droits. Le consultant n'est pas élargi : il reste borné à ses établissements.",
+          "Concurrence : verrous consultatifs par maison et par jour, le jour d'avant et le lendemain compris depuis la règle de nuit (lot P0-B-E3), pris dans l'ordre, puis verrous de ligne sur les horaires à effacer (FOR UPDATE) et partagés sur les profils et les sources, tous limités à la maison de l'opération. Aucun verrou global. Une écriture directe dans shifts ne prend pas les verrous consultatifs : une suppression, une modification ou un ajout validé avant les contrôles est vu par le contrôle d'existence, de version ou de chevauchement, et l'opération refuse en entier ; seul un ajout validé entre le contrôle de chevauchement et la fin de l'opération n'est pas vu (démontré par devenv/tests/planning-atomique.test.mjs) ; le fermer relève de P0-B-E3.",
+          "Révision du 04.12.2026 (commit 67892764, revue du superviseur) : un horaire, une source ou une personne d'une autre maison se refuse comme un élément absent (même code, même indice, même message) et ne reçoit aucun verrou ; avant, un horaire d'une autre maison donnait PLANNING_NON_AUTORISE et un identifiant absent PLANNING_APERCU_PERIME (test de visibilité rouge sur 21d03188). Borne neuve : proposition de 4 000 000 caractères au plus. Rôles de planning_verifier_acteur comparés à pg_policy de shifts par un test de schéma ; matrice des rôles par défaut avec et sans case personnelle ; un test par borne.",
+          "Défaut démontré avant le correctif par devenv/tests/planning-atomique.test.mjs (commit 1603b15e, cinq tests rouges sur de vrais comptes locaux) ; les cinq passent sur le moteur, avec la matrice des acteurs et des entrées, l'idempotence, la concurrence, l'annulation et la migration (rejeu, retour arrière, droits).",
+          "Retour arrière (révisé dans le lot P0-B-E3, décision D2 du 04.12.2026) : 20261204_planning_operations_atomiques.rollback.sql retire les cinq fonctions et garde le journal public.planning_operations et ses lignes (RLS active, aucun droit pour anon ni authenticated) ; rejouer la migration remet les fonctions sur le journal intact. Retirer le journal est une procédure distincte et exceptionnelle (20261204_planning_operations_atomiques.rollback-demantelement.sql) : refusée tant que les fonctions sont installées ou sans confirmation de session, en production sur décision écrite de Jérémy, hors service, journal exporté avant. Aucun horaire n'est touché. Revenir d'abord au front d'avant P0-B-22.",
+          "Ordre (corrigé dans le lot P0-B-24-PRE, remarque 3 du Product Architect) : aucune dépendance technique à B-02A. Démontré en P0-B-E3 (devenv/tests/planning-sans-b02a.test.mjs, commit ad5bf36f, preuves conservées) : sans B-02A, le moteur refuse seul la personne retirée de la maison et la personne désactivée (PLANNING_PERSONNE_ECARTEE), l'annulation refuse seule de remettre une personne désactivée depuis (PLANNING_ANNULATION_CONFLIT, raison personne) ; droits, atomicité, idempotence et concurrence tiennent, et aucune fonction du moteur ne référence B-02A. Jusqu'au 04.12.2026 le manifeste le rangeait après B-02A ; depuis la garde d'ordre de B-02A, B-02A vient après a2, donc après le moteur, en local comme en production. Le front de P0-B-22 appelle ces fonctions : la migration passe avant lui.",
+          "Règle de nuit (lot P0-B-E3, E3-C1, commit a7ec6009, feu vert du superviseur le 04.12.2026) : le chevauchement suit la règle de durée de l'app (dureeHoraire.js) aux étapes 9 et 10 et dans le contrôle « occupe » de l'annulation. Une fin avant le début tombe le lendemain (tsrange avec un jour ajouté), une fin égale au début est un horaire vide qui ne recoupe rien, bornes jointives permises (service coupé). Étape 10 et annulation : jour même et jours voisins, dans la maison de l'opération ; étape 9 : seul un horaire du même jour justifie un effacement, celui d'un jour voisin fait refuser la copie. Même règle à l'écran (chevauche et chevaucheHoraire de planningModeles.js). Démontré par devenv/tests/planning-concurrence-e3.test.mjs (nuit du même jour et de la veille refusées en entier, PLANNING_APERCU_PERIME occupe ; deux horaires d'un jour sur l'autre refusés, PLANNING_PROPOSITION_INCOHERENTE ; service coupé gardé)."
+        ]
+      },
+      "production": {
+        "statut": "non-appliquee",
+        "preuves": [
+          "Écrite dans le lot local P0-B-22 le 04.12.2026, branche hi-p0b-22 non poussée ; application en production par Jérémy seulement, hors service, en premier (étape 1), avant planning_supprimer et le front qui l'appelle (docs/human-intelligence/P0-B-E3-PROCEDURE-LIVRAISON.md)."
+        ]
+      },
+      "effets": [
+        "fonction:public.planning_annuler",
+        "fonction:public.planning_appliquer",
+        "fonction:public.planning_refus",
+        "fonction:public.planning_resultat",
+        "fonction:public.planning_verifier_acteur",
+        "index:public.planning_operations.planning_operations_etab_cree_idx",
+        "table:public.planning_operations",
+        "table:public.planning_operations+"
+      ],
+      "livraison": {
+        "etapeProduction": 1,
+        "prerequisFonctionnels": [
+          "Étape 0 faite : chaîne HI intégrée sur la référence main actualisée, previews Vercel protégées, parité et sauvegarde, batterie complète verte.",
+          "Aucun front ne l'appelle encore : migration additive, le front en ligne reste fonctionnel."
+        ],
+        "validation": "devenv/tests/planning-atomique.test.mjs et planning-concurrence-e3.test.mjs ; indépendance de B-02A démontrée par planning-sans-b02a.test.mjs (ad5bf36f, preuves conservées).",
+        "retourArriere": "20261204_planning_operations_atomiques.rollback.sql retire les cinq fonctions et garde le journal planning_operations. Seulement après le retour arrière de planning_supprimer, donc jamais tant qu'a2 est posée ; revenir d'abord au front d'avant P0-B-22. Démantèlement du journal : procédure distincte et exceptionnelle."
+      }
+    },
+    {
+      "id": "20261204_planning_supprimer",
+      "source": {
+        "gitCommit": "f32b015976b6a43d8d8b04043ca4df28068ee623",
+        "gitRef": "hi-p0b-e3 (branche locale, non poussée)",
+        "chemin": "supabase/migrations/20261204_planning_supprimer.sql",
+        "blob": "04b2551c1b8951decf001f59a8856e5424bf844c"
+      },
+      "sha256": "f864b07e4f7ce6e5de4b79e0d6503959b6dc8b5f5dbccc53a6e651ffdba52644",
+      "sha256Local": "f864b07e4f7ce6e5de4b79e0d6503959b6dc8b5f5dbccc53a6e651ffdba52644",
+      "fichierLocal": "20261202100016_app_20261204_planning_supprimer.sql",
+      "dependances": [
+        "20261204_planning_operations_atomiques"
+      ],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-04",
+        "par": "lot P0-B-E3 (E3-05, étape 1)",
+        "constats": [
+          "Migration additive : une fonction neuve, public.planning_supprimer(text, jsonb). Aucune table, colonne, policy ni déclencheur existant n'est modifié ; aucune donnée n'est touchée par la migration. La policy shifts_delete reste en place : rien n'est fermé.",
+          "SECURITY DEFINER, search_path vide, références qualifiées ; exécution retirée à public, anon et service_role, accordée à authenticated. Reprend planning_refus et planning_verifier_acteur de 20261204_planning_operations_atomiques (dépendance technique : appliquée après elle).",
+          "Droits : planning_verifier_acteur, même expression que la policy shifts_delete (user_can_access_etab et user_peut_gerer('planning', consultant, patron, resp_cuisine, gouvernante)), plus le compte actif, profil et droits verrouillés en partage jusqu'à la fin.",
+          "Un horaire d'une autre maison suit le chemin d'un horaire absent : ni verrou, ni effacement, même réponse (ignores) et aucun refus « modifié » même avec une version fausse. Un horaire déjà effacé ne fait pas échouer la demande : la rejouer n'écrit rien de plus.",
+          "Version facultative par horaire (maj, updated_at lu par l'écran) relue sous verrou de ligne : un horaire changé refuse toute la demande (40001, PLANNING_APERCU_PERIME, indice modifie). Pour le reste, la règle de la policy : un horaire pointé, d'un jour passé ou d'une personne partie se supprime comme aujourd'hui ; aucun refus neuf sans arbitrage.",
+          "Concurrence : verrou consultatif de transaction par maison et par jour des horaires effacés, même clé que planning_appliquer, pris dans l'ordre des jours, puis FOR UPDATE sur les lignes de la maison. Aucun verrou global.",
+          "Démontré par devenv/tests/planning-supprimer.test.mjs (commit f32b0159, sept tests, chemin de l'écran suppressionHoraires.js avec le jeton du compte) : droits, compte désactivé, sans session, clé de service, autre maison, version, paramètres et bornes, rejeu, attente derrière planning_appliquer sur le même jour (environ 3 s) et refus après une modification validée pendant l'attente.",
+          "Retour arrière : 20261204_planning_supprimer.rollback.sql retire la fonction ; interdit tant que la suppression directe sur shifts est fermée (étape 2 d'E3-05), sinon le planning n'aurait plus aucun chemin pour supprimer."
+        ]
+      },
+      "production": {
+        "statut": "non-appliquee",
+        "preuves": [
+          "Écrite dans le lot local P0-B-E3 le 04.12.2026, branche hi-p0b-e3 non poussée ; application en production par Jérémy seulement, à l'étape 2, après le moteur et avant le front V2 qui l'appelle (docs/human-intelligence/P0-B-E3-PROCEDURE-LIVRAISON.md)."
+        ]
+      },
+      "effets": [
+        "fonction:public.planning_supprimer"
+      ],
+      "livraison": {
+        "etapeProduction": 2,
+        "prerequisFonctionnels": [
+          "Étape 1 faite. Migration additive : le front en ligne ne l'appelle pas encore."
+        ],
+        "validation": "devenv/tests/planning-supprimer.test.mjs.",
+        "retourArriere": "20261204_planning_supprimer.rollback.sql retire la fonction ; interdit tant qu'a2 est posée, sinon le planning n'aurait plus aucun chemin pour supprimer."
+      }
+    },
+    {
+      "id": "20261204_compatibilite_clients",
+      "source": {
+        "gitCommit": "12c4ef545cca822676ab73a5d0e269a9eca21d72",
+        "gitRef": "hi-p0b-e3 (branche locale, non poussée)",
+        "chemin": "supabase/migrations/20261204_compatibilite_clients.sql",
+        "blob": "1e86d04b0939fb726cfb66b536511d41338bb0ea"
+      },
+      "sha256": "754b514f26eb8c3af79ef16a5265dc2e2b344776b9deb67d027135d8ff35a1e8",
+      "sha256Local": "754b514f26eb8c3af79ef16a5265dc2e2b344776b9deb67d027135d8ff35a1e8",
+      "fichierLocal": "20261202100017_app_20261204_compatibilite_clients.sql",
+      "dependances": [],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-04",
+        "par": "lot P0-B-E3 (E3-03, registre B)",
+        "constats": [
+          "Migration additive : une table neuve, public.compatibilite_capacites, et une fonction de lecture, public.compatibilite_lire(). Rien de l'existant n'est modifié, aucune donnée n'est touchée ; la table naît vide (tous les clients compatibles, comme aujourd'hui).",
+          "Le client n'écrit jamais : RLS activée sans aucune policy, tous les droits de la table retirés à public, anon et authenticated. Une ligne s'écrit par migration ou par Jérémy en SQL.",
+          "Lecture : compatibilite_lire, SECURITY DEFINER, search_path vide, références qualifiées, exécution retirée à public, anon et service_role, accordée à authenticated seulement. La page de connexion n'en a pas besoin (avant la connexion, aucune opération du registre n'est possible) ; la borne de pointage (anon) ne la lit pas, un pointage n'est jamais suspendu.",
+          "Données : capacité fonctionnelle (nom pointé, borné), niveau 1 à 3, module, opérations suspendues (20 au plus, sans valeur nulle), message de 280 caractères au plus. Ni appareil, ni personne, ni navigation, ni version de build.",
+          "Coordination seulement : une valeur déclarée par un client ne prouve rien ; un ancien client sans le mécanisme ne lit jamais le registre. Toute protection reste dans les refus du serveur, opération par opération.",
+          "Démontré par devenv/tests/compatibilite.test.mjs (droits de la table et de la fonction, anon refusé, lecture d'un compte connecté, aucune écriture par l'API pour aucun rôle) et src/pwa/compatibilite.test.mjs (trois niveaux, registre illisible ou plus récent, fonction absente, erreur passagère).",
+          "Retour arrière : 20261204_compatibilite_clients.rollback.sql retire la fonction puis la table ; le front tolère l'absence de la fonction et revient à l'état d'avant."
+        ]
+      },
+      "production": {
+        "statut": "non-appliquee",
+        "preuves": [
+          "Écrite dans le lot local P0-B-E3 le 04.12.2026, branche hi-p0b-e3 non poussée ; application en production par Jérémy seulement, à l'étape 2, obligatoirement avant le front V2 (remarque 2 du Product Architect). Le front tolère son absence (PGRST202, 42883), ce qui ne dispense pas de l'ordre (docs/human-intelligence/P0-B-E3-PROCEDURE-LIVRAISON.md)."
+        ]
+      },
+      "effets": [
+        "fonction:public.compatibilite_lire",
+        "table:public.compatibilite_capacites",
+        "table:public.compatibilite_capacites+"
+      ],
+      "livraison": {
+        "etapeProduction": 2,
+        "prerequisFonctionnels": [
+          "Obligatoire avant le front V2 (remarque 2 du Product Architect, 04.12.2026) : le front tolère son absence, mais produirait volontairement des erreurs au montage et à chaque contrôle périodique. Le registre coordonne les clients à jour ; il ne protège aucun ancien client et n'est jamais une autorisation de sécurité."
+        ],
+        "validation": "devenv/tests/compatibilite.test.mjs, src/pwa/compatibilite.test.mjs.",
+        "retourArriere": "20261204_compatibilite_clients.rollback.sql retire la fonction puis la table ; le front tolère l'absence de la fonction. Jamais pendant qu'une capacité du registre demande un niveau 2 ou 3 sans l'avoir d'abord baissée."
+      }
+    },
+    {
+      "id": "20261204b_planning_fermeture_suppression",
+      "source": {
+        "gitCommit": "c0116798ed1feacde3275d52b828e2b0fc77713c",
+        "gitRef": "hi-p0b-e3 (branche locale, non poussée)",
+        "chemin": "supabase/migrations/20261204b_planning_fermeture_suppression.sql",
+        "blob": "97f4d82f9691b17fb7547f46d1f74fd6f7274ebd"
+      },
+      "sha256": "e5e1c0c92febb1409433a4f6b6caf14d5a55d7f7de1e4afa6254e967da72a9fa",
+      "sha256Local": "e5e1c0c92febb1409433a4f6b6caf14d5a55d7f7de1e4afa6254e967da72a9fa",
+      "fichierLocal": "20261202100018_app_20261204b_planning_fermeture_suppression.sql",
+      "dependances": [
+        "20261204_planning_supprimer"
+      ],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-04",
+        "par": "lot P0-B-E3 (E3-05 étape 2, option a2 tranchée par le Lead sur délégation de Jérémy)",
+        "constats": [
+          "Changement de droits, pas une migration additive : retire le droit DELETE de authenticated sur public.shifts. La policy shifts_delete reste en place, inerte sans le droit ; aucune table, colonne, fonction ni déclencheur n'est modifié ; aucune donnée n'est touchée.",
+          "Garde d'ordre : la migration lève PLANNING_FERMETURE_SANS_SUPPRIMER et ne change rien si public.planning_supprimer(text, jsonb) manque. Dépendance de production : 20261204_planning_supprimer appliquée et front qui supprime par elle (suppressionHoraires.js) déployé avant.",
+          "Effets mesurés en local : le front actuel supprime par planning_supprimer et remplace par planning_appliquer (SECURITY DEFINER) ; un bundle d'avant le moteur (V0, 1603b15e) voit Remplacer et la suppression d'un horaire refusés (42501), le refus s'affiche, rien n'est effacé ni ajouté ; la suppression d'une maison efface toujours ses horaires en cascade ; clé de service, Edge Functions et pg_cron inchangés.",
+          "L'application historique (/index.html avec components/) n'existe qu'en développement : en production, productionIndexPlugin (vite.config.js) copie vite-index.html sur index.html dans dist-vite, sans components/.",
+          "anon garde ses droits de table sur shifts, sans policy qui les ouvre : hors du périmètre arbitré.",
+          "Démontré par devenv/tests/planning-fermeture-suppression.test.mjs (état livré, sans fermeture et a1 mesurés et remis octet pour octet ; migration rejouée, retirée, reprise, refusée sans planning_supprimer), devenv/tests/planning-atomique.test.mjs (suppression directe refusée sur-le-champ, ancien chemin arrêté dès l'effacement) et e2e/pwa/anciens-clients-planning.pwa.mjs (vrai V0 installé : refus visible, semaine intacte).",
+          "Retour arrière : 20261204b_planning_fermeture_suppression.rollback.sql rend le droit DELETE ; relacl revient à l'identique. Retirer d'abord la garde de chevauchement si elle est posée."
+        ]
+      },
+      "production": {
+        "statut": "non-appliquee",
+        "preuves": [
+          "Écrite dans le lot local P0-B-E3 le 04.12.2026, branche hi-p0b-e3 non poussée ; application en production par Jérémy seulement, après planning_supprimer et le front V2, avant B-02A et la garde (docs/human-intelligence/P0-B-E3-LIVRAISON-2026-12-04.md, section 21)."
+        ]
+      },
+      "effets": [
+        "table:public.shifts"
+      ],
+      "livraison": {
+        "etapeProduction": 4,
+        "prerequisFonctionnels": [
+          "Front V2 en ligne (étape 3) : il supprime par planning_supprimer et remplace par planning_appliquer. Un ancien front (V0) voit alors Remplacer et la suppression refusés, le refus s'affiche, rien n'est effacé : indisponibilité acceptée, préférable à une perte."
+        ],
+        "validation": "devenv/tests/planning-fermeture-suppression.test.mjs, e2e/pwa/anciens-clients-planning.pwa.mjs (vrai V0 installé).",
+        "retourArriere": "20261204b_planning_fermeture_suppression.rollback.sql rend le droit DELETE à authenticated. Il réintroduit le chemin destructeur de V0 : jamais pour accompagner un retour arrière du front (Instant Rollback Vercel), seulement après le retrait de la garde de chevauchement puis de B-02A, sur décision écrite de Jérémy, hors service. Le retour sûr après a2 est un front V2 antérieur, pas un ancien bundle avec les anciens droits."
+      }
+    },
+    {
+      "id": "20261203_horaires_affectation_garde",
+      "source": {
+        "gitCommit": "878741a039fe51cf2d2418587d23c16ca8872776",
+        "gitRef": "hi-p0b24-audit (branche locale, non poussée)",
+        "chemin": "supabase/migrations/20261203_horaires_affectation_garde.sql",
+        "blob": "aa65e126c401b21cdf6830e6b1cc2866d3e03765"
+      },
+      "sha256": "15f80c3725a96985ab641390d5577ca5b967d26e1604b92b96989b2f140d1823",
+      "sha256Local": "15f80c3725a96985ab641390d5577ca5b967d26e1604b92b96989b2f140d1823",
+      "fichierLocal": "20261202100019_app_20261203_horaires_affectation_garde.sql",
+      "dependances": [
+        "20261204b_planning_fermeture_suppression"
+      ],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-04",
+        "par": "lot P0-B-02 ; garde d'ordre ajoutée dans le lot P0-B-24-PRE (décision 8 du Product Architect, 04.12.2026)",
+        "constats": [
+          "Changement de comportement, pas une migration additive : la base devient plus stricte. Un déclencheur AFTER INSERT OR UPDATE OF user_id, etablissement_id, date, debut, fin, par ligne, sur shifts refuse un horaire dont la personne n'a pas la maison dans etablissement_ids ou dont le compte est désactivé.",
+          "Contrôle à l'ajout, au changement de personne ou de maison, et au changement de date ou d'heures qui place le début dans le futur (heure du serveur, Europe/Zurich). Correction d'un horaire passé, personne et maison inchangées, permise.",
+          "SECURITY DEFINER, search_path vide, références qualifiées, aucun droit d'exécution hors propriétaire. Refus explicite (23514, code dans DETAIL), aucune ligne ignorée. Part après les policies : un compte sans accès reçoit leur refus, inchangé. S'applique au rôle de service et aux fonctions SECURITY DEFINER (42501 pour un compte connecté sans accès à la maison).",
+          "Aucune donnée modifiée ni supprimée ; relevé NOTICE des horaires existants hors règle. Gardes sur les colonnes et le nom du déclencheur ; idempotente ; begin et commit dans le fichier ; lock_timeout 3 s. Essayée en local : application, rejeu, retour arrière, rejeu du retour, reprise, dans une transaction annulée.",
+          "Garde d'ordre (lot P0-B-24-PRE, commit 878741a0) : la migration lève HORAIRES_AFFECTATION_SANS_PREREQUIS et ne change rien tant que les prérequis serveur ne sont pas effectivement en place, lus dans le catalogue : planning_appliquer, planning_annuler et planning_supprimer présentes, SECURITY DEFINER, exécutables par authenticated et pas par anon ; authenticated sans droit DELETE sur public.shifts, ni en propre, ni par PUBLIC, ni par un rôle hérité (has_table_privilege). Le message liste ce qui manque. Fonction et déclencheur inchangés.",
+          "Démontré par devenv/tests/planning-b02a-garde-ordre.test.mjs : les six configurations de la décision 8 (B-02A seule, moteur seul, planning_supprimer sans a2 refusées ; configuration complète appliquée ; a2 puis droit DELETE réaccordé refusée ; rejeu idempotent), plus PUBLIC et rôle hérité (refus) et trois cas où le nom des fonctions est là sans leurs propriétés (droit retiré à authenticated, droit accordé à anon, SECURITY INVOKER : refus). Chaque configuration dans une transaction annulée, schéma relu après.",
+          "Prérequis de production : le moteur atomique, planning_supprimer, le front V2 et la fermeture a2 en place avant elle (vérifiés par la garde, sauf le front, prérequis opérationnel) ; la proposition front du planning de P0-B-02 (la duplication écarte les personnes qui ne sont plus actives dans la maison) revue, acceptée par Jérémy et en ligne avant elle ; sans elle, la duplication de semaine échoue en entier quand la semaine source contient un horaire d'une personne partie."
+        ]
+      },
+      "production": {
+        "statut": "non-appliquee",
+        "preuves": [
+          "Écrite dans le lot local P0-B-02 le 03.12.2026, branche hi-p0b-02 non poussée ; garde d'ordre ajoutée dans le lot local P0-B-24-PRE le 04.12.2026, branche hi-p0b24-audit non poussée. Application en production par Jérémy seulement, hors service, après a2 (la garde le vérifie) et avant la garde de chevauchement."
+        ]
+      },
+      "effets": [
+        "declencheur:public.shifts.trg_shifts_verif_affectation",
+        "fonction:public.shifts_verif_affectation"
+      ],
+      "livraison": {
+        "etapeProduction": 5,
+        "prerequisFonctionnels": [
+          "Front V2 en ligne : la garde d'ordre vérifie le moteur, planning_supprimer et a2, jamais le déploiement du front.",
+          "Proposition front du planning de P0-B-02 (la duplication écarte les personnes qui ne sont plus actives dans la maison) revue, acceptée par Jérémy et en ligne."
+        ],
+        "validation": "devenv/tests/planning-b02a-garde-ordre.test.mjs (garde d'ordre), affectations.test.mjs (règle), planning-sans-b02a.test.mjs (indépendance du moteur).",
+        "retourArriere": "20261203_horaires_affectation_garde.rollback.sql retire le déclencheur et la fonction ; après le retrait de la garde de chevauchement si elle est posée, avant tout retour d'a2."
+      }
+    },
+    {
+      "id": "20261204c_planning_garde_chevauchement",
+      "source": {
+        "gitCommit": "9a97b668c383297c9d437784691066430f7c75ca",
+        "gitRef": "hi-p0b-e3 (branche locale, non poussée)",
+        "chemin": "supabase/migrations/20261204c_planning_garde_chevauchement.sql",
+        "blob": "5731b14c80bc70a7f4a652b836dffa36d41783e5"
+      },
+      "sha256": "05d2d8283a6dd90f630651b5630d26400a6cf43dc845bda3e5379d266bad96c7",
+      "sha256Local": "05d2d8283a6dd90f630651b5630d26400a6cf43dc845bda3e5379d266bad96c7",
+      "fichierLocal": "20261202100020_app_20261204c_planning_garde_chevauchement.sql",
+      "dependances": [
+        "20261204b_planning_fermeture_suppression"
+      ],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-04",
+        "par": "lot P0-B-E3 (E3-C2, variante par instruction en portée maison tranchée par le Lead sur délégation de Jérémy)",
+        "constats": [
+          "Migration additive : une fonction SECURITY DEFINER (search_path vide, aucun droit d'exécution accordé) et deux déclencheurs par instruction sur public.shifts, insertion et mise à jour. Aucune table, colonne, policy ni droit de table n'est modifié ; aucune donnée n'est touchée.",
+          "Règle : une personne ne peut avoir deux horaires qui se recoupent dans la même maison ; intervalle [début, fin), bornes jointives permises ; règle de nuit du moteur ; horaire vide ignoré ; jours passés compris ; portée maison seule. Refus 23P01, détail HORAIRE_CHEVAUCHEMENT, message en clair.",
+          "Jamais contrôlé : une mise à jour qui ne change ni la personne, ni la maison, ni le jour, ni le début, ni la fin ; les colonnes de pointage ne sont jamais lues. Les chevauchements déjà là restent tels quels (23 paires dans la maison Démo en production, relevé E3-C3 du 04.12.2026). La vitrine écrit en mode réplique et ne passe pas par la garde.",
+          "Verrous consultatifs sur les clés du moteur (planning|maison|jour, la veille, le jour et le lendemain), rassemblées pour toute l'instruction et prises triées par maison puis par jour : un ajout direct et une opération du moteur sur les mêmes jours passent l'un après l'autre. Verrou mortel résiduel dans un cas étroit (mise à jour directe d'un horaire que le moteur remplace au même moment) : refus 40P01 sans perte, accepté par le Lead, message de l'écran à relire puis réessayer.",
+          "Garde d'ordre : la migration lève PLANNING_GARDE_SANS_FERMETURE et ne change rien tant que authenticated garde le droit DELETE sur public.shifts. Dépendance de production : 20261204b_planning_fermeture_suppression appliquée avant, puis B-02A, puis cette garde.",
+          "Démontré par devenv/tests/planning-garde-chevauchement.test.mjs (garde officielle posée sur des chevauchements déjà là, comparée aux variantes par ligne et par instruction des deux portées ; migration rejouée, retirée, reprise, refusée sans a2).",
+          "Retour arrière : 20261204c_planning_garde_chevauchement.rollback.sql retire les deux déclencheurs puis la fonction ; le schéma public revient octet pour octet. À jouer avant le retour arrière de a2."
+        ]
+      },
+      "production": {
+        "statut": "non-appliquee",
+        "preuves": [
+          "Écrite dans le lot local P0-B-E3 le 04.12.2026, branche hi-p0b-e3 non poussée ; application en production par Jérémy seulement, en dernier : après le moteur, planning_supprimer et le front V2, a2 puis B-02A (docs/human-intelligence/P0-B-E3-LIVRAISON-2026-12-04.md, section 21)."
+        ]
+      },
+      "effets": [
+        "declencheur:public.shifts.trg_shifts_verif_chevauchement_ins",
+        "declencheur:public.shifts.trg_shifts_verif_chevauchement_maj",
+        "fonction:public.shifts_verif_chevauchement"
+      ],
+      "livraison": {
+        "etapeProduction": 6,
+        "prerequisFonctionnels": [
+          "Isolation READ COMMITTED sur tous les chemins qui écrivent dans shifts (prérequis formel de la garde, addendum B du Product Architect) : relevé à faire à l'étape 6, voir la procédure.",
+          "Nouveau relevé agrégé des chevauchements avant l'étape (E3-C3 refait, lecture seule, accord écrit de Jérémy)."
+        ],
+        "validation": "devenv/tests/planning-garde-chevauchement.test.mjs, planning-concurrence-e3.test.mjs.",
+        "retourArriere": "20261204c_planning_garde_chevauchement.rollback.sql retire les deux déclencheurs puis la fonction ; à jouer avant tout retour de B-02A et d'a2."
+      }
+    },
+    {
+      "id": "20261205_etablissements_suppression_fermee",
+      "source": {
+        "gitCommit": "2bd455d827a503c3dc80d8cc4b21d2c5abf745dd",
+        "gitRef": "hi-p0b-e3b (branche locale, non poussée)",
+        "chemin": "supabase/migrations/20261205_etablissements_suppression_fermee.sql",
+        "blob": "e9824cd150c9ba7ecf15822dc15dce283e8a0921"
+      },
+      "sha256": "c14f420e5b7fe82f35e9a5d3182678ed8493e5612983b4abd64c8a3c5ba20f6c",
+      "sha256Local": "c14f420e5b7fe82f35e9a5d3182678ed8493e5612983b4abd64c8a3c5ba20f6c",
+      "fichierLocal": "20261202100021_app_20261205_etablissements_suppression_fermee.sql",
+      "dependances": [],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-04",
+        "par": "lot P0-B-E3-B-CORRECTIF (étage P0, décision D-E3B-2 du Lead)",
+        "constats": [
+          "Policies seulement : etabs_write (ALL, authenticated, current_user_role() = 'consultant') retirée, etabs_insert (INSERT) et etabs_update (UPDATE) créées à la même condition, aucune policy DELETE ; DELETE retiré à authenticated sur public.etablissements. etabs_read, les autres droits et les données ne changent pas.",
+          "Gardes : refus nommé ETABLISSEMENTS_FERMETURE_FORME si les policies ne sont ni dans l'état d'avant (instantané du 02.12.2026) ni dans l'état d'après, ou si etabs_read diffère ; transaction annulée (ETABLISSEMENTS_FERMETURE_DROITS) si authenticated ou anon garde DELETE par PUBLIC ou par un rôle hérité, ou si INSERT, UPDATE ou SELECT manquent. lock_timeout de 3 s.",
+          "Aucune dépendance technique : les objets lus (current_user_role, user_can_access_etab, la table) sont dans la structure de référence. Rejouable : l'état d'après est accepté et reconduit à l'identique.",
+          "TRUNCATE reste accordé à authenticated (audit TRUNCATE en B2). La cascade d'une suppression par le propriétaire de la table ou par la clé de service est inchangée."
+        ]
+      },
+      "production": {
+        "statut": "appliquee",
+        "verification": "catalogue-production-lecture-seule",
+        "migrationVersion": "20261204215756",
+        "appliedAt": "2026-12-04T21:57:56Z",
+        "verifiedOn": "2026-12-05",
+        "releve": "contrôles après application en lecture seule par la session de supervision, avec l'accord écrit de Jérémy (DJ-E3B-1) ; consignés par la revue du Lead du 05.12.2026.",
+        "preuves": [
+          "Revue du Lead du 05.12.2026, contrôles après application conformes (docs/human-intelligence/P0-B-24-CORRECTIF-ETAPE4-REVUE-LEAD-2026-12-05.md, rappel final).",
+          "Historique supabase_migrations.schema_migrations : version 20261204215756 (21:57:56 UTC, 22 h 57 à Zurich, le 04.12.2026).",
+          "Policies etabs_insert, etabs_read et etabs_update, sans etabs_write ; aucun droit DELETE pour authenticated ni pour anon ; 8 maisons.",
+          "Écrite dans le lot local P0-B-E3-B-CORRECTIF le 04.12.2026, branche hi-p0b-e3b non poussée ; application en production par Jérémy seulement, hors de la chaîne HI (DJ-E3B-1), après le relevé D-E3B-5 (docs/human-intelligence/P0-B-E3-B-CORRECTIF-2026-12-04.md)."
+        ],
+        "deploymentOrderVerified": false,
+        "limites": [
+          "Effets relevés : policies et droits de public.etablissements seulement ; l'empreinte du fichier appliqué n'est pas rapportée dans ce manifeste.",
+          "Aucun front requis. La phrase de maintenance du lot part avec le front de la chaîne HI : l'ordre migration avant front sera acquis à ce moment, il n'est pas relevé ici."
+        ]
+      },
+      "effets": [
+        "policy:public.etablissements.etabs_insert",
+        "policy:public.etablissements.etabs_update",
+        "policy:public.etablissements.etabs_write",
+        "table:public.etablissements"
+      ],
+      "livraison": {
+        "etapeProduction": "hors chaîne HI : mise en production anticipée de l'étage P0 (DJ-E3B-1), indépendante des étapes 0 à 7 du Planning d'E3",
+        "prerequisFonctionnels": [
+          "Relevé D-E3B-5 en lecture seule juste avant (policies et droits de public.etablissements, comptes consultant actifs, règles des clés étrangères), sur accord écrit de Jérémy.",
+          "Aucun front requis : le front en ligne et les anciens bundles enregistrent toujours (upsert) ; leur « Supprimer l'établissement » reçoit un refus 42501 affiché, rien n'est effacé."
+        ],
+        "validation": "devenv/tests/etablissements-consultant.test.mjs, devenv/tests/etablissements-suppression-garde.test.mjs, devenv/tests/planning-fermeture-suppression.test.mjs (cascade par la clé de service), e2e/pwa/etablissement-suppression-fermee.pwa.mjs (vrai V1 installé).",
+        "retourArriere": "20261205_etablissements_suppression_fermee.rollback.sql recrée etabs_write et rend DELETE à authenticated. Il rouvre le chemin destructeur : seulement sur décision écrite de Jérémy, hors service, jamais pour accompagner un retour arrière du front (le front reste compatible avec la fermeture)."
+      }
+    },
+    {
+      "id": "20261205b_achats_documents_droits",
+      "source": {
+        "gitCommit": "690712c7bc0d320410a4dfc33c680acb8f24be14",
+        "gitRef": "hi-p0b24-correctif (branche locale, non poussée)",
+        "chemin": "supabase/migrations/20261205b_achats_documents_droits.sql",
+        "blob": "2c63da8d1b02d7e3c53c8a6b2678d3ee36a7ebc7"
+      },
+      "sha256": "d3e5c9367f28b55331120bfc998625a1a4015443bf6ff03f4edc8ae2f1e6eb32",
+      "sha256Local": "d3e5c9367f28b55331120bfc998625a1a4015443bf6ff03f4edc8ae2f1e6eb32",
+      "fichierLocal": "20261202100022_app_20261205b_achats_documents_droits.sql",
+      "dependances": [
+        "20261203_documents_ecriture_droits"
+      ],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-04",
+        "par": "lot P0-B-24-CORRECTIF (étapes 1 à 3, décisions D-24-1 à D-24-7 du Lead)",
+        "constats": [
+          "Policies de public.achats_documents réécrites pour authenticated : lecture inchangée (maison, B2) ; insertion à qui ouvre l'Inventaire (user_peut_ouvrir) ; modification à qui ouvre l'Inventaire ou règle les factures (user_peut_gerer sur factures_achat) ; suppression à « Modifier » de l'Inventaire (user_peut_gerer).",
+          "Déclencheur achats_documents_garde_colonnes (BEFORE INSERT OR UPDATE, SECURITY INVOKER, search_path vide) : maison fixe (23514 ACHATS_ETABLISSEMENT_FIXE), created_by posé par la base à l'insertion et conservé ensuite, exclusion réservée à « Modifier » de l'Inventaire, à la création comme à la modification (le renvoi par upsert d'un document déjà exclu reste permis), facture réglée figée sur exclu, type, HT, fournisseur et numéro sauf pour qui règle les factures (P0-B-24-03, 42501).",
+          "Journal d'activité : journal_activite_log() branché en AFTER INSERT OR UPDATE OR DELETE (opération, acteur, colonnes modifiées).",
+          "Gardes : ACHATS_DROITS_FORME refuse si les policies ne sont ni dans l'état d'avant ni dans l'état d'après, si les déclencheurs du règlement et de la TVA ne sont pas tous deux actifs ou si une fonction de droits ou du journal manque (user_peut_ouvrir(text, text[]) vient de P0-B-11) ; ACHATS_DROITS_EFFECTIFS annule si anon garde un droit (direct ou hérité) ou si authenticated perd SELECT, INSERT, UPDATE ou DELETE. lock_timeout de 3 s. Rejouable : l'état d'après est reconduit à l'identique.",
+          "Compatibilité : l'upsert de l'écran en ligne et des anciens bundles passe pour qui ouvre l'Inventaire (une facture réglée revient inchangée) ; la Comptabilité règle et rapproche toujours. Signatures relevées : user_peut_ouvrir(text, text[]) et user_peut_gerer(text, text[])."
+        ]
+      },
+      "production": {
+        "statut": "non-appliquee",
+        "preuves": [
+          "Écrite dans le lot local P0-B-24-CORRECTIF le 04.12.2026, branche hi-p0b24-correctif non poussée ; application en production par Jérémy seulement, sur son feu vert écrit, après ses dépendances (docs/human-intelligence/P0-B-24-CORRECTIF-2026-12-04.md)."
+        ]
+      },
+      "effets": [
+        "declencheur:public.achats_documents.achats_documents_garde_colonnes",
+        "declencheur:public.achats_documents.trg_journal_activite",
+        "fonction:public.achats_documents_garde_colonnes",
+        "policy:public.achats_documents.achats_doc_del",
+        "policy:public.achats_documents.achats_doc_ins",
+        "policy:public.achats_documents.achats_doc_upd"
+      ],
+      "livraison": {
+        "etapeProduction": "à fixer à l'intégration du lot (point d'arrêt avant le front, étape 4) ; ordre : P0-B-11, P0-B-23 et P0-B-20 d'abord, puis les étapes 1, 2 et 3 de P0-B-24 dans cet ordre",
+        "prerequisFonctionnels": [
+          "Aucune des dépendances n'est en production au 04.12.2026 : P0-B-11 (20261203_documents_ecriture_droits), P0-B-23 (20261204_documents_fichiers_orphelins) et P0-B-20 (20261203_comptes_desactives) attendent leur propre mise en production.",
+          "Aucun front requis : le front en ligne et les anciens bundles continuent d'enregistrer ; un geste désormais refusé reçoit une erreur affichée ou une réponse not_applied, rien n'est effacé."
+        ],
+        "validation": "devenv/tests/achats-inventaire-audit.test.mjs (comportement), devenv/tests/achats-inventaire-garde.test.mjs (schéma), devenv/tests/documents.test.mjs, devenv/tests/confidentialite-documents.test.mjs, devenv/tests/desactivation.test.mjs, devenv/scripts/audit-p0b24-matrice.mjs.",
+        "retourArriere": "20261205b_achats_documents_droits.rollback.sql recrée les quatre policies maison seule (rôle public, état de l'instantané) et retire le déclencheur de garde, sa fonction et le journal. Il se joue avant le retour arrière de P0-B-11, qui est refusé par la base tant que cette étape lit user_peut_ouvrir."
+      }
+    },
+    {
+      "id": "20261205c_achats_pieces_confidentialite",
+      "source": {
+        "gitCommit": "e587c230ef0c289fd2279ba97bc54a4e5e16cf3f",
+        "gitRef": "hi-p0b24-correctif (branche locale, non poussée)",
+        "chemin": "supabase/migrations/20261205c_achats_pieces_confidentialite.sql",
+        "blob": "ef7f62645a755b2d695ae2f9274941f185de4974"
+      },
+      "sha256": "c8a0b4fd5553fe7106d587816f2dced1f9b545bcc7111b686ebc7befa21b48bc",
+      "sha256Local": "c8a0b4fd5553fe7106d587816f2dced1f9b545bcc7111b686ebc7befa21b48bc",
+      "fichierLocal": "20261202100023_app_20261205c_achats_pieces_confidentialite.sql",
+      "dependances": [
+        "20261203_documents_ecriture_droits",
+        "20261204_documents_fichiers_orphelins"
+      ],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-04",
+        "par": "lot P0-B-24-CORRECTIF (étapes 1 à 3, décisions D-24-1 à D-24-7 du Lead)",
+        "constats": [
+          "Deux fonctions de P0-B-23 réécrites, mêmes signatures, mêmes droits : document_fichier_lisible lit une pièce d'achat pour qui ouvre l'Inventaire ou la Comptabilité ; sans document, pour le déposant ou « Modifier » de l'Inventaire. documents_stockage_ecriture accepte un dépôt seulement dans un dossier vide ou ne contenant que les pièces du déposant ; la pièce d'un document enregistré n'est retirée par aucun compte (D-24-3).",
+          "Garde de forme : refus nommé si les deux fonctions ne sont ni dans la forme de P0-B-23 ni dans la forme livrée (empreintes des corps), ou si les policies du stockage diffèrent ; garde de droits : exécution refusée à anon, y compris par un rôle hérité. lock_timeout de 3 s.",
+          "Constat transmis au Lead : un rejeu de P0-B-23 après cette étape rend document_fichier_lisible à sa forme de P0-B-23 sans refus (lecture des pièces à toute la maison). L'ordre de production l'évite ; une garde dans P0-B-23 reste à décider."
+        ]
+      },
+      "production": {
+        "statut": "non-appliquee",
+        "preuves": [
+          "Écrite dans le lot local P0-B-24-CORRECTIF le 04.12.2026, branche hi-p0b24-correctif non poussée ; application en production par Jérémy seulement, sur son feu vert écrit, après ses dépendances (docs/human-intelligence/P0-B-24-CORRECTIF-2026-12-04.md)."
+        ]
+      },
+      "effets": [
+        "fonction:public.document_fichier_lisible",
+        "fonction:public.documents_stockage_ecriture"
+      ],
+      "livraison": {
+        "etapeProduction": "à fixer à l'intégration du lot (point d'arrêt avant le front, étape 4) ; ordre : P0-B-11, P0-B-23 et P0-B-20 d'abord, puis les étapes 1, 2 et 3 de P0-B-24 dans cet ordre",
+        "prerequisFonctionnels": [
+          "Aucune des dépendances n'est en production au 04.12.2026 : P0-B-11 (20261203_documents_ecriture_droits), P0-B-23 (20261204_documents_fichiers_orphelins) et P0-B-20 (20261203_comptes_desactives) attendent leur propre mise en production.",
+          "Aucun front requis : le front en ligne et les anciens bundles continuent d'enregistrer ; un geste désormais refusé reçoit une erreur affichée ou une réponse not_applied, rien n'est effacé."
+        ],
+        "validation": "devenv/tests/achats-inventaire-audit.test.mjs (comportement), devenv/tests/achats-inventaire-garde.test.mjs (schéma), devenv/tests/documents.test.mjs, devenv/tests/confidentialite-documents.test.mjs, devenv/tests/desactivation.test.mjs, devenv/scripts/audit-p0b24-matrice.mjs.",
+        "retourArriere": "20261205c_achats_pieces_confidentialite.rollback.sql rend les deux fonctions à leur forme de P0-B-23 à l'identique (empreintes vérifiées). À jouer avant le retour arrière de P0-B-23."
+      }
+    },
+    {
+      "id": "20261205d_inventaire_droits_gestes",
+      "source": {
+        "gitCommit": "9dffac83e13c6f3bd105d6ef0cc93ee60c33d962",
+        "gitRef": "hi-p0b24-correctif (branche locale, non poussée)",
+        "chemin": "supabase/migrations/20261205d_inventaire_droits_gestes.sql",
+        "blob": "f1f8d3da41ae222798c9473db68f32e5bddf88bd"
+      },
+      "sha256": "80e48eb9054400059e854fd90205ee583c492079a1a441df3a445e9895d78a1e",
+      "sha256Local": "80e48eb9054400059e854fd90205ee583c492079a1a441df3a445e9895d78a1e",
+      "fichierLocal": "20261202100024_app_20261205d_inventaire_droits_gestes.sql",
+      "dependances": [
+        "20261203_documents_ecriture_droits",
+        "20261203_comptes_desactives"
+      ],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-04",
+        "par": "lot P0-B-24-CORRECTIF (étapes 1 à 3, décisions D-24-1 à D-24-7 du Lead)",
+        "constats": [
+          "Colonne raison (text, nullable) ajoutée aux deux journaux hors ligne ; policies de modification des journaux retirées, insertion limitée aux lignes non appliquées sans raison : les journaux ne se remplissent que par les RPC (P0-B-24-17).",
+          "Policies de public.inventaires : insertion et modification à qui ouvre l'Inventaire, suppression à « Modifier » ; lecture inchangée. Déclencheur inventaires_garde (SECURITY INVOKER, search_path vide) : un inventaire ne change pas de maison (23514, INVENTAIRE_ETABLISSEMENT_FIXE) ; un inventaire validé est figé (lignes, valeur, date), réouverture réservée à « Modifier », valide_par posé par la base.",
+          "Trois RPC (inventaire_saisir_stock, inventaire_saisir_stock_zone, inventaire_modifier_ligne) passées en SECURITY DEFINER avec search_path vide et noms qualifiés, mêmes signatures ; contrôles dans l'ordre : rejeu par client_uuid (duplicate), inventaire absent, hors maison (journalisé hors_maison, répondu inventaire_absent), page Inventaire absente, inventaire validé ; chaque refus est journalisé avant la réponse. Le calcul est celui d'avant. +3 SECURITY DEFINER exécutables par authenticated, justifiés dans l'en-tête : sans eux, les journaux devraient rester ouverts en écriture au client.",
+          "Gardes : INVENTAIRE_DROITS_FORME refuse si les RPC, les policies de inventaires ou celles des journaux ne sont ni dans l'état d'avant (forme posée par P0-B-20) ni dans l'état d'après, si une colonne raison existe sous un autre type ou si une fonction de droits manque ; INVENTAIRE_DROITS_EFFECTIFS annule si anon peut exécuter une RPC ou garde un droit sur une table, ou si authenticated perd un droit attendu. lock_timeout de 3 s.",
+          "Constat transmis au Lead : un rejeu de P0-B-20 après cette étape recrée les policies de modification des journaux sans refus (P0-B-24-17 rouvert). P0-B-20 passe avant, jamais après."
+        ]
+      },
+      "production": {
+        "statut": "non-appliquee",
+        "preuves": [
+          "Écrite dans le lot local P0-B-24-CORRECTIF le 04.12.2026, branche hi-p0b24-correctif non poussée ; application en production par Jérémy seulement, sur son feu vert écrit, après ses dépendances (docs/human-intelligence/P0-B-24-CORRECTIF-2026-12-04.md)."
+        ]
+      },
+      "effets": [
+        "colonne:public.inventaire_modifs_offline.raison",
+        "colonne:public.inventaire_saisies_offline.raison",
+        "declencheur:public.inventaires.inventaires_garde",
+        "fonction:public.inventaire_modifier_ligne",
+        "fonction:public.inventaire_saisir_stock",
+        "fonction:public.inventaire_saisir_stock_zone",
+        "fonction:public.inventaires_garde",
+        "policy:public.inventaire_modifs_offline.inventaire_modifs_offline_insert_own",
+        "policy:public.inventaire_modifs_offline.inventaire_modifs_offline_update_own",
+        "policy:public.inventaire_saisies_offline.inventaire_saisies_offline_insert_own",
+        "policy:public.inventaire_saisies_offline.inventaire_saisies_offline_update_own",
+        "policy:public.inventaires.inventaires_delete",
+        "policy:public.inventaires.inventaires_insert",
+        "policy:public.inventaires.inventaires_update"
+      ],
+      "livraison": {
+        "etapeProduction": "à fixer à l'intégration du lot (point d'arrêt avant le front, étape 4) ; ordre : P0-B-11, P0-B-23 et P0-B-20 d'abord, puis les étapes 1, 2 et 3 de P0-B-24 dans cet ordre",
+        "prerequisFonctionnels": [
+          "Aucune des dépendances n'est en production au 04.12.2026 : P0-B-11 (20261203_documents_ecriture_droits), P0-B-23 (20261204_documents_fichiers_orphelins) et P0-B-20 (20261203_comptes_desactives) attendent leur propre mise en production.",
+          "Aucun front requis : le front en ligne et les anciens bundles continuent d'enregistrer ; un geste désormais refusé reçoit une erreur affichée ou une réponse not_applied, rien n'est effacé."
+        ],
+        "validation": "devenv/tests/achats-inventaire-audit.test.mjs (comportement), devenv/tests/achats-inventaire-garde.test.mjs (schéma), devenv/tests/documents.test.mjs, devenv/tests/confidentialite-documents.test.mjs, devenv/tests/desactivation.test.mjs, devenv/scripts/audit-p0b24-matrice.mjs.",
+        "retourArriere": "20261205d_inventaire_droits_gestes.rollback.sql retire le déclencheur et sa fonction, rend les policies de inventaires et des journaux à leur forme de P0-B-20 et les trois RPC à leur définition de l'instantané (SECURITY INVOKER, search_path public, pg_temp, mêmes droits) ; la colonne raison reste (additive). À jouer avant le retour arrière de P0-B-11."
+      }
+    },
+    {
+      "id": "20261205e_documents_fichiers_correctif",
+      "source": {
+        "gitCommit": "d28096f9322d4a87a73032f344439d9ce87f4bca",
+        "gitRef": "hi-b1qa (lot P0-B-23 correctif, branche poussée sans déploiement)",
+        "chemin": "supabase/migrations/20261205e_documents_fichiers_correctif.sql",
+        "blob": "b661ac14f0a468e7c33370792df40c433af20e6e"
+      },
+      "sha256": "ffc6e2d2148ce6ad73ff17218df8246411729a2fcb31d1fb086dd87e3f4f2bf8",
+      "sha256Local": "ffc6e2d2148ce6ad73ff17218df8246411729a2fcb31d1fb086dd87e3f4f2bf8",
+      "fichierLocal": "20261202100025_app_20261205e_documents_fichiers_correctif.sql",
+      "dependances": [
+        "20261204_documents_fichiers_orphelins",
+        "20261205c_achats_pieces_confidentialite"
+      ],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-05",
+        "par": "lot P0-B-23 correctif (décisions L-C-1 et L-C-2 du Lead, revues d22ec83d et 9187a65c) ; garde de volatilité (L-E-1, revue 0dc62728)",
+        "constats": [
+          "documents_stockage_ecriture : la règle « destination » (WITH CHECK d'un remplacement ou d'un déplacement) demande, hors dossier achats, un objet déjà présent au nouveau nom, lu avant l'écriture (le WITH CHECK d'un UPDATE est évalué avant que la nouvelle version de la ligne soit écrite, que la fonction soit STABLE ou VOLATILE, mesuré) : un déplacement vers un chemin référencé dont le fichier manque est refusé, aussi d'une maison à l'autre (QALC-1) ; le remplacement sur place reste permis. Texte des policies inchangé.",
+          "document_fichier_lisible : les arguments (propriétaire, date de création) ne valent que s'ils sont ceux d'un objet présent à ce chemin, sinon seule l'exception d'un dépôt de l'heure par la personne connectée, avec ses droits de dépôt, répond vrai (QALC-3) ; l'exception de dépôt se ferme quand une ligne a été retirée après le dépôt (QALC-2) ; l'exception du journal demande un retrait postérieur à la création de l'objet (QALC-4).",
+          "documents_garde_fichier : un fichier déposé puis rattaché à une ligne retirée ne se rattache plus à une ligne neuve (QALC-2, rattachement).",
+          "document_objet_visible : exécution retirée à PUBLIC, anon et authenticated (QALC-3) ; elle reste appelée par les fonctions SECURITY DEFINER. document_fichier_lisible reste exécutable par authenticated : les policies l'appellent avec les droits de l'appelant.",
+          "Gardes : DOCUMENTS_CORRECTIF_FORME refuse si les trois fonctions ne sont ni sous la forme de l'étape 2 de P0-B-24 et de P0-B-23 ni sous celle d'après, hors SECURITY DEFINER au search_path vide, si une fonction ou le journal manque, ou si les policies documents_storage_* ne sont pas celles de P0-B-23 ; DOCUMENTS_CORRECTIF_DROITS annule si les empreintes, documents_stockage_ecriture en STABLE (provolatile = 's', L-E-1, revue 0dc62728) ou les droits d'exécution d'après ne sont pas obtenus. lock_timeout de 3 s. Retour arrière gardé sur l'ordre (DOCUMENTS_CORRECTIF_RETOUR_FORME).",
+          "Constat résiduel QALE-1 transmis au Lead : le dépôt lui-même et documents_stockage_ecriture en RPC disent encore à un gestionnaire si une ligne cachée occupe un chemin exact (inhérent au contrôle d'insertion) ; document_visible en RPC répond vrai pour un identifiant inconnu ; course possible sur la réutilisation d'un chemin pendant une suppression."
+        ]
+      },
+      "production": {
+        "statut": "non-appliquee",
+        "preuves": [
+          "Écrite dans le lot local P0-B-23 correctif le 05.12.2026, branche hi-b1qa ; application en production par Jérémy seulement, sur son feu vert écrit, hors service, après ses dépendances (docs/human-intelligence/P0-B-23-CORRECTIF-2026-12-05.md)."
+        ]
+      },
+      "effets": [
+        "fonction:public.document_fichier_lisible",
+        "fonction:public.document_objet_visible",
+        "fonction:public.documents_garde_fichier",
+        "fonction:public.documents_stockage_ecriture"
+      ],
+      "livraison": {
+        "etapeProduction": "à fixer à l'intégration, hors service, sur feu vert écrit de Jérémy ; ordre : P0-B-11, P0-B-23, puis l'étape 2 de P0-B-24 (20261205c), puis ce correctif",
+        "prerequisFonctionnels": [
+          "Ses dépendances ne sont pas en production au 05.12.2026 : P0-B-23 (20261204_documents_fichiers_orphelins) et l'étape 2 de P0-B-24 (20261205c_achats_pieces_confidentialite).",
+          "Aucun front requis : le front en ligne et les anciens bundles ne déplacent aucun fichier et lisent comme avant."
+        ],
+        "validation": "devenv/tests/documents-fichiers-correctif.test.mjs (schéma), devenv/tests/stockage-deplacements.test.mjs (QA-B3), devenv/tests/documents-reserves-p0b23.test.mjs (QA-B6), devenv/tests/achats-inventaire-garde.test.mjs, devenv/tests/documents.test.mjs, devenv/tests/confidentialite-documents.test.mjs, e2e/pwa/achats-export-fiduciaire.pwa.mjs.",
+        "retourArriere": "20261205e_documents_fichiers_correctif.rollback.sql rend documents_stockage_ecriture et document_fichier_lisible de l'étape 2 de P0-B-24, documents_garde_fichier de P0-B-23 et l'exécution de document_objet_visible à authenticated ; il rouvre QALC-1 à QALC-4. À jouer avant le retour arrière de l'étape 2 de P0-B-24 et avant celui de P0-B-23 : sa garde refuse sinon."
+      }
+    }
+  ],
+  "sandboxOverlays": [
+    {
+      "fichier": "20261201000000_privileges_comme_la_prod.sql",
+      "sha256": "812c29e2b50922cbf4eaf2524f5aa606c467ece96d1f514e0d7444d513d4eece",
+      "position": "avant-snapshot",
+      "role": "droits par défaut de la pile locale ramenés à ceux de la production avant le snapshot (lot P0-A)"
+    },
+    {
+      "fichier": "20261202050000_stockage_politiques.sql",
+      "sha256": "34680ba4d1c69a445c98d10d8b30aa9279c24c7a2c193ae9e1ec56d95e3d6c56",
+      "position": "apres-snapshot",
+      "role": "policies de storage.objects reconstituées, comparées au relevé de production du 03.12.2026 (lot P0-A.1) ; contenu inchangé, rangées après le snapshot et avant les migrations de l'application depuis P0-B-11, pour qu'une migration qui corrige une policy du stockage ne soit pas écrasée par la reconstitution"
+    },
+    {
+      "fichier": "20261203000001_pg_net_liste_blanche.sql",
+      "sha256": "55e88d5d55d6742c9425539f0444e83f2825aaa6203ebb73411700610a929a53",
+      "position": "apres-migrations",
+      "role": "liste blanche pg_net : seul le simulacre local est joignable (lot P0-A.1)"
+    }
+  ],
+  "sandboxSeeds": [
+    {
+      "fichier": "seed/00-identite.sql",
+      "role": "marqueur de la base locale (devenv.identite), vérifié avant toute remise à zéro"
+    },
+    {
+      "fichier": "seed/10-reference.sql",
+      "role": "établissements et réglages synthétiques"
+    },
+    {
+      "fichier": "seed/20-personas.sql",
+      "role": "personas synthétiques, généré à chaque remise à zéro, non versionné"
+    },
+    {
+      "fichier": "seed/30-donnees.sql",
+      "role": "données synthétiques déterministes (graine, référence, taille), généré, non versionné"
+    }
+  ],
+  "extensions": {
+    "pg_net": {
+      "production": "0.20.0",
+      "local": "0.20.4",
+      "status": "known-difference",
+      "ticket": "P0-B-18",
+      "effet": "net.http_post et net.http_get sont SECURITY INVOKER en production, SECURITY DEFINER avec des droits nommés en local (P0-B1-PLAN, section 2)."
+    }
+  },
+  "knownDifferences": [
+    {
+      "objet": "extension pg_net",
+      "detail": "version 0.20.0 en production, 0.20.4 en local (P0-B-18)."
+    },
+    {
+      "objet": "schéma devenv",
+      "detail": "propre à la base locale (marqueur, liste blanche pg_net) ; écarté de la comparaison du schéma."
+    },
+    {
+      "objet": "écarts de forme",
+      "detail": "CHECK aplatis au rechargement, SET SESSION AUTHORIZATION, virgule finale d'une ligne de CREATE TABLE : écartés et comptés par la comparaison."
+    },
+    {
+      "objet": "stockage",
+      "detail": "absent de l'export du schéma ; buckets et policies comparés au relevé de production en lecture seule du 03.12.2026."
+    },
+    {
+      "objet": "20261127_roles_hotel_droits",
+      "detail": "appliquée en production selon le relevé en lecture seule du 03.12.2026 (version 20261203132420) ; effets non vérifiés un à un, ordre de déploiement non établi."
+    }
+  ],
+  "excludedMigrations": [
+    {
+      "motif": "supabase/migrations/*.rollback.sql",
+      "raison": "retours arrière : jamais rejoués automatiquement (celui de 20261203_historiques_rh_restrict s'essaie en transaction annulée par devenv/tests/cycle-de-vie.test.mjs)."
+    },
+    {
+      "motif": "supabase/migrations/data-*/",
+      "raison": "corrections de données réelles : jamais rejouées."
+    },
+    {
+      "motif": "supabase/essais/*",
+      "raison": "essais sur base jetable des sessions de chaque lot (dont jouer.sh) : jamais rejoués."
+    },
+    {
+      "motif": "supabase/verifications/*",
+      "raison": "requêtes de vérification en lecture seule, pas des migrations."
+    },
+    {
+      "motif": "supabase/migrations/ antérieures au snapshot, dont 20261202_cartes_graphiques, 20261202_devis_moteur_tva, 20261202_groupes_menu_personnalise, 20261202_reglages_maison_menu, 20261203_devis_catalogue, 20261204_devis_versions, 20261205_devis_prix_ht",
+      "raison": "contenues dans le snapshot : leurs objets figurent dans l'export du 02.12.2026 (vérifié par lecture du texte, lot P0-B1-E2)."
+    },
+    {
+      "motif": "branches locales non fusionnées : claude/ld-demarrage-41df21 (20261030_demarrage.sql), feat/inventaire-hors-ligne-previsions (20260810_inventaire_saisie_offline.sql), claude/busy-zhukovsky-ed97b1 et claude/pensive-jemison-d8b51c (data-20260929-dlc-woodland-automne)",
+      "raison": "hors de la cible ; la dernière est une correction de données réelles."
+    }
+  ],
+  "lastIndependentComparison": {
+    "date": "2026-12-03",
+    "lot": "P0-B1-E2",
+    "outil": "npm run db:comparer-schema",
+    "reference": "export brut du 02.12.2026 hors dépôt (exportBrut), jamais la base locale",
+    "niveaux": [
+      {
+        "niveau": "snapshot contre export brut",
+        "resultat": "conforme",
+        "detail": "empreintes des deux fichiers bruts conformes ; nettoyerExport redonne exactement le snapshot versionné."
+      },
+      {
+        "niveau": "base locale reconstruite contre snapshot",
+        "resultat": "conforme",
+        "detail": "écart entièrement attribué aux migrations du manifeste : 883 lignes (70 seulement dans la référence, 813 seulement en local) sur 157 objets ; 0 écart non attribué, 0 effet sans trace."
+      },
+      {
+        "niveau": "stockage contre relevé de production du 03.12.2026",
+        "resultat": "conforme",
+        "detail": "19 éléments, 0 écart."
+      }
+    ],
+    "pariteProductionActualisee": "non vérifiée : aucun relevé distant après le 02.12.2026 pour le schéma et le 03.12.2026 pour le stockage."
+  },
+  "notionsLivraison": {
+    "dependances": "Dépendance technique : la migration échoue ou refuse sans elle (objet référencé, garde d'ordre). Seule notion vérifiée par la synchronisation : chaque dépendance figure plus haut dans le manifeste.",
+    "ordreReconstructionLocale": "Position dans migrations (et ordre des noms locaux) : séquence rejouée par la base locale. Elle respecte les dépendances techniques ; elle ne dit rien de l'ordre de production.",
+    "livraison.etapeProduction": "Étape de l'ordre de production confirmé par le Product Architect (P0-B-E3-REVUE-CHATGPT-2026-12-04.md, Partie 3, section 7) : 0 intégration et protections, 1 moteur, 2 planning_supprimer et registre, 3 front V2, 4 a2, 5 B-02A, 6 garde de chevauchement, 7 contrôles. Chaque étape sur feu vert écrit de Jérémy. Procédure : docs/human-intelligence/P0-B-E3-PROCEDURE-LIVRAISON.md.",
+    "livraison.prerequisFonctionnels": "Ce qui doit être vrai hors du SQL avant l'étape (front en ligne, décision, relevé) : aucune garde de migration ne le prouve.",
+    "livraison.validation": "Tests locaux qui portent la migration ; une validation n'est pas une dépendance.",
+    "livraison.retourArriere": "Fichier de retour arrière, ordre de retrait et conditions. Un retour arrière ne réintroduit jamais en silence un chemin destructeur."
+  }
+}

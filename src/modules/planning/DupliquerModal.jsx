@@ -2,9 +2,11 @@ import React from 'react';
 import { Choix, Fenetre, Options, st } from './planningUi.jsx';
 import { ajouterJours } from './planningModeles.js';
 import { libellePeriode } from './planningExport.js';
-import { accord, planDuplication, planReprendre, planSemaines, planVersSuivante, resumeDuplication, semainesAReprendre } from './planningDuplication.js';
+import { accord, personnesAffectables, planDuplication, planReprendre, planSemaines, planVersSuivante, resumeDuplication, semainesAReprendre } from './planningDuplication.js';
 import { zurichToday } from '../../utils/zurichTime.js';
+import { getDemoData } from '../../data/demoData.js';
 import { inscrireGeste } from '../../services/tempsGagne.js';
+import { idOperationDe } from './ecrituresDuplication.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Dupliquer : le cas fréquent en un geste, le reste rangé.
@@ -21,7 +23,9 @@ import { inscrireGeste } from '../../services/tempsGagne.js';
 // « Autres copies ». Tant que la dernière lecture des horaires a échoué
 // (nonActualise), rien ne se copie : les plans seraient faux. Aucune copie ne
 // remplit (ni ne vide) un jour déjà passé : ouverte sur la semaine en cours,
-// « Reprendre » ne pose rien avant aujourd'hui, et le résumé le compte.
+// « Reprendre » ne pose rien avant aujourd'hui, et le résumé le compte. Aucune
+// copie ne recopie l'horaire d'une personne qui n'est plus active dans la
+// maison (la base le refuserait, P0-B-02) : le résumé le compte aussi.
 //
 // Plans et règles : planningDuplication.js (pur, testé). La fermeture n'est
 // jamais bloquée : pendant l'écriture, « Annuler » devient « Fermer » ; une
@@ -72,7 +76,11 @@ export default function DupliquerModal({ semaine, existants, employees, estAbsen
   // Semaine à reprendre : choisie d'office (la plus proche qui a des horaires)
   // tant que la personne n'en a pas pris une autre dans la liste.
   const [reculChoisi, setReculChoisi] = React.useState(null);
-  const aReprendre = React.useMemo(() => semainesAReprendre({ semaine, existants }), [semaine, existants]);
+  // Personnes qui peuvent recevoir un horaire de la maison (même règle que la
+  // base) : les horaires des autres ne sont pas recopiés.
+  const utilisateurs = getDemoData()?.utilisateurs;
+  const estAffectable = React.useMemo(() => personnesAffectables(utilisateurs, etablissementId), [utilisateurs, etablissementId]);
+  const aReprendre = React.useMemo(() => semainesAReprendre({ semaine, existants, estAffectable }), [semaine, existants, estAffectable]);
   const recul = reculChoisi || aReprendre.recul;
   const semaineSource = ajouterJours(semaine, -7 * recul);
   const semaineSuiv = ajouterJours(semaine, 7);
@@ -83,15 +91,15 @@ export default function DupliquerModal({ semaine, existants, employees, estAbsen
   // Plans mémorisés : une mise à jour realtime ou un choix dans la fenêtre ne
   // refait que ce qui a changé (existants et estAbsent restent les mêmes objets
   // côté Planning.jsx tant que les horaires et les absences ne bougent pas).
-  const reprendre = React.useMemo(() => planReprendre({ semaine, recul, existants, estAbsent, etablissementId, aPartirDu }), [semaine, recul, existants, estAbsent, etablissementId, aPartirDu]);
-  const suivante = React.useMemo(() => planVersSuivante({ semaine, existants, estAbsent, etablissementId, aPartirDu }), [semaine, existants, estAbsent, etablissementId, aPartirDu]);
+  const reprendre = React.useMemo(() => planReprendre({ semaine, recul, existants, estAbsent, etablissementId, aPartirDu, estAffectable }), [semaine, recul, existants, estAbsent, etablissementId, aPartirDu, estAffectable]);
+  const suivante = React.useMemo(() => planVersSuivante({ semaine, existants, estAbsent, etablissementId, aPartirDu, estAffectable }), [semaine, existants, estAbsent, etablissementId, aPartirDu, estAffectable]);
 
   // « Autres copies » : calculé seulement quand la section est ouverte.
   const autre = React.useMemo(() => {
     if (!autres) return null;
     if (quoi === 'jour') {
       const dates = [...joursCibles].filter(d => d !== jourSource);
-      return planDuplication({ sources: existants.filter(s => s.date === jourSource), cibles: () => dates, existants, remplacer, estAbsent, etablissementId, aPartirDu });
+      return planDuplication({ sources: existants.filter(s => s.date === jourSource), cibles: () => dates, existants, remplacer, estAbsent, etablissementId, aPartirDu, estAffectable });
     }
     return planSemaines({
       debutSource: semaine,
@@ -102,14 +110,27 @@ export default function DupliquerModal({ semaine, existants, employees, estAbsen
       estAbsent,
       etablissementId,
       aPartirDu,
+      estAffectable,
     });
-  }, [autres, quoi, joursCibles, jourSource, semaine, nbSemaines, personneId, remplacer, existants, estAbsent, etablissementId, aPartirDu]);
+  }, [autres, quoi, joursCibles, jourSource, semaine, nbSemaines, personneId, remplacer, existants, estAbsent, etablissementId, aPartirDu, estAffectable]);
+
+  // L'opération envoyée au serveur avec le plan (planning_appliquer, P0-B-22) :
+  // son type et les paramètres qui justifient chaque copie et chaque effacement.
+  const operationDe = (action) => {
+    if (action === 'reprendre') return { type: 'semaines', params: { debutSource: semaineSource, offsets: [7 * recul], personneId: null, remplacer: false } };
+    if (action === 'suivante') return { type: 'semaines', params: { debutSource: semaine, offsets: [7], personneId: null, remplacer: false } };
+    if (quoi === 'jour') return { type: 'jour', params: { jourSource, joursCibles: [...joursCibles].filter(d => d !== jourSource), remplacer } };
+    return {
+      type: 'semaines',
+      params: { debutSource: semaine, offsets: Array.from({ length: nbSemaines }, (_, i) => 7 * (i + 1)), personneId: quoi === 'personne' ? personneId : null, remplacer },
+    };
+  };
 
   const lancer = async (action, plan) => {
     if (!plan || !plan.aCreer.length || enCours || nonActualise) return;
     setEnCours(action);
     try {
-      await onDupliquer({ aCreer: plan.aCreer, aSupprimer: plan.aSupprimer });
+      await onDupliquer({ aCreer: plan.aCreer, aSupprimer: plan.aSupprimer }, { id: idOperationDe(plan), etablissementId, ...operationDe(action) });
       inscrireGeste(etablissementId, 'horaire_copie', plan.aCreer.length);
       if (ouvertRef.current) {
         onFait?.(action);
@@ -124,10 +145,11 @@ export default function DupliquerModal({ semaine, existants, employees, estAbsen
 
   // Raison d'une action grisée. Lecture en échec : une semaine « vide » peut ne
   // pas l'être, rien ne se copie. Rien à copier à cause de jours passés : pas de
-  // raison écrite, le résumé grisé le dit (« 0 horaire …, 4 jours passés sautés »).
+  // raison écrite, le résumé grisé le dit (« 0 horaire …, 4 jours passés sautés »,
+  // « 0 horaire …, 3 horaires hors équipe non copiés »).
   const raisonDe = (plan, vide) => (nonActualise ? NON_ACTUALISE
     : plan.sources.length === 0 ? vide
-      : plan.aCreer.length === 0 && !plan.joursPasses ? 'Tout est déjà en place, rien ne sera copié.' : null);
+      : plan.aCreer.length === 0 && !plan.joursPasses && !plan.horairesEcartes ? 'Tout est déjà en place, rien ne sera copié.' : null);
   const raisonReprendre = raisonDe(reprendre, 'Rien à reprendre : cette semaine-là est vide.');
   const raisonSuivante = raisonDe(suivante, 'Cette semaine est vide, rien à copier.');
 
@@ -270,7 +292,7 @@ export default function DupliquerModal({ semaine, existants, employees, estAbsen
               ? 'Rien à dupliquer ici.'
               : autre.aCreer.length === 0
                 ? (quoi === 'jour' && joursCibles.size === 0 ? 'Choisissez au moins un jour.'
-                  : autre.joursPasses ? <Resume parts={resumeDuplication(autre, { copies: CREES, remplaces: REMPLACES })} />
+                  : autre.joursPasses || autre.horairesEcartes ? <Resume parts={resumeDuplication(autre, { copies: CREES, remplaces: REMPLACES })} />
                     : 'Tout est déjà en place, rien ne sera copié.')
                 : <ApercuAutre plan={autre} />}
           </div>

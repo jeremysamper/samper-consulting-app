@@ -17,13 +17,27 @@
 // (arbitrage serveur sur `compteLe`, l'heure du geste). Une saisie périmée
 // ressort en statut 'stale' et quitte la file sans rien écraser.
 //
+// Geste refusé au rejeu (P0-B-24, étape 4, décisions D-24-5 et D-24C-7) : un
+// 'stale' ou un 'not_applied' quitte la file, la personne en est avertie par
+// une phrase simple, l'écran Inventaire est relu (la quantité refusée quitte
+// l'écran) et le geste est gardé dans la liste à régulariser de l'appareil
+// (inventaireRegularisation.js). Même sort pour une saisie qu'une erreur
+// métier refuse dix fois, et pour un élément sans auteur, qui n'est plus
+// jamais rejoué sous la session présente.
+//
 // Déclencheurs de rejeu : événement `online`, démarrage de l'app, nouvelle
 // mise en file, retry périodique tant que la file n'est pas vide.
 // ─────────────────────────────────────────────────────────────
 
 import { supabase } from '../supabase.js';
+import { notify } from '../../components/toast/index.js';
 import { cleSaisie, inventaireQueue } from './inventaireQueue.js';
 import { generateUuid, isNetworkError, withTimeout } from './offlineNet.js';
+import { ajouterRegularisation, annonceRejeu, elementDepuisFile } from './inventaireRegularisation.js';
+
+// Une annonce de refus reste plus longtemps qu'un message ordinaire : elle
+// arrive au retour du réseau, souvent loin de l'écran où le geste a été fait.
+const DUREE_ANNONCE_MS = 12000;
 
 const RETRY_DELAY_MS = 60 * 1000;
 // Une saisie refusée par une erreur métier répétée finit par être abandonnée
@@ -36,6 +50,7 @@ const MAX_BUSINESS_ATTEMPTS = 10;
 const CODES_RETENTABLES = new Set(['PGRST202', 'PGRST301']);
 
 const listeners = new Set();
+const rejeuListeners = new Set();
 let pendingCount = 0;
 let syncing = false;
 let retryTimer = null;
@@ -126,28 +141,49 @@ export async function queueSaisie({ inventaireId, ligneId, zone = '', stockReel,
 
 // Rejoue la file en FIFO. S'arrête au premier échec réseau (on retentera).
 // Retire l'élément sur tout statut renvoyé par la RPC ('applied', 'duplicate',
-// 'stale', 'not_applied') : la saisie est journalisée côté base quoi qu'il
-// arrive, la garder en file ne ferait que la rejouer sans fin.
+// 'stale', 'not_applied') : le garder en file ne ferait que le rejouer sans
+// fin. La base journalise chaque geste qu'elle a jugé, refus compris, avec son
+// motif ; une erreur levée avant le jugement (quantité invalide) n'y laisse
+// rien. Un geste refusé n'est donc pas perdu en silence : il est annoncé et
+// gardé dans la liste à régulariser de l'appareil.
 export async function syncPendingSaisies() {
   if (syncing) return;
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
   syncing = true;
+  const gardes = [];
   try {
     const { data } = await supabase.auth.getSession();
     const sessionUserId = data?.session?.user?.id || null;
     if (!sessionUserId) return;
 
-    const items = (await inventaireQueue.list())
-      .filter((item) => !item.userId || item.userId === sessionUserId)
+    const file = await inventaireQueue.list();
+
+    // Élément sans auteur (ancien bundle, profil pas encore chargé au moment du
+    // geste) : jamais rejoué sous la session présente, qui n'est peut-être pas
+    // celle de la personne qui a compté (réserve R3). Il quitte la file pour la
+    // liste à régulariser, où il se voit et se recompte.
+    for (const item of file.filter((x) => !x.userId)) {
+      if (await inventaireQueue.removeIfUnchanged(item.cle, item.clientUuid)) {
+        gardes.push(elementDepuisFile(item, 'sans_identite'));
+      }
+    }
+
+    const items = file
+      .filter((item) => item.userId && item.userId === sessionUserId)
       .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
 
     for (const item of items) {
-      const { error } = await appelRpc(item);
+      const { data: reponse, error } = await appelRpc(item);
 
       if (!error) {
         // removeIfUnchanged : si le produit a été recompté pendant l'envoi, la
-        // nouvelle quantité reste en file au lieu d'être perdue.
-        await inventaireQueue.removeIfUnchanged(item.cle, item.clientUuid);
+        // nouvelle quantité reste en file au lieu d'être perdue ; elle sera
+        // jugée à son tour, et l'ancienne, remplacée, n'est pas à régulariser.
+        const retire = await inventaireQueue.removeIfUnchanged(item.cle, item.clientUuid);
+        const statut = reponse?.status || 'applied';
+        if (retire && (statut === 'stale' || statut === 'not_applied')) {
+          gardes.push(elementDepuisFile(item, statut === 'stale' ? 'stale' : (reponse?.raison || 'inconnu')));
+        }
         continue;
       }
 
@@ -156,7 +192,9 @@ export async function syncPendingSaisies() {
       const attempts = (item.attempts || 0) + 1;
       if (attempts >= MAX_BUSINESS_ATTEMPTS) {
         console.error('[inventaireSync] Saisie abandonnée après erreurs métier répétées', item, error);
-        await inventaireQueue.removeIfUnchanged(item.cle, item.clientUuid);
+        if (await inventaireQueue.removeIfUnchanged(item.cle, item.clientUuid)) {
+          gardes.push(elementDepuisFile(item, 'abandon'));
+        }
       } else {
         await inventaireQueue.put({ ...item, attempts });
       }
@@ -165,8 +203,23 @@ export async function syncPendingSaisies() {
     console.warn('[inventaireSync] Rejeu interrompu', err);
   } finally {
     syncing = false;
+    if (gardes.length) {
+      ajouterRegularisation(gardes);
+      try { notify(annonceRejeu(gardes), 'warning', { duration: DUREE_ANNONCE_MS }); } catch { /* hors écran : la liste suffit */ }
+      rejeuListeners.forEach((listener) => {
+        try { listener({ gardes: gardes.length }); } catch { /* abonné défaillant : ignoré */ }
+      });
+    }
     await refreshPendingCount();
   }
+}
+
+// Fin d'un rejeu qui a refusé ou gardé des gestes : l'écran Inventaire s'y
+// abonne pour relire l'inventaire, sinon la quantité refusée resterait
+// affichée.
+export function subscribeRejeuInventaire(listener) {
+  rejeuListeners.add(listener);
+  return () => rejeuListeners.delete(listener);
 }
 
 // Flux de saisie partagé. Tente l'écriture online via la RPC sous timeout ;
@@ -177,9 +230,11 @@ export async function syncPendingSaisies() {
 // PGRST202) : on réécrit l'inventaire entier comme avant. Le front reste donc
 // déployable avant la migration, sans que la brigade perde la saisie.
 //
-// Retourne { mode: 'online' | 'repli' | 'queued', statut? }. En ligne, statut
-// est celui de la RPC ('applied', 'duplicate', 'stale', 'not_applied') :
-// l'appelant doit réafficher la valeur serveur sur 'stale' et 'not_applied'.
+// Retourne { mode: 'online' | 'repli' | 'queued', statut?, raison? }. En
+// ligne, statut est celui de la RPC ('applied', 'duplicate', 'stale',
+// 'not_applied') et raison le motif d'un refus (inventaire_valide,
+// droit_absent, inventaire_absent, ligne_absente) : l'appelant le dit et
+// réaffiche la valeur serveur sur 'stale' et 'not_applied'.
 export async function saisirStockOnlineOrQueue({
   inventaireId, ligneId, zone = '', stockReel, produit, unite, userId, etablissementId, sauvegardeHistorique,
 }) {
@@ -191,7 +246,7 @@ export async function saisirStockOnlineOrQueue({
       }));
       if (!error) {
         if (getPendingSaisieCount() > 0) syncPendingSaisies();
-        return { mode: 'online', statut: data?.status || 'applied' };
+        return { mode: 'online', statut: data?.status || 'applied', raison: data?.raison };
       }
       if (error.code === 'PGRST202' && typeof sauvegardeHistorique === 'function') {
         await sauvegardeHistorique();

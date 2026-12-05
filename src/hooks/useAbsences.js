@@ -3,7 +3,7 @@ import { supabase } from '../services/supabase.js';
 import { dbService } from '../services/dbService.js';
 import { addDays, isoDate, parseLocalDate } from '../utils/dateHelpers.js';
 import { zurichToday } from '../utils/zurichTime.js';
-import { estAcceptee, mapAbsenceFromDB } from '../utils/absences.js';
+import { COLONNES_ABSENCES, COLONNES_ABSENCES_MOTIFS, RELATION_MOTIFS_ABSENTE, estAcceptee, mapAbsenceFromDB } from '../utils/absences.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // useAbsences - absences de l'équipe d'un établissement (table absences).
@@ -23,6 +23,12 @@ import { estAcceptee, mapAbsenceFromDB } from '../utils/absences.js';
 // qui gère le planning. `absences` ne garde que les absences acceptées (les
 // lecteurs d'avant la lisent sans rien changer) ; `demandes`, les demandes en
 // attente ; `lignes`, tout ce que la RLS rend (Mon planning y lit les siennes).
+//
+// Motif confidentiel (P0-B-03) : jamais lu dans absences.motif. Sans
+// avecMotifs (tableau de bord), aucune ligne ne porte de motif : l'écran dit
+// « Absent ». Avec avecMotifs (Planning : gestion des absences, demandes,
+// solde), le motif vient de absences_motifs, que la base ne rend qu'à la
+// personne concernée et au droit absences_motifs ; null sinon.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const TABLE = 'absences';
@@ -47,7 +53,7 @@ function messageErreur(error) {
 
 const plancherParDefaut = () => isoDate(addDays(parseLocalDate(zurichToday()), -62));
 
-export function useAbsences(etablissementId, { depuis: depuisInitial } = {}) {
+export function useAbsences(etablissementId, { depuis: depuisInitial, avecMotifs = false } = {}) {
   const [lignes, setLignes] = useState([]);
   const [status, setStatus] = useState(etablissementId ? 'loading' : 'ready');
   const [depuis, setDepuis] = useState(() => depuisInitial || plancherParDefaut());
@@ -66,13 +72,17 @@ export function useAbsences(etablissementId, { depuis: depuisInitial } = {}) {
 
     const reload = async () => {
       if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
-      const { data, error } = await supabase
+      const lire = (colonnes) => supabase
         .from(TABLE)
-        .select('*')
+        .select(colonnes)
         .eq('etablissement_id', etablissementId)
         .gte('date_fin', depuis)
         .order('date_debut', { ascending: true })
         .limit(1000);
+      let { data, error } = await lire(avecMotifs ? COLONNES_ABSENCES_MOTIFS : COLONNES_ABSENCES);
+      if (avecMotifs && error && RELATION_MOTIFS_ABSENTE.has(error.code)) {
+        ({ data, error } = await lire(COLONNES_ABSENCES));
+      }
       if (!mounted) return;
 
       if (error) {
@@ -110,7 +120,7 @@ export function useAbsences(etablissementId, { depuis: depuisInitial } = {}) {
       if (retryTimer) clearTimeout(retryTimer);
       if (unsub) unsub();
     };
-  }, [etablissementId, depuis]);
+  }, [etablissementId, depuis, avecMotifs]);
 
   const reload = useCallback(() => reloadRef.current?.(), []);
 
@@ -130,10 +140,12 @@ export function useAbsences(etablissementId, { depuis: depuisInitial } = {}) {
           date_debut: dateDebut,
           date_fin: dateFin || dateDebut,
         })
-        .select()
+        .select(COLONNES_ABSENCES)
         .single();
       if (error) return { data: null, error: messageErreur(error) };
-      const a = mapAbsenceFromDB(data);
+      // Le motif que l'écran vient d'écrire ; la base le garde dans
+      // absences_motifs et ne rend dans absences que la valeur neutre.
+      const a = mapAbsenceFromDB(data, { motif });
       setLignes((liste) => [...liste.filter((x) => x.id !== a.id), a]
         .sort((x, y) => x.dateDebut.localeCompare(y.dateDebut)));
       return { data: a, error: null };
@@ -152,10 +164,10 @@ export function useAbsences(etablissementId, { depuis: depuisInitial } = {}) {
           date_fin: dateFin || dateDebut,
           statut: 'demande',
         })
-        .select()
+        .select(COLONNES_ABSENCES)
         .single();
       if (error) return { data: null, error: String(error.code) === '42501' ? MESSAGES_ERREUR.demande : messageErreur(error) };
-      const a = mapAbsenceFromDB(data);
+      const a = mapAbsenceFromDB(data, { motif });
       setLignes((liste) => [...liste.filter((x) => x.id !== a.id), a]
         .sort((x, y) => x.dateDebut.localeCompare(y.dateDebut)));
       return { data: a, error: null };
@@ -169,11 +181,11 @@ export function useAbsences(etablissementId, { depuis: depuisInitial } = {}) {
         .update({ statut: accepter ? 'acceptee' : 'refusee', updated_at: new Date().toISOString() })
         .eq('id', id)
         .eq('statut', 'demande')
-        .select();
+        .select(COLONNES_ABSENCES);
       if (error) return { error: messageErreur(error) };
       if (!data || !data.length) return { error: MESSAGES_ERREUR.decision };
-      const a = mapAbsenceFromDB(data[0]);
-      setLignes((liste) => liste.map((x) => (x.id === a.id ? a : x)));
+      // La décision ne change pas le motif : on garde celui déjà lu.
+      setLignes((liste) => liste.map((x) => (x.id === data[0].id ? mapAbsenceFromDB(data[0], { motif: x.motif }) : x)));
       return { error: null };
     }
 

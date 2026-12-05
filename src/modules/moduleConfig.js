@@ -203,6 +203,15 @@ export const droitsAction = [
   //   par défaut : les tenir en phase. L'identité de facturation (IBAN) ne
   //   s'écrit que par le consultant et le patron, case ou non.
   { id: 'factures_groupes', module: 'groupes', label: 'Devis et factures des groupes', defaultRoles: ['consultant', 'patron'] },
+  //   absences_motifs : lire les motifs des absences des autres et les soldes
+  //   d'heures qui en dépendent (P0-B-03). Gérer le planning ne l'ouvre pas.
+  //   Vérifié en base par la RLS de absences_motifs, le déclencheur
+  //   trg_absences_motif et la fonction absence_motif_corriger (user_peut_gerer,
+  //   migration 20261203_absences_motifs_expand), mêmes rôles par défaut : les
+  //   tenir en phase. Chacun lit toujours ses propres motifs. Corriger le motif
+  //   d'un autre ou lui réattribuer une absence demande en plus le droit de
+  //   gérer le planning, par la table comme par absence_motif_corriger.
+  { id: 'absences_motifs', module: 'planning', label: 'Voir les motifs des absences', defaultRoles: ['consultant', 'patron'] },
 ];
 
 // Rôles par défaut du droit « gérer » d'un module ou d'un droit d'action

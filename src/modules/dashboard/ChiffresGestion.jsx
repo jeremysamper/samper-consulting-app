@@ -1,5 +1,5 @@
 import React from 'react';
-import { formatSolde } from '../planning/soldesHeures.js';
+import { TEXTE_SOLDES_RESERVES, formatSolde } from '../planning/soldesHeures.js';
 import { userDisplay } from '../../utils/userDisplay.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -87,7 +87,9 @@ export function Regularite({ r }) {
       </div>
       <div style={s.regLigne}>
         <span style={s.label}>{r.periode.complet ? 'Soldes négatifs du mois dernier' : 'Soldes négatifs du mois, à hier'}</span>
-        {r.personnesNegatives > 0 ? (
+        {r.soldesReserves ? (
+          <span style={s.regDetail}>{TEXTE_SOLDES_RESERVES}</span>
+        ) : r.personnesNegatives > 0 ? (
           <>
             <span style={{ ...s.regValeur, color: 'var(--warning-text)' }}>{formatSolde(r.totalNegatif)}</span>
             <span style={s.regDetail}>

@@ -215,3 +215,53 @@ test('série : sept jours d\'heures prévues égalent la carte du tableau de bor
   assert.ok(nuit.some((s) => s.debut === '08:00' && s.fin === '01:30'));
   assert.equal(Math.round(q.prevues * 10) / 10, chiffresGestion({ pertes: [], shifts: nuit, couverts: [], aujourdhui: '2026-11-09' }).heures);
 });
+
+// Motif confidentiel (P0-B-03) : un motif non communiqué (null) rend le solde
+// incalculable, jamais un zéro ni un chiffre calculé sur la valeur neutre.
+test('motif réservé : ni heures dues, ni solde, ni jours dus ; heures faites et retards gardés', () => {
+  const r = soldeMois({
+    mois: '2026-11', userId: 'u1', contrats: [contrat()],
+    shifts: [horaire('2026-11-05', '08:00', '12:00', { pointageDebut: '08:10' })],
+    absences: [absence(null, '2026-11-02', '2026-11-03')],
+  });
+  assert.equal(r.reserve, true);
+  assert.equal(r.heuresDues, null);
+  assert.equal(r.solde, null);
+  assert.equal(r.joursDus, null);
+  assert.equal(r.joursReserves, 2);
+  assert.deepEqual(r.joursParMotif, {}, 'un motif réservé n\'est compté dans aucun motif');
+  assert.equal(r.avecContrat, true);
+  proche(r.heuresFaites, 3 + 50 / 60);
+  assert.equal(r.retards.nombre, 1);
+  assert.equal(formatSolde(r.solde), '', 'rien d\'affichable');
+});
+
+test('motif réservé hors contrat ou hors période : le solde reste calculable', () => {
+  const avant = soldeMois({ mois: '2026-11', userId: 'u1', contrats: [contrat({ debut: '2026-11-10' })], shifts: [], absences: [absence(null, '2026-11-02')] });
+  assert.equal(avant.reserve, false, 'jour sans contrat : le crédit ne change rien');
+  assert.equal(avant.joursReserves, 1);
+  assert.equal(avant.joursDus, 21);
+  const autre = soldeMois({ mois: '2026-11', userId: 'u1', contrats: [contrat()], shifts: [], absences: [{ ...absence(null, '2026-11-02'), userId: 'u2' }, absence('vacances', '2026-11-03')] });
+  assert.equal(autre.reserve, false, 'le motif réservé d\'une autre personne ne compte pas');
+  assert.equal(autre.joursDus, 29);
+  const dehors = soldeMois({ mois: '2026-11', userId: 'u1', contrats: [contrat()], shifts: [], absences: [absence(null, '2026-10-30', '2026-10-31')] });
+  assert.equal(dehors.reserve, false);
+  assert.equal(dehors.joursDus, 30);
+});
+
+test('série : un motif réservé retire la somme des soldes et la ventilation par motif', () => {
+  const tranche = bornesMois('2026-11');
+  const contrats = [contrat(), contrat({ id: 'k2', profileId: 'u2' })];
+  const [p] = serieHeures({ shifts: [], contrats, absences: [absence('vacances', '2026-11-02'), { ...absence(null, '2026-11-03'), userId: 'u2' }], tranches: [tranche] });
+  assert.equal(p.reserve, true);
+  assert.equal(p.solde, null, 'une somme partielle serait fausse');
+  assert.equal(p.absences, null);
+  assert.deepEqual(Object.keys(p.soldes), ['u1'], 'seules les personnes calculables');
+  const [sansContrat] = serieHeures({ shifts: [], contrats: [contrat()], absences: [{ ...absence(null, '2026-11-03'), userId: 'u2' }], tranches: [tranche] });
+  assert.equal(sansContrat.reserve, true);
+  assert.notEqual(sansContrat.solde, null, 'solde de u1 calculable : u2 n\'a pas de contrat');
+  assert.equal(sansContrat.absences, null, 'ventilation partielle : retirée');
+  const [clair] = serieHeures({ shifts: [], contrats, absences: [absence('vacances', '2026-11-02')], tranches: [tranche] });
+  assert.equal(clair.reserve, false);
+  assert.deepEqual(clair.absences, { vacances: 1 });
+});

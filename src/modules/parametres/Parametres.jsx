@@ -235,7 +235,7 @@ const EtabForm = ({ etab, onSave, onCancel, modulesReady, getLabel }) => {
               <div style={{...ps.toggle, background:f.actif?'var(--accent)':'var(--border)'}} onClick={()=>setF({...f,actif:!f.actif})}>
                 <div style={{...ps.toggleThumb, left:f.actif?'calc(100% - 20px)':'2px'}}/>
               </div>
-              <span style={{ fontSize: 'var(--t2)', color:'var(--text)', fontWeight: 'var(--g2)' }}>Établissement actif (visible dans l'application)</span>
+              <span style={{ fontSize: 'var(--t2)', color:'var(--text)', fontWeight: 'var(--g2)' }}>Maison ouverte au public (carte, commande et demandes par QR)</span>
             </div>
             {estTypeSpa(f.type) && (
               <div style={{ fontSize: 'var(--t1)', lineHeight:1.5, padding: '10px 0 10px 12px',   color:'var(--info-text)', borderLeft: '2px solid var(--info-bd)' }}>
@@ -271,7 +271,9 @@ const Parametres = ({ user, etablissement }) => {
   const [etablissements, setEtablissements] = React.useState(demoData.etablissements || []);
   const [showForm, setShowForm] = React.useState(false);
   const [editEtab, setEditEtab] = React.useState(null);
-  const [showConfirm, setShowConfirm] = React.useState(null);
+  // Suppression d'un établissement : fermée dans l'application et en base
+  // (P0-B-E3-B). La fenêtre dit seulement comment la demander.
+  const [suppressionDemandee, setSuppressionDemandee] = React.useState(null);
 
   const canEdit = user.role === 'consultant';
   // Labels de modules configurables : consultant + patron
@@ -382,19 +384,6 @@ const Parametres = ({ user, etablissement }) => {
       setEtablissements(prev => prev.find(x=>x.id===etab.id) ? prev.map(x=>x.id===etab.id?etab:x) : [...prev, etab]);
     }
     setShowForm(false);
-  };
-
-  const confirmDelete = async (id) => {
-    if (!canEdit) return;
-    if (legacySB) {
-      try {
-        await legacySB.db.deleteEtablissement(id);
-        // Cascade automatique : toutes les données liées (shifts, recettes, pertes, HACCP, etc.) sont supprimées via ON DELETE CASCADE
-      } catch (err) { notifyLegacy('Suppression impossible. ' + messageErreur(err, 'paramètres'), 'error'); return; }
-    } else {
-      setEtablissements(prev => prev.filter(e=>e.id!==id));
-    }
-    setShowConfirm(null);
   };
 
   const handleReset = () => {
@@ -535,7 +524,7 @@ const Parametres = ({ user, etablissement }) => {
       <div style={ps.banner}>
         <div>
           <div style={ps.bannerTitle}>Gestion des établissements</div>
-          <div style={ps.bannerSub}>Ajoutez, modifiez ou archivez les établissements de votre portefeuille clients.</div>
+          <div style={ps.bannerSub}>Ajoutez et modifiez les établissements de votre portefeuille clients.</div>
         </div>
         <button style={ps.addBtn} onClick={openAdd}>Ajouter un établissement</button>
       </div>
@@ -575,7 +564,7 @@ const Parametres = ({ user, etablissement }) => {
               sousTitre={etab.type}
               sections={[
                 { items: [{ titre: 'Modifier', detail: 'Nom, type, adresse, contact, couleur et modules actifs.', onClick: () => openEdit(etab) }] },
-                { items: [{ titre: 'Supprimer l\'établissement', danger: true, onClick: () => setShowConfirm(etab.id) }] },
+                { items: [{ titre: 'Supprimer l\'établissement', detail: 'Se fait en maintenance. Rien n\'est effacé ici.', onClick: () => setSuppressionDemandee(etab.id) }] },
               ]}
             />
           </div>
@@ -739,21 +728,22 @@ const Parametres = ({ user, etablissement }) => {
 
       {showForm && <EtabForm etab={editEtab} onSave={save} onCancel={()=>setShowForm(false)} modulesReady={modulesReady} getLabel={getLabelForModule}/>}
 
-      {showConfirm && (
-        <div className="modal-sheet-overlay" style={ps.overlay} onClick={()=>setShowConfirm(null)}>
-          <div className="modal-sheet" style={{...ps.modal, width:420}} onClick={e=>e.stopPropagation()}>
+      {suppressionDemandee && (
+        <div className="modal-sheet-overlay" style={ps.overlay} onClick={()=>setSuppressionDemandee(null)}>
+          <div className="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="etab-suppression-titre" style={{...ps.modal, width:420}} onClick={e=>e.stopPropagation()}>
             <div style={ps.modalHeader}>
-              <div style={ps.modalTitle}>Confirmer la suppression</div>
-              <button type="button" className="ui-fermer" aria-label="Fermer" style={ps.closeBtn} onClick={()=>setShowConfirm(null)}>×</button>
+              <div id="etab-suppression-titre" style={ps.modalTitle}>Supprimer l'établissement</div>
+              <button type="button" className="ui-fermer" aria-label="Fermer" style={ps.closeBtn} onClick={()=>setSuppressionDemandee(null)}>×</button>
             </div>
             <div style={ps.modalBody}>
-              <div style={{fontSize: 'var(--t2)',color:'var(--text)',lineHeight:1.6,marginBottom:20}}>
-                Voulez-vous vraiment supprimer <strong>{etablissements.find(e=>e.id===showConfirm)?.nom}</strong> ?<br/>
-                <span style={{color:'var(--danger-strong)',fontSize: 'var(--t2)'}}>Cette action est irréversible. Les données associées (planning, recettes, inventaires) seront dissociées.</span>
+              <div style={{fontSize: 'var(--t2)',color:'var(--text)',lineHeight:1.6,marginBottom:20,display:'flex',flexDirection:'column',gap:10}}>
+                <p style={{margin:0}}>La suppression d'un établissement ne se fait pas dans l'application.</p>
+                <p style={{margin:0}}>Elle effacerait toutes ses données : planning, contrats, recettes, inventaires, réservations et documents. Cet effacement serait définitif.</p>
+                <p style={{margin:0}}>Pour supprimer <strong data-no-translate>{etablissements.find(e=>e.id===suppressionDemandee)?.nom}</strong>, adressez la demande à l'administrateur de l'application. Elle se fait en maintenance, après une sauvegarde.</p>
+                <p style={{margin:0}}>Rien n'a été effacé.</p>
               </div>
               <div style={{display:'flex',gap:10,justifyContent:'flex-end'}}>
-                <button style={ps.cancelBtn} onClick={()=>setShowConfirm(null)}>Annuler</button>
-                <button style={{...ps.saveBtn,background:'var(--danger-strong)'}} onClick={()=>confirmDelete(showConfirm)}>Supprimer</button>
+                <button type="button" style={ps.saveBtn} onClick={()=>setSuppressionDemandee(null)}>Compris</button>
               </div>
             </div>
           </div>

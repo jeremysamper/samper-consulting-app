@@ -142,3 +142,20 @@ test('cleCase et lireCase font l\'aller-retour', () => {
   assert.deepEqual(lireCase(cle), { userId: '11111111-1111-4111-8111-111111111125', date: '2026-11-03' });
   assert.equal(lireCase('sans-barre'), null);
 });
+
+// Règle de nuit (lot P0-B-E3, E3-C1).
+test('dépôt sous une nuit de la veille : refus avec le conflit', () => {
+  const nuit = h('n1', 'julie', '2026-11-02', '22:00', '03:00');
+  const matin = h('m2', 'marco', '2026-11-04', '01:00', '05:00');
+  const r = regleDepot({ horaire: matin, cible: { userId: 'julie', date: '2026-11-03' }, existants: [nuit, matin] });
+  assert.equal(r.bloque, 'chevauche');
+  assert.equal(r.conflit.id, 'n1');
+});
+
+test('dépôt d\'une soirée le jour d\'une nuit : refus ; bornes jointives : permis', () => {
+  const nuit = h('n2', 'julie', '2026-11-03', '18:00', '01:30');
+  const soir = h('s1', 'marco', '2026-11-03', '20:00', '23:00');
+  assert.equal(regleDepot({ horaire: soir, cible: { userId: 'julie', date: '2026-11-03' }, existants: [nuit, soir] }).bloque, 'chevauche');
+  const avant = h('a1', 'marco', '2026-11-03', '14:00', '18:00');
+  assert.equal(regleDepot({ horaire: avant, cible: { userId: 'julie', date: '2026-11-03' }, existants: [nuit, avant] }).effet, 'deplacer');
+});

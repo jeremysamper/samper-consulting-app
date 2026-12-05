@@ -2,6 +2,9 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist-vite",
   "cleanUrls": true,
+  "git": {
+    "deploymentEnabled": { "hi-b1qa": false, "hi-*": false, "hi/**": false, "feat/hi-*": false }
+  },
   "headers": [
     {
       "source": "/((?!reserver/|table/|carte/|components/|index.html|demo$|demo\\.html$).*)",

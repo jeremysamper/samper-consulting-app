@@ -13,6 +13,15 @@ import { inscrireGeste } from '../../services/tempsGagne.js';
 // Phrases fixes, dans leur propre nœud : le glossaire les traduit sans appel IA.
 const ALERTE_PHOTO = 'Photo peu lisible. Reprenez-la à plat, bien éclairée, le document entier dans le cadre.';
 const ALERTE_TOTAL = 'Les lignes lues ne donnent pas le total du document. Vérifiez la lecture.';
+// Import dont la réponse se perd (P0-B-24, étape 4) : le document est relu par
+// son identifiant avant de toucher aux pièces.
+const NOTE_RELU = "Document enregistré. La réponse du serveur s'était perdue : le document a été relu.";
+const PIECE_RETIREE = 'La photo ou le PDF déposé a été retiré.';
+const PIECE_RESTEE = "La photo ou le PDF déposé n'a pas pu être retiré : il reste à retirer.";
+const ENREGISTREMENT_INCERTAIN = "Enregistrement incertain : la connexion s'est coupée. Rouvrez la liste des documents avant de réessayer.";
+// Même fournisseur et même numéro déjà en base (décision D-24-6) : un
+// avertissement, jamais un refus (avoir, facture rectificative).
+const ALERTE_DOUBLON = "Un document de ce fournisseur porte déjà ce numéro. Vérifiez qu'il ne s'agit pas d'un doublon avant de l'importer quand même.";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Dépôt des bons et des factures : deux grandes tuiles, « Photographier »
@@ -67,87 +76,151 @@ export default function ImportDocumentsAchats({
     return f?.id || null;
   };
 
+  // Lecture par l'IA : le document à enregistrer, ou null quand rien n'est
+  // lisible (le travail passe alors en erreur).
+  const lire = async (travail) => {
+    const { parseFacture } = await import('../../services/aiService.js');
+    const res = await parseFacture(travail.fichiers);
+    const doc = {
+      id: 'achat-' + Date.now() + '-' + Math.floor(Math.random() * 1e6),
+      etablissementId: etabId,
+      perimetre: travail.perimetre,
+      typeDocument: travail.type === 'auto' ? devinerTypeDocument(travail.nom) : travail.type,
+      fournisseurNom: res.fournisseur || '',
+      fournisseurId: trouverFournisseurId(res.fournisseur),
+      numero: res.numeroFacture || '',
+      dateDocument: res.dateFacture || null,
+      totalHT: res.totalHT,
+      totalTTC: res.totalTTC,
+      dateEcheance: res.dateEcheance || null,
+      // Taux lu par l'IA (2.6 alimentaire, 8.1 sinon), nombre ou null ; un
+      // taux hors de 0 à 100 % est une lecture fausse, gardé non lu (la base
+      // le refuserait et toute la pièce avec). Le montant n'est écrit que
+      // quand les deux totaux sont lus.
+      tvaTaux: tauxLu(res.tauxTva),
+      montantTva: montantTvaAEnregistrer({ totalHT: res.totalHT, totalTTC: res.totalTTC }),
+      lignes: (res.lignes || []).map(l => ({
+        libelle: l.libelle,
+        referenceFourn: l.referenceFourn || '',
+        quantite: l.quantite,
+        conditionnement: l.conditionnement || '',
+        quantiteTotale: l.quantiteTotale,
+        uniteTotale: l.uniteTotale,
+        montantLigne: l.montantLigne,
+        issues: l.issues || [],
+        // Ligne imprimée telle que recopiée par la lecture : la preuve de ce
+        // que le modèle a vu, pour revoir une ligne contestée.
+        ...(l.brut ? { brut: l.brut } : {}),
+      })),
+      source: res.source,
+      nomFichier: travail.nom,
+      createdBy: user?.id || null,
+    };
+    if (!doc.lignes.length) {
+      majTravail(travail.key, { statut: 'erreur', message: 'Aucune ligne de produit lisible.', alerte: res.lisibilite && res.lisibilite !== 'bonne' ? ALERTE_PHOTO : '' });
+      return null;
+    }
+    // Les pages telles que lues (photo redressée) quand la lecture les rend.
+    const fichiersLus = Array.isArray(res.fichiers) && res.fichiers.length === travail.fichiers.length
+      ? res.fichiers : travail.fichiers;
+    return { doc, res, fichiersLus };
+  };
+
+  // Avertissement de doublon (décision D-24-6) : calculé sur la base, qui voit
+  // les documents importés depuis les autres appareils ; la liste de l'écran
+  // sert de repli quand la base ne répond pas. Aucun refus : « Importer quand
+  // même » reste offert (avoir, facture rectificative).
+  const chercherDoublon = async (doc) => {
+    if (!String(doc.numero || '').trim()) return null;
+    let candidats = docsRef.current || [];
+    try {
+      candidats = [...await legacySB.db.listAchatsDocumentsParNumero(etabId, doc.numero), ...candidats];
+    } catch (err) {
+      console.warn('[import achats doublon]', err);
+    }
+    return trouverDoublon(candidats, doc);
+  };
+
+  const enregistrer = async (travail, { doc, res, fichiersLus }) => {
+    // La photo ou le PDF est gardé pour être revu (« Voir la photo »).
+    // Enregistré AVANT le document : quand il apparaît sur une autre
+    // tablette, sa pièce est déjà là. Un échec ici n'annule pas la lecture.
+    let pieceGardee = false;
+    try {
+      await legacySB.db.uploadAchatsPieces(etabId, doc.id, await preparerPieces(fichiersLus));
+      pieceGardee = true;
+    } catch (err) {
+      console.error('[import achats pièces]', err);
+    }
+    let enregistre;
+    let note = '';
+    try {
+      enregistre = await legacySB.db.upsertAchatsDocument(doc, { creation: true });
+    } catch (err) {
+      // Échec apparent : la réponse a pu se perdre après l'enregistrement. Le
+      // document est relu par son identifiant avant de toucher aux pièces :
+      // retirer celles d'un document bien enregistré lui ôterait son
+      // justificatif (P0-B-24, étape 4).
+      const message = 'Document non enregistré. ' + messageErreur(err, 'import des achats');
+      let relu;
+      try {
+        relu = await legacySB.db.getAchatsDocument(doc.id);
+      } catch (errLecture) {
+        // Ni présent ni absent : rien n'est retiré à l'aveugle.
+        console.error('[import achats relecture]', errLecture);
+        majTravail(travail.key, { statut: 'erreur', lu: null, message: messageErreur(err, 'import des achats'), alerte: ENREGISTREMENT_INCERTAIN });
+        return;
+      }
+      if (!relu) {
+        let alerte = '';
+        if (pieceGardee) {
+          let restees = 0;
+          try {
+            restees = await legacySB.db.removeAchatsPieces(etabId, doc.id);
+          } catch (errRetrait) {
+            console.error('[import achats retrait]', errRetrait);
+            restees = 1;
+          }
+          alerte = restees ? PIECE_RESTEE : PIECE_RETIREE;
+        }
+        majTravail(travail.key, { statut: 'erreur', lu: null, message, alerte });
+        return;
+      }
+      enregistre = relu;
+      note = NOTE_RELU;
+    }
+    onImporte(enregistre, pieceGardee);
+    inscrireGeste(etabId, 'facture_lue', doc.lignes.length);
+    majTravail(travail.key, {
+      statut: 'ok',
+      lu: null,
+      message: `${doc.fournisseurNom || 'Fournisseur non lu'}, ${doc.lignes.length} ligne${doc.lignes.length > 1 ? 's' : ''}`
+        + (doc.dateDocument ? `, ${dateCH(doc.dateDocument)}` : ', date non lue')
+        + (pieceGardee ? '' : estPdfFichier(travail.fichiers[0]) ? ', PDF non conservé' : ', photo non conservée'),
+      alerte: res.lisibilite === 'mauvaise' ? ALERTE_PHOTO
+        : ecartSignificatif(res.ecartTotal, res.totalHT) ? ALERTE_TOTAL : '',
+      note,
+    });
+  };
+
   const traiter = async (travail) => {
     majTravail(travail.key, { statut: 'lecture' });
     try {
-      const { parseFacture } = await import('../../services/aiService.js');
-      const res = await parseFacture(travail.fichiers);
-      const doc = {
-        id: 'achat-' + Date.now() + '-' + Math.floor(Math.random() * 1e6),
-        etablissementId: etabId,
-        perimetre: travail.perimetre,
-        typeDocument: travail.type === 'auto' ? devinerTypeDocument(travail.nom) : travail.type,
-        fournisseurNom: res.fournisseur || '',
-        fournisseurId: trouverFournisseurId(res.fournisseur),
-        numero: res.numeroFacture || '',
-        dateDocument: res.dateFacture || null,
-        totalHT: res.totalHT,
-        totalTTC: res.totalTTC,
-        dateEcheance: res.dateEcheance || null,
-        // Taux lu par l'IA (2.6 alimentaire, 8.1 sinon), nombre ou null ; un
-        // taux hors de 0 à 100 % est une lecture fausse, gardé non lu (la base
-        // le refuserait et toute la pièce avec). Le montant n'est écrit que
-        // quand les deux totaux sont lus.
-        tvaTaux: tauxLu(res.tauxTva),
-        montantTva: montantTvaAEnregistrer({ totalHT: res.totalHT, totalTTC: res.totalTTC }),
-        lignes: (res.lignes || []).map(l => ({
-          libelle: l.libelle,
-          referenceFourn: l.referenceFourn || '',
-          quantite: l.quantite,
-          conditionnement: l.conditionnement || '',
-          quantiteTotale: l.quantiteTotale,
-          uniteTotale: l.uniteTotale,
-          montantLigne: l.montantLigne,
-          issues: l.issues || [],
-          // Ligne imprimée telle que recopiée par la lecture : la preuve de ce
-          // que le modèle a vu, pour revoir une ligne contestée.
-          ...(l.brut ? { brut: l.brut } : {}),
-        })),
-        source: res.source,
-        nomFichier: travail.nom,
-        createdBy: user?.id || null,
-      };
-      if (!doc.lignes.length) {
-        majTravail(travail.key, { statut: 'erreur', message: 'Aucune ligne de produit lisible.', alerte: res.lisibilite && res.lisibilite !== 'bonne' ? ALERTE_PHOTO : '' });
-        return;
+      // Lecture déjà faite (« Importer quand même ») : elle n'est pas refaite.
+      const lu = travail.lu || await lire(travail);
+      if (!lu) return;
+      if (!travail.forcer) {
+        const doublon = await chercherDoublon(lu.doc);
+        if (doublon) {
+          majTravail(travail.key, {
+            statut: 'doublon', lu, message: `Déjà importé (${lu.doc.fournisseurNom} n° ${lu.doc.numero})`, alerte: ALERTE_DOUBLON,
+          });
+          return;
+        }
       }
-      const doublon = trouverDoublon(docsRef.current || [], doc);
-      if (doublon) {
-        majTravail(travail.key, { statut: 'doublon', message: `Déjà importé (${doc.fournisseurNom} n° ${doc.numero})` });
-        return;
-      }
-      // La photo ou le PDF est gardé pour être revu (« Voir la photo »).
-      // Enregistré AVANT le document : quand il apparaît sur une autre
-      // tablette, sa pièce est déjà là. Un échec ici n'annule pas la lecture.
-      // Les pages telles que lues (photo redressée) quand la lecture les rend.
-      const fichiersLus = Array.isArray(res.fichiers) && res.fichiers.length === travail.fichiers.length
-        ? res.fichiers : travail.fichiers;
-      let pieceGardee = false;
-      try {
-        await legacySB.db.uploadAchatsPieces(etabId, doc.id, await preparerPieces(fichiersLus));
-        pieceGardee = true;
-      } catch (err) {
-        console.error('[import achats pièces]', err);
-      }
-      let enregistre;
-      try {
-        enregistre = await legacySB.db.upsertAchatsDocument(doc, { creation: true });
-      } catch (err) {
-        if (pieceGardee) legacySB.db.removeAchatsPieces(etabId, doc.id).catch(() => {});
-        throw err;
-      }
-      onImporte(enregistre, pieceGardee);
-      inscrireGeste(etabId, 'facture_lue', doc.lignes.length);
-      majTravail(travail.key, {
-        statut: 'ok',
-        message: `${doc.fournisseurNom || 'Fournisseur non lu'}, ${doc.lignes.length} ligne${doc.lignes.length > 1 ? 's' : ''}`
-          + (doc.dateDocument ? `, ${dateCH(doc.dateDocument)}` : ', date non lue')
-          + (pieceGardee ? '' : estPdfFichier(travail.fichiers[0]) ? ', PDF non conservé' : ', photo non conservée'),
-        alerte: res.lisibilite === 'mauvaise' ? ALERTE_PHOTO
-          : ecartSignificatif(res.ecartTotal, res.totalHT) ? ALERTE_TOTAL : '',
-      });
+      await enregistrer(travail, lu);
     } catch (err) {
-      majTravail(travail.key, { statut: 'erreur', message: messageErreur(err, 'import des achats') });
+      majTravail(travail.key, { statut: 'erreur', lu: null, message: messageErreur(err, 'import des achats') });
     }
   };
 
@@ -185,9 +258,22 @@ export default function ImportDocumentsAchats({
     pomper();
   };
 
+  // « Réessayer » relit le document : un nouvel identifiant, sans reprendre
+  // une lecture ni un choix d'avant (la pièce d'un essai incertain reste sous
+  // l'ancien identifiant, l'avertissement de doublon jouera s'il a été gardé).
   const relancer = (travail) => {
-    majTravail(travail.key, { statut: 'attente', message: '', alerte: '' });
-    attenteRef.current.push(travail);
+    const suite = { ...travail, lu: null, forcer: false };
+    majTravail(travail.key, { statut: 'attente', message: '', alerte: '', note: '', lu: null, forcer: false });
+    attenteRef.current.push(suite);
+    pomper();
+  };
+
+  // Avertissement de doublon lu : la personne décide d'importer quand même,
+  // sans nouvelle lecture.
+  const importerQuandMeme = (travail) => {
+    const suite = { ...travail, forcer: true };
+    majTravail(travail.key, { statut: 'attente', message: '', alerte: '', forcer: true });
+    attenteRef.current.push(suite);
     pomper();
   };
 
@@ -255,7 +341,9 @@ export default function ImportDocumentsAchats({
                 {t.statut === 'attente' ? 'en attente' : t.statut === 'lecture' ? 'lecture en cours…' : t.message}
               </span>
               {t.statut === 'erreur' && <button type="button" style={st.btnMini} onClick={() => relancer(t)}>Réessayer</button>}
+              {t.statut === 'doublon' && t.lu && <button type="button" style={st.btnMini} onClick={() => importerQuandMeme(t)}>Importer quand même</button>}
               {t.alerte && <span style={st.alerteLecture}>{t.alerte}</span>}
+              {t.note && <span style={st.noteLecture}>{t.note}</span>}
             </div>
           ))}
           {enAttente === 0 && <button type="button" style={{ ...st.lien, marginTop: 4 }} onClick={() => setFile([])}>Effacer cette liste</button>}
@@ -284,4 +372,5 @@ const st = {
   file: { display: 'flex', flexDirection: 'column', gap: 4, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--r)', padding: '12px 16px', minWidth: 0 },
   travail: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 'var(--t1)', padding: '4px 0', color: 'var(--text)' },
   alerteLecture: { flex: '1 1 100%', paddingLeft: 28, color: 'var(--warning-text)', lineHeight: 1.4 },
+  noteLecture: { flex: '1 1 100%', paddingLeft: 28, color: 'var(--text2)', lineHeight: 1.4 },
 };
