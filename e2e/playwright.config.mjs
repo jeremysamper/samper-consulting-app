@@ -17,7 +17,9 @@ export const ADRESSE_DEMO = `http://127.0.0.1:${PORT_DEMO_E2E}`;
 export default defineConfig({
   testDir: '.',
   testMatch: /.*\.e2e\.mjs$/,
-  outputDir: path.join(RACINE, 'devenv', '.resultats-e2e'),
+  // Sous-dossier à lui (QA-L-c, QALC-15) : Playwright vide outputDir au début de
+  // chaque lancement ; à la racine, il effaçait aussi pwa/, pv/ et s0/.
+  outputDir: path.join(RACINE, 'devenv', '.resultats-e2e', 'e2e'),
   timeout: 90_000,
   expect: { timeout: 20_000 },
   fullyParallel: false,
