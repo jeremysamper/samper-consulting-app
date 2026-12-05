@@ -102,6 +102,10 @@ export function chargerManifeste(fichier = FICHIER_MANIFESTE) {
     if (x.inspection?.statut !== 'approuvee') throw new RefusManifeste(`${x.id} n'est pas approuvée (inspection : ${x.inspection?.statut ?? 'absente'}).`);
     verifierProduction(x);
     if (!Array.isArray(x.dependances) || !Array.isArray(x.effets) || !Array.isArray(x.adaptations || [])) throw new RefusManifeste(`dependances, effets ou adaptations mal formés pour ${x.id}.`);
+    const revues = x.ecrituresRevues ?? [];
+    if (!Array.isArray(revues) || revues.some((r) => typeof r?.instruction !== 'string' || !r.instruction.trim() || typeof r.raison !== 'string' || !r.raison.trim())) {
+      throw new RefusManifeste(`ecrituresRevues mal formées pour ${x.id} : instruction et raison exigées.`);
+    }
   }
   return m;
 }
@@ -139,8 +143,19 @@ export function premierNiveau(texte) {
     .replace(/(\$[A-Za-z0-9_]*\$)[\s\S]*?\1/g, ' <corps> ');
 }
 
-/** Contrôles de contenu d'une migration : production, secrets, destinations, données réelles. */
-export function controlerContenu(texte, nom) {
+/** Une instruction de premier niveau ramenée à une seule ligne, comme le contrôle la lit. */
+export const instructionNormalisee = (s) => String(s).replace(/\s+/g, ' ').trim().replace(/;$/, '').trim();
+
+/**
+ * Contrôles de contenu d'une migration : production, secrets, destinations,
+ * données réelles. ecrituresRevues (étape 0 de QA-P) : écritures littérales de
+ * premier niveau relues à l'inspection et déclarées au manifeste, instruction
+ * exacte et raison (un remplissage de colonne, la création d'un compartiment).
+ * Elles seules sont admises, chacune une fois exactement ; une déclaration
+ * absente du texte est un refus. Aucun autre refus n'a d'exception.
+ */
+export function controlerContenu(texte, nom, { ecrituresRevues = [] } = {}) {
+  const revues = new Map(ecrituresRevues.map((r) => [instructionNormalisee(r.instruction), 0]));
   const fautes = [];
   if (texte.includes(REF_PROD)) fautes.push('identifiant du projet de production');
   if (/eyJ[A-Za-z0-9_-]{20,}/.test(texte)) fautes.push('jeton JWT');
@@ -155,7 +170,13 @@ export function controlerContenu(texte, nom) {
   const instructions = premierNiveau(texte).split(';').map((s) => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
   for (const s of instructions) {
     if (/^truncate\b/i.test(s)) fautes.push(`vidage de table au premier niveau (${s.slice(0, 80)})`);
-    if (/^(insert|update|delete)\b/i.test(s) && /'[^']*'/.test(s)) fautes.push(`écriture de données avec valeur littérale au premier niveau (${s.slice(0, 80)}) : correction de données réelles possible, revue nécessaire`);
+    if (/^(insert|update|delete)\b/i.test(s) && /'[^']*'/.test(s)) {
+      if (revues.has(s)) revues.set(s, revues.get(s) + 1);
+      else fautes.push(`écriture de données avec valeur littérale au premier niveau (${s.slice(0, 80)}) : correction de données réelles possible, revue nécessaire`);
+    }
+  }
+  for (const [s, n] of revues) {
+    if (n !== 1) fautes.push(`écriture revue déclarée au manifeste trouvée ${n} fois au premier niveau, une attendue (${s.slice(0, 80)})`);
   }
   if (fautes.length) throw new RefusManifeste(`${nom} refusée :\n  - ${fautes.join('\n  - ')}`);
 }
@@ -188,7 +209,7 @@ export function verifierSources(m, { lire = (c, p) => lireSourceGit(c, p) } = {}
     if (x.source.blob && blob && blob !== x.source.blob) throw new RefusManifeste(`objet git différent pour ${x.id} (${blob.slice(0, 12)} au lieu de ${x.source.blob.slice(0, 12)}).`);
     const local = adapter(texte, x.adaptations, x.id);
     if (empreinte(local) !== x.sha256Local) throw new RefusManifeste(`empreinte de la copie locale inattendue pour ${x.id}.`);
-    controlerContenu(local, x.id);
+    controlerContenu(local, x.id, { ecrituresRevues: x.ecrituresRevues });
     for (const d of x.dependances) {
       if (!deja.has(d)) throw new RefusManifeste(`dépendance manquante pour ${x.id} : ${d} doit figurer plus haut dans le manifeste.`);
     }

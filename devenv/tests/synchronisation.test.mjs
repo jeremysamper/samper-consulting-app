@@ -188,6 +188,28 @@ test('synchronisation : production, secret, destination externe ou donnée réel
   assert.doesNotThrow(() => controlerContenu('update public.salle_tables set jeton_qr = public.salle_table_jeton_neuf() where jeton_qr is null;\ncreate function public.f() returns void language plpgsql as $$ begin update public.t set a = \'x\'; end $$;', 'essai'));
 });
 
+test('synchronisation : une écriture littérale revue et déclarée au manifeste passe, seule, une fois ; elle n\'excuse aucun autre refus', () => {
+  const ecriture = "update public.t set a = 1\n where b = 'x'";
+  const revue = { instruction: "update public.t set a = 1 where b = 'x'", raison: 'remplissage de colonne relu' };
+  assert.throws(() => controlerContenu(`${ecriture};`, 'essai'), /valeur littérale au premier niveau/, 'sans déclaration : refus');
+  assert.doesNotThrow(() => controlerContenu(`${ecriture};`, 'essai', { ecrituresRevues: [revue] }), 'déclarée : admise');
+  assert.throws(() => controlerContenu(`${ecriture};\n${ecriture};`, 'essai', { ecrituresRevues: [revue] }), /trouvée 2 fois/, 'deux fois : refus');
+  assert.throws(() => controlerContenu('select 1;', 'essai', { ecrituresRevues: [revue] }), /trouvée 0 fois/, 'déclaration absente du texte : refus');
+  assert.throws(() => controlerContenu("update public.t set a = 2 where b = 'x';", 'essai', { ecrituresRevues: [revue] }), /valeur littérale au premier niveau/, 'une autre écriture reste refusée');
+  assert.throws(() => controlerContenu(`${ecriture};\nselect '${REF_PROD}';`, 'essai', { ecrituresRevues: [revue] }), /identifiant du projet de production/, 'les autres refus restent');
+  const avecRevue = fabriquer(({ manifeste, sources }) => {
+    sources.set('supabase/migrations/20261210_a.sql', MIG_A + `${ecriture};\n`);
+    Object.assign(manifeste.migrations[0], { sha256: empreinte(MIG_A + `${ecriture};\n`), sha256Local: empreinte(MIG_A + `${ecriture};\n`), ecrituresRevues: [revue] });
+  });
+  try {
+    assert.doesNotThrow(() => planifierSynchronisation({ fichier: avecRevue.fichier, dossier: avecRevue.dossier, lire: avecRevue.lire }));
+  } finally { avecRevue.nettoyer(); }
+  const malFormee = fabriquer(({ manifeste }) => { manifeste.migrations[0].ecrituresRevues = [{ instruction: ecriture }]; });
+  try {
+    assert.throws(() => chargerManifeste(malFormee.fichier), /ecrituresRevues mal formées/);
+  } finally { malFormee.nettoyer(); }
+});
+
 test('synchronisation : le manifeste réel se vérifie contre le commit cible du poste, séquence conforme, snapshot intact', (t) => {
   const m = chargerManifeste();
   const sources = verifierSources(m);
