@@ -51,12 +51,12 @@ Réserves :
 
 ## 4. Décisions réservées à Jérémy
 
-Inchangées, à fixer à l'intégration : DJ-24-5 (fenêtre hors service et consigne à la brigade sur les comptages hors ligne en cours), DJ-24-6 (mise en production de P0-B-11, P0-B-23 et P0-B-20 d'abord), DJ-24-4 (relevés de production, dont R11), DJ-24-7 (lecture de `origin` pour R4), DJ-24-3 (durées de conservation, après avis de la fiduciaire). Nouvelle : DJ-24-8, relecture des phrases de l'Inventaire avec son responsable.
+Inchangées, à fixer à l'intégration : DJ-24-5 (fenêtre hors service et consigne à la brigade sur les comptages hors ligne en cours), DJ-24-6 (mise en production de P0-B-11, P0-B-23 et P0-B-20 d'abord), DJ-24-4 (relevés de production, dont R11), DJ-24-7 (lecture de `origin` pour R4), DJ-24-3 (durées de conservation, après avis de la fiduciaire). Nouvelles : DJ-24-8, relecture des phrases de l'Inventaire avec son responsable ; DJ-13-1, envoi de la demande au support Supabase pour pg_net (P0-B-13), si elle n'est pas déjà partie.
 
 ## 5. Suite
 
-1. **P0-B-13 : protections réseau restantes.** `net.http_post` et `net.http_get` sont exécutables par `anon` et `authenticated` en production. Le lot commence par un audit en local : qui appelle `net.*`, par quelle fonction, sous quel rôle. Aucun retrait avant la revue de cet audit.
-2. Puis B1-QA.
+1. **P0-B-13 (pg_net) attend le fournisseur.** Selon l'arbitrage D11 (`P0-B1-ARBITRAGES-CHATGPT-2026-12-03.md`), la correction passe par le support Supabase (L0). Le déclencheur sur la file est reporté (L1) et la révocation du schéma n'est pas retenue (L3), parce que les objets de l'extension appartiennent à `supabase_admin` et qu'un retrait fait à la main ne survit pas aux mises à jour. La surveillance et les tests de garde (L2) sont en place : deux todo qui ne passeront qu'avec une correction effective. La demande est prête, en anglais, dans `P0-B1-SUITES-D06-D11-2026-12-03.md`, section 2. Seul Jérémy peut l'envoyer (DJ-13-1). Aucun développement P0-B-13 avant la réponse.
+2. **B1-QA, maintenant, en commençant par son plan** : validation finale de B1 (parité, sécurité, non-régression, déploiement). Le plan rassemble les parcours non vérifiés de tous les lots (R2, R5, R10, R14 : iPad, téléphone, anglais et espagnol, écrans rôle par rôle, V0, Realtime, H-1 à H-4). Il range aussi les points du backlog marqués « avant B1-QA » : D12 (`sc_utilisateurs` sur un appareil partagé) et I-9. Il fixe l'ordre d'intégration et de mise en production de toute la chaîne HI, avec retours arrière. Enfin, il liste les relevés de production en lecture seule à faire approuver par Jérémy (DJ-24-4, dont R11). Plan d'abord, sans code, puis revue du Lead.
 
 Rappel hors de ce lot : l'étage P0 de P0-B-E3-B (migration `20261205_etablissements_suppression_fermee` seule) est en production depuis le 04.12.2026 à 22 h 57, avec l'accord écrit de Jérémy. Il est inscrit `20261204215756` et les contrôles d'après sont conformes : `etabs_insert`, `etabs_read`, `etabs_update`, aucun DELETE pour authenticated ni pour anon, 8 maisons.
 
