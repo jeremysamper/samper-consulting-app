@@ -2,6 +2,10 @@
 // localpwa pour l'état S0 de G1 et G2 (M1 à M5 posées, aucun front de la chaîne).
 //
 //   node devenv/scripts/generation-g1g2.mjs
+//   node devenv/scripts/generation-g1g2.mjs --ref=6960e9b2 --nom=VL   (QA-L-d, PV-24 : front en ligne)
+//
+// --ref et --nom (QA-L-d) : un autre commit de origin/main local, rangé sous un autre nom ;
+// sans eux, VP et 6dcc042a comme en QA-L-a. Tout autre argument est refusé avant tout geste.
 //
 // Même montage que les générations V0 et V1 (generations-pwa.mjs) : worktree détaché, aucune
 // branche créée, surcouche locale de V2 (vite.config.js et gardes devenv) posée par-dessus,
@@ -17,7 +21,12 @@ import { DOSSIER_GENERATIONS } from './generations-pwa.mjs';
 import { DOSSIER_LOCALPWA, verifierSortieLocalpwa } from '../vite-garde-localpwa.mjs';
 
 const RACINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const REF = '6dcc042a';
+const ARGS = process.argv.slice(2);
+const inconnus = ARGS.filter((a) => !/^--(ref|nom)=[A-Za-z0-9]+$/.test(a));
+if (inconnus.length) { console.error(`argument refusé : ${inconnus.join(' ')}`); process.exit(2); }
+const option = (cle) => ARGS.find((a) => a.startsWith(`--${cle}=`))?.slice(cle.length + 3);
+const REF = option('ref') || '6dcc042a';
+const NOM = option('nom') || 'VP';
 const NL = String.fromCharCode(10);
 const SURCOUCHE = [
   'vite.config.js',
@@ -39,11 +48,11 @@ function verifierDependances(commit) {
   if (!ecart.some((l) => l.includes('node_modules/@playwright/test'))) throw new Error('package-lock.json : écart inattendu (attendu : @playwright/test seul).');
   const avant = JSON.parse(git(['show', `${commit}:package.json`]));
   const apres = JSON.parse(fs.readFileSync(path.join(RACINE, 'package.json'), 'utf8'));
-  if (JSON.stringify(avant.dependencies) !== JSON.stringify(apres.dependencies)) throw new Error('package.json : dépendances différentes de celles de 6dcc042a.');
+  if (JSON.stringify(avant.dependencies) !== JSON.stringify(apres.dependencies)) throw new Error(`package.json : dépendances différentes de celles de ${REF}.`);
   const devAvant = { ...avant.devDependencies };
   const devApres = { ...apres.devDependencies };
   delete devApres['@playwright/test'];
-  if (JSON.stringify(devAvant) !== JSON.stringify(devApres)) throw new Error('package.json : dépendances de développement différentes de celles de 6dcc042a (hors @playwright/test).');
+  if (JSON.stringify(devAvant) !== JSON.stringify(devApres)) throw new Error(`package.json : dépendances de développement différentes de celles de ${REF} (hors @playwright/test).`);
   return ecart.length;
 }
 
@@ -61,7 +70,7 @@ function retirerWorktree(dossier) {
 function principal() {
   const commit = git(['rev-parse', `${REF}^{commit}`]);
   const lignes = verifierDependances(commit);
-  const dossier = path.join(DOSSIER_GENERATIONS, 'VP');
+  const dossier = path.join(DOSSIER_GENERATIONS, NOM);
   if (fs.existsSync(dossier)) retirerWorktree(dossier);
   fs.mkdirSync(DOSSIER_GENERATIONS, { recursive: true });
   git(['worktree', 'add', '--detach', dossier, commit]);
@@ -79,12 +88,12 @@ function principal() {
   const m = verifierSortieLocalpwa(path.join(dossier, DOSSIER_LOCALPWA), dossier);
   const page = fs.readFileSync(path.join(dossier, DOSSIER_LOCALPWA, 'vite-index.html'), 'utf8');
   const entree = page.match(/<script type="module" crossorigin src="(\/assets\/[^"]+\.js)"/)?.[1];
-  if (!entree) throw new Error('entrée introuvable dans le build VP');
+  if (!entree) throw new Error(`entrée introuvable dans le build ${NOM}`);
   const fichier = path.join(DOSSIER_GENERATIONS, 'generations.json');
   const resume = fs.existsSync(fichier) ? JSON.parse(fs.readFileSync(fichier, 'utf8')) : {};
-  resume.VP = { commit, role: 'front de production actuel (origin/main local), état S0 de G1 et G2', racine: dossier, entree, fichiers: Object.keys(m.fichiers).length };
+  resume[NOM] = { commit, role: NOM === 'VP' ? 'front de production actuel (origin/main local), état S0 de G1 et G2' : `origin/main local ${REF} (${NOM})`, racine: dossier, entree, fichiers: Object.keys(m.fichiers).length };
   fs.writeFileSync(fichier, JSON.stringify(resume, null, 2) + NL);
-  console.log(`VP ${commit.slice(0, 8)} construit (${resume.VP.fichiers} fichiers, entrée ${entree}) ; package-lock : ${lignes} ligne(s) ajoutée(s), aucune retirée.`);
+  console.log(`${NOM} ${commit.slice(0, 8)} construit (${resume[NOM].fichiers} fichiers, entrée ${entree}) ; package-lock : ${lignes} ligne(s) ajoutée(s), aucune retirée.`);
 }
 
 try {
