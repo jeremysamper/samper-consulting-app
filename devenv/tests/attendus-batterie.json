@@ -139,6 +139,7 @@
       "src/modules/planning/ecrituresDuplication.test.mjs": 8,
       "src/modules/planning/grillePlanning.test.mjs": 5,
       "src/modules/planning/messageEcriture.test.mjs": 3,
+      "src/modules/planning/momentHoraire.test.mjs": 5,
       "src/modules/planning/planningDuplication.test.mjs": 30,
       "src/modules/planning/planningGlisser.test.mjs": 20,
       "src/modules/planning/planningModeles.test.mjs": 5,
