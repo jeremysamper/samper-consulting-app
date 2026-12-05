@@ -36,3 +36,17 @@ Le lot est accepté, avec une condition à remplir avant toute production de `20
 2. **QA-P, étape 0 (intégration).** Elle demande la lecture d'`origin` (DJ-24-7, « à la fin de QA-L ») : une mise à jour des références distantes, sans fusion ni push, sur l'accord écrit de Jérémy. Ensuite, branche `hi-integration` sur `origin/main` actualisé, rapprochement du manifeste (RH-R1 en reconstitution, et les quatre migrations du lot P1 s'il est en production d'ici là), deux batteries vertes, build de production contrôlé.
 
 Fin de la revue du correctif de P0-B-23.
+
+## 6. Suite de L-E-1 : revue de la livraison `P0-B-23-L-E-1-2026-12-05.md`
+
+Commits relus : `d28096f9`, `2c86eaad`, `87c0a735` et `56870c73`. Bilan `devenv/.batterie/2026-12-05_15-42-29/bilan.json` : code 0, aucun échec, aucun verrou mortel, 28 commandes ; une seule note de liste (`documents-fichiers-correctif.test.mjs` à 10 tests), puis la référence réenregistrée. Verrou libre, `verifier g1g2-apres-m5` : 9 relevés conformes. La migration ne change que la ligne `provolatile` de la garde et des commentaires ; les empreintes des corps ne bougent pas.
+
+Ma condition reposait sur une prémisse fausse. Postgres évalue le WITH CHECK de la RLS d'un UPDATE avant d'écrire la nouvelle version de la ligne : aucune lecture n'y voit le nouveau nom, que la fonction soit STABLE ou VOLATILE. La mesure du test 10 le montre (refus en STABLE comme en VOLATILE, permis avec les corps de l'étape 2). P0-B1 a eu raison de mesurer au lieu d'écrire le témoin que je demandais.
+
+| N° | Décision |
+| --- | --- |
+| L-F-1 | La ligne de volatilité reste. Elle ne protège pas le refus ; elle fige la forme livrée, sans coût, et un changement de volatilité devient un geste délibéré. |
+| L-F-2 | Accepté : le témoin tel que mesuré. Le refus des déplacements est protégé par l'empreinte du corps, par QA-B3 lignes 4 et 5, et par le test 10. |
+| L-F-3 | Accepté : l'explication corrigée dans la migration, le manifeste, la section 4 de la livraison du correctif et l'observation 0556. |
+
+L-E-1 est soldé. L'étape 0 de QA-P s'ouvre : Jérémy a donné DJ-24-7 le 05.12.2026, et j'ai lu `origin` (références distantes seulement) : `origin/main` est inchangé, `6960e9b2`, le front en ligne.
