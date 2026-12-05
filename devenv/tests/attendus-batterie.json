@@ -217,7 +217,7 @@
       "devenv/tests/contract-anciens-clients-rh.test.mjs": 1,
       "devenv/tests/cycle-de-vie.test.mjs": 4,
       "devenv/tests/desactivation.test.mjs": 1,
-      "devenv/tests/documents-fichiers-correctif.test.mjs": 8,
+      "devenv/tests/documents-fichiers-correctif.test.mjs": 10,
       "devenv/tests/documents.test.mjs": 2,
       "devenv/tests/etablissements-suppression-garde.test.mjs": 9,
       "devenv/tests/p0b1.test.mjs": 1,
