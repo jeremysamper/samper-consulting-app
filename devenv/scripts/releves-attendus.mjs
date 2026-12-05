@@ -82,7 +82,16 @@ export const INTERVENTIONS = {
   C: { etat: 'apres-g3', donnees: ['R-12', 'R-16'] },
   D: { etat: 'avant-m15', donnees: ['R-14'] },
   fin: { etat: 'fin-de-chaine', donnees: [] },
+  // Dossier B1-PROD-G1G2 (05.12.2026) : base de référence de G1 et G2 (base-g1g2.mjs), états rangés
+  // par « base-g1g2.mjs releves ». Seuls les relevés de schéma de M1 à M5 se comparent.
+  'G1G2-avant': { etat: 'g1g2-avant', comparees: ['R-02', 'R-03', 'R-04', 'R-05', 'R-06', 'R-18', 'R-07'], donnees: ['R-08', 'R-09'] },
+  'G1G2-M1': { etat: 'g1g2-apres-m1', comparees: ['R-02', 'R-03', 'R-04', 'R-05', 'R-06', 'R-18', 'R-07'], donnees: [] },
+  'G1G2-M2': { etat: 'g1g2-apres-m2', comparees: ['R-02', 'R-03', 'R-04', 'R-05', 'R-06', 'R-18', 'R-07'], donnees: [] },
+  'G1G2-M3': { etat: 'g1g2-apres-m3', comparees: ['R-02', 'R-03', 'R-04', 'R-05', 'R-06', 'R-18', 'R-07'], donnees: [] },
+  'G1G2-M4': { etat: 'g1g2-apres-m4', comparees: ['R-02', 'R-03', 'R-04', 'R-05', 'R-06', 'R-18', 'R-07'], donnees: [] },
+  'G1G2-M5': { etat: 'g1g2-apres-m5', comparees: ['R-02', 'R-03', 'R-04', 'R-05', 'R-06', 'R-18', 'R-07'], donnees: ['R-08', 'R-09'] },
 };
+const comparees = (i) => i.comparees || comparables();
 
 /** Attendu de production de chaque relevé, repris du plan (section 5). */
 export const ATTENDUS = {
@@ -93,7 +102,7 @@ export const ATTENDUS = {
   'R-05': 'Empreinte de l\'état de l\'intervention ; etablissements sans DELETE pour anon et authenticated dans tous les états. TRUNCATE relevé sans décision (B2).',
   'R-06': 'Empreinte de l\'état de l\'intervention. Un déclencheur venu d\'un lot Hôtel entre dans le rapprochement (4.6) avant M2.',
   'R-07': 'Les sept clés de M1 sous leur nom, en c (CASCADE) avant M1 ; on_auth_user_deleted présent avec sa fonction. Jérémy décide du GO de M1.',
-  'R-08': 'Règle : 0, 0, 0, et le rôle de migration membre du propriétaire de storage.objects. Données locales synthétiques : aucune empreinte.',
+  'R-08': 'Règle : 0, 0, 0, et le rôle de migration membre du propriétaire de storage.objects, ou storage.objects dans supautils.policy_grants de ce rôle (relevé de production du 05.12.2026 : postgres non membre, policies de storage.objects accordées par policy_grants ; M3, M4 et M5 n\'y font que drop policy, create policy et des lectures). Données locales synthétiques : aucune empreinte.',
   'R-09': 'Règle : nombres à zéro, ou décidés un par un ; owner_id vrai. Données locales synthétiques : aucune empreinte.',
   'R-10': 'Règle : agrégats seuls, décidés par Jérémy (GO de M6 à M8, DJ-24-5). Données locales synthétiques : aucune empreinte.',
   'R-11': 'Règle : hors_liste à 0, sinon la garde de l\'Expand refuserait. Données locales synthétiques : aucune empreinte.',
@@ -191,6 +200,11 @@ async function calculer() {
   // Rangées stockées une fois par empreinte de requête.
   const lignes = {};
   const releves = {};
+  // Les états g1g2-* viennent de base-g1g2.mjs (autre base de référence) : gardés tels quels.
+  // Une requête de releves.mjs qui change les rend caducs : les relever de nouveau par
+  // « base-g1g2.mjs releves <etat> ».
+  const ancien = fs.existsSync(FICHIER) ? JSON.parse(fs.readFileSync(FICHIER, 'utf8')) : null;
+  const gardes = (o) => Object.entries(o || {}).filter(([e]) => e.startsWith('g1g2-'));
   for (const r of RELEVES) {
     const entree = { titre: r.titre, intervention: r.intervention, nature: r.nature, attendu: ATTENDUS[r.id], requetes: r.requetes, ...(r.parRegle ? { parRegle: r.parRegle } : {}) };
     if (r.requetes.length) {
@@ -199,6 +213,10 @@ async function calculer() {
         const x = rel[r.id];
         entree.etats[etat] = { empreinte: x.empreinte, requetes: x.requetes.map((q) => q.empreinte) };
         for (const q of x.requetes) lignes[q.empreinte] ||= q.lignes;
+      }
+      for (const [etat, x] of gardes(ancien?.releves?.[r.id]?.etats)) {
+        entree.etats[etat] = x;
+        for (const q of x.requetes) lignes[q] ||= ancien.lignes[q];
       }
     }
     releves[r.id] = entree;
@@ -216,8 +234,11 @@ async function calculer() {
       'Les données locales sont synthétiques : les relevés de données (R-08 à R-12, R-14, R-16) n\'ont pas d\'empreinte attendue, seulement une règle. R-12 en fait partie : ses lignes de permissions sont des données de la maison, et statement_timeout est un réglage de l\'hébergement.',
       'Certaines requêtes d\'un relevé de schéma lisent un objet que la pile locale n\'a pas (parRegle) : R-07, requête 2, déclencheur on_auth_user_deleted du schéma auth. Elles se lisent par leur règle ; « comparer » ne les compte pas comme un écart.',
     ],
-    etats: Object.fromEntries(Object.keys(etats).map((e) => [e, { description: ETATS[e], retoursJoues: joues[e] }])),
-    interventions: Object.fromEntries(Object.entries(INTERVENTIONS).map(([k, i]) => [k, { etat: i.etat, comparees: comparables(), donnees: i.donnees, ...(i.historique ? { historique: i.historique } : {}), ...(i.tableau ? { tableau: i.tableau } : {}) }])),
+    etats: {
+      ...Object.fromEntries(Object.keys(etats).map((e) => [e, { description: ETATS[e], retoursJoues: joues[e] }])),
+      ...Object.fromEntries(gardes(ancien?.etats)),
+    },
+    interventions: Object.fromEntries(Object.entries(INTERVENTIONS).map(([k, i]) => [k, { etat: i.etat, comparees: comparees(i), donnees: i.donnees, ...(i.historique ? { historique: i.historique } : {}), ...(i.tableau ? { tableau: i.tableau } : {}) }])),
     controles,
     releves,
     lignes,
@@ -243,9 +264,9 @@ function sql(cle) {
   const blocs = [
     `-- Intervention ${cle} (état attendu : ${i.etat}). Lecture seule, agrégats seuls.`,
     '-- 1. Empreintes des relevés de schéma : exporter le résultat (CSV) pour « comparer ».',
-    requeteEmpreintes(comparables()),
+    requeteEmpreintes(comparees(i)),
   ];
-  for (const id of comparables()) {
+  for (const id of comparees(i)) {
     const r = trouver(id);
     for (const [n, raison] of Object.entries(r.parRegle || {})) blocs.push(`-- ${id}, requête ${n}, lue par sa règle. ${raison}`, r.requetes[Number(n) - 1]);
   }
@@ -281,7 +302,7 @@ function comparer(cle, fichier) {
   const attendus = lire();
   const rendus = lireResultat(fs.readFileSync(fichier, 'utf8'));
   let ecarts = 0;
-  for (const id of comparables()) {
+  for (const id of comparees(i)) {
     const a = attendus.releves[id]?.etats?.[i.etat];
     if (!a) throw new Error(`attendu absent pour ${id} à l'état ${i.etat}`);
     const regles = trouver(id).parRegle || {};

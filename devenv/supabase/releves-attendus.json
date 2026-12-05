@@ -119,6 +119,200 @@
           "sha256": "5b81489d264591f41ff98be3836a288dfbf6e626b51aba756fb2b6c085029a1c"
         }
       ]
+    },
+    "g1g2-avant": {
+      "description": "Base de référence de G1 et G2 : snapshot du 02.12.2026, migrations de origin/main 6dcc042a postérieures au snapshot (Hôtel H11a à H17, carte interactive, Caisse, bons cadeaux hors caisse), étage P0 posé ; aucune migration de la chaîne. Intervention G1G2, avant M1.",
+      "base": {
+        "commitMain": "6dcc042ab19007e3e5d4d68a3037050d08959836",
+        "sequence": [
+          "20261201000000_privileges_comme_la_prod.sql 812c29e2b50922cbf4eaf2524f5aa606c467ece96d1f514e0d7444d513d4eece",
+          "20261202000000_schema_reference.sql af2c2494dbb5bb3dd67dc9eeb74280ae0868c3b59b89a5921355f10d5ebd190f",
+          "20261202000001_reglages_roles.sql e13f9ec7dd38fb97e2cd79a71e56ea8c8ca76264e9057e1f49f14019ef8ad05d",
+          "20261202050000_stockage_politiques.sql 34680ba4d1c69a445c98d10d8b30aa9279c24c7a2c193ae9e1ec56d95e3d6c56",
+          "20261202100001_app_20261202_caisse_servi_at.sql 1c7048a74477007f070140a40e2833d689c3cf253a13866601e152c933a0c143",
+          "20261202100002_app_20261202_carte_qr_tables.sql 3f7ad317c346de5455854bc947ba5379ec0acc5bc48d115961589c799d1fc4cc",
+          "20261202100003_app_20261202b_carte_qr_service.sql 7bcdb64f7087b399ac9f445d75c4051a4360d803919fcbc06f555fbd1211760b",
+          "20261202100004_app_20261203_caisse_formation.sql 3654a4d526e0246226b9ab9325c86983a43ec862185429b2736e2a132f070551",
+          "20261202100005_app_20261203_carte_qr_langues_stats.sql 6ddde7518a3a090f0c1aed52e79411a730b52bbe27577f191be8d8b8d9ba3553",
+          "20261202100006_app_20261127_roles_hotel_droits.sql 6ac543a9329357b2ad0c7f2512c031dcbe5c5680d1003a73b454e16cb9a1edd6",
+          "20261202100031_app_20261204_hotel_h11a_chambres_dimensions.sql f6ddb17c592a82dad12a2146ba4abf64b40ab0df0645c92be4a529cfa1844d5c",
+          "20261202100032_app_20261204_hotel_h11b_interventions.sql 8bf658a3fb2f5b51962ab080a32a3144d238656c246d33886001fc44f5b66a60",
+          "20261202100033_app_20261204_hotel_h11c_automatisations.sql 594f7922463145023449927428554b7a9bd03fde96c383ad6addf864622d9887",
+          "20261202100034_app_20261204_hotel_h12_vigilances.sql 27c08c7549f0aef0d721d0f6ea2909a44d8b6bc75c5825d41239809fd767b47e",
+          "20261202100035_app_20261204_hotel_h17_cuisine_recap.sql 28e4af425334e944de02e3b838a9b779987cafeb36a14d120c04622688a029b3",
+          "20261202100036_app_20261204_hotel_h13_controles.sql f576f120a269b909d299971237d2b429367376c9b9dd0f348fda6ed5bef45a50",
+          "20261202100037_app_20261204_hotel_h14_demandes_verification.sql d4b4b960fcda4f027bdf8952685b4cf571602fd7ee24d993cef22413a5bbe893",
+          "20261202100038_app_20261205_etablissements_suppression_fermee.sql c14f420e5b7fe82f35e9a5d3182678ed8493e5612983b4abd64c8a3c5ba20f6c",
+          "20261202100039_app_20261206_bons_cadeaux_hors_caisse.sql 8b3803621a12fc36f3faba97988134532d466432e7b386aa53be4e90834274e2",
+          "20261203000001_pg_net_liste_blanche.sql 55e88d5d55d6742c9425539f0444e83f2825aaa6203ebb73411700610a929a53"
+        ],
+        "appliquees": []
+      }
+    },
+    "g1g2-apres-m1": {
+      "description": "Base G1G2, M1 posée : contrôles d'après de M1.",
+      "base": {
+        "commitMain": "6dcc042ab19007e3e5d4d68a3037050d08959836",
+        "sequence": [
+          "20261201000000_privileges_comme_la_prod.sql 812c29e2b50922cbf4eaf2524f5aa606c467ece96d1f514e0d7444d513d4eece",
+          "20261202000000_schema_reference.sql af2c2494dbb5bb3dd67dc9eeb74280ae0868c3b59b89a5921355f10d5ebd190f",
+          "20261202000001_reglages_roles.sql e13f9ec7dd38fb97e2cd79a71e56ea8c8ca76264e9057e1f49f14019ef8ad05d",
+          "20261202050000_stockage_politiques.sql 34680ba4d1c69a445c98d10d8b30aa9279c24c7a2c193ae9e1ec56d95e3d6c56",
+          "20261202100001_app_20261202_caisse_servi_at.sql 1c7048a74477007f070140a40e2833d689c3cf253a13866601e152c933a0c143",
+          "20261202100002_app_20261202_carte_qr_tables.sql 3f7ad317c346de5455854bc947ba5379ec0acc5bc48d115961589c799d1fc4cc",
+          "20261202100003_app_20261202b_carte_qr_service.sql 7bcdb64f7087b399ac9f445d75c4051a4360d803919fcbc06f555fbd1211760b",
+          "20261202100004_app_20261203_caisse_formation.sql 3654a4d526e0246226b9ab9325c86983a43ec862185429b2736e2a132f070551",
+          "20261202100005_app_20261203_carte_qr_langues_stats.sql 6ddde7518a3a090f0c1aed52e79411a730b52bbe27577f191be8d8b8d9ba3553",
+          "20261202100006_app_20261127_roles_hotel_droits.sql 6ac543a9329357b2ad0c7f2512c031dcbe5c5680d1003a73b454e16cb9a1edd6",
+          "20261202100031_app_20261204_hotel_h11a_chambres_dimensions.sql f6ddb17c592a82dad12a2146ba4abf64b40ab0df0645c92be4a529cfa1844d5c",
+          "20261202100032_app_20261204_hotel_h11b_interventions.sql 8bf658a3fb2f5b51962ab080a32a3144d238656c246d33886001fc44f5b66a60",
+          "20261202100033_app_20261204_hotel_h11c_automatisations.sql 594f7922463145023449927428554b7a9bd03fde96c383ad6addf864622d9887",
+          "20261202100034_app_20261204_hotel_h12_vigilances.sql 27c08c7549f0aef0d721d0f6ea2909a44d8b6bc75c5825d41239809fd767b47e",
+          "20261202100035_app_20261204_hotel_h17_cuisine_recap.sql 28e4af425334e944de02e3b838a9b779987cafeb36a14d120c04622688a029b3",
+          "20261202100036_app_20261204_hotel_h13_controles.sql f576f120a269b909d299971237d2b429367376c9b9dd0f348fda6ed5bef45a50",
+          "20261202100037_app_20261204_hotel_h14_demandes_verification.sql d4b4b960fcda4f027bdf8952685b4cf571602fd7ee24d993cef22413a5bbe893",
+          "20261202100038_app_20261205_etablissements_suppression_fermee.sql c14f420e5b7fe82f35e9a5d3182678ed8493e5612983b4abd64c8a3c5ba20f6c",
+          "20261202100039_app_20261206_bons_cadeaux_hors_caisse.sql 8b3803621a12fc36f3faba97988134532d466432e7b386aa53be4e90834274e2",
+          "20261203000001_pg_net_liste_blanche.sql 55e88d5d55d6742c9425539f0444e83f2825aaa6203ebb73411700610a929a53"
+        ],
+        "appliquees": [
+          "M1 20261203_historiques_rh_restrict"
+        ]
+      }
+    },
+    "g1g2-apres-m2": {
+      "description": "Base G1G2, M1 et M2 posées : contrôles d'après de M2.",
+      "base": {
+        "commitMain": "6dcc042ab19007e3e5d4d68a3037050d08959836",
+        "sequence": [
+          "20261201000000_privileges_comme_la_prod.sql 812c29e2b50922cbf4eaf2524f5aa606c467ece96d1f514e0d7444d513d4eece",
+          "20261202000000_schema_reference.sql af2c2494dbb5bb3dd67dc9eeb74280ae0868c3b59b89a5921355f10d5ebd190f",
+          "20261202000001_reglages_roles.sql e13f9ec7dd38fb97e2cd79a71e56ea8c8ca76264e9057e1f49f14019ef8ad05d",
+          "20261202050000_stockage_politiques.sql 34680ba4d1c69a445c98d10d8b30aa9279c24c7a2c193ae9e1ec56d95e3d6c56",
+          "20261202100001_app_20261202_caisse_servi_at.sql 1c7048a74477007f070140a40e2833d689c3cf253a13866601e152c933a0c143",
+          "20261202100002_app_20261202_carte_qr_tables.sql 3f7ad317c346de5455854bc947ba5379ec0acc5bc48d115961589c799d1fc4cc",
+          "20261202100003_app_20261202b_carte_qr_service.sql 7bcdb64f7087b399ac9f445d75c4051a4360d803919fcbc06f555fbd1211760b",
+          "20261202100004_app_20261203_caisse_formation.sql 3654a4d526e0246226b9ab9325c86983a43ec862185429b2736e2a132f070551",
+          "20261202100005_app_20261203_carte_qr_langues_stats.sql 6ddde7518a3a090f0c1aed52e79411a730b52bbe27577f191be8d8b8d9ba3553",
+          "20261202100006_app_20261127_roles_hotel_droits.sql 6ac543a9329357b2ad0c7f2512c031dcbe5c5680d1003a73b454e16cb9a1edd6",
+          "20261202100031_app_20261204_hotel_h11a_chambres_dimensions.sql f6ddb17c592a82dad12a2146ba4abf64b40ab0df0645c92be4a529cfa1844d5c",
+          "20261202100032_app_20261204_hotel_h11b_interventions.sql 8bf658a3fb2f5b51962ab080a32a3144d238656c246d33886001fc44f5b66a60",
+          "20261202100033_app_20261204_hotel_h11c_automatisations.sql 594f7922463145023449927428554b7a9bd03fde96c383ad6addf864622d9887",
+          "20261202100034_app_20261204_hotel_h12_vigilances.sql 27c08c7549f0aef0d721d0f6ea2909a44d8b6bc75c5825d41239809fd767b47e",
+          "20261202100035_app_20261204_hotel_h17_cuisine_recap.sql 28e4af425334e944de02e3b838a9b779987cafeb36a14d120c04622688a029b3",
+          "20261202100036_app_20261204_hotel_h13_controles.sql f576f120a269b909d299971237d2b429367376c9b9dd0f348fda6ed5bef45a50",
+          "20261202100037_app_20261204_hotel_h14_demandes_verification.sql d4b4b960fcda4f027bdf8952685b4cf571602fd7ee24d993cef22413a5bbe893",
+          "20261202100038_app_20261205_etablissements_suppression_fermee.sql c14f420e5b7fe82f35e9a5d3182678ed8493e5612983b4abd64c8a3c5ba20f6c",
+          "20261202100039_app_20261206_bons_cadeaux_hors_caisse.sql 8b3803621a12fc36f3faba97988134532d466432e7b386aa53be4e90834274e2",
+          "20261203000001_pg_net_liste_blanche.sql 55e88d5d55d6742c9425539f0444e83f2825aaa6203ebb73411700610a929a53"
+        ],
+        "appliquees": [
+          "M1 20261203_historiques_rh_restrict",
+          "M2 20261203_hotel_affectation_garde"
+        ]
+      }
+    },
+    "g1g2-apres-m3": {
+      "description": "Base G1G2, M1 à M3 posées : contrôles d'après de M3.",
+      "base": {
+        "commitMain": "6dcc042ab19007e3e5d4d68a3037050d08959836",
+        "sequence": [
+          "20261201000000_privileges_comme_la_prod.sql 812c29e2b50922cbf4eaf2524f5aa606c467ece96d1f514e0d7444d513d4eece",
+          "20261202000000_schema_reference.sql af2c2494dbb5bb3dd67dc9eeb74280ae0868c3b59b89a5921355f10d5ebd190f",
+          "20261202000001_reglages_roles.sql e13f9ec7dd38fb97e2cd79a71e56ea8c8ca76264e9057e1f49f14019ef8ad05d",
+          "20261202050000_stockage_politiques.sql 34680ba4d1c69a445c98d10d8b30aa9279c24c7a2c193ae9e1ec56d95e3d6c56",
+          "20261202100001_app_20261202_caisse_servi_at.sql 1c7048a74477007f070140a40e2833d689c3cf253a13866601e152c933a0c143",
+          "20261202100002_app_20261202_carte_qr_tables.sql 3f7ad317c346de5455854bc947ba5379ec0acc5bc48d115961589c799d1fc4cc",
+          "20261202100003_app_20261202b_carte_qr_service.sql 7bcdb64f7087b399ac9f445d75c4051a4360d803919fcbc06f555fbd1211760b",
+          "20261202100004_app_20261203_caisse_formation.sql 3654a4d526e0246226b9ab9325c86983a43ec862185429b2736e2a132f070551",
+          "20261202100005_app_20261203_carte_qr_langues_stats.sql 6ddde7518a3a090f0c1aed52e79411a730b52bbe27577f191be8d8b8d9ba3553",
+          "20261202100006_app_20261127_roles_hotel_droits.sql 6ac543a9329357b2ad0c7f2512c031dcbe5c5680d1003a73b454e16cb9a1edd6",
+          "20261202100031_app_20261204_hotel_h11a_chambres_dimensions.sql f6ddb17c592a82dad12a2146ba4abf64b40ab0df0645c92be4a529cfa1844d5c",
+          "20261202100032_app_20261204_hotel_h11b_interventions.sql 8bf658a3fb2f5b51962ab080a32a3144d238656c246d33886001fc44f5b66a60",
+          "20261202100033_app_20261204_hotel_h11c_automatisations.sql 594f7922463145023449927428554b7a9bd03fde96c383ad6addf864622d9887",
+          "20261202100034_app_20261204_hotel_h12_vigilances.sql 27c08c7549f0aef0d721d0f6ea2909a44d8b6bc75c5825d41239809fd767b47e",
+          "20261202100035_app_20261204_hotel_h17_cuisine_recap.sql 28e4af425334e944de02e3b838a9b779987cafeb36a14d120c04622688a029b3",
+          "20261202100036_app_20261204_hotel_h13_controles.sql f576f120a269b909d299971237d2b429367376c9b9dd0f348fda6ed5bef45a50",
+          "20261202100037_app_20261204_hotel_h14_demandes_verification.sql d4b4b960fcda4f027bdf8952685b4cf571602fd7ee24d993cef22413a5bbe893",
+          "20261202100038_app_20261205_etablissements_suppression_fermee.sql c14f420e5b7fe82f35e9a5d3182678ed8493e5612983b4abd64c8a3c5ba20f6c",
+          "20261202100039_app_20261206_bons_cadeaux_hors_caisse.sql 8b3803621a12fc36f3faba97988134532d466432e7b386aa53be4e90834274e2",
+          "20261203000001_pg_net_liste_blanche.sql 55e88d5d55d6742c9425539f0444e83f2825aaa6203ebb73411700610a929a53"
+        ],
+        "appliquees": [
+          "M1 20261203_historiques_rh_restrict",
+          "M2 20261203_hotel_affectation_garde",
+          "M3 20261203_documents_ecriture_droits"
+        ]
+      }
+    },
+    "g1g2-apres-m4": {
+      "description": "Base G1G2, M1 à M4 posées : contrôles d'après de M4.",
+      "base": {
+        "commitMain": "6dcc042ab19007e3e5d4d68a3037050d08959836",
+        "sequence": [
+          "20261201000000_privileges_comme_la_prod.sql 812c29e2b50922cbf4eaf2524f5aa606c467ece96d1f514e0d7444d513d4eece",
+          "20261202000000_schema_reference.sql af2c2494dbb5bb3dd67dc9eeb74280ae0868c3b59b89a5921355f10d5ebd190f",
+          "20261202000001_reglages_roles.sql e13f9ec7dd38fb97e2cd79a71e56ea8c8ca76264e9057e1f49f14019ef8ad05d",
+          "20261202050000_stockage_politiques.sql 34680ba4d1c69a445c98d10d8b30aa9279c24c7a2c193ae9e1ec56d95e3d6c56",
+          "20261202100001_app_20261202_caisse_servi_at.sql 1c7048a74477007f070140a40e2833d689c3cf253a13866601e152c933a0c143",
+          "20261202100002_app_20261202_carte_qr_tables.sql 3f7ad317c346de5455854bc947ba5379ec0acc5bc48d115961589c799d1fc4cc",
+          "20261202100003_app_20261202b_carte_qr_service.sql 7bcdb64f7087b399ac9f445d75c4051a4360d803919fcbc06f555fbd1211760b",
+          "20261202100004_app_20261203_caisse_formation.sql 3654a4d526e0246226b9ab9325c86983a43ec862185429b2736e2a132f070551",
+          "20261202100005_app_20261203_carte_qr_langues_stats.sql 6ddde7518a3a090f0c1aed52e79411a730b52bbe27577f191be8d8b8d9ba3553",
+          "20261202100006_app_20261127_roles_hotel_droits.sql 6ac543a9329357b2ad0c7f2512c031dcbe5c5680d1003a73b454e16cb9a1edd6",
+          "20261202100031_app_20261204_hotel_h11a_chambres_dimensions.sql f6ddb17c592a82dad12a2146ba4abf64b40ab0df0645c92be4a529cfa1844d5c",
+          "20261202100032_app_20261204_hotel_h11b_interventions.sql 8bf658a3fb2f5b51962ab080a32a3144d238656c246d33886001fc44f5b66a60",
+          "20261202100033_app_20261204_hotel_h11c_automatisations.sql 594f7922463145023449927428554b7a9bd03fde96c383ad6addf864622d9887",
+          "20261202100034_app_20261204_hotel_h12_vigilances.sql 27c08c7549f0aef0d721d0f6ea2909a44d8b6bc75c5825d41239809fd767b47e",
+          "20261202100035_app_20261204_hotel_h17_cuisine_recap.sql 28e4af425334e944de02e3b838a9b779987cafeb36a14d120c04622688a029b3",
+          "20261202100036_app_20261204_hotel_h13_controles.sql f576f120a269b909d299971237d2b429367376c9b9dd0f348fda6ed5bef45a50",
+          "20261202100037_app_20261204_hotel_h14_demandes_verification.sql d4b4b960fcda4f027bdf8952685b4cf571602fd7ee24d993cef22413a5bbe893",
+          "20261202100038_app_20261205_etablissements_suppression_fermee.sql c14f420e5b7fe82f35e9a5d3182678ed8493e5612983b4abd64c8a3c5ba20f6c",
+          "20261202100039_app_20261206_bons_cadeaux_hors_caisse.sql 8b3803621a12fc36f3faba97988134532d466432e7b386aa53be4e90834274e2",
+          "20261203000001_pg_net_liste_blanche.sql 55e88d5d55d6742c9425539f0444e83f2825aaa6203ebb73411700610a929a53"
+        ],
+        "appliquees": [
+          "M1 20261203_historiques_rh_restrict",
+          "M2 20261203_hotel_affectation_garde",
+          "M3 20261203_documents_ecriture_droits",
+          "M4 20261204_documents_fichiers_orphelins"
+        ]
+      }
+    },
+    "g1g2-apres-m5": {
+      "description": "Base G1G2, M1 à M5 posées : contrôles d'après de M5, état S0.",
+      "base": {
+        "commitMain": "6dcc042ab19007e3e5d4d68a3037050d08959836",
+        "sequence": [
+          "20261201000000_privileges_comme_la_prod.sql 812c29e2b50922cbf4eaf2524f5aa606c467ece96d1f514e0d7444d513d4eece",
+          "20261202000000_schema_reference.sql af2c2494dbb5bb3dd67dc9eeb74280ae0868c3b59b89a5921355f10d5ebd190f",
+          "20261202000001_reglages_roles.sql e13f9ec7dd38fb97e2cd79a71e56ea8c8ca76264e9057e1f49f14019ef8ad05d",
+          "20261202050000_stockage_politiques.sql 34680ba4d1c69a445c98d10d8b30aa9279c24c7a2c193ae9e1ec56d95e3d6c56",
+          "20261202100001_app_20261202_caisse_servi_at.sql 1c7048a74477007f070140a40e2833d689c3cf253a13866601e152c933a0c143",
+          "20261202100002_app_20261202_carte_qr_tables.sql 3f7ad317c346de5455854bc947ba5379ec0acc5bc48d115961589c799d1fc4cc",
+          "20261202100003_app_20261202b_carte_qr_service.sql 7bcdb64f7087b399ac9f445d75c4051a4360d803919fcbc06f555fbd1211760b",
+          "20261202100004_app_20261203_caisse_formation.sql 3654a4d526e0246226b9ab9325c86983a43ec862185429b2736e2a132f070551",
+          "20261202100005_app_20261203_carte_qr_langues_stats.sql 6ddde7518a3a090f0c1aed52e79411a730b52bbe27577f191be8d8b8d9ba3553",
+          "20261202100006_app_20261127_roles_hotel_droits.sql 6ac543a9329357b2ad0c7f2512c031dcbe5c5680d1003a73b454e16cb9a1edd6",
+          "20261202100031_app_20261204_hotel_h11a_chambres_dimensions.sql f6ddb17c592a82dad12a2146ba4abf64b40ab0df0645c92be4a529cfa1844d5c",
+          "20261202100032_app_20261204_hotel_h11b_interventions.sql 8bf658a3fb2f5b51962ab080a32a3144d238656c246d33886001fc44f5b66a60",
+          "20261202100033_app_20261204_hotel_h11c_automatisations.sql 594f7922463145023449927428554b7a9bd03fde96c383ad6addf864622d9887",
+          "20261202100034_app_20261204_hotel_h12_vigilances.sql 27c08c7549f0aef0d721d0f6ea2909a44d8b6bc75c5825d41239809fd767b47e",
+          "20261202100035_app_20261204_hotel_h17_cuisine_recap.sql 28e4af425334e944de02e3b838a9b779987cafeb36a14d120c04622688a029b3",
+          "20261202100036_app_20261204_hotel_h13_controles.sql f576f120a269b909d299971237d2b429367376c9b9dd0f348fda6ed5bef45a50",
+          "20261202100037_app_20261204_hotel_h14_demandes_verification.sql d4b4b960fcda4f027bdf8952685b4cf571602fd7ee24d993cef22413a5bbe893",
+          "20261202100038_app_20261205_etablissements_suppression_fermee.sql c14f420e5b7fe82f35e9a5d3182678ed8493e5612983b4abd64c8a3c5ba20f6c",
+          "20261202100039_app_20261206_bons_cadeaux_hors_caisse.sql 8b3803621a12fc36f3faba97988134532d466432e7b386aa53be4e90834274e2",
+          "20261203000001_pg_net_liste_blanche.sql 55e88d5d55d6742c9425539f0444e83f2825aaa6203ebb73411700610a929a53"
+        ],
+        "appliquees": [
+          "M1 20261203_historiques_rh_restrict",
+          "M2 20261203_hotel_affectation_garde",
+          "M3 20261203_documents_ecriture_droits",
+          "M4 20261204_documents_fichiers_orphelins",
+          "M5 20261203_comptes_desactives"
+        ]
+      }
     }
   },
   "interventions": {
@@ -212,6 +406,90 @@
         "R-13"
       ],
       "donnees": []
+    },
+    "G1G2-avant": {
+      "etat": "g1g2-avant",
+      "comparees": [
+        "R-02",
+        "R-03",
+        "R-04",
+        "R-05",
+        "R-06",
+        "R-18",
+        "R-07"
+      ],
+      "donnees": [
+        "R-08",
+        "R-09"
+      ]
+    },
+    "G1G2-M1": {
+      "etat": "g1g2-apres-m1",
+      "comparees": [
+        "R-02",
+        "R-03",
+        "R-04",
+        "R-05",
+        "R-06",
+        "R-18",
+        "R-07"
+      ],
+      "donnees": []
+    },
+    "G1G2-M2": {
+      "etat": "g1g2-apres-m2",
+      "comparees": [
+        "R-02",
+        "R-03",
+        "R-04",
+        "R-05",
+        "R-06",
+        "R-18",
+        "R-07"
+      ],
+      "donnees": []
+    },
+    "G1G2-M3": {
+      "etat": "g1g2-apres-m3",
+      "comparees": [
+        "R-02",
+        "R-03",
+        "R-04",
+        "R-05",
+        "R-06",
+        "R-18",
+        "R-07"
+      ],
+      "donnees": []
+    },
+    "G1G2-M4": {
+      "etat": "g1g2-apres-m4",
+      "comparees": [
+        "R-02",
+        "R-03",
+        "R-04",
+        "R-05",
+        "R-06",
+        "R-18",
+        "R-07"
+      ],
+      "donnees": []
+    },
+    "G1G2-M5": {
+      "etat": "g1g2-apres-m5",
+      "comparees": [
+        "R-02",
+        "R-03",
+        "R-04",
+        "R-05",
+        "R-06",
+        "R-18",
+        "R-07"
+      ],
+      "donnees": [
+        "R-08",
+        "R-09"
+      ]
     }
   },
   "controles": [
@@ -340,6 +618,42 @@
           "requetes": [
             "d41d8cd98f00b204e9800998ecf8427e"
           ]
+        },
+        "g1g2-avant": {
+          "empreinte": "74be16979710d4c4e7c6647856088456",
+          "requetes": [
+            "d41d8cd98f00b204e9800998ecf8427e"
+          ]
+        },
+        "g1g2-apres-m1": {
+          "empreinte": "74be16979710d4c4e7c6647856088456",
+          "requetes": [
+            "d41d8cd98f00b204e9800998ecf8427e"
+          ]
+        },
+        "g1g2-apres-m2": {
+          "empreinte": "06f035616b93eed06ccb93a46c622325",
+          "requetes": [
+            "406cf7137ba48350a114e0215708010a"
+          ]
+        },
+        "g1g2-apres-m3": {
+          "empreinte": "1e582f58e0c70fd7ab844f6f5c814994",
+          "requetes": [
+            "3dbaa027336df348b8b77e26139dbb7e"
+          ]
+        },
+        "g1g2-apres-m4": {
+          "empreinte": "f1e256f8d29cb96e1778fd034265fc8b",
+          "requetes": [
+            "009418807aec5bf8278106a697bb5b9d"
+          ]
+        },
+        "g1g2-apres-m5": {
+          "empreinte": "f1e256f8d29cb96e1778fd034265fc8b",
+          "requetes": [
+            "009418807aec5bf8278106a697bb5b9d"
+          ]
         }
       }
     },
@@ -387,6 +701,48 @@
             "ff05e24319bc437d50e801d8b679c46e",
             "ae132a5c7cfa1e3b7d22f172630ec2d2"
           ]
+        },
+        "g1g2-avant": {
+          "empreinte": "70592c7a445ab75154896c8b19c3c2a4",
+          "requetes": [
+            "ff05e24319bc437d50e801d8b679c46e",
+            "ae132a5c7cfa1e3b7d22f172630ec2d2"
+          ]
+        },
+        "g1g2-apres-m1": {
+          "empreinte": "fcd0b1c197739950214d967e47fb7cc4",
+          "requetes": [
+            "1dc14042c6e4ee9c8ab4c9cb5946a4cb",
+            "c81d4ff5f3d0d2cda01d008cd3edc6a6"
+          ]
+        },
+        "g1g2-apres-m2": {
+          "empreinte": "fcd0b1c197739950214d967e47fb7cc4",
+          "requetes": [
+            "1dc14042c6e4ee9c8ab4c9cb5946a4cb",
+            "c81d4ff5f3d0d2cda01d008cd3edc6a6"
+          ]
+        },
+        "g1g2-apres-m3": {
+          "empreinte": "fcd0b1c197739950214d967e47fb7cc4",
+          "requetes": [
+            "1dc14042c6e4ee9c8ab4c9cb5946a4cb",
+            "c81d4ff5f3d0d2cda01d008cd3edc6a6"
+          ]
+        },
+        "g1g2-apres-m4": {
+          "empreinte": "fcd0b1c197739950214d967e47fb7cc4",
+          "requetes": [
+            "1dc14042c6e4ee9c8ab4c9cb5946a4cb",
+            "c81d4ff5f3d0d2cda01d008cd3edc6a6"
+          ]
+        },
+        "g1g2-apres-m5": {
+          "empreinte": "273c1095fde1876671c37165d13e31e5",
+          "requetes": [
+            "1d63dd0bd310a3b1f912358e15626cc8",
+            "c81d4ff5f3d0d2cda01d008cd3edc6a6"
+          ]
         }
       }
     },
@@ -428,6 +784,42 @@
           "requetes": [
             "cd5c0dbe7a58d5f610133f4f5937fea3"
           ]
+        },
+        "g1g2-avant": {
+          "empreinte": "176fd6d4c65621f5624c2bebf45ab724",
+          "requetes": [
+            "5711f6034bd4e5cb9980b08f6ff7f8b7"
+          ]
+        },
+        "g1g2-apres-m1": {
+          "empreinte": "176fd6d4c65621f5624c2bebf45ab724",
+          "requetes": [
+            "5711f6034bd4e5cb9980b08f6ff7f8b7"
+          ]
+        },
+        "g1g2-apres-m2": {
+          "empreinte": "176fd6d4c65621f5624c2bebf45ab724",
+          "requetes": [
+            "5711f6034bd4e5cb9980b08f6ff7f8b7"
+          ]
+        },
+        "g1g2-apres-m3": {
+          "empreinte": "f1bbb57b989b8890b0b8892b5f12c8e3",
+          "requetes": [
+            "54fcb4e3ef800e196972e0af2768e87d"
+          ]
+        },
+        "g1g2-apres-m4": {
+          "empreinte": "a75ae0be5b8d6a5bdca139348a616b96",
+          "requetes": [
+            "9fc70a7406f5d6157ec862ad87e81e38"
+          ]
+        },
+        "g1g2-apres-m5": {
+          "empreinte": "3791d2f3ffa97f823a94d96c3d9d952a",
+          "requetes": [
+            "1fec027ba539695f8512bd3dd9419abd"
+          ]
         }
       }
     },
@@ -465,6 +857,42 @@
           ]
         },
         "avant-chaine": {
+          "empreinte": "ca833d85652cfc656338d35c80e7bd1e",
+          "requetes": [
+            "d06984c4bb6bead7e237a213e06da9da"
+          ]
+        },
+        "g1g2-avant": {
+          "empreinte": "ca833d85652cfc656338d35c80e7bd1e",
+          "requetes": [
+            "d06984c4bb6bead7e237a213e06da9da"
+          ]
+        },
+        "g1g2-apres-m1": {
+          "empreinte": "ca833d85652cfc656338d35c80e7bd1e",
+          "requetes": [
+            "d06984c4bb6bead7e237a213e06da9da"
+          ]
+        },
+        "g1g2-apres-m2": {
+          "empreinte": "ca833d85652cfc656338d35c80e7bd1e",
+          "requetes": [
+            "d06984c4bb6bead7e237a213e06da9da"
+          ]
+        },
+        "g1g2-apres-m3": {
+          "empreinte": "ca833d85652cfc656338d35c80e7bd1e",
+          "requetes": [
+            "d06984c4bb6bead7e237a213e06da9da"
+          ]
+        },
+        "g1g2-apres-m4": {
+          "empreinte": "ca833d85652cfc656338d35c80e7bd1e",
+          "requetes": [
+            "d06984c4bb6bead7e237a213e06da9da"
+          ]
+        },
+        "g1g2-apres-m5": {
           "empreinte": "ca833d85652cfc656338d35c80e7bd1e",
           "requetes": [
             "d06984c4bb6bead7e237a213e06da9da"
@@ -510,6 +938,42 @@
           "requetes": [
             "42ec78cc1a3e4885e5f370bf2da8b4ee"
           ]
+        },
+        "g1g2-avant": {
+          "empreinte": "86b93603533cd99b4eec50c01ae84f45",
+          "requetes": [
+            "bae659cfbed09d1abdbb73ccccb86bff"
+          ]
+        },
+        "g1g2-apres-m1": {
+          "empreinte": "86b93603533cd99b4eec50c01ae84f45",
+          "requetes": [
+            "bae659cfbed09d1abdbb73ccccb86bff"
+          ]
+        },
+        "g1g2-apres-m2": {
+          "empreinte": "937b5087fbe9fb9d9600e05b980af194",
+          "requetes": [
+            "60eab3da56bf942dd7cee5a9f2691c54"
+          ]
+        },
+        "g1g2-apres-m3": {
+          "empreinte": "3eb6bbb29d7a1c596abaaa6404cffcf5",
+          "requetes": [
+            "d1d62d66bdc8b74d1b3b92ca1f7d495b"
+          ]
+        },
+        "g1g2-apres-m4": {
+          "empreinte": "692c3f01f54ef61f0a07d4ac0610e2c3",
+          "requetes": [
+            "ae48f5cea090b9e9d8af3728f5d634ee"
+          ]
+        },
+        "g1g2-apres-m5": {
+          "empreinte": "692c3f01f54ef61f0a07d4ac0610e2c3",
+          "requetes": [
+            "ae48f5cea090b9e9d8af3728f5d634ee"
+          ]
         }
       }
     },
@@ -547,6 +1011,42 @@
           ]
         },
         "avant-chaine": {
+          "empreinte": "06ac00ffd3050b32db9154242b33dce6",
+          "requetes": [
+            "59e61645bb02400342ebce8260d1814a"
+          ]
+        },
+        "g1g2-avant": {
+          "empreinte": "06ac00ffd3050b32db9154242b33dce6",
+          "requetes": [
+            "59e61645bb02400342ebce8260d1814a"
+          ]
+        },
+        "g1g2-apres-m1": {
+          "empreinte": "06ac00ffd3050b32db9154242b33dce6",
+          "requetes": [
+            "59e61645bb02400342ebce8260d1814a"
+          ]
+        },
+        "g1g2-apres-m2": {
+          "empreinte": "06ac00ffd3050b32db9154242b33dce6",
+          "requetes": [
+            "59e61645bb02400342ebce8260d1814a"
+          ]
+        },
+        "g1g2-apres-m3": {
+          "empreinte": "06ac00ffd3050b32db9154242b33dce6",
+          "requetes": [
+            "59e61645bb02400342ebce8260d1814a"
+          ]
+        },
+        "g1g2-apres-m4": {
+          "empreinte": "06ac00ffd3050b32db9154242b33dce6",
+          "requetes": [
+            "59e61645bb02400342ebce8260d1814a"
+          ]
+        },
+        "g1g2-apres-m5": {
           "empreinte": "06ac00ffd3050b32db9154242b33dce6",
           "requetes": [
             "59e61645bb02400342ebce8260d1814a"
@@ -601,6 +1101,48 @@
             "f943668ddf8a922387914394d17eaca5",
             "d41d8cd98f00b204e9800998ecf8427e"
           ]
+        },
+        "g1g2-avant": {
+          "empreinte": "4e5a28c2a200aff610e3453e36c15a7f",
+          "requetes": [
+            "f943668ddf8a922387914394d17eaca5",
+            "d41d8cd98f00b204e9800998ecf8427e"
+          ]
+        },
+        "g1g2-apres-m1": {
+          "empreinte": "00ccfb19687509fac650ef3222c2deea",
+          "requetes": [
+            "46ff5fbc45aa27b0c6d6be16e32f67e4",
+            "d41d8cd98f00b204e9800998ecf8427e"
+          ]
+        },
+        "g1g2-apres-m2": {
+          "empreinte": "00ccfb19687509fac650ef3222c2deea",
+          "requetes": [
+            "46ff5fbc45aa27b0c6d6be16e32f67e4",
+            "d41d8cd98f00b204e9800998ecf8427e"
+          ]
+        },
+        "g1g2-apres-m3": {
+          "empreinte": "00ccfb19687509fac650ef3222c2deea",
+          "requetes": [
+            "46ff5fbc45aa27b0c6d6be16e32f67e4",
+            "d41d8cd98f00b204e9800998ecf8427e"
+          ]
+        },
+        "g1g2-apres-m4": {
+          "empreinte": "00ccfb19687509fac650ef3222c2deea",
+          "requetes": [
+            "46ff5fbc45aa27b0c6d6be16e32f67e4",
+            "d41d8cd98f00b204e9800998ecf8427e"
+          ]
+        },
+        "g1g2-apres-m5": {
+          "empreinte": "00ccfb19687509fac650ef3222c2deea",
+          "requetes": [
+            "46ff5fbc45aa27b0c6d6be16e32f67e4",
+            "d41d8cd98f00b204e9800998ecf8427e"
+          ]
         }
       }
     },
@@ -608,7 +1150,7 @@
       "titre": "Prérequis de P0-B-20 (P0-B-20-J)",
       "intervention": "B",
       "nature": "donnees",
-      "attendu": "Règle : 0, 0, 0, et le rôle de migration membre du propriétaire de storage.objects. Données locales synthétiques : aucune empreinte.",
+      "attendu": "Règle : 0, 0, 0, et le rôle de migration membre du propriétaire de storage.objects, ou storage.objects dans supautils.policy_grants de ce rôle (relevé de production du 05.12.2026 : postgres non membre, policies de storage.objects accordées par policy_grants ; M3, M4 et M5 n'y font que drop policy, create policy et des lectures). Données locales synthétiques : aucune empreinte.",
       "requetes": [
         "select count(*) filter (where actif is not false and (role is null or role = '')) as actifs_sans_role,\n       count(*) filter (where actif is null) as actif_nul,\n       count(*) filter (where role is not null and role <> '' and role <> all (array['consultant', 'patron',\n         'resp_cuisine', 'cuisinier', 'hote', 'serveur', 'praticien_spa', 'receptionniste', 'gouvernante',\n         'femme_de_chambre', 'technicien'])) as role_inconnu\n  from public.profiles;",
         "select current_user as role_migration, tableowner as proprietaire,\n       pg_has_role(current_user, tableowner, 'MEMBER') as membre\n  from pg_tables where schemaname = 'storage' and tablename = 'objects';"
@@ -643,6 +1185,48 @@
           ]
         },
         "avant-chaine": {
+          "empreinte": "8a46453546b5320037353aee09d5d8b0",
+          "requetes": [
+            "222f56d59007c5df534bb2ae1192e98f",
+            "27993d18f0531886a586786f615641a3"
+          ]
+        },
+        "g1g2-avant": {
+          "empreinte": "8a46453546b5320037353aee09d5d8b0",
+          "requetes": [
+            "222f56d59007c5df534bb2ae1192e98f",
+            "27993d18f0531886a586786f615641a3"
+          ]
+        },
+        "g1g2-apres-m1": {
+          "empreinte": "8a46453546b5320037353aee09d5d8b0",
+          "requetes": [
+            "222f56d59007c5df534bb2ae1192e98f",
+            "27993d18f0531886a586786f615641a3"
+          ]
+        },
+        "g1g2-apres-m2": {
+          "empreinte": "8a46453546b5320037353aee09d5d8b0",
+          "requetes": [
+            "222f56d59007c5df534bb2ae1192e98f",
+            "27993d18f0531886a586786f615641a3"
+          ]
+        },
+        "g1g2-apres-m3": {
+          "empreinte": "8a46453546b5320037353aee09d5d8b0",
+          "requetes": [
+            "222f56d59007c5df534bb2ae1192e98f",
+            "27993d18f0531886a586786f615641a3"
+          ]
+        },
+        "g1g2-apres-m4": {
+          "empreinte": "8a46453546b5320037353aee09d5d8b0",
+          "requetes": [
+            "222f56d59007c5df534bb2ae1192e98f",
+            "27993d18f0531886a586786f615641a3"
+          ]
+        },
+        "g1g2-apres-m5": {
           "empreinte": "8a46453546b5320037353aee09d5d8b0",
           "requetes": [
             "222f56d59007c5df534bb2ae1192e98f",
@@ -710,6 +1294,72 @@
           ]
         },
         "avant-chaine": {
+          "empreinte": "d739a15fef09958fa2be9a718cab5081",
+          "requetes": [
+            "5c16f757233856dcf311176b7410d2d5",
+            "2b0239075850078563ec7e976b50e1f8",
+            "2b0239075850078563ec7e976b50e1f8",
+            "2b0239075850078563ec7e976b50e1f8",
+            "2b0239075850078563ec7e976b50e1f8",
+            "a51652812bf72620e2092a651bef420d"
+          ]
+        },
+        "g1g2-avant": {
+          "empreinte": "d739a15fef09958fa2be9a718cab5081",
+          "requetes": [
+            "5c16f757233856dcf311176b7410d2d5",
+            "2b0239075850078563ec7e976b50e1f8",
+            "2b0239075850078563ec7e976b50e1f8",
+            "2b0239075850078563ec7e976b50e1f8",
+            "2b0239075850078563ec7e976b50e1f8",
+            "a51652812bf72620e2092a651bef420d"
+          ]
+        },
+        "g1g2-apres-m1": {
+          "empreinte": "d739a15fef09958fa2be9a718cab5081",
+          "requetes": [
+            "5c16f757233856dcf311176b7410d2d5",
+            "2b0239075850078563ec7e976b50e1f8",
+            "2b0239075850078563ec7e976b50e1f8",
+            "2b0239075850078563ec7e976b50e1f8",
+            "2b0239075850078563ec7e976b50e1f8",
+            "a51652812bf72620e2092a651bef420d"
+          ]
+        },
+        "g1g2-apres-m2": {
+          "empreinte": "d739a15fef09958fa2be9a718cab5081",
+          "requetes": [
+            "5c16f757233856dcf311176b7410d2d5",
+            "2b0239075850078563ec7e976b50e1f8",
+            "2b0239075850078563ec7e976b50e1f8",
+            "2b0239075850078563ec7e976b50e1f8",
+            "2b0239075850078563ec7e976b50e1f8",
+            "a51652812bf72620e2092a651bef420d"
+          ]
+        },
+        "g1g2-apres-m3": {
+          "empreinte": "d739a15fef09958fa2be9a718cab5081",
+          "requetes": [
+            "5c16f757233856dcf311176b7410d2d5",
+            "2b0239075850078563ec7e976b50e1f8",
+            "2b0239075850078563ec7e976b50e1f8",
+            "2b0239075850078563ec7e976b50e1f8",
+            "2b0239075850078563ec7e976b50e1f8",
+            "a51652812bf72620e2092a651bef420d"
+          ]
+        },
+        "g1g2-apres-m4": {
+          "empreinte": "d739a15fef09958fa2be9a718cab5081",
+          "requetes": [
+            "5c16f757233856dcf311176b7410d2d5",
+            "2b0239075850078563ec7e976b50e1f8",
+            "2b0239075850078563ec7e976b50e1f8",
+            "2b0239075850078563ec7e976b50e1f8",
+            "2b0239075850078563ec7e976b50e1f8",
+            "a51652812bf72620e2092a651bef420d"
+          ]
+        },
+        "g1g2-apres-m5": {
           "empreinte": "d739a15fef09958fa2be9a718cab5081",
           "requetes": [
             "5c16f757233856dcf311176b7410d2d5",
@@ -1937,6 +2587,602 @@
     ],
     "e4ca075661cb626a80602aa0487f8f25": [
       "(\"read committed\")"
+    ],
+    "5711f6034bd4e5cb9980b08f6ff7f8b7": [
+      "(public,absences,absences_delete,PERMISSIVE,{authenticated},DELETE,52a59fbae2bef1282b3826380fcd3c44)",
+      "(public,absences,absences_insert,PERMISSIVE,{authenticated},INSERT,84d66c163aa444b184473fcad9c0ca63)",
+      "(public,absences,absences_select,PERMISSIVE,{authenticated},SELECT,5907f1f86c421b85a0496673f1b201dc)",
+      "(public,absences,absences_update,PERMISSIVE,{authenticated},UPDATE,f6c45c3733aff0df4f224f6f9fa713e6)",
+      "(public,achats_documents,achats_doc_del,PERMISSIVE,{public},DELETE,2f07854eb4e59fd9bf704e5e25d5efed)",
+      "(public,achats_documents,achats_doc_ins,PERMISSIVE,{public},INSERT,acbfdea5127aff5ae6dbc9723e574b9d)",
+      "(public,achats_documents,achats_doc_sel,PERMISSIVE,{public},SELECT,2f07854eb4e59fd9bf704e5e25d5efed)",
+      "(public,achats_documents,achats_doc_upd,PERMISSIVE,{public},UPDATE,7b066b914618e3b6e5daf916a6ab5b88)",
+      "(public,activites,activites_delete,PERMISSIVE,{authenticated},DELETE,0653370db00861d55a763bfc445e299d)",
+      "(public,activites,activites_insert,PERMISSIVE,{authenticated},INSERT,a45da77b41fa92ba291a68cf5d77d8a8)",
+      "(public,activites,activites_select,PERMISSIVE,{authenticated},SELECT,2f07854eb4e59fd9bf704e5e25d5efed)",
+      "(public,activites,activites_update,PERMISSIVE,{authenticated},UPDATE,65aa8e76922a425477a572d0c589fc63)",
+      "(public,appels,appels_select,PERMISSIVE,{authenticated},SELECT,796879249a504dcf6bf73a3f64eee1b7)",
+      "(public,chambres,chambres_delete,PERMISSIVE,{authenticated},DELETE,f9d79e5bd68e30f010cfa255ac50f23b)",
+      "(public,chambres,chambres_insert,PERMISSIVE,{authenticated},INSERT,9fe702d976c6effdf48fd71bd7520de4)",
+      "(public,chambres,chambres_select,PERMISSIVE,{authenticated},SELECT,2f07854eb4e59fd9bf704e5e25d5efed)",
+      "(public,chambres,chambres_update,PERMISSIVE,{authenticated},UPDATE,b3075d7a9859db216d49b7c9f4b729f1)",
+      "(public,contrats_travail,contrats_travail_delete,PERMISSIVE,{authenticated},DELETE,2c0d06bc405ab88b7f420895a9bf3bd9)",
+      "(public,contrats_travail,contrats_travail_insert,PERMISSIVE,{authenticated},INSERT,568d6262dd06c341a29998071b8a8a4d)",
+      "(public,contrats_travail,contrats_travail_select,PERMISSIVE,{authenticated},SELECT,67fbbeae08a35314f0818e94f2efe4d0)",
+      "(public,contrats_travail,contrats_travail_update,PERMISSIVE,{authenticated},UPDATE,0a331f029f81efcf2da22a8d886a37b2)",
+      "(public,demandes,demandes_delete,PERMISSIVE,{authenticated},DELETE,1fa0629062dc5eee29c069ac7b1e95ca)",
+      "(public,demandes,demandes_insert,PERMISSIVE,{authenticated},INSERT,acbfdea5127aff5ae6dbc9723e574b9d)",
+      "(public,demandes,demandes_select,PERMISSIVE,{authenticated},SELECT,2f07854eb4e59fd9bf704e5e25d5efed)",
+      "(public,demandes,demandes_update,PERMISSIVE,{authenticated},UPDATE,7b066b914618e3b6e5daf916a6ab5b88)",
+      "(public,documents,documents_delete,PERMISSIVE,{authenticated},DELETE,bb628efd5f822e216f2a08f55c3ec224)",
+      "(public,documents,documents_insert,PERMISSIVE,{authenticated},INSERT,2b210a13f41d1dff587d93022984727e)",
+      "(public,documents,documents_select,PERMISSIVE,{authenticated},SELECT,bb628efd5f822e216f2a08f55c3ec224)",
+      "(public,documents,documents_update,PERMISSIVE,{authenticated},UPDATE,7ff29ff029b0fb2c3bfc5c6b589463d5)",
+      "(public,etablissements,etabs_insert,PERMISSIVE,{authenticated},INSERT,47825193762e5c4115bc858ef15d40f5)",
+      "(public,etablissements,etabs_read,PERMISSIVE,{authenticated},SELECT,9c28d52bdfa5fa48a1b92723b13e51db)",
+      "(public,etablissements,etabs_update,PERMISSIVE,{authenticated},UPDATE,5441d9cea58d3fb17710a6f3cf08a1af)",
+      "(public,inventaire_modifs_offline,inventaire_modifs_offline_insert_own,PERMISSIVE,{public},INSERT,e33388a24dcc060d807d9acaca26cc6f)",
+      "(public,inventaire_modifs_offline,inventaire_modifs_offline_select_own,PERMISSIVE,{public},SELECT,800ef94df2e16bdb1a3e1468b5be25fc)",
+      "(public,inventaire_modifs_offline,inventaire_modifs_offline_update_own,PERMISSIVE,{public},UPDATE,96a31181e55051dfbb87730ae894877d)",
+      "(public,inventaire_saisies_offline,inventaire_saisies_offline_insert_own,PERMISSIVE,{public},INSERT,e33388a24dcc060d807d9acaca26cc6f)",
+      "(public,inventaire_saisies_offline,inventaire_saisies_offline_select_own,PERMISSIVE,{public},SELECT,800ef94df2e16bdb1a3e1468b5be25fc)",
+      "(public,inventaire_saisies_offline,inventaire_saisies_offline_update_own,PERMISSIVE,{public},UPDATE,96a31181e55051dfbb87730ae894877d)",
+      "(public,inventaires,inventaires_delete,PERMISSIVE,{authenticated},DELETE,2f07854eb4e59fd9bf704e5e25d5efed)",
+      "(public,inventaires,inventaires_insert,PERMISSIVE,{authenticated},INSERT,acbfdea5127aff5ae6dbc9723e574b9d)",
+      "(public,inventaires,inventaires_select,PERMISSIVE,{authenticated},SELECT,2f07854eb4e59fd9bf704e5e25d5efed)",
+      "(public,inventaires,inventaires_update,PERMISSIVE,{authenticated},UPDATE,7b066b914618e3b6e5daf916a6ab5b88)",
+      "(public,ordres_travail,ordres_travail_delete,PERMISSIVE,{authenticated},DELETE,19773d3358190efe50fc578a6aaf3a39)",
+      "(public,ordres_travail,ordres_travail_insert,PERMISSIVE,{authenticated},INSERT,acbfdea5127aff5ae6dbc9723e574b9d)",
+      "(public,ordres_travail,ordres_travail_select,PERMISSIVE,{authenticated},SELECT,2f07854eb4e59fd9bf704e5e25d5efed)",
+      "(public,ordres_travail,ordres_travail_update,PERMISSIVE,{authenticated},UPDATE,7b066b914618e3b6e5daf916a6ab5b88)",
+      "(public,passation_lectures,passation_lectures_delete,PERMISSIVE,{authenticated},DELETE,9de633de66dffcbd7da4e985e25abb5e)",
+      "(public,passation_lectures,passation_lectures_insert,PERMISSIVE,{authenticated},INSERT,acbfdea5127aff5ae6dbc9723e574b9d)",
+      "(public,passation_lectures,passation_lectures_select,PERMISSIVE,{authenticated},SELECT,2f07854eb4e59fd9bf704e5e25d5efed)",
+      "(public,pointages_offline,pointages_offline_select_own,PERMISSIVE,{public},SELECT,800ef94df2e16bdb1a3e1468b5be25fc)",
+      "(public,points_commandes,points_commandes_select,PERMISSIVE,{authenticated},SELECT,bdf1253bd70d0877744f16daa2ef8223)",
+      "(public,points_mouvements,points_mouvements_select,PERMISSIVE,{authenticated},SELECT,bdf1253bd70d0877744f16daa2ef8223)",
+      "(public,private_messages,pm_delete,PERMISSIVE,{authenticated},DELETE,4d3ffe28bc9f77ca3516f8826c1bdf90)",
+      "(public,private_messages,pm_insert,PERMISSIVE,{authenticated},INSERT,eca3844c6bef4d8b6863e9d2b2adf339)",
+      "(public,private_messages,pm_select,PERMISSIVE,{authenticated},SELECT,cbbdf6ba318c876a34d1b8c1948fc969)",
+      "(public,private_messages,pm_update_read,PERMISSIVE,{public},UPDATE,20efbd89b7ad471ca79a79cf8267bf69)",
+      "(public,profile_contacts,profile_contacts_delete_own,PERMISSIVE,{authenticated},DELETE,800ef94df2e16bdb1a3e1468b5be25fc)",
+      "(public,profile_contacts,profile_contacts_insert_own,PERMISSIVE,{authenticated},INSERT,e33388a24dcc060d807d9acaca26cc6f)",
+      "(public,profile_contacts,profile_contacts_read,PERMISSIVE,{authenticated},SELECT,4529d36102f2054a039c0dbda65b6750)",
+      "(public,profile_contacts,profile_contacts_update_own,PERMISSIVE,{authenticated},UPDATE,96a31181e55051dfbb87730ae894877d)",
+      "(public,profiles,profiles_consultant_all,PERMISSIVE,{authenticated},ALL,5441d9cea58d3fb17710a6f3cf08a1af)",
+      "(public,profiles,profiles_read,PERMISSIVE,{authenticated},SELECT,922ac1aa9486ae420f5eb07483e3fd10)",
+      "(public,profiles,profiles_self_update,PERMISSIVE,{authenticated},UPDATE,6167a928f787ee8f7c5a3fd798b57216)",
+      "(public,salaires_estimes,salaires_estimes_delete,PERMISSIVE,{authenticated},DELETE,dd928a0639b706347a26cc9b95f5716d)",
+      "(public,salaires_estimes,salaires_estimes_insert,PERMISSIVE,{authenticated},INSERT,0fe96adef45caf71ff7ef0b2eb1b999b)",
+      "(public,salaires_estimes,salaires_estimes_select,PERMISSIVE,{authenticated},SELECT,dd928a0639b706347a26cc9b95f5716d)",
+      "(public,salaires_estimes,salaires_estimes_update,PERMISSIVE,{authenticated},UPDATE,db76231bda92296c7c173943fd276bed)",
+      "(public,shifts,shifts_delete,PERMISSIVE,{authenticated},DELETE,2c0d06bc405ab88b7f420895a9bf3bd9)",
+      "(public,shifts,shifts_insert,PERMISSIVE,{authenticated},INSERT,367e076047ab3f0f2e37ce4ed5243f83)",
+      "(public,shifts,shifts_select,PERMISSIVE,{authenticated},SELECT,2f07854eb4e59fd9bf704e5e25d5efed)",
+      "(public,shifts,shifts_update,PERMISSIVE,{authenticated},UPDATE,0a331f029f81efcf2da22a8d886a37b2)",
+      "(public,user_settings,users_can_write_own_settings,PERMISSIVE,{public},ALL,59e1d74ca94bd56e2269d9b3b95e3537)",
+      "(storage,objects,controles_photos_delete,PERMISSIVE,{authenticated},DELETE,4bf5d0f8f3cd7f16307413e9ecf66064)",
+      "(storage,objects,controles_photos_insert,PERMISSIVE,{authenticated},INSERT,39259f06e7fd907cac6fa103e2d8af89)",
+      "(storage,objects,controles_photos_select,PERMISSIVE,{authenticated},SELECT,933521974c45ef268c0580a62487d58c)",
+      "(storage,objects,documents_storage_delete,PERMISSIVE,{authenticated},DELETE,3b5cc1ffb022443027b306fe6ad98fc0)",
+      "(storage,objects,documents_storage_insert,PERMISSIVE,{authenticated},INSERT,fa24315cd85856df77d7ae6c93efd1a2)",
+      "(storage,objects,documents_storage_select,PERMISSIVE,{authenticated},SELECT,3b5cc1ffb022443027b306fe6ad98fc0)",
+      "(storage,objects,documents_storage_update,PERMISSIVE,{authenticated},UPDATE,3b5cc1ffb022443027b306fe6ad98fc0)",
+      "(storage,objects,messages_vocaux_delete,PERMISSIVE,{authenticated},DELETE,11690f73633c955ada6019a2ad0d9f8f)",
+      "(storage,objects,messages_vocaux_insert,PERMISSIVE,{authenticated},INSERT,909046274c690f6d175ab991e7f36e17)",
+      "(storage,objects,messages_vocaux_select,PERMISSIVE,{authenticated},SELECT,22a9c554a573dfeafe37df47baf315ee)",
+      "(storage,objects,recette_photos_delete,PERMISSIVE,{authenticated},DELETE,3de89929bc856459fd110fa929b8837b)",
+      "(storage,objects,recette_photos_insert,PERMISSIVE,{authenticated},INSERT,29010aa628cc78a957ed15fef8512660)",
+      "(storage,objects,recette_photos_update,PERMISSIVE,{authenticated},UPDATE,3364c6189adecd02e4560d981ebafdb2)",
+      "(storage,objects,site_medias_delete,PERMISSIVE,{authenticated},DELETE,714f4d4db58be11f2a56c0eae6fe5586)",
+      "(storage,objects,site_medias_insert,PERMISSIVE,{authenticated},INSERT,0ac9b0408057c07eb2e6cea98b083e2d)",
+      "(storage,objects,site_medias_select,PERMISSIVE,{authenticated},SELECT,714f4d4db58be11f2a56c0eae6fe5586)",
+      "(storage,objects,site_medias_update,PERMISSIVE,{authenticated},UPDATE,dc3ad200d1049aa2b02fbb17742a5c67)"
+    ],
+    "bae659cfbed09d1abdbb73ccccb86bff": [
+      "(achats_documents,achats_documents_garde_reglement,O,\"achats_documents_garde_reglement()\")",
+      "(achats_documents,achats_documents_garde_tva,O,\"achats_documents_garde_tva()\")",
+      "(achats_documents,trg_achats_documents_touch,O,\"achats_documents_touch()\")",
+      "(achats_documents,trg_points_achats_documents,O,\"points_trg_achats_documents()\")",
+      "(achats_documents,trg_points_achats_documents_maj,O,\"points_trg_achats_documents()\")",
+      "(activites,trg_activites_coherence,O,\"hotel_h5_coherence()\")",
+      "(activites,trg_activites_updated_at,O,\"set_updated_at()\")",
+      "(chambres,trg_chambres_controle_bloquant,O,\"chambres_controle_bloquant()\")",
+      "(chambres,trg_chambres_garde_colonnes,O,\"chambres_garde_colonnes()\")",
+      "(chambres,trg_chambres_hors_service_sync,O,\"chambres_hors_service_sync()\")",
+      "(chambres,trg_chambres_journal_statut,O,\"chambres_journal_statut()\")",
+      "(chambres,trg_chambres_statut_at,O,\"chambres_statut_at()\")",
+      "(chambres,trg_chambres_statut_vers_interventions,O,\"chambres_statut_vers_interventions()\")",
+      "(chambres,trg_chambres_updated_at,O,\"set_updated_at()\")",
+      "(demandes,trg_demandes_avant_ecriture,O,\"demandes_avant_ecriture()\")",
+      "(demandes,trg_demandes_journal,O,\"demandes_journal_ecrire()\")",
+      "(demandes,trg_demandes_par_qr,O,\"demandes_par_qr_garde()\")",
+      "(demandes,trg_demandes_updated_at,O,\"set_updated_at()\")",
+      "(documents,documents_verifier_parent,O,\"documents_verifier_parent()\")",
+      "(documents,trg_documents_garde_suppression,O,\"documents_garde_suppression()\")",
+      "(documents,trg_documents_garde_visibilite,O,\"documents_garde_visibilite()\")",
+      "(documents,trg_documents_updated,O,\"update_updated_at()\")",
+      "(inventaires,trg_inventaires_updated,O,\"update_updated_at()\")",
+      "(inventaires,trg_journal_activite,O,\"journal_activite_log()\")",
+      "(inventaires,trg_points_inventaires_maj,O,\"points_trg_inventaires()\")",
+      "(inventaires,trg_points_inventaires_sup,O,\"points_trg_inventaires()\")",
+      "(ordres_travail,trg_ordres_travail_apres_fin,O,\"ordres_travail_apres_fin()\")",
+      "(ordres_travail,trg_ordres_travail_coherence,O,\"hotel_h8_coherence()\")",
+      "(ordres_travail,trg_ordres_travail_updated_at,O,\"set_updated_at()\")",
+      "(ordres_travail,trg_points_ordres_travail_maj,O,\"points_trg_ordres_travail()\")",
+      "(profiles,trg_profiles_updated,O,\"update_updated_at()\")",
+      "(profiles,trg_profiles_verrou_champs_sensibles,O,\"profiles_verrou_champs_sensibles()\")",
+      "(shifts,trg_points_shifts_maj,O,\"points_trg_shifts()\")",
+      "(shifts,trg_points_shifts_suivi_ins,O,\"points_trg_shifts_suivi()\")",
+      "(shifts,trg_points_shifts_suivi_maj,O,\"points_trg_shifts_suivi()\")",
+      "(shifts,trg_points_shifts_suivi_sup,O,\"points_trg_shifts_suivi()\")",
+      "(shifts,trg_points_shifts_sup,O,\"points_trg_shifts()\")",
+      "(shifts,trg_shifts_fin_auto,O,\"shifts_fin_auto_garde()\")",
+      "(shifts,trg_shifts_updated,O,\"update_updated_at()\")"
+    ],
+    "1dc14042c6e4ee9c8ab4c9cb5946a4cb": [
+      "(\"appel_battement(uuid)\",t,\"{\"\"search_path=\\\\\"\"\\\\\"\"\"\"}\",8b8702b81cfce0f5553805eb43afdc00,f,t)",
+      "(\"current_user_role()\",t,\"{\"\"search_path=public, pg_temp\"\"}\",179dbbe42b89e2a5404395dfc3059381,f,t)",
+      "(\"document_objet_visible(text)\",t,\"{\"\"search_path=pg_catalog, public\"\"}\",3a73fee11aac2180e437f7a0a5243d94,f,t)",
+      "(\"document_visible(text)\",t,\"{\"\"search_path=pg_catalog, public\"\"}\",77d1d02859deec9f4dc5b86e76e9fa60,f,t)",
+      "(\"echange_retirer(uuid)\",t,\"{\"\"search_path=public, pg_temp\"\"}\",5d4144c624e5d84f635e0c90aa3e8c6a,f,t)",
+      "(\"handle_user_delete()\",t,{search_path=public},414cadd6ab713d6c5b6626223cf28de6,f,f)",
+      "(\"inventaire_modifier_ligne(text,text,text,jsonb,timestamp with time zone,uuid)\",f,\"{\"\"search_path=public, pg_temp\"\"}\",e91e25dbf94cf013b8f6556ae05cf50f,f,t)",
+      "(\"inventaire_saisir_stock(text,text,numeric,timestamp with time zone,uuid)\",f,\"{\"\"search_path=public, pg_temp\"\"}\",87ddb42411a8a0dcfd3facaa3ecd1aec,f,t)",
+      "(\"inventaire_saisir_stock_zone(text,text,text,numeric,timestamp with time zone,uuid)\",f,\"{\"\"search_path=public, pg_temp\"\"}\",73e31051ae206fc464346197588ea559,f,t)",
+      "(\"peut_pointer_pour(text,text)\",t,\"{\"\"search_path=public, pg_temp\"\"}\",cb6f9e0ca8e232d8950f788b47d6c1e8,f,f)",
+      "(\"pointer_arrivee(text)\",t,\"{\"\"search_path=public, pg_temp\"\"}\",18cb5017c43f21565bdccfd5fc31f0fd,f,t)",
+      "(\"pointer_depart(text)\",t,\"{\"\"search_path=public, pg_temp\"\"}\",b36b4c5cb020d5766903bdc2439929c9,f,t)",
+      "(\"pointer_offline(text,text,timestamp with time zone,uuid,text)\",t,\"{\"\"search_path=public, pg_temp\"\"}\",a5f28e85d583be780b026ec8f1c66abb,f,t)",
+      "(\"user_can_access_etab(text)\",t,\"{\"\"search_path=public, pg_temp\"\"}\",c4dfa112d17e88a26d72b24f006434d2,f,t)",
+      "(\"user_peut_gerer(text,text[])\",f,\"{\"\"search_path=public, pg_temp\"\"}\",a480502176299937c63444fc20b49dae,f,t)"
+    ],
+    "406cf7137ba48350a114e0215708010a": [
+      "(\"hotel_verif_affectation()\",2542af9d810306d5f214b592abb27825)"
+    ],
+    "60eab3da56bf942dd7cee5a9f2691c54": [
+      "(achats_documents,achats_documents_garde_reglement,O,\"achats_documents_garde_reglement()\")",
+      "(achats_documents,achats_documents_garde_tva,O,\"achats_documents_garde_tva()\")",
+      "(achats_documents,trg_achats_documents_touch,O,\"achats_documents_touch()\")",
+      "(achats_documents,trg_points_achats_documents,O,\"points_trg_achats_documents()\")",
+      "(achats_documents,trg_points_achats_documents_maj,O,\"points_trg_achats_documents()\")",
+      "(activites,trg_activites_coherence,O,\"hotel_h5_coherence()\")",
+      "(activites,trg_activites_updated_at,O,\"set_updated_at()\")",
+      "(activites,trg_activites_verif_affectation,O,\"hotel_verif_affectation()\")",
+      "(chambres,trg_chambres_controle_bloquant,O,\"chambres_controle_bloquant()\")",
+      "(chambres,trg_chambres_garde_colonnes,O,\"chambres_garde_colonnes()\")",
+      "(chambres,trg_chambres_hors_service_sync,O,\"chambres_hors_service_sync()\")",
+      "(chambres,trg_chambres_journal_statut,O,\"chambres_journal_statut()\")",
+      "(chambres,trg_chambres_statut_at,O,\"chambres_statut_at()\")",
+      "(chambres,trg_chambres_statut_vers_interventions,O,\"chambres_statut_vers_interventions()\")",
+      "(chambres,trg_chambres_updated_at,O,\"set_updated_at()\")",
+      "(chambres,trg_chambres_verif_affectation,O,\"hotel_verif_affectation()\")",
+      "(demandes,trg_demandes_avant_ecriture,O,\"demandes_avant_ecriture()\")",
+      "(demandes,trg_demandes_journal,O,\"demandes_journal_ecrire()\")",
+      "(demandes,trg_demandes_par_qr,O,\"demandes_par_qr_garde()\")",
+      "(demandes,trg_demandes_updated_at,O,\"set_updated_at()\")",
+      "(demandes,trg_demandes_verif_affectation,O,\"hotel_verif_affectation()\")",
+      "(documents,documents_verifier_parent,O,\"documents_verifier_parent()\")",
+      "(documents,trg_documents_garde_suppression,O,\"documents_garde_suppression()\")",
+      "(documents,trg_documents_garde_visibilite,O,\"documents_garde_visibilite()\")",
+      "(documents,trg_documents_updated,O,\"update_updated_at()\")",
+      "(inventaires,trg_inventaires_updated,O,\"update_updated_at()\")",
+      "(inventaires,trg_journal_activite,O,\"journal_activite_log()\")",
+      "(inventaires,trg_points_inventaires_maj,O,\"points_trg_inventaires()\")",
+      "(inventaires,trg_points_inventaires_sup,O,\"points_trg_inventaires()\")",
+      "(ordres_travail,trg_ordres_travail_apres_fin,O,\"ordres_travail_apres_fin()\")",
+      "(ordres_travail,trg_ordres_travail_coherence,O,\"hotel_h8_coherence()\")",
+      "(ordres_travail,trg_ordres_travail_updated_at,O,\"set_updated_at()\")",
+      "(ordres_travail,trg_ordres_travail_verif_affectation,O,\"hotel_verif_affectation()\")",
+      "(ordres_travail,trg_points_ordres_travail_maj,O,\"points_trg_ordres_travail()\")",
+      "(profiles,trg_profiles_updated,O,\"update_updated_at()\")",
+      "(profiles,trg_profiles_verrou_champs_sensibles,O,\"profiles_verrou_champs_sensibles()\")",
+      "(shifts,trg_points_shifts_maj,O,\"points_trg_shifts()\")",
+      "(shifts,trg_points_shifts_suivi_ins,O,\"points_trg_shifts_suivi()\")",
+      "(shifts,trg_points_shifts_suivi_maj,O,\"points_trg_shifts_suivi()\")",
+      "(shifts,trg_points_shifts_suivi_sup,O,\"points_trg_shifts_suivi()\")",
+      "(shifts,trg_points_shifts_sup,O,\"points_trg_shifts()\")",
+      "(shifts,trg_shifts_fin_auto,O,\"shifts_fin_auto_garde()\")",
+      "(shifts,trg_shifts_updated,O,\"update_updated_at()\")"
+    ],
+    "3dbaa027336df348b8b77e26139dbb7e": [
+      "(\"documents_garde_etablissement()\",21a8a90bddbb6d07957d00c10b780a01)",
+      "(\"documents_stockage_ecriture(text,text,text)\",656f16ed73e8ac89ac52ca834bbf1ee3)",
+      "(\"hotel_verif_affectation()\",2542af9d810306d5f214b592abb27825)",
+      "(\"user_peut_ouvrir(text,text[])\",36c2a1c68645006eb0040540e2c3a208)"
+    ],
+    "54fcb4e3ef800e196972e0af2768e87d": [
+      "(public,absences,absences_delete,PERMISSIVE,{authenticated},DELETE,52a59fbae2bef1282b3826380fcd3c44)",
+      "(public,absences,absences_insert,PERMISSIVE,{authenticated},INSERT,84d66c163aa444b184473fcad9c0ca63)",
+      "(public,absences,absences_select,PERMISSIVE,{authenticated},SELECT,5907f1f86c421b85a0496673f1b201dc)",
+      "(public,absences,absences_update,PERMISSIVE,{authenticated},UPDATE,f6c45c3733aff0df4f224f6f9fa713e6)",
+      "(public,achats_documents,achats_doc_del,PERMISSIVE,{public},DELETE,2f07854eb4e59fd9bf704e5e25d5efed)",
+      "(public,achats_documents,achats_doc_ins,PERMISSIVE,{public},INSERT,acbfdea5127aff5ae6dbc9723e574b9d)",
+      "(public,achats_documents,achats_doc_sel,PERMISSIVE,{public},SELECT,2f07854eb4e59fd9bf704e5e25d5efed)",
+      "(public,achats_documents,achats_doc_upd,PERMISSIVE,{public},UPDATE,7b066b914618e3b6e5daf916a6ab5b88)",
+      "(public,activites,activites_delete,PERMISSIVE,{authenticated},DELETE,0653370db00861d55a763bfc445e299d)",
+      "(public,activites,activites_insert,PERMISSIVE,{authenticated},INSERT,a45da77b41fa92ba291a68cf5d77d8a8)",
+      "(public,activites,activites_select,PERMISSIVE,{authenticated},SELECT,2f07854eb4e59fd9bf704e5e25d5efed)",
+      "(public,activites,activites_update,PERMISSIVE,{authenticated},UPDATE,65aa8e76922a425477a572d0c589fc63)",
+      "(public,appels,appels_select,PERMISSIVE,{authenticated},SELECT,796879249a504dcf6bf73a3f64eee1b7)",
+      "(public,chambres,chambres_delete,PERMISSIVE,{authenticated},DELETE,f9d79e5bd68e30f010cfa255ac50f23b)",
+      "(public,chambres,chambres_insert,PERMISSIVE,{authenticated},INSERT,9fe702d976c6effdf48fd71bd7520de4)",
+      "(public,chambres,chambres_select,PERMISSIVE,{authenticated},SELECT,2f07854eb4e59fd9bf704e5e25d5efed)",
+      "(public,chambres,chambres_update,PERMISSIVE,{authenticated},UPDATE,b3075d7a9859db216d49b7c9f4b729f1)",
+      "(public,contrats_travail,contrats_travail_delete,PERMISSIVE,{authenticated},DELETE,2c0d06bc405ab88b7f420895a9bf3bd9)",
+      "(public,contrats_travail,contrats_travail_insert,PERMISSIVE,{authenticated},INSERT,568d6262dd06c341a29998071b8a8a4d)",
+      "(public,contrats_travail,contrats_travail_select,PERMISSIVE,{authenticated},SELECT,67fbbeae08a35314f0818e94f2efe4d0)",
+      "(public,contrats_travail,contrats_travail_update,PERMISSIVE,{authenticated},UPDATE,0a331f029f81efcf2da22a8d886a37b2)",
+      "(public,demandes,demandes_delete,PERMISSIVE,{authenticated},DELETE,1fa0629062dc5eee29c069ac7b1e95ca)",
+      "(public,demandes,demandes_insert,PERMISSIVE,{authenticated},INSERT,acbfdea5127aff5ae6dbc9723e574b9d)",
+      "(public,demandes,demandes_select,PERMISSIVE,{authenticated},SELECT,2f07854eb4e59fd9bf704e5e25d5efed)",
+      "(public,demandes,demandes_update,PERMISSIVE,{authenticated},UPDATE,7b066b914618e3b6e5daf916a6ab5b88)",
+      "(public,documents,documents_delete,PERMISSIVE,{authenticated},DELETE,0d3252ee2d7266d62fa3274a9dd3cf3c)",
+      "(public,documents,documents_insert,PERMISSIVE,{authenticated},INSERT,2566d37fec6d0c13a1d2845ecbbc069d)",
+      "(public,documents,documents_select,PERMISSIVE,{authenticated},SELECT,bb628efd5f822e216f2a08f55c3ec224)",
+      "(public,documents,documents_update,PERMISSIVE,{authenticated},UPDATE,719d85774bebf4f3fbaf097d8749afdf)",
+      "(public,etablissements,etabs_insert,PERMISSIVE,{authenticated},INSERT,47825193762e5c4115bc858ef15d40f5)",
+      "(public,etablissements,etabs_read,PERMISSIVE,{authenticated},SELECT,9c28d52bdfa5fa48a1b92723b13e51db)",
+      "(public,etablissements,etabs_update,PERMISSIVE,{authenticated},UPDATE,5441d9cea58d3fb17710a6f3cf08a1af)",
+      "(public,inventaire_modifs_offline,inventaire_modifs_offline_insert_own,PERMISSIVE,{public},INSERT,e33388a24dcc060d807d9acaca26cc6f)",
+      "(public,inventaire_modifs_offline,inventaire_modifs_offline_select_own,PERMISSIVE,{public},SELECT,800ef94df2e16bdb1a3e1468b5be25fc)",
+      "(public,inventaire_modifs_offline,inventaire_modifs_offline_update_own,PERMISSIVE,{public},UPDATE,96a31181e55051dfbb87730ae894877d)",
+      "(public,inventaire_saisies_offline,inventaire_saisies_offline_insert_own,PERMISSIVE,{public},INSERT,e33388a24dcc060d807d9acaca26cc6f)",
+      "(public,inventaire_saisies_offline,inventaire_saisies_offline_select_own,PERMISSIVE,{public},SELECT,800ef94df2e16bdb1a3e1468b5be25fc)",
+      "(public,inventaire_saisies_offline,inventaire_saisies_offline_update_own,PERMISSIVE,{public},UPDATE,96a31181e55051dfbb87730ae894877d)",
+      "(public,inventaires,inventaires_delete,PERMISSIVE,{authenticated},DELETE,2f07854eb4e59fd9bf704e5e25d5efed)",
+      "(public,inventaires,inventaires_insert,PERMISSIVE,{authenticated},INSERT,acbfdea5127aff5ae6dbc9723e574b9d)",
+      "(public,inventaires,inventaires_select,PERMISSIVE,{authenticated},SELECT,2f07854eb4e59fd9bf704e5e25d5efed)",
+      "(public,inventaires,inventaires_update,PERMISSIVE,{authenticated},UPDATE,7b066b914618e3b6e5daf916a6ab5b88)",
+      "(public,ordres_travail,ordres_travail_delete,PERMISSIVE,{authenticated},DELETE,19773d3358190efe50fc578a6aaf3a39)",
+      "(public,ordres_travail,ordres_travail_insert,PERMISSIVE,{authenticated},INSERT,acbfdea5127aff5ae6dbc9723e574b9d)",
+      "(public,ordres_travail,ordres_travail_select,PERMISSIVE,{authenticated},SELECT,2f07854eb4e59fd9bf704e5e25d5efed)",
+      "(public,ordres_travail,ordres_travail_update,PERMISSIVE,{authenticated},UPDATE,7b066b914618e3b6e5daf916a6ab5b88)",
+      "(public,passation_lectures,passation_lectures_delete,PERMISSIVE,{authenticated},DELETE,9de633de66dffcbd7da4e985e25abb5e)",
+      "(public,passation_lectures,passation_lectures_insert,PERMISSIVE,{authenticated},INSERT,acbfdea5127aff5ae6dbc9723e574b9d)",
+      "(public,passation_lectures,passation_lectures_select,PERMISSIVE,{authenticated},SELECT,2f07854eb4e59fd9bf704e5e25d5efed)",
+      "(public,pointages_offline,pointages_offline_select_own,PERMISSIVE,{public},SELECT,800ef94df2e16bdb1a3e1468b5be25fc)",
+      "(public,points_commandes,points_commandes_select,PERMISSIVE,{authenticated},SELECT,bdf1253bd70d0877744f16daa2ef8223)",
+      "(public,points_mouvements,points_mouvements_select,PERMISSIVE,{authenticated},SELECT,bdf1253bd70d0877744f16daa2ef8223)",
+      "(public,private_messages,pm_delete,PERMISSIVE,{authenticated},DELETE,4d3ffe28bc9f77ca3516f8826c1bdf90)",
+      "(public,private_messages,pm_insert,PERMISSIVE,{authenticated},INSERT,eca3844c6bef4d8b6863e9d2b2adf339)",
+      "(public,private_messages,pm_select,PERMISSIVE,{authenticated},SELECT,cbbdf6ba318c876a34d1b8c1948fc969)",
+      "(public,private_messages,pm_update_read,PERMISSIVE,{public},UPDATE,20efbd89b7ad471ca79a79cf8267bf69)",
+      "(public,profile_contacts,profile_contacts_delete_own,PERMISSIVE,{authenticated},DELETE,800ef94df2e16bdb1a3e1468b5be25fc)",
+      "(public,profile_contacts,profile_contacts_insert_own,PERMISSIVE,{authenticated},INSERT,e33388a24dcc060d807d9acaca26cc6f)",
+      "(public,profile_contacts,profile_contacts_read,PERMISSIVE,{authenticated},SELECT,4529d36102f2054a039c0dbda65b6750)",
+      "(public,profile_contacts,profile_contacts_update_own,PERMISSIVE,{authenticated},UPDATE,96a31181e55051dfbb87730ae894877d)",
+      "(public,profiles,profiles_consultant_all,PERMISSIVE,{authenticated},ALL,5441d9cea58d3fb17710a6f3cf08a1af)",
+      "(public,profiles,profiles_read,PERMISSIVE,{authenticated},SELECT,922ac1aa9486ae420f5eb07483e3fd10)",
+      "(public,profiles,profiles_self_update,PERMISSIVE,{authenticated},UPDATE,6167a928f787ee8f7c5a3fd798b57216)",
+      "(public,salaires_estimes,salaires_estimes_delete,PERMISSIVE,{authenticated},DELETE,dd928a0639b706347a26cc9b95f5716d)",
+      "(public,salaires_estimes,salaires_estimes_insert,PERMISSIVE,{authenticated},INSERT,0fe96adef45caf71ff7ef0b2eb1b999b)",
+      "(public,salaires_estimes,salaires_estimes_select,PERMISSIVE,{authenticated},SELECT,dd928a0639b706347a26cc9b95f5716d)",
+      "(public,salaires_estimes,salaires_estimes_update,PERMISSIVE,{authenticated},UPDATE,db76231bda92296c7c173943fd276bed)",
+      "(public,shifts,shifts_delete,PERMISSIVE,{authenticated},DELETE,2c0d06bc405ab88b7f420895a9bf3bd9)",
+      "(public,shifts,shifts_insert,PERMISSIVE,{authenticated},INSERT,367e076047ab3f0f2e37ce4ed5243f83)",
+      "(public,shifts,shifts_select,PERMISSIVE,{authenticated},SELECT,2f07854eb4e59fd9bf704e5e25d5efed)",
+      "(public,shifts,shifts_update,PERMISSIVE,{authenticated},UPDATE,0a331f029f81efcf2da22a8d886a37b2)",
+      "(public,user_settings,users_can_write_own_settings,PERMISSIVE,{public},ALL,59e1d74ca94bd56e2269d9b3b95e3537)",
+      "(storage,objects,controles_photos_delete,PERMISSIVE,{authenticated},DELETE,4bf5d0f8f3cd7f16307413e9ecf66064)",
+      "(storage,objects,controles_photos_insert,PERMISSIVE,{authenticated},INSERT,39259f06e7fd907cac6fa103e2d8af89)",
+      "(storage,objects,controles_photos_select,PERMISSIVE,{authenticated},SELECT,933521974c45ef268c0580a62487d58c)",
+      "(storage,objects,documents_storage_delete,PERMISSIVE,{authenticated},DELETE,ff0df1d1c03f13460d89dc259aa12ac2)",
+      "(storage,objects,documents_storage_insert,PERMISSIVE,{authenticated},INSERT,e93477296f330a35136a910ecf47ce65)",
+      "(storage,objects,documents_storage_select,PERMISSIVE,{authenticated},SELECT,3b5cc1ffb022443027b306fe6ad98fc0)",
+      "(storage,objects,documents_storage_update,PERMISSIVE,{authenticated},UPDATE,d72a54db91b01045c36261281a197662)",
+      "(storage,objects,messages_vocaux_delete,PERMISSIVE,{authenticated},DELETE,11690f73633c955ada6019a2ad0d9f8f)",
+      "(storage,objects,messages_vocaux_insert,PERMISSIVE,{authenticated},INSERT,909046274c690f6d175ab991e7f36e17)",
+      "(storage,objects,messages_vocaux_select,PERMISSIVE,{authenticated},SELECT,22a9c554a573dfeafe37df47baf315ee)",
+      "(storage,objects,recette_photos_delete,PERMISSIVE,{authenticated},DELETE,3de89929bc856459fd110fa929b8837b)",
+      "(storage,objects,recette_photos_insert,PERMISSIVE,{authenticated},INSERT,29010aa628cc78a957ed15fef8512660)",
+      "(storage,objects,recette_photos_update,PERMISSIVE,{authenticated},UPDATE,3364c6189adecd02e4560d981ebafdb2)",
+      "(storage,objects,site_medias_delete,PERMISSIVE,{authenticated},DELETE,714f4d4db58be11f2a56c0eae6fe5586)",
+      "(storage,objects,site_medias_insert,PERMISSIVE,{authenticated},INSERT,0ac9b0408057c07eb2e6cea98b083e2d)",
+      "(storage,objects,site_medias_select,PERMISSIVE,{authenticated},SELECT,714f4d4db58be11f2a56c0eae6fe5586)",
+      "(storage,objects,site_medias_update,PERMISSIVE,{authenticated},UPDATE,dc3ad200d1049aa2b02fbb17742a5c67)"
+    ],
+    "d1d62d66bdc8b74d1b3b92ca1f7d495b": [
+      "(achats_documents,achats_documents_garde_reglement,O,\"achats_documents_garde_reglement()\")",
+      "(achats_documents,achats_documents_garde_tva,O,\"achats_documents_garde_tva()\")",
+      "(achats_documents,trg_achats_documents_touch,O,\"achats_documents_touch()\")",
+      "(achats_documents,trg_points_achats_documents,O,\"points_trg_achats_documents()\")",
+      "(achats_documents,trg_points_achats_documents_maj,O,\"points_trg_achats_documents()\")",
+      "(activites,trg_activites_coherence,O,\"hotel_h5_coherence()\")",
+      "(activites,trg_activites_updated_at,O,\"set_updated_at()\")",
+      "(activites,trg_activites_verif_affectation,O,\"hotel_verif_affectation()\")",
+      "(chambres,trg_chambres_controle_bloquant,O,\"chambres_controle_bloquant()\")",
+      "(chambres,trg_chambres_garde_colonnes,O,\"chambres_garde_colonnes()\")",
+      "(chambres,trg_chambres_hors_service_sync,O,\"chambres_hors_service_sync()\")",
+      "(chambres,trg_chambres_journal_statut,O,\"chambres_journal_statut()\")",
+      "(chambres,trg_chambres_statut_at,O,\"chambres_statut_at()\")",
+      "(chambres,trg_chambres_statut_vers_interventions,O,\"chambres_statut_vers_interventions()\")",
+      "(chambres,trg_chambres_updated_at,O,\"set_updated_at()\")",
+      "(chambres,trg_chambres_verif_affectation,O,\"hotel_verif_affectation()\")",
+      "(demandes,trg_demandes_avant_ecriture,O,\"demandes_avant_ecriture()\")",
+      "(demandes,trg_demandes_journal,O,\"demandes_journal_ecrire()\")",
+      "(demandes,trg_demandes_par_qr,O,\"demandes_par_qr_garde()\")",
+      "(demandes,trg_demandes_updated_at,O,\"set_updated_at()\")",
+      "(demandes,trg_demandes_verif_affectation,O,\"hotel_verif_affectation()\")",
+      "(documents,documents_verifier_parent,O,\"documents_verifier_parent()\")",
+      "(documents,trg_documents_garde_etablissement,O,\"documents_garde_etablissement()\")",
+      "(documents,trg_documents_garde_suppression,O,\"documents_garde_suppression()\")",
+      "(documents,trg_documents_garde_visibilite,O,\"documents_garde_visibilite()\")",
+      "(documents,trg_documents_updated,O,\"update_updated_at()\")",
+      "(inventaires,trg_inventaires_updated,O,\"update_updated_at()\")",
+      "(inventaires,trg_journal_activite,O,\"journal_activite_log()\")",
+      "(inventaires,trg_points_inventaires_maj,O,\"points_trg_inventaires()\")",
+      "(inventaires,trg_points_inventaires_sup,O,\"points_trg_inventaires()\")",
+      "(ordres_travail,trg_ordres_travail_apres_fin,O,\"ordres_travail_apres_fin()\")",
+      "(ordres_travail,trg_ordres_travail_coherence,O,\"hotel_h8_coherence()\")",
+      "(ordres_travail,trg_ordres_travail_updated_at,O,\"set_updated_at()\")",
+      "(ordres_travail,trg_ordres_travail_verif_affectation,O,\"hotel_verif_affectation()\")",
+      "(ordres_travail,trg_points_ordres_travail_maj,O,\"points_trg_ordres_travail()\")",
+      "(profiles,trg_profiles_updated,O,\"update_updated_at()\")",
+      "(profiles,trg_profiles_verrou_champs_sensibles,O,\"profiles_verrou_champs_sensibles()\")",
+      "(shifts,trg_points_shifts_maj,O,\"points_trg_shifts()\")",
+      "(shifts,trg_points_shifts_suivi_ins,O,\"points_trg_shifts_suivi()\")",
+      "(shifts,trg_points_shifts_suivi_maj,O,\"points_trg_shifts_suivi()\")",
+      "(shifts,trg_points_shifts_suivi_sup,O,\"points_trg_shifts_suivi()\")",
+      "(shifts,trg_points_shifts_sup,O,\"points_trg_shifts()\")",
+      "(shifts,trg_shifts_fin_auto,O,\"shifts_fin_auto_garde()\")",
+      "(shifts,trg_shifts_updated,O,\"update_updated_at()\")"
+    ],
+    "009418807aec5bf8278106a697bb5b9d": [
+      "(\"document_fichier_lisible(text,text,timestamp with time zone)\",f4d3b7d6cac96c824844f6c02e2ea635)",
+      "(\"documents_garde_etablissement()\",21a8a90bddbb6d07957d00c10b780a01)",
+      "(\"documents_garde_fichier()\",7a38c92bf0a5466fcaae74dee3ba8f19)",
+      "(\"documents_noter_retrait()\",57a3b93da3eeeab42f5395da80014eb3)",
+      "(\"documents_stockage_ecriture(text,text,text)\",656f16ed73e8ac89ac52ca834bbf1ee3)",
+      "(\"hotel_verif_affectation()\",2542af9d810306d5f214b592abb27825)",
+      "(\"user_peut_ouvrir(text,text[])\",36c2a1c68645006eb0040540e2c3a208)"
+    ],
+    "9fc70a7406f5d6157ec862ad87e81e38": [
+      "(public,absences,absences_delete,PERMISSIVE,{authenticated},DELETE,52a59fbae2bef1282b3826380fcd3c44)",
+      "(public,absences,absences_insert,PERMISSIVE,{authenticated},INSERT,84d66c163aa444b184473fcad9c0ca63)",
+      "(public,absences,absences_select,PERMISSIVE,{authenticated},SELECT,5907f1f86c421b85a0496673f1b201dc)",
+      "(public,absences,absences_update,PERMISSIVE,{authenticated},UPDATE,f6c45c3733aff0df4f224f6f9fa713e6)",
+      "(public,achats_documents,achats_doc_del,PERMISSIVE,{public},DELETE,2f07854eb4e59fd9bf704e5e25d5efed)",
+      "(public,achats_documents,achats_doc_ins,PERMISSIVE,{public},INSERT,acbfdea5127aff5ae6dbc9723e574b9d)",
+      "(public,achats_documents,achats_doc_sel,PERMISSIVE,{public},SELECT,2f07854eb4e59fd9bf704e5e25d5efed)",
+      "(public,achats_documents,achats_doc_upd,PERMISSIVE,{public},UPDATE,7b066b914618e3b6e5daf916a6ab5b88)",
+      "(public,activites,activites_delete,PERMISSIVE,{authenticated},DELETE,0653370db00861d55a763bfc445e299d)",
+      "(public,activites,activites_insert,PERMISSIVE,{authenticated},INSERT,a45da77b41fa92ba291a68cf5d77d8a8)",
+      "(public,activites,activites_select,PERMISSIVE,{authenticated},SELECT,2f07854eb4e59fd9bf704e5e25d5efed)",
+      "(public,activites,activites_update,PERMISSIVE,{authenticated},UPDATE,65aa8e76922a425477a572d0c589fc63)",
+      "(public,appels,appels_select,PERMISSIVE,{authenticated},SELECT,796879249a504dcf6bf73a3f64eee1b7)",
+      "(public,chambres,chambres_delete,PERMISSIVE,{authenticated},DELETE,f9d79e5bd68e30f010cfa255ac50f23b)",
+      "(public,chambres,chambres_insert,PERMISSIVE,{authenticated},INSERT,9fe702d976c6effdf48fd71bd7520de4)",
+      "(public,chambres,chambres_select,PERMISSIVE,{authenticated},SELECT,2f07854eb4e59fd9bf704e5e25d5efed)",
+      "(public,chambres,chambres_update,PERMISSIVE,{authenticated},UPDATE,b3075d7a9859db216d49b7c9f4b729f1)",
+      "(public,contrats_travail,contrats_travail_delete,PERMISSIVE,{authenticated},DELETE,2c0d06bc405ab88b7f420895a9bf3bd9)",
+      "(public,contrats_travail,contrats_travail_insert,PERMISSIVE,{authenticated},INSERT,568d6262dd06c341a29998071b8a8a4d)",
+      "(public,contrats_travail,contrats_travail_select,PERMISSIVE,{authenticated},SELECT,67fbbeae08a35314f0818e94f2efe4d0)",
+      "(public,contrats_travail,contrats_travail_update,PERMISSIVE,{authenticated},UPDATE,0a331f029f81efcf2da22a8d886a37b2)",
+      "(public,demandes,demandes_delete,PERMISSIVE,{authenticated},DELETE,1fa0629062dc5eee29c069ac7b1e95ca)",
+      "(public,demandes,demandes_insert,PERMISSIVE,{authenticated},INSERT,acbfdea5127aff5ae6dbc9723e574b9d)",
+      "(public,demandes,demandes_select,PERMISSIVE,{authenticated},SELECT,2f07854eb4e59fd9bf704e5e25d5efed)",
+      "(public,demandes,demandes_update,PERMISSIVE,{authenticated},UPDATE,7b066b914618e3b6e5daf916a6ab5b88)",
+      "(public,documents,documents_delete,PERMISSIVE,{authenticated},DELETE,0d3252ee2d7266d62fa3274a9dd3cf3c)",
+      "(public,documents,documents_insert,PERMISSIVE,{authenticated},INSERT,2566d37fec6d0c13a1d2845ecbbc069d)",
+      "(public,documents,documents_select,PERMISSIVE,{authenticated},SELECT,bb628efd5f822e216f2a08f55c3ec224)",
+      "(public,documents,documents_update,PERMISSIVE,{authenticated},UPDATE,719d85774bebf4f3fbaf097d8749afdf)",
+      "(public,etablissements,etabs_insert,PERMISSIVE,{authenticated},INSERT,47825193762e5c4115bc858ef15d40f5)",
+      "(public,etablissements,etabs_read,PERMISSIVE,{authenticated},SELECT,9c28d52bdfa5fa48a1b92723b13e51db)",
+      "(public,etablissements,etabs_update,PERMISSIVE,{authenticated},UPDATE,5441d9cea58d3fb17710a6f3cf08a1af)",
+      "(public,inventaire_modifs_offline,inventaire_modifs_offline_insert_own,PERMISSIVE,{public},INSERT,e33388a24dcc060d807d9acaca26cc6f)",
+      "(public,inventaire_modifs_offline,inventaire_modifs_offline_select_own,PERMISSIVE,{public},SELECT,800ef94df2e16bdb1a3e1468b5be25fc)",
+      "(public,inventaire_modifs_offline,inventaire_modifs_offline_update_own,PERMISSIVE,{public},UPDATE,96a31181e55051dfbb87730ae894877d)",
+      "(public,inventaire_saisies_offline,inventaire_saisies_offline_insert_own,PERMISSIVE,{public},INSERT,e33388a24dcc060d807d9acaca26cc6f)",
+      "(public,inventaire_saisies_offline,inventaire_saisies_offline_select_own,PERMISSIVE,{public},SELECT,800ef94df2e16bdb1a3e1468b5be25fc)",
+      "(public,inventaire_saisies_offline,inventaire_saisies_offline_update_own,PERMISSIVE,{public},UPDATE,96a31181e55051dfbb87730ae894877d)",
+      "(public,inventaires,inventaires_delete,PERMISSIVE,{authenticated},DELETE,2f07854eb4e59fd9bf704e5e25d5efed)",
+      "(public,inventaires,inventaires_insert,PERMISSIVE,{authenticated},INSERT,acbfdea5127aff5ae6dbc9723e574b9d)",
+      "(public,inventaires,inventaires_select,PERMISSIVE,{authenticated},SELECT,2f07854eb4e59fd9bf704e5e25d5efed)",
+      "(public,inventaires,inventaires_update,PERMISSIVE,{authenticated},UPDATE,7b066b914618e3b6e5daf916a6ab5b88)",
+      "(public,ordres_travail,ordres_travail_delete,PERMISSIVE,{authenticated},DELETE,19773d3358190efe50fc578a6aaf3a39)",
+      "(public,ordres_travail,ordres_travail_insert,PERMISSIVE,{authenticated},INSERT,acbfdea5127aff5ae6dbc9723e574b9d)",
+      "(public,ordres_travail,ordres_travail_select,PERMISSIVE,{authenticated},SELECT,2f07854eb4e59fd9bf704e5e25d5efed)",
+      "(public,ordres_travail,ordres_travail_update,PERMISSIVE,{authenticated},UPDATE,7b066b914618e3b6e5daf916a6ab5b88)",
+      "(public,passation_lectures,passation_lectures_delete,PERMISSIVE,{authenticated},DELETE,9de633de66dffcbd7da4e985e25abb5e)",
+      "(public,passation_lectures,passation_lectures_insert,PERMISSIVE,{authenticated},INSERT,acbfdea5127aff5ae6dbc9723e574b9d)",
+      "(public,passation_lectures,passation_lectures_select,PERMISSIVE,{authenticated},SELECT,2f07854eb4e59fd9bf704e5e25d5efed)",
+      "(public,pointages_offline,pointages_offline_select_own,PERMISSIVE,{public},SELECT,800ef94df2e16bdb1a3e1468b5be25fc)",
+      "(public,points_commandes,points_commandes_select,PERMISSIVE,{authenticated},SELECT,bdf1253bd70d0877744f16daa2ef8223)",
+      "(public,points_mouvements,points_mouvements_select,PERMISSIVE,{authenticated},SELECT,bdf1253bd70d0877744f16daa2ef8223)",
+      "(public,private_messages,pm_delete,PERMISSIVE,{authenticated},DELETE,4d3ffe28bc9f77ca3516f8826c1bdf90)",
+      "(public,private_messages,pm_insert,PERMISSIVE,{authenticated},INSERT,eca3844c6bef4d8b6863e9d2b2adf339)",
+      "(public,private_messages,pm_select,PERMISSIVE,{authenticated},SELECT,cbbdf6ba318c876a34d1b8c1948fc969)",
+      "(public,private_messages,pm_update_read,PERMISSIVE,{public},UPDATE,20efbd89b7ad471ca79a79cf8267bf69)",
+      "(public,profile_contacts,profile_contacts_delete_own,PERMISSIVE,{authenticated},DELETE,800ef94df2e16bdb1a3e1468b5be25fc)",
+      "(public,profile_contacts,profile_contacts_insert_own,PERMISSIVE,{authenticated},INSERT,e33388a24dcc060d807d9acaca26cc6f)",
+      "(public,profile_contacts,profile_contacts_read,PERMISSIVE,{authenticated},SELECT,4529d36102f2054a039c0dbda65b6750)",
+      "(public,profile_contacts,profile_contacts_update_own,PERMISSIVE,{authenticated},UPDATE,96a31181e55051dfbb87730ae894877d)",
+      "(public,profiles,profiles_consultant_all,PERMISSIVE,{authenticated},ALL,5441d9cea58d3fb17710a6f3cf08a1af)",
+      "(public,profiles,profiles_read,PERMISSIVE,{authenticated},SELECT,922ac1aa9486ae420f5eb07483e3fd10)",
+      "(public,profiles,profiles_self_update,PERMISSIVE,{authenticated},UPDATE,6167a928f787ee8f7c5a3fd798b57216)",
+      "(public,salaires_estimes,salaires_estimes_delete,PERMISSIVE,{authenticated},DELETE,dd928a0639b706347a26cc9b95f5716d)",
+      "(public,salaires_estimes,salaires_estimes_insert,PERMISSIVE,{authenticated},INSERT,0fe96adef45caf71ff7ef0b2eb1b999b)",
+      "(public,salaires_estimes,salaires_estimes_select,PERMISSIVE,{authenticated},SELECT,dd928a0639b706347a26cc9b95f5716d)",
+      "(public,salaires_estimes,salaires_estimes_update,PERMISSIVE,{authenticated},UPDATE,db76231bda92296c7c173943fd276bed)",
+      "(public,shifts,shifts_delete,PERMISSIVE,{authenticated},DELETE,2c0d06bc405ab88b7f420895a9bf3bd9)",
+      "(public,shifts,shifts_insert,PERMISSIVE,{authenticated},INSERT,367e076047ab3f0f2e37ce4ed5243f83)",
+      "(public,shifts,shifts_select,PERMISSIVE,{authenticated},SELECT,2f07854eb4e59fd9bf704e5e25d5efed)",
+      "(public,shifts,shifts_update,PERMISSIVE,{authenticated},UPDATE,0a331f029f81efcf2da22a8d886a37b2)",
+      "(public,user_settings,users_can_write_own_settings,PERMISSIVE,{public},ALL,59e1d74ca94bd56e2269d9b3b95e3537)",
+      "(storage,objects,controles_photos_delete,PERMISSIVE,{authenticated},DELETE,4bf5d0f8f3cd7f16307413e9ecf66064)",
+      "(storage,objects,controles_photos_insert,PERMISSIVE,{authenticated},INSERT,39259f06e7fd907cac6fa103e2d8af89)",
+      "(storage,objects,controles_photos_select,PERMISSIVE,{authenticated},SELECT,933521974c45ef268c0580a62487d58c)",
+      "(storage,objects,documents_storage_delete,PERMISSIVE,{authenticated},DELETE,44ef3b8ab656441ff27d81685ebdcad6)",
+      "(storage,objects,documents_storage_insert,PERMISSIVE,{authenticated},INSERT,e93477296f330a35136a910ecf47ce65)",
+      "(storage,objects,documents_storage_select,PERMISSIVE,{authenticated},SELECT,39baf9cc8a13dc2b73a7c1cdb2999760)",
+      "(storage,objects,documents_storage_update,PERMISSIVE,{authenticated},UPDATE,e713d85793a107f99039a0f6ca7accaa)",
+      "(storage,objects,messages_vocaux_delete,PERMISSIVE,{authenticated},DELETE,11690f73633c955ada6019a2ad0d9f8f)",
+      "(storage,objects,messages_vocaux_insert,PERMISSIVE,{authenticated},INSERT,909046274c690f6d175ab991e7f36e17)",
+      "(storage,objects,messages_vocaux_select,PERMISSIVE,{authenticated},SELECT,22a9c554a573dfeafe37df47baf315ee)",
+      "(storage,objects,recette_photos_delete,PERMISSIVE,{authenticated},DELETE,3de89929bc856459fd110fa929b8837b)",
+      "(storage,objects,recette_photos_insert,PERMISSIVE,{authenticated},INSERT,29010aa628cc78a957ed15fef8512660)",
+      "(storage,objects,recette_photos_update,PERMISSIVE,{authenticated},UPDATE,3364c6189adecd02e4560d981ebafdb2)",
+      "(storage,objects,site_medias_delete,PERMISSIVE,{authenticated},DELETE,714f4d4db58be11f2a56c0eae6fe5586)",
+      "(storage,objects,site_medias_insert,PERMISSIVE,{authenticated},INSERT,0ac9b0408057c07eb2e6cea98b083e2d)",
+      "(storage,objects,site_medias_select,PERMISSIVE,{authenticated},SELECT,714f4d4db58be11f2a56c0eae6fe5586)",
+      "(storage,objects,site_medias_update,PERMISSIVE,{authenticated},UPDATE,dc3ad200d1049aa2b02fbb17742a5c67)"
+    ],
+    "ae48f5cea090b9e9d8af3728f5d634ee": [
+      "(achats_documents,achats_documents_garde_reglement,O,\"achats_documents_garde_reglement()\")",
+      "(achats_documents,achats_documents_garde_tva,O,\"achats_documents_garde_tva()\")",
+      "(achats_documents,trg_achats_documents_touch,O,\"achats_documents_touch()\")",
+      "(achats_documents,trg_points_achats_documents,O,\"points_trg_achats_documents()\")",
+      "(achats_documents,trg_points_achats_documents_maj,O,\"points_trg_achats_documents()\")",
+      "(activites,trg_activites_coherence,O,\"hotel_h5_coherence()\")",
+      "(activites,trg_activites_updated_at,O,\"set_updated_at()\")",
+      "(activites,trg_activites_verif_affectation,O,\"hotel_verif_affectation()\")",
+      "(chambres,trg_chambres_controle_bloquant,O,\"chambres_controle_bloquant()\")",
+      "(chambres,trg_chambres_garde_colonnes,O,\"chambres_garde_colonnes()\")",
+      "(chambres,trg_chambres_hors_service_sync,O,\"chambres_hors_service_sync()\")",
+      "(chambres,trg_chambres_journal_statut,O,\"chambres_journal_statut()\")",
+      "(chambres,trg_chambres_statut_at,O,\"chambres_statut_at()\")",
+      "(chambres,trg_chambres_statut_vers_interventions,O,\"chambres_statut_vers_interventions()\")",
+      "(chambres,trg_chambres_updated_at,O,\"set_updated_at()\")",
+      "(chambres,trg_chambres_verif_affectation,O,\"hotel_verif_affectation()\")",
+      "(demandes,trg_demandes_avant_ecriture,O,\"demandes_avant_ecriture()\")",
+      "(demandes,trg_demandes_journal,O,\"demandes_journal_ecrire()\")",
+      "(demandes,trg_demandes_par_qr,O,\"demandes_par_qr_garde()\")",
+      "(demandes,trg_demandes_updated_at,O,\"set_updated_at()\")",
+      "(demandes,trg_demandes_verif_affectation,O,\"hotel_verif_affectation()\")",
+      "(documents,documents_verifier_parent,O,\"documents_verifier_parent()\")",
+      "(documents,trg_documents_garde_etablissement,O,\"documents_garde_etablissement()\")",
+      "(documents,trg_documents_garde_fichier,O,\"documents_garde_fichier()\")",
+      "(documents,trg_documents_garde_suppression,O,\"documents_garde_suppression()\")",
+      "(documents,trg_documents_garde_visibilite,O,\"documents_garde_visibilite()\")",
+      "(documents,trg_documents_noter_retrait,O,\"documents_noter_retrait()\")",
+      "(documents,trg_documents_updated,O,\"update_updated_at()\")",
+      "(inventaires,trg_inventaires_updated,O,\"update_updated_at()\")",
+      "(inventaires,trg_journal_activite,O,\"journal_activite_log()\")",
+      "(inventaires,trg_points_inventaires_maj,O,\"points_trg_inventaires()\")",
+      "(inventaires,trg_points_inventaires_sup,O,\"points_trg_inventaires()\")",
+      "(ordres_travail,trg_ordres_travail_apres_fin,O,\"ordres_travail_apres_fin()\")",
+      "(ordres_travail,trg_ordres_travail_coherence,O,\"hotel_h8_coherence()\")",
+      "(ordres_travail,trg_ordres_travail_updated_at,O,\"set_updated_at()\")",
+      "(ordres_travail,trg_ordres_travail_verif_affectation,O,\"hotel_verif_affectation()\")",
+      "(ordres_travail,trg_points_ordres_travail_maj,O,\"points_trg_ordres_travail()\")",
+      "(profiles,trg_profiles_updated,O,\"update_updated_at()\")",
+      "(profiles,trg_profiles_verrou_champs_sensibles,O,\"profiles_verrou_champs_sensibles()\")",
+      "(shifts,trg_points_shifts_maj,O,\"points_trg_shifts()\")",
+      "(shifts,trg_points_shifts_suivi_ins,O,\"points_trg_shifts_suivi()\")",
+      "(shifts,trg_points_shifts_suivi_maj,O,\"points_trg_shifts_suivi()\")",
+      "(shifts,trg_points_shifts_suivi_sup,O,\"points_trg_shifts_suivi()\")",
+      "(shifts,trg_points_shifts_sup,O,\"points_trg_shifts()\")",
+      "(shifts,trg_shifts_fin_auto,O,\"shifts_fin_auto_garde()\")",
+      "(shifts,trg_shifts_updated,O,\"update_updated_at()\")"
+    ],
+    "1d63dd0bd310a3b1f912358e15626cc8": [
+      "(\"appel_battement(uuid)\",t,\"{\"\"search_path=\\\\\"\"\\\\\"\"\"\"}\",2b6c98b56f6715a8f43bf9896fcc96ba,f,t)",
+      "(\"current_user_role()\",t,\"{\"\"search_path=public, pg_temp\"\"}\",179dbbe42b89e2a5404395dfc3059381,f,t)",
+      "(\"document_objet_visible(text)\",t,\"{\"\"search_path=pg_catalog, public\"\"}\",3a73fee11aac2180e437f7a0a5243d94,f,t)",
+      "(\"document_visible(text)\",t,\"{\"\"search_path=pg_catalog, public\"\"}\",77d1d02859deec9f4dc5b86e76e9fa60,f,t)",
+      "(\"echange_retirer(uuid)\",t,\"{\"\"search_path=public, pg_temp\"\"}\",9ba4bd5e4efa8cceafcd3a554d6c9518,f,t)",
+      "(\"handle_user_delete()\",t,{search_path=public},414cadd6ab713d6c5b6626223cf28de6,f,f)",
+      "(\"inventaire_modifier_ligne(text,text,text,jsonb,timestamp with time zone,uuid)\",f,\"{\"\"search_path=public, pg_temp\"\"}\",e91e25dbf94cf013b8f6556ae05cf50f,f,t)",
+      "(\"inventaire_saisir_stock(text,text,numeric,timestamp with time zone,uuid)\",f,\"{\"\"search_path=public, pg_temp\"\"}\",87ddb42411a8a0dcfd3facaa3ecd1aec,f,t)",
+      "(\"inventaire_saisir_stock_zone(text,text,text,numeric,timestamp with time zone,uuid)\",f,\"{\"\"search_path=public, pg_temp\"\"}\",73e31051ae206fc464346197588ea559,f,t)",
+      "(\"peut_pointer_pour(text,text)\",t,\"{\"\"search_path=public, pg_temp\"\"}\",cd450a2cc83db59773921fee0893c19a,f,f)",
+      "(\"pointer_arrivee(text)\",t,\"{\"\"search_path=public, pg_temp\"\"}\",b51c147d704c116047822eacbbf69304,f,t)",
+      "(\"pointer_depart(text)\",t,\"{\"\"search_path=public, pg_temp\"\"}\",78df02a91792817345fb97daa5f5ce66,f,t)",
+      "(\"pointer_offline(text,text,timestamp with time zone,uuid,text)\",t,\"{\"\"search_path=public, pg_temp\"\"}\",4cd51f05fec6b5018244b30b1e98937e,f,t)",
+      "(\"user_can_access_etab(text)\",t,\"{\"\"search_path=public, pg_temp\"\"}\",c4dfa112d17e88a26d72b24f006434d2,f,t)",
+      "(\"user_peut_gerer(text,text[])\",f,\"{\"\"search_path=public, pg_temp\"\"}\",a480502176299937c63444fc20b49dae,f,t)"
+    ],
+    "1fec027ba539695f8512bd3dd9419abd": [
+      "(public,absences,absences_delete,PERMISSIVE,{authenticated},DELETE,52a59fbae2bef1282b3826380fcd3c44)",
+      "(public,absences,absences_insert,PERMISSIVE,{authenticated},INSERT,84d66c163aa444b184473fcad9c0ca63)",
+      "(public,absences,absences_select,PERMISSIVE,{authenticated},SELECT,5907f1f86c421b85a0496673f1b201dc)",
+      "(public,absences,absences_update,PERMISSIVE,{authenticated},UPDATE,f6c45c3733aff0df4f224f6f9fa713e6)",
+      "(public,achats_documents,achats_doc_del,PERMISSIVE,{public},DELETE,2f07854eb4e59fd9bf704e5e25d5efed)",
+      "(public,achats_documents,achats_doc_ins,PERMISSIVE,{public},INSERT,acbfdea5127aff5ae6dbc9723e574b9d)",
+      "(public,achats_documents,achats_doc_sel,PERMISSIVE,{public},SELECT,2f07854eb4e59fd9bf704e5e25d5efed)",
+      "(public,achats_documents,achats_doc_upd,PERMISSIVE,{public},UPDATE,7b066b914618e3b6e5daf916a6ab5b88)",
+      "(public,activites,activites_delete,PERMISSIVE,{authenticated},DELETE,0653370db00861d55a763bfc445e299d)",
+      "(public,activites,activites_insert,PERMISSIVE,{authenticated},INSERT,a45da77b41fa92ba291a68cf5d77d8a8)",
+      "(public,activites,activites_select,PERMISSIVE,{authenticated},SELECT,2f07854eb4e59fd9bf704e5e25d5efed)",
+      "(public,activites,activites_update,PERMISSIVE,{authenticated},UPDATE,65aa8e76922a425477a572d0c589fc63)",
+      "(public,appels,appels_select,PERMISSIVE,{authenticated},SELECT,fcea6c2d2978d31f2c921adc730b6de6)",
+      "(public,chambres,chambres_delete,PERMISSIVE,{authenticated},DELETE,f9d79e5bd68e30f010cfa255ac50f23b)",
+      "(public,chambres,chambres_insert,PERMISSIVE,{authenticated},INSERT,9fe702d976c6effdf48fd71bd7520de4)",
+      "(public,chambres,chambres_select,PERMISSIVE,{authenticated},SELECT,2f07854eb4e59fd9bf704e5e25d5efed)",
+      "(public,chambres,chambres_update,PERMISSIVE,{authenticated},UPDATE,b3075d7a9859db216d49b7c9f4b729f1)",
+      "(public,contrats_travail,contrats_travail_delete,PERMISSIVE,{authenticated},DELETE,2c0d06bc405ab88b7f420895a9bf3bd9)",
+      "(public,contrats_travail,contrats_travail_insert,PERMISSIVE,{authenticated},INSERT,568d6262dd06c341a29998071b8a8a4d)",
+      "(public,contrats_travail,contrats_travail_select,PERMISSIVE,{authenticated},SELECT,e1e45c9f16d68d470497f8f4c190106d)",
+      "(public,contrats_travail,contrats_travail_update,PERMISSIVE,{authenticated},UPDATE,0a331f029f81efcf2da22a8d886a37b2)",
+      "(public,demandes,demandes_delete,PERMISSIVE,{authenticated},DELETE,1fa0629062dc5eee29c069ac7b1e95ca)",
+      "(public,demandes,demandes_insert,PERMISSIVE,{authenticated},INSERT,acbfdea5127aff5ae6dbc9723e574b9d)",
+      "(public,demandes,demandes_select,PERMISSIVE,{authenticated},SELECT,2f07854eb4e59fd9bf704e5e25d5efed)",
+      "(public,demandes,demandes_update,PERMISSIVE,{authenticated},UPDATE,7b066b914618e3b6e5daf916a6ab5b88)",
+      "(public,documents,documents_delete,PERMISSIVE,{authenticated},DELETE,0d3252ee2d7266d62fa3274a9dd3cf3c)",
+      "(public,documents,documents_insert,PERMISSIVE,{authenticated},INSERT,2566d37fec6d0c13a1d2845ecbbc069d)",
+      "(public,documents,documents_select,PERMISSIVE,{authenticated},SELECT,bb628efd5f822e216f2a08f55c3ec224)",
+      "(public,documents,documents_update,PERMISSIVE,{authenticated},UPDATE,719d85774bebf4f3fbaf097d8749afdf)",
+      "(public,etablissements,etabs_insert,PERMISSIVE,{authenticated},INSERT,47825193762e5c4115bc858ef15d40f5)",
+      "(public,etablissements,etabs_read,PERMISSIVE,{authenticated},SELECT,9c28d52bdfa5fa48a1b92723b13e51db)",
+      "(public,etablissements,etabs_update,PERMISSIVE,{authenticated},UPDATE,5441d9cea58d3fb17710a6f3cf08a1af)",
+      "(public,inventaire_modifs_offline,inventaire_modifs_offline_insert_own,PERMISSIVE,{public},INSERT,13c7f7fdc365153e9bd468a69d75302b)",
+      "(public,inventaire_modifs_offline,inventaire_modifs_offline_select_own,PERMISSIVE,{public},SELECT,bd0fd12770bac309b3a42e0e375f1da1)",
+      "(public,inventaire_modifs_offline,inventaire_modifs_offline_update_own,PERMISSIVE,{public},UPDATE,c4c21c920291b37506db48cc0ba56cc0)",
+      "(public,inventaire_saisies_offline,inventaire_saisies_offline_insert_own,PERMISSIVE,{public},INSERT,13c7f7fdc365153e9bd468a69d75302b)",
+      "(public,inventaire_saisies_offline,inventaire_saisies_offline_select_own,PERMISSIVE,{public},SELECT,bd0fd12770bac309b3a42e0e375f1da1)",
+      "(public,inventaire_saisies_offline,inventaire_saisies_offline_update_own,PERMISSIVE,{public},UPDATE,c4c21c920291b37506db48cc0ba56cc0)",
+      "(public,inventaires,inventaires_delete,PERMISSIVE,{authenticated},DELETE,2f07854eb4e59fd9bf704e5e25d5efed)",
+      "(public,inventaires,inventaires_insert,PERMISSIVE,{authenticated},INSERT,acbfdea5127aff5ae6dbc9723e574b9d)",
+      "(public,inventaires,inventaires_select,PERMISSIVE,{authenticated},SELECT,2f07854eb4e59fd9bf704e5e25d5efed)",
+      "(public,inventaires,inventaires_update,PERMISSIVE,{authenticated},UPDATE,7b066b914618e3b6e5daf916a6ab5b88)",
+      "(public,ordres_travail,ordres_travail_delete,PERMISSIVE,{authenticated},DELETE,19773d3358190efe50fc578a6aaf3a39)",
+      "(public,ordres_travail,ordres_travail_insert,PERMISSIVE,{authenticated},INSERT,acbfdea5127aff5ae6dbc9723e574b9d)",
+      "(public,ordres_travail,ordres_travail_select,PERMISSIVE,{authenticated},SELECT,2f07854eb4e59fd9bf704e5e25d5efed)",
+      "(public,ordres_travail,ordres_travail_update,PERMISSIVE,{authenticated},UPDATE,7b066b914618e3b6e5daf916a6ab5b88)",
+      "(public,passation_lectures,passation_lectures_delete,PERMISSIVE,{authenticated},DELETE,9de633de66dffcbd7da4e985e25abb5e)",
+      "(public,passation_lectures,passation_lectures_insert,PERMISSIVE,{authenticated},INSERT,acbfdea5127aff5ae6dbc9723e574b9d)",
+      "(public,passation_lectures,passation_lectures_select,PERMISSIVE,{authenticated},SELECT,2f07854eb4e59fd9bf704e5e25d5efed)",
+      "(public,pointages_offline,pointages_offline_select_own,PERMISSIVE,{public},SELECT,bd0fd12770bac309b3a42e0e375f1da1)",
+      "(public,points_commandes,points_commandes_select,PERMISSIVE,{authenticated},SELECT,bdf1253bd70d0877744f16daa2ef8223)",
+      "(public,points_mouvements,points_mouvements_select,PERMISSIVE,{authenticated},SELECT,bdf1253bd70d0877744f16daa2ef8223)",
+      "(public,private_messages,pm_delete,PERMISSIVE,{authenticated},DELETE,20c18688132bc7be9a0544725a9b84fa)",
+      "(public,private_messages,pm_insert,PERMISSIVE,{authenticated},INSERT,eca3844c6bef4d8b6863e9d2b2adf339)",
+      "(public,private_messages,pm_select,PERMISSIVE,{authenticated},SELECT,6c02ae504c2f7846f287f60d5ba7d759)",
+      "(public,private_messages,pm_update_read,PERMISSIVE,{public},UPDATE,50a0c0a32b3f22b4f8330e4ec6cbf645)",
+      "(public,profile_contacts,profile_contacts_delete_own,PERMISSIVE,{authenticated},DELETE,bd0fd12770bac309b3a42e0e375f1da1)",
+      "(public,profile_contacts,profile_contacts_insert_own,PERMISSIVE,{authenticated},INSERT,13c7f7fdc365153e9bd468a69d75302b)",
+      "(public,profile_contacts,profile_contacts_read,PERMISSIVE,{authenticated},SELECT,38499d14f55fa90c5a3a41361dbe32b3)",
+      "(public,profile_contacts,profile_contacts_update_own,PERMISSIVE,{authenticated},UPDATE,c4c21c920291b37506db48cc0ba56cc0)",
+      "(public,profiles,profiles_consultant_all,PERMISSIVE,{authenticated},ALL,5441d9cea58d3fb17710a6f3cf08a1af)",
+      "(public,profiles,profiles_read,PERMISSIVE,{authenticated},SELECT,922ac1aa9486ae420f5eb07483e3fd10)",
+      "(public,profiles,profiles_self_update,PERMISSIVE,{authenticated},UPDATE,413a60c74724c7c3d9ac67ea30bd8931)",
+      "(public,salaires_estimes,salaires_estimes_delete,PERMISSIVE,{authenticated},DELETE,dd928a0639b706347a26cc9b95f5716d)",
+      "(public,salaires_estimes,salaires_estimes_insert,PERMISSIVE,{authenticated},INSERT,0fe96adef45caf71ff7ef0b2eb1b999b)",
+      "(public,salaires_estimes,salaires_estimes_select,PERMISSIVE,{authenticated},SELECT,dd928a0639b706347a26cc9b95f5716d)",
+      "(public,salaires_estimes,salaires_estimes_update,PERMISSIVE,{authenticated},UPDATE,db76231bda92296c7c173943fd276bed)",
+      "(public,shifts,shifts_delete,PERMISSIVE,{authenticated},DELETE,2c0d06bc405ab88b7f420895a9bf3bd9)",
+      "(public,shifts,shifts_insert,PERMISSIVE,{authenticated},INSERT,367e076047ab3f0f2e37ce4ed5243f83)",
+      "(public,shifts,shifts_select,PERMISSIVE,{authenticated},SELECT,2f07854eb4e59fd9bf704e5e25d5efed)",
+      "(public,shifts,shifts_update,PERMISSIVE,{authenticated},UPDATE,0a331f029f81efcf2da22a8d886a37b2)",
+      "(public,user_settings,users_can_write_own_settings,PERMISSIVE,{public},ALL,95ba315b2f2a17439f61f0cfcc738b5e)",
+      "(storage,objects,controles_photos_delete,PERMISSIVE,{authenticated},DELETE,4bf5d0f8f3cd7f16307413e9ecf66064)",
+      "(storage,objects,controles_photos_insert,PERMISSIVE,{authenticated},INSERT,39259f06e7fd907cac6fa103e2d8af89)",
+      "(storage,objects,controles_photos_select,PERMISSIVE,{authenticated},SELECT,933521974c45ef268c0580a62487d58c)",
+      "(storage,objects,documents_storage_delete,PERMISSIVE,{authenticated},DELETE,44ef3b8ab656441ff27d81685ebdcad6)",
+      "(storage,objects,documents_storage_insert,PERMISSIVE,{authenticated},INSERT,e93477296f330a35136a910ecf47ce65)",
+      "(storage,objects,documents_storage_select,PERMISSIVE,{authenticated},SELECT,39baf9cc8a13dc2b73a7c1cdb2999760)",
+      "(storage,objects,documents_storage_update,PERMISSIVE,{authenticated},UPDATE,e713d85793a107f99039a0f6ca7accaa)",
+      "(storage,objects,messages_vocaux_delete,PERMISSIVE,{authenticated},DELETE,714575eb8c618cc4d6f9f819638d463a)",
+      "(storage,objects,messages_vocaux_insert,PERMISSIVE,{authenticated},INSERT,909046274c690f6d175ab991e7f36e17)",
+      "(storage,objects,messages_vocaux_select,PERMISSIVE,{authenticated},SELECT,207808d36da795359ad2d581fd7fc91a)",
+      "(storage,objects,recette_photos_delete,PERMISSIVE,{authenticated},DELETE,3de89929bc856459fd110fa929b8837b)",
+      "(storage,objects,recette_photos_insert,PERMISSIVE,{authenticated},INSERT,29010aa628cc78a957ed15fef8512660)",
+      "(storage,objects,recette_photos_update,PERMISSIVE,{authenticated},UPDATE,3364c6189adecd02e4560d981ebafdb2)",
+      "(storage,objects,site_medias_delete,PERMISSIVE,{authenticated},DELETE,714f4d4db58be11f2a56c0eae6fe5586)",
+      "(storage,objects,site_medias_insert,PERMISSIVE,{authenticated},INSERT,0ac9b0408057c07eb2e6cea98b083e2d)",
+      "(storage,objects,site_medias_select,PERMISSIVE,{authenticated},SELECT,714f4d4db58be11f2a56c0eae6fe5586)",
+      "(storage,objects,site_medias_update,PERMISSIVE,{authenticated},UPDATE,dc3ad200d1049aa2b02fbb17742a5c67)"
     ]
   }
 }
