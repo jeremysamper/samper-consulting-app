@@ -28,7 +28,9 @@
 //   avant-m15     : retour de M15 : intervention D ;
 //   apres-g3      : retours de M14 à M10 (et démantèlement du journal de M10) :
 //                   M1 à M9 posées, intervention C ;
-//   avant-chaine  : retours de M9 à M1 : interventions A et B.
+//   avant-m6      : retours de M9 à M6 : M1 à M5 et RH-R1 posées, comme la
+//                   production depuis le 05.12.2026 : intervention A ;
+//   avant-chaine  : retours de M5 à M1 : intervention B.
 // L'étage P0 (20261205_etablissements_suppression_fermee) et les migrations du
 // manifeste hors chaîne restent posés dans tous les états : ils sont en production.
 import fs from 'node:fs';
@@ -59,11 +61,16 @@ export const MARCHE = [
     ],
   },
   {
-    etat: 'avant-chaine',
+    etat: 'avant-m6',
     retours: [
       '20261203_absences_motifs_expand', '20261205e_documents_fichiers_correctif', '20261205d_inventaire_droits_gestes',
-      '20261205c_achats_pieces_confidentialite',
-      '20261205b_achats_documents_droits', '20261203_comptes_desactives', '20261204_documents_fichiers_orphelins',
+      '20261205c_achats_pieces_confidentialite', '20261205b_achats_documents_droits',
+    ],
+  },
+  {
+    etat: 'avant-chaine',
+    retours: [
+      '20261203_comptes_desactives', '20261204_documents_fichiers_orphelins',
       '20261203_documents_ecriture_droits', '20261203_hotel_affectation_garde', '20261203_historiques_rh_restrict',
     ],
   },
@@ -74,11 +81,14 @@ export const ETATS = {
   'fin-de-chaine': 'M1 à M15 posées, sans le Contract : état visé en production après M15 (sortie de QA-P, 6.2).',
   'avant-m15': 'M1 à M14 posées : intervention D, avant l\'étape 6.',
   'apres-g3': 'M1 à M9 posées (G1 à G3) : intervention C, avant G4 et le front. Journal planning_operations démantelé : il n\'existe pas avant M10.',
-  'avant-chaine': 'Aucune migration de la chaîne, étage P0 posé : interventions A (avant l\'intégration) et B (avant G1 et G2).',
+  'avant-m6': 'M1 à M5 posées, RH-R1 et les migrations de origin/main du manifeste posées, rien de M6 à M15 : la production depuis le 05.12.2026, intervention A (étape 0 de QA-P).',
+  'avant-chaine': 'Aucune migration de la chaîne, étage P0 posé : intervention B (avant G1 et G2, faite le 05.12.2026).',
 };
 
 export const INTERVENTIONS = {
-  A: { etat: 'avant-chaine', donnees: [], historique: ['R-01'] },
+  // Étape 0 de QA-P : M1 à M5 sont en production depuis le 05.12.2026 ;
+  // l'intervention A se compare à l'état qui les garde (avant-m6).
+  A: { etat: 'avant-m6', donnees: [], historique: ['R-01'] },
   B: { etat: 'avant-chaine', donnees: ['R-08', 'R-09', 'R-10', 'R-11'], tableau: ['R-17'] },
   C: { etat: 'apres-g3', donnees: ['R-12', 'R-16'] },
   D: { etat: 'avant-m15', donnees: ['R-14'] },
