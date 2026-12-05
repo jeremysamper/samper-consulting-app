@@ -28,9 +28,9 @@
   },
   "target": {
     "gitRef": "origin/main",
-    "gitCommit": "94f1ed5cd3b94f7ea6d2de973e863bbc6abe05ec",
-    "releveLe": "2026-12-03",
-    "releveNote": "Référence locale du poste (dernière mise à jour avant ce lot) ; aucune récupération distante pendant le lot.",
+    "gitCommit": "6960e9b2fb565f6e5bfbc63b505d04ffaf712441",
+    "releveLe": "2026-12-05",
+    "releveNote": "origin/main lu par la session de supervision le 05.12.2026 (DJ-24-7, références distantes seulement) : 6960e9b2, base de hi-integration ; aucune récupération distante pendant le lot.",
     "productionVerification": "non-verifiee",
     "lastVerifiedAt": null
   },
@@ -345,6 +345,516 @@
       ]
     },
     {
+      "id": "20261204_hotel_h11a_chambres_dimensions",
+      "source": {
+        "gitCommit": "6960e9b2fb565f6e5bfbc63b505d04ffaf712441",
+        "chemin": "supabase/migrations/20261204_hotel_h11a_chambres_dimensions.sql",
+        "blob": "3f1fbefecf72da1f20525b49fb55d86c2e369d01"
+      },
+      "sha256": "f6ddb17c592a82dad12a2146ba4abf64b40ab0df0645c92be4a529cfa1844d5c",
+      "sha256Local": "f6ddb17c592a82dad12a2146ba4abf64b40ab0df0645c92be4a529cfa1844d5c",
+      "fichierLocal": "20261202100007_app_20261204_hotel_h11a_chambres_dimensions.sql",
+      "dependances": [],
+      "adaptations": [],
+      "ecrituresRevues": [
+        {
+          "instruction": "update public.chambres set hors_service = true where statut_menage = 'hors_service' and hors_service = false",
+          "raison": "remplissage de la colonne neuve hors_service depuis statut_menage, avant la pose du déclencheur de synchronisation ; aucune valeur réelle (relu à l'étape 0 de QA-P)"
+        }
+      ],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-05",
+        "par": "étape 0 de QA-P (intégration, hi-integration)",
+        "constats": [
+          "Ajoute dix colonnes à chambres (fiche, hors service, ne pas déranger), six contraintes dont la clé vers ordres_travail, un index ; déclencheur de synchronisation hors service dans les deux sens ; garde chambres_garde_colonnes reprise avec les colonnes neuves.",
+          "Écriture de premier niveau relue : reprise du booléen hors_service des chambres déjà hors service (remplissage d'une colonne neuve, aucune valeur réelle), déclarée dans ecrituresRevues.",
+          "SQL dynamique : un seul execute, appel de hotel_menage_derive dans le déclencheur, aucun objet créé. Sans begin ni commit.",
+          "Touche chambres, table de M2 : aucun déclencheur du même nom que ceux de M2 (B1-PROD-G1G2, section 2).",
+          "Aucun appel HTTP, aucune destination externe, aucun secret, aucune donnée réelle."
+        ]
+      },
+      "production": {
+        "statut": "documentee",
+        "preuves": [
+          "Mémoire du projet (branche Hôtel, refonte) : lot 1 base (H11a, H11b, H11c, H12) en production le 04.12.2026.",
+          "Ordre des versions en production relevé par la session de supervision (R-01 du 05.12.2026), repris par base-g1g2.mjs (SEQUENCE) et docs/human-intelligence/B1-PROD-G1G2-2026-12-05.md, section 3 ; versions non recopiées dans le dépôt."
+        ]
+      },
+      "effets": [
+        "colonne:public.chambres.accessible",
+        "colonne:public.chambres.batiment",
+        "colonne:public.chambres.hors_service",
+        "colonne:public.chambres.hors_service_jusqu_au",
+        "colonne:public.chambres.hors_service_ordre_id",
+        "colonne:public.chambres.lits",
+        "colonne:public.chambres.ne_pas_deranger_depuis",
+        "colonne:public.chambres.ne_pas_deranger_jusqu_a",
+        "colonne:public.chambres.secteur",
+        "colonne:public.chambres.surface_m2",
+        "contrainte:public.chambres.chambres_batiment_court",
+        "contrainte:public.chambres.chambres_hors_service_ordre_fk",
+        "contrainte:public.chambres.chambres_lits_bornes",
+        "contrainte:public.chambres.chambres_ne_pas_deranger_ordre",
+        "contrainte:public.chambres.chambres_secteur_court",
+        "contrainte:public.chambres.chambres_surface_positive",
+        "declencheur:public.chambres.trg_chambres_hors_service_sync",
+        "fonction:public.chambres_garde_colonnes",
+        "fonction:public.chambres_hors_service_sync",
+        "index:public.chambres.idx_chambres_hors_service_ordre"
+      ]
+    },
+    {
+      "id": "20261204_hotel_h11b_interventions",
+      "source": {
+        "gitCommit": "6960e9b2fb565f6e5bfbc63b505d04ffaf712441",
+        "chemin": "supabase/migrations/20261204_hotel_h11b_interventions.sql",
+        "blob": "af9b0f3312e2799a5cc03dd95c43045af2287610"
+      },
+      "sha256": "8bf658a3fb2f5b51962ab080a32a3144d238656c246d33886001fc44f5b66a60",
+      "sha256Local": "8bf658a3fb2f5b51962ab080a32a3144d238656c246d33886001fc44f5b66a60",
+      "fichierLocal": "20261202100008_app_20261204_hotel_h11b_interventions.sql",
+      "dependances": [
+        "20261204_hotel_h11a_chambres_dimensions"
+      ],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-05",
+        "par": "étape 0 de QA-P (intégration, hi-integration)",
+        "constats": [
+          "Crée interventions, interventions_journal et interventions_gestes (RLS, policies, droits), la RPC intervention_geste (SECURITY DEFINER, authenticated), hotel_menage_derive et quatre déclencheurs, dont un sur chambres.",
+          "SQL dynamique : interventions ajoutée à la publication supabase_realtime par execute format, effet ajouté à la main.",
+          "Aucune écriture de premier niveau. Sans begin ni commit.",
+          "Aucun appel HTTP, aucune destination externe, aucun secret, aucune donnée réelle."
+        ]
+      },
+      "production": {
+        "statut": "documentee",
+        "preuves": [
+          "Mémoire du projet (branche Hôtel, refonte) : lot 1 base (H11a, H11b, H11c, H12) en production le 04.12.2026.",
+          "Ordre des versions en production relevé par la session de supervision (R-01 du 05.12.2026), repris par base-g1g2.mjs (SEQUENCE) et docs/human-intelligence/B1-PROD-G1G2-2026-12-05.md, section 3 ; versions non recopiées dans le dépôt."
+        ]
+      },
+      "effets": [
+        "declencheur:public.chambres.trg_chambres_statut_vers_interventions",
+        "declencheur:public.interventions.trg_interventions_deriver_chambre",
+        "declencheur:public.interventions.trg_interventions_garde",
+        "declencheur:public.interventions.trg_interventions_journal",
+        "declencheur:public.interventions.trg_interventions_updated_at",
+        "fonction:public.chambres_statut_vers_interventions",
+        "fonction:public.hotel_menage_derive",
+        "fonction:public.intervention_geste",
+        "fonction:public.interventions_deriver_chambre",
+        "fonction:public.interventions_garde",
+        "fonction:public.interventions_journaliser",
+        "index:public.interventions.idx_interventions_assignee",
+        "index:public.interventions.idx_interventions_chambre_jour",
+        "index:public.interventions.idx_interventions_etab_jour",
+        "index:public.interventions.idx_interventions_ouvertes",
+        "index:public.interventions.idx_interventions_sejour",
+        "index:public.interventions_gestes.idx_interventions_gestes_etab",
+        "index:public.interventions_gestes.idx_interventions_gestes_intervention",
+        "index:public.interventions_journal.idx_interventions_journal_chambre",
+        "index:public.interventions_journal.idx_interventions_journal_etab",
+        "index:public.interventions_journal.idx_interventions_journal_intervention",
+        "policy:public.interventions.interventions_insert",
+        "policy:public.interventions.interventions_select",
+        "policy:public.interventions.interventions_update",
+        "policy:public.interventions_gestes.interventions_gestes_insert",
+        "policy:public.interventions_gestes.interventions_gestes_select",
+        "policy:public.interventions_journal.interventions_journal_select",
+        "publication:public.interventions",
+        "table:public.interventions",
+        "table:public.interventions+",
+        "table:public.interventions_gestes",
+        "table:public.interventions_gestes+",
+        "table:public.interventions_journal",
+        "table:public.interventions_journal+"
+      ]
+    },
+    {
+      "id": "20261204_hotel_h11c_automatisations",
+      "source": {
+        "gitCommit": "6960e9b2fb565f6e5bfbc63b505d04ffaf712441",
+        "chemin": "supabase/migrations/20261204_hotel_h11c_automatisations.sql",
+        "blob": "b700acac8a166eca2050467f34e590ce7c0ab7d6"
+      },
+      "sha256": "594f7922463145023449927428554b7a9bd03fde96c383ad6addf864622d9887",
+      "sha256Local": "594f7922463145023449927428554b7a9bd03fde96c383ad6addf864622d9887",
+      "fichierLocal": "20261202100009_app_20261204_hotel_h11c_automatisations.sql",
+      "dependances": [
+        "20261204_hotel_h11b_interventions"
+      ],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-05",
+        "par": "étape 0 de QA-P (intégration, hi-integration)",
+        "constats": [
+          "Fonctions d'automatisation des interventions (durée prévue, tirage du contrôle, génération par maison et pour toutes, ces deux dernières à service_role seul) et déclencheur sur sejours.",
+          "Planifie pg_cron hotel-interventions-5h (deux passages UTC) : sur la base locale, le travail ne lit et n'écrit que les données synthétiques.",
+          "Aucune écriture de premier niveau hors cron.schedule. Sans begin ni commit.",
+          "Aucun appel HTTP, aucune destination externe, aucun secret, aucune donnée réelle."
+        ]
+      },
+      "production": {
+        "statut": "documentee",
+        "preuves": [
+          "Mémoire du projet (branche Hôtel, refonte) : lot 1 base (H11a, H11b, H11c, H12) en production le 04.12.2026.",
+          "Ordre des versions en production relevé par la session de supervision (R-01 du 05.12.2026), repris par base-g1g2.mjs (SEQUENCE) et docs/human-intelligence/B1-PROD-G1G2-2026-12-05.md, section 3 ; versions non recopiées dans le dépôt."
+        ]
+      },
+      "effets": [
+        "declencheur:public.sejours.trg_sejours_vers_interventions",
+        "fonction:public.hotel_controle_tirage",
+        "fonction:public.hotel_duree_prevue",
+        "fonction:public.hotel_generer_interventions",
+        "fonction:public.hotel_generer_toutes",
+        "fonction:public.sejours_vers_interventions"
+      ]
+    },
+    {
+      "id": "20261204_hotel_h12_vigilances",
+      "source": {
+        "gitCommit": "6960e9b2fb565f6e5bfbc63b505d04ffaf712441",
+        "chemin": "supabase/migrations/20261204_hotel_h12_vigilances.sql",
+        "blob": "b3fd41b18fd3a0b6e77d074b22cf842f6bc7a6da"
+      },
+      "sha256": "27c08c7549f0aef0d721d0f6ea2909a44d8b6bc75c5825d41239809fd767b47e",
+      "sha256Local": "27c08c7549f0aef0d721d0f6ea2909a44d8b6bc75c5825d41239809fd767b47e",
+      "fichierLocal": "20261202100010_app_20261204_hotel_h12_vigilances.sql",
+      "dependances": [],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-05",
+        "par": "étape 0 de QA-P (intégration, hi-integration)",
+        "constats": [
+          "Crée pole_du_role(), vigilances et vigilance_lectures (RLS par service), la colonne sejours.allergies_etat et sa contrainte ; vigilances dans la publication temps réel.",
+          "Aucune écriture de premier niveau. Sans begin ni commit.",
+          "Aucun appel HTTP, aucune destination externe, aucun secret, aucune donnée réelle."
+        ]
+      },
+      "production": {
+        "statut": "documentee",
+        "preuves": [
+          "Mémoire du projet (branche Hôtel, refonte) : lot 1 base (H11a, H11b, H11c, H12) en production le 04.12.2026.",
+          "Ordre des versions en production relevé par la session de supervision (R-01 du 05.12.2026), repris par base-g1g2.mjs (SEQUENCE) et docs/human-intelligence/B1-PROD-G1G2-2026-12-05.md, section 3 ; versions non recopiées dans le dépôt."
+        ]
+      },
+      "effets": [
+        "colonne:public.sejours.allergies_etat",
+        "contrainte:public.sejours.sejours_allergies_etat_check",
+        "declencheur:public.vigilances.trg_vigilances_garde",
+        "declencheur:public.vigilances.trg_vigilances_updated_at",
+        "fonction:public.pole_du_role",
+        "fonction:public.vigilances_garde",
+        "index:public.vigilance_lectures.idx_vigilance_lectures_etab",
+        "index:public.vigilances.idx_vigilances_chambre",
+        "index:public.vigilances.idx_vigilances_demande",
+        "index:public.vigilances.idx_vigilances_etab_statut",
+        "index:public.vigilances.idx_vigilances_hote",
+        "index:public.vigilances.idx_vigilances_occupant",
+        "index:public.vigilances.idx_vigilances_sejour",
+        "policy:public.vigilance_lectures.vigilance_lectures_insert",
+        "policy:public.vigilance_lectures.vigilance_lectures_select",
+        "policy:public.vigilances.vigilances_insert",
+        "policy:public.vigilances.vigilances_select",
+        "policy:public.vigilances.vigilances_update",
+        "publication:public.vigilances",
+        "table:public.vigilance_lectures",
+        "table:public.vigilance_lectures+",
+        "table:public.vigilances",
+        "table:public.vigilances+"
+      ]
+    },
+    {
+      "id": "20261204_hotel_h17_cuisine_recap",
+      "source": {
+        "gitCommit": "6960e9b2fb565f6e5bfbc63b505d04ffaf712441",
+        "chemin": "supabase/migrations/20261204_hotel_h17_cuisine_recap.sql",
+        "blob": "a16ae8ee391294475a763a272c37e945170bdf19"
+      },
+      "sha256": "28e4af425334e944de02e3b838a9b779987cafeb36a14d120c04622688a029b3",
+      "sha256Local": "28e4af425334e944de02e3b838a9b779987cafeb36a14d120c04622688a029b3",
+      "fichierLocal": "20261202100011_app_20261204_hotel_h17_cuisine_recap.sql",
+      "dependances": [
+        "20261204_hotel_h12_vigilances"
+      ],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-05",
+        "par": "étape 0 de QA-P (intégration, hi-integration)",
+        "constats": [
+          "cuisine_recap (SECURITY DEFINER, authenticated) et vigilances_expirer (service_role, pg_cron hotel-vigilances-expiration) ; vigilance_lectures dans la publication ; contrainte vigilances_sans_detail.",
+          "Aucune écriture de premier niveau hors cron.schedule. Sans begin ni commit.",
+          "Aucun appel HTTP, aucune destination externe, aucun secret, aucune donnée réelle."
+        ]
+      },
+      "production": {
+        "statut": "documentee",
+        "preuves": [
+          "Mémoire du projet (branche Hôtel, refonte) : lot 4 vigilances et H17 en production le 04.12.2026.",
+          "Ordre des versions en production relevé par la session de supervision (R-01 du 05.12.2026), repris par base-g1g2.mjs (SEQUENCE) et docs/human-intelligence/B1-PROD-G1G2-2026-12-05.md, section 3 ; versions non recopiées dans le dépôt."
+        ]
+      },
+      "effets": [
+        "contrainte:public.vigilances.vigilances_sans_detail",
+        "fonction:public.cuisine_recap",
+        "fonction:public.vigilances_expirer",
+        "publication:public.vigilance_lectures"
+      ]
+    },
+    {
+      "id": "20261204_hotel_h13_controles",
+      "source": {
+        "gitCommit": "6960e9b2fb565f6e5bfbc63b505d04ffaf712441",
+        "chemin": "supabase/migrations/20261204_hotel_h13_controles.sql",
+        "blob": "fdb76a595c7024c1939740d645a8400c01b42d6e"
+      },
+      "sha256": "f576f120a269b909d299971237d2b429367376c9b9dd0f348fda6ed5bef45a50",
+      "sha256Local": "f576f120a269b909d299971237d2b429367376c9b9dd0f348fda6ed5bef45a50",
+      "fichierLocal": "20261202100012_app_20261204_hotel_h13_controles.sql",
+      "dependances": [
+        "20261204_hotel_h11b_interventions"
+      ],
+      "adaptations": [],
+      "ecrituresRevues": [
+        {
+          "instruction": "insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types) values ('controles-photos', 'controles-photos', false, 5242880, array['image/jpeg', 'image/png', 'image/webp']) on conflict (id) do nothing",
+          "raison": "création du compartiment privé controles-photos lu par les policies du lot ; aucune donnée réelle (relu à l'étape 0 de QA-P)"
+        }
+      ],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-05",
+        "par": "étape 0 de QA-P (intégration, hi-integration)",
+        "constats": [
+          "Contrôles stricts : cinq colonnes de sops, tables controles et controles_journal (RLS), RPC controle_valider, controle_geste et controle_deroger (SECURITY DEFINER, authenticated), déclencheurs sur sops, interventions et chambres ; lock_timeout 3 s.",
+          "Écriture de premier niveau relue : création du compartiment controles-photos (privé, 5 Mo, trois types d'image, on conflict do nothing), déclarée dans ecrituresRevues.",
+          "Trois policies controles_photos_* sur storage.objects, pour ce compartiment seulement ; M3, M4 et 5e ne touchent que les policies documents_storage_*. Effets de stockage écrits storage.objects à la main.",
+          "Aucun appel HTTP, aucune destination externe, aucun secret, aucune donnée réelle.",
+          "Effet ajouté à la main après la comparaison : le compartiment controles-photos, absent du relevé de stockage de la production du 03.12.2026."
+        ]
+      },
+      "production": {
+        "statut": "documentee",
+        "preuves": [
+          "Mémoire du projet (branche Hôtel, refonte) : lot 5 contrôles stricts (H13, H14) en production le 04.12.2026.",
+          "Ordre des versions en production relevé par la session de supervision (R-01 du 05.12.2026), repris par base-g1g2.mjs (SEQUENCE) et docs/human-intelligence/B1-PROD-G1G2-2026-12-05.md, section 3 ; versions non recopiées dans le dépôt."
+        ]
+      },
+      "effets": [
+        "bucket:storage.buckets.controles-photos",
+        "colonne:public.sops.controle_double_validation",
+        "colonne:public.sops.controle_photo_requise",
+        "colonne:public.sops.menage_categories",
+        "colonne:public.sops.menage_checklist",
+        "colonne:public.sops.menage_types",
+        "contrainte:public.sops.sops_menage_categories_check",
+        "contrainte:public.sops.sops_menage_types_check",
+        "declencheur:public.chambres.trg_chambres_controle_bloquant",
+        "declencheur:public.controles.trg_controles_garde",
+        "declencheur:public.controles.trg_controles_journal",
+        "declencheur:public.controles.trg_controles_updated_at",
+        "declencheur:public.interventions.trg_interventions_controles",
+        "declencheur:public.sops.trg_sops_menage_garde",
+        "fonction:public.chambres_controle_bloquant",
+        "fonction:public.controle_deroger",
+        "fonction:public.controle_geste",
+        "fonction:public.controle_valider",
+        "fonction:public.controles_avancer_intervention",
+        "fonction:public.controles_garde",
+        "fonction:public.controles_journaliser",
+        "fonction:public.controles_peut_gerer",
+        "fonction:public.controles_points_squelette",
+        "fonction:public.controles_points_valides",
+        "fonction:public.hotel_controles_bloquants",
+        "fonction:public.interventions_controles",
+        "fonction:public.sops_menage_garde",
+        "index:public.controles.idx_controles_assignee",
+        "index:public.controles.idx_controles_bloquants",
+        "index:public.controles.idx_controles_chambre",
+        "index:public.controles.idx_controles_etab_statut",
+        "index:public.controles.idx_controles_intervention",
+        "index:public.controles.idx_controles_sop",
+        "index:public.controles_journal.idx_controles_journal_chambre",
+        "index:public.controles_journal.idx_controles_journal_controle",
+        "index:public.controles_journal.idx_controles_journal_etab",
+        "index:public.sops.idx_sops_menage_checklist",
+        "policy:public.controles.controles_insert",
+        "policy:public.controles.controles_select",
+        "policy:public.controles.controles_update",
+        "policy:public.controles_journal.controles_journal_select",
+        "policy:storage.objects.controles_photos_delete",
+        "policy:storage.objects.controles_photos_insert",
+        "policy:storage.objects.controles_photos_select",
+        "publication:public.controles",
+        "table:public.controles",
+        "table:public.controles+",
+        "table:public.controles_journal",
+        "table:public.controles_journal+"
+      ]
+    },
+    {
+      "id": "20261204_hotel_h14_demandes_verification",
+      "source": {
+        "gitCommit": "6960e9b2fb565f6e5bfbc63b505d04ffaf712441",
+        "chemin": "supabase/migrations/20261204_hotel_h14_demandes_verification.sql",
+        "blob": "96445bdbdda79c1d0872d976d4ea8fc1b0db538f"
+      },
+      "sha256": "d4b4b960fcda4f027bdf8952685b4cf571602fd7ee24d993cef22413a5bbe893",
+      "sha256Local": "d4b4b960fcda4f027bdf8952685b4cf571602fd7ee24d993cef22413a5bbe893",
+      "fichierLocal": "20261202100013_app_20261204_hotel_h14_demandes_verification.sql",
+      "dependances": [],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-05",
+        "par": "étape 0 de QA-P (intégration, hi-integration)",
+        "constats": [
+          "Six colonnes de demandes, statut a_verifier ajouté au check élargi, action acceptee au journal ; demandes_avant_ecriture, demandes_journal_ecrire et demande_chambre_suivi remplacées (corps d'avant plus la vérification) ; lock_timeout 3 s.",
+          "demandes porte le déclencheur AFTER de M2 : H14 ne le touche pas. Aucune écriture de premier niveau. Sans begin ni commit.",
+          "Aucun appel HTTP, aucune destination externe, aucun secret, aucune donnée réelle."
+        ]
+      },
+      "production": {
+        "statut": "documentee",
+        "preuves": [
+          "Mémoire du projet (branche Hôtel, refonte) : lot 5 contrôles stricts (H13, H14) en production le 04.12.2026.",
+          "Ordre des versions en production relevé par la session de supervision (R-01 du 05.12.2026), repris par base-g1g2.mjs (SEQUENCE) et docs/human-intelligence/B1-PROD-G1G2-2026-12-05.md, section 3 ; versions non recopiées dans le dépôt."
+        ]
+      },
+      "effets": [
+        "colonne:public.demandes.acceptee_at",
+        "colonne:public.demandes.acceptee_par",
+        "colonne:public.demandes.categorie",
+        "colonne:public.demandes.verification_requise",
+        "colonne:public.demandes.verifiee_at",
+        "colonne:public.demandes.verifiee_par",
+        "contrainte:public.demandes.demandes_categorie_check",
+        "contrainte:public.demandes.demandes_statut_check",
+        "contrainte:public.demandes_journal.demandes_journal_action_check",
+        "fonction:public.demande_chambre_suivi",
+        "fonction:public.demandes_avant_ecriture",
+        "fonction:public.demandes_journal_ecrire",
+        "index:public.demandes.idx_demandes_acceptee_par",
+        "index:public.demandes.idx_demandes_verifiee_par"
+      ]
+    },
+    {
+      "id": "20261205_etablissements_suppression_fermee",
+      "source": {
+        "gitCommit": "2bd455d827a503c3dc80d8cc4b21d2c5abf745dd",
+        "gitRef": "hi-p0b-e3b (branche locale, non poussée)",
+        "chemin": "supabase/migrations/20261205_etablissements_suppression_fermee.sql",
+        "blob": "e9824cd150c9ba7ecf15822dc15dce283e8a0921"
+      },
+      "sha256": "c14f420e5b7fe82f35e9a5d3182678ed8493e5612983b4abd64c8a3c5ba20f6c",
+      "sha256Local": "c14f420e5b7fe82f35e9a5d3182678ed8493e5612983b4abd64c8a3c5ba20f6c",
+      "fichierLocal": "20261202100014_app_20261205_etablissements_suppression_fermee.sql",
+      "dependances": [],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-04",
+        "par": "lot P0-B-E3-B-CORRECTIF (étage P0, décision D-E3B-2 du Lead)",
+        "constats": [
+          "Policies seulement : etabs_write (ALL, authenticated, current_user_role() = 'consultant') retirée, etabs_insert (INSERT) et etabs_update (UPDATE) créées à la même condition, aucune policy DELETE ; DELETE retiré à authenticated sur public.etablissements. etabs_read, les autres droits et les données ne changent pas.",
+          "Gardes : refus nommé ETABLISSEMENTS_FERMETURE_FORME si les policies ne sont ni dans l'état d'avant (instantané du 02.12.2026) ni dans l'état d'après, ou si etabs_read diffère ; transaction annulée (ETABLISSEMENTS_FERMETURE_DROITS) si authenticated ou anon garde DELETE par PUBLIC ou par un rôle hérité, ou si INSERT, UPDATE ou SELECT manquent. lock_timeout de 3 s.",
+          "Aucune dépendance technique : les objets lus (current_user_role, user_can_access_etab, la table) sont dans la structure de référence. Rejouable : l'état d'après est accepté et reconduit à l'identique.",
+          "TRUNCATE reste accordé à authenticated (audit TRUNCATE en B2). La cascade d'une suppression par le propriétaire de la table ou par la clé de service est inchangée."
+        ]
+      },
+      "production": {
+        "statut": "appliquee",
+        "verification": "catalogue-production-lecture-seule",
+        "migrationVersion": "20261204215756",
+        "appliedAt": "2026-12-04T21:57:56Z",
+        "verifiedOn": "2026-12-05",
+        "releve": "contrôles après application en lecture seule par la session de supervision, avec l'accord écrit de Jérémy (DJ-E3B-1) ; consignés par la revue du Lead du 05.12.2026.",
+        "preuves": [
+          "Revue du Lead du 05.12.2026, contrôles après application conformes (docs/human-intelligence/P0-B-24-CORRECTIF-ETAPE4-REVUE-LEAD-2026-12-05.md, rappel final).",
+          "Historique supabase_migrations.schema_migrations : version 20261204215756 (21:57:56 UTC, 22 h 57 à Zurich, le 04.12.2026).",
+          "Policies etabs_insert, etabs_read et etabs_update, sans etabs_write ; aucun droit DELETE pour authenticated ni pour anon ; 8 maisons.",
+          "Écrite dans le lot local P0-B-E3-B-CORRECTIF le 04.12.2026, branche hi-p0b-e3b non poussée ; application en production par Jérémy seulement, hors de la chaîne HI (DJ-E3B-1), après le relevé D-E3B-5 (docs/human-intelligence/P0-B-E3-B-CORRECTIF-2026-12-04.md)."
+        ],
+        "deploymentOrderVerified": false,
+        "limites": [
+          "Effets relevés : policies et droits de public.etablissements seulement ; l'empreinte du fichier appliqué n'est pas rapportée dans ce manifeste.",
+          "Aucun front requis. La phrase de maintenance du lot part avec le front de la chaîne HI : l'ordre migration avant front sera acquis à ce moment, il n'est pas relevé ici."
+        ]
+      },
+      "effets": [
+        "policy:public.etablissements.etabs_insert",
+        "policy:public.etablissements.etabs_update",
+        "policy:public.etablissements.etabs_write",
+        "table:public.etablissements"
+      ],
+      "livraison": {
+        "etapeProduction": "hors chaîne HI : mise en production anticipée de l'étage P0 (DJ-E3B-1), indépendante des étapes 0 à 7 du Planning d'E3",
+        "prerequisFonctionnels": [
+          "Relevé D-E3B-5 en lecture seule juste avant (policies et droits de public.etablissements, comptes consultant actifs, règles des clés étrangères), sur accord écrit de Jérémy.",
+          "Aucun front requis : le front en ligne et les anciens bundles enregistrent toujours (upsert) ; leur « Supprimer l'établissement » reçoit un refus 42501 affiché, rien n'est effacé."
+        ],
+        "validation": "devenv/tests/etablissements-consultant.test.mjs, devenv/tests/etablissements-suppression-garde.test.mjs, devenv/tests/planning-fermeture-suppression.test.mjs (cascade par la clé de service), e2e/pwa/etablissement-suppression-fermee.pwa.mjs (vrai V1 installé).",
+        "retourArriere": "20261205_etablissements_suppression_fermee.rollback.sql recrée etabs_write et rend DELETE à authenticated. Il rouvre le chemin destructeur : seulement sur décision écrite de Jérémy, hors service, jamais pour accompagner un retour arrière du front (le front reste compatible avec la fermeture)."
+      }
+    },
+    {
+      "id": "20261206_bons_cadeaux_hors_caisse",
+      "source": {
+        "gitCommit": "6960e9b2fb565f6e5bfbc63b505d04ffaf712441",
+        "chemin": "supabase/migrations/20261206_bons_cadeaux_hors_caisse.sql",
+        "blob": "248ef106694a4957b35750a13aede000d2f9750d"
+      },
+      "sha256": "8b3803621a12fc36f3faba97988134532d466432e7b386aa53be4e90834274e2",
+      "sha256Local": "8b3803621a12fc36f3faba97988134532d466432e7b386aa53be4e90834274e2",
+      "fichierLocal": "20261202100015_app_20261206_bons_cadeaux_hors_caisse.sql",
+      "dependances": [],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-05",
+        "par": "étape 0 de QA-P (intégration, hi-integration)",
+        "constats": [
+          "Trois colonnes et trois contraintes du registre caisse_bons_cadeaux_mouvements, deux index, trois fonctions internes et trois RPC (authenticated) ; deux policies de lecture et caisse_bon_cadeau_annuler reprises (même signature).",
+          "Lit profiles.actif et profiles.role sans les changer. Aucune écriture de premier niveau. Sans begin ni commit.",
+          "Aucun appel HTTP, aucune destination externe, aucun secret, aucune donnée réelle.",
+          "Effet ajouté à la main après la comparaison : la clé étrangère de origine_id, nommée d'office par Postgres (colonne ajoutée avec references)."
+        ]
+      },
+      "production": {
+        "statut": "documentee",
+        "preuves": [
+          "Appliquée en production sans ligne d'historique (R-01 du 05.12.2026, docs/human-intelligence/B1-PROD-G1G2-2026-12-05.md, section 2) ; rangée après l'étage P0 comme dans base-g1g2.mjs.",
+          "Mémoire du projet (bons cadeaux sans la caisse) : en production le 03.12.2026."
+        ]
+      },
+      "effets": [
+        "colonne:public.caisse_bons_cadeaux_mouvements.externe",
+        "colonne:public.caisse_bons_cadeaux_mouvements.origine_id",
+        "colonne:public.caisse_bons_cadeaux_mouvements.ref_externe",
+        "contrainte:public.caisse_bons_cadeaux_mouvements.caisse_bons_cadeaux_mouvements_origine_id_fkey",
+        "contrainte:public.caisse_bons_cadeaux_mouvements.caisse_bons_mvt_externe",
+        "contrainte:public.caisse_bons_cadeaux_mouvements.caisse_bons_mvt_origine",
+        "contrainte:public.caisse_bons_cadeaux_mouvements.caisse_bons_mvt_ref_externe",
+        "fonction:public.bon_cadeau_annuler_utilisation",
+        "fonction:public.bon_cadeau_utiliser_hors_caisse",
+        "fonction:public.bon_cadeau_vendre_hors_caisse",
+        "fonction:public.bons_cadeaux_hors_caisse",
+        "fonction:public.bons_cadeaux_lecteur",
+        "fonction:public.bons_cadeaux_peut_utiliser",
+        "fonction:public.caisse_bon_cadeau_annuler",
+        "index:public.caisse_bons_cadeaux_mouvements.idx_caisse_bons_mvt_etab_cree",
+        "index:public.caisse_bons_cadeaux_mouvements.uq_caisse_bons_mvt_origine",
+        "policy:public.caisse_bons_cadeaux.caisse_bons_cadeaux_select",
+        "policy:public.caisse_bons_cadeaux_mouvements.caisse_bons_cadeaux_mouvements_select"
+      ]
+    },
+    {
       "id": "20261203_historiques_rh_restrict",
       "source": {
         "gitCommit": "b364e9ae18e065a6d6cc14a7466094d7deb94281",
@@ -354,7 +864,7 @@
       },
       "sha256": "5ae4c76560d7b8bb0662813e76a63899c24f1e3af2952fc0adcf98792b3c931a",
       "sha256Local": "5ae4c76560d7b8bb0662813e76a63899c24f1e3af2952fc0adcf98792b3c931a",
-      "fichierLocal": "20261202100007_app_20261203_historiques_rh_restrict.sql",
+      "fichierLocal": "20261202100016_app_20261203_historiques_rh_restrict.sql",
       "dependances": [],
       "adaptations": [],
       "inspection": {
@@ -412,7 +922,7 @@
       },
       "sha256": "146976a5ed239d1c789489d2eea06b86fd373d8c1f884063203544a613943af0",
       "sha256Local": "146976a5ed239d1c789489d2eea06b86fd373d8c1f884063203544a613943af0",
-      "fichierLocal": "20261202100009_app_20261203_hotel_affectation_garde.sql",
+      "fichierLocal": "20261202100017_app_20261203_hotel_affectation_garde.sql",
       "dependances": [],
       "adaptations": [],
       "inspection": {
@@ -466,7 +976,7 @@
       },
       "sha256": "9f6a9335100359285cf6ce17635c3995ffbaac8ca93e3dd8a7c8780e06ec1da3",
       "sha256Local": "9f6a9335100359285cf6ce17635c3995ffbaac8ca93e3dd8a7c8780e06ec1da3",
-      "fichierLocal": "20261202100010_app_20261203_documents_ecriture_droits.sql",
+      "fichierLocal": "20261202100018_app_20261203_documents_ecriture_droits.sql",
       "dependances": [],
       "adaptations": [],
       "inspection": {
@@ -520,84 +1030,69 @@
       ]
     },
     {
-      "id": "20261203_absences_motifs_expand",
+      "id": "20261204_documents_fichiers_orphelins",
       "source": {
-        "gitCommit": "27e3e22ad4bcd31704fc7e69799143e268bfd6d9",
-        "gitRef": "hi-p0b-20 (branche locale, non poussée)",
-        "chemin": "supabase/migrations/20261203_absences_motifs_expand.sql",
-        "blob": "d8466317726972ff9e219447d9714fb50cc5b05b"
+        "gitCommit": "daf6fa442da89eac6c2661396eba067f19df8201",
+        "gitRef": "hi-p0b24-correctif (branche locale, non poussée)",
+        "chemin": "supabase/migrations/20261204_documents_fichiers_orphelins.sql",
+        "blob": "5ff6c939f41c9ce95606f6cc03b34dc7ba7072ca"
       },
-      "sha256": "4f2370227972bc5b0a6b6e9aa8a9f1869bc9726983cfb2032ce6e4fc32f87f85",
-      "sha256Local": "4f2370227972bc5b0a6b6e9aa8a9f1869bc9726983cfb2032ce6e4fc32f87f85",
-      "fichierLocal": "20261202100011_app_20261203_absences_motifs_expand.sql",
-      "dependances": [],
-      "adaptations": [],
-      "inspection": {
-        "statut": "approuvee",
-        "date": "2026-12-03",
-        "par": "lot P0-B-03, corrigée dans les lots P0-B-04 et P0-B-20",
-        "constats": [
-          "Migration additive (Expand) : public.absences, ses policies, ses privilèges, sa publication et sa colonne motif ne changent pas ; les fronts en ligne et les anciens bundles lisent comme avant.",
-          "Table public.absences_motifs : une ligne par absence (absence_id clé primaire, clé étrangère différée vers absences, on update et on delete cascade), maison, personne et motif sous la même liste que absences.motif ; index sur la maison et la personne ; RLS activée ; une seule policy, de lecture : la personne concernée dans sa maison, ou le droit absences_motifs (user_peut_gerer, consultant et patron par défaut, case par rôle ou par personne) ; aucune écriture pour authenticated ; jamais publiée en temps réel.",
-          "Déclencheur trg_absences_motif (BEFORE INSERT OR UPDATE, SECURITY DEFINER, search_path vide) : recopie le motif saisi à la création ; à la modification, ne change le motif confidentiel que s'il diffère de l'ancien et n'est pas la valeur neutre, et seulement avec le droit (42501 ABSENCE_MOTIF_RESERVE) ; changer la personne ou la maison d'une absence exige aussi le droit (revue de sécurité, commit d8e05704) ; hors session (rôle de service), aucun contrôle de droit.",
-          "absences_motif_neutre() rend NULL dans cette étape ; absence_motif_corriger(id, motif) corrige un motif par la voie confidentielle (droit et maison exigés, 22023 ABSENCE_MOTIF_INCONNU pour un motif hors liste). Fonctions SECURITY DEFINER, search_path vide, références qualifiées ; la fonction du déclencheur sans droit d'exécution.",
-          "Données : chaque absence existante reçoit sa ligne confidentielle (copie de absences.motif), relevé NOTICE et refus si le compte diffère ; rien n'est modifié ni supprimé dans absences. Gardes de structure et refus si le Contract est déjà passé ; idempotente ; begin et commit dans le fichier ; lock_timeout 3 s. Essayée en local : application, rejeu, retour arrière, rejeu du retour, reprise (devenv/tests/absences.test.mjs).",
-          "Correctif de la réserve de la revue de P0-B-03 (lot P0-B-04, commit 5e7438d1) : absence_motif_corriger exige aussi le droit de gérer le planning (user_peut_gerer('planning', consultant, patron, resp_cuisine)). Défaut démontré avant le correctif (commit 170d16c9) : un compte qui n'avait que le droit absences_motifs corrigeait le motif d'un collègue par la fonction, alors que l'écriture sur absences lui était refusée. Signature, droits d'exécution, messages et codes inchangés ; aucun écran n'appelle la fonction.",
-          "Correctif de la revue de P0-B-04 (lot P0-B-20, commit 27e3e22a) : les rôles par défaut du droit planning de absence_motif_corriger étaient recopiés d'une ancienne définition et omettaient la gouvernante, que la policy absences_update de la base synchronisée porte depuis 20261127_roles_hotel_droits (relu dans pg_policy). La fonction exige désormais user_peut_gerer('planning', consultant, patron, resp_cuisine, gouvernante), comme la policy. Défaut démontré avant le correctif : une gouvernante habilitée aux motifs écrivait directement sur absences et se voyait refuser la fonction (42501 ABSENCE_MOTIF_RESERVE). Matrice des dix profils de la revue sur l'écriture directe et la fonction, et contrôle, rôle par rôle sur les onze rôles de l'application, que la policy et la fonction donnent le même droit planning (devenv/tests/absences.test.mjs). Signature, droits d'exécution, messages et codes inchangés."
-        ]
-      },
-      "production": {
-        "statut": "non-appliquee",
-        "preuves": [
-          "Écrite dans le lot local P0-B-03 le 03.12.2026, branche hi-p0b-03 non poussée ; application en production par Jérémy seulement, avant le front qui lit absences_motifs, après un relevé en lecture seule sur son accord écrit."
-        ]
-      },
-      "effets": [
-        "declencheur:public.absences.trg_absences_motif",
-        "fonction:public.absence_motif_corriger",
-        "fonction:public.absences_motif_ecrire",
-        "fonction:public.absences_motif_neutre",
-        "index:public.absences_motifs.idx_absences_motifs_etab",
-        "index:public.absences_motifs.idx_absences_motifs_user",
-        "policy:public.absences_motifs.absences_motifs_select",
-        "table:public.absences_motifs",
-        "table:public.absences_motifs+"
-      ]
-    },
-    {
-      "id": "20261203_absences_motifs_contract",
-      "source": {
-        "gitCommit": "b33ebbc3e340eb3c92fd87e0bfa15ccce0c78c2c",
-        "gitRef": "hi-p0b-03 (branche locale, non poussée)",
-        "chemin": "supabase/migrations/20261203_absences_motifs_contract.sql",
-        "blob": "97242ca2a4bcba998f668b97a3a0521def8e19de"
-      },
-      "sha256": "d5dcef5528debc947f436d65853b6026f75936689aa555357d4bb9c11e4777ab",
-      "sha256Local": "d5dcef5528debc947f436d65853b6026f75936689aa555357d4bb9c11e4777ab",
-      "fichierLocal": "20261202100012_app_20261203_absences_motifs_contract.sql",
+      "sha256": "08224080751fe5b07b1d3d763168bd325c32d013da38109fe99b39f16ddead3a",
+      "sha256Local": "08224080751fe5b07b1d3d763168bd325c32d013da38109fe99b39f16ddead3a",
+      "fichierLocal": "20261202100019_app_20261204_documents_fichiers_orphelins.sql",
       "dependances": [
-        "20261203_absences_motifs_expand"
+        "20261203_documents_ecriture_droits"
       ],
       "adaptations": [],
       "inspection": {
         "statut": "approuvee",
-        "date": "2026-12-03",
-        "par": "lot P0-B-03",
+        "date": "2026-12-04",
+        "par": "lot P0-B-23, garde de rejeu sous P0-B-24 ajoutée dans le lot P0-B-24-CORRECTIF (étape 3b)",
         "constats": [
-          "Changement de comportement (Contract) : absences.motif ne garde plus que la valeur neutre 'absence' ; toute lecture de absences (API, temps réel, select('*') des anciens bundles) rend 'absence'. Table, policies, privilèges et publication de absences inchangés ; aucune ligne supprimée.",
-          "absences_motif_neutre() rend 'absence' ; chaque absence garde sa ligne confidentielle (complétée si besoin) avant la neutralisation ; relevé final qui refuse s'il reste une absence sans motif confidentiel ou un motif non neutre. Garde : l'Expand doit être appliqué. Idempotente ; begin et commit dans le fichier ; lock_timeout 3 s.",
-          "Anciens bundles : la valeur neutre renvoyée par une modification ne remplace jamais le motif réel, une création garde le motif saisi (prouvé en local) ; leurs soldes d'heures, calculés sur absences.motif, deviennent faux. Prérequis de production, quelle que soit la valeur neutre : anciens bundles neutralisés ou mis à jour de force (P0-B-E3), nouveau front en ligne.",
-          "Retour arrière : 20261203_absences_motifs_contract.rollback.sql remet les motifs réels dans absences.motif. Essayée en local : application, rejeu, retour arrière, rejeu du retour, reprise."
+          "Changement de comportement, pas une migration additive : plus strict pour les seuls fichiers du bucket documents qui n'ont pas de ligne valide dans public.documents, sans effet sur un fichier suivi par une ligne valide ni sur les pièces d'achat. Trois policies de storage.objects sont remplacées (documents_storage_select, documents_storage_update, documents_storage_delete : drop puis create, mêmes noms, rôles et commandes) ; documents_storage_insert, documents_stockage_ecriture et les policies de public.documents ne changent pas.",
+          "Nouvelle fonction document_fichier_lisible(chemin, propriétaire, date de création), SECURITY DEFINER, search_path vide, exécutable par authenticated et service_role : fichier suivi lisible si toutes ses lignes sont des fichiers de la maison du chemin et toutes visibles (document_visible) ; fichier sans ligne fermé, sauf pendant une heure pour la personne qui l'a déposé (owner_id) ou qui vient d'en supprimer la ligne (journal), avec le droit Modifier de Documents ; pièces d'achat : document_objet_visible, règle de P0-B-11 inchangée (P0-B-24).",
+          "Nouvelle table documents_fichiers_retires (journal des lignes de fichier supprimées : chemin, maison, document, auteur, date), écrite par le déclencheur AFTER DELETE trg_documents_noter_retrait (cascades des dossiers comprises), RLS sans policy, aucun droit pour anon ni authenticated. Nouveau déclencheur BEFORE trg_documents_garde_fichier : une ligne ne prend un chemin que vers un dépôt en cours de la même personne sans autre ligne (42501 DOCUMENTS_FICHIER_NON_RATTACHABLE, verrou consultatif par chemin) ; le rôle de service n'est pas contrôlé, comme les autres gardes de documents.",
+          "Défaut démontré avant le correctif par devenv/tests/confidentialite-documents.test.mjs (commit ab308d62, quatre tests rouges sur de vrais comptes locaux et le vrai service Storage) ; vert après, avec la matrice de lecture, les liens signés, les opérations partielles et concurrentes, les métadonnées et les dossiers. Tests qui affirmaient l'ancien comportement mis à jour dans le même commit (documents, stockage, cycle de vie).",
+          "Aucune donnée modifiée ni supprimée, aucun fichier déplacé ni supprimé. Gardes sur les colonnes, les fonctions et les policies, et sur la présence de P0-B-11 (dépôt gardé par documents_stockage_ecriture) ; idempotente ; begin et commit dans le fichier ; lock_timeout 3 s ; relevé en avis (fichiers sans ligne, chemins à plusieurs lignes, lignes incohérentes, lignes sans fichier). Retour arrière 20261204_documents_fichiers_orphelins.rollback.sql (policies de P0-B-11 et du lot 5 remises, déclencheurs et fonctions retirés, journal supprimé seulement s'il est vide) ; essayé en local dans une transaction annulée : application, rejeu, retour arrière, rejeu du retour, reprise.",
+          "Ordre : après P0-B-11 (dépendance). Rejouer P0-B-11 après cette migration remettrait ses policies documents_storage_update et documents_storage_delete sans la seconde garde ; la lecture reste fermée par documents_storage_select, que PostgreSQL applique aussi aux lignes visées par UPDATE et DELETE ; rejouer alors cette migration. Aucune livraison front nécessaire : uploadFile et deleteDocument gardent leur ordre. Le rôle qui applique doit lire storage.objects (fonctions SECURITY DEFINER propriété de postgres, relevé).",
+          "Garde de rejeu sous P0-B-24 (étape 3b, décision D-24C-2 du Lead, 04.12.2026) : refus 55000 DOCUMENTS_ORPHELINS_REJEU_REFUSE, rien n'est fait, quand document_fichier_lisible existe sous un autre corps que celui de P0-B-23 ou quand documents_stockage_ecriture porte le corps de 20261205c_achats_pieces_confidentialite (empreintes md5 prises sans retour chariot). Première application, rejeu sur sa forme et rejeu après le retour arrière de l'étape 2 restent permis (achats-inventaire-garde.test.mjs). Corps des fonctions, policies et déclencheurs inchangés."
         ]
       },
       "production": {
-        "statut": "non-appliquee",
+        "statut": "appliquee",
+        "verification": "catalogue-production-lecture-seule",
+        "migrationVersion": "20261205022347",
+        "appliedAt": "2026-12-05T02:23:47Z",
+        "verifiedOn": "2026-12-05",
+        "releve": "pose M4 du dossier B1-PROD-G1G2 par la session de supervision, avec l'accord écrit de Jérémy (« M1 à M5, arrêt au 1er écart ») ; contrôles après application en lecture seule, consignés par la revue du Lead du 05.12.2026.",
         "preuves": [
-          "Écrite dans le lot local P0-B-03 le 03.12.2026, branche hi-p0b-03 non poussée ; application en production par Jérémy seulement, hors service, après l'Expand, le nouveau front et P0-B-E3."
+          "Revue du Lead du 05.12.2026, contrôles après application conformes (docs/human-intelligence/B1-PROD-G1G2-REVUE-LEAD-2026-12-05.md, sections 1 à 3).",
+          "Historique supabase_migrations.schema_migrations : version 20261205022347 (02:23:47 UTC, 3 h 23 à Zurich, le 05.12.2026).",
+          "sha256 du texte exact du fichier vérifié en tête de l'appel, rien appliqué en cas d'écart : 08224080751fe5b07b1d3d763168bd325c32d013da38109fe99b39f16ddead3a, celui de ce manifeste (docs/human-intelligence/B1-PROD-G1G2-2026-12-05.md, section 4).",
+          "Relevé d'application en lecture seule : 0 fichier sans ligne, 0 chemin suivi par plusieurs lignes, 5 lignes incohérentes, 5 lignes sans fichier (attendu : 0, 0, 5, 5) ; journal documents_fichiers_retires vide, RLS active, aucun droit de lecture pour anon ni authenticated ; relevés R-02 à R-07 après la pose, comparaison releves-attendus.mjs conforme ; seul écart R-18 (publication Realtime), hors de l'accord de Jérémy et absent par construction (G1G2-M4).",
+          "Écrite dans le lot local P0-B-23 le 04.12.2026, branche hi-p0b-23 non poussée ; application en production par Jérémy seulement, hors service, après P0-B-11 et les relevés en lecture seule décrits dans la livraison (docs/human-intelligence/P0-B-23-LIVRAISON-2026-12-04.md). (ancienne preuve gardée)"
+        ],
+        "deploymentOrderVerified": false,
+        "limites": [
+          "Texte exécuté : le fichier avec son begin, son lock_timeout de 3 s, ses gardes et son commit ; seuls l'en-tête de commentaires et les commentaires hors des corps de fonction sont omis. Les corps de fonction sont identiques au fichier (R-02 et R-03 mesurent pg_get_functiondef et concordent).",
+          "L'outil de production ne rend pas les raise notice : les relevés de fin de fichier sont rejoués à part en select, en lecture seule.",
+          "R-18 (publication Realtime) n'est pas relu : hors de l'accord de Jérémy.",
+          "Aucun front requis : le front en ligne (6dcc042a) reste valable. L'ordre migration avant front sera acquis avec le front de la chaîne HI, il n'est pas relevé ici.",
+          "Retour arrière non exercé en production ; fichier prêt, ordre inverse seulement (M5 d'abord), sur décision écrite de Jérémy, hors service."
         ]
       },
       "effets": [
-        "fonction:public.absences_motif_neutre"
+        "declencheur:public.documents.trg_documents_garde_fichier",
+        "declencheur:public.documents.trg_documents_noter_retrait",
+        "fonction:public.document_fichier_lisible",
+        "fonction:public.documents_garde_fichier",
+        "fonction:public.documents_noter_retrait",
+        "index:public.documents_fichiers_retires.documents_fichiers_retires_chemin_idx",
+        "policy:storage.objects.documents_storage_delete",
+        "policy:storage.objects.documents_storage_select",
+        "policy:storage.objects.documents_storage_update",
+        "table:public.documents_fichiers_retires",
+        "table:public.documents_fichiers_retires+"
       ]
     },
     {
@@ -610,7 +1105,7 @@
       },
       "sha256": "b2d526d9c9d089dd93d9d5bb309b8d12c24356d46066b6ce42f567c93f728c67",
       "sha256Local": "b2d526d9c9d089dd93d9d5bb309b8d12c24356d46066b6ce42f567c93f728c67",
-      "fichierLocal": "20261202100013_app_20261203_comptes_desactives.sql",
+      "fichierLocal": "20261202100020_app_20261203_comptes_desactives.sql",
       "dependances": [],
       "adaptations": [],
       "inspection": {
@@ -680,69 +1175,145 @@
       ]
     },
     {
-      "id": "20261204_documents_fichiers_orphelins",
+      "id": "20261205_rh_remplacement",
       "source": {
-        "gitCommit": "daf6fa442da89eac6c2661396eba067f19df8201",
-        "gitRef": "hi-p0b24-correctif (branche locale, non poussée)",
-        "chemin": "supabase/migrations/20261204_documents_fichiers_orphelins.sql",
-        "blob": "5ff6c939f41c9ce95606f6cc03b34dc7ba7072ca"
+        "gitCommit": "6960e9b2fb565f6e5bfbc63b505d04ffaf712441",
+        "chemin": "supabase/migrations/20261205_rh_remplacement.sql",
+        "blob": "bbc9207dd0fc35b9f1214f81307936952770c5fe"
       },
-      "sha256": "08224080751fe5b07b1d3d763168bd325c32d013da38109fe99b39f16ddead3a",
-      "sha256Local": "08224080751fe5b07b1d3d763168bd325c32d013da38109fe99b39f16ddead3a",
-      "fichierLocal": "20261202100014_app_20261204_documents_fichiers_orphelins.sql",
+      "sha256": "4bd96361da713ef25b2cdb36f42f7e604381bb41ff9276aab5154e793819b794",
+      "sha256Local": "4bd96361da713ef25b2cdb36f42f7e604381bb41ff9276aab5154e793819b794",
+      "fichierLocal": "20261202100021_app_20261205_rh_remplacement.sql",
+      "dependances": [],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-05",
+        "par": "étape 0 de QA-P (intégration, hi-integration)",
+        "constats": [
+          "Deux tables (remplacement_demandes, remplacement_propositions) en lecture seule sous RLS, neuf fonctions SECURITY DEFINER au search_path vide dont cinq RPC à authenticated, deux tables dans la publication ; begin et commit dans le fichier, lock_timeout 3 s.",
+          "Ajoute trois clés vers profiles en on delete restrict (absent_id, remplacant_id, candidat_id) : R-07 compte trois clés de plus après RH-R1. M1, posée avant en production, ne les voit pas.",
+          "remplacement_valider écrit shifts.user_id : les gardes de shifts de la chaîne (B-02A, garde de chevauchement) s'appliquent à cette écriture ; ordre des verrous suivi par QALB-7, hors de ce lot.",
+          "Aucune écriture de premier niveau.",
+          "Aucun appel HTTP, aucune destination externe, aucun secret, aucune donnée réelle."
+        ]
+      },
+      "production": {
+        "statut": "documentee",
+        "migrationVersion": "20261205090452",
+        "preuves": [
+          "docs/human-intelligence/QA-L-b-2026-12-05.md : version 20261205090452 posée le 05.12.2026 à 10 h 04, front main 6960e9b2.",
+          "À confirmer au relevé R-01 de l'intervention A (plan, section 5.1)."
+        ]
+      },
+      "effets": [
+        "fonction:public.remplacement_actif",
+        "fonction:public.remplacement_annuler",
+        "fonction:public.remplacement_candidats",
+        "fonction:public.remplacement_creneau",
+        "fonction:public.remplacement_evaluer",
+        "fonction:public.remplacement_garde_chef",
+        "fonction:public.remplacement_message",
+        "fonction:public.remplacement_nom",
+        "fonction:public.remplacement_proposer",
+        "fonction:public.remplacement_repondre",
+        "fonction:public.remplacement_valider",
+        "index:public.remplacement_demandes.remplacement_demandes_absent_idx",
+        "index:public.remplacement_demandes.remplacement_demandes_etab_statut_idx",
+        "index:public.remplacement_demandes.remplacement_demandes_remplacant_idx",
+        "index:public.remplacement_demandes.remplacement_demandes_shift_idx",
+        "index:public.remplacement_demandes.remplacement_demandes_une_ouverte_par_horaire",
+        "index:public.remplacement_propositions.remplacement_propositions_candidat_idx",
+        "index:public.remplacement_propositions.remplacement_propositions_etab_idx",
+        "policy:public.remplacement_demandes.remplacement_demandes_select",
+        "policy:public.remplacement_propositions.remplacement_propositions_select",
+        "publication:public.remplacement_demandes",
+        "publication:public.remplacement_propositions",
+        "table:public.remplacement_demandes",
+        "table:public.remplacement_demandes+",
+        "table:public.remplacement_propositions",
+        "table:public.remplacement_propositions+"
+      ]
+    },
+    {
+      "id": "20261203_absences_motifs_expand",
+      "source": {
+        "gitCommit": "27e3e22ad4bcd31704fc7e69799143e268bfd6d9",
+        "gitRef": "hi-p0b-20 (branche locale, non poussée)",
+        "chemin": "supabase/migrations/20261203_absences_motifs_expand.sql",
+        "blob": "d8466317726972ff9e219447d9714fb50cc5b05b"
+      },
+      "sha256": "4f2370227972bc5b0a6b6e9aa8a9f1869bc9726983cfb2032ce6e4fc32f87f85",
+      "sha256Local": "4f2370227972bc5b0a6b6e9aa8a9f1869bc9726983cfb2032ce6e4fc32f87f85",
+      "fichierLocal": "20261202100022_app_20261203_absences_motifs_expand.sql",
+      "dependances": [],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-03",
+        "par": "lot P0-B-03, corrigée dans les lots P0-B-04 et P0-B-20",
+        "constats": [
+          "Migration additive (Expand) : public.absences, ses policies, ses privilèges, sa publication et sa colonne motif ne changent pas ; les fronts en ligne et les anciens bundles lisent comme avant.",
+          "Table public.absences_motifs : une ligne par absence (absence_id clé primaire, clé étrangère différée vers absences, on update et on delete cascade), maison, personne et motif sous la même liste que absences.motif ; index sur la maison et la personne ; RLS activée ; une seule policy, de lecture : la personne concernée dans sa maison, ou le droit absences_motifs (user_peut_gerer, consultant et patron par défaut, case par rôle ou par personne) ; aucune écriture pour authenticated ; jamais publiée en temps réel.",
+          "Déclencheur trg_absences_motif (BEFORE INSERT OR UPDATE, SECURITY DEFINER, search_path vide) : recopie le motif saisi à la création ; à la modification, ne change le motif confidentiel que s'il diffère de l'ancien et n'est pas la valeur neutre, et seulement avec le droit (42501 ABSENCE_MOTIF_RESERVE) ; changer la personne ou la maison d'une absence exige aussi le droit (revue de sécurité, commit d8e05704) ; hors session (rôle de service), aucun contrôle de droit.",
+          "absences_motif_neutre() rend NULL dans cette étape ; absence_motif_corriger(id, motif) corrige un motif par la voie confidentielle (droit et maison exigés, 22023 ABSENCE_MOTIF_INCONNU pour un motif hors liste). Fonctions SECURITY DEFINER, search_path vide, références qualifiées ; la fonction du déclencheur sans droit d'exécution.",
+          "Données : chaque absence existante reçoit sa ligne confidentielle (copie de absences.motif), relevé NOTICE et refus si le compte diffère ; rien n'est modifié ni supprimé dans absences. Gardes de structure et refus si le Contract est déjà passé ; idempotente ; begin et commit dans le fichier ; lock_timeout 3 s. Essayée en local : application, rejeu, retour arrière, rejeu du retour, reprise (devenv/tests/absences.test.mjs).",
+          "Correctif de la réserve de la revue de P0-B-03 (lot P0-B-04, commit 5e7438d1) : absence_motif_corriger exige aussi le droit de gérer le planning (user_peut_gerer('planning', consultant, patron, resp_cuisine)). Défaut démontré avant le correctif (commit 170d16c9) : un compte qui n'avait que le droit absences_motifs corrigeait le motif d'un collègue par la fonction, alors que l'écriture sur absences lui était refusée. Signature, droits d'exécution, messages et codes inchangés ; aucun écran n'appelle la fonction.",
+          "Correctif de la revue de P0-B-04 (lot P0-B-20, commit 27e3e22a) : les rôles par défaut du droit planning de absence_motif_corriger étaient recopiés d'une ancienne définition et omettaient la gouvernante, que la policy absences_update de la base synchronisée porte depuis 20261127_roles_hotel_droits (relu dans pg_policy). La fonction exige désormais user_peut_gerer('planning', consultant, patron, resp_cuisine, gouvernante), comme la policy. Défaut démontré avant le correctif : une gouvernante habilitée aux motifs écrivait directement sur absences et se voyait refuser la fonction (42501 ABSENCE_MOTIF_RESERVE). Matrice des dix profils de la revue sur l'écriture directe et la fonction, et contrôle, rôle par rôle sur les onze rôles de l'application, que la policy et la fonction donnent le même droit planning (devenv/tests/absences.test.mjs). Signature, droits d'exécution, messages et codes inchangés."
+        ]
+      },
+      "production": {
+        "statut": "non-appliquee",
+        "preuves": [
+          "Écrite dans le lot local P0-B-03 le 03.12.2026, branche hi-p0b-03 non poussée ; application en production par Jérémy seulement, avant le front qui lit absences_motifs, après un relevé en lecture seule sur son accord écrit."
+        ]
+      },
+      "effets": [
+        "declencheur:public.absences.trg_absences_motif",
+        "fonction:public.absence_motif_corriger",
+        "fonction:public.absences_motif_ecrire",
+        "fonction:public.absences_motif_neutre",
+        "index:public.absences_motifs.idx_absences_motifs_etab",
+        "index:public.absences_motifs.idx_absences_motifs_user",
+        "policy:public.absences_motifs.absences_motifs_select",
+        "table:public.absences_motifs",
+        "table:public.absences_motifs+"
+      ]
+    },
+    {
+      "id": "20261203_absences_motifs_contract",
+      "source": {
+        "gitCommit": "b33ebbc3e340eb3c92fd87e0bfa15ccce0c78c2c",
+        "gitRef": "hi-p0b-03 (branche locale, non poussée)",
+        "chemin": "supabase/migrations/20261203_absences_motifs_contract.sql",
+        "blob": "97242ca2a4bcba998f668b97a3a0521def8e19de"
+      },
+      "sha256": "d5dcef5528debc947f436d65853b6026f75936689aa555357d4bb9c11e4777ab",
+      "sha256Local": "d5dcef5528debc947f436d65853b6026f75936689aa555357d4bb9c11e4777ab",
+      "fichierLocal": "20261202100023_app_20261203_absences_motifs_contract.sql",
       "dependances": [
-        "20261203_documents_ecriture_droits"
+        "20261203_absences_motifs_expand"
       ],
       "adaptations": [],
       "inspection": {
         "statut": "approuvee",
-        "date": "2026-12-04",
-        "par": "lot P0-B-23, garde de rejeu sous P0-B-24 ajoutée dans le lot P0-B-24-CORRECTIF (étape 3b)",
+        "date": "2026-12-03",
+        "par": "lot P0-B-03",
         "constats": [
-          "Changement de comportement, pas une migration additive : plus strict pour les seuls fichiers du bucket documents qui n'ont pas de ligne valide dans public.documents, sans effet sur un fichier suivi par une ligne valide ni sur les pièces d'achat. Trois policies de storage.objects sont remplacées (documents_storage_select, documents_storage_update, documents_storage_delete : drop puis create, mêmes noms, rôles et commandes) ; documents_storage_insert, documents_stockage_ecriture et les policies de public.documents ne changent pas.",
-          "Nouvelle fonction document_fichier_lisible(chemin, propriétaire, date de création), SECURITY DEFINER, search_path vide, exécutable par authenticated et service_role : fichier suivi lisible si toutes ses lignes sont des fichiers de la maison du chemin et toutes visibles (document_visible) ; fichier sans ligne fermé, sauf pendant une heure pour la personne qui l'a déposé (owner_id) ou qui vient d'en supprimer la ligne (journal), avec le droit Modifier de Documents ; pièces d'achat : document_objet_visible, règle de P0-B-11 inchangée (P0-B-24).",
-          "Nouvelle table documents_fichiers_retires (journal des lignes de fichier supprimées : chemin, maison, document, auteur, date), écrite par le déclencheur AFTER DELETE trg_documents_noter_retrait (cascades des dossiers comprises), RLS sans policy, aucun droit pour anon ni authenticated. Nouveau déclencheur BEFORE trg_documents_garde_fichier : une ligne ne prend un chemin que vers un dépôt en cours de la même personne sans autre ligne (42501 DOCUMENTS_FICHIER_NON_RATTACHABLE, verrou consultatif par chemin) ; le rôle de service n'est pas contrôlé, comme les autres gardes de documents.",
-          "Défaut démontré avant le correctif par devenv/tests/confidentialite-documents.test.mjs (commit ab308d62, quatre tests rouges sur de vrais comptes locaux et le vrai service Storage) ; vert après, avec la matrice de lecture, les liens signés, les opérations partielles et concurrentes, les métadonnées et les dossiers. Tests qui affirmaient l'ancien comportement mis à jour dans le même commit (documents, stockage, cycle de vie).",
-          "Aucune donnée modifiée ni supprimée, aucun fichier déplacé ni supprimé. Gardes sur les colonnes, les fonctions et les policies, et sur la présence de P0-B-11 (dépôt gardé par documents_stockage_ecriture) ; idempotente ; begin et commit dans le fichier ; lock_timeout 3 s ; relevé en avis (fichiers sans ligne, chemins à plusieurs lignes, lignes incohérentes, lignes sans fichier). Retour arrière 20261204_documents_fichiers_orphelins.rollback.sql (policies de P0-B-11 et du lot 5 remises, déclencheurs et fonctions retirés, journal supprimé seulement s'il est vide) ; essayé en local dans une transaction annulée : application, rejeu, retour arrière, rejeu du retour, reprise.",
-          "Ordre : après P0-B-11 (dépendance). Rejouer P0-B-11 après cette migration remettrait ses policies documents_storage_update et documents_storage_delete sans la seconde garde ; la lecture reste fermée par documents_storage_select, que PostgreSQL applique aussi aux lignes visées par UPDATE et DELETE ; rejouer alors cette migration. Aucune livraison front nécessaire : uploadFile et deleteDocument gardent leur ordre. Le rôle qui applique doit lire storage.objects (fonctions SECURITY DEFINER propriété de postgres, relevé).",
-          "Garde de rejeu sous P0-B-24 (étape 3b, décision D-24C-2 du Lead, 04.12.2026) : refus 55000 DOCUMENTS_ORPHELINS_REJEU_REFUSE, rien n'est fait, quand document_fichier_lisible existe sous un autre corps que celui de P0-B-23 ou quand documents_stockage_ecriture porte le corps de 20261205c_achats_pieces_confidentialite (empreintes md5 prises sans retour chariot). Première application, rejeu sur sa forme et rejeu après le retour arrière de l'étape 2 restent permis (achats-inventaire-garde.test.mjs). Corps des fonctions, policies et déclencheurs inchangés."
+          "Changement de comportement (Contract) : absences.motif ne garde plus que la valeur neutre 'absence' ; toute lecture de absences (API, temps réel, select('*') des anciens bundles) rend 'absence'. Table, policies, privilèges et publication de absences inchangés ; aucune ligne supprimée.",
+          "absences_motif_neutre() rend 'absence' ; chaque absence garde sa ligne confidentielle (complétée si besoin) avant la neutralisation ; relevé final qui refuse s'il reste une absence sans motif confidentiel ou un motif non neutre. Garde : l'Expand doit être appliqué. Idempotente ; begin et commit dans le fichier ; lock_timeout 3 s.",
+          "Anciens bundles : la valeur neutre renvoyée par une modification ne remplace jamais le motif réel, une création garde le motif saisi (prouvé en local) ; leurs soldes d'heures, calculés sur absences.motif, deviennent faux. Prérequis de production, quelle que soit la valeur neutre : anciens bundles neutralisés ou mis à jour de force (P0-B-E3), nouveau front en ligne.",
+          "Retour arrière : 20261203_absences_motifs_contract.rollback.sql remet les motifs réels dans absences.motif. Essayée en local : application, rejeu, retour arrière, rejeu du retour, reprise."
         ]
       },
       "production": {
-        "statut": "appliquee",
-        "verification": "catalogue-production-lecture-seule",
-        "migrationVersion": "20261205022347",
-        "appliedAt": "2026-12-05T02:23:47Z",
-        "verifiedOn": "2026-12-05",
-        "releve": "pose M4 du dossier B1-PROD-G1G2 par la session de supervision, avec l'accord écrit de Jérémy (« M1 à M5, arrêt au 1er écart ») ; contrôles après application en lecture seule, consignés par la revue du Lead du 05.12.2026.",
+        "statut": "non-appliquee",
         "preuves": [
-          "Revue du Lead du 05.12.2026, contrôles après application conformes (docs/human-intelligence/B1-PROD-G1G2-REVUE-LEAD-2026-12-05.md, sections 1 à 3).",
-          "Historique supabase_migrations.schema_migrations : version 20261205022347 (02:23:47 UTC, 3 h 23 à Zurich, le 05.12.2026).",
-          "sha256 du texte exact du fichier vérifié en tête de l'appel, rien appliqué en cas d'écart : 08224080751fe5b07b1d3d763168bd325c32d013da38109fe99b39f16ddead3a, celui de ce manifeste (docs/human-intelligence/B1-PROD-G1G2-2026-12-05.md, section 4).",
-          "Relevé d'application en lecture seule : 0 fichier sans ligne, 0 chemin suivi par plusieurs lignes, 5 lignes incohérentes, 5 lignes sans fichier (attendu : 0, 0, 5, 5) ; journal documents_fichiers_retires vide, RLS active, aucun droit de lecture pour anon ni authenticated ; relevés R-02 à R-07 après la pose, comparaison releves-attendus.mjs conforme ; seul écart R-18 (publication Realtime), hors de l'accord de Jérémy et absent par construction (G1G2-M4).",
-          "Écrite dans le lot local P0-B-23 le 04.12.2026, branche hi-p0b-23 non poussée ; application en production par Jérémy seulement, hors service, après P0-B-11 et les relevés en lecture seule décrits dans la livraison (docs/human-intelligence/P0-B-23-LIVRAISON-2026-12-04.md). (ancienne preuve gardée)"
-        ],
-        "deploymentOrderVerified": false,
-        "limites": [
-          "Texte exécuté : le fichier avec son begin, son lock_timeout de 3 s, ses gardes et son commit ; seuls l'en-tête de commentaires et les commentaires hors des corps de fonction sont omis. Les corps de fonction sont identiques au fichier (R-02 et R-03 mesurent pg_get_functiondef et concordent).",
-          "L'outil de production ne rend pas les raise notice : les relevés de fin de fichier sont rejoués à part en select, en lecture seule.",
-          "R-18 (publication Realtime) n'est pas relu : hors de l'accord de Jérémy.",
-          "Aucun front requis : le front en ligne (6dcc042a) reste valable. L'ordre migration avant front sera acquis avec le front de la chaîne HI, il n'est pas relevé ici.",
-          "Retour arrière non exercé en production ; fichier prêt, ordre inverse seulement (M5 d'abord), sur décision écrite de Jérémy, hors service."
+          "Écrite dans le lot local P0-B-03 le 03.12.2026, branche hi-p0b-03 non poussée ; application en production par Jérémy seulement, hors service, après l'Expand, le nouveau front et P0-B-E3."
         ]
       },
       "effets": [
-        "declencheur:public.documents.trg_documents_garde_fichier",
-        "declencheur:public.documents.trg_documents_noter_retrait",
-        "fonction:public.document_fichier_lisible",
-        "fonction:public.documents_garde_fichier",
-        "fonction:public.documents_noter_retrait",
-        "index:public.documents_fichiers_retires.documents_fichiers_retires_chemin_idx",
-        "policy:storage.objects.documents_storage_delete",
-        "policy:storage.objects.documents_storage_select",
-        "policy:storage.objects.documents_storage_update",
-        "table:public.documents_fichiers_retires",
-        "table:public.documents_fichiers_retires+"
+        "fonction:public.absences_motif_neutre"
       ]
     },
     {
@@ -755,7 +1326,7 @@
       },
       "sha256": "d2f3ef81d769c0035163a49a5e8a3280c88d23b31e80a1872260e328143c66e1",
       "sha256Local": "d2f3ef81d769c0035163a49a5e8a3280c88d23b31e80a1872260e328143c66e1",
-      "fichierLocal": "20261202100015_app_20261204_planning_operations_atomiques.sql",
+      "fichierLocal": "20261202100024_app_20261204_planning_operations_atomiques.sql",
       "dependances": [],
       "adaptations": [],
       "inspection": {
@@ -810,7 +1381,7 @@
       },
       "sha256": "f864b07e4f7ce6e5de4b79e0d6503959b6dc8b5f5dbccc53a6e651ffdba52644",
       "sha256Local": "f864b07e4f7ce6e5de4b79e0d6503959b6dc8b5f5dbccc53a6e651ffdba52644",
-      "fichierLocal": "20261202100016_app_20261204_planning_supprimer.sql",
+      "fichierLocal": "20261202100025_app_20261204_planning_supprimer.sql",
       "dependances": [
         "20261204_planning_operations_atomiques"
       ],
@@ -858,7 +1429,7 @@
       },
       "sha256": "754b514f26eb8c3af79ef16a5265dc2e2b344776b9deb67d027135d8ff35a1e8",
       "sha256Local": "754b514f26eb8c3af79ef16a5265dc2e2b344776b9deb67d027135d8ff35a1e8",
-      "fichierLocal": "20261202100017_app_20261204_compatibilite_clients.sql",
+      "fichierLocal": "20261202100026_app_20261204_compatibilite_clients.sql",
       "dependances": [],
       "adaptations": [],
       "inspection": {
@@ -905,7 +1476,7 @@
       },
       "sha256": "e5e1c0c92febb1409433a4f6b6caf14d5a55d7f7de1e4afa6254e967da72a9fa",
       "sha256Local": "e5e1c0c92febb1409433a4f6b6caf14d5a55d7f7de1e4afa6254e967da72a9fa",
-      "fichierLocal": "20261202100018_app_20261204b_planning_fermeture_suppression.sql",
+      "fichierLocal": "20261202100027_app_20261204b_planning_fermeture_suppression.sql",
       "dependances": [
         "20261204_planning_supprimer"
       ],
@@ -952,7 +1523,7 @@
       },
       "sha256": "15f80c3725a96985ab641390d5577ca5b967d26e1604b92b96989b2f140d1823",
       "sha256Local": "15f80c3725a96985ab641390d5577ca5b967d26e1604b92b96989b2f140d1823",
-      "fichierLocal": "20261202100019_app_20261203_horaires_affectation_garde.sql",
+      "fichierLocal": "20261202100028_app_20261203_horaires_affectation_garde.sql",
       "dependances": [
         "20261204b_planning_fermeture_suppression"
       ],
@@ -1001,7 +1572,7 @@
       },
       "sha256": "05d2d8283a6dd90f630651b5630d26400a6cf43dc845bda3e5379d266bad96c7",
       "sha256Local": "05d2d8283a6dd90f630651b5630d26400a6cf43dc845bda3e5379d266bad96c7",
-      "fichierLocal": "20261202100020_app_20261204c_planning_garde_chevauchement.sql",
+      "fichierLocal": "20261202100029_app_20261204c_planning_garde_chevauchement.sql",
       "dependances": [
         "20261204b_planning_fermeture_suppression"
       ],
@@ -1042,65 +1613,6 @@
       }
     },
     {
-      "id": "20261205_etablissements_suppression_fermee",
-      "source": {
-        "gitCommit": "2bd455d827a503c3dc80d8cc4b21d2c5abf745dd",
-        "gitRef": "hi-p0b-e3b (branche locale, non poussée)",
-        "chemin": "supabase/migrations/20261205_etablissements_suppression_fermee.sql",
-        "blob": "e9824cd150c9ba7ecf15822dc15dce283e8a0921"
-      },
-      "sha256": "c14f420e5b7fe82f35e9a5d3182678ed8493e5612983b4abd64c8a3c5ba20f6c",
-      "sha256Local": "c14f420e5b7fe82f35e9a5d3182678ed8493e5612983b4abd64c8a3c5ba20f6c",
-      "fichierLocal": "20261202100021_app_20261205_etablissements_suppression_fermee.sql",
-      "dependances": [],
-      "adaptations": [],
-      "inspection": {
-        "statut": "approuvee",
-        "date": "2026-12-04",
-        "par": "lot P0-B-E3-B-CORRECTIF (étage P0, décision D-E3B-2 du Lead)",
-        "constats": [
-          "Policies seulement : etabs_write (ALL, authenticated, current_user_role() = 'consultant') retirée, etabs_insert (INSERT) et etabs_update (UPDATE) créées à la même condition, aucune policy DELETE ; DELETE retiré à authenticated sur public.etablissements. etabs_read, les autres droits et les données ne changent pas.",
-          "Gardes : refus nommé ETABLISSEMENTS_FERMETURE_FORME si les policies ne sont ni dans l'état d'avant (instantané du 02.12.2026) ni dans l'état d'après, ou si etabs_read diffère ; transaction annulée (ETABLISSEMENTS_FERMETURE_DROITS) si authenticated ou anon garde DELETE par PUBLIC ou par un rôle hérité, ou si INSERT, UPDATE ou SELECT manquent. lock_timeout de 3 s.",
-          "Aucune dépendance technique : les objets lus (current_user_role, user_can_access_etab, la table) sont dans la structure de référence. Rejouable : l'état d'après est accepté et reconduit à l'identique.",
-          "TRUNCATE reste accordé à authenticated (audit TRUNCATE en B2). La cascade d'une suppression par le propriétaire de la table ou par la clé de service est inchangée."
-        ]
-      },
-      "production": {
-        "statut": "appliquee",
-        "verification": "catalogue-production-lecture-seule",
-        "migrationVersion": "20261204215756",
-        "appliedAt": "2026-12-04T21:57:56Z",
-        "verifiedOn": "2026-12-05",
-        "releve": "contrôles après application en lecture seule par la session de supervision, avec l'accord écrit de Jérémy (DJ-E3B-1) ; consignés par la revue du Lead du 05.12.2026.",
-        "preuves": [
-          "Revue du Lead du 05.12.2026, contrôles après application conformes (docs/human-intelligence/P0-B-24-CORRECTIF-ETAPE4-REVUE-LEAD-2026-12-05.md, rappel final).",
-          "Historique supabase_migrations.schema_migrations : version 20261204215756 (21:57:56 UTC, 22 h 57 à Zurich, le 04.12.2026).",
-          "Policies etabs_insert, etabs_read et etabs_update, sans etabs_write ; aucun droit DELETE pour authenticated ni pour anon ; 8 maisons.",
-          "Écrite dans le lot local P0-B-E3-B-CORRECTIF le 04.12.2026, branche hi-p0b-e3b non poussée ; application en production par Jérémy seulement, hors de la chaîne HI (DJ-E3B-1), après le relevé D-E3B-5 (docs/human-intelligence/P0-B-E3-B-CORRECTIF-2026-12-04.md)."
-        ],
-        "deploymentOrderVerified": false,
-        "limites": [
-          "Effets relevés : policies et droits de public.etablissements seulement ; l'empreinte du fichier appliqué n'est pas rapportée dans ce manifeste.",
-          "Aucun front requis. La phrase de maintenance du lot part avec le front de la chaîne HI : l'ordre migration avant front sera acquis à ce moment, il n'est pas relevé ici."
-        ]
-      },
-      "effets": [
-        "policy:public.etablissements.etabs_insert",
-        "policy:public.etablissements.etabs_update",
-        "policy:public.etablissements.etabs_write",
-        "table:public.etablissements"
-      ],
-      "livraison": {
-        "etapeProduction": "hors chaîne HI : mise en production anticipée de l'étage P0 (DJ-E3B-1), indépendante des étapes 0 à 7 du Planning d'E3",
-        "prerequisFonctionnels": [
-          "Relevé D-E3B-5 en lecture seule juste avant (policies et droits de public.etablissements, comptes consultant actifs, règles des clés étrangères), sur accord écrit de Jérémy.",
-          "Aucun front requis : le front en ligne et les anciens bundles enregistrent toujours (upsert) ; leur « Supprimer l'établissement » reçoit un refus 42501 affiché, rien n'est effacé."
-        ],
-        "validation": "devenv/tests/etablissements-consultant.test.mjs, devenv/tests/etablissements-suppression-garde.test.mjs, devenv/tests/planning-fermeture-suppression.test.mjs (cascade par la clé de service), e2e/pwa/etablissement-suppression-fermee.pwa.mjs (vrai V1 installé).",
-        "retourArriere": "20261205_etablissements_suppression_fermee.rollback.sql recrée etabs_write et rend DELETE à authenticated. Il rouvre le chemin destructeur : seulement sur décision écrite de Jérémy, hors service, jamais pour accompagner un retour arrière du front (le front reste compatible avec la fermeture)."
-      }
-    },
-    {
       "id": "20261205b_achats_documents_droits",
       "source": {
         "gitCommit": "690712c7bc0d320410a4dfc33c680acb8f24be14",
@@ -1110,7 +1622,7 @@
       },
       "sha256": "d3e5c9367f28b55331120bfc998625a1a4015443bf6ff03f4edc8ae2f1e6eb32",
       "sha256Local": "d3e5c9367f28b55331120bfc998625a1a4015443bf6ff03f4edc8ae2f1e6eb32",
-      "fichierLocal": "20261202100022_app_20261205b_achats_documents_droits.sql",
+      "fichierLocal": "20261202100030_app_20261205b_achats_documents_droits.sql",
       "dependances": [
         "20261203_documents_ecriture_droits"
       ],
@@ -1161,7 +1673,7 @@
       },
       "sha256": "c8a0b4fd5553fe7106d587816f2dced1f9b545bcc7111b686ebc7befa21b48bc",
       "sha256Local": "c8a0b4fd5553fe7106d587816f2dced1f9b545bcc7111b686ebc7befa21b48bc",
-      "fichierLocal": "20261202100023_app_20261205c_achats_pieces_confidentialite.sql",
+      "fichierLocal": "20261202100031_app_20261205c_achats_pieces_confidentialite.sql",
       "dependances": [
         "20261203_documents_ecriture_droits",
         "20261204_documents_fichiers_orphelins"
@@ -1207,7 +1719,7 @@
       },
       "sha256": "80e48eb9054400059e854fd90205ee583c492079a1a441df3a445e9895d78a1e",
       "sha256Local": "80e48eb9054400059e854fd90205ee583c492079a1a441df3a445e9895d78a1e",
-      "fichierLocal": "20261202100024_app_20261205d_inventaire_droits_gestes.sql",
+      "fichierLocal": "20261202100032_app_20261205d_inventaire_droits_gestes.sql",
       "dependances": [
         "20261203_documents_ecriture_droits",
         "20261203_comptes_desactives"
@@ -1267,7 +1779,7 @@
       },
       "sha256": "ffc6e2d2148ce6ad73ff17218df8246411729a2fcb31d1fb086dd87e3f4f2bf8",
       "sha256Local": "ffc6e2d2148ce6ad73ff17218df8246411729a2fcb31d1fb086dd87e3f4f2bf8",
-      "fichierLocal": "20261202100025_app_20261205e_documents_fichiers_correctif.sql",
+      "fichierLocal": "20261202100033_app_20261205e_documents_fichiers_correctif.sql",
       "dependances": [
         "20261204_documents_fichiers_orphelins",
         "20261205c_achats_pieces_confidentialite"
