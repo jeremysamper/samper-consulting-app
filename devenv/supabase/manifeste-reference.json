@@ -981,9 +981,22 @@
         ]
       },
       "production": {
-        "statut": "non-appliquee",
+        "statut": "appliquee",
+        "verification": "catalogue-production-lecture-seule",
+        "migrationVersion": "20261204215756",
+        "appliedAt": "2026-12-04T21:57:56Z",
+        "verifiedOn": "2026-12-05",
+        "releve": "contrôles après application en lecture seule par la session de supervision, avec l'accord écrit de Jérémy (DJ-E3B-1) ; consignés par la revue du Lead du 05.12.2026.",
         "preuves": [
+          "Revue du Lead du 05.12.2026, contrôles après application conformes (docs/human-intelligence/P0-B-24-CORRECTIF-ETAPE4-REVUE-LEAD-2026-12-05.md, rappel final).",
+          "Historique supabase_migrations.schema_migrations : version 20261204215756 (21:57:56 UTC, 22 h 57 à Zurich, le 04.12.2026).",
+          "Policies etabs_insert, etabs_read et etabs_update, sans etabs_write ; aucun droit DELETE pour authenticated ni pour anon ; 8 maisons.",
           "Écrite dans le lot local P0-B-E3-B-CORRECTIF le 04.12.2026, branche hi-p0b-e3b non poussée ; application en production par Jérémy seulement, hors de la chaîne HI (DJ-E3B-1), après le relevé D-E3B-5 (docs/human-intelligence/P0-B-E3-B-CORRECTIF-2026-12-04.md)."
+        ],
+        "deploymentOrderVerified": false,
+        "limites": [
+          "Effets relevés : policies et droits de public.etablissements seulement ; l'empreinte du fichier appliqué n'est pas rapportée dans ce manifeste.",
+          "Aucun front requis. La phrase de maintenance du lot part avec le front de la chaîne HI : l'ordre migration avant front sera acquis à ce moment, il n'est pas relevé ici."
         ]
       },
       "effets": [
