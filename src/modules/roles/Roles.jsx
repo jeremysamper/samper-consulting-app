@@ -3,7 +3,7 @@ import { getDemoData, getRoleInfo } from '../../data/demoData.js';
 import {
   manageableModules, getDefaultManageRoles, navItems, defaultPermissions, rolesEcritureBase, droitsAction,
 } from '../moduleConfig.js';
-import { alertLegacy, confirmLegacy, notifyLegacy, writeLegacyStorage } from '../../legacy/legacyApi.js';
+import { alertLegacy, confirmLegacy, notifyLegacy } from '../../legacy/legacyApi.js';
 import { dbService } from '../../services/dbService.js';
 import { profileService } from '../../services/supabase.js';
 import { useModuleLabels } from '../../hooks/useModuleLabels.js';
@@ -221,9 +221,10 @@ const Roles = ({ user }) => {
     return () => { vivant = false; unsub && unsub(); };
   }, []);
 
+  // En mémoire seulement (B1-QA, D12) : rangée sur l'appareil, la liste des
+  // comptes survivait à la déconnexion et se relisait dans la session suivante.
   React.useEffect(() => {
     demoData.utilisateurs = utilisateurs;
-    writeLegacyStorage('sc_utilisateurs', utilisateurs);
   }, [utilisateurs]);
 
   // ═══════════════ DROITS D'UNE PERSONNE ═══════════════

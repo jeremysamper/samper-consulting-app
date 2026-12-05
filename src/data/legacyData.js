@@ -325,7 +325,11 @@ DEMO_DATA.cartes        = scRead('sc_cartes',        DEMO_DATA.cartes);
 DEMO_DATA.planning      = scRead('sc_planning',      DEMO_DATA.planning);
 DEMO_DATA.inventaires   = scRead('sc_inventaires',   DEMO_DATA.inventaires);
 DEMO_DATA.pertes        = scRead('sc_pertes',        DEMO_DATA.pertes);
-DEMO_DATA.utilisateurs  = scRead('sc_utilisateurs',  DEMO_DATA.utilisateurs);
+// Liste des comptes : plus relue de l'appareil (B1-QA, D12). Rôles et accès
+// l'y rangeait, elle survivait à la déconnexion et se relisait dans la session
+// du compte suivant. L'ancienne clé est retirée ; la liste vient de la
+// relecture de Supabase (hydrateFromSupabase).
+removeStorageKeys(['sc_utilisateurs']);
 DEMO_DATA.etablissements= scRead('sc_etablissements',DEMO_DATA.etablissements);
 
 // Rôles ajoutés après ces données de démonstration (hote, praticien_spa) :

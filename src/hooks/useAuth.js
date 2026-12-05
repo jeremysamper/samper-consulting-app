@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { authService, profileService, readPersistedAuthUser } from '../services/supabase.js';
 import { readJson, removeStorageKeys, writeJson } from '../utils/storage.js';
+import { oublierComptesSession } from '../data/demoData.js';
 
 // ─── withTimeout : course Promise vs setTimeout ───
 // Retourne le fallback si la promesse n'a pas résolu avant `delay` ms.
@@ -272,6 +273,9 @@ export function useAuth() {
           epoch += 1;
           globalThis.clearTimeout(safetyTimer);
           clearMfa();
+          // Liste des comptes de la session fermée (B1-QA, D12), y compris
+          // quand elle est fermée ailleurs.
+          oublierComptesSession();
           setSession(null);
           setUser(null);
           setProfile(null);
@@ -386,6 +390,7 @@ export function useAuth() {
   async function signOut() {
     await authService.signOut();
     removeStorageKeys([PROFILE_SNAPSHOT_KEY]);
+    oublierComptesSession();
     clearMfa();
     setSession(null);
     setUser(null);
