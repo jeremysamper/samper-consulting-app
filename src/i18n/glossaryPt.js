@@ -61,6 +61,8 @@ export const UI_GLOSSARY_PT = {
   "Mon compte consultant": "A minha conta de consultor",
   "E-mail principal": "E-mail principal",
   "Mot de passe et identifiants gérés par l'administrateur Samper Consulting.": "Palavra-passe e credenciais geridas pelo administrador da Samper Consulting.",
+  // Message de la connexion, envoyé à ai-proxy au tableau de bord (QA-L-c, PV-26).
+  "Connexion réussie": "Sessão iniciada com sucesso",
   // Ranger le menu (Réglages, Mon menu et Menu de l'établissement, 02.12.2026).
   "Mon menu": "O meu menu",
   "Menu de l'établissement": "Menu do estabelecimento",
