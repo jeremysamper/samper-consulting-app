@@ -272,7 +272,9 @@ grant essai_p0b24_heritage to anon;`,
 });
 
 testSchema('ordre des retours arrière : celui de P0-B-11 est refusé par la base tant que les étapes 1 et 3 lisent user_peut_ouvrir (dépendance), même P0-B-23 retirée ; rien ne change', () => {
-  const refus = essayer(`${R2}\n${R23}`, R11);
+  // Retours dans l'ordre sûr : correctif, étape 2 (sa garde d'ordre, QALE-2,
+  // refuse de passer avant le correctif), P0-B-23, puis celui de P0-B-11.
+  const refus = essayer(`${RX}\n${R2}\n${R23}`, R11);
   assert.match(refus || '', /cannot drop function user_peut_ouvrir\(text,text\[\]\) because other objects depend on it/);
   assert.match(refus || '', /policy achats_doc_ins on table achats_documents/);
   assert.match(refus || '', /policy inventaires_insert on table inventaires/);

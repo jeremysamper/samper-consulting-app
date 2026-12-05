@@ -31,6 +31,9 @@ const M23 = sql('20261204_documents_fichiers_orphelins.sql');
 const R23 = sql('20261204_documents_fichiers_orphelins.rollback.sql');
 // Témoin : le même retour arrière sans sa garde d'ordre.
 const RX_SANS_GARDE = RX.replace(/do \$garde\$[\s\S]*?\$garde\$;/, '');
+// Le retour de l'étape 2 sans sa garde d'ordre (QALE-2) : pose l'état d'un
+// retour joué avant celui du correctif, que la garde du correctif doit voir.
+const R2_SANS_GARDE = R2.replace(/do \$garde\$[\s\S]*?\$garde\$;/, '');
 // Une forme inconnue de document_fichier_lisible : la définition du correctif,
 // corps retouché d'une ligne de commentaire.
 const DEF_LECTURE_INCONNUE = (() => {
@@ -188,13 +191,13 @@ grant essai_qalc_heritage to ${role};`;
   assert.equal(psql(ETAT), depart, 'aucun rôle d\'essai restant');
 });
 
-testSchema('garde d\'ordre du retour arrière : refusé après le retour de l\'étape 2, ou de l\'étape 2 et de P0-B-23 (refus nommé, ordre rappelé) ; témoin : sans la garde, il reposait l\'étape 2 par-dessus le retour', () => {
-  for (const preparation of [R2, `${R2}\n${R23}`]) {
+testSchema('garde d\'ordre du retour arrière : refusé après le retour de l\'étape 2 joué sans sa propre garde, ou de l\'étape 2 et de P0-B-23 (refus nommé, ordre rappelé) ; témoin : sans la garde, il reposait l\'étape 2 par-dessus le retour', () => {
+  for (const preparation of [R2_SANS_GARDE, `${R2_SANS_GARDE}\n${R23}`]) {
     const refus = essayer(preparation, RX);
     assert.match(refus || '', REFUS_RETOUR, `refus nommé attendu : ${refus}`);
   }
   const r = lignes(psql(`begin;
-${R2}
+${R2_SANS_GARDE}
 select 'apres_r2=' || ${FONCTIONS};
 ${RX_SANS_GARDE}
 select 'temoin=' || ${FONCTIONS};
@@ -212,6 +215,33 @@ ${R23}
 select 'fin=' || (to_regprocedure('public.document_fichier_lisible(text, text, timestamp with time zone)') is null) || ':' || (to_regprocedure('public.documents_garde_fichier()') is null);
 rollback;`));
   assert.equal(r.fin, 'true:true', 'P0-B-23 retirée : fonctions de lecture et de rattachement absentes');
+  assert.equal(psql(ETAT), depart);
+});
+
+// QALE-2 (décision L-E-5, revue 0dc62728) : garde d'ordre du retour de
+// l'étape 2 de P0-B-24, sur le modèle de celle du correctif.
+const RETOUR2 = { documents_stockage_ecriture: '87b13eb06c6d1dcb73994923831a211f', document_fichier_lisible: '2b29d5f02603ccbece5498521a49af15' };
+const REFUS_RETOUR2 = /ERROR:\s+ACHATS_PIECES_RETOUR_ORDRE[\s\S]*HINT:\s+Ordre des retours arrière : celui du correctif de P0-B-23 \(20261205e\) d'abord, puis celui-ci, puis celui de P0-B-23/;
+
+testSchema('QALE-2 : le retour de l\'étape 2 est refusé tant que le correctif est posé (refus nommé, ordre rappelé), rien ne change ; après le retour du correctif il passe et se rejoue ; témoin : sans sa garde, il écrasait deux fonctions du correctif et laissait la troisième', () => {
+  const refus = essayer('', R2);
+  assert.match(refus || '', REFUS_RETOUR2, `refus nommé attendu : ${refus}`);
+  assert.equal(psql(ETAT), depart, 'refus : rien n\'a changé');
+  const r = lignes(psql(`begin;
+${RX}
+${R2}
+select 'ordre_sur=' || ${FONCTIONS};
+${R2}
+select 'rejeu=' || ${FONCTIONS};
+rollback;`));
+  for (const [f, md5] of Object.entries(RETOUR2)) assert.equal(champ(r.ordre_sur, f)?.md5, md5, `ordre sûr : ${f} de P0-B-11 ou de P0-B-23`);
+  assert.equal(r.rejeu, r.ordre_sur, 'retour de l\'étape 2 rejouable');
+  const t = lignes(psql(`begin;
+${R2_SANS_GARDE}
+select 'temoin=' || ${FONCTIONS};
+rollback;`));
+  for (const [f, md5] of Object.entries(RETOUR2)) assert.equal(champ(t.temoin, f)?.md5, md5, `témoin : ${f} écrasée par-dessus le correctif`);
+  assert.equal(champ(t.temoin, 'documents_garde_fichier')?.md5, APRES.documents_garde_fichier, 'témoin : documents_garde_fichier restait sous la forme du correctif, état hybride');
   assert.equal(psql(ETAT), depart);
 });
 

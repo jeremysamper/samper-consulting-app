@@ -7,9 +7,38 @@
 -- retire de nouveau la pièce d'un document enregistré, un dossier en cours
 -- se complète par une autre personne. Se décide, ne s'automatise pas :
 -- seulement sur décision écrite de Jérémy, hors service. Rejouable.
+--
+-- Garde d'ordre (QALE-2, décision L-E-5 de la revue 0dc62728), sur le modèle
+-- de celle du retour du correctif de P0-B-23 : les deux fonctions sont sous la
+-- forme de l'étape 2 (20261205c), ou déjà sous celle de P0-B-11 et de P0-B-23
+-- (retour rejoué), en SECURITY DEFINER au search_path vide. Sinon
+-- ACHATS_PIECES_RETOUR_ORDRE, rien n'est fait : tant que le correctif de
+-- P0-B-23 (20261205e) est posé, ce retour joué le premier écraserait deux de
+-- ses trois fonctions et laisserait la troisième sous sa forme.
 begin;
 
 set local lock_timeout = '3s';
+
+do $garde$
+declare
+  v_ecriture text;
+  v_lecture text;
+begin
+  select md5(replace(p.prosrc, chr(13), '')) into v_ecriture from pg_proc p
+   where p.oid = to_regprocedure('public.documents_stockage_ecriture(text,text,text)')
+     and p.prosecdef and p.proconfig = array['search_path=""'];
+  select md5(replace(p.prosrc, chr(13), '')) into v_lecture from pg_proc p
+   where p.oid = to_regprocedure('public.document_fichier_lisible(text,text,timestamp with time zone)')
+     and p.prosecdef and p.proconfig = array['search_path=""'];
+  if v_ecriture is null or v_ecriture not in ('c11565f410853be28e0f34834508f61c', '87b13eb06c6d1dcb73994923831a211f')
+     or v_lecture is null or v_lecture not in ('1bb3f759968c15f449baec80f25d8a73', '2b29d5f02603ccbece5498521a49af15') then
+    raise exception using errcode = 'P0001',
+      message = 'ACHATS_PIECES_RETOUR_ORDRE : documents_stockage_ecriture ou document_fichier_lisible n''est ni sous la forme de l''étape 2 de P0-B-24 ni sous celle de P0-B-11 et de P0-B-23 (le correctif de P0-B-23 est-il encore posé ?) : rien n''est fait.',
+      detail = 'ACHATS_PIECES_RETOUR_ORDRE',
+      hint = 'Ordre des retours arrière : celui du correctif de P0-B-23 (20261205e) d''abord, puis celui-ci, puis celui de P0-B-23 (20261204_documents_fichiers_orphelins).';
+  end if;
+end
+$garde$;
 
 create or replace function public.documents_stockage_ecriture(p_chemin text, p_operation text, p_proprietaire text default null)
 returns boolean
