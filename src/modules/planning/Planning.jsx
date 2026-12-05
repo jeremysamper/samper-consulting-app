@@ -57,6 +57,8 @@ import { ConfirmationCcnt, MarqueCcnt, PanneauCcnt } from './ConformiteCcnt.jsx'
 import { estDirection } from '../comptabilite/gardesCompta.js';
 import { readText, writeText } from '../../utils/storage.js';
 import { ecranOuvert } from '../statistiques/gardesStatistiques.js';
+import { isModuleActiveForEtab } from '../moduleConfig.js';
+import { BandeauRemplacer, CarteRemplacements, CLE_REMPLACEMENTS, FenetreRemplacer, peutRemplacer, useRemplacements } from '../remplacements/index.js';
 
 // Coût du personnel (direction seulement) : chargé à la demande, la lecture de
 // la Comptabilité ne part que pour qui voit les salaires.
@@ -324,6 +326,11 @@ const Planning = ({ user, etablissement, initialTab }) => {
   // Échanges de services (lot C2) : proposés dans Mes horaires, validés à
   // l'accueil par qui gère le planning.
   const echanges = useEchanges(etabId);
+  // Remplacer un absent (lot RH-R1) : fonction cochée par maison, gestes en base.
+  const remplacementsActifs = isModuleActiveForEtab(etablissement, CLE_REMPLACEMENTS);
+  const remplacements = useRemplacements({ etabId, actif: remplacementsActifs });
+  const [remplacerShiftId, setRemplacerShiftId] = React.useState(null);
+  const peutRemplacerShift = (shift) => peutRemplacer({ actif: remplacementsActifs, chef: canWrite, shift, aujourdhui: todayStr });
   // Ce qui s'affiche. planningEtab reste la base des écritures et des contrôles
   // de chevauchement : un horaire masqué existe toujours.
   const planningVisible = planningEtab.filter(s => !estMasque(s.userId));
@@ -1509,6 +1516,10 @@ const Planning = ({ user, etablissement, initialTab }) => {
           canWrite={canWrite}
           sansEquipe={canWrite && !employees.some(u => !['consultant', 'patron'].includes(u.role))}
           aValider={canWrite ? echangesRepris : []}
+          carteRemplacements={(
+            <CarteRemplacements service={remplacements} userId={user.id} chef={canWrite} nomDe={nomDe}
+              onValide={() => reloadShiftsRef.current?.()} onOuvrir={setRemplacerShiftId} style={{ marginBottom: 24 }} />
+          )}
           demandes={canWrite ? absencesEtab.demandes : []}
           absences={absencesVisibles}
           onDeciderDemande={absencesEtab.decider}
@@ -1909,6 +1920,9 @@ const Planning = ({ user, etablissement, initialTab }) => {
                       {canWrite && <button style={pls.ghostBtn} onClick={() => openPointageEdit(selectedShift)} title="Modifier manuellement les heures (oubli de pointage)">Corriger manuellement</button>}
                     </div>
                   )}
+                  {peutRemplacerShift(selectedShift) && (
+                    <BandeauRemplacer onClick={() => { setShowDetailModal(false); setRemplacerShiftId(selectedShift.id); }} />
+                  )}
                 </>
               ) : (
                 <div style={{ ...encadreStyle('alerte'), marginTop: 8, display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -1994,6 +2008,9 @@ const Planning = ({ user, etablissement, initialTab }) => {
               </div>
               <div><label style={pls.fieldLabel}>Poste / Tâche</label><input type="text" style={pls.fieldInput} value={editForm.poste} placeholder="Ex : Cuisine, Salle…" onChange={e => setEditForm({ ...editForm, poste: e.target.value })} /></div>
               <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)' }}>Durée : <strong>{dureeLisible(calcHeures(editForm.debut, editForm.fin, editForm.pause))}</strong></div>
+              {editForm.id && peutRemplacerShift(editForm) && (
+                <BandeauRemplacer onClick={() => { setShowEditModal(false); setRemplacerShiftId(editForm.id); }} />
+              )}
               <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', alignItems: 'center', marginTop: 4 }}>
                 {/* Suppression contextuelle de l'horaire en cours d'édition (pas un raccourci grille) */}
                 {editForm.id && canWrite && (
@@ -2007,6 +2024,12 @@ const Planning = ({ user, etablissement, initialTab }) => {
               </div>
             </div>
         </Fenetre>
+      )}
+
+      {/* Remplacer un absent (lot RH-R1) */}
+      {remplacerShiftId && (
+        <FenetreRemplacer shiftId={remplacerShiftId} service={remplacements} nomDe={nomDe}
+          onClose={() => setRemplacerShiftId(null)} onValide={() => reloadShiftsRef.current?.()} />
       )}
 
       {/* ═════════ MODALE RELEVÉ CCNT ═════════ */}

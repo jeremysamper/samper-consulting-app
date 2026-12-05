@@ -5,7 +5,7 @@ import { alertLegacy, notifyLegacy } from '../../legacy/legacyApi.js';
 import { dbService } from '../../services/dbService.js';
 import {
   navItems as NAV_ITEMS, defaultEtabModuleKeys, etabToggleableModules, optInModuleKeys,
-  TYPES_ETABLISSEMENT, estTypeSpa, estTypeHotel, modulesParDefautDuType, CATEGORIES_MENU,
+  TYPES_ETABLISSEMENT, estTypeSpa, estTypeHotel, modulesParDefautDuType, CATEGORIES_MENU, fonctionsActivables,
 } from '../../modules/moduleConfig.js';
 import { useModuleLabels } from '../../hooks/useModuleLabels.js';
 import { BoutonActions } from '../../components/ui/Fenetres.jsx';
@@ -32,8 +32,10 @@ const MODULE_GROUPS = CATEGORIES_MENU.filter((c) => etabToggleableModules.some((
 
 // Exactement les modules standard = null : les modules ajoutés plus tard à
 // l'app apparaîtront d'office pour cet établissement, comme avant le réglage.
+// Les fonctions à activer (lot RH-R1) sont gardées avec les modules.
+const CLES_GARDEES = [...ALL_MODULE_KEYS, ...fonctionsActivables.map((f) => f.permKey)];
 const normaliserModules = (keys) => {
-  const next = ALL_MODULE_KEYS.filter((key) => keys.includes(key));
+  const next = CLES_GARDEES.filter((key) => keys.includes(key));
   const standard = next.length === defaultEtabModuleKeys.length
     && defaultEtabModuleKeys.every((key) => next.includes(key));
   return standard ? null : next;
@@ -130,6 +132,25 @@ const EtabModulesPicker = ({ value, onChange, getLabel, sansTableauDeBord = fals
           </div>
         </div>
       ))}
+      <div style={{ marginTop:6 }}>
+        <div style={{ fontSize: 'var(--t1)', color:'var(--text3)', marginBottom:6 }}>Fonctions</div>
+        <div style={ps.moduleGrid}>
+          {fonctionsActivables.map((item) => {
+            const checked = selected.includes(item.permKey);
+            return (
+              <label key={item.id} style={{ ...ps.moduleChip, ...(checked ? ps.moduleChipOn : null) }}>
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  onChange={() => toggle(item.permKey)}
+                  style={{ width:18, height:18, margin:0, flexShrink:0, accentColor:'var(--accent)' }}
+                />
+                <span style={{ minWidth:0 }}>{item.label}<span style={{ color:'var(--text3)' }}> (à activer)</span></span>
+              </label>
+            );
+          })}
+        </div>
+      </div>
       <div style={{ fontSize: 'var(--t1)', color:'var(--text2)', marginTop:4 }}>{moduleCountLabel(value)}</div>
     </div>
   );
@@ -485,6 +506,23 @@ const Parametres = ({ user, etablissement }) => {
               })}
             </div>
           ))}
+          <div>
+            <div style={ps.groupeModules}>Fonctions</div>
+            {fonctionsActivables.map((item) => (
+              <div key={item.id} style={ps.moduleLigne} data-fonction-activable={item.permKey}>
+                <span style={{ flex:1, minWidth:0, fontSize: 'var(--t2)', color:'var(--text)' }}>
+                  {item.label}<span style={{ color:'var(--text3)' }}> (à activer)</span>
+                  <span style={{ display:'block', fontSize: 'var(--t1)', color:'var(--text2)' }}>{item.detail}</span>
+                </span>
+                <Interrupteur
+                  checked={selected.includes(item.permKey)}
+                  disabled={!canEdit}
+                  label={item.label}
+                  onChange={() => basculerModule(etabModules, item.permKey)}
+                />
+              </div>
+            ))}
+          </div>
           <div style={{ padding:'12px 20px', fontSize: 'var(--t1)', color:'var(--text2)' }}>{nbModules(valeur)}</div>
         </div>
       );

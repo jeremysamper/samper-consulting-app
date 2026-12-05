@@ -428,7 +428,15 @@ export const etabToggleableModules = navItems.filter((item) => !alwaysOnModuleKe
 // réglé (modules_actifs NULL) ne les voit donc pas : le spa n'apparaît pas au
 // Rucher le jour de sa mise en ligne, ni Hébergement et Étages aux hôtels déjà
 // en base tant que le consultant ne les a pas cochés.
-export const optInModuleKeys = ['spa', 'hebergement', 'etages', 'demandes', 'activites', 'passations', 'repas', 'technique', 'bons_cadeaux'];
+export const optInModuleKeys = ['spa', 'hebergement', 'etages', 'demandes', 'activites', 'passations', 'repas', 'technique', 'bons_cadeaux', 'remplacements'];
+
+// Fonctions à activer : une clé de modules_actifs sans entrée de menu, qui
+// allume une fonction dans un module (lot RH-R1 : « Remplacer un absent »
+// dans le Planning). Toujours « à activer » : NULL ne les allume pas. La base
+// lit la même clé (remplacement_actif).
+export const fonctionsActivables = [
+  { id: 'remplacements', permKey: 'remplacements', label: 'Remplacer un absent', detail: "Dans le Planning : proposer le service d'un absent à l'équipe." },
+];
 
 // Modules d'un établissement jamais réglé (modules_actifs NULL).
 export const defaultEtabModuleKeys = etabToggleableModules

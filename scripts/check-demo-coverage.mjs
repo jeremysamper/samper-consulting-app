@@ -52,6 +52,7 @@ const RELAIS = [
   { fichier: 'src/services/devisCatalogue.js', type: 'table', motif: /\bTABLE_[A-Z]+\s*=\s*('[a-z0-9_]+')/g },
   { fichier: 'src/services/personneService.js', type: 'rpc', motif: /\bappelerRpc\(\s*('[a-z0-9_]+')/g },
   { fichier: 'src/modules/planning/echanges.js', type: 'rpc', motif: /\bappeler\(\s*('[a-z0-9_]+')/g },
+  { fichier: 'src/modules/remplacements/remplacementsService.js', type: 'rpc', motif: /\bappeler\(\s*('[a-z0-9_]+')/g },
 ];
 
 // `.from(x)` d'un type natif n'est pas une table.

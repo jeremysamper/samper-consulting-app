@@ -189,6 +189,9 @@ function baseUneMaison() {
     absences: ABSENCES,
     contrats_travail: CONTRATS_TRAVAIL,
     echanges_horaires: genererEchanges(shifts),
+    // Remplacer un absent (lot RH-R1) : vide, la fonction est éteinte dans la démo.
+    remplacement_demandes: [],
+    remplacement_propositions: [],
     haccp_zones: HACCP_ZONES,
     haccp_creneaux: HACCP_CRENEAUX,
     haccp_ctrl_templates: HACCP_CTRL_TEMPLATES,

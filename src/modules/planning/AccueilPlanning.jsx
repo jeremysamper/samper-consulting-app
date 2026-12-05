@@ -25,6 +25,9 @@ import ATraiter from './ATraiter.jsx';
 //
 // « À traiter » (lot L5, ATraiter.jsx) : demandes de congé et échanges repris,
 // pour qui gère le planning, au-dessus des tuiles.
+//
+// « Remplacements » (lot RH-R1, carteRemplacements) : la proposition reçue par
+// l'employé et le suivi du chef, au-dessus de « À traiter ».
 // ─────────────────────────────────────────────────────────────────────────────
 
 const jourCH = (iso) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}`;
@@ -37,7 +40,7 @@ function etatDuJour(jour) {
   return <>hors planning, ajouté au planning à votre nom</>;
 }
 
-export default function AccueilPlanning({ jour, prochain, equipe, semaine, etats, heures, absents, canWrite, gerer, onPointer, onHoraires, onEquipe, onPlanning, sansEquipe = false, aValider = [], shifts = [], nomDe = () => '', onDecider = null, demandes = [], absences = [], onDeciderDemande = null }) {
+export default function AccueilPlanning({ jour, prochain, equipe, semaine, etats, heures, absents, canWrite, gerer, onPointer, onHoraires, onEquipe, onPlanning, sansEquipe = false, aValider = [], shifts = [], nomDe = () => '', onDecider = null, demandes = [], absences = [], onDeciderDemande = null, carteRemplacements = null }) {
   const [gererOuvert, setGererOuvert] = React.useState(false);
   const fermer = React.useCallback(() => setGererOuvert(false), []);
   const choix = gerer.filter(Boolean);
@@ -78,6 +81,8 @@ export default function AccueilPlanning({ jour, prochain, equipe, semaine, etats
             <p style={st.vide} data-planning-sans-equipe="">Votre équipe n'est pas encore dans l'app. Votre consultant crée le compte de chaque personne : envoyez-lui la liste, avec le rôle de chacun. Le planning se remplit ensuite ici.</p>
           </Panneau>
         )}
+        {/* Remplacer un absent (lot RH-R1) : propositions reçues, demandes suivies. */}
+        {carteRemplacements}
         {canWrite && (
           // Demandes de congé et échanges repris par un collègue (lots L5 et C2).
           <ATraiter

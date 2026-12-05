@@ -7,6 +7,7 @@ import { nettoyerQuestions } from '../reservation/questionsEnLigne.js';
 import { repartirFormule } from '../modules/caisse/formules.js';
 import { portionRendue } from '../modules/caisse/rupture.js';
 import { creerRpcControles, refusChambrePrete } from './gardesControles.js';
+import { evaluerCandidats, trierCandidats } from '../modules/remplacements/regles.js';
 
 const heureZurich = () => new Intl.DateTimeFormat('fr-CH', { timeZone: 'Europe/Zurich', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(new Date());
 const jourZurich = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Zurich', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -1416,6 +1417,118 @@ const RPC = {
     return null;
   },
 
+  // Remplacer un absent (lot RH-R1, migration 20261205_rh_remplacement) :
+  // mêmes gardes, mêmes messages et même évaluation des candidats (regles.js)
+  // que les fonctions de la base. Les messages internes partent aussi.
+  remplacement_candidats(ctx, a) {
+    const s = shiftRemplacement(ctx, a.p_shift_id);
+    gardeChefRemplacement(ctx, s.etablissement_id);
+    const d = demandeOuverteDe(ctx, s.id);
+    return {
+      shift: { id: s.id, date: s.date, debut: hhmm(s.debut), fin: hhmm(s.fin), poste: s.poste || null, absent_id: s.user_id, passe: s.date < jourZurich(), pointe: !!s.pointage_debut },
+      demande: d,
+      propositions: d ? propositionsDe(ctx, d.id).map((p) => ({ id: p.id, candidat_id: p.candidat_id, statut: p.statut, repondu_le: p.repondu_le })) : [],
+      candidats: trierCandidats(evaluerRemplacement(ctx, s)),
+    };
+  },
+  remplacement_proposer(ctx, a) {
+    const s = shiftRemplacement(ctx, a.p_shift_id);
+    gardeChefRemplacement(ctx, s.etablissement_id);
+    if (s.date < jourZurich()) throw new ErreurRpc('Cet horaire est passé.', '22023');
+    if (s.pointage_debut) throw new ErreurRpc('Cet horaire est déjà pointé.', '22023');
+    const note = String(a.p_message || '').trim() || null;
+    if (note && note.length > 300) throw new ErreurRpc('Le message dépasse 300 caractères.', '22023');
+    const ids = [...new Set((a.p_candidats || []).filter(Boolean))];
+    if (!ids.length) throw new ErreurRpc('Choisissez au moins une personne.', '22023');
+    if (ids.length > 20) throw new ErreurRpc('Vingt personnes au plus par envoi.', '22023');
+    const evals = new Map(evaluerRemplacement(ctx, s).map((e) => [e.candidat_id, e]));
+    for (const id of ids) {
+      if (!evals.get(id)?.eligible) throw new ErreurRpc(`${nomRemplacement(ctx, id)} n'est pas disponible pour ce remplacement.`, '22023');
+    }
+    let d = demandeOuverteDe(ctx, s.id);
+    if (d && d.statut === 'acceptee') throw new ErreurRpc('Quelqu\'un a déjà accepté. Validez ou annulez la demande.', '22023');
+    if (!d) {
+      d = ctx.inserer('remplacement_demandes', {
+        id: uuid(), etablissement_id: s.etablissement_id, shift_id: s.id, absent_id: s.user_id, jour: s.date, debut: hhmm(s.debut), fin: hhmm(s.fin),
+        poste: s.poste || null, statut: 'ouverte', remplacant_id: null, message: note, cree_par: ctx.uid, accepte_le: null, valide_par: null,
+        valide_le: null, annule_par: null, annule_le: null, created_at: maintenant(), updated_at: maintenant(),
+      });
+    }
+    const poste = String(s.poste || '').trim();
+    const texte = `Pouvez-vous remplacer ${nomRemplacement(ctx, s.user_id)} ${creneauRemplacement(s.date, s.debut, s.fin)}${poste ? ` (${poste})` : ''} ? Répondez dans le Planning : Accepter ou Refuser.${note ? `\n${note}` : ''}`;
+    const deja = new Set(propositionsDe(ctx, d.id).map((p) => p.candidat_id));
+    for (const id of ids) {
+      if (deja.has(id)) continue;
+      const e = evals.get(id);
+      ctx.inserer('remplacement_propositions', {
+        id: uuid(), demande_id: d.id, etablissement_id: s.etablissement_id, candidat_id: id, statut: 'envoyee',
+        raisons: { raisons: e.raisons, avertissements: e.avertissements, heures_semaine: e.heures_semaine, heures_contrat: e.heures_contrat },
+        repondu_le: null, created_at: maintenant(), updated_at: maintenant(),
+      });
+      messageRemplacement(ctx, ctx.uid, id, texte);
+    }
+    ctx.maj('remplacement_demandes', d, { updated_at: maintenant() });
+    return d.id;
+  },
+  remplacement_repondre(ctx, a) {
+    if (!ctx.uid) throw new ErreurRpc('Accès refusé.', '42501');
+    const p = (ctx.db.remplacement_propositions || []).find((x) => x.id === a.p_proposition_id);
+    const d = p && (ctx.db.remplacement_demandes || []).find((x) => x.id === p.demande_id);
+    if (!p || !d) throw new ErreurRpc('Proposition introuvable.', 'P0002');
+    if (p.candidat_id !== ctx.uid) throw new ErreurRpc('Cette proposition ne vous est pas adressée.', '42501');
+    const moi = profilDe(ctx);
+    if (!moi || moi.actif === false || !accesEtab(ctx, d.etablissement_id)) throw new ErreurRpc('Accès refusé.', '42501');
+    if (d.statut === 'annulee') throw new ErreurRpc('Cette demande a été annulée.', '22023');
+    if (['acceptee', 'validee'].includes(d.statut)) throw new ErreurRpc('Ce remplacement est déjà pourvu. Merci.', '22023');
+    if (p.statut !== 'envoyee') throw new ErreurRpc('Vous avez déjà répondu.', '22023');
+    const cr = creneauRemplacement(d.jour, d.debut, d.fin);
+    if (!a.p_accepter) {
+      ctx.maj('remplacement_propositions', p, { statut: 'refusee', repondu_le: maintenant(), updated_at: maintenant() });
+      messageRemplacement(ctx, ctx.uid, d.cree_par, `Je ne peux pas remplacer ${nomRemplacement(ctx, d.absent_id)} ${cr}.`);
+      return 'refusee';
+    }
+    const s = horaireInchange(ctx, d);
+    if (!s) throw new ErreurRpc('L\'horaire a changé. Cette demande n\'est plus valable.', '22023');
+    if (!evaluerRemplacement(ctx, s, ctx.uid)[0]?.eligible) throw new ErreurRpc('Vous n\'êtes plus disponible sur ce créneau.', '22023');
+    ctx.maj('remplacement_propositions', p, { statut: 'acceptee', repondu_le: maintenant(), updated_at: maintenant() });
+    ctx.maj('remplacement_demandes', d, { statut: 'acceptee', remplacant_id: ctx.uid, accepte_le: maintenant(), updated_at: maintenant() });
+    for (const autre of propositionsDe(ctx, d.id).filter((x) => x.id !== p.id && x.statut === 'envoyee')) {
+      ctx.maj('remplacement_propositions', autre, { statut: 'fermee', updated_at: maintenant() });
+      messageRemplacement(ctx, d.cree_par, autre.candidat_id, `Le remplacement ${cr} est pourvu. Merci.`);
+    }
+    messageRemplacement(ctx, ctx.uid, d.cree_par, `J'accepte de remplacer ${nomRemplacement(ctx, d.absent_id)} ${cr}. À valider dans le Planning.`);
+    return 'acceptee';
+  },
+  remplacement_valider(ctx, a) {
+    const d = demandeRemplacement(ctx, a.p_demande_id);
+    gardeChefRemplacement(ctx, d.etablissement_id);
+    if (d.statut !== 'acceptee' || !d.remplacant_id) throw new ErreurRpc('Personne n\'a encore accepté ce remplacement.', '22023');
+    const s = horaireInchange(ctx, d);
+    if (!s) throw new ErreurRpc('L\'horaire a changé depuis la demande. Annulez-la et recommencez.', '22023');
+    if (s.pointage_debut) throw new ErreurRpc('Cet horaire est déjà pointé.', '22023');
+    if (!evaluerRemplacement(ctx, s, d.remplacant_id)[0]?.eligible) {
+      throw new ErreurRpc(`${nomRemplacement(ctx, d.remplacant_id)} n'est plus disponible sur ce créneau.`, '22023');
+    }
+    ctx.maj('shifts', s, { user_id: d.remplacant_id, updated_at: maintenant() });
+    ctx.maj('remplacement_demandes', d, { statut: 'validee', valide_par: ctx.uid, valide_le: maintenant(), updated_at: maintenant() });
+    const cr = creneauRemplacement(d.jour, d.debut, d.fin);
+    messageRemplacement(ctx, ctx.uid, d.remplacant_id, `C'est validé : vous travaillez ${cr} à la place de ${nomRemplacement(ctx, d.absent_id)}.`);
+    messageRemplacement(ctx, ctx.uid, d.absent_id, `Votre service ${cr} est repris par ${nomRemplacement(ctx, d.remplacant_id)}.`);
+    return null;
+  },
+  remplacement_annuler(ctx, a) {
+    const d = demandeRemplacement(ctx, a.p_demande_id);
+    gardeChefRemplacement(ctx, d.etablissement_id);
+    if (!['ouverte', 'acceptee'].includes(d.statut)) throw new ErreurRpc('Cette demande est déjà close.', '22023');
+    ctx.maj('remplacement_demandes', d, { statut: 'annulee', annule_par: ctx.uid, annule_le: maintenant(), updated_at: maintenant() });
+    const cr = creneauRemplacement(d.jour, d.debut, d.fin);
+    for (const p of propositionsDe(ctx, d.id).filter((x) => ['envoyee', 'acceptee'].includes(x.statut))) {
+      messageRemplacement(ctx, ctx.uid, p.candidat_id, `La demande de remplacement ${cr} est annulée.`);
+      if (p.statut === 'envoyee') ctx.maj('remplacement_propositions', p, { statut: 'fermee', updated_at: maintenant() });
+    }
+    return null;
+  },
+
   // Export et effacement des données d'une personne (lot SI3, migration
   // 20261104_export_effacement_personne_2) : consultant et patron actifs de
   // l'établissement du client ; l'effacement anonymise, les lignes restent.
@@ -1571,6 +1684,77 @@ function codeBonDemo(ctx) {
     const code = `${c.slice(0, 4)}-${c.slice(4)}`;
     if (!ctx.db.caisse_bons_cadeaux.some((b) => b.code === code)) return code;
   }
+}
+
+// ── Remplacer un absent (lot RH-R1) ─────────────────────────────────────────
+const hhmm = (t) => String(t || '').slice(0, 5);
+const JOURS_REMPLACEMENT = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+function creneauRemplacement(jour, debut, fin) {
+  const [y, m, j] = String(jour).split('-').map(Number);
+  const nom = JOURS_REMPLACEMENT[new Date(Date.UTC(y, m - 1, j)).getUTCDay()];
+  return `${nom} ${String(jour).slice(8, 10)}.${String(jour).slice(5, 7)} de ${hhmm(debut)} à ${hhmm(fin)}`;
+}
+function nomRemplacement(ctx, id) {
+  const p = profilDe(ctx, id);
+  return (p && `${p.prenom || ''} ${p.nom || ''}`.trim()) || 'un collègue';
+}
+function shiftRemplacement(ctx, id) {
+  const s = ctx.db.shifts.find((x) => x.id === id);
+  if (!s) throw new ErreurRpc('Horaire introuvable.', 'P0002');
+  return s;
+}
+function demandeRemplacement(ctx, id) {
+  const d = (ctx.db.remplacement_demandes || []).find((x) => x.id === id);
+  if (!d) throw new ErreurRpc('Demande introuvable.', 'P0002');
+  return d;
+}
+const demandeOuverteDe = (ctx, shiftId) => (ctx.db.remplacement_demandes || []).find((d) => d.shift_id === shiftId && ['ouverte', 'acceptee'].includes(d.statut)) || null;
+const propositionsDe = (ctx, demandeId) => (ctx.db.remplacement_propositions || []).filter((p) => p.demande_id === demandeId);
+function gardeChefRemplacement(ctx, etab) {
+  const p = profilDe(ctx);
+  if (!p || p.actif === false || !accesEtab(ctx, etab) || !gerePlanning(ctx)) {
+    throw new ErreurRpc('Seules les personnes qui gèrent le planning remplacent un absent.', '42501');
+  }
+  const e = (ctx.db.etablissements || []).find((x) => x.id === etab);
+  if (!Array.isArray(e?.modules_actifs) || !e.modules_actifs.includes('remplacements')) {
+    throw new ErreurRpc('Remplacer un absent n\'est pas activé dans cet établissement.', '42501');
+  }
+}
+// L'horaire de la demande, s'il n'a pas changé depuis (personne, jour, heures).
+function horaireInchange(ctx, d) {
+  const s = ctx.db.shifts.find((x) => x.id === d.shift_id);
+  if (!s || s.user_id !== d.absent_id || s.date !== d.jour || hhmm(s.debut) !== hhmm(d.debut) || hhmm(s.fin) !== hhmm(d.fin)) return null;
+  return s;
+}
+// Groupe de planning d'une personne : son rattachement, sinon la famille de
+// son rôle (même règle que planning_groupe_de).
+function groupePlanningDe(ctx, userId, etab) {
+  const m = (ctx.db.planning_groupe_membres || []).find((x) => x.etablissement_id === etab && x.user_id === userId);
+  if (m) return m.groupe_id;
+  const role = profilDe(ctx, userId)?.role;
+  const famille = ['serveur', 'hote'].includes(role) ? 'salle' : ['cuisinier', 'resp_cuisine'].includes(role) ? 'cuisine' : null;
+  return famille ? ((ctx.db.planning_groupes || []).find((g) => g.etablissement_id === etab && g.famille === famille)?.id || null) : null;
+}
+function evaluerRemplacement(ctx, s, candidat = null) {
+  const etab = s.etablissement_id;
+  return evaluerCandidats({
+    shift: { ...s, debut: hhmm(s.debut), fin: hhmm(s.fin) },
+    profils: ctx.db.profiles,
+    shifts: ctx.db.shifts,
+    absences: (ctx.db.absences || []).filter((x) => x.etablissement_id === etab),
+    contrats: ctx.db.contrats_travail || [],
+    groupeDe: (id) => groupePlanningDe(ctx, id, etab),
+    nomGroupe: (g) => (ctx.db.planning_groupes || []).find((x) => x.id === g)?.nom || null,
+    postes: (ctx.db.pointage_postes || []).filter((x) => x.etablissement_id === etab).map((x) => x.user_id),
+    candidat,
+  });
+}
+// Message interne, mêmes conditions que la base : destinataire différent et actif.
+function messageRemplacement(ctx, de, a, texte) {
+  if (!de || !a || de === a) return;
+  const r = profilDe(ctx, a);
+  if (!r || r.actif === false) return;
+  ctx.inserer('private_messages', { id: uuid(), sender_id: de, recipient_id: a, message: String(texte).slice(0, 4000), created_at: maintenant(), read_at: null });
 }
 
 function echangeDe(ctx, id) {
