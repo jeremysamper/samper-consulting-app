@@ -13,7 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { creerSimulacre, lireJournal, masquer, PORT_SIMULACRE } from '../simulacre/simulacre.mjs';
-import { psql, sqlTexte } from './outils.mjs';
+import { persona, psql, sqlTexte } from './outils.mjs';
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
 const ESSAI = `essai-p0a1-${Date.now()}`;
@@ -94,6 +94,43 @@ test('notification simulée : une réservation en ligne déclenche push_nouvelle
   assert.ok(!fs.readFileSync(journal, 'utf8').includes(secretPush), 'le secret n\'apparaît nulle part dans le journal');
   const reponse = await attendre(() => psql(`select status_code || ' ' || content::text from net._http_response where content::text like '%nouvelle_resa%' order by id desc limit 1;`));
   assert.match(reponse, /^200 .*"simule":true/, 'pg_net a reçu la réponse simulée');
+});
+
+// PV-23 (B1-QA, QA-L-c ; P0-B-20 section 18) : second appel de la fonction
+// notifications par la base, l'avis « plats prêts » de la caisse
+// (caisse_ligne_pret_avis). Ticket d'essai (test = true) ouvert au nom d'un
+// compte désactivé : la base adresse l'avis à ce compte et appelle la fonction ;
+// le tri des membres actifs se fait dans la fonction notifications, qui ne
+// tourne pas en local (lecture de code ; remise sur un appareil en PV-33).
+test('PV-23 : avis « plats prêts » de la caisse, appelé par la base, reçu et journalisé ; destinataire désactivé gardé par la base (tri des membres actifs laissé à la fonction)', async () => {
+  psql(`insert into public.push_config (id, contact) values (1, ${sqlTexte(`essai:${ESSAI}`)}) on conflict (id) do nothing;`);
+  const secret = psql('select secret_interne from public.push_config where id = 1;');
+  const ticket = psql('select gen_random_uuid();');
+  const ligne = psql('select gen_random_uuid();');
+  const desactive = persona('desactive_alpha').id;
+  assert.equal(psql(`select actif::text from public.profiles where id = ${sqlTexte(desactive)};`), 'false', 'persona désactivé du jeu de données');
+  const avant = lireJournal(journal).length;
+  try {
+    psql(`insert into public.caisse_tickets (id, etablissement_id, statut, ouvert_par, test) values (${sqlTexte(ticket)}, 'etab-alpha', 'ouvert', ${sqlTexte(desactive)}, true);
+insert into public.caisse_lignes (id, ticket_id, libelle, quantite, prix_unitaire) values (${sqlTexte(ligne)}, ${sqlTexte(ticket)}, 'Essai PV-23', 1, 10);
+update public.caisse_lignes set statut = 'envoye', envoye_at = now() where id = ${sqlTexte(ligne)};
+update public.caisse_lignes set pret_at = now() where id = ${sqlTexte(ligne)};`);
+    assert.equal(psql(`select destinataire || '|' || etat from public.caisse_prets_avis where ligne_id = ${sqlTexte(ligne)};`), `${desactive}|a_envoyer`,
+      'constat figé : avis adressé à l\'ouvreur du ticket, compte désactivé compris');
+    const recu = await attendre(() => lireJournal(journal).slice(avant).find((e) => e.type === 'notification' && e.corps?.ticketId === ticket));
+    assert.ok(recu, 'la notification est arrivée au simulacre');
+    assert.equal(recu.corps.action, 'plats_prets');
+    assert.equal(recu.corps.secret, '[masqué]', 'secret masqué au journal');
+    assert.equal(recu.statut, 200);
+    assert.ok(!fs.readFileSync(journal, 'utf8').includes(secret), 'le secret n\'apparaît nulle part dans le journal');
+  } finally {
+    psql(`set session_replication_role = replica;
+delete from public.caisse_prets_avis where ticket_id = ${sqlTexte(ticket)};
+delete from public.caisse_lignes where ticket_id = ${sqlTexte(ticket)};
+delete from public.caisse_tickets where id = ${sqlTexte(ticket)};
+set session_replication_role = origin;`);
+  }
+  assert.equal(psql(`select (select count(*) from public.caisse_tickets where id = ${sqlTexte(ticket)}) + (select count(*) from public.caisse_lignes where ticket_id = ${sqlTexte(ticket)}) + (select count(*) from public.caisse_prets_avis where ticket_id = ${sqlTexte(ticket)});`), '0', 'ticket d\'essai retiré');
 });
 
 test('SMS simulé : envoi à l\'adresse de la passerelle donnée par la base, reçu et journalisé', async () => {
