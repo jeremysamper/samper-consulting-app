@@ -215,9 +215,10 @@ test('cycle de vie : les sept clés d\'historique sont en RESTRICT, les réglage
       from pg_constraint c join pg_attribute a on a.attrelid = c.conrelid and a.attnum = c.conkey[1]
      where c.contype = 'f' and c.confrelid = 'public.profiles'::regclass and c.confdeltype in ('c', 'r')) t;`);
   assert.equal(cles, CLES_ATTENDUES);
-  // SET NULL et NO ACTION inchangés.
+  // SET NULL et NO ACTION inchangés. RESTRICT : les sept clés de la migration
+  // et les trois de RH-R1 (CLES_ATTENDUES).
   assert.equal(psql(`select string_agg(confdeltype::text || count, ',' order by confdeltype) from (
-    select confdeltype, count(*) from pg_constraint where contype = 'f' and confrelid = 'public.profiles'::regclass group by 1) t;`), 'a20,c12,n35,r7');
+    select confdeltype, count(*) from pg_constraint where contype = 'f' and confrelid = 'public.profiles'::regclass group by 1) t;`), 'a20,c12,n35,r10');
   assert.equal(psql(`select position('P0-B-01 : historique RH conservé' in prosrc) > 0 and position('WHEN foreign_key_violation THEN' in prosrc) > 0
     from pg_proc where oid = 'public.handle_user_delete()'::regprocedure;`), 't');
 });
