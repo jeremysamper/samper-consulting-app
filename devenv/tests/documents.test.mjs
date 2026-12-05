@@ -456,11 +456,12 @@ const EMPREINTE = `(select 'p:' || md5(coalesce(string_agg(schemaname || '.' || 
   || ' j:' || coalesce((select c.relrowsecurity || '|' || coalesce(array_to_string(c.relacl, ','), '') from pg_class c where c.oid = to_regclass('public.documents_fichiers_retires')), 'absent')`;
 const MIGRATION_23 = fichier('20261204_documents_fichiers_orphelins.sql');
 const RETOUR_23 = fichier('20261204_documents_fichiers_orphelins.rollback.sql');
-// P0-B-24-CORRECTIF (étapes 1 à 3) est posé par-dessus dans la base locale : ses
-// policies lisent user_peut_ouvrir et son étape 2 réécrit les deux fonctions du
-// stockage. Les séquences ci-dessous le retirent d'abord (ordre sûr : 3, 2, 1)
-// et le reposent à la fin, dans la même transaction annulée.
-const P24 = ['20261205b_achats_documents_droits', '20261205c_achats_pieces_confidentialite', '20261205d_inventaire_droits_gestes'];
+// P0-B-24-CORRECTIF (étapes 1 à 3) et le correctif de P0-B-23 (20261205e) sont
+// posés par-dessus dans la base locale : les policies de P0-B-24 lisent
+// user_peut_ouvrir, son étape 2 et le correctif réécrivent les deux fonctions du
+// stockage. Les séquences ci-dessous les retirent d'abord (ordre sûr : correctif,
+// 3, 2, 1) et les reposent à la fin, dans la même transaction annulée.
+const P24 = ['20261205b_achats_documents_droits', '20261205c_achats_pieces_confidentialite', '20261205d_inventaire_droits_gestes', '20261205e_documents_fichiers_correctif'];
 const SANS_24 = () => [...P24].reverse().map((m) => sansTransaction(fichier(`${m}.rollback.sql`))).join('\n') + '\nset local search_path to default;';
 const AVEC_24 = () => P24.map((m) => sansTransaction(fichier(`${m}.sql`))).join('\n') + '\nset local search_path to default;';
 // Indice des deux refus (P0-B-E3-PRE, décision D6) : lu dans la sortie de psql (ligne HINT).

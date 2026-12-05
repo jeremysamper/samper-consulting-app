@@ -1,0 +1,229 @@
+// Migration 20261205e_documents_fichiers_correctif (P0-B-23, correctif ;
+// décisions L-C-1 et L-C-2 du Lead) : rejeu, retour arrière, reprise, gardes
+// de forme et de droits, garde d'ordre du retour arrière, refus du rejeu de
+// P0-B-23 et de l'étape 2 de P0-B-24 par-dessus.
+//
+// Chaque essai se construit dans une transaction psql annulée à la fin : rien
+// n'est jamais validé. L'état livré est relu après chaque essai. Phase schéma
+// seulement (DDL sur des objets partagés), base locale seulement, aucune
+// donnée. Le comportement (QALC-1 à QALC-4 corrigés) est prouvé par
+// stockage-deplacements.test.mjs (QA-B3) et documents-reserves-p0b23.test.mjs
+// (QA-B6).
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { psql, testSchema } from './outils.mjs';
+
+const fichier = (nom) => new URL(`../../supabase/migrations/${nom}`, import.meta.url);
+// Les migrations posent un search_path local ; l'essai le rend après chacune,
+// pour que les relevés se lisent toujours sous le même.
+const sql = (nom) => `${fs.readFileSync(fichier(nom), 'utf8').split(/\r?\n/)
+  .filter((l) => !/^\s*(begin|commit)\s*;\s*$/i.test(l)).join('\n')}
+set local search_path to default;`;
+
+const EX = sql('20261205e_documents_fichiers_correctif.sql');
+const RX = sql('20261205e_documents_fichiers_correctif.rollback.sql');
+const E2 = sql('20261205c_achats_pieces_confidentialite.sql');
+const R2 = sql('20261205c_achats_pieces_confidentialite.rollback.sql');
+const M23 = sql('20261204_documents_fichiers_orphelins.sql');
+const R23 = sql('20261204_documents_fichiers_orphelins.rollback.sql');
+// Témoin : le même retour arrière sans sa garde d'ordre.
+const RX_SANS_GARDE = RX.replace(/do \$garde\$[\s\S]*?\$garde\$;/, '');
+// Une forme inconnue de document_fichier_lisible : la définition du correctif,
+// corps retouché d'une ligne de commentaire.
+const DEF_LECTURE_INCONNUE = (() => {
+  const texte = fs.readFileSync(fichier('20261205e_documents_fichiers_correctif.sql'), 'utf8');
+  const debut = texte.indexOf('create or replace function public.document_fichier_lisible');
+  const fin = texte.indexOf('\n$$;', debut);
+  return texte.slice(debut, fin + 4).replace(/\r?\nbegin\r?\n/, '\nbegin\n  -- variante inconnue\n');
+})();
+
+// Empreintes des corps (md5 sans retour chariot).
+const APRES = {
+  document_fichier_lisible: 'c66095ec9a638c6d9938e37d5132078e',
+  documents_stockage_ecriture: '2c634a148540051dbfd949eaa02f7f35',
+  documents_garde_fichier: 'f20e2afc6d46899d599db5d5584df532',
+};
+const AVANT = {
+  document_fichier_lisible: '1bb3f759968c15f449baec80f25d8a73',
+  documents_stockage_ecriture: 'c11565f410853be28e0f34834508f61c',
+  documents_garde_fichier: '12a2138a95431d1fadc5e7f637f038c5',
+};
+const POLICIES_P0B23 = '796190aa121ad28a59296569e9106a61';
+
+const FONCTIONS = `(select coalesce(string_agg(p.proname || ':' || md5(replace(p.prosrc, chr(13), '')) || ':' || p.prosecdef || ':' || coalesce(array_to_string(p.proconfig, ','), '-') || ':' || coalesce(array_to_string(p.proacl, ','), '-'), ' ' order by p.proname), '')
+    from pg_proc p where p.pronamespace = 'public'::regnamespace
+     and p.proname in ('document_fichier_lisible', 'documents_stockage_ecriture', 'documents_garde_fichier', 'document_objet_visible'))`;
+const POLICIES_DOCUMENTS = `(select coalesce(md5(string_agg(p.policyname || '/' || p.cmd || '/' || array_to_string(p.roles, ',') || '/' || coalesce(p.qual, '-') || '/' || coalesce(p.with_check, '-'), ';' order by p.policyname)), '-')
+    from pg_policies p where p.schemaname = 'storage' and p.tablename = 'objects' and p.policyname like 'documents\\_storage\\_%')`;
+const POLICIES_STOCKAGE = `(select coalesce(md5(string_agg(p.policyname || '/' || p.cmd || '/' || array_to_string(p.roles, ',') || '/' || coalesce(p.qual, '-') || '/' || coalesce(p.with_check, '-'), ';' order by p.policyname)), '-')
+    from pg_policies p where p.schemaname = 'storage' and p.tablename = 'objects')`;
+const DECLENCHEURS = `(select coalesce(string_agg(t.tgname || ':' || t.tgenabled::text, ',' order by t.tgname), '') from pg_trigger t where t.tgrelid = 'public.documents'::regclass and not t.tgisinternal)`;
+const ROLES = `(select count(*) from pg_roles where rolname like 'essai\\_qalc\\_%')`;
+const ETAT = `select ${FONCTIONS} || '#' || ${POLICIES_DOCUMENTS} || '#' || ${POLICIES_STOCKAGE} || '#' || ${DECLENCHEURS} || '#' || ${ROLES};`;
+const DONNEES = `(select md5(coalesce((select string_agg(to_jsonb(d)::text, ',' order by d.id) from public.documents d), '')
+  || coalesce((select string_agg(to_jsonb(r)::text, ',' order by r.storage_path, r.retire_le) from public.documents_fichiers_retires r), '')
+  || (select count(*) from storage.objects where bucket_id = 'documents')::text))`;
+
+const lignes = (sortie) => Object.fromEntries(sortie.split(/\r?\n/).map((l) => /^([a-z_0-9]+)=(.*)$/.exec(l)).filter(Boolean).map((m) => [m[1], m[2]]));
+const champ = (etat, nomFonction) => {
+  const m = new RegExp(`(?:^| )${nomFonction}:([0-9a-f]{32}):(true|false):([^:]*):(\\S*)`).exec(etat);
+  return m ? { md5: m[1], definer: m[2], config: m[3], acl: m[4] } : null;
+};
+const REFUS_FORME = /ERROR:\s+DOCUMENTS_CORRECTIF_FORME/;
+const REFUS_DROITS = /ERROR:\s+DOCUMENTS_CORRECTIF_DROITS/;
+const REFUS_RETOUR = /ERROR:\s+DOCUMENTS_CORRECTIF_RETOUR_FORME[\s\S]*HINT:\s+Ordre des retours arrière : celui-ci d'abord, puis celui de l'étape 2 de P0-B-24 \(20261205c\), puis celui de P0-B-23/;
+
+/** Joue une préparation puis un fichier, dans une transaction annulée. */
+function essayer(preparation, migration) {
+  try {
+    psql(`begin;
+${preparation}
+${migration}
+rollback;`);
+    return null;
+  } catch (e) {
+    return String(e.stderr || e.message);
+  }
+}
+
+let depart;
+
+testSchema('état de départ (base synchronisée) : le correctif en place, trois fonctions à l\'empreinte d\'après, document_objet_visible hors de l\'API, policies de P0-B-23', () => {
+  depart = psql(ETAT);
+  const [fonctions, policies] = depart.split('#');
+  for (const [f, md5] of Object.entries(APRES)) {
+    const c = champ(fonctions, f);
+    assert.equal(c?.md5, md5, `${f} : empreinte d'après`);
+    assert.equal(c.definer, 'true', `${f} : SECURITY DEFINER`);
+    assert.equal(c.config, 'search_path=""', `${f} : search_path vide`);
+  }
+  assert.match(champ(fonctions, 'document_fichier_lisible').acl, /(^|,)authenticated=X\//, 'lecture exécutable par authenticated (les policies l\'appellent avec ses droits)');
+  assert.match(champ(fonctions, 'documents_stockage_ecriture').acl, /(^|,)authenticated=X\//);
+  for (const f of ['document_fichier_lisible', 'documents_stockage_ecriture', 'documents_garde_fichier', 'document_objet_visible']) {
+    assert.doesNotMatch(champ(fonctions, f).acl, /(^|,)(anon)?=X\//, `${f} : ni anon ni PUBLIC`);
+  }
+  assert.doesNotMatch(champ(fonctions, 'document_objet_visible').acl, /(^|,)authenticated=/, 'document_objet_visible : plus exécutable par authenticated');
+  assert.doesNotMatch(champ(fonctions, 'documents_garde_fichier').acl, /(^|,)authenticated=/);
+  assert.equal(policies, POLICIES_P0B23, 'policies documents_storage_* de P0-B-23, inchangées');
+});
+
+testSchema('rejeu idempotent ; retour arrière qui rend les trois fonctions de l\'étape 2 de P0-B-24 et de P0-B-23 et l\'exécution de document_objet_visible à authenticated ; retour rejouable ; reprise identique ; policies et données inchangées', () => {
+  const r = lignes(psql(`begin;
+select 'donnees=' || ${DONNEES};
+${EX}
+select 'rejeu=' || (${ETAT.slice(7, -1)});
+${RX}
+select 'retour=' || (${ETAT.slice(7, -1)});
+${RX}
+select 'retour2=' || (${ETAT.slice(7, -1)});
+${EX}
+select 'reprise=' || (${ETAT.slice(7, -1)});
+select 'donnees_fin=' || ${DONNEES};
+rollback;`));
+  assert.equal(r.rejeu, depart, 'rejeu : état livré inchangé');
+  const [fRetour, polRetour, stockageRetour, declRetour] = r.retour.split('#');
+  const [, polDepart, stockageDepart, declDepart] = depart.split('#');
+  for (const [f, md5] of Object.entries(AVANT)) {
+    const c = champ(fRetour, f);
+    assert.equal(c?.md5, md5, `retour : ${f} de l'étape 2 ou de P0-B-23`);
+    assert.equal(`${c.definer}:${c.config}`, 'true:search_path=""');
+    assert.equal(c.acl, champ(depart.split('#')[0], f).acl, `retour : ${f}, mêmes droits d'exécution`);
+  }
+  assert.match(champ(fRetour, 'document_objet_visible').acl, /(^|,)authenticated=X\//, 'retour : document_objet_visible exécutable par authenticated, comme avant');
+  assert.equal(`${polRetour}#${stockageRetour}#${declRetour}`, `${polDepart}#${stockageDepart}#${declDepart}`, 'retour : policies du stockage et déclencheurs de documents inchangés');
+  assert.equal(r.retour2, r.retour, 'retour rejouable');
+  assert.equal(r.reprise, depart, 'reprise identique à l\'état livré');
+  assert.equal(r.donnees_fin, r.donnees, 'aucune donnée touchée');
+  assert.equal(psql(ETAT), depart, 'état livré relu après l\'essai');
+});
+
+testSchema('le retour arrière rend exactement l\'état que posent P0-B-23 puis l\'étape 2 de P0-B-24, reconstruits dans la même transaction (corps, attributs, droits d\'exécution)', () => {
+  const r = lignes(psql(`begin;
+${RX}
+select 'retour=' || ${FONCTIONS};
+${R2}
+${R23}
+${M23}
+${E2}
+select 'reconstruit=' || ${FONCTIONS};
+rollback;`));
+  assert.equal(r.reconstruit, r.retour);
+  assert.equal(psql(ETAT), depart);
+});
+
+testSchema('gardes de forme : étape 2 retirée, P0-B-23 retirée, policies du stockage changées, corps inconnu, lecture en SECURITY INVOKER : refus nommés, rien n\'est fait', () => {
+  const cas = [
+    [`${RX}\n${R2}`, /DOCUMENTS_CORRECTIF_FORME : document_fichier_lisible, documents_stockage_ecriture ou documents_garde_fichier n'est ni sous la forme/],
+    [`${RX}\n${R2}\n${R23}`, /DOCUMENTS_CORRECTIF_FORME : une fonction ou le journal de P0-B-23 manque/],
+    [`drop policy documents_storage_select on storage.objects;
+create policy documents_storage_select on storage.objects for select to authenticated using (bucket_id = 'documents');`, /DOCUMENTS_CORRECTIF_FORME : les policies documents_storage_\* ne sont pas celles de P0-B-23/],
+    [DEF_LECTURE_INCONNUE, /DOCUMENTS_CORRECTIF_FORME : document_fichier_lisible, documents_stockage_ecriture ou documents_garde_fichier n'est ni sous la forme/],
+    ['alter function public.document_fichier_lisible(text, text, timestamptz) security invoker;', /DOCUMENTS_CORRECTIF_FORME : document_fichier_lisible, documents_stockage_ecriture ou documents_garde_fichier n'est ni sous la forme/],
+  ];
+  for (const [preparation, attendu] of cas) {
+    const refus = essayer(preparation, EX);
+    assert.match(refus || '', REFUS_FORME, `refus de forme attendu : ${refus}`);
+    assert.match(refus || '', attendu, `refus nommé attendu : ${refus}`);
+  }
+  assert.equal(psql(ETAT), depart);
+});
+
+testSchema('gardes de droits : document_objet_visible ou documents_garde_fichier exécutable par authenticated, lecture exécutable par anon (chaque fois par un rôle hérité) : transaction annulée, aucun rôle d\'essai restant', () => {
+  const heritage = (fonction, role) => `create role essai_qalc_heritage nologin;
+grant execute on function ${fonction} to essai_qalc_heritage;
+grant essai_qalc_heritage to ${role};`;
+  const cas = [
+    heritage('public.document_objet_visible(text)', 'authenticated'),
+    heritage('public.documents_garde_fichier()', 'authenticated'),
+    heritage('public.document_fichier_lisible(text, text, timestamptz)', 'anon'),
+    heritage('public.documents_stockage_ecriture(text, text, text)', 'anon'),
+  ];
+  for (const preparation of cas) {
+    const refus = essayer(preparation, EX);
+    assert.match(refus || '', REFUS_DROITS, `refus nommé attendu : ${refus}`);
+  }
+  assert.equal(psql(ETAT), depart, 'aucun rôle d\'essai restant');
+});
+
+testSchema('garde d\'ordre du retour arrière : refusé après le retour de l\'étape 2, ou de l\'étape 2 et de P0-B-23 (refus nommé, ordre rappelé) ; témoin : sans la garde, il reposait l\'étape 2 par-dessus le retour', () => {
+  for (const preparation of [R2, `${R2}\n${R23}`]) {
+    const refus = essayer(preparation, RX);
+    assert.match(refus || '', REFUS_RETOUR, `refus nommé attendu : ${refus}`);
+  }
+  const r = lignes(psql(`begin;
+${R2}
+select 'apres_r2=' || ${FONCTIONS};
+${RX_SANS_GARDE}
+select 'temoin=' || ${FONCTIONS};
+rollback;`));
+  assert.notEqual(champ(r.apres_r2, 'document_fichier_lisible').md5, AVANT.document_fichier_lisible, 'après le retour de l\'étape 2 : lecture de P0-B-23');
+  assert.equal(champ(r.temoin, 'document_fichier_lisible').md5, AVANT.document_fichier_lisible, 'témoin : l\'étape 2 revenait par le retour du correctif');
+  assert.equal(psql(ETAT), depart);
+});
+
+testSchema('ordre sûr des retours arrière : le correctif, l\'étape 2 de P0-B-24 puis P0-B-23 passent dans cet ordre', () => {
+  const r = lignes(psql(`begin;
+${RX}
+${R2}
+${R23}
+select 'fin=' || (to_regprocedure('public.document_fichier_lisible(text, text, timestamp with time zone)') is null) || ':' || (to_regprocedure('public.documents_garde_fichier()') is null);
+rollback;`));
+  assert.equal(r.fin, 'true:true', 'P0-B-23 retirée : fonctions de lecture et de rattachement absentes');
+  assert.equal(psql(ETAT), depart);
+});
+
+testSchema('rejeu de P0-B-23 et de l\'étape 2 de P0-B-24 par-dessus le correctif : refusés par leur propre garde, rien ne change ; procédure : retour du correctif, rejeu, correctif reposé à l\'identique', () => {
+  const refus23 = essayer('', M23);
+  assert.match(refus23 || '', /DETAIL:\s+DOCUMENTS_ORPHELINS_REJEU_REFUSE/, `refus nommé attendu : ${refus23}`);
+  const refus2 = essayer('', E2);
+  assert.match(refus2 || '', /ACHATS_PIECES_FORME : documents_stockage_ecriture ou document_fichier_lisible n'est ni sous la forme/, `refus nommé attendu : ${refus2}`);
+  assert.equal(psql(ETAT), depart, 'rien n\'est fait');
+  const r = lignes(psql(`begin;
+${RX}
+${E2}
+${EX}
+select 'procedure=' || (${ETAT.slice(7, -1)});
+rollback;`));
+  assert.equal(r.procedure, depart, 'correctif reposé : état livré');
+  assert.equal(psql(ETAT), depart);
+});

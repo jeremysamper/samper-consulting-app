@@ -1256,6 +1256,57 @@
         "validation": "devenv/tests/achats-inventaire-audit.test.mjs (comportement), devenv/tests/achats-inventaire-garde.test.mjs (schéma), devenv/tests/documents.test.mjs, devenv/tests/confidentialite-documents.test.mjs, devenv/tests/desactivation.test.mjs, devenv/scripts/audit-p0b24-matrice.mjs.",
         "retourArriere": "20261205d_inventaire_droits_gestes.rollback.sql retire le déclencheur et sa fonction, rend les policies de inventaires et des journaux à leur forme de P0-B-20 et les trois RPC à leur définition de l'instantané (SECURITY INVOKER, search_path public, pg_temp, mêmes droits) ; la colonne raison reste (additive). À jouer avant le retour arrière de P0-B-11."
       }
+    },
+    {
+      "id": "20261205e_documents_fichiers_correctif",
+      "source": {
+        "gitCommit": "8bf53737f9482e29c82ae7dd612a79af4478a8d8",
+        "gitRef": "hi-b1qa (lot P0-B-23 correctif, branche poussée sans déploiement)",
+        "chemin": "supabase/migrations/20261205e_documents_fichiers_correctif.sql",
+        "blob": "ac6de342ec058171147cf9d5d986cf2ff659744a"
+      },
+      "sha256": "cdf07a9c71369e78466739107b954d29f6929eeacccd34c59c0288424f03f973",
+      "sha256Local": "cdf07a9c71369e78466739107b954d29f6929eeacccd34c59c0288424f03f973",
+      "fichierLocal": "20261202100025_app_20261205e_documents_fichiers_correctif.sql",
+      "dependances": [
+        "20261204_documents_fichiers_orphelins",
+        "20261205c_achats_pieces_confidentialite"
+      ],
+      "adaptations": [],
+      "inspection": {
+        "statut": "approuvee",
+        "date": "2026-12-05",
+        "par": "lot P0-B-23 correctif (décisions L-C-1 et L-C-2 du Lead, revues d22ec83d et 9187a65c)",
+        "constats": [
+          "documents_stockage_ecriture : la règle « destination » (WITH CHECK d'un remplacement ou d'un déplacement) demande, hors dossier achats, un objet déjà présent au nouveau nom, lu dans l'instantané de la requête : un déplacement vers un chemin référencé dont le fichier manque est refusé, aussi d'une maison à l'autre (QALC-1) ; le remplacement sur place reste permis. Texte des policies inchangé.",
+          "document_fichier_lisible : les arguments (propriétaire, date de création) ne valent que s'ils sont ceux d'un objet présent à ce chemin, sinon seule l'exception d'un dépôt de l'heure par la personne connectée, avec ses droits de dépôt, répond vrai (QALC-3) ; l'exception de dépôt se ferme quand une ligne a été retirée après le dépôt (QALC-2) ; l'exception du journal demande un retrait postérieur à la création de l'objet (QALC-4).",
+          "documents_garde_fichier : un fichier déposé puis rattaché à une ligne retirée ne se rattache plus à une ligne neuve (QALC-2, rattachement).",
+          "document_objet_visible : exécution retirée à PUBLIC, anon et authenticated (QALC-3) ; elle reste appelée par les fonctions SECURITY DEFINER. document_fichier_lisible reste exécutable par authenticated : les policies l'appellent avec les droits de l'appelant.",
+          "Gardes : DOCUMENTS_CORRECTIF_FORME refuse si les trois fonctions ne sont ni sous la forme de l'étape 2 de P0-B-24 et de P0-B-23 ni sous celle d'après, hors SECURITY DEFINER au search_path vide, si une fonction ou le journal manque, ou si les policies documents_storage_* ne sont pas celles de P0-B-23 ; DOCUMENTS_CORRECTIF_DROITS annule si les empreintes ou les droits d'exécution d'après ne sont pas obtenus. lock_timeout de 3 s. Retour arrière gardé sur l'ordre (DOCUMENTS_CORRECTIF_RETOUR_FORME).",
+          "Constat résiduel QALE-1 transmis au Lead : le dépôt lui-même et documents_stockage_ecriture en RPC disent encore à un gestionnaire si une ligne cachée occupe un chemin exact (inhérent au contrôle d'insertion) ; document_visible en RPC répond vrai pour un identifiant inconnu ; course possible sur la réutilisation d'un chemin pendant une suppression."
+        ]
+      },
+      "production": {
+        "statut": "non-appliquee",
+        "preuves": [
+          "Écrite dans le lot local P0-B-23 correctif le 05.12.2026, branche hi-b1qa ; application en production par Jérémy seulement, sur son feu vert écrit, hors service, après ses dépendances (docs/human-intelligence/P0-B-23-CORRECTIF-2026-12-05.md)."
+        ]
+      },
+      "effets": [
+        "fonction:public.document_fichier_lisible",
+        "fonction:public.document_objet_visible",
+        "fonction:public.documents_garde_fichier",
+        "fonction:public.documents_stockage_ecriture"
+      ],
+      "livraison": {
+        "etapeProduction": "à fixer à l'intégration, hors service, sur feu vert écrit de Jérémy ; ordre : P0-B-11, P0-B-23, puis l'étape 2 de P0-B-24 (20261205c), puis ce correctif",
+        "prerequisFonctionnels": [
+          "Ses dépendances ne sont pas en production au 05.12.2026 : P0-B-23 (20261204_documents_fichiers_orphelins) et l'étape 2 de P0-B-24 (20261205c_achats_pieces_confidentialite).",
+          "Aucun front requis : le front en ligne et les anciens bundles ne déplacent aucun fichier et lisent comme avant."
+        ],
+        "validation": "devenv/tests/documents-fichiers-correctif.test.mjs (schéma), devenv/tests/stockage-deplacements.test.mjs (QA-B3), devenv/tests/documents-reserves-p0b23.test.mjs (QA-B6), devenv/tests/achats-inventaire-garde.test.mjs, devenv/tests/documents.test.mjs, devenv/tests/confidentialite-documents.test.mjs, e2e/pwa/achats-export-fiduciaire.pwa.mjs.",
+        "retourArriere": "20261205e_documents_fichiers_correctif.rollback.sql rend documents_stockage_ecriture et document_fichier_lisible de l'étape 2 de P0-B-24, documents_garde_fichier de P0-B-23 et l'exécution de document_objet_visible à authenticated ; il rouvre QALC-1 à QALC-4. À jouer avant le retour arrière de l'étape 2 de P0-B-24 et avant celui de P0-B-23 : sa garde refuse sinon."
+      }
     }
   ],
   "sandboxOverlays": [

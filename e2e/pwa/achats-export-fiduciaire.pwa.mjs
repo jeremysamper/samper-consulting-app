@@ -1,15 +1,15 @@
 // PV-06 (plan B1-QA ; QA-L-b, puis batterie en QA-L-c, décision L-B-7) : export
 // fiduciaire avant et après les étapes 1 à 3 de P0-B-24 (20261205b à
-// 20261205d), sur le V2 installé et la base locale de la chaîne, verrou
-// réservé. Issues imposées.
+// 20261205d) et le correctif de P0-B-23 (20261205e), sur le V2 installé et la
+// base locale de la chaîne, verrou réservé. Issues imposées.
 //
 //   npm run test:pwa (après node devenv/scripts/generations-pwa.mjs)
 //
 // Même jeu de données : trois factures d'Alpha du mois en cours, une de Bêta.
 // Le patron d'Alpha exporte le CSV par les boutons (« Export fiduciaire »,
-// « CSV ») avec les trois migrations posées ; puis leurs retours arrière sont
-// joués en local (d, c, b), la page est rechargée, l'export refait ; puis les
-// migrations sont reposées (b, c, d). Les deux fichiers sont comparés ligne à
+// « CSV ») avec les quatre migrations posées ; puis leurs retours arrière sont
+// joués en local (e, d, c, b), la page est rechargée, l'export refait ; puis les
+// migrations sont reposées (b, c, d, e). Les deux fichiers sont comparés ligne à
 // ligne. Dans la batterie, la garde d'état relit R-02 à R-06 et R-18 avant
 // chaque commande : l'empreinte de ces relevés est prise avant les retours
 // arrière et doit être retrouvée après la repose, sans quoi le parcours échoue
@@ -29,7 +29,7 @@ import {
 test.describe.configure({ mode: 'serial' });
 
 const RACINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const MIGRATIONS = ['20261205b_achats_documents_droits', '20261205c_achats_pieces_confidentialite', '20261205d_inventaire_droits_gestes'];
+const MIGRATIONS = ['20261205b_achats_documents_droits', '20261205c_achats_pieces_confidentialite', '20261205d_inventaire_droits_gestes', '20261205e_documents_fichiers_correctif'];
 const A = 'etab-alpha';
 const B = 'etab-beta';
 const L = sqlTexte;
@@ -116,7 +116,7 @@ test.afterAll(async () => {
   fs.writeFileSync(sortie, `${JSON.stringify(constat, null, 2)}\n`);
 });
 
-test('PV-06 : export fiduciaire CSV identique avec et sans 20261205b à 20261205d (retours arrière locaux, puis migrations reposées)', async () => {
+test('PV-06 : export fiduciaire CSV identique avec et sans 20261205b à 20261205e (retours arrière locaux, puis migrations reposées)', async () => {
   const apres = await exporterCsv('avec-b-c-d');
   const empreinte = () => empreinteEnsemble(releverLocal(GARDE_BATTERIE), GARDE_BATTERIE);
   const garde = empreinte();

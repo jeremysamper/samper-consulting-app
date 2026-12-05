@@ -3,11 +3,12 @@
 // (« Validation finale de B1, tests ajoutés par la revue de P0-B-11 »).
 // Opérations réelles du service Storage local, vrais jetons locaux.
 //
-// Ligne 4 (déplacement vers un chemin référencé dont le fichier manque) :
-// l'attendu « refusé » ne tient pas. Le test fige le comportement présent et
-// l'annonce (constat QALC-1, point d'arrêt de QA-B3 : correctif par une
-// opération serveur, avec P0-B-23, décision du Lead). Ligne 9 : risque
-// documenté, figé de même.
+// Lignes 4 et 5 (déplacement vers un chemin référencé dont le fichier manque) :
+// figées en QA-L-c (constat QALC-1), refusées depuis le correctif de P0-B-23
+// (20261205e_documents_fichiers_correctif, décision L-C-1 du Lead) : le nouveau
+// nom d'un remplacement ou d'un déplacement doit être celui d'un objet déjà
+// présent, seul un remplacement sur place passe. Ligne 9 : risque documenté et
+// accepté (L-C-3), figé.
 //
 // Base locale seulement. Fichiers, lignes et comptes d'essai marqués, retirés
 // à la fin ; après chaque refus, objet, contenu et ligne sont relus.
@@ -60,22 +61,26 @@ test('QA-B3, D2 ligne 3, déplacement vers un chemin occupé : refusé, aucun é
   assert.deepEqual(await contenu(dest.chemin), AUTRE, 'destination non écrasée');
 });
 
-test('QA-B3, D2 ligne 4, constat QALC-1 (point d\'arrêt) : déplacement vers un chemin référencé dont le fichier manque ACCEPTÉ pour le patron ; la ligne source pointe ensuite vers un fichier absent (attendu du backlog : refusé)', async () => {
+test("QA-B3, D2 ligne 4, déplacement vers un chemin référencé dont le fichier manque : refusé au patron et au consultant (QALC-1 corrigé) ; source, ligne d'origine et ligne de destination inchangées, aucun objet sous le chemin référencé", async () => {
   const src = await fichierSuivi();
   const dest = `${A}/${nom('reference')}.pdf`;
   const autre = ligneSeule(dest);
   assert.equal(existe(dest), false, 'la ligne référence un fichier absent');
-  const r = await s('patron_alpha').move(src.chemin, dest);
-  assert.equal(r.error, null, 'constat figé : le déplacement passe (WITH CHECK « destination » : tout chemin suivi par une ligne de la maison)');
-  assert.equal(existe(src.chemin), false, 'la source a disparu');
-  assert.equal(existe(dest), true, 'le fichier est sous le chemin de l\'autre ligne');
-  assert.equal(ligne(src.doc), `${A}|-|${src.chemin}`, 'la ligne d\'origine pointe vers un fichier absent');
+  for (const cle of ['patron_alpha', 'consultant']) {
+    const r = await s(cle).move(src.chemin, dest);
+    assert.match(r.error?.message || '', /row-level security/, `${cle} : refusé par la règle de destination (${JSON.stringify(r.error)})`);
+  }
+  assert.equal(existe(src.chemin), true, 'la source reste');
+  assert.equal(existe(dest), false, "rien sous le chemin de l'autre ligne");
+  assert.equal(ligne(src.doc), `${A}|-|${src.chemin}`, "la ligne d'origine pointe toujours vers son fichier");
   assert.equal(ligne(autre), `${A}|-|${dest}`);
-  assert.deepEqual(await contenu(dest), PDF);
-  assert.ok((await s('cuisinier_alpha').move(dest, src.chemin)).error, 'sans le droit Modifier, refusé');
+  assert.deepEqual(await contenu(src.chemin), PDF);
+  assert.ok((await s('cuisinier_alpha').move(src.chemin, dest)).error, 'sans le droit Modifier, refusé');
+  assert.equal((await s('patron_alpha').update(src.chemin, AUTRE, TYPE)).error, null, 'le remplacement sur place reste permis');
+  assert.deepEqual(await contenu(src.chemin), AUTRE);
 });
 
-test('QA-B3, D2 ligne 5, déplacement entre deux maisons accessibles au consultant : refusé vers un chemin libre, dans les deux sens (déjà couvert par documents.test.mjs, gardé) ; constat QALC-1 : ACCEPTÉ vers un chemin référencé de l\'autre maison dont le fichier manque, le fichier d\'Alpha passe dans Bêta', async () => {
+test("QA-B3, D2 ligne 5, déplacement entre deux maisons accessibles au consultant : refusé vers un chemin libre, dans les deux sens (déjà couvert par documents.test.mjs, gardé), et vers un chemin référencé de l'autre maison dont le fichier manque (QALC-1 corrigé) ; le fichier d'Alpha reste dans Alpha", async () => {
   const a = await fichierSuivi(A);
   const b = await fichierSuivi(B);
   assert.ok((await s('consultant').move(a.chemin, `${B}/${nom('vers-beta')}.pdf`)).error);
@@ -84,11 +89,11 @@ test('QA-B3, D2 ligne 5, déplacement entre deux maisons accessibles au consulta
   const versRef = `${B}/${nom('ref-beta')}.pdf`;
   const ligneBeta = ligneSeule(versRef, B);
   const r = await s('consultant').move(a.chemin, versRef);
-  assert.equal(r.error, null, 'constat figé : même cause que la ligne 4, la destination n\'est contrôlée que par l\'existence d\'une ligne de sa maison');
-  assert.ok(!existe(a.chemin) && existe(versRef), 'le fichier d\'Alpha est sous un chemin de Bêta');
-  assert.equal(ligne(a.doc), `${A}|-|${a.chemin}`, 'la ligne d\'Alpha pointe vers un fichier absent');
+  assert.match(r.error?.message || '', /row-level security/, `refusé par la règle de destination (${JSON.stringify(r.error)})`);
+  assert.ok(existe(a.chemin) && !existe(versRef), "le fichier d'Alpha reste dans Alpha, rien sous le chemin de Bêta");
+  assert.equal(ligne(a.doc), `${A}|-|${a.chemin}`);
   assert.equal(ligne(ligneBeta), `${B}|-|${versRef}`);
-  assert.ok((await s('patron_alpha').move(versRef, a.chemin)).error, 'le patron d\'Alpha, sans accès à Bêta, ne le ramène pas');
+  assert.deepEqual(await contenu(a.chemin), PDF);
 });
 
 test('QA-B3, D2 ligne 6, documents.storage_path modifié puis déplacement : la réécriture du chemin est refusée (42501 DOCUMENTS_FICHIER_NON_RATTACHABLE), le déplacement qui suivrait aussi ; aucun contournement', async () => {

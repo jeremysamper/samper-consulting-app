@@ -430,10 +430,11 @@ test('P0-B-23 puis P0-B-24, pièces d\'achat : une pièce sans document n\'est p
 
 testSchema('migration : rejeu idempotent, retour arrière (le défaut revient), rejeu du retour, reprise ; aucune donnée touchée', async () => {
   const sansTransaction = (f) => fs.readFileSync(f, 'utf8').split(/\r?\n/).filter((l) => !/^\s*(begin|commit)\s*;\s*$/i.test(l)).join('\n');
-  // P0-B-24-CORRECTIF est posé par-dessus dans la base locale, et P0-B-23 refuse
-  // son rejeu sous l'étape 2 (D-24C-2). La séquence retire d'abord P0-B-24
-  // (ordre sûr : 3, 2, 1) et le repose à la fin, dans la même transaction annulée.
-  const P24 = ['20261205b_achats_documents_droits', '20261205c_achats_pieces_confidentialite', '20261205d_inventaire_droits_gestes'];
+  // P0-B-24-CORRECTIF et le correctif de P0-B-23 (20261205e) sont posés par-dessus
+  // dans la base locale, et P0-B-23 refuse son rejeu sous l'un comme sous l'autre
+  // (D-24C-2). La séquence les retire d'abord (ordre sûr : correctif, 3, 2, 1) et
+  // les repose à la fin, dans la même transaction annulée.
+  const P24 = ['20261205b_achats_documents_droits', '20261205c_achats_pieces_confidentialite', '20261205d_inventaire_droits_gestes', '20261205e_documents_fichiers_correctif'];
   const SANS_24 = [...P24].reverse().map((m) => sansTransaction(fichier(`${m}.rollback.sql`))).join('\n') + '\nset local search_path to default;';
   const AVEC_24 = P24.map((m) => sansTransaction(fichier(`${m}.sql`))).join('\n') + '\nset local search_path to default;';
   const orphelin = `${A}/${nom('migration')}.pdf`;

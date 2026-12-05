@@ -61,7 +61,8 @@ export const MARCHE = [
   {
     etat: 'avant-chaine',
     retours: [
-      '20261203_absences_motifs_expand', '20261205d_inventaire_droits_gestes', '20261205c_achats_pieces_confidentialite',
+      '20261203_absences_motifs_expand', '20261205e_documents_fichiers_correctif', '20261205d_inventaire_droits_gestes',
+      '20261205c_achats_pieces_confidentialite',
       '20261205b_achats_documents_droits', '20261203_comptes_desactives', '20261204_documents_fichiers_orphelins',
       '20261203_documents_ecriture_droits', '20261203_hotel_affectation_garde', '20261203_historiques_rh_restrict',
     ],

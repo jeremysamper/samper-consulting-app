@@ -4,6 +4,10 @@
 //   20261205b_achats_documents_droits (étape 1)
 //   20261205c_achats_pieces_confidentialite (étape 2)
 //   20261205d_inventaire_droits_gestes (étape 3)
+// et, posé par-dessus l'étape 2, le correctif de P0-B-23 (QALC-1 à QALC-4) :
+//   20261205e_documents_fichiers_correctif
+// Il change les deux fonctions de l'étape 2 : chaque essai de l'étape 2 commence
+// par son retour arrière (RX) et le compare à l'état de l'étape 2 seule.
 //
 // Chaque essai se construit dans une transaction psql annulée à la fin : rien
 // n'est jamais validé. L'état livré est relu après chaque essai. Phase schéma
@@ -23,6 +27,8 @@ const E1 = sql('20261205b_achats_documents_droits.sql');
 const R1 = sql('20261205b_achats_documents_droits.rollback.sql');
 const E2 = sql('20261205c_achats_pieces_confidentialite.sql');
 const R2 = sql('20261205c_achats_pieces_confidentialite.rollback.sql');
+const EX = sql('20261205e_documents_fichiers_correctif.sql');
+const RX = sql('20261205e_documents_fichiers_correctif.rollback.sql');
 const E3 = sql('20261205d_inventaire_droits_gestes.sql');
 const R3 = sql('20261205d_inventaire_droits_gestes.rollback.sql');
 const R23 = sql('20261204_documents_fichiers_orphelins.rollback.sql');
@@ -126,8 +132,10 @@ rollback;`));
   assert.equal(psql(ETAT), depart, 'état livré relu après l\'essai');
 });
 
-testSchema('étape 2 : rejeu idempotent ; retour arrière qui rend les deux fonctions de P0-B-23 à l\'identique ; retour rejouable ; reprise identique', () => {
+testSchema('étape 2 (sous le correctif retiré) : rejeu idempotent ; retour arrière qui rend les deux fonctions de P0-B-23 à l\'identique ; retour rejouable ; reprise identique ; le correctif se repose à l\'identique', () => {
   const r = lignes(psql(`begin;
+${RX}
+select 'etape2=' || ${ETAT2};
 ${E2}
 select 'rejeu=' || ${ETAT2};
 ${R2}
@@ -136,14 +144,18 @@ ${R2}
 select 'retour2=' || ${ETAT2};
 ${E2}
 select 'reprise=' || ${ETAT2};
+${EX}
+select 'correctif=' || ${ETAT2};
 rollback;`));
-  const e2 = depart.split('#')[1];
+  const e2 = r.etape2;
+  assert.notEqual(e2, depart.split('#')[1], 'le correctif change les deux fonctions de l\'étape 2');
   assert.equal(r.rejeu, e2);
   assert.equal(empreinte(r.retour, 'document_fichier_lisible'), STOCKAGE_P0B23.document_fichier_lisible, 'retour : document_fichier_lisible de P0-B-23');
   assert.equal(empreinte(r.retour, 'documents_stockage_ecriture'), STOCKAGE_P0B23.documents_stockage_ecriture, 'retour : documents_stockage_ecriture de P0-B-11');
   assert.equal(r.retour.replace(/[0-9a-f]{32}/g, 'x'), e2.replace(/[0-9a-f]{32}/g, 'x'), 'retour : mêmes attributs et mêmes droits d\'exécution');
   assert.equal(r.retour2, r.retour);
   assert.equal(r.reprise, e2);
+  assert.equal(r.correctif, depart.split('#')[1], 'correctif reposé : état livré');
   assert.equal(psql(ETAT), depart);
 });
 
@@ -175,14 +187,16 @@ rollback;`));
   assert.equal(psql(ETAT), depart);
 });
 
-testSchema('depuis l\'état d\'avant les trois étapes : 1, 2 puis 3 donnent exactement l\'état livré', () => {
+testSchema('depuis l\'état d\'avant les trois étapes et le correctif : 1, 2, 3 puis le correctif donnent exactement l\'état livré', () => {
   const r = lignes(psql(`begin;
+${RX}
 ${R3}
 ${R2}
 ${R1}
 ${E1}
 ${E2}
 ${E3}
+${EX}
 select 'etat=' || ${ETAT1} || '#' || ${ETAT2} || '#' || ${ETAT3} || '#' || ${ROLES};
 rollback;`));
   assert.equal(r.etat, depart);
@@ -210,12 +224,14 @@ testSchema('étape 1, gardes de droits : anon avec un droit sur la table, ou aut
 });
 
 testSchema('étape 2, gardes de forme et de droits : sans P0-B-23, ou policies du stockage changées : refus nommé ; exécution ouverte à anon par un rôle hérité : transaction annulée', () => {
-  const sansP0b23 = essayer(`${R2}\n${R23}`, E2);
+  const sansP0b23 = essayer(`${RX}\n${R2}\n${R23}`, E2);
   assert.match(sansP0b23 || '', /ACHATS_PIECES_FORME/, `refus nommé attendu : ${sansP0b23}`);
-  const stockage = essayer(`drop policy documents_storage_select on storage.objects;
+  const stockage = essayer(`${RX}
+drop policy documents_storage_select on storage.objects;
 create policy documents_storage_select on storage.objects for select to authenticated using (bucket_id = 'documents');`, E2);
   assert.match(stockage || '', /ACHATS_PIECES_FORME : les policies documents_storage_\*/, `refus nommé attendu : ${stockage}`);
-  const anon = essayer(`create role essai_p0b24_heritage nologin;
+  const anon = essayer(`${RX}
+create role essai_p0b24_heritage nologin;
 grant execute on function public.document_fichier_lisible(text, text, timestamptz) to essai_p0b24_heritage;
 grant essai_p0b24_heritage to anon;`, E2);
   assert.match(anon || '', /ACHATS_PIECES_DROITS/, `refus nommé attendu : ${anon}`);
@@ -277,15 +293,17 @@ testSchema('étape 3b, P0-B-23 : son rejeu sous l\'étape 2 est refusé par un r
 });
 
 testSchema('étape 3b, P0-B-23 : chaque repère refuse seul (écriture de l\'étape 2 avec la lecture de P0-B-23 ; lecture d\'une forme inconnue avec l\'écriture de P0-B-11)', () => {
-  const hybride = essayer(DEF_LECTURE_23, M23);
+  const hybride = essayer(`${RX}\n${DEF_LECTURE_23}`, M23);
   assert.match(hybride || '', REFUS_23, 'documents_stockage_ecriture de l\'étape 2 suffit à refuser');
-  const inconnue = essayer(`${R2}\n${DEF_LECTURE_INCONNUE}`, M23);
+  const inconnue = essayer(`${RX}\n${R2}\n${DEF_LECTURE_INCONNUE}`, M23);
   assert.match(inconnue || '', REFUS_23, 'un corps de document_fichier_lisible inconnu est refusé');
   assert.equal(psql(ETAT), depart);
 });
 
 testSchema('étape 3b, P0-B-23 : rejeu permis après le retour arrière de l\'étape 2 ; première application et rejeu permis ; l\'étape 2 se repose ensuite à l\'identique', () => {
   const r = lignes(psql(`begin;
+${RX}
+select 'etape2=' || ${ETAT2};
 ${R2}
 select 'sans2=' || ${ETAT2};
 ${M23}
@@ -307,7 +325,7 @@ rollback;`));
   assert.equal(r.sans23, 'true', 'retour arrière de P0-B-23 : fonction de lecture retirée');
   assert.equal(r.premiere, r.sans2, 'première application : forme de P0-B-23');
   assert.equal(r.premiere_rejeu, r.sans2, 'rejeu de la première application');
-  assert.equal(r.reprise, depart.split('#')[1], 'étape 2 reposée : état livré');
+  assert.equal(r.reprise, r.etape2, 'étape 2 reposée : état de l\'étape 2 seule (correctif retiré)');
   assert.equal(psql(ETAT), depart);
 });
 
