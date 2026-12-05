@@ -1,7 +1,7 @@
 {
   "description": "Empreintes attendues des relevés R-01 à R-18 de B1-QA (QA-PAR-1), calculées sur la base locale par devenv/scripts/releves-attendus.mjs calculer. Lues par les interventions A à D (sql, comparer).",
   "calcule": "2026-12-05",
-  "commit": "0e426984c6ce124d609fd0d256e0d51f502e3158",
+  "commit": "f7d46295c2fd7c2143c4f63c0d696b45a9ee28ba",
   "manifesteSha256": "cc13d7b833b1aa144cf91bc294cc97bbac3859b93529c82fa724ca3f6882b7b8",
   "format": "Empreinte d'une requête : md5, calculé par Postgres, des rangées converties en texte (t::text), triées en collation \"C\", jointes par un saut de ligne (releves.mjs, requeteEmpreinte). Empreinte d'un relevé : md5 des empreintes de ses requêtes, jointes par un saut de ligne. Seuls les relevés de nature schema se comparent par empreinte ; les autres ont un attendu par règle.",
   "limites": [
@@ -605,7 +605,7 @@
       "titre": "Fonctions que la chaîne crée (R11)",
       "intervention": "A",
       "nature": "schema",
-      "attendu": "Aucune ligne avant la chaîne (empreinte de l'état avant-chaine). Une ligne document_fichier_lisible : M4 refuserait, arrêt. Toute autre ligne : arrêt de la migration qui la crée.",
+      "attendu": "Empreinte de l'état de l'intervention. Intervention A (avant-m6, L-QAP0-3) : les sept fonctions posées par M1 à M5 (document_fichier_lisible, documents_garde_etablissement, documents_garde_fichier, documents_noter_retrait, documents_stockage_ecriture, hotel_verif_affectation, user_peut_ouvrir), aucune de M6 à M15. Avant la chaîne : aucune ligne. Une de ces fonctions à une autre empreinte : arrêt, lecture de son corps sur accord. Toute autre ligne : arrêt de la migration qui la crée.",
       "requetes": [
         "select p.oid::regprocedure as fonction, md5(replace(pg_get_functiondef(p.oid), chr(13), '')) as empreinte\n  from pg_proc p join pg_namespace n on n.oid = p.pronamespace\n where n.nspname = 'public' and p.proname = any (array[\n   'document_fichier_lisible', 'documents_stockage_ecriture', 'user_peut_ouvrir', 'documents_garde_etablissement',\n   'documents_garde_fichier', 'documents_noter_retrait', 'absence_motif_corriger', 'absences_motif_ecrire',\n   'absences_motif_neutre', 'hotel_verif_affectation', 'shifts_verif_affectation', 'shifts_verif_chevauchement',\n   'inventaires_garde', 'achats_documents_garde_colonnes', 'compatibilite_lire', 'planning_appliquer',\n   'planning_annuler', 'planning_supprimer', 'planning_refus', 'planning_resultat', 'planning_verifier_acteur'])\n order by 1;"
       ],
@@ -688,7 +688,7 @@
       "titre": "Parité des fonctions que la chaîne remplace ou lit",
       "intervention": "A",
       "nature": "schema",
-      "attendu": "Empreinte de l'état de l'intervention. Requête 2 : corps de handle_user_delete (prosrc, LF) à ffd278622ef64f823a03be4608400568 avant M1, mesuré comme la garde de M1. Un écart arrête la migration qui remplace la fonction.",
+      "attendu": "Empreinte de l'état de l'intervention. Requête 2 : corps de handle_user_delete (prosrc, LF) à ffd278622ef64f823a03be4608400568 avant M1, mesuré comme la garde de M1 ; après M1 (intervention A, avant-m6), le corps posé par M1. Un écart arrête la migration qui remplace la fonction.",
       "requetes": [
         "select p.oid::regprocedure as fonction, p.prosecdef as definer, p.proconfig as reglages,\n       md5(replace(pg_get_functiondef(p.oid), chr(13), '')) as empreinte,\n       has_function_privilege('anon', p.oid, 'EXECUTE') as anon,\n       has_function_privilege('authenticated', p.oid, 'EXECUTE') as authenticated\n  from pg_proc p join pg_namespace n on n.oid = p.pronamespace\n where n.nspname = 'public' and p.proname = any (array[\n   'handle_user_delete', 'appel_battement', 'echange_retirer', 'peut_pointer_pour', 'pointer_arrivee',\n   'pointer_depart', 'pointer_offline', 'inventaire_modifier_ligne', 'inventaire_saisir_stock',\n   'inventaire_saisir_stock_zone', 'document_visible', 'document_objet_visible', 'user_can_access_etab',\n   'current_user_role', 'user_peut_gerer'])\n order by 1;",
         "select p.oid::regprocedure as fonction, md5(replace(p.prosrc, chr(13), '')) as corps_lf\n  from pg_proc p where p.oid = to_regprocedure('public.handle_user_delete()');"
@@ -1116,7 +1116,7 @@
       "titre": "Clés vers profiles et déclencheur de suppression d'Auth (P0-B-01)",
       "intervention": "B",
       "nature": "schema",
-      "attendu": "Les sept clés de M1 sous leur nom, en c (CASCADE) avant M1 ; on_auth_user_deleted présent avec sa fonction. Jérémy décide du GO de M1.",
+      "attendu": "Les sept clés de M1 sous leur nom, en c (CASCADE) avant M1 ; on_auth_user_deleted présent avec sa fonction. Jérémy décide du GO de M1. Intervention A (avant-m6) : les sept clés en r et les trois de RH-R1 en r (empreinte de l'état).",
       "requetes": [
         "select c.conrelid::regclass as table_, c.conname, c.confdeltype as mode\n  from pg_constraint c where c.contype = 'f' and c.confrelid = 'public.profiles'::regclass order by 1, 2;",
         "select tgname, tgenabled, tgfoid::regprocedure as fonction, (tgtype & 2) > 0 as avant\n  from pg_trigger where tgrelid = 'auth.users'::regclass and not tgisinternal order by 1;"
