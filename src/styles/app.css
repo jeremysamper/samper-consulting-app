@@ -2765,24 +2765,27 @@ html[data-mouvement="reduit"] .ui-card--clickable:active,
    tablette. Il reste visible quand la tête de la catégorie est sortie de la
    vue et suit le dépli de la liste. Sans z-index : les lignes passent devant
    le fond, la pilule et l'entrée choisie gardent leur ordre. Le fond déborde
-   de 10 px autour des cercles et son rayon vaut celui d'un cercle (22 px)
+   de 4 px autour des cercles et son rayon vaut celui d'un cercle (22 px)
    plus cet écart : ses coins sont concentriques aux cercles et aux pilules.
-   Les marges de la liste lui font sa place. Le fil vertical posé d'abord sur
-   son bord gauche a été retiré le 05.12.2026 (« ça fait bizarre »). */
+   À la tablette, il prend la largeur des libellés, et assez de marge en bas
+   pour qu'un libellé de deux lignes ne touche pas l'arrondi. Les marges de
+   la liste lui font sa place. Le 05.12.2026, le fil vertical posé d'abord
+   sur son bord gauche a été retiré (« ça fait bizarre ») et le fond
+   resserré, de 10 à 4 px (« la largeur est trop grosse »). */
 .sc-menu-modules,
 .sc-barre-modules { position: relative; }
-.sc-menu-modules { margin: 8px 0 6px; }
-.sc-barre-modules { margin: 6px 0 4px; }
+.sc-menu-modules { margin: 2px 0 0; }
+.sc-barre-modules { margin: 4px 0; }
 .sc-menu-modules::before,
 .sc-barre-modules::before {
   content: '';
   position: absolute;
-  border-radius: 32px;
+  border-radius: 26px;
   background: var(--selection);
   pointer-events: none;
 }
-.sc-menu-modules::before { inset: -10px -10px -6px; }
-.sc-barre-modules::before { inset: -10px -2px -12px; }
+.sc-menu-modules::before { inset: -4px -4px 0; }
+.sc-barre-modules::before { inset: -8px 0 -12px; }
 /* Survol d'un module posé sur le fond : --piste, l'aplat de sélection s'y
    confondrait. */
 @media (hover: hover) {
