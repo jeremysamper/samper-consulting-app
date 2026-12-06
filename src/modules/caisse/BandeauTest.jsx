@@ -7,14 +7,10 @@ import { Btn } from '../../components/ui/index.jsx';
 // tant que le poste est en mode test, collé en haut pendant le défilement.
 // Il se lit sans la couleur : un picto, le mot en capitales, un cadre en
 // tirets. La sortie est à un tap.
-// Mode formation (03.12.2026) : toute la maison s'exerce jusqu'au vrai
-// démarrage. Pas de sortie ici : le consultant termine la formation dans les
-// réglages de la caisse.
 // Chaque morceau de texte vit dans son propre noeud (traduction du DOM).
 // ─────────────────────────────────────────────────────────────────────────────
 
-export default function BandeauTest({ onQuitter, enCours = false, formation = false }) {
-  if (formation) return <p role="status" data-caisse-test="formation" style={{ margin: '0 0 6px', fontSize: 12, color: 'var(--text2)' }}>Formation · Ventes d’exercice</p>;
+export default function BandeauTest({ onQuitter, enCours = false }) {
   return (
     <div style={st.rail} data-caisse-test="">
       <div style={st.bandeau} role="status">

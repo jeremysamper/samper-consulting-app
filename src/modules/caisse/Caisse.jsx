@@ -840,12 +840,11 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
   // y entre par la page des réglages seule : ni l'accueil ni le ticket n'y
   // mènent plus.
 
-  // Bandeau du mode test : en tête de chaque écran de la caisse, sans exception.
-  const bandeauTest = serviceMobile && modeTest
-    ? <p className="service-test-label" role="status">{enFormation ? 'Formation · Ventes d’exercice' : 'Mode test · Ventes d’exercice'}</p>
-    : modeTest
-      ? <BandeauTest formation={enFormation} onQuitter={enFormation ? null : quitterModeTest} enCours={testEnCours} />
-      : null;
+  const bandeauTest = modeTest && !enFormation && (
+    serviceMobile
+      ? <p className="service-test-label" role="status">Mode test · Ventes d’exercice</p>
+      : <BandeauTest onQuitter={quitterModeTest} enCours={testEnCours} />
+  );
 
   // ── Le plan de salle, écran d'arrivée (17.11.2026) ──
   // Toutes les actions en barre au-dessus du plan, qui prend la hauteur qui
