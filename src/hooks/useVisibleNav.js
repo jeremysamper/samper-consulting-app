@@ -29,7 +29,7 @@ import { entreeMenuVisible } from '../modules/points/bareme.js';
 
 const AUCUN_DEFAUT = {};
 
-export function useVisibleNav({ user, etablissement, perms }) {
+export function useVisibleNav({ user, etablissement, perms, telephone = false }) {
   const DEMO_DATA = getDemoData();
   const { order: navOrder } = useNavOrder();
   const menuConfig = useMenuConfig({ etabId: etablissement?.id, userId: user?.id });
@@ -81,7 +81,7 @@ export function useVisibleNav({ user, etablissement, perms }) {
   // visibleNav (palette, nouveautés, raccourcis du tableau de bord), sans
   // chiffre Alt.
   const { entrees, rattachees } = React.useMemo(() => regrouperEntreesHotel(modulesVisibles), [modulesVisibles]);
-  const menu = React.useMemo(() => construireMenu(entrees, configMenu), [entrees, configMenu]);
+  const menu = React.useMemo(() => construireMenu(entrees, configMenu, { telephone }), [entrees, configMenu, telephone]);
   const visibleNav = React.useMemo(() => {
     const liste = aplatirMenu(menu);
     if (rattachees.length === 0) return liste;

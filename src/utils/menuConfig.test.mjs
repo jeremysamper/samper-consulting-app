@@ -16,6 +16,16 @@ test('sans configuration : les catégories du code, dans leur ordre', () => {
   assert.equal(ids(menu).length, navItems.length);
 });
 
+test('accueil du téléphone : la caisse autorisée suit le tableau de bord une seule fois', () => {
+  const mobile = { telephone: true };
+  const menu = construireMenu(navItems, null, mobile);
+  assert.deepEqual(menu.tete.slice(0, 2).map(i => i.id), ['dashboard', 'caisse']);
+  assert.equal(ids(menu).filter(id => id === 'caisse').length, 1);
+  assert.ok(!ids(construireMenu(navItems.filter(i => i.id !== 'caisse'), null, mobile)).includes('caisse'));
+  const config = { v: 2, categories: [{ id: 'bar', label: 'Bar', modules: ['caisse'] }] };
+  assert.equal(categorieDuMenu(construireMenu(navItems, config, mobile), 'caisse'), 'bar');
+});
+
 test('lecture : illisible, vide, doublons et trop de catégories', () => {
   assert.equal(lireConfig(null), null);
   assert.equal(lireConfig('pas du json'), null);

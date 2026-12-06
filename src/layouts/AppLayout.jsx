@@ -244,7 +244,7 @@ export default function AppLayout({
   // Modules visibles, rangés par catégorie, avec leurs badges : useVisibleNav
   // (filtres de rôle et d'établissement, menu rangé par la maison ou par la
   // personne). La page d'accueil tactile lit la même liste par ShellContext.
-  const { visibleNav, menu, badges, points } = useVisibleNav({ user, etablissement, perms });
+  const { visibleNav, menu, badges, points } = useVisibleNav({ user, etablissement, perms, telephone: shellMode === 'telephone' });
   // Catégorie dépliée du menu, une à la fois, partagée par les trois menus et
   // l'accueil tactile (ShellContext).
   const { ouverte: categorieOuverte, basculer: basculerCategorie } = useCategorieOuverte(currentPage, menu);
