@@ -1,36 +1,121 @@
-/* Aucune règle en mode opaque ni avant l'ajout volontaire d'une image. */
-[data-jouanet-verre] {
-  position: relative;
-  isolation: isolate;
-  --fond-voile: 72%;
-  --fond-panneau: 86%;
-}
-[data-jouanet-verre="contraste"] {
-  --fond-voile: 87%;
-  --fond-panneau: 95%;
-}
-[data-jouanet-verre]::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: -12px;
-  pointer-events: none;
-  background: linear-gradient(
-      color-mix(in srgb, var(--bg) var(--fond-voile), transparent),
-      color-mix(in srgb, var(--bg) var(--fond-voile), transparent)
-    ), var(--jouanet-image-fond) center / cover no-repeat;
-  filter: blur(8px);
-}
-[data-jouanet-verre] :is(#app-sidebar, .sc-barre-laterale, .app-glass-bar) {
-  background-color: color-mix(in srgb, var(--bg) var(--fond-panneau), transparent) !important;
-}
-/* Seulement les cartes standard : pas les couleurs fonctionnelles, fenêtres,
-   formulaires d'encaissement ou états KDS. Pas de filtre sur les conteneurs
-   qui pourrait déplacer leurs descendants positionnés. */
-[data-jouanet-verre] [data-module]:not([data-module="caisse"], [data-module="kds"])
-  .ui-card[style*="background: var(--zone)"]:not(:is([role="dialog"], .modal, .pdf-render-root) *) {
-  background-color: color-mix(in srgb, var(--zone) var(--fond-panneau), transparent) !important;
-}
-@media (prefers-contrast: more), print {
-  [data-jouanet-verre]::before { display: none; }
+/* Le même verre que l'aperçu : 64 % pour les cartes, 58 % pour la
+   barre latérale, 52 % pour la barre haute. Contraste : 245/255 et
+   251/255. Rien n'est appliqué au mode opaque ni sans fond choisi.
+   Un seul plan flouté : aucun filtre sur les conteneurs de modules,
+   qui ancreraient les menus, les champs et les éléments sticky. */
+@media screen and (prefers-contrast: no-preference) and (forced-colors: none) {
+  [data-jouanet-verre],
+  [data-jouanet-verre-fenetre] {
+    --verre-cadre: 64%;
+    --verre-lateral: 58%;
+    --verre-barre: 52%;
+    --verre-dialogue: 89%;
+    --verre-voile-haut: 28%;
+    --verre-voile-milieu: 17%;
+    --verre-voile-bas: 57%;
+    /* En thème clair on filtre davantage le décor derrière les libellés nus. */
+    --verre-base: #f4f6f7;
+    --verre-fond: #edf1f3;
+    --verre-base-laterale: #e9edef;
+    --verre-base-barre: #e9edef;
+  }
+
+  [data-theme="dark"] :is([data-jouanet-verre], [data-jouanet-verre-fenetre]) {
+    --verre-base: #0f1819;
+    --verre-fond: #111d22;
+    --verre-base-laterale: #131d20;
+    --verre-base-barre: #112b35;
+  }
+  [data-theme="light"] [data-jouanet-verre] {
+    --verre-voile-haut: 55%;
+    --verre-voile-milieu: 52%;
+    --verre-voile-bas: 72%;
+  }
+  [data-jouanet-verre="contraste"],
+  [data-jouanet-verre-fenetre="contraste"] {
+    --verre-cadre: 96.08%;
+    --verre-lateral: 98.43%;
+    --verre-barre: 98.43%;
+    --verre-dialogue: 98%;
+    --verre-base: var(--surface);
+    --verre-base-laterale: var(--nav);
+    --verre-base-barre: var(--glass-bg);
+  }
+  [data-theme="dark"] :is([data-jouanet-verre="contraste"], [data-jouanet-verre-fenetre="contraste"]) {
+    --verre-base: #182024;
+    --verre-base-laterale: #182329;
+    --verre-base-barre: #172830;
+    --verre-voile-milieu: 79%;
+  }
+  [data-theme="light"] [data-jouanet-verre="contraste"] {
+    --verre-voile-haut: 82%;
+    --verre-voile-milieu: 79%;
+    --verre-voile-bas: 86%;
+  }
+
+  [data-jouanet-verre] {
+    position: relative;
+    isolation: isolate;
+  }
+  [data-jouanet-verre]::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -10px;
+    pointer-events: none;
+    background: linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--verre-fond) var(--verre-voile-haut), transparent),
+        color-mix(in srgb, var(--verre-fond) var(--verre-voile-milieu), transparent) 44%,
+        color-mix(in srgb, var(--verre-fond) var(--verre-voile-bas), transparent)
+      ), var(--jouanet-image-fond) 50% 53% / cover no-repeat;
+    filter: blur(8px);
+  }
+  [data-jouanet-verre] :is(#app-sidebar, .sc-barre-laterale) {
+    background-color: color-mix(in srgb, var(--verre-base-laterale) var(--verre-lateral), transparent) !important;
+  }
+  [data-jouanet-verre] .app-glass-bar {
+    background-color: color-mix(in srgb, var(--verre-base-barre) var(--verre-barre), transparent) !important;
+  }
+
+  /* Panneaux neutres, y compris modules à cadres historiques et listes.
+     N'affecte pas les champs, boutons, pastilles, états de tables et
+     tickets KDS, ni les éléments servant aux exports imprimés. */
+  [data-jouanet-verre] [data-module] :is(
+    .ui-card[style*="background: var(--zone)"],
+    :where(div, section, article, aside, ul, li, form, fieldset, figure, details)[data-cadre]:is(
+      [style*="background: var(--zone)"],
+      [style*="background: var(--surface)"],
+      [style*="background: var(--surface2)"],
+      [style*="background: var(--bg)"]
+    ),
+    :where(div, section, article, aside, ul, fieldset, form)[style*="border-radius"]:is(
+      [style*="background: var(--zone)"],
+      [style*="background: var(--surface)"],
+      [style*="background: var(--surface2)"]
+    ):is([style*="box-shadow: var(--sh"], [style*="border: 1px solid var(--border)"]):not([style*="position: fixed"]),
+    .tdb-panneau, .tdb-chiffre, .tdb-widget-barre,
+    .haccp-carte, .haccp-controles-section, .grp-carte, .hotel-compteurs,
+    .inv-tableau, .caisse-plan-carte, .fv-vignette:not(button)
+  ):not(:is(.pdf-render-root, [role="dialog"], [role="menu"], [role="listbox"], .jouanet-service) *):not([data-verre-opaque], [role="dialog"], [role="menu"], [role="listbox"]) {
+    background-color: color-mix(in srgb, var(--verre-base) var(--verre-cadre), transparent) !important;
+  }
+
+  /* Pas de verre sur les états métiers ni sur les valeurs critiques du KDS.
+     Le cadre du plan et les panneaux neutres de caisse suivent le thème. */
+  [data-jouanet-verre] [data-module="kds"] {
+    --verre-cadre: 94%;
+    --verre-base: var(--surface);
+  }
+  [data-jouanet-verre="contraste"] [data-module="kds"] { --verre-cadre: 98%; }
+
+  /* Les fenêtres partagées vivent dans un portail, plus dense que les panneaux
+     de page, sans changer leur taille, leurs boutons ni leur position. */
+  [data-jouanet-verre-fenetre].modal-sheet-overlay {
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+  }
+  [data-jouanet-verre-fenetre] > .modal-sheet {
+    background-color: color-mix(in srgb, var(--verre-base) var(--verre-dialogue), transparent) !important;
+  }
 }

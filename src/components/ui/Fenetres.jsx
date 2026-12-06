@@ -1,5 +1,6 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
+import { useApparenceCompte } from '../apparence/ContexteApparence.jsx';
 import { useBackLayer } from '../../hooks/useBackLayer.js';
 import { mouvementReduit, reglages } from '../../utils/mouvement.js';
 
@@ -32,6 +33,8 @@ export function useEnSection() {
 // fenêtres (l'encaissement de la caisse est à 1200).
 export function Fenetre({ id, titre, sousTitre, onClose, largeur = 460, children, pied = null, titreMasque = false, zIndex = null }) {
   const enSection = React.useContext(ContexteSection);
+  const apparence = useApparenceCompte();
+  const verre = apparence?.choix?.image && apparence.choix.mode !== 'opaque' ? apparence.choix.mode : undefined;
   useBackLayer(!enSection, onClose, id);
   const voileRef = React.useRef(null);
   // Sortie : fermée par son voile, sa croix ou Échap, la fenêtre s'efface
@@ -83,7 +86,7 @@ export function Fenetre({ id, titre, sousTitre, onClose, largeur = 460, children
     );
   }
   return createPortal(
-    <div ref={voileRef} data-fenetre="" data-sortie={sortie ? '' : undefined} className="modal-sheet-overlay" style={zIndex ? { ...st.voile, zIndex } : st.voile} onClick={(e) => { if (e.target === e.currentTarget) fermer(); }}>
+    <div ref={voileRef} data-fenetre="" data-jouanet-verre-fenetre={verre} data-sortie={sortie ? '' : undefined} className="modal-sheet-overlay" style={zIndex ? { ...st.voile, zIndex } : st.voile} onClick={(e) => { if (e.target === e.currentTarget) fermer(); }}>
       <div className="modal-sheet" style={{ ...st.fenetre, width: `min(${largeur}px, 100%)` }} role="dialog" aria-modal="true" aria-label={titre}>
         <button type="button" onClick={fermer} aria-label="Fermer" style={st.fermer}>×</button>
         {!titreMasque && <div style={st.titre}>{titre}</div>}
