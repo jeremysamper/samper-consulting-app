@@ -1,0 +1,36 @@
+/* Aucune règle en mode opaque ni avant l'ajout volontaire d'une image. */
+[data-jouanet-verre] {
+  position: relative;
+  isolation: isolate;
+  --fond-voile: 72%;
+  --fond-panneau: 86%;
+}
+[data-jouanet-verre="contraste"] {
+  --fond-voile: 87%;
+  --fond-panneau: 95%;
+}
+[data-jouanet-verre]::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -12px;
+  pointer-events: none;
+  background: linear-gradient(
+      color-mix(in srgb, var(--bg) var(--fond-voile), transparent),
+      color-mix(in srgb, var(--bg) var(--fond-voile), transparent)
+    ), var(--jouanet-image-fond) center / cover no-repeat;
+  filter: blur(8px);
+}
+[data-jouanet-verre] :is(#app-sidebar, .sc-barre-laterale, .app-glass-bar) {
+  background-color: color-mix(in srgb, var(--bg) var(--fond-panneau), transparent) !important;
+}
+/* Seulement les cartes standard : pas les couleurs fonctionnelles, fenêtres,
+   formulaires d'encaissement ou états KDS. Pas de filtre sur les conteneurs
+   qui pourrait déplacer leurs descendants positionnés. */
+[data-jouanet-verre] [data-module]:not([data-module="caisse"], [data-module="kds"])
+  .ui-card[style*="background: var(--zone)"]:not(:is([role="dialog"], .modal, .pdf-render-root) *) {
+  background-color: color-mix(in srgb, var(--zone) var(--fond-panneau), transparent) !important;
+}
+@media (prefers-contrast: more), print {
+  [data-jouanet-verre]::before { display: none; }
+}

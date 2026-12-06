@@ -133,6 +133,7 @@ function baseUneMaison() {
     permissions: [],
     permissions_utilisateurs: [],
     user_settings: reglagesUtilisateurs(),
+    apparence_compte: [],
     app_settings: [],
     // Libellés de modules renommés : aucun dans la démo, les noms d'origine s'affichent.
     module_labels: [],

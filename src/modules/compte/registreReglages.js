@@ -117,7 +117,7 @@ export const SECTIONS = [
   // ── Moi ──
   {
     id: 'mon_compte', libelle: 'Mon compte', detail: 'Nom, téléphone, mot de passe, double authentification, code de pointage',
-    motsCles: 'profil sécurité code pointage borne badgeuse déconnexion', groupe: 'moi', portee: 'personne', garde: toutLeMonde,
+    motsCles: 'profil sécurité code pointage borne badgeuse déconnexion fond d’écran personnel image dépoli opaque', groupe: 'moi', portee: 'personne', garde: toutLeMonde,
     charger: () => import('./sections/SectionMonCompte.jsx'),
   },
   {

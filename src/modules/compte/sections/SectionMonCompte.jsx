@@ -1,3 +1,5 @@
+import FondPersonnel from './FondPersonnel.jsx';
+import { ui } from './reglagesUi.jsx';
 import AccountModal from '../../auth/AccountModal.jsx';
 import { useShell } from '../../../layouts/ShellContext.js';
 import CodePointage from '../../planning/borne/CodePointage.jsx';
@@ -24,6 +26,7 @@ export default function SectionMonCompte({ user, etablissement }) {
         onOrganize={shell.reglages.organiserMenu}
         onLogout={coque.onLogout}
       />
+      <div style={ui.liste}><FondPersonnel /></div>
       <div data-reglage-ancre="code-pointage">
         <CodePointage etablissement={etablissement} />
       </div>

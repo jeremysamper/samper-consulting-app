@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import BootScreen from './components/brand/BootScreen.jsx';
 import { ToastContainer, installToastGlobals, notify } from './components/toast/index.js';
 import AppLayout from './layouts/AppLayout.jsx';
+import { ContexteApparence } from './components/apparence/ContexteApparence.jsx';
 import Auth from './modules/auth/Auth.jsx';
 import ResetPassword from './modules/auth/ResetPassword.jsx';
 import LegacyModuleHost, { prefetchCommonModules } from './modules/LegacyModuleHost.jsx';
@@ -382,6 +383,7 @@ export default function App() {
     content = <LegacyLoadError error={legacyState.error} />;
   } else {
     content = (
+      <ContexteApparence key={auth.user?.id || auth.profile.id} compteId={auth.user?.id || auth.profile.id}>
       <AppLayout
         user={profil}
         currentPage={page}
@@ -421,6 +423,7 @@ export default function App() {
           </div>
         ))}
       </AppLayout>
+      </ContexteApparence>
     );
   }
 

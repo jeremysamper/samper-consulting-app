@@ -1,4 +1,7 @@
 import React from 'react';
+import { useApparenceCompte } from '../components/apparence/ContexteApparence.jsx';
+import { apparenceCoque } from '../components/apparence/fond.mjs';
+import '../components/apparence/apparence.css';
 import { navItems as NAV_ITEMS, ENTREE_COMPTE, peutOuvrirCompte, pageAccueil } from '../modules/moduleConfig.js';
 import { getDemoData } from '../data/demoData.js';
 import { useTheme } from '../hooks/useTheme.js';
@@ -117,6 +120,8 @@ export default function AppLayout({
   // Tablette et téléphone partagent la coque tactile (page d'accueil, bouton
   // Accueil) ; l'ordinateur garde barre latérale et raccourcis.
   const tactile = shellMode !== 'ordinateur';
+  const apparence = useApparenceCompte();
+  const fond = apparence ? apparenceCoque(apparence.choix) : {};
   // Barre latérale : la tablette, jamais le téléphone ; elle suit la page
   // affichée, comme la marge de page.
   // Plein écran demandé par un module (la caisse, setPleinEcran du
@@ -754,7 +759,7 @@ export default function AppLayout({
     return (
       <ShellProvider value={shellValue}>
       <IndicateursPointsProvider etabId={etablissement?.id} userId={user?.id} actif={points.actif && points.participant}>
-      <div style={avecRaccourcis ? { ...mls.root, '--largeur-menu': `${LARGEUR_RACCOURCIS}px` } : mls.root}>
+      <div data-jouanet-verre={fond.mode} style={{ ...mls.root, ...fond.style, ...(avecRaccourcis ? { '--largeur-menu': `${LARGEUR_RACCOURCIS}px` } : {}) }}>
         <OfflineBanner />
         <HomeScreenIconBanner />
         <DemenagementJouanet />
@@ -900,7 +905,7 @@ export default function AppLayout({
   return (
     <ShellProvider value={shellValue}>
     <IndicateursPointsProvider etabId={etablissement?.id} userId={user?.id} actif={points.actif && points.participant}>
-    <div style={{ ...ls.root, '--largeur-menu': menuLarge ? '234px' : '76px' }} onClick={fermerPanneaux}>
+    <div data-jouanet-verre={fond.mode} style={{ ...ls.root, ...fond.style, '--largeur-menu': menuLarge ? '234px' : '76px' }} onClick={fermerPanneaux}>
       {/* Menu de l'ordinateur : le logo en haut, les modules, les réglages en
           bas. Replié, c'est un rail d'icônes de 76 px (un cercle par module,
           l'entrée choisie en aplat sombre) ; déplié, le menu à libellés de
