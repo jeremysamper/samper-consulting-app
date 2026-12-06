@@ -1,3 +1,4 @@
+import { isModuleActiveForEtab } from './moduleConfig.js';
 import { lazy, Suspense } from 'react';
 import { estEnPause, isPageActiveForEtab, normalizePage, pageAccueil, peutOuvrirDemarrage, peutOuvrirPage } from './moduleConfig.js';
 import { peutOuvrirStatistiques, voitUneAnalyse } from './statistiques/gardesStatistiques.js';
@@ -430,7 +431,7 @@ export default function LegacyModuleHost({
       // défauts du code donnent la caisse à consultant, patron, resp_cuisine
       // et serveur ; réglable ensuite par rôle et par personne.
       return peutOuvrirPage('caisse', user, permissions)
-        ? wrap('Caisse', <Caisse user={user} etablissement={etablissement} legacyVersion={legacyVersion} />)
+        ? wrap('Caisse', <Caisse user={user} etablissement={etablissement} legacyVersion={legacyVersion} fichesAutorisees={peutOuvrirPage('fiches_salle', user, permissions) && isModuleActiveForEtab(etablissement, 'fiches_salle')} />)
         : accessDenied;
     }
     case 'bons_cadeaux': {

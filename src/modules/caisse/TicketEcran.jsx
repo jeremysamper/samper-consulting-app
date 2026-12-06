@@ -127,7 +127,7 @@ export default function TicketEcran({
   titre = null, onRetour, bandeau = null,
   // Plein écran de la caisse (Caisse.jsx) : la coque retire sa barre du haut
   // et ses raccourcis ; l'en-tête porte le bouton qui bascule.
-  plein = false, onBasculerPlein = null,
+  plein = false, onBasculerPlein = null, modeService = false,
 }) {
   const [recherche, setRecherche] = React.useState('');
   const [rechercheOuverte, setRechercheOuverte] = React.useState(false);
@@ -382,9 +382,37 @@ export default function TicketEcran({
   }
 
   // format : celui choisi pour une boisson, ou null (plat sans format).
+  function faireVoler(nom, origine) {
+    const racine = racineRef.current;
+    const coque = racine?.closest('.jouanet-service');
+    const destination = racine?.querySelector('[data-caisse-resume]')?.getBoundingClientRect();
+    if (!coque || !origine || !destination || !destination.height || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const puce = document.createElement('span');
+    puce.textContent = nom;
+    puce.className = 'service-vol';
+    puce.setAttribute('aria-hidden', 'true');
+    puce.style.left = origine.x + 'px';
+    puce.style.top = origine.y + 'px';
+    coque.append(puce);
+    if (typeof puce.animate !== 'function') { puce.remove(); return; }
+    const dx = (destination.left + destination.width / 2) - origine.x;
+    const dy = (destination.top + destination.height / 2) - origine.y;
+    const a = puce.animate([
+      { transform: 'translate(-50%, -50%) scale(1)', opacity: 1 },
+      { transform: 'translate(calc(' + dx + 'px - 50%), calc(' + dy + 'px - 50%)) scale(.52)', opacity: .12 },
+    ], { duration: 320, easing: 'cubic-bezier(.25,.75,.32,1)' });
+    a.finished.then(() => puce.remove(), () => puce.remove());
+  }
+
   function ajouterArticle(plat, format = null) {
     const mode = modeActif;
-    const tache = fileAjouts.current.then(() => ajouterUn(plat, mode, format));
+    const element = modeService ? Array.from(racineRef.current?.querySelectorAll('[data-produit]') || [])
+      .find((e) => e.dataset.produit === String(plat.id)) : null;
+    const rect = element?.getBoundingClientRect();
+    const origine = rect ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 } : null;
+    const tache = fileAjouts.current.then(() => ajouterUn(plat, mode, format)).then((ok) => {
+      if (ok && modeService) faireVoler(plat.nom, origine);
+    });
     fileAjouts.current = tache.catch(() => {});
     return tache;
   }
@@ -420,6 +448,7 @@ export default function TicketEcran({
     retenirEcrite(data);
     reload();
     if (aCompteur(plat.id)) onBoutonsChange?.();
+    return true;
   }
 
   async function ajouterLibre() {
@@ -1221,7 +1250,7 @@ export default function TicketEcran({
   const sortieFeuille = feuille === 'fermeture';
 
   return (
-    <div ref={racineRef} style={st.plein} className="caisse-plein no-print" data-cadre="" data-caisse-ecran={tablette ? 'tablette' : 'telephone'}>
+    <div ref={racineRef} style={st.plein} className="caisse-plein no-print" data-cadre="" data-caisse-ecran={tablette ? 'tablette' : 'telephone'} data-service-ticket={modeService || undefined}>
       {bandeau}
 
       {/* ── En-tête : retour, modes, loupe, actions ── */}
@@ -1323,7 +1352,7 @@ export default function TicketEcran({
             <span style={st.resumeHaut}>
               <span style={st.resumeTable}>{titre}</span>
               <span style={st.resumeOuvrir}>
-                <span>Résumé de la commande</span>
+                <span>{modeService ? 'Voir le récap' : 'Résumé de la commande'}</span>
                 <ChevronUp size={16} strokeWidth={2} aria-hidden="true" />
               </span>
             </span>
@@ -1332,7 +1361,7 @@ export default function TicketEcran({
               {repereServices}
             </span>
           </button>
-          {actionPrincipale}
+          {!modeService && actionPrincipale}
         </footer>
       )}
 
@@ -1349,12 +1378,17 @@ export default function TicketEcran({
             className={sortieFeuille ? 'caisse-feuille caisse-feuille--sortie' : 'caisse-feuille'}
             style={st.feuille}
             data-caisse-feuille=""
+            data-service-recap={modeService || undefined}
             data-caisse-ticket=""
           >
-            <button type="button" style={st.poignee} onClick={fermerFeuille}>
-              <span style={st.poigneeTrait} />
-              <span style={st.horsEcran}>Fermer le résumé</span>
-            </button>
+            {modeService ? (
+              <button type="button" className="service-fermer-recap" onClick={fermerFeuille}>Revenir à la carte</button>
+            ) : (
+              <button type="button" style={st.poignee} onClick={fermerFeuille}>
+                <span style={st.poigneeTrait} />
+                <span style={st.horsEcran}>Fermer le résumé</span>
+              </button>
+            )}
             {contenuCommande(true)}
           </section>
         </div>

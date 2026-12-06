@@ -20,7 +20,7 @@ if (theme === 'dark' || theme === 'light') window.localStorage.setItem('sc_theme
 
 // ?maisons=2 (lot 02 du panel) : une seconde maison fictive, pour la reprise
 // des réglages d'un autre établissement. Sans lui, la démo ne change pas.
-installerFauxSupabase(params.get('maisons') === '2' ? { maisons: 2 } : {});
+installerFauxSupabase({ maisons: params.get('maisons') === '2' ? 2 : 1, piloteService: params.get('piloteService') === '1' });
 writeLegacyGlobal('SAMPER_DEMO_SUPABASE', { url: DEMO_URL, anonKey: 'demo-cle-publique' });
 // « Relire le PDF » de la carte interactive (lot 4) : le visiteur n'a pas le
 // PDF de la carte de démo, il est écrit à la demande.

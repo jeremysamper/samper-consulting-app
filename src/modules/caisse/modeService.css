@@ -1,0 +1,84 @@
+/* Variante téléphone choisie depuis la caisse ; aucune règle hors de cette coque. */
+.jouanet-service {
+  --service-dock-h: 66px;
+  --service-dock-edge: max(8px, env(safe-area-inset-bottom));
+  --service-dock-clear: calc(var(--service-dock-h) + var(--service-dock-edge) + 9px);
+  --bg: #111b20;
+  --surface: #1c2b30;
+  --surface2: #223439;
+  --zone: #1b2a2e;
+  --text: #f2f7f6;
+  --text2: #d0dddd;
+  --text3: #b3c2c4;
+  --border: #4b6064;
+  --rule-soft: #3e5156;
+  --selection: #335157;
+  --piste: #263d42;
+  --accent: #a9d6ef;
+  --on-accent: #0e2430;
+  position: relative; flex: 1 1 auto; min-height: 0; min-width: 0;
+  height: 100%; width: 100%; color: var(--text);
+  background: #111b20; color-scheme: dark;
+}
+.jouanet-service .service-en-tete { position:absolute; inset:0 0 auto; height:52px; z-index:8; padding:0 12px; display:flex; align-items:center; justify-content:space-between; isolation:isolate; pointer-events:none; transition:opacity .19s ease, transform .19s ease; }
+.jouanet-service .service-en-tete::before { content:"";position:absolute;inset:0 0 -12px; z-index:-1; background:linear-gradient(#111b20ef,#111b20b0 56%,#111b2000); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); mask-image:linear-gradient(black 35%,transparent); }
+.jouanet-service .service-en-tete[data-masque]:not(:focus-within) { opacity:0; transform:translateY(-115%); }
+.jouanet-service .service-en-tete[data-masque]:not(:focus-within) button { pointer-events:none; }
+.jouanet-service .service-marque { display:flex;align-items:center;gap:8px;font-size:17px;font-weight:650; }
+.jouanet-service .service-en-tete button { pointer-events:auto; display:grid; place-items:center; width:44px; height:44px; border:0; border-radius:10px; background:transparent; color:inherit; }
+.jouanet-service .service-ecran { box-sizing:border-box; height:100%; overflow:auto; overscroll-behavior:contain; padding:55px 12px var(--service-dock-clear); scrollbar-width:none; }
+.jouanet-service .service-ecran::-webkit-scrollbar { display:none; }
+.jouanet-service .service-caisse:not([hidden]) { display:flex; min-width:0; min-height:100%; flex-direction:column; }
+.jouanet-service .service-aux { min-width:0; animation:service-entree .18s ease-out; }
+@keyframes service-entree { from { opacity:.7; } to { opacity:1; } }
+.jouanet-service .service-dock { position:absolute; left:8px; right:8px; bottom:var(--service-dock-edge); height:var(--service-dock-h); z-index:9; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:0; padding:4px; isolation:isolate; border:1px solid #e6f7ff76; border-radius:29px; overflow:hidden; background:#192a362c; -webkit-backdrop-filter:blur(7px) saturate(1.5); backdrop-filter:blur(7px) saturate(1.5); box-shadow:0 6px 20px #0008,inset 0 1px #e8f8ff9a,inset 0 -1px #a8e0ff66; }
+.jouanet-service .service-dock::after { content:""; position:absolute; inset:0; z-index:2; pointer-events:none; background:radial-gradient(ellipse 85px 14px at var(--service-reflet,25%) 0%,#f5fdffbf,transparent),radial-gradient(ellipse 82px 11px at 78% 100%,#b2dfff55,transparent); }
+.jouanet-service .service-dock-selection { position:absolute; z-index:-1; inset:4px auto 4px 4px; width:calc((100% - 8px) / 4); border:1px solid #dff4ff64; border-radius:25px; background:#daefff24; box-shadow:inset 0 1px #ffffff48; transform:translateX(calc(100% * var(--service-index,0))); transition:transform .25s cubic-bezier(.2,.76,.26,1.12); }
+.jouanet-service .service-dock button { min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;border:0;border-radius:23px;background:transparent;color:#eef6fa;text-shadow:0 1px 3px #071218;font-size:11px;font-weight:650;white-space:nowrap;transition:transform .15s ease; }
+.jouanet-service .service-dock button[aria-current] { color:#d3ecff; }
+.jouanet-service .service-dock button:active { transform:scale(.94); }
+.jouanet-service .service-dock button:disabled { opacity:.47; }
+.jouanet-service button:focus-visible { outline:2px solid #bce9ff; outline-offset:-2px; }
+.jouanet-service .service-plan-barre { display:flex;min-width:0;align-items:center;gap:4px;scrollbar-width:none; }
+.jouanet-service .service-plan-barre::-webkit-scrollbar { display:none; }
+.jouanet-service .service-plan-barre button { min-width:44px;min-height:44px;white-space:nowrap;font-size:13px; }
+.jouanet-service .service-plan-barre [data-caisse-salle] { min-width:0;flex:1 1 auto;font-size:13px; }
+.jouanet-service .service-plan-barre [data-caisse-salle] span { overflow:hidden;text-overflow:ellipsis; }
+.jouanet-service .service-plan-reglages { display:flex;align-items:center;gap:2px; flex:0 0 auto; }
+.jouanet-service .service-vues { display:flex;gap:2px; border-radius:9px; padding:1px; background:#24363b; }
+.jouanet-service .service-vues button,.jouanet-service .service-plan-btn { padding:0 6px;border:1px solid #536a6e;border-radius:8px;background:#24363b;color:inherit; }
+.jouanet-service .service-vues button[aria-pressed=true] { background:#415c64; }
+.jouanet-service .service-liste { list-style:none;padding:0;margin:0;display:grid;gap:6px; }
+.jouanet-service .service-liste button { width:100%; text-align:left; min-height:54px; display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px; background:var(--surface); border:1px solid var(--border);border-radius:9px;color:inherit; }
+.jouanet-service .service-liste small { color:var(--text2);text-align:right; }
+.jouanet-service .service-liste-recherche { width:100%;min-height:44px;margin:6px 0;background:var(--surface);color:inherit;border:1px solid var(--border);border-radius:9px;padding:7px 10px; }
+.jouanet-service .service-plan-entier { position:fixed; z-index:7; right:14px; bottom:calc(var(--service-dock-clear) + 4px); padding:0 12px; min-height:46px; display:flex; align-items:center; gap:8px; background:#263e46; color:#eafbff; border:1px solid #80a4af; border-radius:12px; box-shadow:0 3px 13px #0007; font-weight:650; }
+.jouanet-service [data-service-recap] { background:rgba(9,15,19,.9)!important; border:1px solid #687e88; -webkit-backdrop-filter:blur(15px) saturate(1.16);backdrop-filter:blur(15px) saturate(1.16); color:#f3f8f9; }
+.jouanet-service [data-service-recap] .caisse-bloc > div:first-child { background:#3e334b; padding:7px 9px; border-radius:8px; color:#f2e9ff; }
+.jouanet-service [data-service-recap] .caisse-bloc[data-mode="1"] > div:first-child { background:#234b3e;color:#c2f6e2; }
+.jouanet-service [data-service-recap] [data-caisse-pied] { background:#111a21; }
+.jouanet-service .service-vol { position:fixed; z-index:12; pointer-events:none; max-width:170px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#f2fbff; background:#304c5b; padding:4px 7px; border:1px solid #81acbc; border-radius:8px; font-size:12px; }
+@media (max-width:350px) {
+  .jouanet-service .service-ecran { padding-inline:8px; }
+  .jouanet-service .service-dock button { font-size:10px; }
+  .jouanet-service .service-plan-barre { gap:2px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .jouanet-service :is(.service-dock button,.service-dock-selection,.service-en-tete) { transition:none; }
+  .jouanet-service .service-aux { animation:none; }
+}
+.jouanet-service .service-plan-zones { position:absolute; inset:0; z-index:3; display:grid; grid-template-columns:repeat(3,1fr); }
+.jouanet-service .service-plan-zones button { background:transparent;border:none;min-height:44px;color:inherit;touch-action:manipulation; }
+.jouanet-service .service-plan-zones button + button { border-left:1px dashed #84a5b226; }
+.jouanet-service .service-plan-zones button:active { background:#a8d6ed18; }
+.jouanet-service [data-service-ticket] { min-height:0; height:100%; }
+.jouanet-service [data-service-ticket] [data-caisse-barre] { padding-bottom:8px; }
+.jouanet-service [data-service-recap] [data-caisse-lignes] { min-height:75px; }
+.jouanet-service [data-service-recap] .service-fermer-recap { min-height:44px; background:transparent; color:#e4edf2; border:0; text-align:center; font-weight:600; }
+.jouanet-service .service-test-label { margin:0 0 5px; font-size:11px; color:#ead3a0; }
+.jouanet-service .service-caisse:has(> [data-service-ticket]) { height:100%; }
+.jouanet-service [data-service-ticket] [data-caisse-resume] { background:#223f4a; color:var(--text); border-color:#799aa6; }
+@media (prefers-contrast:more) {
+  .jouanet-service .service-dock { background:#182b36f2; }
+  .jouanet-service [data-service-recap] { background:#111a21!important; }
+}

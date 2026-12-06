@@ -51,6 +51,9 @@ import {
   reservationsPosees, serviceDuMoment, tablesDuService, tableesDe, ticketsSurPlan,
 } from './planService.js';
 import './caisse.css';
+import ModeServiceCoque from './ModeServiceCoque.jsx';
+
+const FichesEnService = React.lazy(() => import('../fiches-salle/FichesSalle.jsx'));
 
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -119,7 +122,7 @@ const MESSAGES_STATUT = {
   parti: 'Table libérée',
 };
 
-export default function Caisse({ user, etablissement, legacyVersion }) {
+export default function Caisse({ user, etablissement, legacyVersion, fichesAutorisees = false }) {
   const etabId = etablissement?.id;
   const plan = usePlanSalle(etabId);
   // « Réservations sans ticket » n'est plus un écran depuis le 26.11.2026 : le
@@ -133,16 +136,15 @@ export default function Caisse({ user, etablissement, legacyVersion }) {
   // l'autre. Le bouton « Plein écran » du plan et de l'écran de commande les
   // retire, le même bouton les rend. Le choix vaut pour la visite : chaque
   // arrivée sur la caisse repart dans la coque, comme le KDS.
-  const setPleinCoque = useShell()?.setPleinEcran;
+  const coque = useShell();
+  const setPleinCoque = coque?.setPleinEcran;
+  const telephone = coque?.mode === 'telephone';
   const pageActive = usePageActive();
   const [plein, setPlein] = React.useState(false);
+  const [serviceChoisi, setServiceChoisi] = React.useState(false);
+  const [ongletAux, setOngletAux] = React.useState(null);
+  React.useEffect(() => { if (!pageActive || !telephone) { setServiceChoisi(false); setOngletAux(null); } }, [pageActive, telephone]);
   React.useEffect(() => { if (!pageActive) setPlein(false); }, [pageActive]);
-  React.useEffect(() => {
-    if (!setPleinCoque) return undefined;
-    const voulu = plein && pageActive;
-    setPleinCoque((p) => (voulu ? 'caisse' : (p === 'caisse' ? null : p)));
-    return undefined;
-  }, [plein, pageActive, setPleinCoque]);
   React.useEffect(() => () => setPleinCoque?.((p) => (p === 'caisse' ? null : p)), [setPleinCoque]);
   const basculerPlein = React.useCallback(() => setPlein((v) => !v), []);
 
@@ -219,6 +221,18 @@ export default function Caisse({ user, etablissement, legacyVersion }) {
   const [formationLue, setFormationLue] = React.useState(false);
   const cleTest = formation ? CLE_FORMATION : clePoste;
   const modeTest = Boolean(cleTest);
+  // Premier pilote : uniquement sur téléphone, pour un poste déjà en
+  // formation/test. Ce bouton ne crée ni ne termine lui-même une session test.
+  const serviceDisponible = telephone && pageActive && formationLue && modeTest;
+  const serviceMobile = serviceDisponible && serviceChoisi;
+  React.useEffect(() => {
+    if (!serviceDisponible) { setServiceChoisi(false); setOngletAux(null); }
+  }, [serviceDisponible]);
+  React.useEffect(() => {
+    if (!setPleinCoque) return;
+    const voulu = (plein || serviceMobile) && pageActive;
+    setPleinCoque((p) => (voulu ? 'caisse' : (p === 'caisse' ? null : p)));
+  }, [plein, serviceMobile, pageActive, setPleinCoque]);
   const peutActiverTest = ROLES_MODE_TEST.includes(user?.role);
   // L3 : commandes de boissons par QR en attente (temps réel). Un poste en
   // mode test ne les lit pas : elles deviendraient de vrais tickets.
@@ -822,9 +836,11 @@ export default function Caisse({ user, etablissement, legacyVersion }) {
   // mènent plus.
 
   // Bandeau du mode test : en tête de chaque écran de la caisse, sans exception.
-  const bandeauTest = modeTest
-    ? <BandeauTest formation={enFormation} onQuitter={enFormation ? null : quitterModeTest} enCours={testEnCours} />
-    : null;
+  const bandeauTest = serviceMobile
+    ? <p className="service-test-label" role="status">{enFormation ? 'Formation · Ventes d’exercice' : 'Mode test · Ventes d’exercice'}</p>
+    : modeTest
+      ? <BandeauTest formation={enFormation} onQuitter={enFormation ? null : quitterModeTest} enCours={testEnCours} />
+      : null;
 
   // ── Le plan de salle, écran d'arrivée (17.11.2026) ──
   // Toutes les actions en barre au-dessus du plan, qui prend la hauteur qui
@@ -855,7 +871,8 @@ export default function Caisse({ user, etablissement, legacyVersion }) {
   // ligne à lui (salle et gestes du plan) hors téléphone.
   const vuePlan = (barreCaisse = null) => (
     <PlanTables
-      barreCaisse={barreCaisse}
+      barreCaisse={serviceMobile ? null : barreCaisse}
+      modeService={serviceMobile}
       salles={salles}
       tables={tablesVues}
       tablees={tablees}
@@ -882,10 +899,11 @@ export default function Caisse({ user, etablissement, legacyVersion }) {
       appelEnCours={appelsTable.enCours}
       maintenantAppels={appelsTable.maintenant}
       reglagesCaisse={reglages}
-      rendreBandeau={deplacement ? null : rendreBandeau}
+      rendreBandeau={deplacement || serviceMobile ? null : rendreBandeau}
     />
   );
 
+  function rendreCaisse() {
   if (ecran === ECRAN_ACCUEIL || ecran === 'sans_ticket' || (ecran === 'tables' && !deplacement)) {
     const enRetard = !modeTest && formationLue && peutHabiller ? (etatJour?.a_cloturer || []) : [];
     const choixModeTest = peutActiverTest && !modeTest && {
@@ -943,6 +961,11 @@ export default function Caisse({ user, etablissement, legacyVersion }) {
     return (
       <>
         {bandeauTest}
+        {serviceDisponible && !serviceMobile && (
+          <div style={{ paddingBlock: 5 }}>
+            <Btn variant="primary" style={st.btn44} onClick={() => { setOngletAux(null); setServiceChoisi(true); }}>Passer en mode service</Btn>
+          </div>
+        )}
         {proposerVider && peutActiverTest && !modeTest && (
           <div style={st.propositionVider} data-cadre="" data-caisse-vider-tests="">
             <p style={st.propositionTexte}>
@@ -1105,7 +1128,8 @@ export default function Caisse({ user, etablissement, legacyVersion }) {
             nomTable={(id) => tables.find((x) => x.id === id)?.nom || null}
           />
         )}
-        {!tickets.length && <p style={st.vide}>Aucun ticket ouvert.</p>}
+        {!tickets.length && <p style={st.vide}>{serviceMobile ? 'Choisissez une table pour ouvrir une commande de test.' : 'Aucun ticket ouvert.'}</p>}
+        {serviceMobile && !tickets.length && <Btn variant="ghost" onClick={retourAccueil} style={st.btn44}>Voir les tables</Btn>}
         {tickets.length > 0 && (
         <div className="caisse-liste" data-cadre="" style={st.listeTickets}>
           {tickets.map((t) => {
@@ -1201,7 +1225,8 @@ export default function Caisse({ user, etablissement, legacyVersion }) {
         userId={user?.id || null}
         poste={poste}
         plein={plein}
-        onBasculerPlein={basculerPlein}
+        modeService={serviceMobile}
+        onBasculerPlein={serviceMobile ? null : basculerPlein}
       />
     );
   }
@@ -1209,6 +1234,38 @@ export default function Caisse({ user, etablissement, legacyVersion }) {
   // Écran sans objet (ticket disparu, ou « Réservations sans ticket » repris
   // par un poste passé en mode test) : le bandeau reste, l'accueil revient.
   return bandeauTest;
+  }
+
+  if (!serviceMobile) return rendreCaisse();
+  const actif = ongletAux || (ecran === 'ticket' || ecran === 'tickets' ? 'commande' : 'tables');
+  const changerService = (id) => {
+    if (id === 'reservations' || id === 'fiches') {
+      if (id === 'fiches' && !fichesAutorisees) return;
+      setOngletAux(id);
+      return;
+    }
+    setOngletAux(null);
+    if (id === 'tables') {
+      setModeTables('ouvrir');
+      retourAccueil();
+    } else if (ecran !== 'ticket') {
+      if (ticket) setEcran('ticket');
+      else setEcran('tickets');
+    }
+  };
+  const auxiliaire = ongletAux === 'reservations'
+    ? rendreBandeau()
+    : ongletAux === 'fiches' && fichesAutorisees
+      ? <React.Suspense fallback={<p role="status">Chargement des fiches…</p>}>
+          <FichesEnService user={user} etablissement={etablissement} lectureService />
+        </React.Suspense>
+      : null;
+  return (
+    <ModeServiceCoque actif={actif} onChanger={changerService} fichesAutorisees={fichesAutorisees}
+      auxiliaire={auxiliaire} onQuitter={() => { setOngletAux(null); setServiceChoisi(false); }}>
+      {rendreCaisse()}
+    </ModeServiceCoque>
+  );
 }
 
 const st = {

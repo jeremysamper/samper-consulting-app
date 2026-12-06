@@ -129,12 +129,15 @@ export default function PlanTables({
   rendreBandeau = null,
   // { avant, apres } : les actions de la caisse (Vente directe, Tickets
   // ouverts, Plus) et le plein écran, posés sur la barre du plan.
-  barreCaisse = null,
+  barreCaisse = null, modeService = false,
 }) {
   const [affichage, setAffichage] = React.useState(lireAffichage);
   // Filtre d'état touché au-dessus du plan, ou null (toutes les tables).
   const [filtre, setFiltre] = React.useState(null);
   const [reglages, setReglages] = React.useState(false);
+  const [vueService, setVueService] = React.useState('liste');
+  const [rechercheService, setRechercheService] = React.useState('');
+  const [filtresService, setFiltresService] = React.useState(false);
   const [deplacer, setDeplacer] = React.useState(false);
   const [choisie, setChoisie] = React.useState(null);   // tablée touchée en mode déplacer
   const [remettreArme, setRemettreArme] = React.useState(false);
@@ -182,7 +185,7 @@ export default function PlanTables({
   function salleSuivante() {
     const i = onglets.findIndex((o) => o.id === actif);
     const suivante = onglets[(i + 1) % onglets.length];
-    if (suivante && suivante.id !== actif) choisirSalle(suivante.id);
+    if (suivante && suivante.id !== actif) { choisirSalle(suivante.id); if (modeService) { setRechercheService(''); setZoomTel(1); } }
   }
   const boutonSalle = onglets.length > 1 ? (
     <button
@@ -200,7 +203,7 @@ export default function PlanTables({
   function choisirSalle(id) {
     setSalleId(id);
     const cle = sallesAvecTables[0]?.etablissement_id || '_';
-    majAffichage({ salles: { ...(affichage.salles || {}), [cle]: id } });
+    if (!modeService) majAffichage({ salles: { ...(affichage.salles || {}), [cle]: id } });
     if (fenetreRef.current) { fenetreRef.current.scrollLeft = 0; fenetreRef.current.scrollTop = 0; }
   }
 
@@ -230,7 +233,7 @@ export default function PlanTables({
   const reserveZoom = tel ? 56 : 0;
   const hauteurEcran = typeof document !== 'undefined' ? document.documentElement.clientHeight : 0;
   const fenetreH = tel
-    ? Math.max(280, Math.floor((hauteurDispo || 0) - pad * 2 - 2), Math.round(hauteurEcran * 0.75) - pad * 2)
+    ? (modeService ? Math.max(240, hauteurEcran - 182) : Math.max(280, Math.floor((hauteurDispo || 0) - pad * 2 - 2), Math.round(hauteurEcran * 0.75) - pad * 2))
     : 0;
   // Téléphone tenu droit et salle en largeur : la salle tourne d'un quart de
   // tour pour remplir l'écran, la salle entière se voit en grand sans zoomer.
@@ -289,12 +292,12 @@ export default function PlanTables({
   };
   // Change le zoom en gardant à sa place le point de la salle situé au
   // centre de la fenêtre.
-  function zoomer(valeur) {
+  function zoomer(valeur, point = null) {
     const f = fenetreRef.current;
     if (!f) return;
     const r = f.getBoundingClientRect();
-    const sx = r.left + r.width / 2;
-    const sy = r.top + r.height / 2;
+    const sx = point?.x ?? r.left + r.width / 2;
+    const sy = point?.y ?? r.top + r.height / 2;
     const p = pointSalle(sx, sy);
     if (p) ancreRef.current = { ...p, sx, sy };
     setZoomTel(borne(valeur, 1, zoomEtat.current.zoomMax));
@@ -362,7 +365,7 @@ export default function PlanTables({
     // setZoomTel et pointSalle ne lisent que des refs et des mises à jour
     // d'état : les écouteurs n'ont besoin d'être reposés qu'en changeant de
     // présentation.
-  }, [tel]);
+  }, [tel, vueService]);
 
   // ── États : un par tablée (sa principale), sur toute la maison. Les
   // filtres comptent sur toutes les salles, comme les compteurs d'avant.
@@ -572,6 +575,33 @@ export default function PlanTables({
         </div>
   ) : null;
 
+  const serviceListe = [...etatsParTablee.values()].filter(({ table, etat }) => {
+    const recherche = rechercheService.trim().toLocaleLowerCase('fr');
+    return (!filtreActif || filtreActif === etat) && (recherche
+      ? String(table.nom || '').toLocaleLowerCase('fr').includes(recherche)
+      : table.salle_id === actif || (actif === '_autres' && !table.salle_id));
+  }).sort((a, b) => Number(b.etat === 'pret') - Number(a.etat === 'pret')
+    || String(a.table.nom).localeCompare(String(b.table.nom), 'fr', { numeric: true }));
+  const enListeService = modeService && vueService === 'liste';
+  const premierPret = aFaire.find((a) => a.type === 'pret');
+  const serviceBarre = modeService ? (
+    <>
+      <div className="service-plan-barre" role="group" aria-label="Commandes du plan">
+        {boutonSalle || <span style={{ flex: 1 }} data-no-translate="">{onglets[0]?.label || 'Salle'}</span>}
+        <span className="service-vues">
+          <button type="button" aria-pressed={!enListeService} onClick={() => { setZoomTel(1); setVueService('plan'); }}>Plan</button>
+          <button type="button" aria-pressed={enListeService} onClick={() => setVueService('liste')}>Liste</button>
+        </span>
+        <button type="button" className="service-plan-btn" aria-label="Filtres du plan" aria-expanded={filtresService} onClick={() => setFiltresService((v) => !v)}>
+          <SlidersHorizontal size={17} aria-hidden="true" />
+        </button>
+        {premierPret && <button type="button" className="service-plan-btn" onClick={() => onTapTable(premierPret.table, premierPret.ticket)}
+          aria-label={'Plats prêts · ' + premierPret.table.nom}>{premierPret.e.pretsQuantite} prêts</button>}
+      </div>
+      {filtresService && filtres}
+    </>
+  ) : null;
+
   // La structure reste la même dans les deux présentations (les mesures du
   // plan suivent toujours les mêmes nœuds) ; seuls les emplacements changent.
   return (
@@ -586,6 +616,18 @@ export default function PlanTables({
           </div>
         </div>
       )}
+      {serviceBarre}
+      {enListeService && <>
+        <input type="search" className="service-liste-recherche" aria-label="Rechercher une table" placeholder="N° de table, salle ou terrasse" value={rechercheService} onChange={(e) => setRechercheService(e.target.value)} />
+        {serviceListe.length === 0 && <p>Aucune table trouvée.</p>}
+        <ul className="service-liste">{serviceListe.map(({ table, ticket, etat }) => (
+          <li key={table.id}><button type="button" onClick={() => onTapTable(table, ticket)}>
+            <strong data-no-translate="">{table.nom}</strong>
+            <small>{rechercheService.trim() && onglets.find((o) => o.id === table.salle_id)?.label
+              ? <><span data-no-translate="">{onglets.find((o) => o.id === table.salle_id).label}</span>{' · '}</> : null}{LIBELLES_ETAT[etat][0]}</small>
+          </button></li>
+        ))}</ul>
+      </>}
       {barreUnique && panneauReglages}
       {barreUnique && bandeauDeplacer}
       {!deuxColonnes && enTete}
@@ -594,7 +636,7 @@ export default function PlanTables({
           Une seule salle : les filtres et les gestes partagent la ligne. */}
       {/* Téléphone : au-dessus du plan, les salles et les gestes seulement ;
           les filtres passent dessous, le plan monte. */}
-      {!deuxColonnes && !barreUnique && (onglets.length > 1 ? (
+      {!modeService && !deuxColonnes && !barreUnique && (onglets.length > 1 ? (
         <>
           <div style={st.barre}>
             {boutonSalle}
@@ -609,7 +651,7 @@ export default function PlanTables({
       {!deuxColonnes && !barreUnique && !(tel && onglets.length <= 1) && panneauReglages}
       {!deuxColonnes && !barreUnique && bandeauDeplacer}
 
-      <div style={deuxColonnes ? st.grille : st.corps}>
+      <div hidden={enListeService} style={enListeService ? { display: 'none' } : (deuxColonnes ? st.grille : st.corps)}>
         <div style={deuxColonnes ? st.gauche : st.colPlan}>
           {/* Sans la barre de la caisse, la barre du plan porte la salle et
               les gestes, les filtres restent dans la colonne. Avec elle, les
@@ -776,7 +818,20 @@ export default function PlanTables({
               </div>
             </div>
             </div>
-            {tel && (
+            {tel && modeService && !enListeService && zoom > 1.001 && (
+              <button type="button" className="service-plan-entier" onClick={() => zoomer(1)}><Minimize2 size={18} aria-hidden="true" />Tout le plan</button>
+            )}
+            {tel && modeService && !enListeService && zoom <= 1.001 && (
+              <div className="service-plan-zones" role="group" aria-label="Agrandir une partie du plan">
+                {['la gauche', 'le centre', 'la droite'].map((label, i) => (
+                  <button key={label} type="button" aria-label={'Agrandir ' + label + ' du plan'} onClick={() => {
+                    const r = fenetreRef.current?.getBoundingClientRect();
+                    if (r) zoomer(Math.min(zoomMax, Math.max(1.45, zoomLisible)), { x: r.left + r.width * (i + .5) / 3, y: r.top + r.height / 2 });
+                  }} />
+                ))}
+              </div>
+            )}
+            {tel && !modeService && (
               <div style={{ ...st.zoom, right: pad + 8, bottom: pad + 8 }} data-caisse-zoom="">
                 {zoom > 1.001 ? (
                   <BoutonRond label="Voir toute la salle" onClick={() => zoomer(1)}>
@@ -798,7 +853,7 @@ export default function PlanTables({
           </div>
         </div>
           </div>
-          {!deuxColonnes && tel && (
+          {!modeService && !deuxColonnes && tel && (
             <div style={st.barre}>{filtres}{onglets.length > 1 ? null : actionsPlan}</div>
           )}
           {!deuxColonnes && tel && onglets.length <= 1 && panneauReglages}

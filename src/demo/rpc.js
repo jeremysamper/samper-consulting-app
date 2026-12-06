@@ -649,7 +649,7 @@ const RPC = {
 
   // Caisse.
   caisse_ouvrir_ticket(ctx, a) {
-    const ouvert = a.p_table_id ? ctx.db.caisse_tickets.find((t) => t.etablissement_id === a.p_etablissement_id && t.table_id === a.p_table_id && t.statut === 'ouvert' && !t.test) : null;
+    const ouvert = a.p_table_id ? ctx.db.caisse_tickets.find((t) => t.etablissement_id === a.p_etablissement_id && t.table_id === a.p_table_id && t.statut === 'ouvert' && Boolean(t.test) === Boolean(a.p_test)) : null;
     if (ouvert) return { ticket_id: ouvert.id, reservation_id: ouvert.reservation_id, deja_ouvert: true };
     let reservationId = a.p_reservation_id || null;
     if (a.p_qui === 'reservation' && reservationId) {
@@ -951,7 +951,10 @@ const RPC = {
     });
     return n;
   },
-  caisse_test_etat() { return { actif: false }; },
+  caisse_test_etat(ctx, a) {
+    const formation = a.p_cle === 'formation' && ctx.db.caisse_formation.some((f) => f.etablissement_id === a.p_etablissement_id);
+    return { actif: formation };
+  },
   caisse_test_entrer() { throw new ErreurRpc('Le mode test de la caisse n\'est pas ouvert dans la démo.'); },
   caisse_test_sortir() { return { actif: false }; },
   caisse_vider_tests() { return { supprimes: 0 }; },

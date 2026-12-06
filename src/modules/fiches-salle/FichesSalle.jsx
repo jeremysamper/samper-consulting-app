@@ -156,7 +156,7 @@ const INITIAL_FICHES = [
   },
 ];
 
-const FichesSalle = ({ user, etablissement }) => {
+const FichesSalle = ({ user, etablissement, lectureService = false }) => {
   const etabId = etablissement?.id || 'etab-1';
   const legacySB = dbService.getBridge();
   const [fiches, setFiches] = React.useState([]);
@@ -197,7 +197,7 @@ const FichesSalle = ({ user, etablissement }) => {
   // Le détail d'une fiche est un écran du module : le geste retour et Échap
   // reviennent à la grille au lieu de quitter le module. Aucun écran repris :
   // une fiche ne se rouvre pas d'elle-même à l'ouverture suivante.
-  const { ecran, setEcran, retourAccueil } = useEcranModule('fiches_salle', { surRetour: () => setSelected(null) });
+  const { ecran, setEcran, retourAccueil } = useEcranModule(lectureService ? 'service_fiches_salle' : 'fiches_salle', { surRetour: () => setSelected(null) });
   // Au retour, la grille revient sur la fiche quittée plutôt qu'au défilement
   // du détail (on reprenait la recherche du plat depuis le haut).
   const ficheQuitteeRef = React.useRef(null);
@@ -227,7 +227,7 @@ const FichesSalle = ({ user, etablissement }) => {
   const { cartes, archivedCartes, addCarte, renameCarte, archiveCarte, deleteCarte } = useCartes(etabId, { role: user.role, genre: 'tous' });
   const [activeCarteTab, setActiveCarteTab] = React.useState(ALL_TAB);
 
-  const canEdit = canManageModule(user.role, 'fiches_salle');
+  const canEdit = !lectureService && canManageModule(user.role, 'fiches_salle');
   // Réglages de la maison (Réglages > Fiches salle) : qui publie une fiche,
   // brouillons montrés ou non à la salle, champs montrés à la salle. Sans
   // réglage : le droit « Modifier » publie, la salle ne voit ni brouillon ni
@@ -235,7 +235,7 @@ const FichesSalle = ({ user, etablissement }) => {
   const { reglages: reglagesFS } = useReglagesModule(etabId, 'fiches_salle');
   const peutPublier = canEdit && peutValider(reglagesFS.valideurs, user.role, canEdit);
   const champs = canEdit ? { temps: true, accords: true, allergenes: true } : reglagesFS.champs;
-  const canManageCartes = canManageModule(user.role, 'recettes');
+  const canManageCartes = !lectureService && canManageModule(user.role, 'recettes');
   // Fenêtres de gestion des cartes (créer, modifier, archives) : la barre
   // d'onglets les garde, « Gérer » les ouvre (lot 3, en-tête ramené aux
   // cartes, aux catégories et à « Gérer »).
@@ -374,7 +374,11 @@ const FichesSalle = ({ user, etablissement }) => {
   const matchFiche = makeSearchMatcher(search);
   const filtered = fichesCarte.filter(f =>
     (catFilterEff === 'Tous' || categorieDuPlat(f) === catFilterEff) &&
-    matchFiche(f.nom)
+    (matchFiche(f.nom) || (lectureService && matchFiche([
+      f.nom, f.descriptionService, f.dressageNotes,
+      ...(recettes.find((r) => r.id === f.recetteId)?.ingredients || []).map((i) => i.nom || i.name || ''),
+      ...(champs.allergenes ? allergenesDeFicheSalle(f, plats, recettes).map(labelAllergene) : []),
+    ].filter(Boolean).join(' '))))
   );
 
   const todayStr = new Date().toISOString().slice(0, 10);
@@ -713,7 +717,7 @@ const FichesSalle = ({ user, etablissement }) => {
             onArchiveCarte={archiveCarte}
             commandesRef={barreCartesRef}
           />
-          <SearchToggle value={search} onChange={setSearch} placeholder="Je cherche un plat…" />
+          <SearchToggle value={search} onChange={setSearch} placeholder={lectureService ? "Plat, ingrédient ou allergène…" : "Je cherche un plat…"} />
           {/* Une seule catégorie sur la carte : l'onglet ferait doublon avec
               le titre de section. */}
           {catsPresentes.length > 1 && (
@@ -730,7 +734,7 @@ const FichesSalle = ({ user, etablissement }) => {
           /* Un seul menu : les fiches (nouvelle, générer, sélectionner) et
              les cartes (ajouter, modifier, archives), chacune à sa garde. */
           <div className="module-actions">
-            <BoutonRegler section="fiches_salle" user={user} etablissement={etablissement} />
+            {!lectureService && <BoutonRegler section="fiches_salle" user={user} etablissement={etablissement} />}
             {(canEdit || canManageCartes) && <BoutonActions
               id="fiches-gerer"
               label="Gérer"

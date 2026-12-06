@@ -109,9 +109,12 @@ export function fabriquerSession(userId) {
 let db = null;
 let minuterieSauvegarde = null;
 
+// Le pilote a sa propre base fictive ; la démo habituelle et la vraie app sont inchangées.
+const cleBase = () => optionsBase.piloteService ? CLE_BASE + '_pilote_service' : CLE_BASE;
+
 function chargerBase() {
   try {
-    const brut = STOCKAGE.getItem(CLE_BASE);
+    const brut = STOCKAGE.getItem(cleBase());
     if (brut) {
       const lu = JSON.parse(brut);
       if (lu?.version === versionBase() && lu.tables) return lu.tables;
@@ -124,7 +127,7 @@ function sauverPlusTard() {
   clearTimeout(minuterieSauvegarde);
   minuterieSauvegarde = setTimeout(() => {
     try {
-      STOCKAGE.setItem(CLE_BASE, JSON.stringify({ version: versionBase(), tables: db }));
+      STOCKAGE.setItem(cleBase(), JSON.stringify({ version: versionBase(), tables: db }));
     } catch (e) {
       console.warn('[Démo] La base ne tient plus dans le stockage de l\'onglet ; elle reste en mémoire.', e);
     }
@@ -132,7 +135,7 @@ function sauverPlusTard() {
 }
 
 export function oublierBase() {
-  STOCKAGE.removeItem(CLE_BASE);
+  STOCKAGE.removeItem(cleBase());
 }
 
 // Valeurs par défaut de la base, pour les insertions de l'app.
@@ -842,8 +845,9 @@ async function servir(url, input, init) {
 // ── Installation ────────────────────────────────────────────────────────────
 
 export function installerFauxSupabase(options = {}) {
-  optionsBase = options.maisons === 2 ? { maisons: 2 } : {};
+  optionsBase = { maisons: options.maisons === 2 ? 2 : undefined, piloteService: options.piloteService === true };
   db = chargerBase();
+  if (optionsBase.piloteService) db.caisse_formation = [{ etablissement_id: ETAB, depuis: '2026-01-01T00:00:00Z', par_nom: 'Démo' }];
   const role = roleCourant();
   sessionUid = ROLES_DEMO.find((r) => r.role === role)?.userId || 'demo-patron';
 
