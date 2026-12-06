@@ -142,10 +142,9 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
   const telephone = coque?.mode === 'telephone';
   const pageActive = usePageActive();
   const [plein, setPlein] = React.useState(false);
-  const [serviceChoisi, setServiceChoisi] = React.useState(false);
   const [carteServiceId, setCarteServiceId] = React.useState(null);
   const [ongletAux, setOngletAux] = React.useState(null);
-  React.useEffect(() => { if (!pageActive || !telephone) { setServiceChoisi(false); setOngletAux(null); } }, [pageActive, telephone]);
+  React.useEffect(() => { if (!pageActive || !telephone) setOngletAux(null); }, [pageActive, telephone]);
   React.useEffect(() => { if (!pageActive) setPlein(false); }, [pageActive]);
   React.useEffect(() => () => setPleinCoque?.((p) => (p === 'caisse' ? null : p)), [setPleinCoque]);
   const basculerPlein = React.useCallback(() => setPlein((v) => !v), []);
@@ -225,12 +224,7 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
   const cleTest = formation ? CLE_FORMATION : clePoste;
   const modeTest = Boolean(cleTest);
   // Le Service est une présentation de la caisse, pas un mode de vente.
-  // Attendre la lecture de la formation et conserver les gardes test/réel.
-  const serviceDisponible = telephone && pageActive && formationLue;
-  const serviceMobile = serviceDisponible && serviceChoisi;
-  React.useEffect(() => {
-    if (!serviceDisponible) { setServiceChoisi(false); setOngletAux(null); }
-  }, [serviceDisponible]);
+  const serviceMobile = telephone && pageActive;
   React.useEffect(() => {
     if (!setPleinCoque) return;
     const voulu = (plein || serviceMobile) && pageActive;
@@ -965,11 +959,6 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
     return (
       <>
         {bandeauTest}
-        {serviceDisponible && !serviceMobile && (
-          <div style={{ paddingBlock: 5 }}>
-            <Btn variant="primary" style={st.btn44} onClick={() => { setOngletAux(null); setServiceChoisi(true); }}>Passer en mode service</Btn>
-          </div>
-        )}
         {proposerVider && peutActiverTest && !modeTest && (
           <div style={st.propositionVider} data-cadre="" data-caisse-vider-tests="">
             <p style={st.propositionTexte}>
@@ -1274,8 +1263,8 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
       : null;
   return (
     <ModeServiceCoque actif={actif} onChanger={changerService}
-      auxiliaire={auxiliaire} onQuitter={() => { setOngletAux(null); setServiceChoisi(false); }}>
-      {rendreCaisse()}
+      auxiliaire={formationLue ? auxiliaire : null} onQuitter={() => coque.setPage('accueil')}>
+      {formationLue ? rendreCaisse() : <p role="status" className="service-etat">Chargement…</p>}
     </ModeServiceCoque>
   );
 }

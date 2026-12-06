@@ -51,7 +51,7 @@ export default function ModeServiceCoque({ actif, onChanger, onQuitter, auxiliai
     <section className="jouanet-service" aria-label="Mode Service mobile">
       <header className="service-en-tete" data-masque={masque || undefined}>
         <span className="service-marque" data-no-translate=""><SamperMark size={26} title={null} /><span>Jouanet</span></span>
-        <button type="button" ref={fermer} aria-label="Quitter le mode Service" onClick={onQuitter}><X size={22} aria-hidden="true" /></button>
+        <button type="button" ref={fermer} aria-label="Retour à l’accueil" onClick={onQuitter}><X size={22} aria-hidden="true" /></button>
       </header>
       <div className="service-ecran" ref={ecran} onScrollCapture={lireDefilement}>
         <div className="service-caisse" hidden={Boolean(auxiliaire)}>{children}</div>
