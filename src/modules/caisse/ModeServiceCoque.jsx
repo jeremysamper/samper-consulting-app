@@ -14,7 +14,6 @@ export default function ModeServiceCoque({ actif, onChanger, onQuitter, auxiliai
   const [masque, setMasque] = React.useState(false);
   const dernier = React.useRef({ cible: null, y: 0, somme: 0 });
   const ecran = React.useRef(null);
-  const navigation = React.useRef(null);
   const fermer = React.useRef(null);
   React.useLayoutEffect(() => {
     fermer.current?.focus({ preventScroll: true });
@@ -42,11 +41,6 @@ export default function ModeServiceCoque({ actif, onChanger, onQuitter, auxiliai
     if (precedent.somme < -12) setMasque(false);
   };
 
-  function reflet(ev) {
-    const dock = navigation.current?.getBoundingClientRect();
-    if (dock?.width) navigation.current.style.setProperty('--service-reflet', Math.max(0, Math.min(100, (ev.clientX - dock.left) * 100 / dock.width)) + '%');
-  }
-
   return (
     <section className="jouanet-service" aria-label="Mode Service mobile">
       <header className="service-en-tete" data-masque={masque || undefined}>
@@ -57,10 +51,7 @@ export default function ModeServiceCoque({ actif, onChanger, onQuitter, auxiliai
         <div className="service-caisse" hidden={Boolean(auxiliaire)}>{children}</div>
         {auxiliaire && <section key={actif} className="service-aux" aria-label={ONGLETS.find((o) => o.id === actif)?.label}>{auxiliaire}</section>}
       </div>
-      <nav className="service-dock" ref={navigation} aria-label="Navigation du mode Service" onPointerDown={reflet} onPointerMove={(e) => { if (e.buttons) reflet(e); }}
-        style={{ '--service-index': ONGLETS.findIndex((o) => o.id === actif) }}>
-        <span className="service-dock-lentille" aria-hidden="true" />
-        <span className="service-dock-selection" aria-hidden="true" />
+      <nav className="service-dock" aria-label="Navigation du mode Service">
         {ONGLETS.map(({ id, label, Icone }) => (
           <button key={id} type="button" aria-current={id === actif ? 'page' : undefined}
             onClick={() => onChanger(id)}>

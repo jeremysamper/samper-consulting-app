@@ -3,8 +3,7 @@
   --service-dock-h: 64px;
   --service-top: max(0px, env(safe-area-inset-top));
   --service-head-h: calc(50px + var(--service-top));
-  --service-dock-edge: max(10px, env(safe-area-inset-bottom));
-  --service-dock-clear: calc(var(--service-dock-h) + var(--service-dock-edge) + 9px);
+  --service-dock-clear: calc(var(--service-dock-h) + env(safe-area-inset-bottom, 0px) + 9px);
   --bg: #111b20;
   --surface: #1c2b30;
   --surface2: #223439;
@@ -35,13 +34,41 @@
 .jouanet-service .service-caisse:not([hidden]) { display:flex; min-width:0; min-height:100%; flex-direction:column; }
 .jouanet-service .service-aux { min-width:0; animation:service-entree .18s ease-out; }
 @keyframes service-entree { from { opacity:.7; } to { opacity:1; } }
-.jouanet-service .service-dock { position:absolute; left:max(9px, env(safe-area-inset-left)); right:max(9px, env(safe-area-inset-right)); bottom:var(--service-dock-edge); height:var(--service-dock-h); z-index:9; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:0; padding:4px; isolation:isolate; border:1px solid #e6f7ff76; border-radius:34px; overflow:hidden; background:#17232d1c; -webkit-backdrop-filter:blur(5px) saturate(1.45); backdrop-filter:blur(5px) saturate(1.45); box-shadow:0 6px 20px #0008,inset 0 1px #e8f8ff9a,inset 0 -1px #a8e0ff66; }
-.jouanet-service .service-dock::after { content:""; position:absolute; inset:0; z-index:2; pointer-events:none; background:radial-gradient(ellipse 85px 14px at var(--service-reflet,25%) 0%,#f5fdffbf,transparent),radial-gradient(ellipse 82px 11px at 78% 100%,#b2dfff55,transparent); }
-.jouanet-service .service-dock-selection { position:absolute; z-index:-1; inset:4px auto 4px 4px; width:calc((100% - 8px) / 4); border:1px solid #dff4ff64; border-radius:25px; background:linear-gradient(180deg,#edf4f83c,#dcecf322 62%,#daeaf02b); box-shadow:inset 0 1px #ffffff48; transform:translateX(calc(100% * var(--service-index,0))); transition:transform 280ms cubic-bezier(.21,.82,.27,1.09), background 145ms ease; }
-.jouanet-service .service-dock button { min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;border:0;border-radius:23px;background:transparent;color:#eef6fa;text-shadow:0 1px 3px #071218;font-size:11px;font-weight:650;white-space:nowrap;transition:transform .15s ease; }
-.jouanet-service .service-dock button[aria-current] { color:#d3ecff; }
-.jouanet-service .service-dock button:active { transform:scale(.94); }
-.jouanet-service .service-dock button:disabled { opacity:.47; }
+.jouanet-service .service-dock {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 9;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
+  box-sizing: border-box;
+  height: calc(var(--service-dock-h) + env(safe-area-inset-bottom, 0px));
+  padding: 5px max(6px, env(safe-area-inset-right)) calc(5px + env(safe-area-inset-bottom, 0px)) max(6px, env(safe-area-inset-left));
+  border-top: 1px solid var(--rule-soft);
+  background: var(--surface);
+}
+.jouanet-service .service-dock button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 44px;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text2);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.jouanet-service .service-dock button[aria-current="page"] {
+  background: var(--selection);
+  color: var(--text);
+}
 .jouanet-service button:focus-visible { outline:2px solid #bce9ff; outline-offset:-2px; }
 .jouanet-service .service-plan-barre { display:flex;min-width:0;align-items:center;gap:4px;scrollbar-width:none; }
 .jouanet-service .service-plan-barre::-webkit-scrollbar { display:none; }
@@ -68,7 +95,7 @@
   .jouanet-service .service-plan-barre { gap:2px; }
 }
 @media (prefers-reduced-motion:reduce) {
-  .jouanet-service :is(.service-dock button,.service-dock-selection,.service-en-tete) { transition:none; }
+  .jouanet-service .service-en-tete { transition:none; }
   .jouanet-service .service-aux { animation:none; }
 }
 .jouanet-service .service-plan-zones { position:absolute; inset:0; z-index:3; display:grid; grid-template-columns:repeat(3,1fr); }
@@ -83,23 +110,10 @@
 .jouanet-service .service-caisse:has(> [data-service-ticket]) { height:100%; }
 .jouanet-service [data-service-ticket] [data-caisse-resume] { background:#223f4a; color:var(--text); border-color:#799aa6; }
 @media (prefers-contrast:more) {
-  .jouanet-service .service-dock { background:#182b36f2; }
   .jouanet-service [data-service-recap] { background:#111a21!important; }
 }
 
 
-/* Bords optiques au-dessus du fond réel, sans recopier l'arbre de l'app. */
-.jouanet-service .service-dock-lentille {
-  position:absolute; inset:0; z-index:-2; pointer-events:none;
-  background:linear-gradient(180deg,#e2f4ff24,transparent 22%,transparent 76%,#96ccfc26);
-  -webkit-backdrop-filter:blur(1.3px) brightness(1.18) saturate(1.38);
-  backdrop-filter:blur(1.3px) brightness(1.18) saturate(1.38);
-  -webkit-mask-image:linear-gradient(180deg,#000,transparent 33%,transparent 67%,#000);
-  mask-image:linear-gradient(180deg,#000,transparent 33%,transparent 67%,#000);
-}
-.jouanet-service .service-dock:active .service-dock-selection {
-  transform:translateX(calc(100% * var(--service-index,0))) scaleX(1.045);
-}
 .jouanet-service .service-segment, .jouanet-service .service-vues {
   position:relative; isolation:isolate; display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
   border:1px solid #4d666b; border-radius:11px; background:#18252b; padding:2px;
