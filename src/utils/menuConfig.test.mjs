@@ -23,7 +23,10 @@ test('accueil du téléphone : la caisse autorisée suit le tableau de bord une 
   assert.equal(ids(menu).filter(id => id === 'caisse').length, 1);
   assert.ok(!ids(construireMenu(navItems.filter(i => i.id !== 'caisse'), null, mobile)).includes('caisse'));
   const config = { v: 2, categories: [{ id: 'bar', label: 'Bar', modules: ['caisse'] }] };
-  assert.equal(categorieDuMenu(construireMenu(navItems, config, mobile), 'caisse'), 'bar');
+  const personnalise = construireMenu(navItems, config, mobile);
+  assert.deepEqual(personnalise.tete.slice(0, 2).map(i => i.id), ['dashboard', 'caisse']);
+  assert.equal(ids(personnalise).filter(id => id === 'caisse').length, 1);
+  assert.equal(categorieDuMenu(construireMenu(navItems, config), 'caisse'), 'bar');
 });
 
 test('lecture : illisible, vide, doublons et trop de catégories', () => {

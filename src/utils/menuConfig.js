@@ -66,15 +66,17 @@ export function lireConfig(valeur) {
 // grouperParCategorie : les menus de la coque n'y voient pas de différence.
 // Chaque module porte alors la catégorie où il est rangé (`categorie`) ; sa
 // catégorie du code reste dans `categorieOrigine`.
-export function construireMenu(items, config, { telephone = false } = {}) {
+export function construireMenu(modulesVisibles, config, { telephone = false } = {}) {
+  let items = modulesVisibles;
+  const caisse = telephone && modulesVisibles.find(item => item.id === 'caisse');
+  if (caisse) {
+    items = modulesVisibles.filter(item => item !== caisse);
+    const apresTableau = items.findIndex(item => item.id === 'dashboard') + 1;
+    items.splice(apresTableau, 0, { ...caisse, categorie: null, categorieOrigine: caisse.categorie });
+  }
   const lue = lireConfig(config);
   if (!lue) {
-    const caisse = telephone && items.find(item => item.id === 'caisse');
-    const { tete, categories } = grouperParCategorie(caisse ? items.filter(item => item !== caisse) : items);
-    if (caisse) {
-      const apresTableau = tete.findIndex(item => item.id === 'dashboard') + 1;
-      tete.splice(apresTableau, 0, { ...caisse, categorie: null, categorieOrigine: caisse.categorie });
-    }
+    const { tete, categories } = grouperParCategorie(items);
     return {
       tete,
       categories: categories.map((c) => ({
