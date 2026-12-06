@@ -52,6 +52,7 @@ import {
 } from './planService.js';
 import './caisse.css';
 import ModeServiceCoque from './ModeServiceCoque.jsx';
+import ReservationsService from './ReservationsService.jsx';
 
 const FichesEnService = React.lazy(() => import('../fiches-salle/FichesSalle.jsx'));
 
@@ -185,6 +186,7 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
   // Réservations d'aujourd'hui et de la veille (v5), et la table dont la
   // feuille « Qui est à cette table ? » est ouverte.
   const [reservations, setReservations] = React.useState([]);
+  const [erreurReservations, setErreurReservations] = React.useState(null);
   const [quiTable, setQuiTable] = React.useState(null);
   // Feuille « Qui retire la commande ? » d'une vente directe (lot 01).
   const [quiRetire, setQuiRetire] = React.useState(false);
@@ -221,9 +223,9 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
   const [formationLue, setFormationLue] = React.useState(false);
   const cleTest = formation ? CLE_FORMATION : clePoste;
   const modeTest = Boolean(cleTest);
-  // Premier pilote : uniquement sur téléphone, pour un poste déjà en
-  // formation/test. Ce bouton ne crée ni ne termine lui-même une session test.
-  const serviceDisponible = telephone && pageActive && formationLue && modeTest;
+  // Le Service est une présentation de la caisse, pas un mode de vente.
+  // Attendre la lecture de la formation et conserver les gardes test/réel.
+  const serviceDisponible = telephone && pageActive && formationLue;
   const serviceMobile = serviceDisponible && serviceChoisi;
   React.useEffect(() => {
     if (!serviceDisponible) { setServiceChoisi(false); setOngletAux(null); }
@@ -365,6 +367,7 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
     if (error) { setErreurTickets(error); return; }
     setErreurTickets(null);
     setTickets(data);
+    return data;
   }, [etabId, modeTest]);
 
   // Mode formation : lu à l'ouverture et à chaque réglage de la caisse. Le
@@ -428,6 +431,7 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
     if (!etabId) return;
     const jour = zurichToday();
     const { data, error } = await caisse.listReservations(etabId, [zurichAjouterJours(jour, -1), jour]);
+    setErreurReservations(error || null);
     if (!error) setReservations(data);
   }, [etabId]);
 
@@ -836,7 +840,7 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
   // mènent plus.
 
   // Bandeau du mode test : en tête de chaque écran de la caisse, sans exception.
-  const bandeauTest = serviceMobile
+  const bandeauTest = serviceMobile && modeTest
     ? <p className="service-test-label" role="status">{enFormation ? 'Formation · Ventes d’exercice' : 'Mode test · Ventes d’exercice'}</p>
     : modeTest
       ? <BandeauTest formation={enFormation} onQuitter={enFormation ? null : quitterModeTest} enCours={testEnCours} />
@@ -1009,7 +1013,7 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
         {/* Hors mode test : un poste en essai ne s'abonne à rien. */}
         {!modeTest && <InvitationAvisPret user={user} etablissement={etablissement} />}
         {/* L3 : commandes QR à valider, en carte flottante en bas à droite. */}
-        {!modeTest && (
+        {!modeTest && !serviceMobile && (
           <BandeauCommandesQr
             commandes={commandesQr.commandes}
             maintenant={commandesQr.maintenant}
@@ -1025,10 +1029,10 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
           <>
             <div className="module-actions caisse-actions no-print" data-caisse-actions="">
               {barreAccueil.avant}
-              {barreAccueil.apres}
+              {!serviceMobile && barreAccueil.apres}
             </div>
             {/* Sans plan dessiné, le bandeau du service se pose seul. */}
-            {reservations.length > 0 && rendreBandeau()}
+            {!serviceMobile && reservations.length > 0 && rendreBandeau()}
             <p style={st.vide}>Aucune table dans le plan de salle. Dessinez la salle dans Réservations, ou vendez sans table par « Vente directe ».</p>
           </>
         )}
@@ -1120,7 +1124,10 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
     return (
       <>
       {bandeauTest}
-      <EcranTache titre={modeTest ? 'Tickets de test ouverts' : 'Tickets ouverts'} onRetour={retourAccueil}>
+      <EcranTache titre={serviceMobile ? null : modeTest ? 'Tickets de test ouverts' : 'Tickets ouverts'} onRetour={serviceMobile ? null : retourAccueil}>
+        {serviceMobile && !modeTest && <BandeauCommandesQr
+          commandes={commandesQr.commandes} maintenant={commandesQr.maintenant}
+          onTraitee={() => Promise.all([commandesQr.recharger(), rechargerTickets()])} />}
         {!modeTest && (
           <VentesEnAttente
             file={ventesGardees}
@@ -1128,7 +1135,7 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
             nomTable={(id) => tables.find((x) => x.id === id)?.nom || null}
           />
         )}
-        {!tickets.length && <p style={st.vide}>{serviceMobile ? 'Choisissez une table pour ouvrir une commande de test.' : 'Aucun ticket ouvert.'}</p>}
+        {!tickets.length && <p style={st.vide}>{serviceMobile ? 'Choisissez une table pour ouvrir une commande.' : 'Aucun ticket ouvert.'}</p>}
         {serviceMobile && !tickets.length && <Btn variant="ghost" onClick={retourAccueil} style={st.btn44}>Voir les tables</Btn>}
         {tickets.length > 0 && (
         <div className="caisse-liste" data-cadre="" style={st.listeTickets}>
@@ -1240,7 +1247,6 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
   const actif = ongletAux || (ecran === 'ticket' || ecran === 'tickets' ? 'commande' : 'tables');
   const changerService = (id) => {
     if (id === 'reservations' || id === 'fiches') {
-      if (id === 'fiches' && !fichesAutorisees) return;
       setOngletAux(id);
       return;
     }
@@ -1254,14 +1260,16 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
     }
   };
   const auxiliaire = ongletAux === 'reservations'
-    ? rendreBandeau()
-    : ongletAux === 'fiches' && fichesAutorisees
-      ? <React.Suspense fallback={<p role="status">Chargement des fiches…</p>}>
-          <FichesEnService user={user} etablissement={etablissement} lectureService />
-        </React.Suspense>
+    ? <ReservationsService reservations={reservations} jour={jour} erreur={erreurReservations}
+        relire={rechargerReservations} nomsTables={nomsDesTables} resasService={resasService}
+        actions={!modeTest} onPoser={poserStatut} statutEnCours={statutEnCours} delaiMinutes={reglages.delai_no_show_min} />
+    : ongletAux === 'fiches'
+      ? (fichesAutorisees ? <React.Suspense fallback={<p role="status">Chargement des fiches…</p>}>
+          <FichesEnService key={etabId} user={user} etablissement={etablissement} lectureService />
+        </React.Suspense> : <p className="service-etat">Les fiches salle ne sont pas accessibles avec votre profil dans cet établissement.</p>)
       : null;
   return (
-    <ModeServiceCoque actif={actif} onChanger={changerService} fichesAutorisees={fichesAutorisees}
+    <ModeServiceCoque actif={actif} onChanger={changerService}
       auxiliaire={auxiliaire} onQuitter={() => { setOngletAux(null); setServiceChoisi(false); }}>
       {rendreCaisse()}
     </ModeServiceCoque>

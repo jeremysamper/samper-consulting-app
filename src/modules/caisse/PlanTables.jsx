@@ -2,6 +2,7 @@ import React from 'react';
 import { ArrowLeftRight, BellRing, ChevronsRight, Clock, ConciergeBell, Maximize2, Minimize2, Minus, Move, Plus, SlidersHorizontal } from 'lucide-react';
 import { PLAN_W, PLAN_H } from '../../hooks/planSalleCanevas.js';
 import { Btn, Panneau } from '../../components/ui/index.jsx';
+import { Fenetre } from '../../components/ui/Fenetres.jsx';
 import { ElementDecor } from '../previsions/planDecor.jsx';
 import { readJson, writeJson } from '../../utils/storage.js';
 import { useHauteurRestante, useLargeur, useMaintenant } from './mesures.js';
@@ -388,7 +389,7 @@ export default function PlanTables({
     }
   });
   const compte = compterEtats([...etatsParTablee.values()].map((x) => x.etat));
-  const filtreActif = filtre && compte[filtre] > 0 ? filtre : null;
+  const filtreActif = filtre && (modeService || compte[filtre] > 0) ? filtre : null;
   const aFaire = aFaireMaintenant({
     tablees: [...etatsParTablee.values()].filter((x) => x.ticket),
     retards: actionsResa ? retards : [],
@@ -578,7 +579,7 @@ export default function PlanTables({
   const serviceListe = [...etatsParTablee.values()].filter(({ table, etat }) => {
     const recherche = rechercheService.trim().toLocaleLowerCase('fr');
     return (!filtreActif || filtreActif === etat) && (recherche
-      ? String(table.nom || '').toLocaleLowerCase('fr').includes(recherche)
+      ? [table.nom, onglets.find((o) => o.id === table.salle_id)?.label].some((nom) => String(nom || '').toLocaleLowerCase('fr').includes(recherche))
       : table.salle_id === actif || (actif === '_autres' && !table.salle_id));
   }).sort((a, b) => Number(b.etat === 'pret') - Number(a.etat === 'pret')
     || String(a.table.nom).localeCompare(String(b.table.nom), 'fr', { numeric: true }));
@@ -588,17 +589,25 @@ export default function PlanTables({
     <>
       <div className="service-plan-barre" role="group" aria-label="Commandes du plan">
         {boutonSalle || <span style={{ flex: 1 }} data-no-translate="">{onglets[0]?.label || 'Salle'}</span>}
-        <span className="service-vues">
+        <span className="service-vues" data-selection={enListeService ? 1 : 0}>
           <button type="button" aria-pressed={!enListeService} onClick={() => { setZoomTel(1); setVueService('plan'); }}>Plan</button>
           <button type="button" aria-pressed={enListeService} onClick={() => setVueService('liste')}>Liste</button>
         </span>
-        <button type="button" className="service-plan-btn" aria-label="Filtres du plan" aria-expanded={filtresService} onClick={() => setFiltresService((v) => !v)}>
+        <button type="button" className="service-plan-btn" aria-label="Filtres du plan" aria-expanded={filtresService} onClick={() => setFiltresService(true)}>
           <SlidersHorizontal size={17} aria-hidden="true" />
         </button>
         {premierPret && <button type="button" className="service-plan-btn" onClick={() => onTapTable(premierPret.table, premierPret.ticket)}
           aria-label={'Plats prêts · ' + premierPret.table.nom}>{premierPret.e.pretsQuantite} prêts</button>}
       </div>
-      {filtresService && filtres}
+      {filtresService && <Fenetre id="service-filtres-tables" titre="Filtres du plan" onClose={() => setFiltresService(false)} largeur={420}>
+        <ul className="service-liste service-liste-filtres">
+          {[null, ...ETATS_TABLE].map((etat) => (
+            <li key={etat || 'tout'}><button type="button" aria-pressed={filtre === etat} onClick={() => { setFiltre(etat); setFiltresService(false); }}>
+              <span>{etat ? LIBELLES_ETAT[etat][1] : 'Toutes les tables'}</span>{etat && <small>{compte[etat]}</small>}
+            </button></li>
+          ))}
+        </ul>
+      </Fenetre>}
     </>
   ) : null;
 

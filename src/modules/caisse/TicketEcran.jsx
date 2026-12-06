@@ -153,6 +153,7 @@ export default function TicketEcran({
   const [librePrix, setLibrePrix] = React.useState('');
   const [paiementOuvert, setPaiementOuvert] = React.useState(false);
   const [envoiEnCours, setEnvoiEnCours] = React.useState(false);
+  const [envoiIncertain, setEnvoiIncertain] = React.useState(false);
   // Feuille de la commande au téléphone : fermée, ouverte, ou en train de
   // redescendre (le temps de son animation).
   const [feuille, setFeuille] = React.useState('fermee');
@@ -570,8 +571,22 @@ export default function TicketEcran({
   // appel. Le direct part par caisse_envoyer_bon, qui annonce aussi les modes
   // suivants en cuisine ; une suite se réclame par caisse_reclamer_suite, qui
   // libère les plats annoncés. Un seul tap dans les deux cas.
+  async function verifierEnvoiService() {
+    // Une réponse perdue ne dit pas si la transaction a abouti. Relire avant
+    // de réautoriser l'envoi ; ne jamais réémettre automatiquement.
+    try {
+      const lus = await reload();
+      if (!Array.isArray(lus)) return;
+      setEnvoiIncertain(false);
+      if (!lus.some((t) => t.id === ticket.id)) notify('Ce ticket n’est plus ouvert.', 'info');
+      else notify('Ticket relu. Vérifiez les lignes avant de renvoyer.', 'info');
+    } catch {
+      // La vérification reste nécessaire.
+    }
+  }
+
   async function envoyer() {
-    if (verrou.current.envoi || suiteAEnvoyer == null) return;
+    if (verrou.current.envoi || suiteAEnvoyer == null || (modeService && envoiIncertain)) return;
     verrou.current.envoi = true;
     setEnvoiEnCours(true);
     try {
@@ -579,14 +594,26 @@ export default function TicketEcran({
       const { data, error } = reclamation
         ? await caisse.reclamerSuite(ticket.id, suiteAEnvoyer)
         : await caisse.envoyerBon(ticket.id, suiteAEnvoyer);
-      if (erreur(error)) return;
+      if (error) {
+        if (!modeService) { erreur(error); return; }
+        setEnvoiIncertain(true);
+        notify('Envoi non confirmé. Vérifiez le ticket avant de réessayer.', 'error');
+        await verifierEnvoiService();
+        return;
+      }
       if (data?.lignes > 0) {
         // Ticket de test sans le réglage « Envoyer les tests en cuisine » :
         // la base n'a créé aucun bon, l'écran ne prétend pas le contraire.
         if (modeTest && !data.bon_id) notify("Ticket de test : rien n'est parti en cuisine", 'info');
         else notify(reclamation ? 'Suite réclamée en cuisine' : 'Bon envoyé en cuisine', 'success');
       }
-      reload();
+      if (modeService) await reload();
+      else reload();
+    } catch (e) {
+      if (!modeService) throw e;
+      setEnvoiIncertain(true);
+      notify('Envoi non confirmé. Vérifiez le ticket avant de réessayer.', 'error');
+      await verifierEnvoiService();
     } finally {
       verrou.current.envoi = false;
       setEnvoiEnCours(false);
@@ -892,11 +919,16 @@ export default function TicketEcran({
 
   // ── L'action principale : une seule à la fois ──
   let actionPrincipale;
-  if (suiteAEnvoyer === 1) {
+  if (modeService && envoiIncertain) {
+    actionPrincipale = <Btn variant="ghost" disabled={envoiEnCours} onClick={async () => {
+      setEnvoiEnCours(true);
+      try { await verifierEnvoiService(); } finally { setEnvoiEnCours(false); }
+    }} style={st.btnPrincipal}>Vérifier le ticket avant de renvoyer</Btn>;
+  } else if (suiteAEnvoyer === 1) {
     actionPrincipale = (
       <Btn variant="primary" onClick={envoyer} disabled={envoiEnCours} style={st.btnPrincipal} data-caisse-action="envoyer">
         <Send size={20} strokeWidth={1.75} aria-hidden="true" />
-        <span>Envoyer en cuisine</span>
+        <span>{modeService ? 'Envoyer au passe' : 'Envoyer en cuisine'}</span>
       </Btn>
     );
   } else if (suiteAEnvoyer != null) {
@@ -904,7 +936,7 @@ export default function TicketEcran({
       <Btn variant="primary" onClick={envoyer} disabled={envoiEnCours} style={st.btnPrincipal} data-caisse-action="reclamer">
         <Send size={20} strokeWidth={1.75} aria-hidden="true" />
         <span style={st.principalTexte}>
-          <span>Réclamer la suite</span>
+          <span>{modeService ? 'Lancer la suite' : 'Réclamer la suite'}</span>
           <span style={st.principalDetail} data-no-translate>{libelleMode(reglages, suiteAEnvoyer)}</span>
         </span>
       </Btn>
@@ -919,7 +951,7 @@ export default function TicketEcran({
     actionPrincipale = (
       <Btn variant="primary" disabled style={st.btnPrincipal} data-caisse-action="vide">
         <Send size={20} strokeWidth={1.75} aria-hidden="true" />
-        <span>Envoyer en cuisine</span>
+        <span>{modeService ? 'Envoyer au passe' : 'Envoyer en cuisine'}</span>
       </Btn>
     );
   }
@@ -977,7 +1009,7 @@ export default function TicketEcran({
   function contenuCommande(enFeuille) {
     return (
       <>
-        <div style={st.commandeEntete}>
+        {!modeService && <div style={st.commandeEntete}>
           <div style={{ minWidth: 0, flex: 1 }}>
             <div style={st.commandeTitre}>Commande</div>
             <div style={st.commandeDetail}>
@@ -991,7 +1023,7 @@ export default function TicketEcran({
               <span style={st.horsEcran}>Fermer le résumé</span>
             </button>
           )}
-        </div>
+        </div>}
 
         {/* Ticket de test (v6) : ni client ni réservation, rien à corriger. */}
         {modeTest && (
@@ -1255,10 +1287,10 @@ export default function TicketEcran({
 
       {/* ── En-tête : retour, modes, loupe, actions ── */}
       <header style={st.entete} data-caisse-entete="">
-        <button type="button" style={st.rond} onClick={onRetour}>
+        {!modeService && <button type="button" style={st.rond} onClick={onRetour}>
           <ArrowLeft size={20} strokeWidth={1.75} aria-hidden="true" />
           <span style={st.horsEcran}>Retour au plan de salle</span>
-        </button>
+        </button>}
         {(tablette || ongletsModes.length < 2) && (
           <div style={st.enteteTitre}>
             <span style={st.enteteTable}>{titre}</span>
@@ -1322,15 +1354,16 @@ export default function TicketEcran({
         </div>
       )}
 
+      {modeService && rail}
       {/* ── Corps : rail, grille, et la commande à droite sur tablette ── */}
       <div
         style={{
           ...st.corps,
-          gridTemplateColumns: [rail ? 'auto' : null, 'minmax(0, 1fr)', tablette ? `${largeur >= 1100 ? 380 : 340}px` : null]
+          gridTemplateColumns: [rail && !modeService ? 'auto' : null, 'minmax(0, 1fr)', tablette ? `${largeur >= 1100 ? 380 : 340}px` : null]
             .filter(Boolean).join(' '),
         }}
       >
-        {rail}
+        {!modeService && rail}
         {grille}
         {tablette && (
           <aside style={st.panneau} data-caisse-ticket="" aria-label="Commande">
@@ -1369,6 +1402,7 @@ export default function TicketEcran({
         <div
           className={sortieFeuille ? 'caisse-voile caisse-voile--sortie' : 'caisse-voile'}
           style={st.voile}
+          data-service-voile={modeService || undefined}
           onClick={(e) => { if (e.target === e.currentTarget) fermerFeuille(); }}
         >
           <section
@@ -1382,7 +1416,10 @@ export default function TicketEcran({
             data-caisse-ticket=""
           >
             {modeService ? (
-              <button type="button" className="service-fermer-recap" onClick={fermerFeuille}>Revenir à la carte</button>
+              <div className="service-recap-titre">
+                <h2>Récap{titre && <> · {titre}</>}</h2>
+                <button type="button" aria-label="Fermer le récap" className="service-fermer-recap" onClick={fermerFeuille}><X size={21} aria-hidden="true" /></button>
+              </div>
             ) : (
               <button type="button" style={st.poignee} onClick={fermerFeuille}>
                 <span style={st.poigneeTrait} />

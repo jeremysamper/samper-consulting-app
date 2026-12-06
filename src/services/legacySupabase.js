@@ -2459,10 +2459,15 @@ export function installLegacySupabase() {
 
     // ─── FICHES SALLE ───
     // strict : cf. _readFailed - remonte l'erreur au lieu de renvoyer [].
-    async listFichesSalle(etabId, { strict = false } = {}) {
-      let q = client.from('fiches_salle').select('*, carte_fiches_salle(carte_id)').order('nom');
-      if (etabId) q = q.eq('etablissement_id', etabId);
-      const { data, error } = await q;
+    async listFichesSalle(etabId, { strict = false, complet = false } = {}) {
+      const requete = () => {
+        let q = client.from('fiches_salle').select('*, carte_fiches_salle(carte_id)').order('nom');
+        if (etabId) q = q.eq('etablissement_id', etabId);
+        return q;
+      };
+      const { data, error } = complet
+        ? await toutesLesPages((de, a) => requete().order('id').range(de, a))
+        : await requete();
       if (error) return _readFailed('[listFichesSalle]', error, strict);
       return (data || []).map(this.mapFicheSalleFromDB);
     },

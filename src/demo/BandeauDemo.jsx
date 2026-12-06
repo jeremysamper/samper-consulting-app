@@ -128,14 +128,14 @@ export default function BandeauDemo() {
 
   if (replie) {
     return (
-      <div style={style} role="region" aria-label="Démo">
+      <div style={style} role="region" aria-label="Démo" data-bandeau-demo="">
         <button type="button" style={{ ...styles.bouton, borderWidth: 0 }} onClick={() => setReplie(false)}>Démo</button>
       </div>
     );
   }
 
   return (
-    <div style={style} role="region" aria-label="Démo">
+    <div style={style} role="region" aria-label="Démo" data-bandeau-demo="">
       <span style={styles.libelle}>{etroit ? 'Démo' : 'Démo, données fictives'}</span>
       <select style={{ ...styles.choix, ...(etroit ? { maxWidth: 150, fontSize: 'var(--t1)' } : null) }} value={role} onChange={(e) => changer(e.target.value)} aria-label="Voir l'application en tant que">
         {ROLES_DEMO.map((r) => <option key={r.role} value={r.role}>{r.libelle}</option>)}

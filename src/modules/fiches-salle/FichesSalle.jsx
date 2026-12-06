@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowLeft, Clock, Wine } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Clock, Search, Wine } from 'lucide-react';
 import { confirmLegacy, notifyLegacy } from '../../legacy/legacyApi.js';
 import { dbService } from '../../services/dbService.js';
 import { canManageModule } from '../../data/demoData.js';
@@ -28,7 +28,7 @@ import VignetteFiche from '../../components/fiches/VignetteFiche.jsx';
 import SectionFiches, { GrilleFiches } from '../../components/fiches/SectionFiches.jsx';
 import PhotoFiche from '../../components/fiches/PhotoFiche.jsx';
 import AllergenesFiche from '../../components/fiches/AllergenesFiche.jsx';
-import { allergenesDeFicheSalle, estCategorieTechnique, photoDeFicheSalle } from '../../components/fiches/rangementFiches.js';
+import { allergenesDeFicheSalle, estCategorieTechnique, photoDeFicheSalle, recettesOuvrablesDuPlat } from '../../components/fiches/rangementFiches.js';
 import { categorieDuPlat, categoriesPresentes, grouperParCategorie } from '../../utils/categoriesPlat.js';
 import { listBoutons } from '../../services/caisseService.js';
 import { zurichToday } from '../../utils/zurichTime.js';
@@ -227,14 +227,15 @@ const FichesSalle = ({ user, etablissement, lectureService = false }) => {
   const { cartes, archivedCartes, addCarte, renameCarte, archiveCarte, deleteCarte } = useCartes(etabId, { role: user.role, genre: 'tous' });
   const [activeCarteTab, setActiveCarteTab] = React.useState(ALL_TAB);
 
-  const canEdit = !lectureService && canManageModule(user.role, 'fiches_salle');
+  const peutGererLesFiches = canManageModule(user.role, 'fiches_salle');
+  const canEdit = !lectureService && peutGererLesFiches;
   // Réglages de la maison (Réglages > Fiches salle) : qui publie une fiche,
   // brouillons montrés ou non à la salle, champs montrés à la salle. Sans
   // réglage : le droit « Modifier » publie, la salle ne voit ni brouillon ni
   // champ caché.
   const { reglages: reglagesFS } = useReglagesModule(etabId, 'fiches_salle');
   const peutPublier = canEdit && peutValider(reglagesFS.valideurs, user.role, canEdit);
-  const champs = canEdit ? { temps: true, accords: true, allergenes: true } : reglagesFS.champs;
+  const champs = peutGererLesFiches ? { temps: true, accords: true, allergenes: true } : reglagesFS.champs;
   const canManageCartes = !lectureService && canManageModule(user.role, 'recettes');
   // Fenêtres de gestion des cartes (créer, modifier, archives) : la barre
   // d'onglets les garde, « Gérer » les ouvre (lot 3, en-tête ramené aux
@@ -277,7 +278,7 @@ const FichesSalle = ({ user, etablissement, lectureService = false }) => {
       aRelire = false;
       if (essaiTimer) { clearTimeout(essaiTimer); essaiTimer = null; }
       try {
-        const rows = await legacySB.db.listFichesSalle(etabId, { strict: true });
+        const rows = await legacySB.db.listFichesSalle(etabId, { strict: true, complet: lectureService });
         if (mounted) {
           essaiDelai = ESSAI_MIN_MS;
           setFiches(rows);
@@ -330,7 +331,7 @@ const FichesSalle = ({ user, etablissement, lectureService = false }) => {
       if (lireBoutonsRef.current === lireBoutons) lireBoutonsRef.current = null;
       unsubs.forEach(u => u && u());
     };
-  }, [etabId]);
+  }, [etabId, lectureService]);
 
   // Réveil de la tablette, retour du réseau : le canal realtime est mort
   // pendant la veille, on relit (resumeCoordinator attend une session saine).
@@ -366,20 +367,34 @@ const FichesSalle = ({ user, etablissement, lectureService = false }) => {
   // retombe sur « Tous » plutôt que d'afficher une grille vide.
   // Les brouillons (fiches rédigées pas encore relues) ne sont montrés qu'à qui
   // gère les fiches : la salle ne lit que des fiches publiées.
-  const fichesVues = canEdit || reglagesFS.brouillons_visibles_salle ? fiches : fiches.filter(f => f.statut !== 'brouillon');
+  const fichesVues = peutGererLesFiches || reglagesFS.brouillons_visibles_salle ? fiches : fiches.filter(f => f.statut !== 'brouillon');
   const fichesCarte = fichesVues.filter(f => activeCarteTab === ALL_TAB || (f.carteIds || []).includes(activeCarteTab));
   const catsPresentes = categoriesPresentes(fichesCarte);
   const cats = ['Tous', ...catsPresentes];
   const catFilterEff = cats.includes(catFilter) ? catFilter : 'Tous';
   const matchFiche = makeSearchMatcher(search);
+  const termesService = React.useMemo(() => {
+    if (!lectureService || !search.trim()) return new Map();
+    const parNom = new Map(plats.filter((p) => p.actif !== false).map((p) => [normalizeSearch(p.nom).trim(), p]));
+    const lisibles = new Map(recettes.filter((r) => r.masquee !== true && r.statut !== 'archivée').map((r) => [r.id, r]));
+    const parNomRecette = new Map([...lisibles.values()].map((r) => [normalizeSearch(r.nom).trim(), r]));
+    return new Map(fiches.map((f) => {
+      const nom = normalizeSearch(f.nom).trim();
+      const liees = recettesOuvrablesDuPlat(parNom.get(nom), lisibles);
+      const directe = lisibles.get(f.recetteId) || parNomRecette.get(nom);
+      if (directe) liees.push(directe);
+      return [f.id, [
+        f.nom, f.descriptionService, f.dressageNotes, f.infosService,
+        ...liees.flatMap((r) => (r.ingredients || []).map((i) => i.nom || i.name || '')),
+        ...(champs.allergenes ? allergenesDeFicheSalle(f, plats, recettes).map(labelAllergene) : []),
+      ].filter(Boolean).join(' ')];
+    }));
+  }, [lectureService, search, fiches, plats, recettes, champs.allergenes]);
   const filtered = fichesCarte.filter(f =>
     (catFilterEff === 'Tous' || categorieDuPlat(f) === catFilterEff) &&
-    (matchFiche(f.nom) || (lectureService && matchFiche([
-      f.nom, f.descriptionService, f.dressageNotes,
-      ...(recettes.find((r) => r.id === f.recetteId)?.ingredients || []).map((i) => i.nom || i.name || ''),
-      ...(champs.allergenes ? allergenesDeFicheSalle(f, plats, recettes).map(labelAllergene) : []),
-    ].filter(Boolean).join(' '))))
+    (matchFiche(f.nom) || (termesService.has(f.id) && matchFiche(termesService.get(f.id))))
   );
+
 
   const todayStr = new Date().toISOString().slice(0, 10);
 
@@ -697,6 +712,44 @@ const FichesSalle = ({ user, etablissement, lectureService = false }) => {
 
   // ── Détail fiche ──
   if (ecran === 'fiche' && selected) return <FicheDetail fiche={selected} photo={photoDeFicheSalle(selected, plats, recettes)} user={user} canEdit={canEdit} onBack={retourAccueil} onEdit={()=>openEdit(selected)} onDelete={()=>{ deleteFiche(selected.id); }} showForm={showForm} editFiche={editFiche} setEditFiche={setEditFiche} setShowForm={setShowForm} saveFiche={saveFiche} recettes={recettes} plats={plats} cartes={cartes} champs={champs} peutPublier={peutPublier} onPublier={publierFiche} boutons={boutons} jourBoutons={jourBoutons}/>;
+
+  if (lectureService) return (
+    <div className="service-fiches">
+      <label className="service-recherche">
+        <Search size={17} aria-hidden="true" />
+        <input type="search" aria-label="Chercher une fiche salle" placeholder="Plat, ingrédient ou allergène…" value={search} onChange={(e) => setSearch(e.target.value)} />
+      </label>
+      {catsPresentes.length > 1 && <div className="service-fiches-filtres">
+        <SegmentedTabs size="sm" active={catFilterEff} onChange={setCatFilter}
+          tabs={cats.map((c) => ({ id: c, label: c === 'Tous' ? 'Toutes' : c }))} titre="Catégories des fiches" />
+      </div>}
+      {!fichesLues ? <p className="service-etat" role="status">
+        {statutLecture === 'error' ? 'Fiches indisponibles.' : 'Chargement des fiches…'}
+        {statutLecture === 'error' && <Btn onClick={reessayerLecture}>Réessayer</Btn>}
+      </p> : <>
+        {statutLecture === 'error' && <BandeauNonActualise onRetry={relireFiches} />}
+        {!filtered.length && <p className="service-etat">{fichesVues.length ? 'Aucune fiche pour ces critères.' : 'Aucune fiche salle accessible pour cet établissement.'}</p>}
+        {grouperParCategorie(filtered).map(([categorie, items]) => (
+          <section className="service-fiches-groupe" key={categorie}>
+            <h2>{categorie}<span>{items.length}</span></h2>
+            <ul className="service-liste">
+              {items.map((f) => {
+                const allergenes = champs.allergenes ? allergenesDeFicheSalle(f, plats, recettes).map(labelAllergene) : [];
+                return <li key={f.id}><button type="button" ref={f.id === ficheQuitteeRef.current ? carteQuitteeRef : undefined} onClick={() => ouvrirFiche(f)}>
+                  <span className="service-ligne-contenu">
+                    <strong data-no-translate="">{f.nom}</strong>
+                    {allergenes.length > 0 && <small>{allergenes.join(' · ')}</small>}
+                  </span>
+                  {f.statut === 'brouillon' && <span className="service-pastille">Brouillon</span>}
+                  <ChevronRight size={17} aria-hidden="true" />
+                </button></li>;
+              })}
+            </ul>
+          </section>
+        ))}
+      </>}
+    </div>
+  );
 
   return (
     <div style={fss.root}>
