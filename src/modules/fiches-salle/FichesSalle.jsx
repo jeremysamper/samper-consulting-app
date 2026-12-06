@@ -156,7 +156,7 @@ const INITIAL_FICHES = [
   },
 ];
 
-const FichesSalle = ({ user, etablissement, lectureService = false }) => {
+const FichesSalle = ({ user, etablissement, lectureService = false, cartesService = [], carteServiceId = null, onCarteServiceChange }) => {
   const etabId = etablissement?.id || 'etab-1';
   const legacySB = dbService.getBridge();
   const [fiches, setFiches] = React.useState([]);
@@ -368,7 +368,12 @@ const FichesSalle = ({ user, etablissement, lectureService = false }) => {
   // Les brouillons (fiches rédigées pas encore relues) ne sont montrés qu'à qui
   // gère les fiches : la salle ne lit que des fiches publiées.
   const fichesVues = peutGererLesFiches || reglagesFS.brouillons_visibles_salle ? fiches : fiches.filter(f => f.statut !== 'brouillon');
-  const fichesCarte = fichesVues.filter(f => activeCarteTab === ALL_TAB || (f.carteIds || []).includes(activeCarteTab));
+  const carteService = cartesService.find(c => c.id === carteServiceId);
+  const cartesAffichees = carteService ? [carteService] : cartesService;
+  const idsService = new Set(cartesAffichees.map(c => c.id));
+  const fichesCarte = lectureService
+    ? fichesVues.filter(f => (f.carteIds || []).some(id => idsService.has(id)))
+    : fichesVues.filter(f => activeCarteTab === ALL_TAB || (f.carteIds || []).includes(activeCarteTab));
   const catsPresentes = categoriesPresentes(fichesCarte);
   const cats = ['Tous', ...catsPresentes];
   const catFilterEff = cats.includes(catFilter) ? catFilter : 'Tous';
@@ -715,6 +720,11 @@ const FichesSalle = ({ user, etablissement, lectureService = false }) => {
 
   if (lectureService) return (
     <div className="service-fiches">
+      {cartesService.length > 1 && (
+        <CarteTabBar cartes={cartesService} activeId={carteService?.id || ALL_TAB}
+          extraTabs={[{ id: ALL_TAB, label: 'Toutes les cartes' }]}
+          onSelect={id => onCarteServiceChange(id === ALL_TAB ? null : id)} />
+      )}
       <label className="service-recherche">
         <Search size={17} aria-hidden="true" />
         <input type="search" aria-label="Chercher une fiche salle" placeholder="Plat, ingrédient ou allergène…" value={search} onChange={(e) => setSearch(e.target.value)} />

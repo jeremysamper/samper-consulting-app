@@ -231,7 +231,7 @@ export default function PlanTables({
   // trois quarts de l'écran (la page défile un peu quand le haut est chargé),
   // moins une bande en bas pour les boutons de zoom. Les filtres passent
   // sous le plan.
-  const reserveZoom = tel ? 56 : 0;
+  const reserveZoom = tel && !modeService ? 56 : 0;
   const hauteurEcran = typeof document !== 'undefined' ? document.documentElement.clientHeight : 0;
   const fenetreH = tel
     ? (modeService ? Math.max(240, hauteurEcran - 182) : Math.max(280, Math.floor((hauteurDispo || 0) - pad * 2 - 2), Math.round(hauteurEcran * 0.75) - pad * 2))
@@ -268,7 +268,7 @@ export default function PlanTables({
   const zoomMax = tel && kToute > 0 ? Math.max(1, 1.6 / kToute) : 1;
   const mediane = medianeTables(visiblesVues);
   const zoomLisible = tel && mediane && kToute ? borne(TABLE_LISIBLE / (mediane * kToute), 1, zoomMax) : 1;
-  const zoom = tel ? borne(zoomDirect ?? zoomTel ?? 1, 1, zoomMax) : 1;
+  const zoom = tel && !modeService ? borne(zoomDirect ?? zoomTel ?? 1, 1, zoomMax) : 1;
   if (tel) k = kToute * zoom;
   const largeur = Math.round(dispoL);
   // En deux colonnes, la carte du plan descend jusqu'au bas de l'écran.
@@ -319,7 +319,7 @@ export default function PlanTables({
   // siens en passif et ne pourrait pas empêcher le zoom de toute la page.
   React.useEffect(() => {
     const f = fenetreRef.current;
-    if (!tel || !f) return undefined;
+    if (!tel || modeService || !f) return undefined;
     const ecart = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
     const milieu = (t) => ({ x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2 });
     const debut = (e) => {
@@ -366,7 +366,7 @@ export default function PlanTables({
     // setZoomTel et pointSalle ne lisent que des refs et des mises à jour
     // d'état : les écouteurs n'ont besoin d'être reposés qu'en changeant de
     // présentation.
-  }, [tel, vueService]);
+  }, [tel, vueService, modeService]);
 
   // ── États : un par tablée (sa principale), sur toute la maison. Les
   // filtres comptent sur toutes les salles, comme les compteurs d'avant.
@@ -827,19 +827,6 @@ export default function PlanTables({
               </div>
             </div>
             </div>
-            {tel && modeService && !enListeService && zoom > 1.001 && (
-              <button type="button" className="service-plan-entier" onClick={() => zoomer(1)}><Minimize2 size={18} aria-hidden="true" />Tout le plan</button>
-            )}
-            {tel && modeService && !enListeService && zoom <= 1.001 && (
-              <div className="service-plan-zones" role="group" aria-label="Agrandir une partie du plan">
-                {['la gauche', 'le centre', 'la droite'].map((label, i) => (
-                  <button key={label} type="button" aria-label={'Agrandir ' + label + ' du plan'} onClick={() => {
-                    const r = fenetreRef.current?.getBoundingClientRect();
-                    if (r) zoomer(Math.min(zoomMax, Math.max(1.45, zoomLisible)), { x: r.left + r.width * (i + .5) / 3, y: r.top + r.height / 2 });
-                  }} />
-                ))}
-              </div>
-            )}
             {tel && !modeService && (
               <div style={{ ...st.zoom, right: pad + 8, bottom: pad + 8 }} data-caisse-zoom="">
                 {zoom > 1.001 ? (

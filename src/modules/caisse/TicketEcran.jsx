@@ -121,6 +121,7 @@ export default function TicketEcran({
   ticket, articles, formules = [], allergenesFiches = null, boutons = {}, categories = [], reglages = REGLAGES_DEFAUT,
   peutHabiller = false, onBoutonsChange,
   ticketsMemeTable, onDeplacer, onFusionne, onClos, onEncaissementEnvoye, reload,
+  carteServiceId = null, onCarteServiceChange, afficherFichesService = null,
   cartes = [], reservation = null, reservations = [], onReservationsChange,
   modeTest = false, onQuittance,
   terminaux = [], role = null, hebergementActif = false, userId = null, poste = null,
@@ -132,7 +133,7 @@ export default function TicketEcran({
   const [recherche, setRecherche] = React.useState('');
   const [rechercheOuverte, setRechercheOuverte] = React.useState(false);
   // Carte choisie pour ce ticket ; null = toutes les cartes en vente.
-  const [carteChoisie, setCarteChoisie] = React.useState(null);
+  const [carteTicket, setCarteTicket] = React.useState(null);
   const [cartesOuvert, setCartesOuvert] = React.useState(false);
   // Feuille « Corriger » du bandeau client.
   const [corrigerOuvert, setCorrigerOuvert] = React.useState(false);
@@ -302,6 +303,8 @@ export default function TicketEcran({
 
   // ── Carte choisie : une carte décochée ou archivée pendant le ticket
   // retombe sur « Toutes les cartes ». ──
+  const carteChoisie = modeService ? carteServiceId : carteTicket;
+  const setCarteChoisie = modeService ? onCarteServiceChange : setCarteTicket;
   const carte = cartes.find((c) => c.id === carteChoisie) || null;
   const articlesCarte = React.useMemo(
     () => (carte ? articles.filter((a) => (a.carteIds || []).includes(carte.id)) : articles),
@@ -982,6 +985,7 @@ export default function TicketEcran({
       sections={[
         { titre: 'Saisie', items: [
           { titre: 'Article libre', detail: 'Un libellé et un prix', onClick: () => setLibreOuvert(true) },
+          afficherFichesService && { titre: 'Fiches salle', onClick: afficherFichesService },
           cartes.length > 1 && {
             titre: 'Carte affichée',
             detail: carte ? <span data-no-translate>{carte.nom}</span> : 'Toutes les cartes',

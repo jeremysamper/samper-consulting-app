@@ -143,6 +143,7 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
   const pageActive = usePageActive();
   const [plein, setPlein] = React.useState(false);
   const [serviceChoisi, setServiceChoisi] = React.useState(false);
+  const [carteServiceId, setCarteServiceId] = React.useState(null);
   const [ongletAux, setOngletAux] = React.useState(null);
   React.useEffect(() => { if (!pageActive || !telephone) { setServiceChoisi(false); setOngletAux(null); } }, [pageActive, telephone]);
   React.useEffect(() => { if (!pageActive) setPlein(false); }, [pageActive]);
@@ -1211,6 +1212,9 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
         categories={categories}
         reglages={reglages}
         cartes={cartesEnVente}
+        carteServiceId={carteServiceId}
+        onCarteServiceChange={setCarteServiceId}
+        afficherFichesService={serviceMobile && fichesAutorisees ? () => setOngletAux('fiches') : null}
         reservation={reservations.find((r) => r.id === ticket.reservation_id) || null}
         reservations={reservationsAttachables(reservations, {
           jour, tableId: ticket.table_id, tickets, garder: ticket.reservation_id,
@@ -1265,7 +1269,8 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
         actions={!modeTest} onPoser={poserStatut} statutEnCours={statutEnCours} delaiMinutes={reglages.delai_no_show_min} />
     : ongletAux === 'fiches'
       ? (fichesAutorisees ? <React.Suspense fallback={<p role="status">Chargement des fiches…</p>}>
-          <FichesEnService key={etabId} user={user} etablissement={etablissement} lectureService />
+          <FichesEnService key={etabId} user={user} etablissement={etablissement} lectureService
+            cartesService={cartesEnVente} carteServiceId={carteServiceId} onCarteServiceChange={setCarteServiceId} />
         </React.Suspense> : <p className="service-etat">Les fiches salle ne sont pas accessibles avec votre profil dans cet établissement.</p>)
       : null;
   return (
