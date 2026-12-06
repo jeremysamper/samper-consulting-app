@@ -136,7 +136,7 @@ export default function PlanTables({
   // Filtre d'état touché au-dessus du plan, ou null (toutes les tables).
   const [filtre, setFiltre] = React.useState(null);
   const [reglages, setReglages] = React.useState(false);
-  const [vueService, setVueService] = React.useState('liste');
+  const [vueService, setVueService] = React.useState('plan');
   const [rechercheService, setRechercheService] = React.useState('');
   const [filtresService, setFiltresService] = React.useState(false);
   const [deplacer, setDeplacer] = React.useState(false);

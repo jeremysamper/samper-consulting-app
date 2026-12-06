@@ -225,6 +225,9 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
   const modeTest = Boolean(cleTest);
   // Le Service est une présentation de la caisse, pas un mode de vente.
   const serviceMobile = telephone && pageActive;
+  React.useLayoutEffect(() => {
+    if (serviceMobile) retourAccueil();
+  }, [serviceMobile, retourAccueil]);
   React.useEffect(() => {
     if (!setPleinCoque) return;
     const voulu = (plein || serviceMobile) && pageActive;
