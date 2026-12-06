@@ -830,6 +830,7 @@ export default function AppLayout({
             <EtabSwitcher
               variant="mobile"
               title={titrePage}
+              beta={currentPage === 'caisse'}
               etabs={etabs}
               current={etablissement}
               onSelect={setEtablissement}
@@ -985,6 +986,7 @@ export default function AppLayout({
               {/* Titre + établissement (sélecteur s'il y en a plusieurs). */}
               <EtabSwitcher
                 title={titrePage}
+                beta={currentPage === 'caisse'}
                 etabs={etabs}
                 current={etablissement}
                 onSelect={setEtablissement}

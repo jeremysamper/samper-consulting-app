@@ -3484,3 +3484,16 @@ span:is([style*="border-radius: 6px"], [style*="border-radius: 7px"], [style*="b
 .segmented-tab.is-active .fv-onglet-nombre { opacity: 1; }
 [style*="background: var(--surface); opacity: 0.6;"]:not(.pdf-render-root *) { opacity: 0.66 !important; }
 [style*="transition: background 0.12s; opacity: 0.5;"]:not(.pdf-render-root *) { opacity: 0.56 !important; }
+
+.sc-badge-beta {
+  display: inline-block;
+  margin-inline-start: 6px;
+  padding: 2px 6px;
+  vertical-align: middle;
+  border-radius: 999px;
+  background: #ffad60;
+  color: #482000;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.2;
+}

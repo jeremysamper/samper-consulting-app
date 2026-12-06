@@ -14,16 +14,15 @@ import { Btn } from '../../components/ui/index.jsx';
 // ─────────────────────────────────────────────────────────────────────────────
 
 export default function BandeauTest({ onQuitter, enCours = false, formation = false }) {
+  if (formation) return <p role="status" data-caisse-test="formation" style={{ margin: '0 0 6px', fontSize: 12, color: 'var(--text2)' }}>Formation · Ventes d’exercice</p>;
   return (
-    <div style={st.rail} data-caisse-test={formation ? 'formation' : ''}>
+    <div style={st.rail} data-caisse-test="">
       <div style={st.bandeau} role="status">
         <FlaskConical size={22} strokeWidth={2} aria-hidden="true" style={{ flexShrink: 0 }} />
         <span style={st.texte}>
-          <span style={st.titre}>{formation ? 'FORMATION :' : 'MODE TEST :'}</span>
+          <span style={st.titre}>MODE TEST :</span>
           <span style={st.detail}>
-            {formation
-              ? "les ventes sont des exercices, rien n'est enregistré dans les chiffres"
-              : "rien n'est enregistré dans les chiffres"}
+            rien n'est enregistré dans les chiffres
           </span>
         </span>
         {onQuitter && <Btn variant="ghost" onClick={onQuitter} disabled={enCours} style={st.btn}>Quitter le mode test</Btn>}

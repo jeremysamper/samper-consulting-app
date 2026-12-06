@@ -27,7 +27,7 @@ import { Check, ChevronDown } from 'lucide-react';
 // le nom accessible du bouton est son texte, l'action est dans title.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export default function EtabSwitcher({ etabs = [], current, onSelect, title, variant = 'desktop' }) {
+export default function EtabSwitcher({ etabs = [], current, onSelect, title, beta = false, variant = 'desktop' }) {
   const [open, setOpen] = React.useState(false);
   const rootRef = React.useRef(null);
   const triggerRef = React.useRef(null);
@@ -65,7 +65,9 @@ export default function EtabSwitcher({ etabs = [], current, onSelect, title, var
   const body = (
     <>
       {/* Le titre arrive à chaque changement de page (.sc-titre-page, app.css). */}
-      <span key={title} className="sc-titre-page" style={{ ...s.title, ...(mobile ? s.titleMobile : s.titleDesktop) }}>{title}</span>
+      <span key={title} className="sc-titre-page" style={{ ...s.title, ...(mobile ? s.titleMobile : s.titleDesktop) }}>
+        <span>{title}</span>{beta && <span className="sc-badge-beta">Bêta</span>}
+      </span>
       {current && (
         <span data-cadre="" style={{ ...s.line, ...(mobile ? s.lineMobile : null) }}>
           {dot(current)}
