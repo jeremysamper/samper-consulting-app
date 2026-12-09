@@ -34,6 +34,11 @@
 // ════════════════════════════════════════════════════════════════
 
 export const UI_GLOSSARY_PT = {
+  // Inventaire, lot A : refus de la base sur un inventaire validé (09.12.2026).
+  "Cet inventaire est validé. La quantité n'est pas enregistrée.": "Este inventário está validado. A quantidade não foi guardada.",
+  "Cet inventaire est validé. La modification n'est pas enregistrée.": "Este inventário está validado. A alteração não foi guardada.",
+  "C'est plus de": "É mais de",
+  "vérifiez les quantités et les unités.": "verifique as quantidades e as unidades.",
   // Inventaire, lot A : stock sur les seuls inventaires validés (09.12.2026).
   "périmètres validés": "perímetros validados",
   "périmètre validé": "perímetro validado",

@@ -21,6 +21,12 @@ import {
   subscribePendingSaisies,
   subscribeReponsesRejeu,
 } from '../../services/offline/inventaireSync.js';
+import {
+  PHRASE_INVENTAIRE_VALIDE,
+  PHRASE_INVENTAIRE_VALIDE_MODIF,
+  refusInventaireValide,
+  relireApresRejeu,
+} from './refusInventaire.js';
 import { isNetworkError } from '../../services/offline/offlineNet.js';
 import {
   recalcInventaire, parseQuantite, estCompte, cleProduit, dateCH,
@@ -595,6 +601,9 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
   // converti et l'a dit (C7) : l'écran est relu.
   React.useEffect(
     () => subscribeReponsesRejeu((item, reponse) => {
+      // A6 et décision B-1 : refus de la base (inventaire validé, ligne
+      // absente) ou saisie déjà reçue : l'écran reprend l'état de la base.
+      if (relireApresRejeu(reponse)) reloadRef.current?.();
       prendreDatePosee(item.inventaireId, reponse, { dire: false });
       if (item.type !== 'modif' || !item.avant) return;
       const suite = suiteChangementUnite({ reponse, avant: item.avant, envoye: item.valeurs });
@@ -1155,7 +1164,7 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
         notifyLegacy(`« ${ligne.produit} » a été recompté plus récemment par quelqu'un d'autre : sa quantité est conservée.`, 'warning', { duration: 7000 });
         reloadRef.current?.();
       } else if (resultat?.statut === 'not_applied') {
-        notifyLegacy(`« ${ligne.produit} » n'existe plus dans cet inventaire : quantité non enregistrée.`, 'warning', { duration: 7000 });
+        notifyLegacy(refusInventaireValide(resultat.reponse) ? PHRASE_INVENTAIRE_VALIDE : `« ${ligne.produit} » n'existe plus dans cet inventaire : quantité non enregistrée.`, 'warning', { duration: 7000 });
         reloadRef.current?.();
       } else {
         prendreDatePosee(updated.id, resultat?.reponse);
@@ -1202,7 +1211,7 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
         notifyLegacy(`« ${ligne.produit} » (${zone}) a été recompté plus récemment par quelqu'un d'autre : sa quantité est conservée.`, 'warning', { duration: 7000 });
         reloadRef.current?.();
       } else if (resultat?.statut === 'not_applied') {
-        notifyLegacy(`« ${ligne.produit} » n'existe plus dans cet inventaire : quantité non enregistrée.`, 'warning', { duration: 7000 });
+        notifyLegacy(refusInventaireValide(resultat.reponse) ? PHRASE_INVENTAIRE_VALIDE : `« ${ligne.produit} » n'existe plus dans cet inventaire : quantité non enregistrée.`, 'warning', { duration: 7000 });
         reloadRef.current?.();
       } else {
         prendreDatePosee(updated.id, resultat?.reponse);
@@ -1259,7 +1268,7 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
         return false;
       }
       if (resultat?.statut === 'not_applied') {
-        notifyLegacy('Modification non enregistrée : le produit ou l\'inventaire a changé entre-temps.', 'warning', { duration: 7000 });
+        notifyLegacy(refusInventaireValide(resultat.reponse) ? PHRASE_INVENTAIRE_VALIDE_MODIF : 'Modification non enregistrée : le produit ou l\'inventaire a changé entre-temps.', 'warning', { duration: 7000 });
         reloadRef.current?.();
         return false;
       }

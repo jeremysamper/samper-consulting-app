@@ -22,6 +22,11 @@ import { normalizeSearch } from '../utils/searchText.js';
 import { splitAffixes } from './affixes.js';
 
 export const UI_GLOSSARY = {
+  // Inventaire, lot A : refus de la base sur un inventaire validé (09.12.2026).
+  "Cet inventaire est validé. La quantité n'est pas enregistrée.": "This inventory is validated. The quantity has not been saved.",
+  "Cet inventaire est validé. La modification n'est pas enregistrée.": "This inventory is validated. The change has not been saved.",
+  "C'est plus de": "That is more than",
+  "vérifiez les quantités et les unités.": "check the quantities and units.",
   // Inventaire, lot A : stock sur les seuls inventaires validés (09.12.2026).
   "périmètres validés": "validated scopes",
   "périmètre validé": "validated scope",

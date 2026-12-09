@@ -25,6 +25,7 @@ import { supabase } from '../supabase.js';
 import { notify } from '../../components/toast/index.js';
 import { datePoseeDe, phraseDatePosee } from '../../modules/inventaire/dateInventaire.js';
 import { PHRASE_UNITE_REMISE, suiteChangementUnite } from '../../modules/inventaire/unitesInventaire.js';
+import { phraseRefusValide } from '../../modules/inventaire/refusInventaire.js';
 import { cleSaisie, inventaireQueue } from './inventaireQueue.js';
 import { generateUuid, isNetworkError, withTimeout } from './offlineNet.js';
 
@@ -153,6 +154,10 @@ async function remettreUnite(item, valeurs) {
 // quantité qui a fait poser la date de l'inventaire le dit. Complément C7 :
 // un changement d'unité que la base n'a pas converti est défait et dit.
 async function suiteDuRejeu(item, reponse) {
+  // Lot A, A6 : refus de la base sur un inventaire validé, dit en clair ;
+  // l'inventaire ouvert se relit par son auditeur (Inventaire.jsx).
+  const refus = phraseRefusValide(reponse, item.type);
+  if (refus) notify(refus, 'warning', { duration: 9000 });
   const date = datePoseeDe(reponse);
   if (date) notify(phraseDatePosee(date), 'info', { duration: 9000 });
   if (item.type === 'modif' && item.avant) {
