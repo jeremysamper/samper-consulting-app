@@ -64,3 +64,22 @@ export function effetsSurFiches(hausse, recettes, produits) {
     .sort((a, b) => (b.deltaPct ?? -1) - (a.deltaPct ?? -1) || a.nom.localeCompare(b.nom));
   return { suitCatalogue, fiches };
 }
+
+// Ce que l'écran « Hausses de prix » dit des fiches pour une hausse, à partir
+// de l'effet que lit haussesTableau.js ({ produitId, suitCatalogue, fiches }).
+// Aucun chiffre neuf : les fiches et leurs écarts sont ceux d'effetsSurFiches.
+//   null                              effet pas encore lu : rien à dire ;
+//   { cas: 'non-relie' }              article non relié au catalogue ;
+//   { cas: 'aucune' }                 aucune fiche n'utilise le produit ;
+//   { cas: 'autre-prix', nb }         le catalogue retient un autre prix (ou
+//                                     l'unité ne se convertit pas) : l'effet
+//                                     sur les fiches n'est pas donné ;
+//   { cas: 'fiches', fiches, reste }  les `max` fiches les plus touchées, dans
+//                                     l'ordre du calcul, et le nombre des autres.
+export function resumerEffet(effet, max = 3) {
+  if (!effet || effet.fiches === undefined) return null;
+  if (effet.fiches === null) return { cas: 'non-relie' };
+  if (!effet.fiches.length) return { cas: 'aucune' };
+  if (!effet.suitCatalogue) return { cas: 'autre-prix', nb: effet.fiches.length };
+  return { cas: 'fiches', fiches: effet.fiches.slice(0, max), reste: Math.max(0, effet.fiches.length - max) };
+}

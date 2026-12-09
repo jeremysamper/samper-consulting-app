@@ -2,7 +2,7 @@
 // (effetsHausseFiches.js). Lancer : npm.cmd run test:unit
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { effetsSurFiches } from './effetsHausseFiches.js';
+import { effetsSurFiches, resumerEffet } from './effetsHausseFiches.js';
 
 const produits = [
   { id: 'beurre', nom: 'Beurre', uniteRef: 'g', prixUnitaireManuel: 0.02, strategiePrix: 'max', fournisseurs: [{ fournisseurId: 'f1', prixUnitaire: 0.024 }] },
@@ -51,4 +51,32 @@ test('effet sur les fiches : produit inconnu ou unité inconvertible', () => {
   const e = effetsSurFiches({ produitId: 'beurre', unite: 'pcs', ancien: 1, nouveau: 2 }, recettes, produits);
   assert.equal(e.suitCatalogue, false);
   assert.ok(e.fiches.every((f) => f.deltaPct === null));
+});
+
+test('résumé pour l\'écran des hausses : rien tant que l\'effet n\'est pas lu', () => {
+  assert.equal(resumerEffet(undefined), null);
+  assert.equal(resumerEffet(null), null);
+  assert.equal(resumerEffet({ produitId: 'beurre', suitCatalogue: true }), null);
+});
+
+test('résumé pour l\'écran des hausses : article non relié, aucune fiche, autre prix retenu', () => {
+  assert.deepEqual(resumerEffet({ produitId: null, suitCatalogue: false, fiches: null }), { cas: 'non-relie' });
+  assert.deepEqual(resumerEffet({ produitId: 'beurre', suitCatalogue: true, fiches: [] }), { cas: 'aucune' });
+  const autrePrix = { ...produits[0], fournisseurs: [{ fournisseurId: 'f1', prixUnitaire: 0.024 }, { fournisseurId: 'f2', prixUnitaire: 0.03 }] };
+  const e = effetsSurFiches({ produitId: 'beurre', unite: 'kg', ancien: 20, nouveau: 24 }, recettes, [autrePrix, produits[1]]);
+  assert.deepEqual(resumerEffet(e), { cas: 'autre-prix', nb: 3 });
+});
+
+test('résumé pour l\'écran des hausses : trois fiches au plus, dans l\'ordre du calcul, puis le reste', () => {
+  const e = effetsSurFiches({ produitId: 'beurre', unite: 'g', ancien: 0.02, nouveau: 0.024 }, recettes, produits);
+  const r = resumerEffet(e);
+  assert.equal(r.cas, 'fiches');
+  assert.deepEqual(r.fiches.map((f) => f.id), ['sauce', 'tarte', 'pieces']);
+  assert.equal(r.reste, 0);
+  assert.strictEqual(r.fiches[0], e.fiches[0], 'les fiches du calcul, sans copie ni chiffre neuf');
+  const cinq = { produitId: 'p', suitCatalogue: true, fiches: ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id, nom: id, deltaParPortion: 0.1, deltaPct: 1, chiffrable: true })) };
+  const r5 = resumerEffet(cinq);
+  assert.deepEqual(r5.fiches.map((f) => f.id), ['a', 'b', 'c']);
+  assert.equal(r5.reste, 2);
+  assert.equal(resumerEffet(cinq, 2).reste, 3);
 });
