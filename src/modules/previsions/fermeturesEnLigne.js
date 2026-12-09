@@ -1,7 +1,7 @@
 import { supabase } from '../../services/supabase.js';
 import { joursFermesEnLigne, joursFermesMaison } from './joursFermesEnLigne.js';
 
-export { HORIZON_FERMETURES_JOURS, joursFermesEnLigne, joursFermesMaison } from './joursFermesEnLigne.js';
+export { HORIZON_FERMETURES_JOURS, joursASynchroniser, joursFermesEnLigne, joursFermesMaison } from './joursFermesEnLigne.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Fermetures de la réservation en ligne (plan 15, lot 2) : elles se lisent
@@ -28,4 +28,16 @@ export async function synchroniserFermeturesEnLigne(etabId, avant, apres, aujour
   const { error: e2 } = await supabase.from('reservation_en_ligne_parametres')
     .update({ jours_fermes: jours }).eq('etablissement_id', etabId);
   return { error: e2 || null };
+}
+
+// Ce que lit Réglages > Horaires et fermetures pour savoir si la réservation
+// en ligne suit (joursASynchroniser). ligne null : réservation en ligne jamais
+// réglée. Une erreur reste une erreur, jamais une ligne vide : l'écran la
+// montre « non vérifiée », pas « tout suit ».
+export async function lireFermeturesEnLigne(etabId) {
+  if (!etabId) return { ligne: null, error: null };
+  const { data, error } = await supabase.from('reservation_en_ligne_parametres')
+    .select('jours_fermes, horizon_jours, en_ligne_actif').eq('etablissement_id', etabId).maybeSingle();
+  if (error) return { ligne: null, error };
+  return { ligne: data || null, error: null };
 }
