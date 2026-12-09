@@ -117,6 +117,15 @@ export default function ComptageRapide({
   // dans le champ juste après que Entrée l'a envoyé au champ d'ajout.
   const cibleFocus = focusApres || focusDemande;
   const dejaFocalise = React.useRef(null);
+  // Un produit demandé depuis le contrôle avant validation peut être caché par
+  // le filtre, la zone ou la recherche en cours : ils sont levés pour le montrer.
+  React.useEffect(() => {
+    const ligne = focusDemande && parId.get(focusDemande);
+    if (!ligne || stockRefs.current[cartesDe(ligne)[0].cle]) return;
+    setFiltre('tous');
+    setZoneActive('toutes');
+    setRecherche('');
+  }, [focusDemande]);
   React.useEffect(() => {
     if (!cibleFocus || dejaFocalise.current === cibleFocus) return;
     const ligne = parId.get(cibleFocus);
@@ -130,7 +139,7 @@ export default function ComptageRapide({
       setFocusApres(null);
       if (focusDemande) onFocusFait?.();
     }
-  }, [lignes, cibleFocus]);
+  }, [lignes, cibleFocus, filtre, zoneActive, recherche]);
 
   const focusSuivant = (cle) => {
     const i = ordre.findIndex(c => c.cle === cle);

@@ -27,6 +27,21 @@
 // ════════════════════════════════════════════════════════════════
 
 export const UI_GLOSSARY_IT = {
+  // Inventaire, lot A : contrôle avant validation, listes repliées (09.12.2026).
+  "Voir les produits": "Vedi i prodotti",
+  // Inventaire, lot A : contrôle avant validation (09.12.2026).
+  "Avant de valider": "Prima di convalidare",
+  "inventaire du": "inventario del",
+  "Revenir au comptage": "Torna al conteggio",
+  "Dernier inventaire validé, le": "Ultimo inventario convalidato, il",
+  "C'est plus de 30 % : vérifiez les quantités et les unités.": "È più del 30%: verifichi le quantità e le unità.",
+  "Premier inventaire validé de ce périmètre : il n'y a pas de comparaison.": "Primo inventario convalidato di questo perimetro: non c'è confronto.",
+  "lignes ont une valeur inhabituelle. Vérifiez la quantité et l'unité.": "righe hanno un valore insolito. Verifichi la quantità e l'unità.",
+  "1 ligne a une valeur inhabituelle. Vérifiez la quantité et l'unité.": "1 riga ha un valore insolito. Verifichi la quantità e l'unità.",
+  "produits ne sont pas comptés. Ils seront enregistrés à zéro.": "prodotti non sono contati. Saranno registrati a zero.",
+  "1 produit n'est pas compté. Il sera enregistré à zéro.": "1 prodotto non è contato. Sarà registrato a zero.",
+  "produits comptés n'ont pas de prix. Ils comptent pour CHF 0 dans le total.": "prodotti contati non hanno prezzo. Valgono CHF 0 nel totale.",
+  "1 produit compté n'a pas de prix. Il compte pour CHF 0 dans le total.": "1 prodotto contato non ha prezzo. Vale CHF 0 nel totale.",
   // Inventaire, lot A : changement d'unité (09.12.2026).
   "devient": "diventa",
   "deviennent": "diventano",

@@ -9,7 +9,7 @@ import { useDemandeOuverture } from '../../hooks/useDemandeOuverture.js';
 import { ouvrirDossier } from '../../services/navigationService.js';
 import { DOSSIERS_MODULES, peutOuvrirDocuments } from '../documents/gardesDocuments.js';
 import { exportRowsToXlsx } from '../../utils/exportXlsx.js';
-import { PERIMETRE_DEFAUT, PERIMETRES_SUGGERES, perimetreOf, listePerimetres, valeurStockConsolidee } from '../../utils/inventairePerimetres.js';
+import { PERIMETRE_DEFAUT, PERIMETRES_SUGGERES, perimetreOf, listePerimetres, valeurStockConsolidee, dernierValideDuPerimetre } from '../../utils/inventairePerimetres.js';
 import { userDisplayName } from '../../utils/userDisplay.js';
 import { zurichToday } from '../../utils/zurichTime.js';
 import {
@@ -31,6 +31,7 @@ import { appliquerModifLigne, valeursAjout, valeursZones } from './modifsLignes.
 import { datePoseeDe, phraseDatePosee, proposerDateDuJour } from './dateInventaire.js';
 import { PHRASE_UNITE_REMISE, arrondi12, prixPourUnite, suiteChangementUnite } from './unitesInventaire.js';
 import FenetreDateInventaire from './FenetreDateInventaire.jsx';
+import FenetreAvantValider from './FenetreAvantValider.jsx';
 import AccueilInventaire from './AccueilInventaire.jsx';
 import ChoixPerimetre from './ChoixPerimetre.jsx';
 import EcranTache from '../../components/parcours/EcranTache.jsx';
@@ -605,7 +606,9 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
   // Fenêtre de la date : 'changer' (à la main) ou 'proposer' (D1). Elle ne
   // survit pas à la sortie du comptage.
   const [fenetreDate, setFenetreDate] = React.useState(null);
-  React.useEffect(() => { if (ecran !== 'comptage') setFenetreDate(null); }, [ecran]);
+  // Contrôle avant validation (A3), ouvert par « Terminer le comptage ».
+  const [controleOuvert, setControleOuvert] = React.useState(false);
+  React.useEffect(() => { if (ecran !== 'comptage') { setFenetreDate(null); setControleOuvert(false); } }, [ecran]);
 
   // Changement de la date à la main, tant que l'inventaire n'est pas validé :
   // seule la colonne `date` est écrite. Rend false quand rien n'a changé.
@@ -1047,20 +1050,28 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
   const canGererLignes = canManage && !estValide;
   const validateurNom = inv?.validePar ? userDisplayName(inv.validePar) : '';
 
-  const validerInventaire = async () => {
+  // « Terminer le comptage » ouvre le contrôle avant validation (A3) : une
+  // fenêtre de l'app qui avertit sans bloquer (D5). La validation, elle, ne
+  // change pas : les produits pas comptés sont enregistrés à zéro (D12).
+  const validerInventaire = () => {
     if (!inv || estValide) return;
-    const nonComptes = (invCourant()?.lignes || []).filter(l => !estCompte(l)).length;
-    const question = nonComptes > 0
-      ? `${nonComptes} produit${nonComptes > 1 ? 's ne sont' : ' n\'est'} pas encore compté${nonComptes > 1 ? 's' : ''} : ${nonComptes > 1 ? 'ils seront validés' : 'il sera validé'} à 0.\n\nValider quand même l'inventaire « ${perimetreActif} » du ${inv.date} ? Les lignes seront figées jusqu'à réouverture.`
-      : `Valider l'inventaire « ${perimetreActif} » du ${inv.date} ?\nLes lignes seront figées jusqu'à réouverture.`;
-    if (!confirmLegacy(question)) return;
+    setControleOuvert(true);
+  };
+  const confirmerValidation = async () => {
+    if (!inv || estValide) return;
     await majInventaire(base => recalcInventaire({
       ...base,
       statut: 'validé',
       validePar: user.id,
       lignes: (base.lignes || []).map(l => (estCompte(l) ? { ...l } : { ...l, stockReel: 0 })),
     }));
+    setControleOuvert(false);
     notifyLegacy('Inventaire validé.', 'success');
+  };
+  // Toucher un produit listé : retour au comptage, sur lui.
+  const revenirAuComptage = (ligneId) => {
+    setControleOuvert(false);
+    if (ligneId) setFocusDemande(ligneId);
   };
 
   const rouvrirInventaire = async () => {
@@ -1993,6 +2004,17 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
           aujourdhui={zurichToday()}
           onEnregistrer={changerDate}
           onClose={() => setFenetreDate(null)}
+        />
+      )}
+      {ecran === 'comptage' && inv && !estValide && controleOuvert && (
+        <FenetreAvantValider
+          key={inv.id}
+          inventaire={inv}
+          perimetre={perimetreActif}
+          reference={dernierValideDuPerimetre(inventairesEtab, perimetreActif, { sauf: inv.id })}
+          onRevenir={revenirAuComptage}
+          onValider={confirmerValidation}
+          onClose={() => revenirAuComptage()}
         />
       )}
 

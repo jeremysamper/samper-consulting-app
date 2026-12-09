@@ -22,6 +22,21 @@ import { normalizeSearch } from '../utils/searchText.js';
 import { splitAffixes } from './affixes.js';
 
 export const UI_GLOSSARY = {
+  // Inventaire, lot A : contrôle avant validation, listes repliées (09.12.2026).
+  "Voir les produits": "See the products",
+  // Inventaire, lot A : contrôle avant validation (09.12.2026).
+  "Avant de valider": "Before approving",
+  "inventaire du": "inventory of",
+  "Revenir au comptage": "Back to counting",
+  "Dernier inventaire validé, le": "Last approved inventory, on",
+  "C'est plus de 30 % : vérifiez les quantités et les unités.": "That is more than 30%: check the quantities and units.",
+  "Premier inventaire validé de ce périmètre : il n'y a pas de comparaison.": "First approved inventory for this scope: there is no comparison.",
+  "lignes ont une valeur inhabituelle. Vérifiez la quantité et l'unité.": "lines have an unusual value. Check the quantity and the unit.",
+  "1 ligne a une valeur inhabituelle. Vérifiez la quantité et l'unité.": "1 line has an unusual value. Check the quantity and the unit.",
+  "produits ne sont pas comptés. Ils seront enregistrés à zéro.": "products are not counted. They will be recorded at zero.",
+  "1 produit n'est pas compté. Il sera enregistré à zéro.": "1 product is not counted. It will be recorded at zero.",
+  "produits comptés n'ont pas de prix. Ils comptent pour CHF 0 dans le total.": "counted products have no price. They count as CHF 0 in the total.",
+  "1 produit compté n'a pas de prix. Il compte pour CHF 0 dans le total.": "1 counted product has no price. It counts as CHF 0 in the total.",
   // Inventaire, lot A : changement d'unité (09.12.2026).
   "devient": "becomes",
   "deviennent": "become",
