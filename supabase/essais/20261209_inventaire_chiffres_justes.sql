@@ -557,30 +557,50 @@ begin
     essai.l('a', 'kg', 10, null), essai.l('b', 'kg', 5, null)));
   v_r := essai.saisir(k_cui, v_id, 'a', 2, v_t + interval '3 days');
   v_w := essai.saisir(k_cui, v_id, 'b', 2, v_t);
-  perform essai.verifier(p_jeu || ' : A1 horloge de l''appareil en avance de trois jours : la saisie passe sans poser la date ; la suivante ne la pose plus',
+  -- La saisie par zone porte sa propre copie des gardes de date : même horloge
+  -- en avance, sur un inventaire à elle.
+  perform essai.creer_inv(v_id || 'z', 'en cours', v_t - interval '30 days', v_j30, jsonb_build_array(
+    essai.l('c', 'kg', 4, null, 0, '{"zone": "A", "zones": ["A", "B"]}'::jsonb)));
+  v_a := essai.saisir_zone(k_cui, v_id || 'z', 'c', 'A', 2, v_t + interval '3 days');
+  perform essai.verifier(p_jeu || ' : A1 horloge de l''appareil en avance de trois jours : la saisie passe sans poser la date, par zone aussi ; la suivante ne la pose plus',
     (v_r - 'inventaire') = '{"status": "applied", "regles": 2}'::jsonb
     and (v_w - 'inventaire') = '{"status": "applied", "regles": 2}'::jsonb
-    and (essai.inv(v_id) ->> 'date')::date = v_j30, left(v_r::text, 200));
+    and (essai.inv(v_id) ->> 'date')::date = v_j30
+    and (v_a - 'inventaire') = '{"status": "applied", "regles": 2}'::jsonb
+    and (essai.inv(v_id || 'z') ->> 'date')::date = v_j30, left(v_r::text, 100) || ' / ' || left(v_a::text, 100));
 
   v_id := 'inv-' || p_jeu || '-passe';
   perform essai.creer_inv(v_id, 'en cours', v_t - interval '2 days', v_j2, jsonb_build_array(essai.l('a', 'kg', 10, null)));
   v_r := essai.saisir(k_cui, v_id, 'a', 2, v_t - interval '5 days');
-  perform essai.verifier(p_jeu || ' : A1 comptage daté d''avant la création (horloge en retard) : la date reste',
+  perform essai.creer_inv(v_id || 'z', 'en cours', v_t - interval '2 days', v_j2, jsonb_build_array(
+    essai.l('c', 'kg', 4, null, 0, '{"zone": "A", "zones": ["A", "B"]}'::jsonb)));
+  v_a := essai.saisir_zone(k_cui, v_id || 'z', 'c', 'A', 2, v_t - interval '5 days');
+  perform essai.verifier(p_jeu || ' : A1 comptage daté d''avant la création (horloge en retard) : la date reste, par zone aussi',
     (v_r - 'inventaire') = '{"status": "applied", "regles": 2}'::jsonb
-    and (essai.inv(v_id) ->> 'date')::date = v_j2, left(v_r::text, 200));
+    and (essai.inv(v_id) ->> 'date')::date = v_j2
+    and (v_a - 'inventaire') = '{"status": "applied", "regles": 2}'::jsonb
+    and (essai.inv(v_id || 'z') ->> 'date')::date = v_j2, left(v_r::text, 100) || ' / ' || left(v_a::text, 100));
 
   v_id := 'inv-' || p_jeu || '-zone';
   perform essai.creer_inv(v_id, 'en cours', v_t - interval '30 days', v_j30, jsonb_build_array(
     essai.l('c', 'kg', 4, null, 0, '{"zone": "A", "zones": ["A", "B"]}'::jsonb)));
-  v_r := essai.saisir_zone(k_cui, v_id, 'c', 'A', 4, v_t - interval '2 days');
+  -- Comptée la veille à 23 h 30 UTC, comme la saisie simple plus haut : la saisie
+  -- par zone porte sa propre copie de la règle du jour, elle se prouve à part.
+  -- La zone suivante est comptée un autre jour que la date posée : sans cela,
+  -- « ne la change plus » ne prouverait rien.
+  v_r := essai.saisir_zone(k_cui, v_id, 'c', 'A', 4, v_2330 - interval '24 hours');
   v_w := essai.saisir_zone(k_cui, v_id, 'c', 'B', 1, v_t);
-  perform essai.verifier(p_jeu || ' : A1 première saisie par zone : pose la date et rend datePosee ; la zone suivante ne la change plus',
+  perform essai.verifier(p_jeu || ' : A1 première saisie par zone, comptée à 23 h 30 UTC : pose la date au jour de Zurich et rend datePosee ; la zone suivante, comptée un autre jour, ne la change plus',
     ((v_r - 'inventaire') - 'datePosee') = '{"status": "applied", "regles": 2}'::jsonb
-    and v_r ->> 'datePosee' = to_char(v_j2, 'YYYY-MM-DD')
-    and v_r #>> '{inventaire,date}' = to_char(v_j2, 'YYYY-MM-DD')
+    and to_char((v_2330 - interval '24 hours') at time zone 'UTC', 'HH24:MI') = '23:30'
+    and v_r ->> 'datePosee' = to_char((v_2330 at time zone 'UTC')::date, 'YYYY-MM-DD')
+    and v_r #>> '{inventaire,date}' = to_char((v_2330 at time zone 'UTC')::date, 'YYYY-MM-DD')
     and (v_w - 'inventaire') = '{"status": "applied", "regles": 2}'::jsonb
-    and (essai.inv(v_id) ->> 'date')::date = v_j2
-    and (essai.ligne(v_id, 'c') ->> 'stockReel')::numeric = 5, left(v_r::text, 200));
+    and (essai.inv(v_id) ->> 'date')::date = (v_2330 at time zone 'UTC')::date
+    and v_j <> (v_2330 at time zone 'UTC')::date
+    and (essai.ligne(v_id, 'c') ->> 'stockReel')::numeric = 5,
+    'comptage ' || essai.iso(v_2330 - interval '24 hours') || ', date posée ' || coalesce(v_r ->> 'datePosee', 'aucune')
+      || ', zone suivante ' || left((v_w - 'inventaire')::text, 80));
 
   v_id := 'inv-' || p_jeu || '-deja';
   perform essai.creer_inv(v_id, 'en cours', v_t - interval '30 days', v_j30, jsonb_build_array(
