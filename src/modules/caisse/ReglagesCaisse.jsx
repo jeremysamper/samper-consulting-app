@@ -77,6 +77,10 @@ const SECTIONS = [
   { id: 'pourboires', label: 'Pourboires', direction: true },
 ];
 
+// Repère plus fin qu'un onglet (recherche des Réglages, « hors ligne ») : le
+// bloc porte data-reglage-ancre, et l'onglet qui le contient s'ouvre d'abord.
+const ONGLET_DU_REPERE = { 'especes-sans-reseau': 'tva' };
+
 const chf = (n) => (Math.round(Number(n || 0) * 100) / 100).toFixed(2);
 
 // Terminal de paiement (v9) : la section vit dans son fichier, avec ce qui
@@ -92,9 +96,10 @@ export default function ReglagesCaisse({
   // contre les onglets que le rôle voit : un onglet réservé à la direction
   // n'est jamais choisi pour un autre rôle (l'écran resterait vide).
   const sections = React.useMemo(() => SECTIONS.filter((x) => !x.direction || peutReglerPourboires(role)), [role]);
-  const [section, setSection] = React.useState(() => (
-    sections.some((x) => x.id === sectionInitiale) ? sectionInitiale : 'categories'
-  ));
+  const [section, setSection] = React.useState(() => {
+    const demandee = ONGLET_DU_REPERE[sectionInitiale] || sectionInitiale;
+    return sections.some((x) => x.id === demandee) ? demandee : 'categories';
+  });
   // Copie locale de la config : l'écran suit le geste sans attendre la base.
   const [brouillon, setBrouillon] = React.useState(config || {});
   React.useEffect(() => { setBrouillon(config || {}); }, [config]);
@@ -1123,7 +1128,7 @@ function SectionTva({ rangement, reglages, regler, ecrire, idReel, role = null }
       </div>
       <p style={st.aide}>L'arrondi ne porte que sur la part payée en espèces. L'écart est enregistré à part sur chaque ticket et repris dans la clôture.</p>
 
-      <div style={st.sousTitre}>Encaisser en espèces sans réseau</div>
+      <div style={st.sousTitre} data-reglage-ancre="especes-sans-reseau">Encaisser en espèces sans réseau</div>
       <div style={st.rang} data-reglage-especes-hors-ligne="">
         <Btn variant={reglages.especes_hors_ligne ? 'ghost' : 'primary'} onClick={() => regler({ especes_hors_ligne: null })} style={st.btnChoix}>Non</Btn>
         <Btn variant={reglages.especes_hors_ligne ? 'primary' : 'ghost'} onClick={() => regler({ especes_hors_ligne: true })} style={st.btnChoix}>Oui</Btn>

@@ -1,4 +1,5 @@
 import { RENVOIS, SECTIONS, MODULES, ouvreLeModule, renvoisVisibles, sectionsVisibles } from './registreReglages.js';
+import { peutSaisirHaccp } from '../haccp/gardesHaccp.js';
 import { peutReglerPourboires } from '../caisse/gardesCaisse.js';
 import { peutGererCartes } from '../recettes/gardesRecettes.js';
 import { normalizeSearch, searchTokens } from '../../utils/searchText.js';
@@ -24,8 +25,10 @@ import { normalizeSearch, searchTokens } from '../../utils/searchText.js';
 // n'apparaît jamais, même brièvement.
 //
 // Recherche : titre métier, alias exacts, mots-clés, détail et chemin, avec
-// les variantes de « QR code » et de « no-show » ramenées à un seul mot. Le
-// texte cherché est celui de la navigation, jamais une donnée des maisons.
+// les variantes de « QR code », de « no-show » et de « hors ligne » ramenées à
+// un seul mot. Le texte cherché est celui de la navigation, jamais une donnée
+// des maisons. Un mot cherché ici sans qu'aucun réglage le porte
+// (« imprimante », « étiquette ») reçoit une phrase qui le dit (SANS_REGLAGE).
 // ─────────────────────────────────────────────────────────────────────────────
 
 // Portée d'un réglage, dite avant le contrôle et sur un résultat quand elle
@@ -71,7 +74,7 @@ const PRESENTATION = {
   cartes: { titre: 'Cartes du restaurant', alias: ['menu', 'carte du restaurant', 'cartes', 'recettes'] },
   mep: { alias: ['mise en place', 'mep'] },
   kds: { titre: 'Passe et KDS', alias: ['kds', 'passe', 'ecran cuisine'] },
-  haccp: { alias: ['haccp', 'temperatures', 'frigo'] },
+  haccp: { alias: ['haccp', 'temperatures', 'thermometre', 'frigo'] },
   sop: { titre: 'Procédures (SOP)', alias: ['sop', 'procedures', 'procedure'] },
   inventaire_gerer: { alias: ['inventaire', 'stock'] },
   pertes: { alias: ['pertes', 'gaspillage'] },
@@ -94,7 +97,7 @@ const PRESENTATION = {
   groupes_facturation: { titre: 'Facturation des groupes : devis et factures', alias: ['devis', 'facture groupe', 'factures des groupes'] },
   factures_textes: { titre: 'Facturation consultant : textes du document', alias: ['facturation consultant'] },
   factures_email: { titre: "Facturation consultant : e-mail d'envoi", alias: ['e-mail de facture'] },
-  objectifs: { alias: ['objectifs', 'cible', 'budget'] },
+  objectifs: { alias: ['objectifs', 'cible', 'budget', 'marge'] },
   statistiques: { alias: ['statistiques', 'stats'] },
   journal: { alias: ['journal', "journal d'activite"] },
   alertes: { titre: "Règles d'alerte de la maison", alias: ['alertes', 'alerte', "regles d'alerte"] },
@@ -181,6 +184,23 @@ const PRECISES = {
     titre: 'Terminal de paiement', resultat: 'Relier le terminal de paiement', detail: 'Le terminal de carte relié à la caisse',
     alias: ['tpe', 'terminal', 'terminal de paiement', 'sumup', 'mypos', 'adyen'],
   },
+  // Trouvées par la recherche seulement (09.12.2026) : « formation » ne
+  // rendait que le mode test d'un poste, « hors ligne » la réservation en
+  // ligne. La formation de la maison s'ouvre dans l'onglet « Mode test », par
+  // le consultant seul (la base refuse les autres rôles) ; les espèces sans
+  // réseau se règlent dans « TVA et clôture », à leur repère.
+  caisse_formation: {
+    section: 'caisse', cible: 'test', garde: consultant, recherche: true,
+    titre: 'Formation de la maison', resultat: 'Ouvrir ou terminer la formation de la maison',
+    detail: 'Sur tous les postes, chaque ticket devient un exercice qui ne compte dans aucun chiffre',
+    alias: ['formation', 'mode formation', 'formation de la maison'],
+  },
+  caisse_hors_ligne: {
+    section: 'caisse', cible: 'especes-sans-reseau', recherche: true,
+    titre: 'Espèces sans réseau', resultat: 'Encaisser en espèces sans réseau',
+    detail: "Sans réseau, une vente payée en espèces est gardée sur l'appareil",
+    alias: ['hors ligne', 'sans reseau', 'hors connexion', 'offline', 'especes sans reseau'],
+  },
 
   // ── Apparence : chaque choix de la section, trouvé par son nom ──
   apparence_theme: {
@@ -219,7 +239,9 @@ const PRECISES = {
 const PRESENTATION_RENVOIS = {
   renvoi_groupes_menus: { titre: 'Menus de groupe', resultat: 'Composer les menus de groupe', alias: ['menu', 'menus de groupe', 'menu groupe'] },
   renvoi_planning_masques: { titre: 'Personnes masquées du planning', alias: ['masquer', 'personnes masquees'] },
-  renvoi_caisse_mode_test: { titre: 'Poste en mode test', resultat: 'Passer un poste en mode test', alias: ['mode test', 'formation'] },
+  // « formation » reste dans les mots-clés du renvoi : le mot nomme d'abord
+  // la formation de la maison, pour qui peut l'ouvrir.
+  renvoi_caisse_mode_test: { titre: 'Poste en mode test', resultat: 'Passer un poste en mode test', alias: ['mode test'] },
 };
 
 // Les sujets, dans l'ordre de l'index. `exemples` : un mot et les
@@ -267,6 +289,7 @@ export const SUJETS = [
       { id: 'reservations', libelle: 'Réservations', items: ['reservation_en_ligne', 'plan_salle', 'previsions_couverts', 'qr_resa_table'] },
       { id: 'groupes', libelle: 'Groupes et fiches salle', items: ['groupes', 'renvoi_groupes_menus', 'fiches_salle'] },
     ],
+    recherche: ['caisse_formation', 'caisse_hors_ligne'],
   },
   {
     id: 'cuisine', libelle: 'Cuisine et stocks',
@@ -317,12 +340,16 @@ export const ID_COMPTE = 'mon_compte';
 // Variantes d'un même mot métier, ramenées à une seule forme avant de
 // découper : « QR code », « code QR », « qrcode » et « QR-code » valent
 // « qr » ; « no show » et « no-show » valent « noshow ». « code » seul reste
-// « code » : il ne devient pas tous les QR du produit.
+// « code » : il ne devient pas tous les QR du produit. « hors ligne » et
+// « hors-ligne » valent « horsligne » : découpé, « hors » se lisait dans
+// « horaires » et « ligne » dans « en ligne », et la réservation en ligne
+// répondait à qui cherchait le travail sans réseau.
 function variantes(texte) {
   return normalizeSearch(texte)
     .replace(/\bqr[\s-]*codes?\b/g, 'qr')
     .replace(/\bcodes?[\s-]+qr\b/g, 'qr')
-    .replace(/\bno[\s-]*shows?\b/g, 'noshow');
+    .replace(/\bno[\s-]*shows?\b/g, 'noshow')
+    .replace(/\bhors[\s-]*lignes?\b/g, 'horsligne');
 }
 
 export const motsDe = (texte) => searchTokens(variantes(texte));
@@ -461,7 +488,39 @@ export function navigationVisible(ctx) {
     if (code) index.push({ ...code, cle: cleDe(code), chemin: ['Mon compte'] });
   }
 
-  return { sections, sujets, compte: compte || null, index, destination: (id) => index.find((d) => d.id === id) || null };
+  return {
+    sections, sujets, compte: compte || null, index,
+    destination: (id) => index.find((d) => d.id === id) || null,
+    sansReglage: (requete) => phraseSansReglage(requete, ctx),
+  };
+}
+
+// ── Recherche : mots sans réglage ──────────────────────────────────────────
+
+// Ce que l'on cherche ici et qu'aucun réglage ne porte : la recherche le dit
+// en clair, plutôt que de laisser croire à une faute de frappe. La phrase
+// qui nomme un écran n'est dite qu'à qui peut y faire le geste (HACCP ouvert
+// dans la maison, et un rôle qui y saisit).
+const SANS_REGLAGE = [
+  {
+    mots: ['imprimante', 'impression'],
+    phrase: () => "Jouanet n'a pas de réglage d'imprimante. Vous choisissez l'imprimante dans la fenêtre d'impression de votre appareil.",
+  },
+  {
+    mots: ['etiquette'],
+    phrase: (ctx) => (ouvreLeModule('haccp')(ctx) && peutSaisirHaccp(ctx?.user?.role)
+      ? "Jouanet n'a pas de réglage d'étiquettes. Dans HACCP, vous passez par « J'imprime une étiquette » pour les imprimer."
+      : "Jouanet n'a pas de réglage d'étiquettes."),
+  },
+];
+
+// La phrase à dire quand la recherche ne trouve rien, ou null : le premier
+// mot connu de la requête décide.
+export function phraseSansReglage(requete, ctx) {
+  const mots = motsDe(requete);
+  const entree = SANS_REGLAGE.find((e) => e.mots.some((m) => mots.includes(m)));
+  if (!entree) return null;
+  try { return entree.phrase(ctx) || null; } catch { return null; }
 }
 
 // ── Recherche : pertinence ─────────────────────────────────────────────────

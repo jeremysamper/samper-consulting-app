@@ -344,6 +344,7 @@ export default function Compte({ user, etablissement, shellMode = 'ordinateur', 
         <Resultats
           requete={requete}
           groupes={chercher(nav.index, requete)}
+          phraseVide={nav.sansReglage(requete)}
           ouvrir={(d) => ouvrir(d, 'recherche', `[data-resultat="${d.id}"]`)}
           effacer={effacer}
           parcourir={() => { setRequete(''); }}
@@ -512,7 +513,7 @@ function LigneDestination({ d, onClick, attribut, chemin = false }) {
 
 // Résultats d'une recherche, regroupés par sujet ; l'état vide propose
 // d'effacer ou de parcourir, sans inventer d'option.
-function Resultats({ requete, groupes, ouvrir, effacer, parcourir }) {
+function Resultats({ requete, groupes, phraseVide = null, ouvrir, effacer, parcourir }) {
   const total = groupes.reduce((n, g) => n + g.items.length, 0);
   return (
     <section aria-label="Résultats" style={st.resultats}>
@@ -522,10 +523,16 @@ function Resultats({ requete, groupes, ouvrir, effacer, parcourir }) {
       </p>
       {total === 0 && (
         <div style={st.vide}>
-          <p style={st.videTexte}>
-            <span>Aucun réglage ne correspond à</span>
-            {' « '}<span data-no-translate="">{requete.trim()}</span>{' ».'}
-          </p>
+          {/* Un mot que l'on cherche ici sans qu'aucun réglage le porte
+              (« imprimante ») : la phrase le dit, au lieu du refus nu. */}
+          {phraseVide ? (
+            <p style={st.videTexte} data-sans-reglage="">{phraseVide}</p>
+          ) : (
+            <p style={st.videTexte}>
+              <span>Aucun réglage ne correspond à</span>
+              {' « '}<span data-no-translate="">{requete.trim()}</span>{' ».'}
+            </p>
+          )}
           <div style={st.videActions}>
             <Btn variant="ghost" onClick={effacer} style={st.btn44}>Effacer la recherche</Btn>
             <Btn variant="ghost" onClick={parcourir} style={st.btn44}>Parcourir les rubriques</Btn>

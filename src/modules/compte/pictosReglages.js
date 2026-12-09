@@ -1,8 +1,8 @@
 import {
   Armchair, Banknote, Bell, BellRing, BookOpen, CalendarCheck, CalendarDays, ChartColumn, CircleUser, Clock, CloudSun, Coins, ConciergeBell, CookingPot,
-  Contrast, Copy, CreditCard, EyeOff, FileText, FlaskConical, Flower2, Hand, Hotel, House, Image, KeyRound, Languages, LayoutGrid, LayoutList,
+  Contrast, Copy, CreditCard, EyeOff, FileText, FlaskConical, Flower2, GraduationCap, Hand, Hotel, House, Image, KeyRound, Languages, LayoutGrid, LayoutList,
   Mail, Monitor, NotebookText, Palette, PanelLeft, Plug, QrCode, Receipt, ReceiptSwissFranc, Rows3, ShoppingBag, Sparkles, SunMoon, Table2, Tags,
-  Target, Timer, TrendingUp, Type, UserCog, UserX, Users, UtensilsCrossed,
+  Target, Timer, TrendingUp, Type, UserCog, UserX, Users, UtensilsCrossed, WifiOff,
 } from 'lucide-react';
 import { getModuleIcon } from '../moduleIcons.js';
 import { SECTIONS } from './registreReglages.js';
@@ -70,6 +70,8 @@ const PICTOS = {
   caisse_pourboires: Coins,
   caisse_no_show: UserX,
   caisse_terminal: CreditCard,
+  caisse_formation: GraduationCap,
+  caisse_hors_ligne: WifiOff,
   renvoi_caisse_mode_test: FlaskConical,
   plan_salle: Armchair,
   previsions_couverts: CloudSun,

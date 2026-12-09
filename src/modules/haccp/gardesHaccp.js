@@ -11,3 +11,8 @@
 export const ROLES_CONFIG_HACCP = ['consultant', 'patron', 'resp_cuisine'];
 export const peutConfigurerHaccp = (role) => ROLES_CONFIG_HACCP.includes(role);
 export const peutSupprimerHistoriqueHaccp = (role) => role === 'consultant';
+
+// Qui saisit dans le HACCP (relevés, contrôles, étiquettes) : la direction et
+// la cuisine. HACCP.jsx et la recherche des Réglages lisent la même liste.
+export const ROLES_SAISIE_HACCP = ['consultant', 'patron', 'resp_cuisine', 'cuisinier'];
+export const peutSaisirHaccp = (role) => ROLES_SAISIE_HACCP.includes(role);
