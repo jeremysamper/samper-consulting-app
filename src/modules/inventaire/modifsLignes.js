@@ -7,10 +7,14 @@
 // Opérations : 'ajout' (une fois), 'maj' (produit, categorie, unite, prixUnit,
 // zone, zones ; null retire la clé ; les zones suivent avecZones), 'annuler_saisie'
 // (sans effet si le produit a été recompté après le geste), 'suppression'.
+// Une 'maj' qui change l'unité suit la règle du lot A (migration 20261209,
+// unitesInventaire.js) : quantités et prix convertis dans la même famille,
+// prix vidé dans une autre sauf s'il est donné ; l'unité passe avant les zones.
 // Rend une nouvelle liste ; écarts et valeurs sont recalculés par l'appelant.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { avecZones, sommeParZone } from './zones.js';
+import { convertirLigne } from './unitesInventaire.js';
 
 const CLES_MAJ = ['produit', 'categorie', 'unite', 'prixUnit'];
 
@@ -30,6 +34,7 @@ export function appliquerModifLigne(lignes, { operation, ligneId, valeurs = {}, 
         if (valeurs[k] == null) delete suite[k];
         else suite[k] = valeurs[k];
       });
+      suite = convertirLigne(l, suite, valeurs);
       if ('zones' in valeurs || 'zone' in valeurs) {
         const zones = Array.isArray(valeurs.zones) && valeurs.zones.length ? valeurs.zones : (valeurs.zone ? [valeurs.zone] : []);
         suite = avecZones(suite, zones);

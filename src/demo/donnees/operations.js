@@ -214,9 +214,9 @@ const ZONES_STOCK = { Viandes: 'Chambre froide', 'Poissons & fruits de mer': 'Ch
 
 function lignesInventaire(alea, avecComptage) {
   return PRODUITS.filter((pr) => pr.categorie !== 'Hygiène / non alimentaire').map((pr, i) => {
-    const unite = pr.unite_ref === 'g' ? 'kg' : pr.unite_ref === 'ml' ? 'l' : 'pce';
+    const unite = pr.unite_ref === 'g' ? 'kg' : pr.unite_ref === 'ml' ? 'L' : 'pcs';
     const prixUnit = pr.unite_ref === 'pce' ? pr.prix_unitaire : deuxDec(pr.prix_unitaire * 1000);
-    const theo = unite === 'pce' ? Math.round(4 + alea() * 30) : Math.round((0.5 + alea() * 8) * 10) / 10;
+    const theo = unite === 'pcs' ? Math.round(4 + alea() * 30) : Math.round((0.5 + alea() * 8) * 10) / 10;
     const reel = avecComptage ? Math.max(0, Math.round((theo + (alea() - 0.55) * theo * 0.12) * 10) / 10) : null;
     const ecart = reel == null ? null : Math.round((reel - theo) * 10) / 10;
     return {

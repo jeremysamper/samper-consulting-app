@@ -8,6 +8,7 @@ import { repartirFormule } from '../modules/caisse/formules.js';
 import { portionRendue } from '../modules/caisse/rupture.js';
 import { creerRpcControles, refusChambrePrete } from './gardesControles.js';
 import { evaluerCandidats, trierCandidats } from '../modules/remplacements/regles.js';
+import { creerRpcInventaire } from './rpcInventaire.js';
 
 const heureZurich = () => new Intl.DateTimeFormat('fr-CH', { timeZone: 'Europe/Zurich', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(new Date());
 const jourZurich = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Zurich', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -378,6 +379,7 @@ function relierIngredients(ctx, a) {
 // Refonte Hôtel, lot 5 : gestes des contrôles stricts (H13), et leurs effets
 // sur les interventions de ménage.
 const CONTROLES = creerRpcControles({ uuid, maintenant, deriver: deriverMenageDemo });
+const INVENTAIRE = creerRpcInventaire({ ErreurRpc });
 
 const RPC = {
   ...CONTROLES.rpc,
@@ -539,27 +541,9 @@ const RPC = {
     return ctx.db.planning_modeles.filter((m) => m.etablissement_id === etab);
   },
 
-  // Inventaire : écriture d'une quantité comptée dans les lignes jsonb.
-  inventaire_saisir_stock(ctx, a) {
-    const inv = ctx.db.inventaires.find((i) => i.id === a.p_inventaire_id);
-    if (!inv) throw new ErreurRpc('Inventaire introuvable');
-    const lignes = (inv.lignes || []).map((l) => {
-      if (l.id !== a.p_ligne_id) return l;
-      const reel = a.p_stock_reel == null ? null : Number(a.p_stock_reel);
-      const ecart = reel == null ? null : Math.round((reel - Number(l.stockTheo || 0)) * 100) / 100;
-      return { ...l, stockReel: reel, ecart, valeur: reel == null ? 0 : Math.round(reel * Number(l.prixUnit || 0) * 100) / 100, ecartValeur: ecart == null ? null : Math.round(ecart * Number(l.prixUnit || 0) * 100) / 100, compteLe: maintenant() };
-    });
-    ctx.maj('inventaires', inv, { lignes, valeur_totale: Math.round(lignes.reduce((s, l) => s + (Number(l.valeur) || 0), 0) * 100) / 100 });
-    return { ...inv };
-  },
-  inventaire_saisir_stock_zone(ctx, a) { return RPC.inventaire_saisir_stock(ctx, a); },
-  inventaire_modifier_ligne(ctx, a) {
-    const inv = ctx.db.inventaires.find((i) => i.id === a.p_inventaire_id);
-    if (!inv) throw new ErreurRpc('Inventaire introuvable');
-    const lignes = (inv.lignes || []).map((l) => (l.id === a.p_ligne_id ? { ...l, ...(a.p_valeurs || {}) } : l));
-    ctx.maj('inventaires', inv, { lignes });
-    return { ...inv };
-  },
+  // Inventaire : les trois fonctions de comptage, avec les règles du lot A
+  // (statuts, refus sur un inventaire validé, date posée, unités) : rpcInventaire.js.
+  ...INVENTAIRE,
 
   // KDS : la démo n'est reliée à aucune caisse Lightspeed.
   kds_lightspeed_actif() { return false; },
