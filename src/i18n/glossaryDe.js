@@ -5516,7 +5516,6 @@ export const UI_GLOSSARY_DE = {
   "Durée entre l'arrivée et le départ pointés, pause déduite ; un horaire sans départ pointé ne compte pas.": "Dauer zwischen gestempelter Ankunft und gestempeltem Weggang, Pause abgezogen; ein Dienst ohne gestempelten Weggang zählt nicht.",
   "Horaires pointés plus de cinq minutes après le début prévu.": "Dienste, die mehr als fünf Minuten nach dem geplanten Beginn gestempelt wurden.",
   "Somme des minutes de retard au-delà de la tolérance de cinq minutes.": "Summe der Verspätungsminuten über die Toleranz von fünf Minuten hinaus.",
-  "Heures pointées moins heures dues selon le contrat, absences créditées déduites ; n/a sans contrat sur la période. Réservé à la direction.": "Gestempelte Stunden minus Sollstunden gemäss Vertrag, gutgeschriebene Abwesenheiten abgezogen; n/a ohne Vertrag im Zeitraum. Der Leitung vorbehalten.",
   "Jours couverts par une absence saisie au planning, par personne et par jour, tous motifs.": "Durch eine im Dienstplan erfasste Abwesenheit abgedeckte Tage, pro Person und Tag, alle Gründe.",
   // ── Statistiques (S2) : HACCP ──
   "Relevés de température": "Temperaturmessungen",
@@ -8541,4 +8540,14 @@ export const UI_GLOSSARY_DE = {
   "La demande n'a pas pu être enregistrée. Réessayez.": "Die Anfrage konnte nicht gespeichert werden. Versuchen Sie es erneut.",
   "Ce remplacement est déjà pourvu. Merci.": "Diese Vertretung ist bereits besetzt. Danke.",
   "Seules les personnes qui gèrent le planning remplacent un absent.": "Nur Personen, die den Dienstplan verwalten, können Abwesende vertreten lassen.",
+  // Lot A de l'audit du planning (10.12.2026).
+  "Heures prévues, non pointées": "Geplante Stunden, nicht gestempelt",
+  "Ce créneau chevauche un autre horaire de la même personne ce jour-là.": "Diese Schicht überschneidet sich an diesem Tag mit einer anderen Schicht derselben Person.",
+  "ce jour-là : l'horaire ira dans « À pourvoir ».": "an diesem Tag: Die Schicht kommt zu «Zu besetzen».",
+  "Coût prévu": "Geplante Kosten",
+  "Coût brut": "Bruttokosten",
+  "Aucune infraction": "Kein Verstoss",
+  "Masquer le détail": "Details ausblenden",
+  "Choisir un jour": "Tag wählen",
+  "Heures pointées, plus les heures prévues des horaires passés non pointés, moins les heures dues selon le contrat, absences créditées déduites ; n/a sans contrat sur la période. Réservé à la direction.": "Gestempelte Stunden plus die geplanten Stunden vergangener, nicht gestempelter Schichten, minus Sollstunden gemäss Vertrag, gutgeschriebene Abwesenheiten abgezogen; n/a ohne Vertrag im Zeitraum. Der Leitung vorbehalten.",
 };

@@ -175,19 +175,22 @@ export async function exporterExcel({ nomFichier, debut, fin, personnes, shifts,
   XLSX.utils.book_append_sheet(wb, feuilleTotaux, 'Totaux');
   XLSX.utils.book_append_sheet(wb, feuilleDetail, 'Horaires');
   if (soldes) {
-    // Heures faites = mesure du relevé CCNT ; sans contrat, pas de solde.
+    // Heures faites = mesure du relevé CCNT ; heures prévues, non pointées =
+    // horaires passés sans pointage complet, comptés au solde sur leur durée
+    // prévue (soldesHeures.js) ; sans contrat, pas de solde.
     const lignesSoldes = soldes.map(r => ({
       Personne: nomDe(r.userId),
       'Taux (%)': r.contrat ? r.contrat.taux : '',
       'Heures dues': r.avecContrat ? arrondi(r.heuresDues) : '',
       'Heures faites': arrondi(r.heuresFaites),
+      'Heures prévues, non pointées': arrondi(r.heuresPrevuesNonPointees || 0),
       Solde: r.avecContrat ? arrondi(r.solde) : 'Pas de contrat',
       Retards: r.retards.nombre,
       'Minutes de retard': r.retards.minutes,
       ...Object.fromEntries(MOTIFS_ABSENCE.map(m => [`${m.label} (jours)`, r.joursParMotif[m.id] || 0])),
     }));
     const feuilleSoldes = XLSX.utils.json_to_sheet(lignesSoldes);
-    feuilleSoldes['!cols'] = [{ wch: 26 }, { wch: 9 }, { wch: 12 }, { wch: 13 }, { wch: 15 }, { wch: 8 }, { wch: 17 }, ...MOTIFS_ABSENCE.map(() => ({ wch: 18 }))];
+    feuilleSoldes['!cols'] = [{ wch: 26 }, { wch: 9 }, { wch: 12 }, { wch: 13 }, { wch: 27 }, { wch: 15 }, { wch: 8 }, { wch: 17 }, ...MOTIFS_ABSENCE.map(() => ({ wch: 18 }))];
     XLSX.utils.book_append_sheet(wb, feuilleSoldes, 'Soldes');
   }
   XLSX.writeFile(wb, nomFichier);

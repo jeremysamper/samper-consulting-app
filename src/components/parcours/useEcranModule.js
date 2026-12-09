@@ -17,6 +17,10 @@ import { usePageActive } from './pageActive.js';
 //     surRetour: () => setAVerifier([]),
 //   });
 //
+// arrivee : l'écran ouvert quand aucun écran repris n'est mémorisé, à la
+// place de l'accueil (la grille du Planning pour qui le gère). Le retour y
+// ramène à l'accueil du module, comme depuis tout autre écran.
+//
 // fixe : le module est monté sur un seul écran, hors de sa page (son écran de
 // réglage, dans la page des réglages). L'écran ne change pas, rien n'est
 // mémorisé sous la clé du module, ni calque d'historique ni Échap : c'est la
@@ -28,12 +32,12 @@ export const ECRAN_ACCUEIL = 'accueil';
 
 const sansEffet = () => {};
 
-export function useEcranModule(module, { repris = [], surRetour, fixe = null } = {}) {
+export function useEcranModule(module, { repris = [], surRetour, fixe = null, arrivee = null } = {}) {
   const cle = `sc_${module}_ecran`;
   const [ecranLibre, setEcranLibre] = React.useState(() => {
     if (fixe) return fixe;
     const memo = readLegacyStorage(cle, ECRAN_ACCUEIL);
-    return repris.includes(memo) ? memo : ECRAN_ACCUEIL;
+    return repris.includes(memo) ? memo : (arrivee || ECRAN_ACCUEIL);
   });
   const ecran = fixe || ecranLibre;
   const setEcran = fixe ? sansEffet : setEcranLibre;

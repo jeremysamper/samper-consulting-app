@@ -50,6 +50,30 @@ test('horaire sans départ pointé : rien de fait, comme au relevé CCNT', () =>
   assert.equal(r.heuresFaites, 0);
 });
 
+test('horaire passé non pointé : ses heures prévues comptent au solde, à part des heures faites (décision 9.1)', () => {
+  const sans = { pointageDebut: null, pointageFin: null };
+  const r = soldePersonne({
+    userId: 'u1', debut: '2026-12-01', fin: '2026-12-09', aujourdhui: '2026-12-08',
+    contrats: [contrat()], absences: [absence('vacances', '2026-12-04')],
+    shifts: [
+      horaire('2026-12-01', '10:00', '15:00'), // pointé en entier : 5 h faites
+      horaire('2026-12-02', '09:00', '14:30', { ...sans, pause: 30 }), // rien de pointé : 5 h prévues
+      horaire('2026-12-03', '17:00', '22:00', { pointageFin: null }), // arrivée sans départ : 5 h prévues
+      horaire('2026-12-04', '10:00', '15:00', sans), // jour de vacances : à pourvoir, rien
+      horaire('2026-12-05', '12:00', '12:00', { pointageFin: null }), // hors planning sans départ : 0 h
+      horaire('2026-12-08', '10:00', '15:00', sans), // aujourd'hui : pas encore fait
+    ],
+  });
+  proche(r.heuresFaites, 5);
+  proche(r.heuresPrevuesNonPointees, 10);
+  assert.equal(r.horairesNonPointes, 2);
+  proche(r.heuresDues, 8 * 6);
+  proche(r.solde, 5 + 10 - 8 * 6);
+  // Sans « aujourd'hui » (période déjà bornée à hier), l'horaire du 8 compte aussi.
+  const borne = soldePersonne({ userId: 'u1', debut: '2026-12-01', fin: '2026-12-08', contrats: [contrat()], absences: [], shifts: [horaire('2026-12-08', '10:00', '15:00', sans)] });
+  proche(borne.heuresPrevuesNonPointees, 5);
+});
+
 test('chaque motif d\'absence : congé, vacances, formation et jour férié créditent un jour', () => {
   for (const motif of ['conge', 'vacances', 'formation', 'ferie']) {
     const r = soldeMois({ mois: '2026-11', userId: 'u1', contrats: [contrat()], shifts: [], absences: [absence(motif, '2026-11-02')] });

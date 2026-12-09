@@ -54,7 +54,7 @@ export function WidgetPointage({ t }) {
       enCours={p.enCours}
       erreur={p.erreur}
       onPointerHorsPlanning={p.pointerHorsPlanning}
-      onVoirPlanning={t.peutOuvrir('planning') ? () => t.ouvrir('planning') : null}
+      onVoirPlanning={t.peutOuvrir('planning') ? () => t.ouvrir('planning', 'horaires') : null}
     />
   );
 }

@@ -5376,7 +5376,6 @@ export const UI_GLOSSARY_IT = {
   "Durée entre l'arrivée et le départ pointés, pause déduite ; un horaire sans départ pointé ne compte pas.": "Durata tra l'arrivo e l'uscita timbrati, pausa dedotta; un orario senza uscita timbrata non conta.",
   "Horaires pointés plus de cinq minutes après le début prévu.": "Orari timbrati più di cinque minuti dopo l'inizio previsto.",
   "Somme des minutes de retard au-delà de la tolérance de cinq minutes.": "Somma dei minuti di ritardo oltre la tolleranza di cinque minuti.",
-  "Heures pointées moins heures dues selon le contrat, absences créditées déduites ; n/a sans contrat sur la période. Réservé à la direction.": "Ore timbrate meno ore dovute secondo il contratto, assenze accreditate dedotte; n/a senza contratto nel periodo. Riservato alla direzione.",
   "Jours couverts par une absence saisie au planning, par personne et par jour, tous motifs.": "Giorni coperti da un'assenza inserita nel piano dei turni, per persona e per giorno, tutti i motivi.",
   "Relevés de température": "Rilevazioni di temperatura",
   "Relevés hors plage": "Rilevazioni fuori intervallo",
@@ -8340,4 +8339,14 @@ export const UI_GLOSSARY_IT = {
   "La demande n'a pas pu être enregistrée. Réessayez.": "Non è stato possibile salvare la richiesta. Riprovi.",
   "Ce remplacement est déjà pourvu. Merci.": "Questa sostituzione è già coperta. Grazie.",
   "Seules les personnes qui gèrent le planning remplacent un absent.": "Solo chi gestisce il piano dei turni può sostituire un assente.",
+  // Lot A de l'audit du planning (10.12.2026).
+  "Heures prévues, non pointées": "Ore previste, non timbrate",
+  "Ce créneau chevauche un autre horaire de la même personne ce jour-là.": "Questo turno si sovrappone a un altro orario della stessa persona quel giorno.",
+  "ce jour-là : l'horaire ira dans « À pourvoir ».": "quel giorno: l'orario andrà in «Da coprire».",
+  "Coût prévu": "Costo previsto",
+  "Coût brut": "Costo lordo",
+  "Aucune infraction": "Nessuna infrazione",
+  "Masquer le détail": "Nascondi il dettaglio",
+  "Choisir un jour": "Scegli un giorno",
+  "Heures pointées, plus les heures prévues des horaires passés non pointés, moins les heures dues selon le contrat, absences créditées déduites ; n/a sans contrat sur la période. Réservé à la direction.": "Ore timbrate, più le ore previste degli orari passati non timbrati, meno le ore dovute secondo il contratto, assenze accreditate dedotte; n/a senza contratto nel periodo. Riservato alla direzione.",
 };

@@ -14,8 +14,14 @@
 //   heures faites = la mesure du relevé CCNT : arrivée et départ pointés,
 //                   retenus selon les règles du pointage de la maison
 //                   (pointageRegles.js), pause déduite, coupures comprises ;
-//   solde         = faites moins dues ; sans contrat sur la période, pas de
-//                   solde (null), jamais 0 ;
+//   prévues non pointées = durée prévue, pause déduite, d'un horaire passé
+//                   qui n'est pas pointé en entier (rien, ou l'arrivée sans
+//                   le départ), sauf un jour d'absence de la personne
+//                   (l'horaire y est « à pourvoir ») ; décision 9.1 de l'audit
+//                   du planning (09.12.2026) : une maison qui planifie sans
+//                   pointer garde un solde juste ;
+//   solde         = faites plus prévues non pointées, moins dues ; sans
+//                   contrat sur la période, pas de solde (null), jamais 0 ;
 //   retard        = arrivée pointée plus de 5 minutes après le début prévu.
 // Les dates sont des jours ISO (heure de Zurich déjà appliquée par la base) :
 // aucun calcul en millisecondes, un passage d'heure ne décale rien.
@@ -81,7 +87,8 @@ export function contratDuJour(contrats, jour) {
   return retenu;
 }
 
-// Heures faites : même boucle que buildCCNTData du relevé.
+// Heures faites : même boucle que buildCCNTData du relevé. Les pourboires de
+// la caisse la lisent aussi : elle ne compte jamais d'heures prévues.
 export const heuresFaites = (shifts) => (shifts || []).reduce((t, s) => (
   s.pointageDebut && s.pointageFin ? t + (heuresPointees(s) || 0) : t
 ), 0);
@@ -117,9 +124,29 @@ export function retardsDuJour(shifts, jour) {
     .sort((a, b) => b.minutes - a.minutes);
 }
 
+// Heures prévues des horaires passés non pointés en entier, et leur nombre.
+// Passé : daté d'avant `aujourdhui` ; sans lui, tout horaire reçu (Mes
+// horaires et les chiffres de la direction lisent déjà la période jusqu'à
+// hier). Un jour couvert par une absence de la personne ne compte pas.
+function prevuesNonPointees(siens, sesAbsences, aujourdhui) {
+  let heures = 0;
+  let nombre = 0;
+  for (const s of siens) {
+    if (s.pointageDebut && s.pointageFin) continue;
+    if (aujourdhui && s.date >= aujourdhui) continue;
+    if (sesAbsences.some(a => a.dateDebut <= s.date && a.dateFin >= s.date)) continue;
+    const h = calcHeures(s.debut, s.fin, s.pause);
+    if (!h) continue;
+    heures += h;
+    nombre += 1;
+  }
+  return { heures, nombre };
+}
+
 // Solde d'une personne sur [debut, fin]. contrats, shifts et absences peuvent
-// porter toute l'équipe : seuls ceux de la personne comptent.
-export function soldePersonne({ userId, debut, fin, contrats, shifts, absences }) {
+// porter toute l'équipe : seuls ceux de la personne comptent. `aujourdhui`
+// (jour ISO) borne les horaires non pointés comptés sur leurs heures prévues.
+export function soldePersonne({ userId, debut, fin, contrats, shifts, absences, aujourdhui }) {
   const jours = joursEntre(debut, fin);
   const siens = (shifts || []).filter(s => s.userId === userId && s.date >= debut && s.date <= fin);
   const sesContrats = (contrats || []).filter(c => c.profileId === userId);
@@ -141,6 +168,7 @@ export function soldePersonne({ userId, debut, fin, contrats, shifts, absences }
   }
 
   const faites = heuresFaites(siens);
+  const prevues = prevuesNonPointees(siens, sesAbsences, aujourdhui);
   const avecContrat = joursCouverts > 0;
   // Contrat montré (taux de l'export) : celui du dernier jour couvert.
   const dernierCouvert = [...jours].reverse().find(j => contratDuJour(sesContrats, j));
@@ -151,7 +179,9 @@ export function soldePersonne({ userId, debut, fin, contrats, shifts, absences }
     joursDus,
     heuresDues: avecContrat ? dues : null,
     heuresFaites: faites,
-    solde: avecContrat ? faites - dues : null,
+    heuresPrevuesNonPointees: prevues.heures,
+    horairesNonPointes: prevues.nombre,
+    solde: avecContrat ? faites + prevues.heures - dues : null,
     retards: retardsDe(siens),
     joursParMotif,
   };
@@ -179,14 +209,16 @@ export function formatSolde(h) {
 //   pointees   : heuresFaites, la mesure du relevé CCNT et du solde ;
 //   retards    : retardsDe (nombre, minutes) ;
 //   parPersonne: { userId: { prevues, pointees } } ;
-//   soldes     : { userId: solde } de soldePersonne, pour chaque personne qui
+//   soldes     : { userId: solde } de soldePersonne (horaires non pointés
+//                comptés sur leurs heures prévues jusqu'à la veille
+//                d'`aujourdhui`), pour chaque personne qui
 //                a un contrat sur la tranche ; solde : leur somme, null sans
 //                contrat ; null aussi au-delà de 400 jours, où joursEntre
 //                s'arrête (un solde tronqué serait faux) ;
 //   absences   : jours d'absence par motif, de toute l'équipe (null au-delà
 //                de 400 jours, même raison).
 // vide : aucun horaire dans la tranche.
-export function serieHeures({ shifts, contrats, absences, tranches }) {
+export function serieHeures({ shifts, contrats, absences, tranches, aujourdhui }) {
   const tous = shifts || [];
   const personnes = [...new Set([
     ...tous.map((s) => s.userId),
@@ -208,7 +240,7 @@ export function serieHeures({ shifts, contrats, absences, tranches }) {
     const absencesParMotif = {};
     let solde = null;
     personnes.forEach((userId) => {
-      const r = soldePersonne({ userId, debut: t.debut, fin: t.fin, contrats, shifts: dedans, absences });
+      const r = soldePersonne({ userId, debut: t.debut, fin: t.fin, contrats, shifts: dedans, absences, aujourdhui });
       Object.entries(r.joursParMotif).forEach(([m, n]) => { absencesParMotif[m] = (absencesParMotif[m] || 0) + n; });
       if (r.solde != null && !tropLong) { soldes[userId] = r.solde; solde = (solde || 0) + r.solde; }
     });

@@ -194,7 +194,7 @@ export function useRegulariteEquipe(actif) {
         const { shifts, absences } = await lirePeriode(etablissementId, periode.debut, aujourdhui);
         if (!vivant) return;
         const soldes = [...new Set(contrats.map(c => c.profileId))]
-          .map(userId => soldePersonne({ userId, debut: periode.debut, fin: periode.fin, contrats, shifts, absences }))
+          .map(userId => soldePersonne({ userId, debut: periode.debut, fin: periode.fin, contrats, shifts, absences, aujourdhui }))
           .filter(r => r.avecContrat);
         const negatifs = soldes.filter(r => r.solde < 0);
         setEtat({

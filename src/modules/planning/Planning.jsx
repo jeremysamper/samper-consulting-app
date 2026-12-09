@@ -35,12 +35,14 @@ import ExportModal from './ExportModal.jsx';
 import MonPlanning from './MonPlanning.jsx';
 import { BoutonActions, Fenetre } from './planningUi.jsx';
 import { TYPES_HORAIRE, ajouterJours as ajouterJoursIso, filetType, fondMoment, formatDuree, libelleModele, typeHoraire } from './planningModeles.js';
+import { controleHoraire } from './controleHoraire.js';
 import { usePlanningMasques } from '../../hooks/usePlanningMasques.js';
 import { usePlanningGroupes } from '../../hooks/usePlanningGroupes.js';
 import { usePlanningModeles } from '../../hooks/usePlanningModeles.js';
 import { messageErreur } from '../../utils/messageErreur.js';
 import EcranTache from '../../components/parcours/EcranTache.jsx';
 import { ECRAN_ACCUEIL, useEcranModule } from '../../components/parcours/useEcranModule.js';
+import { useDemandeEcran } from '../../services/demandeEcran.js';
 import AccueilPlanning from './AccueilPlanning.jsx';
 import { equipeParEtat, heuresPrevues, serviceDeHoraire, serviceDuJour } from './accueilPlanning.js';
 import { envoyerHorsPlanning, horaireHorsPlanning, pointageDuJour } from './pointageDuJour.js';
@@ -240,6 +242,8 @@ const Planning = ({ user, etablissement, initialTab }) => {
   const [remplissage, setRemplissage] = React.useState(null); // modèle posé à chaque case touchée
   const [showDupliquer, setShowDupliquer] = React.useState(false);
   const [exportOuvert, setExportOuvert] = React.useState(false);
+  // Fenêtre « À traiter », ouverte par la pilule de la barre de la grille.
+  const [aTraiterOuvert, setATraiterOuvert] = React.useState(false);
 
   // Chaque personne planifiée a ses horaires et pointe pour elle-même ; pas
   // un compte de pointage partagé, qui n'est pas une personne.
@@ -249,8 +253,20 @@ const Planning = ({ user, etablissement, initialTab }) => {
   // Un écran par tâche (socle des parcours) : l'accueil du module, puis Mes
   // horaires, L'équipe aujourd'hui ou la grille. activeTab garde le nom des
   // anciens onglets pour les conditions de rendu (null sur l'accueil).
-  const { ecran, setEcran, retourAccueil } = useEcranModule('planning', { surRetour: () => setRemplissage(null) });
+  // Qui gère le planning arrive sur la grille (lot A de l'audit du planning) ;
+  // « Retour » mène à l'accueil du module. Le compte de pointage partagé et la
+  // page Pointage ouvrent le pointage du jour (effet ci-dessous).
+  const { ecran, setEcran, retourAccueil } = useEcranModule('planning', {
+    surRetour: () => setRemplissage(null),
+    arrivee: canWrite && !estComptePoste && initialTab !== 'pointage' ? 'planning' : null,
+  });
   const activeTab = { horaires: 'moi', equipe: 'pointage', planning: 'planning' }[ecran] || null;
+  // Écran demandé par une autre page : « Voir mon planning » du tableau de
+  // bord ouvre Mes horaires (demandeEcran.js).
+  const servirDemande = React.useCallback((e) => {
+    if (['horaires', 'equipe', 'planning', ECRAN_ACCUEIL].includes(e)) setEcran(e);
+  }, [setEcran]);
+  useDemandeEcran('planning', servirDemande);
 
   // Un compte partagé, et la page Pointage (« X n'a pas pointé » du tableau
   // de bord), ouvrent le module sur le pointage du jour.
@@ -614,6 +630,12 @@ const Planning = ({ user, etablissement, initialTab }) => {
       alertLegacy('Veuillez remplir employé, date, heure de début et heure de fin.');
       return;
     }
+    // Chevauchement : la règle de la saisie groupée (controleHoraire.js). La
+    // fenêtre reste ouverte et le dit sous les champs.
+    if (controleHoraire({ horaire: editForm, existants: planningEtab, absences: absencesVisibles }).conflit) {
+      notifyLegacy('Ce créneau chevauche un autre horaire de la même personne ce jour-là.', 'warning');
+      return;
+    }
     // Revenir sans enregistrer : la fenêtre de saisie reste ouverte.
     const conforme = confirmerCcnt({ ajouts: [{ ...editForm, etablissementId: editForm.etablissementId || etabId }] });
     if (conforme !== true && !(await conforme)) return;
@@ -874,6 +896,16 @@ const Planning = ({ user, etablissement, initialTab }) => {
     if (ouvertures.some((v, i) => v && !ouverturesRef.current[i])) fermerBandeau();
     ouverturesRef.current = ouvertures;
   });
+
+  // La fenêtre « À traiter » se ferme quand plus rien n'attend : une demande
+  // arrivée plus tard ne la rouvre pas d'elle-même.
+  const resteATraiter = absencesEtab.demandes.length
+    + (echanges.statut === 'pret' ? echanges.echanges.filter(e => e.statut === 'repris').length : 0);
+  React.useEffect(() => { if (!resteATraiter) setATraiterOuvert(false); }, [resteATraiter]);
+
+  // Coût de la période affichée en une ligne au-dessus de la grille, rendu
+  // par la carte du coût (onResume) ; null tant qu'il n'est pas calculé.
+  const [resumeCout, setResumeCout] = React.useState(null);
 
   // Loading guard APRÈS tous les hooks (sinon React error #310 : hooks appelés de manière conditionnelle)
   if (loading) return <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text2)' }}>Chargement…</div>;
@@ -1269,7 +1301,12 @@ const Planning = ({ user, etablissement, initialTab }) => {
             </div>
             <button style={pls.mobileNavArrow} onClick={() => shiftMobileDay(1)} aria-label="Jour suivant">›</button>
           </div>
-          {!isToday && <button style={pls.mobileTodayBtn} onClick={goToTodayMobile}>Revenir à aujourd'hui</button>}
+          {/* « Aujourd'hui » et le choix d'un jour, sur une ligne gardée tous
+              les jours : la barre collée ne change pas de hauteur. */}
+          <div style={pls.mobileJourChoix}>
+            <button type="button" style={pls.mobileTodayBtn} onClick={goToTodayMobile} disabled={isToday}>Aujourd'hui</button>
+            <input type="date" aria-label="Choisir un jour" value={mobileDate} onChange={e => { if (e.target.value) setMobileDate(e.target.value); }} style={pls.mobileDateInput} />
+          </div>
         </div>
 
         <div style={pls.mobilePlanList} id="planning-print">
@@ -1488,9 +1525,70 @@ const Planning = ({ user, etablissement, initialTab }) => {
   // le 1er le mois précédent. Rien tant que contrats et absences ne sont pas lus.
   const periodeSolde = periodeEnCours(zurichToday());
   const monSolde = contratsEtab.status === 'ready' && absencesEtab.status !== 'loading' && absencesEtab.status !== 'error'
-    ? { ...soldePersonne({ userId: user.id, ...periodeSolde, contrats: contratsEtab.contrats, shifts: planningEtab, absences: absencesVisibles }), periode: periodeSolde }
+    ? { ...soldePersonne({ userId: user.id, ...periodeSolde, contrats: contratsEtab.contrats, shifts: planningEtab, absences: absencesVisibles, aujourdhui: zurichToday() }), periode: periodeSolde }
+    : null;
+  // Contrôle de la fenêtre « Un horaire », relu à chaque saisie.
+  const controleSaisie = showEditModal && editForm
+    ? controleHoraire({ horaire: editForm, existants: planningEtab, absences: absencesVisibles })
     : null;
   const titreEcran = { horaires: 'Mes horaires', equipe: 'L\'équipe aujourd\'hui', planning: canWrite ? 'Faire le planning' : 'La semaine de l\'équipe' }[ecran];
+  const nbATraiter = aTraiterVisible ? absencesEtab.demandes.length + echangesRepris.length : 0;
+
+  // Barre de l'écran, sur la ligne du titre (EcranTache) : Ajouter, Dupliquer,
+  // Exporter, « À traiter » quand une demande attend, puis Gérer. Les actions
+  // rares sont rangées dans des fenêtres (portail : la barre passe à la ligne
+  // au téléphone et couperait un menu posé dedans).
+  const actionsEcran = (activeTab === 'planning' || activeTab === 'pointage') ? (
+    <>
+      {canWrite && activeTab === 'planning' && (
+        <BoutonActions
+          id="planning-ajouter"
+          label="Ajouter"
+          style={pls.addBtn}
+          titre="Ajouter des horaires"
+          sousTitre="Ou touche directement une case du planning."
+          sections={[
+            { items: [
+              { titre: 'Un horaire', detail: 'Une personne, un jour, heures au choix.', onClick: () => openNouvelHoraire('', isMobile ? mobileDate : selectedDate) },
+              { titre: 'Plusieurs personnes ou plusieurs jours', detail: 'Le même horaire pour toute une équipe ou toute une semaine.', onClick: openBatchModal },
+            ] },
+            !isMobile && {
+              titre: 'Remplir la grille avec un modèle',
+              items: modeles.map(m => ({ titre: `Remplir avec « ${m.nom} »`, detail: `${libelleModele(m)}. Touchez ensuite chaque case à remplir.`, onClick: () => { setSelectionMode(false); setSelectedIds(new Set()); setRemplissage(m); } })),
+            },
+          ].filter(Boolean)}
+        />
+      )}
+      {canWrite && activeTab === 'planning' && (
+        <button style={pls.exportBtn} onClick={() => setShowDupliquer(true)}>Dupliquer</button>
+      )}
+      {canExport && (
+        <button style={pls.exportBtn} onClick={() => setExportOuvert(true)}>Exporter</button>
+      )}
+      {/* Demandes de congé et échanges repris : la pilule n'est là que si
+          quelque chose attend ; le bloc entier reste sur l'accueil du module. */}
+      {activeTab === 'planning' && nbATraiter > 0 && (
+        <button type="button" style={pls.exportBtn} onClick={() => setATraiterOuvert(true)} aria-haspopup="dialog" data-a-traiter-pilule="">
+          <span>À traiter</span> <span style={pls.compteTraiter} data-no-translate>{nbATraiter}</span>
+        </button>
+      )}
+      {/* « Gérer » à l'écart des actions qui créent (Ajouter, Dupliquer) : il
+          ne se touche pas par erreur. */}
+      <BoutonActions
+        id="planning-gerer"
+        label="Gérer"
+        style={pls.gererBtn}
+        titre="Gérer le planning"
+        sections={[{ items: [
+          canWrite && activeTab === 'planning' && { titre: 'Sélectionner plusieurs horaires', detail: 'Pour les supprimer ou les recopier ailleurs.', onClick: () => { setRemplissage(null); if (!selectionMode) toggleSelectionMode(); } },
+          activeTab === 'planning' && choixAbsences,
+          activeTab === 'planning' && estDirectionPlanning(user?.role) && masquesEtab.status !== 'absent' && { titre: 'Personnes masquées', detail: "Retirer quelqu'un de l'affichage du planning.", onClick: () => setShowMasques(true) },
+          choixContrats,
+          choixReglages,
+        ] }]}
+      />
+    </>
+  ) : null;
 
   // Ce que chaque case de la grille reçoit du glisser (null : aucun horaire attrapable).
   const glisse = glisser.glisse;
@@ -1502,7 +1600,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
   } : null;
 
   return (
-    <div style={pls.root}>
+    <div style={pls.root} className="pl-ecran">
       {/* ─── Accueil du module, ou en-tête de l'écran de tâche ─── */}
       {ecran === ECRAN_ACCUEIL ? (
         <AccueilPlanning
@@ -1541,77 +1639,15 @@ const Planning = ({ user, etablissement, initialTab }) => {
           onPlanning={() => setEcran('planning')}
         />
       ) : (
-        <EcranTache titre={titreEcran} onRetour={retourAccueil} />
+        <EcranTache titre={titreEcran} onRetour={retourAccueil} actions={actionsEcran} />
       )}
 
-      {/* ─── Navigation temporelle de l'écran ─── */}
-      {(activeTab === 'pointage' || (activeTab === 'planning' && !isMobile)) && (
+      {/* ─── Jour affiché du pointage ─── (la semaine de la grille est dans
+          l'en-tête de sa carte, collée au contenu) */}
+      {activeTab === 'pointage' && (
       <div style={pls.tabs} className="no-print">
         <div style={{ flex: 1 }} />
-        {activeTab === 'planning' ? (
-          <>
-            <div style={pls.weekNav}>
-              <button className="touch-target" style={pls.navArrow} onClick={() => shiftWeek(-1)} title="Semaine précédente" aria-label="Semaine précédente">‹</button>
-              <span style={pls.weekLabel}>Semaine du {weekRangeLabel}</span>
-              <button className="touch-target" style={pls.navArrow} onClick={() => shiftWeek(1)} title="Semaine suivante" aria-label="Semaine suivante">›</button>
-            </div>
-            <button style={pls.smallBtn} onClick={goToCurrentWeek}>Aujourd'hui</button>
-            <input type="date" aria-label="Semaine affichée" value={selectedDate} onChange={e => setSelectedDate(e.target.value)} style={pls.datePicker} />
-            {[1, 2, 3].map(n => <button key={n} style={{ ...pls.smallBtn, ...(horizon === n ? pls.smallBtnActive : {}) }} onClick={() => setHorizon(n)}>{n} sem.</button>)}
-          </>
-        ) : (
-          <input type="date" aria-label="Jour affiché" value={pointageDate} onChange={e => setPointageDate(e.target.value)} style={pls.datePicker} />
-        )}
-      </div>
-      )}
-
-      {/* ─── Actions du module (posées, jamais flottantes ; scroll horizontal sur mobile) ─── */}
-      {/* Quatre entrées : Ajouter, Dupliquer, Exporter, Gérer. Les actions
-          rares sont rangées dans des fenêtres (portail : la barre défile sur
-          téléphone et couperait un menu posé dedans). */}
-      {(activeTab === 'planning' || activeTab === 'pointage') && (
-      <div className="module-actions no-print">
-        {canWrite && activeTab === 'planning' && (
-          <BoutonActions
-            id="planning-ajouter"
-            label="Ajouter"
-            style={pls.addBtn}
-            titre="Ajouter des horaires"
-            sousTitre="Ou touche directement une case du planning."
-            sections={[
-              { items: [
-                { titre: 'Un horaire', detail: 'Une personne, un jour, heures au choix.', onClick: () => openNouvelHoraire('', isMobile ? mobileDate : selectedDate) },
-                { titre: 'Plusieurs personnes ou plusieurs jours', detail: 'Le même horaire pour toute une équipe ou toute une semaine.', onClick: openBatchModal },
-              ] },
-              !isMobile && {
-                titre: 'Remplir la grille avec un modèle',
-                items: modeles.map(m => ({ titre: `Remplir avec « ${m.nom} »`, detail: `${libelleModele(m)}. Touchez ensuite chaque case à remplir.`, onClick: () => { setSelectionMode(false); setSelectedIds(new Set()); setRemplissage(m); } })),
-              },
-            ].filter(Boolean)}
-          />
-        )}
-        {canWrite && activeTab === 'planning' && (
-          <button style={pls.exportBtn} onClick={() => setShowDupliquer(true)}>Dupliquer</button>
-        )}
-        {canExport && (
-          <button style={pls.exportBtn} onClick={() => setExportOuvert(true)}>Exporter</button>
-        )}
-        {/* « Gérer » à l'autre bout de la barre : séparé des actions qui
-            créent (Ajouter, Dupliquer), il ne se touche pas par erreur. */}
-        <span aria-hidden="true" style={{ flex: '1 1 0', minWidth: 0 }} />
-        <BoutonActions
-          id="planning-gerer"
-          label="Gérer"
-          style={pls.exportBtn}
-          titre="Gérer le planning"
-          sections={[{ items: [
-            canWrite && activeTab === 'planning' && { titre: 'Sélectionner plusieurs horaires', detail: 'Pour les supprimer ou les recopier ailleurs.', onClick: () => { setRemplissage(null); if (!selectionMode) toggleSelectionMode(); } },
-            activeTab === 'planning' && choixAbsences,
-            activeTab === 'planning' && estDirectionPlanning(user?.role) && masquesEtab.status !== 'absent' && { titre: 'Personnes masquées', detail: "Retirer quelqu'un de l'affichage du planning.", onClick: () => setShowMasques(true) },
-            choixContrats,
-            choixReglages,
-          ] }]}
-        />
+        <input type="date" aria-label="Jour affiché" value={pointageDate} onChange={e => setPointageDate(e.target.value)} style={pls.datePicker} />
       </div>
       )}
 
@@ -1635,8 +1671,9 @@ const Planning = ({ user, etablissement, initialTab }) => {
         </div>
       )}
 
-      {/* Filtre par groupe (Salle, Cuisine, groupes ajoutés) */}
-      {ongletsGroupes && (activeTab === 'planning' || activeTab === 'pointage') && (
+      {/* Filtre par groupe (Salle, Cuisine, groupes ajoutés). La grille de
+          l'ordinateur le porte dans l'en-tête de sa carte. */}
+      {ongletsGroupes && (activeTab === 'pointage' || (activeTab === 'planning' && isMobile)) && (
         <div style={pls.groupeFiltre}>
           <SegmentedTabs size="sm" active={filtreEffectif} onChange={setGroupeFiltre} tabs={ongletsGroupes} />
         </div>
@@ -1661,25 +1698,47 @@ const Planning = ({ user, etablissement, initialTab }) => {
           conges={pointePourMoi && absencesEtab.status !== 'absent' ? { lignes: absencesEtab.lignes, demander: absencesEtab.demander, retirer: absencesEtab.supprimer } : null}
         />
       ) : activeTab === 'planning' ? (
-        // Écran de la grille (lot L5) : la grille, le coût et la conformité,
-        // et « À traiter » à droite dès que la place le permet, en tête sinon
-        // (planning.css, requête de conteneur).
+        // Écran de la grille (lot L5, puis lot A de l'audit) : la grille et ses
+        // filtres dans une carte, le coût en une ligne au-dessus d'elle, la
+        // carte détaillée du coût et la conformité dessous. « À traiter » est
+        // une pilule de la barre (fenêtre).
         <div className="pl-planning">
-        <div className={aTraiterVisible ? 'pl-planning-grille pl-avec-traiter' : 'pl-planning-grille'}>
+        <div className="pl-planning-grille">
         <div className="pl-planning-principal">
         {isMobile ? renderMobilePlanning() : (
           <Panneau style={pls.panneau}>
-            <div style={pls.enteteGrille}>
-              <div style={{ fontSize: 'var(--t3)', fontWeight: 'var(--g3)', fontFamily: 'var(--font)' }}>Planning {horizon} semaine{horizon > 1 ? 's' : ''}</div>
-              {/* Qui gère le planning lit comment déplacer un horaire ; les autres, la date de départ. */}
-              <div style={canWrite ? pls.aideGrille : pls.dateGrille} className={canWrite ? 'no-print' : undefined}>
-                {canWrite
-                  ? (matchMedia('(pointer: fine)').matches
-                    ? 'Glissez un horaire pour le déplacer. Alt ou Ctrl en le lâchant : il est copié.'
-                    : 'Gardez le doigt sur un horaire, puis glissez-le pour le déplacer.')
-                  : <>À partir du {new Date(selectedDate + 'T12:00:00').toLocaleDateString('fr-CH')}</>}
+            {/* En-tête : les filtres collés à la grille, groupes à gauche,
+                semaine à droite. Le libellé de la semaine reste à l'impression. */}
+            <div style={pls.enteteGrille} data-entete-grille="">
+              {ongletsGroupes && (
+                <div style={pls.groupesGrille} className="no-print">
+                  <SegmentedTabs size="sm" active={filtreEffectif} onChange={setGroupeFiltre} tabs={ongletsGroupes} />
+                </div>
+              )}
+              <div style={pls.semaineGrille}>
+                <div style={pls.weekNav}>
+                  <button className="touch-target no-print" style={pls.navArrow} onClick={() => shiftWeek(-1)} title="Semaine précédente" aria-label="Semaine précédente">‹</button>
+                  <span style={pls.weekLabel}>Semaine du {weekRangeLabel}</span>
+                  <button className="touch-target no-print" style={pls.navArrow} onClick={() => shiftWeek(1)} title="Semaine suivante" aria-label="Semaine suivante">›</button>
+                </div>
+                <button className="no-print" style={pls.smallBtn} onClick={goToCurrentWeek}>Aujourd'hui</button>
+                <input className="no-print" type="date" aria-label="Semaine affichée" value={selectedDate} onChange={e => setSelectedDate(e.target.value)} style={pls.datePicker} />
+                <div className="no-print" style={pls.horizonGrille}>
+                  {[1, 2, 3].map(n => <button key={n} style={{ ...pls.smallBtn, ...(horizon === n ? pls.smallBtnActive : {}) }} onClick={() => setHorizon(n)} aria-pressed={horizon === n}>{n} sem.</button>)}
+                </div>
               </div>
             </div>
+            {/* Coût de la période affichée, en une ligne (carte du coût, onResume) :
+                la carte détaillée reste sous la grille. */}
+            {voitCoutPersonnel && resumeCout && (
+              <div style={pls.ligneCout} className="no-print" data-cout-ligne="">
+                <span>{resumeCout.chargesComprises ? 'Coût prévu' : 'Coût brut'}</span>{' '}
+                <span style={pls.ligneCoutChiffre} data-no-translate>CHF {chfEntier(resumeCout.cout)}</span>
+                {resumeCout.part != null && (
+                  <>, <span style={pls.ligneCoutChiffre} data-no-translate>{pctJour(resumeCout.part)}</span> <span>des ventes</span></>
+                )}
+              </div>
+            )}
             {/* Zone du glisser : le touchmove y est annulé pendant un glisser au
                 doigt. Pas de data-no-edge-swipe : un horaire n'est jamais sous
                 la bande du bord (colonne des noms collée à gauche, 200 px), et
@@ -1802,6 +1861,15 @@ const Planning = ({ user, etablissement, initialTab }) => {
                 })}
               </div>
             </div>
+            {/* Comment déplacer un horaire, sous la grille : la tête de la carte
+                reste aux filtres. */}
+            {canWrite && (
+              <div style={pls.aideGrille} className="no-print" data-aide-grille="">
+                {matchMedia('(pointer: fine)').matches
+                  ? 'Glissez un horaire pour le déplacer. Alt ou Ctrl en le lâchant : il est copié.'
+                  : 'Gardez le doigt sur un horaire, puis glissez-le pour le déplacer.'}
+              </div>
+            )}
           </Panneau>
         )}
         {voitCoutPersonnel && (
@@ -1815,6 +1883,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
               nomDe={nomDe}
               heuresEtab={heuresContractuelles(etablissement)}
               onParJour={isMobile ? null : setCoutJours}
+              onResume={isMobile ? null : setResumeCout}
               sansJours={!isMobile}
               portee={porteeCout}
             />
@@ -1826,19 +1895,6 @@ const Planning = ({ user, etablissement, initialTab }) => {
           </div>
         )}
         </div>
-        {aTraiterVisible && (
-          <aside className="pl-planning-traiter">
-            <ATraiter
-              demandes={absencesEtab.demandes}
-              echanges={echanges.statut === 'pret' ? echanges.echanges : []}
-              absences={absencesVisibles}
-              shifts={planningEtab}
-              nomDe={nomDe}
-              onDeciderDemande={absencesEtab.decider}
-              onDeciderEchange={echanges.decider}
-            />
-          </aside>
-        )}
         </div>
         </div>
       ) : activeTab === 'pointage' ? (
@@ -1956,6 +2012,24 @@ const Planning = ({ user, etablissement, initialTab }) => {
         </Fenetre>
       )}
 
+      {/* « À traiter » de la grille : les cartes de l'accueil du module
+          (Accepter, Refuser), sans leur cadre ; la fenêtre se ferme quand
+          plus rien n'attend (effet resteATraiter). */}
+      {aTraiterOuvert && aTraiterVisible && (
+        <Fenetre id="planning-a-traiter" titre="À traiter" onClose={() => setATraiterOuvert(false)} largeur={600}>
+          <ATraiter
+            demandes={absencesEtab.demandes}
+            echanges={echanges.statut === 'pret' ? echanges.echanges : []}
+            absences={absencesVisibles}
+            shifts={planningEtab}
+            nomDe={nomDe}
+            onDeciderDemande={absencesEtab.decider}
+            onDeciderEchange={echanges.decider}
+            sansCadre
+          />
+        </Fenetre>
+      )}
+
       {/* Modale ajout/édition */}
       {showEditModal && editForm && (
         <Fenetre id="planning-horaire" titre={editForm.id ? 'Modifier l\'horaire' : 'Nouvel horaire'} onClose={() => setShowEditModal(false)} largeur={460}>
@@ -2008,6 +2082,20 @@ const Planning = ({ user, etablissement, initialTab }) => {
               </div>
               <div><label style={pls.fieldLabel}>Poste / Tâche</label><input type="text" style={pls.fieldInput} value={editForm.poste} placeholder="Ex : Cuisine, Salle…" onChange={e => setEditForm({ ...editForm, poste: e.target.value })} /></div>
               <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)' }}>Durée : <strong>{dureeLisible(calcHeures(editForm.debut, editForm.fin, editForm.pause))}</strong></div>
+              {/* Contrôle de la saisie (controleHoraire.js) : un chevauchement est
+                  refusé à l'enregistrement, une absence est dite avant. */}
+              {controleSaisie?.conflit && (
+                <div style={pls.saisieConflit} role="status" data-saisie-conflit="">
+                  <span>Ce créneau chevauche un autre horaire de la même personne ce jour-là.</span>{' '}
+                  <span data-no-translate>{controleSaisie.conflit.debut}-{controleSaisie.conflit.fin}</span>
+                </div>
+              )}
+              {controleSaisie?.absence && !controleSaisie.conflit && (
+                <div style={pls.saisieAbsence} role="status" data-saisie-absence="">
+                  <span>{metaMotif(controleSaisie.absence.motif).label}</span>{' '}
+                  <span>ce jour-là : l'horaire ira dans « À pourvoir ».</span>
+                </div>
+              )}
               {editForm.id && peutRemplacerShift(editForm) && (
                 <BandeauRemplacer onClick={() => { setShowEditModal(false); setRemplacerShiftId(editForm.id); }} />
               )}
@@ -2020,7 +2108,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
                   >Supprimer</button>
                 )}
                 <button style={pls.exportBtn} onClick={() => setShowEditModal(false)}>Annuler</button>
-                <button style={pls.addBtn} onClick={saveShift}>{editForm.id ? 'Enregistrer' : 'Créer'}</button>
+                <button style={pls.addBtn} onClick={saveShift}>{controleSaisie?.absence && !controleSaisie.conflit ? 'Enregistrer quand même' : editForm.id ? 'Enregistrer' : 'Créer'}</button>
               </div>
             </div>
         </Fenetre>

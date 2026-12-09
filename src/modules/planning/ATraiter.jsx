@@ -11,10 +11,11 @@ import { contexteDemande, demandesATraiter, PHRASE_DEMANDE } from './demandesCon
 // pour décider : la période, qui d'autre est absent, les services de la
 // personne ces jours-là (ils passent à pourvoir si la demande est acceptée).
 //
-// Monté par l'accueil du module et par la grille (colonne à droite dès que la
-// place le permet, en tête sinon : planning.css). Rien n'est rendu sans
-// demande ouverte. Noms, dates et nombres dans leurs propres nœuds : les
-// phrases autour restent des entrées du glossaire.
+// Monté par l'accueil du module (sa carte, titre et compte) et par la grille,
+// dans la fenêtre que la pilule « À traiter » de la barre ouvre (sansCadre :
+// la fenêtre porte le titre). Rien n'est rendu sans demande ouverte. Noms,
+// dates et nombres dans leurs propres nœuds : les phrases autour restent des
+// entrées du glossaire.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const dateCH = (iso) => iso.split('-').reverse().join('.');
@@ -70,7 +71,7 @@ function CarteEchange({ echange, shift, nomDe, occupe, onDecider }) {
   );
 }
 
-export default function ATraiter({ demandes = [], echanges = [], absences = [], shifts = [], nomDe = () => '', onDeciderDemande = null, onDeciderEchange = null, style = null }) {
+export default function ATraiter({ demandes = [], echanges = [], absences = [], shifts = [], nomDe = () => '', onDeciderDemande = null, onDeciderEchange = null, style = null, sansCadre = false }) {
   const [occupe, setOccupe] = React.useState(null);
   const ouvertes = onDeciderDemande ? demandesATraiter(demandes) : [];
   const aValider = onDeciderEchange ? echanges.filter((e) => e.statut === 'repris') : [];
@@ -88,14 +89,7 @@ export default function ATraiter({ demandes = [], echanges = [], absences = [], 
     }
   };
 
-  return (
-    // Card ne transmet ni classe ni attribut : l'enveloppe les porte.
-    <section data-a-traiter="" className="no-print" style={style}>
-    <Panneau style={st.carte}>
-      <div style={st.entete}>
-        <div style={st.titreCarte}>À traiter</div>
-        <span style={st.compte} data-no-translate>{total}</span>
-      </div>
+  const liste = (
       <div className="pl-traiter-liste">
         {ouvertes.map((d) => (
           <CarteDemande
@@ -121,6 +115,20 @@ export default function ATraiter({ demandes = [], echanges = [], absences = [], 
           />
         ))}
       </div>
+  );
+
+  // Dans une fenêtre, qui porte le titre : les cartes seules.
+  if (sansCadre) return <section data-a-traiter="" className="no-print" style={style}>{liste}</section>;
+
+  return (
+    // Card ne transmet ni classe ni attribut : l'enveloppe les porte.
+    <section data-a-traiter="" className="no-print" style={style}>
+    <Panneau style={st.carte}>
+      <div style={st.entete}>
+        <div style={st.titreCarte}>À traiter</div>
+        <span style={st.compte} data-no-translate>{total}</span>
+      </div>
+      {liste}
     </Panneau>
     </section>
   );
