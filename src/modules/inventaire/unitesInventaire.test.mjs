@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  facteursUnite, familleUnite, convertirLigne, prixPourUnite, apercuChangementUnite, suiteChangementUnite, ecrireNombre,
+  facteursUnite, familleUnite, convertirLigne, prixPourUnite, apercuChangementUnite, suiteChangementUnite, ecrireNombre, ecrirePrix,
 } from './unitesInventaire.js';
 import { appliquerModifLigne } from './modifsLignes.js';
 import { recalcInventaire, UNITES_INVENTAIRE } from './inventaireLignes.js';
@@ -156,4 +156,13 @@ test('C7, réponse avec « regles » : la ligne rendue par la base est prise', (
 test('les unités proposées à l\'écran : toutes connues de la règle ou seules', () => {
   assert.deepEqual(UNITES_INVENTAIRE, ['pcs', 'kg', 'g', 'L', 'ml', 'btl', 'cs', 'cc']);
   assert.deepEqual(UNITES_INVENTAIRE.map(familleUnite), ['piece', 'masse', 'masse', 'volume', 'volume', null, null, null]);
+});
+
+test('prix écrit pour une phrase : deux décimales au moins, plus pour une petite unité', () => {
+  assert.equal(ecrirePrix(24), '24.00');
+  assert.equal(ecrirePrix(28.6), '28.60');
+  assert.equal(ecrirePrix(0.0286), '0.0286');
+  assert.equal(ecrirePrix(0.024), '0.024');
+  assert.equal(ecrirePrix(0), '0.00');
+  assert.equal(ecrirePrix(0.1 + 0.2), '0.30');
 });

@@ -24,6 +24,7 @@
 import { supabase } from '../supabase.js';
 import { notify } from '../../components/toast/index.js';
 import { datePoseeDe, phraseDatePosee } from '../../modules/inventaire/dateInventaire.js';
+import { PHRASE_UNITE_REMISE, suiteChangementUnite } from '../../modules/inventaire/unitesInventaire.js';
 import { cleSaisie, inventaireQueue } from './inventaireQueue.js';
 import { generateUuid, isNetworkError, withTimeout } from './offlineNet.js';
 
@@ -130,11 +131,37 @@ export async function queueSaisie({ inventaireId, ligneId, zone = '', stockReel,
   return item;
 }
 
+// Complément C7 au rejeu : un changement d'unité accepté par une base d'avant
+// les règles du lot A a écrit l'unité et le prix sans convertir les
+// quantités. L'unité et le prix d'avant repartent par une « maj », envoyée
+// tout de suite ou mise en file sans `avant` (elle ne se compense pas).
+async function remettreUnite(item, valeurs) {
+  const modif = {
+    type: 'modif', inventaireId: item.inventaireId, ligneId: item.ligneId,
+    operation: 'maj', valeurs, faitLe: new Date().toISOString(), clientUuid: generateUuid(),
+  };
+  try {
+    const { error } = await withTimeout(appelRpc(modif));
+    if (!error) return;
+  } catch {
+    // Réseau tombé entre deux envois : la remise attend dans la file.
+  }
+  await queueModif({ ...modif, userId: item.userId, etablissementId: item.etablissementId });
+}
+
 // Suite d'un élément rejoué, selon la réponse de la base. Complément C6 : une
-// quantité qui a fait poser la date de l'inventaire le dit.
+// quantité qui a fait poser la date de l'inventaire le dit. Complément C7 :
+// un changement d'unité que la base n'a pas converti est défait et dit.
 async function suiteDuRejeu(item, reponse) {
   const date = datePoseeDe(reponse);
   if (date) notify(phraseDatePosee(date), 'info', { duration: 9000 });
+  if (item.type === 'modif' && item.avant) {
+    const suite = suiteChangementUnite({ reponse, avant: item.avant, envoye: item.valeurs });
+    if (suite.action === 'remettre') {
+      await remettreUnite(item, suite.valeurs);
+      notify(PHRASE_UNITE_REMISE, 'warning', { duration: 9000 });
+    }
+  }
   auditeursRejeu.forEach((auditeur) => {
     try { auditeur(item, reponse); } catch { /* auditeur défaillant : ignoré */ }
   });
@@ -230,7 +257,9 @@ export async function saisirStockOnlineOrQueue({
 // ligne, la RPC fusionne la ligne tout de suite ; sans réseau, l'opération
 // attend dans la même file, dans l'ordre des gestes (une par geste, jamais
 // remplacée : renommer puis changer de zone sont deux opérations).
-export async function queueModif({ inventaireId, ligneId, operation, valeurs, faitLe, userId, etablissementId }) {
+// `avant` ({ unite, prixUnit } d'avant le geste) accompagne un changement
+// d'unité : au rejeu, il dit quoi remettre si la base n'a pas converti (C7).
+export async function queueModif({ inventaireId, ligneId, operation, valeurs, faitLe, userId, etablissementId, avant = null }) {
   const clientUuid = generateUuid();
   const item = {
     type: 'modif',
@@ -240,6 +269,7 @@ export async function queueModif({ inventaireId, ligneId, operation, valeurs, fa
     ligneId,
     operation,
     valeurs: valeurs || {},
+    ...(avant ? { avant } : {}),
     faitLe,
     userId: userId || null,
     etablissementId: etablissementId || null,
@@ -252,7 +282,7 @@ export async function queueModif({ inventaireId, ligneId, operation, valeurs, fa
 }
 
 export async function modifierOnlineOrQueue({
-  inventaireId, ligneId, operation, valeurs, faitLe, userId, etablissementId, sauvegardeHistorique,
+  inventaireId, ligneId, operation, valeurs, faitLe, userId, etablissementId, sauvegardeHistorique, avant = null,
 }) {
   if (typeof navigator === 'undefined' || navigator.onLine !== false) {
     try {
@@ -273,7 +303,7 @@ export async function modifierOnlineOrQueue({
       if (!isNetworkError(err)) throw err;
     }
   }
-  const queued = await queueModif({ inventaireId, ligneId, operation, valeurs, faitLe, userId, etablissementId });
+  const queued = await queueModif({ inventaireId, ligneId, operation, valeurs, faitLe, userId, etablissementId, avant });
   return { mode: 'queued', queued };
 }
 

@@ -34,6 +34,16 @@
 // ════════════════════════════════════════════════════════════════
 
 export const UI_GLOSSARY_PT = {
+  // Inventaire, lot A : changement d'unité (09.12.2026).
+  "devient": "passa a ser",
+  "deviennent": "passam a ser",
+  "Le prix devient": "O preço passa a ser",
+  "La quantité reste": "A quantidade mantém-se",
+  "comptée en": "contada em",
+  "Indiquez le prix par": "Indique o preço por",
+  "Sans prix, le produit compte pour CHF 0.": "Sem preço, o produto conta como CHF 0.",
+  "Le prix de ce produit sera à reprendre.": "O preço deste produto terá de ser indicado de novo.",
+  "Le changement d'unité n'est pas disponible pour le moment. L'unité d'avant est remise.": "A mudança de unidade não está disponível de momento. A unidade anterior foi reposta.",
   // Inventaire, lot A : date de l'inventaire (09.12.2026).
   "Changer la date": "Alterar a data",
   "Cet inventaire date du": "Este inventário é de",

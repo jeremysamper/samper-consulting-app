@@ -4,22 +4,40 @@ import { Btn } from '../../components/ui/index.jsx';
 import { CATEGORIES_INVENTAIRE, UNITES_INVENTAIRE, estCompte, cleProduit, parseQuantite } from './inventaireLignes.js';
 import { zonesOf, estMultiZone, quantiteZone } from './zones.js';
 import CasesZones from './CasesZones.jsx';
+import { apercuChangementUnite, ecrireNombre, ecrirePrix, facteursUnite, prixPourUnite } from './unitesInventaire.js';
 
 // Fenêtre « Modifier » d'un produit du comptage : nom, catégorie, unité,
 // zones, et pour qui gère les lignes le prix et la suppression. « Annuler la
 // saisie » remet le produit « à compter » (dans la zone de la carte pour un
 // produit compté zone par zone).
 //
+// C'est le seul endroit où l'unité change (lot A, A2). Avant d'enregistrer,
+// la fenêtre dit ce que deviennent la quantité et, pour qui voit les prix, le
+// prix. Dans la même famille (kg et g, L et ml), le prix suit la conversion ;
+// dans une autre, le champ du prix est vidé et le prix demandé.
+//
 // Props : ligne, zone (zone de la carte, '' hors produit multi-zone), lignes,
 //         canGerer, onEnregistrer(patch), onAnnulerSaisie(zone), onSupprimer(), onClose
+
+const N = ({ children }) => <span data-no-translate>{children}</span>;
 
 export default function ModifierProduit({ ligne, zone = '', lignes, canGerer, onEnregistrer, onAnnulerSaisie, onSupprimer, onClose }) {
   const [nom, setNom] = React.useState(ligne.produit || '');
   const [categorie, setCategorie] = React.useState(ligne.categorie || '');
   const [unite, setUnite] = React.useState(ligne.unite || 'pcs');
   const [zones, setZones] = React.useState(zonesOf(ligne));
-  const [prix, setPrix] = React.useState(ligne.prixUnit != null ? String(ligne.prixUnit) : '');
+  // ecrireNombre : un prix au gramme ne s'écrit pas en notation scientifique.
+  const prixDepart = ligne.prixUnit != null ? ecrireNombre(ligne.prixUnit) : '';
+  const [prix, setPrix] = React.useState(prixDepart);
   const [busy, setBusy] = React.useState(false);
+
+  const choisirUnite = (u) => {
+    setUnite(u);
+    if (!canGerer) return;
+    if (u === ligne.unite) setPrix(prixDepart);
+    else setPrix(facteursUnite(ligne.unite, u) ? ecrireNombre(prixPourUnite(ligne, u)) : '');
+  };
+  const apercu = apercuChangementUnite(ligne, unite);
 
   const categories = React.useMemo(() => Array.from(new Set([
     ...(lignes || []).map(l => String(l.categorie || '').trim()).filter(Boolean),
@@ -102,7 +120,7 @@ export default function ModifierProduit({ ligne, zone = '', lignes, canGerer, on
         </label>
         <label style={{ ...st.champ, flex: '1 1 100px' }}>
           <span style={st.libelle}>Unité</span>
-          <select value={unite} onChange={e => setUnite(e.target.value)} style={st.input}>
+          <select value={unite} onChange={e => choisirUnite(e.target.value)} style={st.input}>
             {(UNITES_INVENTAIRE.includes(unite) ? UNITES_INVENTAIRE : [unite, ...UNITES_INVENTAIRE]).map(u => <option key={u} value={u}>{u}</option>)}
           </select>
         </label>
@@ -114,6 +132,33 @@ export default function ModifierProduit({ ligne, zone = '', lignes, canGerer, on
           </label>
         )}
       </div>
+      {apercu && (
+        <div style={st.apercu} role="status">
+          {apercu.memeFamille ? (
+            <>
+              {apercu.quantiteAvant != null && (
+                <p style={st.phrase}>
+                  <N>{ecrireNombre(apercu.quantiteAvant)} {apercu.uniteAvant}</N> <span>{apercu.quantiteAvant < 2 ? 'devient' : 'deviennent'}</span> <N>{ecrireNombre(apercu.quantiteApres)} {apercu.uniteApres}</N>.
+                </p>
+              )}
+              {canGerer && prixLu != null && (
+                <p style={st.phrase}><span>Le prix devient</span> <N>CHF {ecrirePrix(prixLu)}/{unite}</N>.</p>
+              )}
+            </>
+          ) : (
+            <>
+              {apercu.quantiteAvant != null && (
+                <p style={st.phrase}><span>La quantité reste</span> <N>{ecrireNombre(apercu.quantiteAvant)}</N>, <span>comptée en</span> <N>{unite}</N>.</p>
+              )}
+              <p style={st.phrase}>
+                {canGerer
+                  ? <><span>Indiquez le prix par</span> <N>{unite}</N>. <span>Sans prix, le produit compte pour CHF 0.</span></>
+                  : <span>Le prix de ce produit sera à reprendre.</span>}
+              </p>
+            </>
+          )}
+        </div>
+      )}
       <div style={st.champ}>
         <span style={st.libelle}>Zones</span>
         <CasesZones zones={zones} nom={ligne.produit} onChange={setZones} />
@@ -128,4 +173,6 @@ const st = {
   libelle: { fontSize: 'var(--t1)', color: 'var(--text2)', fontWeight: 'var(--g2)' },
   input: { width: '100%', minHeight: 44, padding: '0 12px', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)', borderRadius: 'var(--r)', background: 'var(--surface)', color: 'var(--text)', fontSize: 'var(--t2)', fontFamily: 'var(--font)', boxSizing: 'border-box' },
   alerte: { fontSize: 'var(--t1)', color: 'var(--danger-strong)' },
+  apercu: { display: 'flex', flexDirection: 'column', gap: 4, margin: '0 0 12px', padding: '10px 12px', borderRadius: 'var(--r)', background: 'var(--piste)' },
+  phrase: { margin: 0, fontSize: 'var(--t2)', lineHeight: 1.45, color: 'var(--text)' },
 };

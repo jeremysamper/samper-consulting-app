@@ -2,14 +2,15 @@ import React from 'react';
 import SegmentedTabs from '../../components/ui/SegmentedTabs.jsx';
 import { Anneau, Panneau, ligneStyle } from '../../components/ui/index.jsx';
 import { makeSearchMatcher } from '../../utils/searchText.js';
-import { estCompte, UNITES_INVENTAIRE } from './inventaireLignes.js';
+import { estCompte } from './inventaireLignes.js';
 import { zoneOf, zonesOf, estMultiZone, quantiteZone, zonesDesLignes, zoneSuggeree, SANS_ZONE } from './zones.js';
 import CasesZones from './CasesZones.jsx';
 import ModifierProduit from './ModifierProduit.jsx';
 
 // Vue « Comptage » : ce qu'on fait vraiment en chambre froide, et rien d'autre.
 //
-// Une ligne par produit, un grand champ, l'unité à côté. La quantité du
+// Une ligne par produit, un grand champ, l'unité écrite à côté (elle se change
+// dans « Modifier », qui dit la conversion : lot A, A2). La quantité du
 // dernier inventaire est affichée en indication, un tap sur « = » la reprend.
 // Entrée passe au produit suivant : on compte une étagère de haut en bas sans
 // lâcher le clavier. Écarts, valeurs et KPI vivent dans la vue « Écarts ».
@@ -42,7 +43,7 @@ const carteComptee = (c) => (c.multi ? quantiteZone(c.l, c.zone) != null : estCo
 
 export default function ComptageRapide({
   lignes, canEdit, stockDraft, setStockDraft, stockRefs, commitStockReel,
-  onAjoutRapide, onChangerUnite, onChangerZones, onRangerSansZone, onReprendreRestants, catalogue,
+  onAjoutRapide, onChangerZones, onRangerSansZone, onReprendreRestants, catalogue,
   ajoutsRecents = [], focusDemande = null, onFocusFait,
   onModifier, onAnnulerSaisie, onSupprimer, canGerer = false,
 }) {
@@ -227,14 +228,7 @@ export default function ComptageRapide({
               }}
               style={{ ...st.champ, ...(compte ? st.champCompte : {}) }}
             />
-            <select
-              value={l.unite}
-              onChange={e => onChangerUnite(l.id, e.target.value)}
-              style={st.unite}
-              aria-label={`Unité - ${l.produit}`}
-            >
-              {(UNITES_INVENTAIRE.includes(l.unite) ? UNITES_INVENTAIRE : [l.unite, ...UNITES_INVENTAIRE]).map(u => <option key={u} value={u}>{u}</option>)}
-            </select>
+            <span style={st.uniteTexte}>{l.unite}</span>
           </div>
         ) : (
           <div style={{ fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)', whiteSpace: 'nowrap' }}>
@@ -479,5 +473,5 @@ const st = {
   // Le contour vert d'une quantité comptée reste : c'est l'état de la ligne.
   champ: { width: 92, height: 44, padding: '0 10px', textAlign: 'right', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)', borderRadius: 'var(--r)', background: 'var(--surface)', color: 'var(--text)', fontSize: 'var(--t3)', fontWeight: 'var(--g3)', fontFamily: 'var(--font)', boxSizing: 'border-box' },
   champCompte: { borderColor: 'var(--success-bd)' },
-  unite: { height: 44, padding: '0 4px', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)', borderRadius: 'var(--r)', background: 'var(--surface)', color: 'var(--text2)', fontSize: 'var(--t2)', fontFamily: 'var(--font)', cursor: 'pointer', maxWidth: 64 },
+  uniteTexte: { minWidth: 36, color: 'var(--text2)', fontSize: 'var(--t2)', fontFamily: 'var(--font)', whiteSpace: 'nowrap' },
 };

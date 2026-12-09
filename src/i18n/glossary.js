@@ -22,6 +22,16 @@ import { normalizeSearch } from '../utils/searchText.js';
 import { splitAffixes } from './affixes.js';
 
 export const UI_GLOSSARY = {
+  // Inventaire, lot A : changement d'unité (09.12.2026).
+  "devient": "becomes",
+  "deviennent": "become",
+  "Le prix devient": "The price becomes",
+  "La quantité reste": "The quantity stays",
+  "comptée en": "counted in",
+  "Indiquez le prix par": "Enter the price per",
+  "Sans prix, le produit compte pour CHF 0.": "Without a price, the product counts as CHF 0.",
+  "Le prix de ce produit sera à reprendre.": "The price of this product will need to be entered again.",
+  "Le changement d'unité n'est pas disponible pour le moment. L'unité d'avant est remise.": "Changing the unit is not available at the moment. The previous unit has been restored.",
   // Inventaire, lot A : date de l'inventaire (09.12.2026).
   "Changer la date": "Change the date",
   "Cet inventaire date du": "This inventory is dated",

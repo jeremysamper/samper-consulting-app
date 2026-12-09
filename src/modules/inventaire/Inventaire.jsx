@@ -29,6 +29,7 @@ import {
 import { avecZones, zoneSuggeree, zonesOf, estMultiZone, sommeParZone } from './zones.js';
 import { appliquerModifLigne, valeursAjout, valeursZones } from './modifsLignes.js';
 import { datePoseeDe, phraseDatePosee, proposerDateDuJour } from './dateInventaire.js';
+import { PHRASE_UNITE_REMISE, arrondi12, prixPourUnite, suiteChangementUnite } from './unitesInventaire.js';
 import FenetreDateInventaire from './FenetreDateInventaire.jsx';
 import AccueilInventaire from './AccueilInventaire.jsx';
 import ChoixPerimetre from './ChoixPerimetre.jsx';
@@ -580,9 +581,25 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
     appliquerListe(liste => liste.map(i => (i.id === inventaireId ? { ...i, date } : i)));
     if (dire) notifyLegacy(phraseDatePosee(date), 'info', { duration: 9000 });
   }, [appliquerListe]);
+  // Ligne rendue par la base (règles du lot A) : elle remplace celle de
+  // l'appareil, en ligne comme au rejeu de la file.
+  const prendreLigneBase = React.useCallback((inventaireId, ligne) => {
+    if (!inventaireId || !ligne?.id) return;
+    appliquerListe(liste => liste.map(i => (i.id === inventaireId
+      ? recalcInventaire({ ...i, lignes: (i.lignes || []).map(l => (l.id === ligne.id ? { ...l, ...ligne } : l)) })
+      : i)));
+  }, [appliquerListe]);
+  // Au rejeu, la file a déjà défait dans la base un changement d'unité non
+  // converti et l'a dit (C7) : l'écran est relu.
   React.useEffect(
-    () => subscribeReponsesRejeu((item, reponse) => prendreDatePosee(item.inventaireId, reponse, { dire: false })),
-    [prendreDatePosee],
+    () => subscribeReponsesRejeu((item, reponse) => {
+      prendreDatePosee(item.inventaireId, reponse, { dire: false });
+      if (item.type !== 'modif' || !item.avant) return;
+      const suite = suiteChangementUnite({ reponse, avant: item.avant, envoye: item.valeurs });
+      if (suite.action === 'prendre') prendreLigneBase(item.inventaireId, suite.ligne);
+      else if (suite.action === 'remettre') reloadRef.current?.();
+    }),
+    [prendreDatePosee, prendreLigneBase],
   );
 
   // Fenêtre de la date : 'changer' (à la main) ou 'proposer' (D1). Elle ne
@@ -1192,7 +1209,11 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
   // Rend false quand le serveur a refusé (produit recompté après, supprimé,
   // inventaire validé) : l'écran est alors relu.
   // `dejaAffiche` : la ligne est déjà à l'écran (ajout en lot affiché d'un coup).
-  const modifierProduit = async (operation, ligneId, valeurs = {}, { dejaAffiche = false } = {}) => {
+  // `avant` ({ unite, prixUnit } d'avant le geste) : la maj change l'unité.
+  // Complément C7 : avec les règles du lot A, la ligne rendue par la base est
+  // prise ; sans elles, dans la même famille, l'unité et le prix d'avant sont
+  // remis, sur l'appareil et dans la base, et l'écran le dit.
+  const modifierProduit = async (operation, ligneId, valeurs = {}, { dejaAffiche = false, avant = null } = {}) => {
     const faitLe = new Date().toISOString();
     const updated = dejaAffiche
       ? invCourant()
@@ -1209,6 +1230,7 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
         etablissementId: etabId,
         // Repli tant que la migration 20261106b n'est pas appliquée.
         sauvegardeHistorique: () => saveInv(updated),
+        avant,
       });
       if (resultat?.statut === 'stale') {
         notifyLegacy('Ce produit a été recompté entre-temps : sa quantité est conservée.', 'warning', { duration: 7000 });
@@ -1219,6 +1241,20 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
         notifyLegacy('Modification non enregistrée : le produit ou l\'inventaire a changé entre-temps.', 'warning', { duration: 7000 });
         reloadRef.current?.();
         return false;
+      }
+      if (avant && resultat?.mode === 'online') {
+        const suite = suiteChangementUnite({ reponse: resultat.reponse, avant, envoye: valeurs });
+        if (suite.action === 'prendre') prendreLigneBase(updated.id, suite.ligne);
+        if (suite.action === 'remettre') {
+          const remisLe = new Date().toISOString();
+          majLignesLocal(lignes => appliquerModifLigne(lignes, { operation: 'maj', ligneId, valeurs: suite.valeurs, faitLe: remisLe }));
+          await modifierOnlineOrQueue({
+            inventaireId: updated.id, ligneId, operation: 'maj', valeurs: suite.valeurs, faitLe: remisLe,
+            userId: user.id, etablissementId: etabId,
+          });
+          notifyLegacy(PHRASE_UNITE_REMISE, 'warning', { duration: 9000 });
+          return false;
+        }
       }
       return true;
     } catch (err) {
@@ -1239,6 +1275,10 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
   // Nom, catégorie, unité, zones ; le prix seulement pour qui gère les lignes.
   // Un nom déjà porté par un autre produit est refusé (le rapprochement des
   // factures se fait par le nom). Seuls les champs changés partent.
+  // Un changement d'unité part toujours avec son prix (complément C7) : le
+  // prix tapé par qui gère les lignes, sinon le prix converti dans la même
+  // famille, zéro dans une autre (D7). Douze décimales : un prix au gramme
+  // ne perd rien.
   const modifierLigne = async (ligneId, patch) => {
     if (!canEditLignes) return;
     const lignesAvant = invCourant()?.lignes || [];
@@ -1252,13 +1292,18 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
     const valeurs = {};
     if (nom !== avant.produit) valeurs.produit = nom;
     if (patch.categorie !== avant.categorie) valeurs.categorie = patch.categorie;
-    if (patch.unite !== avant.unite) valeurs.unite = patch.unite;
-    if (canGererLignes && patch.prixUnit != null && +Number(patch.prixUnit).toFixed(4) !== Number(avant.prixUnit || 0)) {
-      valeurs.prixUnit = +Number(patch.prixUnit).toFixed(4);
+    const prixSaisi = canGererLignes && patch.prixUnit != null ? arrondi12(patch.prixUnit) : null;
+    const uniteChange = !!patch.unite && patch.unite !== avant.unite;
+    if (uniteChange) {
+      valeurs.unite = patch.unite;
+      valeurs.prixUnit = prixPourUnite(avant, patch.unite, prixSaisi);
+    } else if (prixSaisi != null && prixSaisi !== Number(avant.prixUnit || 0)) {
+      valeurs.prixUnit = prixSaisi;
     }
     if (patch.zones && patch.zones.join('|') !== zonesOf(avant).join('|')) Object.assign(valeurs, valeursZones(patch.zones));
     if (!Object.keys(valeurs).length) return;
-    if (await modifierProduit('maj', ligneId, valeurs)) notifyLegacy('Produit modifié.', 'success');
+    const options = uniteChange ? { avant: { unite: avant.unite, prixUnit: Number(avant.prixUnit) || 0 } } : {};
+    if (await modifierProduit('maj', ligneId, valeurs, options)) notifyLegacy('Produit modifié.', 'success');
   };
 
   // « Annuler la saisie » : le produit redevient « à compter » (dans une zone
@@ -1443,10 +1488,6 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
     return ligne?.id || null;
   };
 
-  const changerUnite = async (ligneId, unite) => {
-    if (!canEditLignes) return;
-    await modifierProduit('maj', ligneId, { unite });
-  };
 
   // Range une ou plusieurs lignes dans une liste de zones (vide = retirer).
   const changerZones = async (ligneIds, zones) => {
@@ -1930,7 +1971,6 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
             stockRefs,
             commitStockReel,
             onAjoutRapide: ajoutRapide,
-            onChangerUnite: changerUnite,
             onChangerZones: (ligneId, zones) => (canEditLignes ? modifierProduit('maj', ligneId, valeursZones(zones)) : null),
             onRangerSansZone: rangerSansZone,
             onModifier: modifierLigne,

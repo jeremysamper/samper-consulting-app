@@ -114,10 +114,22 @@ export function suiteChangementUnite({ reponse, avant, envoye }) {
   return { action: 'remettre', valeurs: { unite: avant.unite, prixUnit: Number(avant.prixUnit) || 0 } };
 }
 
+// Phrase du complément C7, dite en ligne comme au rejeu de la file.
+export const PHRASE_UNITE_REMISE = "Le changement d'unité n'est pas disponible pour le moment. L'unité d'avant est remise.";
+
 // Écriture d'un nombre pour une phrase : douze décimales au plus, sans zéro
 // de fin, sans notation scientifique.
 export const ecrireNombre = (x) => {
   const n = arrondi12(x);
   if (!Number.isFinite(n)) return '';
   return n.toFixed(12).replace(/\.?0+$/, '');
+};
+
+// Écriture d'un prix : deux décimales au moins (24.00), plus quand le prix
+// d'une petite unité en demande (0.024 le gramme).
+export const ecrirePrix = (x) => {
+  const n = arrondi12(x);
+  if (!Number.isFinite(n)) return '';
+  const centimes = arrondi12(n * 100);
+  return Number.isInteger(centimes) ? n.toFixed(2) : ecrireNombre(n);
 };
