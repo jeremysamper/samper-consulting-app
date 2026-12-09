@@ -22,6 +22,10 @@ import { normalizeSearch } from '../utils/searchText.js';
 import { splitAffixes } from './affixes.js';
 
 export const UI_GLOSSARY = {
+  // Inventaire, lot A : stock sur les seuls inventaires validés (09.12.2026).
+  "périmètres validés": "validated scopes",
+  "périmètre validé": "validated scope",
+  "Le dernier inventaire validé de chaque périmètre, additionnés.": "The latest validated inventory of each scope, added together.",
   // Inventaire, lot A : unité d un produit hors catalogue (09.12.2026).
   "Choisir l'unité": "Choose the unit",
   "Le produit": "The product",

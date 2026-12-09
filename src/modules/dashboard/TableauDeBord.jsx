@@ -315,7 +315,11 @@ export default function TableauDeBord({ user, etablissement, setPage }) {
   const stock = {
     valeur: valeurStock,
     recent: valeurStock > 0 && ageStock <= 30,
-    detail: !plusAncien ? 'Aucun inventaire'
+    // Valeur, âge et date parlent des mêmes inventaires validés (lot A, A5) :
+    // un comptage en cours n'entre jamais dans le stock. Sans aucun inventaire
+    // validé, la tuile le dit.
+    aucunValide: !derniers.length,
+    detail: !plusAncien ? 'Aucun inventaire validé'
       : derniers.length > 1 ? `${derniers.length} zones, la plus ancienne au ${new Date(`${plusAncien.date}T12:00:00`).toLocaleDateString('fr-CH')}`
         : `Au ${new Date(`${plusAncien.date}T12:00:00`).toLocaleDateString('fr-CH')}`,
   };

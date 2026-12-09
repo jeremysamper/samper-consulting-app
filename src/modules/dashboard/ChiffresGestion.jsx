@@ -54,8 +54,8 @@ export function blocsDeGestion({
           // Valeur nulle ou ancienne : la phrase remplace le montant, et le
           // bloc mène à l'inventaire pour qui peut l'ouvrir.
           : {
-            texte: "Pas d'inventaire récent",
-            detail: peutOuvrir('inventaire') ? "Ouvrir l'inventaire" : stock.detail,
+            texte: stock.aucunValide ? 'Aucun inventaire validé' : "Pas d'inventaire récent",
+            detail: peutOuvrir('inventaire') ? "Ouvrir l'inventaire" : (stock.aucunValide ? null : stock.detail),
             couleurDetail: peutOuvrir('inventaire') ? 'var(--lien)' : 'var(--text2)',
           }),
     },

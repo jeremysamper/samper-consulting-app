@@ -21,6 +21,10 @@
 // ════════════════════════════════════════════════════════════════
 
 export const UI_GLOSSARY_DE = {
+  // Inventaire, lot A : stock sur les seuls inventaires validés (09.12.2026).
+  "périmètres validés": "validierte Bereiche",
+  "périmètre validé": "validierter Bereich",
+  "Le dernier inventaire validé de chaque périmètre, additionnés.": "Die letzte validierte Inventur jedes Bereichs, zusammengezählt.",
   // Inventaire, lot A : unité d un produit hors catalogue (09.12.2026).
   "Choisir l'unité": "Einheit wählen",
   "Le produit": "Das Produkt",

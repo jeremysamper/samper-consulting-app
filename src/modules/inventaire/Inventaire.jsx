@@ -9,7 +9,7 @@ import { useDemandeOuverture } from '../../hooks/useDemandeOuverture.js';
 import { ouvrirDossier } from '../../services/navigationService.js';
 import { DOSSIERS_MODULES, peutOuvrirDocuments } from '../documents/gardesDocuments.js';
 import { exportRowsToXlsx } from '../../utils/exportXlsx.js';
-import { PERIMETRE_DEFAUT, PERIMETRES_SUGGERES, perimetreOf, listePerimetres, valeurStockConsolidee, dernierValideDuPerimetre } from '../../utils/inventairePerimetres.js';
+import { PERIMETRE_DEFAUT, PERIMETRES_SUGGERES, perimetreOf, listePerimetres, valeurStockConsolidee, derniersParPerimetre, dernierValideDuPerimetre } from '../../utils/inventairePerimetres.js';
 import { userDisplayName } from '../../utils/userDisplay.js';
 import { zurichToday } from '../../utils/zurichTime.js';
 import {
@@ -1896,6 +1896,14 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
   };
 
   const valeurTousPerimetres = valeurStockConsolidee(inventairesEtab);
+  // Lot A, A5 : la carte « Stock total » compte les périmètres validés, et la
+  // comparaison de l'écran des écarts n'existe que pour un inventaire validé,
+  // face au dernier inventaire validé d'avant (D11 à date égale). Un comptage
+  // en cours n'est comparé à rien tant qu'il n'est pas fini.
+  const nbPerimetresValides = derniersParPerimetre(inventairesEtab).length;
+  const comparaisonEcarts = inv && estValide
+    ? dernierValideDuPerimetre(inventairesEtab, perimetreActif, { sauf: inv.id, avant: inv })
+    : null;
 
   return (
     <div style={invs.root}>
@@ -2078,12 +2086,13 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
         >
           <EcartsPanel
             inv={inv}
-            previousInv={previousInv}
+            previousInv={comparaisonEcarts}
             perimetreActif={perimetreActif}
             perimetres={perimetres}
             estValide={estValide}
             validateurNom={validateurNom}
             valeurTousPerimetres={valeurTousPerimetres}
+            nbPerimetresValides={nbPerimetresValides}
             canManage={canManage}
             canEditLignes={canEditLignes}
             canGererLignes={canGererLignes}

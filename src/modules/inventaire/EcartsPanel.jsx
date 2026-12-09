@@ -25,7 +25,7 @@ const chfKpi = (n) => (Number(n) || 0).toLocaleString('fr-CH', { minimumFraction
 const nbProduits = (n) => `${n} produit${n > 1 ? 's' : ''}`;
 
 export default function EcartsPanel({
-  inv, previousInv, perimetreActif, perimetres, estValide, validateurNom, valeurTousPerimetres,
+  inv, previousInv, perimetreActif, perimetres, estValide, validateurNom, valeurTousPerimetres, nbPerimetresValides = 0,
   canManage, canEditLignes, canGererLignes, sel, bulkBusy,
   stockDraft, setStockDraft, stockRefs, commitStockReel, focusLigneSuivante,
   onDeleteLine, onSupprimerSelection, onExporterSelection, onChangerZone,
@@ -94,16 +94,20 @@ export default function EcartsPanel({
                 : 'Produits comptés × prix unitaire.'}
             </div>
           </div>
-          {/* Consolidé : dernier inventaire de CHAQUE périmètre. Additionner
-              toute la liste compterait plusieurs fois le même stock. */}
-          {perimetres.length > 1 && (
+          {/* Consolidé : dernier inventaire VALIDÉ de chaque périmètre (lot A,
+              A5). Additionner toute la liste compterait plusieurs fois le même
+              stock ; un comptage en cours n'y entre pas. */}
+          {perimetres.length > 1 && nbPerimetresValides > 0 && (
             <div style={st.kpiCard} className="inv-kpi" data-cadre="">
-              <div style={st.kpiLabel}>Stock total ({perimetres.length} périmètres)</div>
+              <div style={st.kpiLabel}>
+                <span>Stock total</span> (<span data-no-translate>{nbPerimetresValides}</span> <span>{nbPerimetresValides > 1 ? 'périmètres validés' : 'périmètre validé'}</span>)
+              </div>
               <div style={st.kpiVal}>CHF {valeurTousPerimetres.toLocaleString('fr-CH', {minimumFractionDigits:2})}</div>
-              <div style={st.kpiNote}>Le dernier inventaire de chaque périmètre, additionnés.</div>
+              <div style={st.kpiNote}>Le dernier inventaire validé de chaque périmètre, additionnés.</div>
             </div>
           )}
-          {/* Évolution vs inventaire précédent du même périmètre */}
+          {/* Évolution face au dernier inventaire validé d'avant, du même
+              périmètre ; rendue pour un inventaire validé seulement (A5). */}
           {previousInv && deltaValeur != null && (
             <div style={st.kpiCard} className="inv-kpi" data-cadre="">
               <div style={st.kpiLabel}>Depuis le {dateCH(previousInv.date)}</div>
