@@ -32,6 +32,7 @@ import { datePoseeDe, phraseDatePosee, proposerDateDuJour } from './dateInventai
 import { PHRASE_UNITE_REMISE, arrondi12, prixPourUnite, suiteChangementUnite } from './unitesInventaire.js';
 import FenetreDateInventaire from './FenetreDateInventaire.jsx';
 import FenetreAvantValider from './FenetreAvantValider.jsx';
+import FenetreUnite from './FenetreUnite.jsx';
 import AccueilInventaire from './AccueilInventaire.jsx';
 import ChoixPerimetre from './ChoixPerimetre.jsx';
 import EcranTache from '../../components/parcours/EcranTache.jsx';
@@ -608,6 +609,15 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
   const [fenetreDate, setFenetreDate] = React.useState(null);
   // Contrôle avant validation (A3), ouvert par « Terminer le comptage ».
   const [controleOuvert, setControleOuvert] = React.useState(false);
+  // Lot A, A4 : un produit hors catalogue demande son unité avant que sa ligne
+  // existe. `demanderUnite` rend l'unité choisie, ou null si la personne annule.
+  const [demandeUnite, setDemandeUnite] = React.useState(null);
+  const demanderUnite = (nom) => new Promise(resoudre => setDemandeUnite({ nom, resoudre }));
+  const repondreUnite = (unite) => {
+    const demande = demandeUnite;
+    setDemandeUnite(null);
+    demande?.resoudre(unite || null);
+  };
   React.useEffect(() => { if (ecran !== 'comptage') { setFenetreDate(null); setControleOuvert(false); } }, [ecran]);
 
   // Changement de la date à la main, tant que l'inventaire n'est pas validé :
@@ -1468,9 +1478,17 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
   };
 
   const ajouterDepuisCatalogue = async (produits, nomsLibres = [], zone = '') => {
+    // A4 : chaque nom hors catalogue demande son unité. Annuler ne crée rien et
+    // laisse la fenêtre d'ajout ouverte, avec ses cases cochées.
+    const libres = [];
+    for (const nom of nomsLibres) {
+      const unite = await demanderUnite(nom);
+      if (!unite) return;
+      libres.push(avecZone(ligneLibre(nom, { unite }), zone));
+    }
     const ajoutees = await ajouterLignes([
       ...produits.map(p => avecZone(ligneDepuisProduit(p), zone)),
-      ...nomsLibres.map(nom => avecZone(ligneLibre(nom), zone)),
+      ...libres,
     ], { enFond: true });
     setShowAjout(false);
     // Le dernier ajouté est en tête du comptage, son champ de quantité ouvert.
@@ -1495,7 +1513,15 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
       return existante.id;
     }
     const produit = catalogue.find(p => p?.nom && cleProduit(p.nom) === cle);
-    const [ligne] = await ajouterLignes([avecZone(produit ? ligneDepuisProduit(produit) : ligneLibre(nom), zone)], { enFond: true });
+    // Un nom du catalogue garde l'unité du catalogue ; hors catalogue, l'unité
+    // est demandée avant que la ligne existe (A4), et Annuler ne crée rien.
+    let neuve = produit ? ligneDepuisProduit(produit) : null;
+    if (!neuve) {
+      const unite = await demanderUnite(nom.trim());
+      if (!unite) return null;
+      neuve = ligneLibre(nom, { unite });
+    }
+    const [ligne] = await ajouterLignes([avecZone(neuve, zone)], { enFond: true });
     return ligne?.id || null;
   };
 
@@ -2212,6 +2238,13 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
           infoFiche={infoFiche}
           onAjouterFiches={ajouterDepuisFiches}
           onClose={() => setShowAjout(false)}
+        />
+      )}
+      {demandeUnite && (
+        <FenetreUnite
+          nom={demandeUnite.nom}
+          onChoisir={repondreUnite}
+          onAnnuler={() => repondreUnite(null)}
         />
       )}
     </div>

@@ -22,6 +22,12 @@ import { normalizeSearch } from '../utils/searchText.js';
 import { splitAffixes } from './affixes.js';
 
 export const UI_GLOSSARY = {
+  // Inventaire, lot A : unité d un produit hors catalogue (09.12.2026).
+  "Choisir l'unité": "Choose the unit",
+  "Le produit": "The product",
+  "n'est pas dans le catalogue.": "is not in the catalogue.",
+  "Choisissez l'unité dans laquelle il sera compté.": "Choose the unit it will be counted in.",
+  "Unités": "Units",
   // Inventaire, lot A : contrôle avant validation, listes repliées (09.12.2026).
   "Voir les produits": "See the products",
   // Inventaire, lot A : contrôle avant validation (09.12.2026).

@@ -16,6 +16,12 @@
 // ════════════════════════════════════════════════════════════════
 
 export const UI_GLOSSARY_ES = {
+  // Inventaire, lot A : unité d un produit hors catalogue (09.12.2026).
+  "Choisir l'unité": "Elegir la unidad",
+  "Le produit": "El producto",
+  "n'est pas dans le catalogue.": "no está en el catálogo.",
+  "Choisissez l'unité dans laquelle il sera compté.": "Elija la unidad en la que se contará.",
+  "Unités": "Unidades",
   // Inventaire, lot A : contrôle avant validation, listes repliées (09.12.2026).
   "Voir les produits": "Ver los productos",
   // Inventaire, lot A : contrôle avant validation (09.12.2026).

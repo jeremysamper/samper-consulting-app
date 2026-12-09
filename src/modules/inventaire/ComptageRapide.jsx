@@ -158,6 +158,8 @@ export default function ComptageRapide({
     setAjout('');
     if (filtre === 'comptes') setFiltre('tous');
     const id = await onAjoutRapide(nom, zone);
+    // Unité pas choisie (lot A, A4) : rien n'est créé, le nom revient dans le champ.
+    if (!id) setAjout(a => a || nom);
     // Retaper un produit déjà là redonne le focus à son champ, même deux fois de suite.
     dejaFocalise.current = null;
     if (id) setFocusApres(id);
