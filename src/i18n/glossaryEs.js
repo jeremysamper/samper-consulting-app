@@ -16,6 +16,16 @@
 // ════════════════════════════════════════════════════════════════
 
 export const UI_GLOSSARY_ES = {
+  // Inventaire, lot A : date de l'inventaire (09.12.2026).
+  "Changer la date": "Cambiar la fecha",
+  "Cet inventaire date du": "Este inventario es del",
+  "Voulez-vous le dater d'aujourd'hui ?": "¿Quiere fecharlo hoy?",
+  "Garder cette date": "Mantener esta fecha",
+  "Dater d'aujourd'hui": "Fechar hoy",
+  "Seule la date change : les quantités comptées restent.": "Solo cambia la fecha: las cantidades contadas se mantienen.",
+  "Date de l'inventaire enregistrée.": "Fecha del inventario guardada.",
+  "La date n'est pas enregistrée : cet inventaire a été validé ou supprimé entre-temps.": "La fecha no se ha guardado: este inventario se validó o se eliminó entretanto.",
+  "Réseau indisponible : la date n'est pas enregistrée.": "Red no disponible: la fecha no se ha guardado.",
   // Réglages : navigation par sujet, QR codes et liens, apparence et portées (03.12.2026).
   "QR codes et liens": "Códigos QR y enlaces",
   "Chevalets": "Displays de mesa",

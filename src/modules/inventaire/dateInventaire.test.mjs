@@ -1,7 +1,7 @@
 // node --test : date d'un inventaire (lot A, A1, D1 et C3).
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { joursEntre, proposerDateDuJour, datePoseeDe } from './dateInventaire.js';
+import { joursEntre, proposerDateDuJour, datePoseeDe, phraseDatePosee } from './dateInventaire.js';
 import { zurichToday } from '../../utils/zurichTime.js';
 
 const enCours = (date, lignes = [{ id: 'l1', stockReel: 2 }, { id: 'l2', stockReel: null }]) => ({ id: 'inv', date, statut: 'en cours', lignes });
@@ -50,4 +50,8 @@ test('C3 : la date posée par la base est prise, seulement avec les règles du l
   assert.equal(datePoseeDe({ status: 'applied', datePosee: '2026-12-09' }), null, 'base d\'avant la migration : rien n\'est posé');
   assert.equal(datePoseeDe({ status: 'applied', regles: 2, datePosee: 'demain' }), null);
   assert.equal(datePoseeDe(null), null);
+});
+
+test('C6 : la phrase dit la date posée, au format suisse', () => {
+  assert.equal(phraseDatePosee('2026-12-01'), "La date de l'inventaire devient le 01.12.2026, jour du premier comptage. Vous pouvez la changer.");
 });

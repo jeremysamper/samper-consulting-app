@@ -8,7 +8,7 @@
 // (D1), et à laisser la personne la changer tant que rien n'est validé.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { estCompte } from './inventaireLignes.js';
+import { dateCH, estCompte } from './inventaireLignes.js';
 import { JOURS_AVANT_PROPOSITION_DATE } from './reglesLotA.js';
 
 // Nombre de jours entre deux dates « aaaa-mm-jj » (b moins a). NaN si illisible.
@@ -29,6 +29,10 @@ export function datePoseeDe(reponse) {
   if (!reponse || !(Number(reponse.regles) >= 2) || !reponse.datePosee) return null;
   return /^\d{4}-\d{2}-\d{2}$/.test(String(reponse.datePosee)) ? String(reponse.datePosee) : null;
 }
+
+// Complément C6 : la phrase dite quand la base a posé la date, en ligne comme
+// au rejeu de la file.
+export const phraseDatePosee = (date) => `La date de l'inventaire devient le ${dateCH(date)}, jour du premier comptage. Vous pouvez la changer.`;
 
 // D1 : à l'ouverture d'un inventaire en cours, faut-il proposer la date du
 // jour ? Oui s'il est déjà compté en partie et date de plus de trois jours.

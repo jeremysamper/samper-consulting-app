@@ -1700,6 +1700,20 @@ export function installLegacySupabase() {
       if (error) throw error;
     },
 
+    // Date seule d'un inventaire en cours (inventaire, lot A) : aucune autre
+    // colonne n'est écrite, une quantité comptée entre-temps sur un autre
+    // appareil reste. Rend l'inventaire relu, ou null quand aucun inventaire
+    // en cours ne porte cet id (validé ou supprimé entre-temps).
+    async changerDateInventaire(id, date) {
+      const { data, error } = await client.from('inventaires')
+        .update({ date })
+        .eq('id', id)
+        .neq('statut', 'validé')
+        .select();
+      if (error) throw error;
+      return data?.length ? this.mapInventaireFromDB(data[0]) : null;
+    },
+
     mapInventaireFromDB(row) {
       if (!row) return null;
       return {
@@ -1713,6 +1727,9 @@ export function installLegacySupabase() {
         validePar: row.valide_par,
         valeurTotale: Number(row.valeur_totale) || 0,
         lignes: row.lignes || [],
+        // Lu seulement (upsertInventaire ne le renvoie pas) : départage deux
+        // inventaires validés à la même date, le dernier créé compte.
+        createdAt: row.created_at || null,
       };
     },
 

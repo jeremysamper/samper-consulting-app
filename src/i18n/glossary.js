@@ -22,6 +22,16 @@ import { normalizeSearch } from '../utils/searchText.js';
 import { splitAffixes } from './affixes.js';
 
 export const UI_GLOSSARY = {
+  // Inventaire, lot A : date de l'inventaire (09.12.2026).
+  "Changer la date": "Change the date",
+  "Cet inventaire date du": "This inventory is dated",
+  "Voulez-vous le dater d'aujourd'hui ?": "Do you want to date it today?",
+  "Garder cette date": "Keep this date",
+  "Dater d'aujourd'hui": "Date it today",
+  "Seule la date change : les quantités comptées restent.": "Only the date changes: counted quantities stay.",
+  "Date de l'inventaire enregistrée.": "Inventory date saved.",
+  "La date n'est pas enregistrée : cet inventaire a été validé ou supprimé entre-temps.": "The date was not saved: this inventory was validated or deleted in the meantime.",
+  "Réseau indisponible : la date n'est pas enregistrée.": "Network unavailable: the date was not saved.",
   // Réglages : navigation par sujet, QR codes et liens, apparence et portées (03.12.2026).
   "QR codes et liens": "QR codes and links",
   "Chevalets": "Table tents",

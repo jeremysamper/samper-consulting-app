@@ -22,6 +22,8 @@
 // ─────────────────────────────────────────────────────────────
 
 import { supabase } from '../supabase.js';
+import { notify } from '../../components/toast/index.js';
+import { datePoseeDe, phraseDatePosee } from '../../modules/inventaire/dateInventaire.js';
 import { cleSaisie, inventaireQueue } from './inventaireQueue.js';
 import { generateUuid, isNetworkError, withTimeout } from './offlineNet.js';
 
@@ -36,6 +38,10 @@ const MAX_BUSINESS_ATTEMPTS = 10;
 const CODES_RETENTABLES = new Set(['PGRST202', 'PGRST301']);
 
 const listeners = new Set();
+// Réponses de la base au rejeu de la file (lot A) : le module Inventaire,
+// quand il est monté, y prend la date posée par la base. Les phrases partent
+// d'ici, module monté ou non.
+const auditeursRejeu = new Set();
 let pendingCount = 0;
 let syncing = false;
 let retryTimer = null;
@@ -124,6 +130,16 @@ export async function queueSaisie({ inventaireId, ligneId, zone = '', stockReel,
   return item;
 }
 
+// Suite d'un élément rejoué, selon la réponse de la base. Complément C6 : une
+// quantité qui a fait poser la date de l'inventaire le dit.
+async function suiteDuRejeu(item, reponse) {
+  const date = datePoseeDe(reponse);
+  if (date) notify(phraseDatePosee(date), 'info', { duration: 9000 });
+  auditeursRejeu.forEach((auditeur) => {
+    try { auditeur(item, reponse); } catch { /* auditeur défaillant : ignoré */ }
+  });
+}
+
 // Rejoue la file en FIFO. S'arrête au premier échec réseau (on retentera).
 // Retire l'élément sur tout statut renvoyé par la RPC ('applied', 'duplicate',
 // 'stale', 'not_applied') : la saisie est journalisée côté base quoi qu'il
@@ -142,12 +158,13 @@ export async function syncPendingSaisies() {
       .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
 
     for (const item of items) {
-      const { error } = await appelRpc(item);
+      const { data: reponse, error } = await appelRpc(item);
 
       if (!error) {
         // removeIfUnchanged : si le produit a été recompté pendant l'envoi, la
         // nouvelle quantité reste en file au lieu d'être perdue.
         await inventaireQueue.removeIfUnchanged(item.cle, item.clientUuid);
+        await suiteDuRejeu(item, reponse);
         continue;
       }
 
@@ -177,9 +194,11 @@ export async function syncPendingSaisies() {
 // PGRST202) : on réécrit l'inventaire entier comme avant. Le front reste donc
 // déployable avant la migration, sans que la brigade perde la saisie.
 //
-// Retourne { mode: 'online' | 'repli' | 'queued', statut? }. En ligne, statut
-// est celui de la RPC ('applied', 'duplicate', 'stale', 'not_applied') :
-// l'appelant doit réafficher la valeur serveur sur 'stale' et 'not_applied'.
+// Retourne { mode: 'online' | 'repli' | 'queued', statut?, reponse? }. En
+// ligne, statut est celui de la RPC ('applied', 'duplicate', 'stale',
+// 'not_applied') : l'appelant doit réafficher la valeur serveur sur 'stale' et
+// 'not_applied'. `reponse` : la réponse entière de la base (règles du lot A :
+// `regles`, `raison`, `datePosee`).
 export async function saisirStockOnlineOrQueue({
   inventaireId, ligneId, zone = '', stockReel, produit, unite, userId, etablissementId, sauvegardeHistorique,
 }) {
@@ -191,7 +210,7 @@ export async function saisirStockOnlineOrQueue({
       }));
       if (!error) {
         if (getPendingSaisieCount() > 0) syncPendingSaisies();
-        return { mode: 'online', statut: data?.status || 'applied' };
+        return { mode: 'online', statut: data?.status || 'applied', reponse: data || null };
       }
       if (error.code === 'PGRST202' && typeof sauvegardeHistorique === 'function') {
         await sauvegardeHistorique();
@@ -242,7 +261,7 @@ export async function modifierOnlineOrQueue({
       }));
       if (!error) {
         if (getPendingSaisieCount() > 0) syncPendingSaisies();
-        return { mode: 'online', statut: data?.status || 'applied', raison: data?.raison };
+        return { mode: 'online', statut: data?.status || 'applied', raison: data?.raison, reponse: data || null };
       }
       // RPC absente (migration pas encore appliquée) : écriture historique.
       if (error.code === 'PGRST202' && typeof sauvegardeHistorique === 'function') {
@@ -267,6 +286,13 @@ export function subscribePendingSaisies(listener) {
 
 export function getPendingSaisieCount() {
   return pendingCount;
+}
+
+// Réponses du rejeu : listener(item, reponse) pour chaque élément accepté par
+// la base, quel que soit son statut. Rend la fonction de désabonnement.
+export function subscribeReponsesRejeu(listener) {
+  auditeursRejeu.add(listener);
+  return () => auditeursRejeu.delete(listener);
 }
 
 // Quantités encore en file : le module les réapplique par-dessus les données

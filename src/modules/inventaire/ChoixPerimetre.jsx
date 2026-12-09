@@ -9,8 +9,9 @@ import { dateCH, estCompte } from './inventaireLignes.js';
 // qu'aucun inventaire n'est en cours, « Je compte » passe par ici. Une tuile
 // par périmètre (grille partagée AccueilModule) avec l'état de sa pile :
 //   - un inventaire en cours : la tuile l'ouvre ;
-//   - le dernier est validé (ou la pile est vide) : la tuile crée l'inventaire
-//     du jour, repris du dernier, et ouvre le comptage, sans fenêtre.
+//   - le dernier est validé (ou la pile est vide) : la tuile ouvre la fenêtre
+//     « Nouvel inventaire », préremplie (ce périmètre, la date du jour, reprise
+//     du dernier). Rien n'est écrit avant sa confirmation (lot A, A1).
 // En dernier, « Autre inventaire » ouvre la fenêtre « Nouvel inventaire »
 // (autre date, départ vierge ou catalogue, nouveau périmètre).
 // ─────────────────────────────────────────────────────────────────────────────

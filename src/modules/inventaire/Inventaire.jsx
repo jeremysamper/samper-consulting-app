@@ -19,6 +19,7 @@ import {
   retirerSaisiesEnAttente,
   saisirStockOnlineOrQueue,
   subscribePendingSaisies,
+  subscribeReponsesRejeu,
 } from '../../services/offline/inventaireSync.js';
 import { isNetworkError } from '../../services/offline/offlineNet.js';
 import {
@@ -27,6 +28,8 @@ import {
 } from './inventaireLignes.js';
 import { avecZones, zoneSuggeree, zonesOf, estMultiZone, sommeParZone } from './zones.js';
 import { appliquerModifLigne, valeursAjout, valeursZones } from './modifsLignes.js';
+import { datePoseeDe, phraseDatePosee, proposerDateDuJour } from './dateInventaire.js';
+import FenetreDateInventaire from './FenetreDateInventaire.jsx';
 import AccueilInventaire from './AccueilInventaire.jsx';
 import ChoixPerimetre from './ChoixPerimetre.jsx';
 import EcranTache from '../../components/parcours/EcranTache.jsx';
@@ -65,7 +68,9 @@ const FacturesPanel = React.lazy(() => import('./FacturesPanel.jsx'));
 const Echeancier = React.lazy(() => import('../factures-achats/Echeancier.jsx'));
 const HaussesPrix = React.lazy(() => import('../factures-achats/HaussesPrix.jsx'));
 
-const aujourdhui = () => new Date().toISOString().slice(0, 10);
+// D1 : la date du jour n'est proposée qu'une fois par inventaire et par jour
+// sur cet appareil, tant que l'app reste ouverte (clé <id>:<jour>).
+const propositionsDateFaites = new Set();
 
 // Plus récent d'abord : la liste arrive déjà triée de la base, mais un
 // inventaire créé dans la session est simplement empilé en tête.
@@ -186,7 +191,7 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
   const [selectedId, setSelectedId] = React.useState(() => readLegacyStorage('sc_inventaire_selected', inventaires[0]?.id));
   const [showNew, setShowNew] = React.useState(false);
   // Formulaire « nouvel inventaire » : périmètre + date + modèle de base.
-  const [newInv, setNewInv] = React.useState({ nom: PERIMETRE_DEFAUT, nomLibre: '', date: aujourdhui(), base: 'dupliquer' });
+  const [newInv, setNewInv] = React.useState({ nom: PERIMETRE_DEFAUT, nomLibre: '', date: zurichToday(), base: 'dupliquer' });
   // Renommage du périmètre affiché (réécrit toute sa pile d'inventaires).
   const [showRename, setShowRename] = React.useState(false);
   const [renameValue, setRenameValue] = React.useState('');
@@ -473,7 +478,7 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
     setNewInv({
       nom: nomPerimetre === '' ? '__autre__' : (nomPerimetre || perimetreActif),
       nomLibre: '',
-      date: aujourdhui(),
+      date: zurichToday(),
       base: 'dupliquer',
     });
     setShowNew(true);
@@ -486,9 +491,9 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
 
   // Crée un inventaire et ouvre son comptage. `base` : 'dupliquer' (reprise
   // du dernier inventaire du même périmètre), 'catalogue' (le choix des
-  // produits s'ouvre juste après) ou 'vierge'. Appelée par la fenêtre
-  // « Nouvel inventaire » et, sans fenêtre, par « Commencer un nouveau
-  // comptage » depuis « Quel périmètre ? ».
+  // produits s'ouvre juste après) ou 'vierge'. Appelée par la seule fenêtre
+  // « Nouvel inventaire », à sa confirmation (lot A, A1) : rien n'est écrit
+  // avant.
   const creerInventaire = async ({ nom, date, base }) => {
     // Deux comptages du même stock le même jour = double saisie neuf fois sur
     // dix. On laisse passer, mais après confirmation explicite.
@@ -507,6 +512,9 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
     clone.date = date;
     clone.statut = 'en cours';
     clone.validePar = null;
+    // Pas l'heure de création du modèle : la base pose la sienne, relue au
+    // prochain chargement.
+    clone.createdAt = new Date().toISOString();
     // Reprise : même liste de produits, le stock compté la dernière fois
     // devient le stock théorique et l'indication « préc. ». Le stock réel
     // repart vide : chaque produit est à recompter (« = » le reprend d'un tap).
@@ -529,7 +537,7 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
 
   const createInventory = () => creerInventaire({
     nom: nomPerimetreSaisi(),
-    date: newInv.date || aujourdhui(),
+    date: newInv.date || zurichToday(),
     base: newInv.base,
   });
 
@@ -547,8 +555,10 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
   };
 
   // Tuile d'un périmètre dans « Quel périmètre ? » : son inventaire en cours,
-  // sinon un nouveau comptage du jour, repris du dernier, sans fenêtre.
-  const ouvrirComptagePerimetre = async (nom) => {
+  // sinon la fenêtre « Nouvel inventaire », préremplie (ce périmètre, la date
+  // du jour à Zurich, reprise du dernier). Toucher la tuile n'écrit rien :
+  // l'inventaire naît à la confirmation (lot A, A1).
+  const ouvrirComptagePerimetre = (nom) => {
     const dernier = pilesParPerimetre.get(nom)?.[0];
     if (dernier && dernier.statut !== 'validé') {
       setPerimetre(nom);
@@ -556,8 +566,73 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
       setEcran('comptage');
       return;
     }
-    await creerInventaire({ nom, date: aujourdhui(), base: 'dupliquer' });
+    openNewInventory(nom);
   };
+
+  // ─── Date de l'inventaire (lot A, A1) ───
+  // Compléments C3 et C6 : la base a posé la date de l'inventaire (premier
+  // comptage d'un inventaire créé un autre jour). La copie de l'appareil la
+  // prend, sinon la validation, qui récrit l'inventaire entier, remettrait
+  // l'ancienne ; en ligne, l'écran le dit (au rejeu, inventaireSync le dit).
+  const prendreDatePosee = React.useCallback((inventaireId, reponse, { dire = true } = {}) => {
+    const date = datePoseeDe(reponse);
+    if (!date || !inventaireId) return;
+    appliquerListe(liste => liste.map(i => (i.id === inventaireId ? { ...i, date } : i)));
+    if (dire) notifyLegacy(phraseDatePosee(date), 'info', { duration: 9000 });
+  }, [appliquerListe]);
+  React.useEffect(
+    () => subscribeReponsesRejeu((item, reponse) => prendreDatePosee(item.inventaireId, reponse, { dire: false })),
+    [prendreDatePosee],
+  );
+
+  // Fenêtre de la date : 'changer' (à la main) ou 'proposer' (D1). Elle ne
+  // survit pas à la sortie du comptage.
+  const [fenetreDate, setFenetreDate] = React.useState(null);
+  React.useEffect(() => { if (ecran !== 'comptage') setFenetreDate(null); }, [ecran]);
+
+  // Changement de la date à la main, tant que l'inventaire n'est pas validé :
+  // seule la colonne `date` est écrite. Rend false quand rien n'a changé.
+  const changerDate = async (date) => {
+    const base = invCourant();
+    if (!base || base.statut === 'validé' || !date) return false;
+    if (date === base.date) return true;
+    if (!legacySB) {
+      appliquerListe(liste => liste.map(i => (i.id === base.id ? { ...i, date } : i)));
+      return true;
+    }
+    try {
+      const relu = await legacySB.db.changerDateInventaire(base.id, date);
+      if (!relu) {
+        notifyLegacy('La date n\'est pas enregistrée : cet inventaire a été validé ou supprimé entre-temps.', 'warning', { duration: 7000 });
+        reloadRef.current?.();
+        return false;
+      }
+      appliquerListe(liste => liste.map(i => (i.id === base.id ? { ...i, date: relu.date || date } : i)));
+      notifyLegacy('Date de l\'inventaire enregistrée.', 'success');
+      return true;
+    } catch (err) {
+      console.error('[changerDate]', err);
+      notifyLegacy(isNetworkError(err)
+        ? 'Réseau indisponible : la date n\'est pas enregistrée.'
+        : 'Date non enregistrée. ' + messageErreur(err, 'inventaire'), 'error');
+      return false;
+    }
+  };
+
+  // D1 : à l'ouverture du comptage, un inventaire en cours compté en partie et
+  // daté de plus de trois jours propose la date du jour. La personne choisit.
+  // À l'ouverture seulement (écran ou inventaire qui change) : une date changée
+  // à la main sur l'écran ne relance pas la question.
+  const idInventaire = inv?.id;
+  React.useEffect(() => {
+    const courant = inventairesRef.current.find(i => i.id === idInventaire);
+    if (ecran !== 'comptage' || !courant || enReglage) return;
+    const jour = zurichToday();
+    const cle = `${courant.id}:${jour}`;
+    if (propositionsDateFaites.has(cle) || !proposerDateDuJour(courant, jour)) return;
+    propositionsDateFaites.add(cle);
+    setFenetreDate('proposer');
+  }, [ecran, idInventaire, enReglage]);
 
   // ─── Documents : import, file de vérification, écritures ───
   // Documents de l'établissement que la lecture n'a pas complétés, les plus
@@ -1044,6 +1119,8 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
       } else if (resultat?.statut === 'not_applied') {
         notifyLegacy(`« ${ligne.produit} » n'existe plus dans cet inventaire : quantité non enregistrée.`, 'warning', { duration: 7000 });
         reloadRef.current?.();
+      } else {
+        prendreDatePosee(updated.id, resultat?.reponse);
       }
     } catch (err) {
       console.error('[commitStockReel]', err);
@@ -1089,6 +1166,8 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
       } else if (resultat?.statut === 'not_applied') {
         notifyLegacy(`« ${ligne.produit} » n'existe plus dans cet inventaire : quantité non enregistrée.`, 'warning', { duration: 7000 });
         reloadRef.current?.();
+      } else {
+        prendreDatePosee(updated.id, resultat?.reponse);
       }
     } catch (err) {
       console.error('[commitStockZone]', err);
@@ -1595,7 +1674,7 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
             id: 'inv-' + Date.now(),
             etablissementId: etabId,
             nom: perimetreActif,
-            date: aujourdhui(),
+            date: zurichToday(),
             statut: 'en cours',
             validePar: null,
             valeurTotale: 0,
@@ -1842,6 +1921,7 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
           onAjouter={() => setShowAjout(true)}
           onTerminer={validerInventaire}
           onRouvrir={rouvrirInventaire}
+          onChangerDate={canEditLignes ? () => setFenetreDate('changer') : null}
           comptage={{
             lignes: inv.lignes || [],
             canEdit: canEditLignes,
@@ -1865,6 +1945,16 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
           }}
         />
       ) : renderSansInventaire())}
+      {ecran === 'comptage' && inv && !estValide && fenetreDate && (
+        <FenetreDateInventaire
+          key={`${inv.id}:${fenetreDate}`}
+          mode={fenetreDate}
+          date={inv.date}
+          aujourdhui={zurichToday()}
+          onEnregistrer={changerDate}
+          onClose={() => setFenetreDate(null)}
+        />
+      )}
 
       {ecran === 'ecarts' && (inv ? (
         <EcranTache
