@@ -86,8 +86,11 @@ export default function ChiffresDenses({ lignes, colonnes = 1, libelleComparaiso
 // Tableau dense (S3) : une ligne par catégorie (plat, fiche), une colonne par
 // mesure, et la ligne d'ensemble ; toutes les catégories, lues telles quelles
 // dans la ventilation ou les valeurs d'aujourd'hui de la fonction d'origine.
-//   tableau : { rangs: [{ cle, libelle, brut }], colonnes: [{ id, libelle, unite, parCle, total }],
+//   tableau : { rangs: [{ cle, libelle, brut }], colonnes: [{ id, libelle, unite, parCle, total, mot?, note? }],
 //               libelleCategories, libelleTotal, choix: { cle, libelle, options, valeur } | null, etat }
+// Une colonne peut qualifier ses chiffres : mot(valeur) → { texte, ton } écrit
+// avant le chiffre (les chiffres restent alignés à droite), et note, la phrase
+// écrite sous le tableau (le food cost : son niveau et la base de son calcul).
 const tb = {
   cadre: { overflowX: 'auto', maxWidth: '100%', minWidth: 0 },
   table: { borderCollapse: 'collapse', width: '100%', fontSize: 'var(--t2)' },
@@ -98,13 +101,22 @@ const tb = {
   titre: { fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)', padding: '4px 0 6px' },
   entete: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, minWidth: 0, marginBottom: 4 },
   select: { minHeight: 44, padding: '8px 10px', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)', borderRadius: 'var(--r)', background: 'var(--surface)', color: 'var(--text)', fontSize: 'var(--t2)', fontFamily: 'var(--font)' },
+  mot: { fontFamily: 'var(--font)', fontSize: 'var(--t1)', fontWeight: 'var(--g2)', marginRight: 8 },
+  note: { margin: '10px 0 6px', fontSize: 'var(--t1)', lineHeight: 1.5, color: 'var(--text2)' },
 };
+const TONS = { succes: 'var(--success-text)', alerte: 'var(--warning-text)', danger: 'var(--danger-text)' };
 
 // Cellule : un écart porte son signe ; une catégorie vendue seulement sur la
 // période est « Nouveau », comme le classement d'origine.
 function Cellule({ c, v, cle }) {
   if (c.nouveaux && cle != null && c.nouveaux.has(cle)) return <span>Nouveau</span>;
-  return <span>{c.signe && estNombre(v) && v > 0 ? '+' : ''}<Valeur v={v} unite={c.unite} /></span>;
+  const mot = c.mot && estNombre(v) ? c.mot(v) : null;
+  return (
+    <span>
+      {mot ? <span style={{ ...tb.mot, color: TONS[mot.ton] }} data-stat-mot={mot.ton}>{mot.texte}</span> : null}
+      {c.signe && estNombre(v) && v > 0 ? '+' : ''}<Valeur v={v} unite={c.unite} />
+    </span>
+  );
 }
 
 // Au-delà de huit lignes, une loupe filtre les catégories par leur nom, comme
@@ -126,6 +138,7 @@ export function TableauDense({ tableau, onChoix, onReessayer }) {
     );
   }
   const { colonnes, choix } = tableau;
+  const notes = [...new Set(colonnes.map((c) => c.note).filter(Boolean))];
   const correspond = makeSearchMatcher(recherche);
   const rangs = tableau.rangs.filter((r) => correspond(String(r.libelle || '')));
   // La loupe sur la ligne du titre : la liste commence une ligne plus haut
@@ -175,6 +188,7 @@ export function TableauDense({ tableau, onChoix, onReessayer }) {
           </tbody>
         </table>
       </div>
+      {notes.map((n) => <p key={n} style={tb.note} data-stat-tableau-note="">{n}</p>)}
     </Panneau>
     </div>
   );

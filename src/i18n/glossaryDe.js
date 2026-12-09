@@ -2002,6 +2002,7 @@ export const UI_GLOSSARY_DE = {
   "Le nouveau salaire commence après le début du salaire actuel.": "Der neue Lohn beginnt nach dem Beginn des aktuellen Lohns.",
   "Salaire enregistré.": "Lohn gespeichert.",
   "Même calcul que le Chiffrage de Cartes & Recettes : prix du catalogue, sinon prix noté dans la fiche. Prix de vente TVA comprise. La moyenne de la carte compte un plat de chaque, sans les quantités vendues.": "Gleiche Berechnung wie die Kalkulation unter Karten & Rezepte: Preis aus dem Katalog, sonst der im Rezeptblatt notierte Preis. Verkaufspreis inkl. MWST. Der Durchschnitt der Karte zählt ein Gericht von jedem, ohne die verkauften Mengen.",
+  "Le food cost est le coût par portion divisé par le prix de vente TVA comprise.": "Der Food Cost entspricht den Kosten pro Portion geteilt durch den Verkaufspreis inkl. MWST.",
   "fiche à prix de vente": "Rezeptblatt mit Verkaufspreis",
   "fiches à prix de vente": "Rezeptblätter mit Verkaufspreis",
   "food cost": "Food Cost",

@@ -1945,6 +1945,7 @@ export const UI_GLOSSARY_IT = {
   "Le nouveau salaire commence après le début du salaire actuel.": "Il nuovo salario inizia dopo l'inizio del salario attuale.",
   "Salaire enregistré.": "Salario salvato.",
   "Même calcul que le Chiffrage de Cartes & Recettes : prix du catalogue, sinon prix noté dans la fiche. Prix de vente TVA comprise. La moyenne de la carte compte un plat de chaque, sans les quantités vendues.": "Stesso calcolo del Calcolo costi di Menu & Ricette: prezzo del catalogo, altrimenti prezzo annotato nella scheda. Prezzi di vendita IVA inclusa. La media del menu conta un piatto per tipo, senza le quantità vendute.",
+  "Le food cost est le coût par portion divisé par le prix de vente TVA comprise.": "Il food cost è il costo per porzione diviso per il prezzo di vendita IVA inclusa.",
   "fiche à prix de vente": "scheda con prezzo di vendita",
   "fiches à prix de vente": "schede con prezzo di vendita",
   "food cost": "food cost",

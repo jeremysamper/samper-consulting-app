@@ -30,7 +30,7 @@ import {
   buildProduitIndex,
   describePrixIngredient,
 } from '../../../services/prixResolution.js';
-import { chiffrerFiche } from '../../../utils/chiffrage.js';
+import { BASE_FOOD_COST, chiffrerFiche, motFoodCost, niveauFoodCost } from '../../../utils/chiffrage.js';
 import AmbiguousMatchReview from '../AmbiguousMatchReview.jsx';
 import BulkProductLinker from '../../consultant-tools/components/BulkProductLinker.jsx';
 import EtablissementTransferModal from '../../consultant-tools/components/EtablissementTransferModal.jsx';
@@ -44,6 +44,14 @@ import { messageErreur } from '../../../utils/messageErreur.js';
 
 // La liaison ingrédient -> produit vit dans prixResolution : elle est partagée
 // avec AmbiguousMatchReview et ne doit surtout pas diverger d'un écran à l'autre.
+
+// Food cost : le seuil vit dans niveauFoodCost (src/utils/chiffrage.js), cet
+// écran ne choisit que ses jetons. Une valeur non finie garde le ton haut,
+// comme avant. Sous le chiffre, le mot du niveau et la base du calcul : la
+// couleur ne porte pas seule le sens.
+const tonFoodCost = (v) => niveauFoodCost(v) || 'danger';
+const FC_LISTE = { succes: 'var(--success-strong)', alerte: 'var(--warning-strong)', danger: 'var(--danger-strong)' };
+const FC_CHIFFRE = { succes: 'var(--success-text)', alerte: 'var(--warning-text)', danger: 'var(--danger-text)' };
 
 // ficheInitiale : id de la fiche à ouvrir (arrivée depuis une fiche).
 // onModifierFiche(id) : ouvre l'éditeur de Cartes & Recettes ; absent sans le
@@ -607,7 +615,7 @@ const Chiffrage = ({ user, etablissement, ficheInitiale = null, onModifierFiche 
                   )}
                   {r.categorie}, {r.portions || '?'} p., v{r.version || 1}
                   {r.foodCost && (
-                    <span style={{ marginLeft: 6, color: r.foodCost < 30 ? 'var(--success-strong)' : r.foodCost < 35 ? 'var(--warning-strong)' : 'var(--danger-strong)', fontWeight: 'var(--g2)' }}>
+                    <span style={{ marginLeft: 6, color: FC_LISTE[tonFoodCost(r.foodCost)], fontWeight: 'var(--g2)' }}>
                       {' '}FC {r.foodCost.toFixed(1)}%
                     </span>
                   )}
@@ -835,15 +843,19 @@ const Chiffrage = ({ user, etablissement, ficheInitiale = null, onModifierFiche 
                   </div>
                   <div style={cts.kpiItem}>
                     <span style={cts.kpiLabel}>Food cost %</span>
-                    <strong style={{ color: foodCost == null ? 'var(--text2)' : foodCost < 30 ? 'var(--success-text)' : foodCost < 35 ? 'var(--warning-text)' : 'var(--danger-text)' }}>
+                    <strong style={{ color: foodCost == null ? 'var(--text2)' : FC_CHIFFRE[tonFoodCost(foodCost)] }} data-food-cost={foodCost == null ? '' : tonFoodCost(foodCost)}>
                       {foodCost == null ? '-' : foodCost.toFixed(1) + ' %'}
                     </strong>
+                    {motFoodCost(foodCost) && (
+                      <span style={{ fontSize: 'var(--t1)', fontFamily: 'var(--font)', fontWeight: 'var(--g2)', color: FC_CHIFFRE[tonFoodCost(foodCost)] }} data-food-cost-mot="">{motFoodCost(foodCost)}</span>
+                    )}
                   </div>
                   <div style={cts.kpiItem}>
                     <span style={cts.kpiLabel}>Marge brute / portion</span>
                     <strong style={{ color: margeBrute >= 0 ? 'var(--success-text)' : 'var(--danger-text)' }}>CHF {margeBrute.toFixed(2)}</strong>
                   </div>
                 </div>
+                <p style={{ margin: '0 0 12px', fontSize: 'var(--t1)', lineHeight: 1.45, color: 'var(--text2)' }} data-food-cost-base="">{BASE_FOOD_COST}</p>
               </div>
 
               {/* Ingrédients : quantités en lecture (elles se changent dans la

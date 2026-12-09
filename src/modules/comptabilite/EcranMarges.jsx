@@ -4,10 +4,11 @@ import SegmentedTabs from '../../components/ui/SegmentedTabs.jsx';
 import SearchToggle from '../../components/ui/SearchToggle.jsx';
 import { dbService } from '../../services/dbService.js';
 import { buildProduitIndex } from '../../services/prixResolution.js';
-import { chiffrerCarte, chiffrerFiche, lignesNonChiffrees, niveauFoodCost } from '../../utils/chiffrage.js';
+import { chiffrerCarte, chiffrerFiche, lignesNonChiffrees, motFoodCost, niveauFoodCost } from '../../utils/chiffrage.js';
 import { makeSearchMatcher } from '../../utils/searchText.js';
 import BandeauNonActualise from '../previsions/BandeauNonActualise.jsx';
 import { useLecture } from './comptaService.js';
+import { PHRASE_MARGES } from './serieMarges.js';
 import { Chf, pctTexte, pluriel, st as ui } from './comptaUi.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -23,12 +24,20 @@ import { Chf, pctTexte, pluriel, st as ui } from './comptaUi.jsx';
 // même dans son coût.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const PHRASE = 'Même calcul que le Chiffrage de Cartes & Recettes : prix du catalogue, sinon prix noté dans la fiche. Prix de vente TVA comprise. La moyenne de la carte compte un plat de chaque, sans les quantités vendues.';
+const PHRASE = PHRASE_MARGES;
 const COULEURS = { succes: 'var(--success-text)', alerte: 'var(--warning-text)', danger: 'var(--danger-text)' };
 
+// Le chiffre, puis le mot de son niveau : la couleur ne porte pas seule le
+// sens. Sur un conteneur large, le mot passe sous le chiffre (compta.css).
 function FoodCost({ v }) {
   if (v == null) return <span style={{ color: 'var(--text2)' }}>pas encore de chiffre</span>;
-  return <span style={{ fontFamily: 'var(--font-num)', color: COULEURS[niveauFoodCost(v)], fontWeight: 'var(--g2)' }}>{pctTexte(v)}</span>;
+  const mot = motFoodCost(v);
+  return (
+    <span style={{ color: COULEURS[niveauFoodCost(v)], fontWeight: 'var(--g2)' }}>
+      <span style={{ fontFamily: 'var(--font-num)' }}>{pctTexte(v)}</span>
+      {mot ? <>{' '}<span className="compta-marge-mot">{mot}</span></> : null}
+    </span>
+  );
 }
 
 // Une cellule chiffrée : son libellé n'apparaît que sur un conteneur étroit

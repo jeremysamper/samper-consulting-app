@@ -594,6 +594,8 @@ export default function Statistiques({ user, etablissement }) {
     const lignesDe = (m) => (t.ventilation ? (ventilationDe(m)?.parts(sources.totaux[m.famille]) || []) : (m.lignes(sources.totaux[m.famille], choixValeur) || []));
     const colonnes = ms.map((m) => ({
       id: m.id, libelle: m.libelle, unite: m.unite,
+      // Food cost : le mot du niveau et la base du calcul (familles/etats.js).
+      mot: m.mot, note: m.note,
       parCle: new Map(lignesDe(m).map((l) => [l.cle, l.valeur])),
       total: t.ventilation ? m.valeur(sources.totaux[m.famille]) : (m.total ? m.total(sources.totaux[m.famille], choixValeur) : null),
     }));

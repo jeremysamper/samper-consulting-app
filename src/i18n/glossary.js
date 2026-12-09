@@ -2024,6 +2024,7 @@ export const UI_GLOSSARY = {
   'Le nouveau salaire commence après le début du salaire actuel.': 'The new salary starts after the start of the current salary.',
   'Salaire enregistré.': 'Salary saved.',
   'Même calcul que le Chiffrage de Cartes & Recettes : prix du catalogue, sinon prix noté dans la fiche. Prix de vente TVA comprise. La moyenne de la carte compte un plat de chaque, sans les quantités vendues.': 'Same calculation as the Costing in Menus & Recipes: catalogue price, otherwise the price noted in the recipe. Selling prices incl. VAT. The menu average counts one of each dish, without quantities sold.',
+  'Le food cost est le coût par portion divisé par le prix de vente TVA comprise.': 'Food cost is the cost per portion divided by the selling price including VAT.',
   'fiche à prix de vente': 'recipe with a selling price',
   'fiches à prix de vente': 'recipes with a selling price',
   'food cost': 'food cost',
