@@ -163,7 +163,9 @@ declare
   v_def  text := pg_get_functiondef(to_regprocedure(p_sig));
   v_neuf text;
 begin
-  v_neuf := replace(v_def, E'\nbegin\n', E'\nbegin\n  -- corps touche par l''essai\n');
+  -- \r? : le corps porte des retours chariot quand le fichier de la migration
+  -- sort d'un checkout Windows (fins de ligne CRLF).
+  v_neuf := regexp_replace(v_def, E'(\r?\n)begin(\r?\n)', E'\\1begin\\2  -- corps touche par l''essai\\2');
   if v_neuf = v_def then
     raise exception 'essai : le corps de % n''a pas été touché', p_sig;
   end if;
