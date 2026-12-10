@@ -6,6 +6,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ID_COMPTE, SUJETS, _pourTests, chercher, fratrieDe, navigationVisible, scoreDe, motsDe } from './navigationReglages.js';
 import { RENVOIS, SECTIONS, sectionsVisibles } from './registreReglages.js';
+import { ECRANS_HACCP } from '../haccp/HACCP.constants.js';
+import { ROLES_SAISIE_HACCP } from '../haccp/gardesHaccp.js';
 import { navItems, roles } from '../moduleConfig.js';
 import { getPermissionsForRole } from '../../data/demoData.js';
 
@@ -250,4 +252,93 @@ test('chaque sujet et chaque destination a son picto', async () => {
       if (d.id !== 'parametres') assert.notEqual(picto, LayoutGrid, `${role} : ${d.id} tombe sur la grille`);
     }
   }
+});
+
+// ── Six mots sans réponse utile (contre-audit du 09.12.2026, lot D) ─────────
+// Un test par mot. Chaque mot ne sort que pour qui peut ouvrir la destination.
+
+const trouves = (nav, requete) => chercher(nav.index, requete).flatMap((g) => g.items.map((d) => d.id));
+
+test('recherche : thermomètre mène à HACCP', () => {
+  for (const role of ['consultant', 'patron', 'resp_cuisine']) {
+    const nav = navigationVisible(ctxDe(role));
+    for (const q of ['thermomètre', 'Thermomètres', 'thermometre']) assert.deepEqual(premiers(nav, q, 1), ['haccp'], `${role} : ${q}`);
+  }
+  // Qui ne règle pas le HACCP ne le voit pas sortir.
+  for (const role of ['cuisinier', 'serveur']) assert.ok(!trouves(navigationVisible(ctxDe(role)), 'thermomètre').includes('haccp'), role);
+});
+
+test('recherche : marge mène aux objectifs', () => {
+  for (const role of ['consultant', 'patron']) {
+    const nav = navigationVisible(ctxDe(role));
+    for (const q of ['marge', 'Marges']) assert.deepEqual(premiers(nav, q, 1), ['objectifs'], `${role} : ${q}`);
+  }
+  assert.ok(!trouves(navigationVisible(ctxDe('serveur')), 'marge').includes('objectifs'));
+});
+
+test('recherche : formation mène à la formation de la maison, pour le consultant seul', () => {
+  const consultant = navigationVisible(ctxDe('consultant'));
+  assert.deepEqual(premiers(consultant, 'formation', 2), ['caisse_formation', 'renvoi_caisse_mode_test']);
+  assert.deepEqual(premiers(consultant, 'mode formation', 1), ['caisse_formation']);
+  assert.equal(consultant.destination('caisse_formation').cle, 'section:caisse#test');
+  // Le patron et le responsable cuisine passent un poste en mode test : ils
+  // n'ouvrent pas la formation, elle ne sort donc pas pour eux.
+  for (const role of ['patron', 'resp_cuisine']) {
+    const nav = navigationVisible(ctxDe(role));
+    assert.deepEqual(premiers(nav, 'formation', 1), ['renvoi_caisse_mode_test'], role);
+    assert.equal(nav.destination('caisse_formation'), null, role);
+  }
+  // Maison sans caisse : ni l'une ni l'autre.
+  const sansCaisse = navigationVisible(ctxDe('consultant', { etablissement: etab(TOUS.filter((m) => m !== 'caisse')) }));
+  const ids = trouves(sansCaisse, 'formation');
+  assert.ok(!ids.includes('caisse_formation') && !ids.includes('renvoi_caisse_mode_test'));
+  // Le mode test d'un poste se trouve toujours par son nom.
+  assert.deepEqual(premiers(consultant, 'mode test', 1), ['renvoi_caisse_mode_test']);
+});
+
+test('recherche : hors ligne mène aux espèces sans réseau, plus à la réservation en ligne', () => {
+  for (const role of ['consultant', 'patron', 'resp_cuisine']) {
+    const nav = navigationVisible(ctxDe(role));
+    for (const q of ['hors ligne', 'Hors-ligne', 'horsligne', 'sans réseau', 'offline']) {
+      const ids = trouves(nav, q);
+      assert.equal(ids[0], 'caisse_hors_ligne', `${role} : ${q}`);
+      assert.ok(!ids.includes('reservation_en_ligne') && !ids.includes('spa_en_ligne'), `${role} : ${q}`);
+    }
+    assert.equal(nav.destination('caisse_hors_ligne').cle, 'section:caisse#especes-sans-reseau');
+  }
+  // Qui ne règle pas la caisse n'a aucune réponse, et surtout pas le faux ami.
+  for (const role of ['hote', 'serveur', 'cuisinier']) assert.deepEqual(trouves(navigationVisible(ctxDe(role)), 'hors ligne'), [], role);
+  // « en ligne » mène toujours aux réservations en ligne.
+  const consultant = navigationVisible(ctxDe('consultant'));
+  assert.deepEqual(premiers(consultant, 'réservation en ligne', 1), ['reservation_en_ligne']);
+  assert.ok(trouves(consultant, 'en ligne').includes('spa_en_ligne'));
+});
+
+test('recherche : imprimante, aucun réglage ne porte ce nom et la phrase le dit', () => {
+  for (const role of ROLES) {
+    const nav = navigationVisible(ctxDe(role));
+    for (const q of ['imprimante', 'Imprimantes', 'impression']) {
+      assert.deepEqual(chercher(nav.index, q), [], `${role} : ${q}`);
+      assert.match(nav.sansReglage(q), /^Jouanet n'a pas de réglage d'imprimante\. /, `${role} : ${q}`);
+    }
+    // Un mot ordinaire garde le refus habituel.
+    for (const q of ['xyz', '', 'pourboires']) assert.equal(nav.sansReglage(q), null, `${role} : ${q}`);
+  }
+});
+
+test("recherche : étiquette, la phrase ne nomme l'écran qu'à qui y imprime", () => {
+  const COURTE = "Jouanet n'a pas de réglage d'étiquettes.";
+  const phrase = (role, options) => navigationVisible(ctxDe(role, options)).sansReglage('Étiquettes');
+  for (const role of ROLES) {
+    const nav = navigationVisible(ctxDe(role));
+    for (const q of ['étiquette', 'Étiquettes', 'etiquette']) assert.deepEqual(chercher(nav.index, q), [], `${role} : ${q}`);
+    if (ROLES_SAISIE_HACCP.includes(role)) {
+      // Le nom de l'écran est celui que HACCP affiche : s'il change, la phrase suit.
+      assert.ok(phrase(role).startsWith(`${COURTE} `) && phrase(role).includes(`« ${ECRANS_HACCP.etiquettes} »`), role);
+    } else {
+      assert.equal(phrase(role), COURTE, role);
+    }
+  }
+  // HACCP éteint dans la maison : la phrase ne le nomme plus.
+  assert.equal(phrase('patron', { etablissement: etab(TOUS.filter((m) => m !== 'haccp')) }), COURTE);
 });

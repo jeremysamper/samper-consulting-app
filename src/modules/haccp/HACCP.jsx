@@ -39,7 +39,7 @@ import Tracabilite from './Tracabilite.jsx';
 import EtiquettesDlc from './EtiquettesDlc.jsx';
 import { messageErreur } from '../../utils/messageErreur.js';
 import { useReglageModifie } from '../../services/reglagesSignal.js';
-import { peutConfigurerHaccp, peutSupprimerHistoriqueHaccp } from './gardesHaccp.js';
+import { peutConfigurerHaccp, peutSaisirHaccp, peutSupprimerHistoriqueHaccp } from './gardesHaccp.js';
 import BoutonRegler from '../../components/ui/BoutonRegler.jsx';
 import JoursCreneau from './JoursCreneau.jsx';
 import { Panneau, encadreStyle, encadreTitreStyle } from '../../components/ui/index.jsx';
@@ -223,7 +223,7 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
   const isConsultant = peutConfigurerHaccp(user.role);
   const peutSupprimerHistorique = peutSupprimerHistoriqueHaccp(user.role);
   const enReglage = ecranReglage === 'config';
-  const canWrite = ['consultant', 'patron', 'resp_cuisine', 'cuisinier'].includes(user.role);
+  const canWrite = peutSaisirHaccp(user.role);
   const canManage = canManageModule(user.role, 'haccp');
   const sel = useSelection();
   const [bulkBusy, setBulkBusy] = React.useState(false);
