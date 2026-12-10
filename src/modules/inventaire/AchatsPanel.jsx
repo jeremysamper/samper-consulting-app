@@ -42,7 +42,7 @@ const chf = (n) => (Number(n) || 0).toLocaleString('fr-CH', { minimumFractionDig
 const qte = (n) => (n == null ? '-' : String(+Number(n).toFixed(3)));
 
 export default function AchatsPanel({
-  user, etabId, perimetreActif, perimetres, inv, previousInv, catalogue,
+  user, etabId, perimetreActif, perimetres, inv, previousInv, estValide = true, catalogue,
   canEditLignes, canAppliquerPrix = canEditLignes, canModifierDocs = true, canRegler, onAjouterLignes, onMajPrix, achats, onCompleter,
 }) {
   const legacySB = dbService.getBridge();
@@ -156,6 +156,9 @@ export default function AchatsPanel({
       )}
 
       {/* ── Période + synthèse ── */}
+      {/* Lot B, B6 : la période et la consommation attendent la validation de
+          l'inventaire (EcartsPanel le dit) ; documents et lignes à rattacher restent. */}
+      {estValide && (
       <div style={st.carte}>
         <div style={st.periode}>
           Période du <strong>{dateCH(periode.debutInclus ? periode.debut : lendemain(periode.debut))}</strong> au <strong>{dateCH(periode.fin)}</strong>
@@ -179,6 +182,7 @@ export default function AchatsPanel({
           </ul>
         )}
       </div>
+      )}
 
       {/* ── Lignes à rattacher ── */}
       <LignesARattacher
@@ -194,9 +198,11 @@ export default function AchatsPanel({
       />
 
       {/* ── Consommation par produit ── */}
+      {/* En cours, la carte ne garde que la mise à jour des prix lus sur les factures. */}
+      {(estValide || (canAppliquerPrix && prixAMettreAJour.length > 0)) && (
       <div style={st.carte}>
         <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
-          <div style={st.titre}>Consommation par produit</div>
+          <div style={st.titre}>{estValide ? 'Consommation par produit' : 'Prix des dernières factures'}</div>
           {/* Reporter les prix lus sur l'inventaire : case « Modifier » du module. */}
           {canAppliquerPrix && prixAMettreAJour.length > 0 && (
             <button type="button" style={st.btn} disabled={busy} onClick={appliquerPrix}>
@@ -204,7 +210,7 @@ export default function AchatsPanel({
             </button>
           )}
         </div>
-        {lignesTableau.length === 0 ? (
+        {!estValide ? null : lignesTableau.length === 0 ? (
           <div style={st.info}>Rien à calculer pour l'instant : comptez l'inventaire et importez les documents de la période.</div>
         ) : (
           <div style={st.tableWrap}>
@@ -251,6 +257,7 @@ export default function AchatsPanel({
           </div>
         )}
       </div>
+      )}
 
       {/* ── Documents ── */}
       <div style={st.carte}>

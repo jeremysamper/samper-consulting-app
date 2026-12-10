@@ -5,8 +5,9 @@ import SearchToggle from '../../components/ui/SearchToggle.jsx';
 import { SelectionToolbar } from '../../components/ui/SelectionToolbar.jsx';
 import { normalizeSearch } from '../../utils/searchText.js';
 import { dateCH, estCompte } from './inventaireLignes.js';
-import { libelleZones, estMultiZone } from './zones.js';
+import { libelleZones } from './zones.js';
 import ChoixZone from './ChoixZone.jsx';
+import { dernierComptage, difference, syntheseDifferences } from './reglesLotB.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Écarts & valeur : le bloc `#inventaire-print` du module Inventaire, extrait
@@ -27,7 +28,6 @@ const nbProduits = (n) => `${n} produit${n > 1 ? 's' : ''}`;
 export default function EcartsPanel({
   inv, previousInv, perimetreActif, perimetres, estValide, validateurNom, valeurTousPerimetres, nbPerimetresValides = 0,
   canManage, canEditLignes, canGererLignes, sel, bulkBusy,
-  stockDraft, setStockDraft, stockRefs, commitStockReel, focusLigneSuivante,
   onDeleteLine, onSupprimerSelection, onExporterSelection, onChangerZone,
 }) {
   const [catFilter, setCatFilter] = React.useState('Tous');
@@ -44,24 +44,23 @@ export default function EcartsPanel({
   const hasTypes = inv.lignes.some(l => l.type);
 
   // Gabarit de colonnes partagé par l'en-tête et les lignes : deux chaînes
-  // séparées finissaient toujours par diverger. « Stock réel » passe en
-  // minmax quand elle porte un champ de saisie : en fr pur, la colonne tombait
-  // à 54px sur tablette (police forcée à 16px par la règle tactile), soit
-  // quatre caractères visibles pour saisir une quantité. Le tableau déborde et
-  // défile dans son conteneur, la page ne pane pas pour autant.
+  // séparées finissaient toujours par diverger. Lot B, B6 : on compte dans
+  // « Je compte » seulement, « Stock réel » s'affiche ici sans champ. Tant que
+  // l'inventaire n'est pas validé, les colonnes de différence ne sont pas
+  // rendues : le comptage n'est pas fini.
   const colonnesTableau = (sel.active ? '34px ' : '')
-    + `2fr 1fr 1fr ${canEditLignes ? 'minmax(124px, 1.6fr)' : '1fr'} 1fr 1.2fr 1.2fr`
+    + (estValide ? '2fr 1fr 1fr 1fr 1fr 1.2fr 1.2fr' : '2fr 1fr 1fr 1fr 1.2fr')
     + (canManage ? ' 90px' : '');
 
-  // Synthèse des écarts (écart = stock réel - stock théorique, par ligne
-  // comptée). Le moins et le plus sont chiffrés séparément : leur somme en
-  // valeur absolue, affichée autrefois en négatif sous « Écarts défavorables »,
-  // mêlait les surplus aux manques.
-  const totPositif = (inv.lignes || []).filter(l => l.ecart > 0).length;
-  const totNegatif = (inv.lignes || []).filter(l => l.ecart < 0).length;
-  const totNul = (inv.lignes || []).filter(l => l.ecart === 0).length;
-  const valeurEcartsMoins = (inv.lignes || []).reduce((s, l) => s + Math.min(0, Number(l.ecartValeur) || 0), 0);
-  const valeurEcartsPlus = (inv.lignes || []).reduce((s, l) => s + Math.max(0, Number(l.ecartValeur) || 0), 0);
+  // Différences avec le dernier comptage (lot B, B5) : seules les lignes
+  // comptées qui ont un dernier comptage en ont une. La baisse et la hausse
+  // sont chiffrées séparément : leur somme mêlerait les deux.
+  const synthese = syntheseDifferences(inv.lignes);
+  const totPositif = synthese.hausse;
+  const totNegatif = synthese.baisse;
+  const totNul = synthese.egal;
+  const valeurEcartsMoins = synthese.valeurBaisse;
+  const valeurEcartsPlus = synthese.valeurHausse;
   const nbNonComptes = (inv.lignes || []).filter(l => !estCompte(l)).length;
 
   const deltaValeur = previousInv ? (inv.valeurTotale - previousInv.valeurTotale) : null;
@@ -131,25 +130,33 @@ export default function EcartsPanel({
               </div>
             </div>
           )}
+          {/* Lot B, B6 : ni chiffres d'écart ni consommation avant la validation. */}
+          {!estValide && (
+            <div style={st.kpiCard} className="inv-kpi" data-cadre="">
+              <div style={st.kpiNote}>Les écarts et la consommation s'affichent quand l'inventaire est validé.</div>
+            </div>
+          )}
+          {estValide && (<>
           <div style={st.kpiCard} className="inv-kpi" data-cadre="">
-            <div style={st.kpiLabel}>Écarts en moins</div>
+            <div style={st.kpiLabel}>En baisse</div>
             <div style={{...st.kpiVal, color: totNegatif ? 'var(--danger-strong)' : 'var(--text2)'}}>
               {valeurEcartsMoins < 0 ? '−' : ''}CHF {chfKpi(Math.abs(valeurEcartsMoins))}
             </div>
-            <div style={st.kpiNote}>{nbProduits(totNegatif)} compté{totNegatif > 1 ? 's' : ''} sous le stock théorique.</div>
+            <div style={st.kpiNote}>{nbProduits(totNegatif)} sous le dernier comptage.</div>
           </div>
           <div style={st.kpiCard} className="inv-kpi" data-cadre="">
-            <div style={st.kpiLabel}>Écarts en plus</div>
+            <div style={st.kpiLabel}>En hausse</div>
             <div style={{...st.kpiVal, color: totPositif ? 'var(--success-strong)' : 'var(--text2)'}}>
               {valeurEcartsPlus > 0 ? '+' : ''}CHF {chfKpi(valeurEcartsPlus)}
             </div>
-            <div style={st.kpiNote}>{nbProduits(totPositif)} compté{totPositif > 1 ? 's' : ''} au-dessus du stock théorique.</div>
+            <div style={st.kpiNote}>{nbProduits(totPositif)} au-dessus du dernier comptage.</div>
           </div>
           <div style={st.kpiCard} className="inv-kpi" data-cadre="">
-            <div style={st.kpiLabel}>Sans écart</div>
-            <div style={{...st.kpiVal, color:'var(--success-text)'}}>{totNul} / {(inv.lignes || []).length}</div>
-            <div style={st.kpiNote}>Produits comptés exactement au stock théorique.</div>
+            <div style={st.kpiLabel}>Sans changement</div>
+            <div style={{...st.kpiVal, color:'var(--success-text)'}}>{totNul} / {synthese.avecDifference}</div>
+            <div style={st.kpiNote}>Produits comptés comme au dernier comptage.</div>
           </div>
+          </>)}
         </div>
 
         <div style={st.filters} className="no-print">
@@ -205,20 +212,15 @@ export default function EcartsPanel({
           </div>
         )}
 
-        {canEditLignes && filtered.length > 0 && (
-          <div style={st.saisieHint} className="no-print">
-            Tapez la quantité comptée dans la colonne « Stock réel ». La virgule est acceptée ;
-            Entrée passe à la ligne suivante. Écarts et valeurs se recalculent à la sortie du champ.
-          </div>
-        )}
-
         <div style={st.tableWrap} className="grid-table-scroll inv-tableau" data-cadre="">
           <div className="grid-table-row" style={{...st.tableHead, gridTemplateColumns: colonnesTableau}}>
             {sel.active && <span className="no-print"/>}
-            <span>Produit</span><span>Catégorie</span><span style={{textAlign:'right'}}>Stock théorique</span><span style={{textAlign:'right'}}>Stock réel</span><span style={{textAlign:'right'}}>Écart</span><span style={{textAlign:'right'}}>Valeur (CHF)</span><span style={{textAlign:'right'}}>Écart valeur</span>{canManage && <span className="no-print"/>}
+            <span>Produit</span><span>Catégorie</span><span style={{textAlign:'right'}}>Dernier comptage</span><span style={{textAlign:'right'}}>Stock réel</span>{estValide && <span style={{textAlign:'right'}}>Différence</span>}<span style={{textAlign:'right'}}>Valeur (CHF)</span>{estValide && <span style={{textAlign:'right'}}>Différence (CHF)</span>}{canManage && <span className="no-print"/>}
           </div>
           {(filtered || []).map(l => {
-            const ecartColor = l.ecart < 0 ? 'var(--danger-strong)' : l.ecart > 0 ? 'var(--success-strong)' : 'var(--text2)';
+            const diff = difference(l);
+            const dernier = dernierComptage(l);
+            const ecartColor = !diff ? 'var(--text2)' : l.ecart < 0 ? 'var(--danger-strong)' : l.ecart > 0 ? 'var(--success-strong)' : 'var(--text2)';
             // Type de la ligne (format d'import Samper) en mots, en texte simple.
             const typeBadge = l.type ? (
               <span style={{ marginLeft: 6, fontSize: 'var(--t1)', fontWeight: 'var(--g1)', color: 'var(--text2)' }}>
@@ -241,51 +243,16 @@ export default function EcartsPanel({
                   <span style={st.catTag}>{l.categorie}</span>
                   {libelleZones(l) && <span style={st.zoneTag}>{libelleZones(l)}</span>}
                 </span>
-                <span style={{...st.cell, textAlign:'right'}}>{l.stockTheo} {l.unite}</span>
+                <span style={{...st.cell, textAlign:'right'}}>{dernier == null ? '-' : `${dernier} ${l.unite}`}</span>
                 <span style={{...st.cellBold, textAlign:'right'}}>
-                  {canEditLignes ? (
-                    <span style={st.stockSaisie}>
-                      <input
-                        // type="text" + inputMode="decimal" et non type="number" :
-                        // sur iOS le pavé numérique français propose une virgule que
-                        // type="number" rejette en silence (champ vidé au tap).
-                        type="text"
-                        inputMode="decimal"
-                        aria-label={`Stock réel - ${l.produit} (${l.unite})`}
-                        // Produit rangé dans plusieurs zones : compté zone par zone dans « Je compte »,
-                        // la ligne affiche leur somme.
-                        readOnly={estMultiZone(l)}
-                        title={estMultiZone(l) ? 'Compté zone par zone dans « Je compte »' : undefined}
-                        ref={el => { if (el) stockRefs.current[l.id] = el; else delete stockRefs.current[l.id]; }}
-                        value={stockDraft[l.id] ?? String(l.stockReel ?? '')}
-                        onChange={e => setStockDraft(d => ({ ...d, [l.id]: e.target.value }))}
-                        onFocus={e => e.target.select()}
-                        onBlur={e => commitStockReel(l.id, e.target.value)}
-                        onKeyDown={e => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            commitStockReel(l.id, e.target.value);
-                            focusLigneSuivante(l.id, filtered);
-                          } else if (e.key === 'Escape') {
-                            // Abandon de la frappe : on revient à la quantité enregistrée.
-                            setStockDraft(d => { const suite = { ...d }; delete suite[l.id]; return suite; });
-                            e.target.blur();
-                          }
-                        }}
-                        style={st.stockInput}
-                      />
-                      <span style={st.stockUnite}>{l.unite}</span>
-                    </span>
-                  ) : (
-                    <>{estCompte(l) ? `${l.stockReel} ${l.unite}` : '-'}</>
-                  )}
+                  {estCompte(l) ? `${l.stockReel} ${l.unite}` : '-'}
                 </span>
-                <span style={{...st.cell, textAlign:'right', color:ecartColor, fontWeight: 'var(--g2)'}}>{l.ecart == null ? '-' : <>{l.ecart > 0 ? '+' : ''}{l.ecart} {l.unite}</>}</span>
+                {estValide && <span style={{...st.cell, textAlign:'right', color:ecartColor, fontWeight: 'var(--g2)'}}>{!diff ? '-' : <>{l.ecart > 0 ? '+' : ''}{l.ecart} {l.unite}</>}</span>}
                 {/* Number(...) || 0 : une ligne relue de la base n'est pas
                     recalculée au chargement, un champ absent ne doit pas faire
                     tomber tout le module. */}
                 <span style={{...st.cellBold, textAlign:'right'}}>{(Number(l.valeur) || 0).toLocaleString('fr-CH', {minimumFractionDigits:2})}</span>
-                <span style={{...st.cell, textAlign:'right', color:ecartColor, fontWeight: 'var(--g2)'}}>{l.ecart == null ? '-' : <>{l.ecartValeur > 0 ? '+' : ''}{(Number(l.ecartValeur) || 0).toFixed(2)}</>}</span>
+                {estValide && <span style={{...st.cell, textAlign:'right', color:ecartColor, fontWeight: 'var(--g2)'}}>{!diff ? '-' : <>{l.ecartValeur > 0 ? '+' : ''}{(Number(l.ecartValeur) || 0).toFixed(2)}</>}</span>}
                 {canManage && <span className="no-print">{canGererLignes && <button className="btn-suppr-discret" style={st.deleteBtn} onClick={() => onDeleteLine(l.id)}>Supprimer</button>}</span>}
               </div>
             );
@@ -299,12 +266,6 @@ const st = {
   docTitle: {display:'flex',alignItems:'baseline',gap:10,flexWrap:'wrap',marginBottom:4},
   docTitlePerimetre: {fontSize: 'var(--t3)',fontWeight: 'var(--g3)',fontFamily:'var(--font)',color:'var(--text)'},
   docTitleDate: {fontSize: 'var(--t1)',color:'var(--text2)'},
-  saisieHint: {fontSize: 'var(--t1)',color:'var(--text2)',lineHeight:1.5,padding:'8px 12px',background:'var(--bg)',border:'1px dashed var(--border)',borderRadius: 'var(--r)'},
-  // Le champ prend la largeur de sa cellule ; l'unité reste collée à droite et
-  // ne se comprime jamais (flexShrink 0), sinon « pcs » se coupe en « p… ».
-  stockSaisie: {display:'flex',alignItems:'center',justifyContent:'flex-end',gap:6,width:'100%',minWidth:0},
-  stockInput: {width:'100%',maxWidth:110,minWidth:64,padding:'6px 8px',textAlign:'right',borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)',borderRadius: 'var(--r)',background: 'var(--surface)',color:'var(--text)',fontSize: 'var(--t2)',fontWeight: 'var(--g2)',fontFamily:'var(--font)',boxSizing:'border-box'},
-  stockUnite: {fontSize: 'var(--t1)',color:'var(--text2)',flexShrink:0},
   zoneTag: {display:'inline-block',marginLeft:4,fontSize: 'var(--t1)',color:'var(--text2)'},
   rangement: {display:'flex',alignItems:'center',gap:10,flexWrap:'wrap',fontSize: 'var(--t2)',color:'var(--text2)',padding:'8px 12px',background:'var(--bg)',border:'1px dashed var(--border)',borderRadius: 'var(--r)'},
   invSelect: {padding:'8px 12px',borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)',borderRadius: 'var(--r)',fontSize: 'var(--t2)',color:'var(--text)',background:'var(--surface)',fontFamily:'var(--font)',cursor:'pointer'},

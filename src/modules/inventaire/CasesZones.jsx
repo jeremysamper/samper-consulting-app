@@ -9,7 +9,9 @@ import { ZONES_PRINCIPALES } from './zones.js';
 // Les quatre zones du tour sont toujours là ; une autre zone déjà portée par le
 // produit (Réserve, Bar...) s'affiche à la suite, cochée, pour pouvoir la retirer.
 
-export default function CasesZones({ zones, onChange, nom, disabled = false }) {
+// `libelleIds` : identifiants du nom composé du groupe (aria-labelledby), à la
+// place de « Zones - nom » assemblé, qui partirait au traducteur pour chaque produit.
+export default function CasesZones({ zones, onChange, nom, disabled = false, libelleIds = null }) {
   const actives = zones || [];
   const liste = [...ZONES_PRINCIPALES, ...actives.filter(z => !ZONES_PRINCIPALES.includes(z))];
   const basculer = (z) => {
@@ -18,7 +20,7 @@ export default function CasesZones({ zones, onChange, nom, disabled = false }) {
     onChange(liste.filter(x => suite.includes(x)));
   };
   return (
-    <div role="group" aria-label={`Zones - ${nom}`} style={st.groupe}>
+    <div role="group" {...(libelleIds ? { 'aria-labelledby': libelleIds } : { 'aria-label': `Zones - ${nom}` })} style={st.groupe}>
       {liste.map(z => {
         const on = actives.includes(z);
         return (
