@@ -51,8 +51,11 @@
 //   public_reserver  public   → pose une DEMANDE (statut 'demande') via
 //                               spa_reserver_en_ligne (verrou, pas de doublon)
 // Ces actions ne renvoient jamais le nom d'un autre client. Anti-abus : champ
-// piège, durée de saisie minimale, 5 demandes par heure et par adresse IP
-// (hachée), 3 par jour et par e-mail.
+// piège, durée de saisie minimale, puis plafonds par adresse IP (hachée, lue
+// dans cf-connecting-ip), par e-mail et par maison, comptés en base sous
+// verrou (demande_en_ligne_admettre, migration 20261210). L'accusé de
+// réception ne reprend aucun texte saisi par le visiteur. Une fiche client qui
+// existait avant l'appel n'est ni désarchivée ni réinscrite aux actualités.
 //
 // Réservation d'une table en ligne (module Réservations, migration 20260929),
 // même principe, page /table/<adresse> :
@@ -62,8 +65,10 @@
 //   public_table_reserver  public  → pose la réservation ('demande' ou
 //                                    'confirme' selon le mode du restaurant) via
 //                                    resa_reserver_en_ligne (verrou, capacité),
-//                                    puis complète la fiche client (resa_clients :
-//                                    prénom, nom, accord pour les actualités)
+//                                    puis complète la fiche client quand l'appel
+//                                    vient de la créer (resa_clients : prénom,
+//                                    nom, accord pour les actualités si
+//                                    l'adresse est nouvelle pour la maison)
 //                                    Table choisie sur le plan (lot L9,
 //                                    migration 20261122) : { table } passé à
 //                                    resa_reserver_en_ligne (p_table), qui la
@@ -1000,6 +1005,49 @@ async function hacher(texte: string) {
   return Array.from(new Uint8Array(empreinte), (o) => o.toString(16).padStart(2, '0')).join('');
 }
 
+// ── Garde des demandes reçues du site (spa et tables) ─────────────
+// Les plafonds sont comptés et la demande inscrite au journal
+// spa_demandes_en_ligne d'un seul geste, en base, sous verrou par maison
+// (demande_en_ligne_admettre) : deux demandes simultanées ne passent pas
+// toutes deux sous un plafond.
+const PLAFONDS_DEMANDES = { ipHeure: 5, emailJour: 3, maisonHeure: 30, maisonJour: 100 };
+
+// Adresse du visiteur : celle que la passerelle pose dans cf-connecting-ip,
+// comme pour la commande QR et l'appel serveur (x-forwarded-for n'est pas
+// lu). Sans elle, pas de plafond par adresse : ceux par e-mail et par maison
+// restent.
+function ipVisiteur(req: Request): string | null {
+  const ip = (req.headers.get('cf-connecting-ip') || '').trim();
+  return ip && ip.length <= 64 ? ip : null;
+}
+
+// 'ok' : demande admise et inscrite au journal. 'plafond' : un plafond est
+// atteint. 'erreur' : base muette ou en erreur, la demande est refusée.
+async function admettreDemande(sb: Admin, req: Request, etabId: string, email: string): Promise<'ok' | 'plafond' | 'erreur'> {
+  const ip = ipVisiteur(req);
+  const ipHash = ip ? await hacher(`${ip}:${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')?.slice(-16) || 'spa'}`) : null;
+  const { data, error } = await sb.rpc('demande_en_ligne_admettre', {
+    p_etablissement_id: etabId,
+    p_ip_hash: ipHash,
+    p_email: email,
+    p_plafond_ip_heure: PLAFONDS_DEMANDES.ipHeure,
+    p_plafond_email_jour: PLAFONDS_DEMANDES.emailJour,
+    p_plafond_maison_heure: PLAFONDS_DEMANDES.maisonHeure,
+    p_plafond_maison_jour: PLAFONDS_DEMANDES.maisonJour,
+  });
+  if (error) {
+    console.error('[spa-mailer] demande_en_ligne_admettre', error);
+    return 'erreur';
+  }
+  if (data === 'ok') return 'ok';
+  if (data === 'ip' || data === 'email' || data === 'maison') {
+    console.warn('[spa-mailer] demande_retenue', JSON.stringify({ etabId, raison: data }));
+    return 'plafond';
+  }
+  console.error('[spa-mailer] demande_en_ligne_admettre, réponse inattendue', data);
+  return 'erreur';
+}
+
 // E-mail transactionnel (pas de lien de désinscription : ce n'est pas de la
 // publicité, c'est la réponse à sa demande).
 async function mailRdv(sb: Admin, cfg: Cfg, etab: Etab, params: Params, dest: {
@@ -1085,19 +1133,14 @@ async function actionPublique(req: Request, sb: Admin, cfg: Cfg, action: string,
   const libres = await creneauxLibres(sb, enLigne, Number(soin.duree_min), date);
   if (!libres.includes(heure)) return json({ error: 'Ce créneau vient d\'être pris. Choisissez-en un autre.', code: 'creneau_pris' }, 409);
 
-  // Limites par adresse IP (hachée) et par e-mail.
-  const ip = (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'inconnue';
-  const ipHash = await hacher(`${ip}:${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')?.slice(-16) || 'spa'}`);
-  const uneHeure = new Date(Date.now() - 3600 * 1000).toISOString();
-  const unJour = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
-  const [{ count: parIp }, { count: parEmail }] = await Promise.all([
-    sb.from('spa_demandes_en_ligne').select('id', { count: 'exact', head: true }).eq('ip_hash', ipHash).gte('created_at', uneHeure),
-    sb.from('spa_demandes_en_ligne').select('id', { count: 'exact', head: true }).eq('email', email).gte('created_at', unJour),
-  ]);
-  if ((parIp || 0) >= 5 || (parEmail || 0) >= 3) {
+  // Plafonds par adresse IP, par e-mail et par maison.
+  const admise = await admettreDemande(sb, req, etab.id, email);
+  if (admise === 'erreur') {
+    return json({ error: 'La demande n\'a pas pu être enregistrée. Réessayez ou appelez le spa.' }, 500);
+  }
+  if (admise !== 'ok') {
     return json({ error: 'Trop de demandes en peu de temps. Merci d\'appeler directement le spa.' }, 429);
   }
-  await sb.from('spa_demandes_en_ligne').insert({ etablissement_id: etab.id, ip_hash: ipHash, email });
 
   const { data: r, error } = await sb.rpc('spa_reserver_en_ligne', {
     p_etab: etab.id, p_soin: soin.id, p_date: date, p_heure: heure,
@@ -1119,10 +1162,13 @@ async function actionPublique(req: Request, sb: Admin, cfg: Cfg, action: string,
   }
 
   const quand = `${jourLong(date)} à ${heure}`;
+  // Accusé de réception neutre : l'adresse n'est pas vérifiée et l'e-mail part
+  // au nom du spa, il ne reprend donc aucun texte saisi par le visiteur.
+  // L'alerte au spa, plus bas, garde tout.
   await mailRdv(sb, cfg, etab, params, {
     email, clientId: r.client_id,
     sujet: `Votre demande de rendez-vous du ${jourLong(date)}`,
-    corps: `Bonjour ${prenom},\n\nNous avons bien reçu votre demande pour « ${soin.nom} » le ${quand}.\n\nNous vous confirmons le rendez-vous très vite par e-mail. Pour toute question, répondez simplement à ce message.\n\nÀ bientôt.`,
+    corps: `Bonjour,\n\nNous avons bien reçu votre demande pour « ${soin.nom} » le ${quand}.\n\nNous vous confirmons le rendez-vous très vite par e-mail. Pour toute question, répondez simplement à ce message.\n\nÀ bientôt.`,
   });
   // L'alerte au spa part de sa propre boîte vers sa propre adresse (ou de
   // Resend vers l'adresse de réponse) : elle arrive dans la boîte de réception.
@@ -1451,18 +1497,14 @@ async function actionTablePublique(req: Request, sb: Admin, cfg: Cfg, action: st
     return json({ error: 'Cette heure vient d\'être prise. Choisissez-en une autre.', code: 'creneau_pris' }, 409);
   }
 
-  const ip = (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'inconnue';
-  const ipHash = await hacher(`${ip}:${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')?.slice(-16) || 'spa'}`);
-  const uneHeure = new Date(Date.now() - 3600 * 1000).toISOString();
-  const unJour = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
-  const [{ count: parIp }, { count: parEmail }] = await Promise.all([
-    sb.from('spa_demandes_en_ligne').select('id', { count: 'exact', head: true }).eq('ip_hash', ipHash).gte('created_at', uneHeure),
-    sb.from('spa_demandes_en_ligne').select('id', { count: 'exact', head: true }).eq('email', email).gte('created_at', unJour),
-  ]);
-  if ((parIp || 0) >= 5 || (parEmail || 0) >= 3) {
+  // Plafonds par adresse IP, par e-mail et par maison (journal partagé avec le spa).
+  const admise = await admettreDemande(sb, req, etab.id, email);
+  if (admise === 'erreur') {
+    return json({ error: 'La réservation n\'a pas pu être enregistrée. Réessayez ou appelez le restaurant.' }, 500);
+  }
+  if (admise !== 'ok') {
     return json({ error: 'Trop de demandes en peu de temps. Merci d\'appeler directement le restaurant.' }, 429);
   }
-  await sb.from('spa_demandes_en_ligne').insert({ etablissement_id: etab.id, ip_hash: ipHash, email });
 
   const { data: r, error } = await sb.rpc('resa_reserver_en_ligne', {
     p_etab: etab.id, p_date: date, p_service: service, p_heure: heure, p_couverts: couverts,
@@ -1490,25 +1532,27 @@ async function actionTablePublique(req: Request, sb: Admin, cfg: Cfg, action: st
     return json({ error: messages[r.erreur] || 'Heure indisponible.', code: r.erreur }, 409);
   }
 
-  await completerFicheClient(sb, String(r.reservation_id || ''), prenom, nom, consentement);
+  await completerFicheClient(sb, String(r.reservation_id || ''), prenom, nom, email, consentement);
 
   const confirmee = r.statut === 'confirme';
   const quand = `${jourLong(date)} à ${heure}`;
   const tableNom = typeof r.table_nom === 'string' && r.table_nom.trim() ? r.table_nom.trim().slice(0, 40) : null;
+  // Accusé de réception neutre : l'adresse n'est pas vérifiée et l'e-mail part
+  // au nom du restaurant, il ne reprend donc ni le nom, ni le téléphone, ni le
+  // message saisis. L'alerte au restaurant, plus bas, garde tout.
   const recap = recapTable(etab, {
-    nom: `${prenom} ${nom}`, date_service: date, service, heure_arrivee: heure, nb_couverts: couverts,
-    telephone, notes_libres: message || null, origine: 'en_ligne', table: tableNom,
+    date_service: date, service, heure_arrivee: heure, nb_couverts: couverts, table: tableNom,
   });
   await mailTable(sb, cfg, etab, confirmee
     ? {
       email, recap,
       sujet: `Votre table du ${jourLong(date)} est réservée`,
-      corps: `Bonjour ${prenom},\n\nC'est noté : une table pour ${personnes(couverts)} le ${quand}.\n\nEn cas d'empêchement ou de retard, prévenez-nous en répondant à ce message${etab.tel ? ` ou au ${etab.tel}` : ''}.\n\nÀ très bientôt.`,
+      corps: `Bonjour,\n\nC'est noté : une table pour ${personnes(couverts)} le ${quand}.\n\nEn cas d'empêchement ou de retard, prévenez-nous en répondant à ce message${etab.tel ? ` ou au ${etab.tel}` : ''}.\n\nÀ très bientôt.`,
     }
     : {
       email, recap,
       sujet: `Votre demande de réservation du ${jourLong(date)}`,
-      corps: `Bonjour ${prenom},\n\nNous avons bien reçu votre demande : une table pour ${personnes(couverts)} le ${quand}.\n\nNous vous confirmons la réservation très vite. Pour toute question, répondez simplement à ce message.\n\nÀ bientôt.`,
+      corps: `Bonjour,\n\nNous avons bien reçu votre demande : une table pour ${personnes(couverts)} le ${quand}.\n\nNous vous confirmons la réservation très vite. Pour toute question, répondez simplement à ce message.\n\nÀ bientôt.`,
     });
   // Confirmée d'office (mode automatique) : le SMS part tout de suite. Une
   // demande, elle, attend l'accord de l'équipe (resa_statut).
@@ -1530,30 +1574,39 @@ async function actionTablePublique(req: Request, sb: Admin, cfg: Cfg, action: st
 
 // ── Fiche client d'une réservation en ligne ───────────────────────
 // La base a déjà rattaché la réservation à sa fiche (déclencheur
-// resa_rattacher_client, par e-mail puis téléphone). On y range le prénom et
-// le nom tels que saisis si la fiche vient d'être créée, et l'accord pour les
-// actualités s'il a été donné. Jamais de retrait ici : une case laissée vide
-// n'est pas une désinscription. Un échec ne coûte jamais la réservation.
-async function completerFicheClient(sb: Admin, reservationId: string, prenom: string, nom: string, consentement: boolean) {
+// resa_rattacher_client, par e-mail puis téléphone), ou l'a créée. Un appel
+// public ne change jamais une fiche qui existait avant lui : ni prénom, ni nom,
+// ni accord pour les actualités, ni désinscription. Sur la fiche qu'il vient de
+// créer, il range le prénom et le nom saisis, et l'accord pour les actualités
+// s'il a été donné et qu'aucune autre fiche de la maison, archivée comprise, ne
+// porte cette adresse : une adresse désinscrite le reste. Jamais de retrait
+// ici : une case laissée vide n'est pas une désinscription. Un échec ne coûte
+// jamais la réservation.
+async function completerFicheClient(sb: Admin, reservationId: string, prenom: string, nom: string, email: string, consentement: boolean) {
   if (!reservationId) return;
   try {
-    const { data: resa } = await sb.from('reservations').select('client_id').eq('id', reservationId).maybeSingle();
+    const { data: resa } = await sb.from('reservations')
+      .select('client_id, created_at, etablissement_id').eq('id', reservationId).maybeSingle();
     if (!resa?.client_id) return;
     const { data: fiche } = await sb.from('resa_clients')
-      .select('id, prenom, consentement_marketing').eq('id', resa.client_id).maybeSingle();
+      .select('id, created_at, consentement_marketing').eq('id', resa.client_id).maybeSingle();
     if (!fiche) return;
+    // Créée par le déclencheur dans la transaction de la réservation : même
+    // horodatage (now() de la transaction). Sinon, la fiche existait déjà.
+    if (!fiche.created_at || fiche.created_at !== resa.created_at) return;
     const maintenant = new Date().toISOString();
-    const patch: Record<string, unknown> = {};
-    if (!fiche.prenom) { patch.prenom = prenom; patch.nom = nom; }
-    if (consentement && !fiche.consentement_marketing) {
-      Object.assign(patch, {
-        consentement_marketing: true, consentement_at: maintenant,
-        consentement_source: 'en_ligne', desinscrit_at: null,
-      });
+    const patch: Record<string, unknown> = { prenom, nom };
+    if (consentement && !fiche.consentement_marketing && email) {
+      const { count, error } = await sb.from('resa_clients')
+        .select('id', { count: 'exact', head: true })
+        .eq('etablissement_id', resa.etablissement_id)
+        .eq('email_cle', email)
+        .neq('id', fiche.id);
+      if (!error && count === 0) {
+        Object.assign(patch, { consentement_marketing: true, consentement_at: maintenant, consentement_source: 'en_ligne' });
+      }
     }
-    if (Object.keys(patch).length) {
-      await sb.from('resa_clients').update({ ...patch, updated_at: maintenant }).eq('id', fiche.id);
-    }
+    await sb.from('resa_clients').update({ ...patch, updated_at: maintenant }).eq('id', fiche.id);
   } catch (e) {
     console.error('[spa-mailer] fiche client de la réservation', reservationId, e);
   }
