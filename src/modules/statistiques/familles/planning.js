@@ -10,6 +10,7 @@
 
 import { serieHeures } from '../../planning/soldesHeures.js';
 import { MOTIFS_ABSENCE } from '../../../utils/absences.js';
+import { zurichToday } from '../../../utils/zurichTime.js';
 
 const sauf = (p, f) => (p.vide ? null : f(p));
 const libelleMotif = (id) => MOTIFS_ABSENCE.find((m) => m.id === id)?.label || id;
@@ -26,7 +27,7 @@ export const famillePlanning = {
   libelle: 'Planning et pointage',
   journee: 'la date de l\'horaire',
   calculer(donnees, tranches) {
-    return serieHeures({ shifts: donnees.shifts, contrats: donnees.contrats, absences: donnees.absences, tranches })
+    return serieHeures({ shifts: donnees.shifts, contrats: donnees.contrats, absences: donnees.absences, tranches, aujourdhui: zurichToday() })
       .map((p) => ({ ...p, noms: donnees.noms }));
   },
   mesures: [
@@ -59,7 +60,7 @@ export const famillePlanning = {
         id: 'personne', libelle: 'Par personne',
         parts: (p) => Object.entries(p.soldes || {}).map(([userId, v]) => ({ cle: userId, libelle: p.noms?.[userId] || 'Personne inconnue', donnee: true, valeur: v })),
       }],
-      phrase: 'Heures pointées moins heures dues selon le contrat, absences créditées déduites ; n/a sans contrat sur la période. Réservé à la direction.',
+      phrase: 'Heures pointées, plus les heures prévues des horaires passés non pointés, moins les heures dues selon le contrat, absences créditées déduites ; n/a sans contrat sur la période. Réservé à la direction.',
     },
     {
       id: 'planning.absences', libelle: 'Jours d\'absence', unite: 'jour', nature: 'flux',

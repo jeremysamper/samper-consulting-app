@@ -77,16 +77,21 @@ function LigneConstat({ c, nom = null, derniere = false }) {
   );
 }
 
+// Une infraction s'écrit en rouge : elle se lit sur la ligne repliée.
 const Compte = ({ n, un, plusieurs, niveau }) => (n > 0 ? (
-  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 'var(--t2)', color: 'var(--text)' }}>
+  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 'var(--t2)', color: niveau === 'infraction' ? COULEURS.infraction.texte : 'var(--text)' }}>
     <Point niveau={niveau} />
     <span data-no-translate style={{ fontFamily: 'var(--font-num)' }}>{n}</span>
     <span>{n > 1 ? plusieurs : un}</span>
   </span>
 ) : null);
 
-// Panneau « Conformité CCNT » de la période affichée, par personne.
+// Panneau « Conformité CCNT » de la période affichée, par personne. Replié en
+// une ligne (lot A de l'audit du planning) : les comptes, en rouge dès une
+// infraction ; « Voir le détail » le déplie. Les marques restent sur les cases
+// de la grille (MarqueCcnt).
 export function PanneauCcnt({ constats, personnes, nomDe }) {
+  const [ouvert, setOuvert] = React.useState(false);
   // Les personnes affichées (filtre de groupe) : leurs constats seulement.
   const ids = new Set((personnes || []).map(p => p.id));
   const visibles = (constats || []).filter(c => ids.has(c.userId));
@@ -98,22 +103,30 @@ export function PanneauCcnt({ constats, personnes, nomDe }) {
   const lignes = (personnes || []).filter(p => parPersonne.has(p.id));
   const infractions = visibles.filter(c => c.niveau === 'infraction').length;
   const attentions = visibles.length - infractions;
+  const deplie = ouvert && lignes.length > 0;
   return (
     <Panneau style={{ padding: 16, marginTop: 24 }}>
-      <div data-ccnt-panneau="" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: '4px 16px' }}>
+      <div data-ccnt-panneau="" data-ccnt-deplie={deplie ? '' : undefined} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '4px 16px' }}>
           <div style={{ fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)' }}>Conformité CCNT</div>
-          <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', flex: '1 1 auto', minWidth: 0 }}>
             <Compte n={infractions} un="infraction" plusieurs="infractions" niveau="infraction" />
             <Compte n={attentions} un="point d'attention" plusieurs="points d'attention" niveau="attention" />
+            {lignes.length > 0 && infractions === 0 && <span style={{ fontSize: 'var(--t2)', color: 'var(--text2)' }}>Aucune infraction</span>}
+            {lignes.length === 0 && <span style={{ fontSize: 'var(--t2)', color: 'var(--text2)' }}>Aucun point à signaler sur la période affichée.</span>}
           </div>
+          {lignes.length > 0 && (
+            <button type="button" style={st.secondaire} aria-expanded={deplie} onClick={() => setOuvert(v => !v)}>
+              {deplie ? 'Masquer le détail' : 'Voir le détail'}
+            </button>
+          )}
         </div>
-        <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', lineHeight: 1.4 }}>
-          Ces repères se calculent sur les horaires prévus de la période affichée : repos, jours de repos, jours d'affilée, pauses et durée de la journée.
-        </div>
-        {lignes.length === 0 ? (
-          <div style={{ fontSize: 'var(--t2)', color: 'var(--text2)', padding: '8px 0' }}>Aucun point à signaler sur la période affichée.</div>
-        ) : lignes.map(p => {
+        {deplie && (
+          <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', lineHeight: 1.4 }}>
+            Ces repères se calculent sur les horaires prévus de la période affichée : repos, jours de repos, jours d'affilée, pauses et durée de la journée.
+          </div>
+        )}
+        {deplie && lignes.map(p => {
           const siens = parPersonne.get(p.id);
           return (
             <div key={p.id} style={{ paddingTop: 8 }}>

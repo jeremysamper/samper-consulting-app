@@ -5640,7 +5640,6 @@ export const UI_GLOSSARY = {
   "Durée entre l'arrivée et le départ pointés, pause déduite ; un horaire sans départ pointé ne compte pas.": "Time between clocked arrival and departure, break deducted; a shift without a clocked departure does not count.",
   "Horaires pointés plus de cinq minutes après le début prévu.": "Shifts clocked in more than five minutes after the scheduled start.",
   "Somme des minutes de retard au-delà de la tolérance de cinq minutes.": "Total minutes late beyond the five-minute tolerance.",
-  "Heures pointées moins heures dues selon le contrat, absences créditées déduites ; n/a sans contrat sur la période. Réservé à la direction.": "Clocked hours less hours due under the contract, credited absences deducted; n/a without a contract over the period. Management only.",
   "Jours couverts par une absence saisie au planning, par personne et par jour, tous motifs.": "Days covered by an absence entered in the planning, per person and per day, all reasons.",
   // ── Statistiques (S2) : HACCP ──
   "Relevés de température": "Temperature readings",
@@ -8662,6 +8661,16 @@ export const UI_GLOSSARY = {
   "La demande n'a pas pu être enregistrée. Réessayez.": "The request could not be saved. Try again.",
   "Ce remplacement est déjà pourvu. Merci.": "This replacement is already filled. Thank you.",
   "Seules les personnes qui gèrent le planning remplacent un absent.": "Only people who manage the schedule can replace an absent colleague.",
+  // Lot A de l'audit du planning (10.12.2026).
+  "Heures prévues, non pointées": "Planned hours, not clocked",
+  "Ce créneau chevauche un autre horaire de la même personne ce jour-là.": "This slot overlaps another shift of the same person that day.",
+  "ce jour-là : l'horaire ira dans « À pourvoir ».": "that day: the shift will go to “To fill”.",
+  "Coût prévu": "Planned cost",
+  "Coût brut": "Gross cost",
+  "Aucune infraction": "No violations",
+  "Masquer le détail": "Hide the details",
+  "Choisir un jour": "Choose a day",
+  "Heures pointées, plus les heures prévues des horaires passés non pointés, moins les heures dues selon le contrat, absences créditées déduites ; n/a sans contrat sur la période. Réservé à la direction.": "Clocked hours, plus the planned hours of past shifts not clocked, less hours due under the contract, credited absences deducted; n/a without a contract over the period. Management only.",
 };
 
 // Chaînes à ne JAMAIS traduire : marques, sigles métier, unités.

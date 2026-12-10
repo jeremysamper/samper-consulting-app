@@ -24,6 +24,10 @@ import { SEMAINES_MOYENNE, caPrevu, coutPrevu, joursDe, partDuCa } from './coutP
 // pied de grille ; les tuiles des jours ne sont alors pas répétées ici
 // (sansJours). Les horaires reçus sont ceux des lignes affichées : portee dit
 // ce qui en est retiré (groupe filtré, personnes masquées).
+//
+// Lot A de l'audit du planning : la carte rend aussi son total à la page
+// (onResume : { cout, part, chargesComprises }, null tant qu'il n'est pas
+// calculé), qui l'écrit en une ligne au-dessus de la grille.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const SANS_INVENTAIRES = { data: [], status: 'ready' };
@@ -63,7 +67,7 @@ const TEXTE_RAISON = {
   ca_nul: 'CA nul',
 };
 
-function CarteCoutPersonnel({ etablissement, debut, fin, shifts, aujourdhui, nomDe, heuresEtab, onParJour = null, sansJours = false, portee = [] }) {
+function CarteCoutPersonnel({ etablissement, debut, fin, shifts, aujourdhui, nomDe, heuresEtab, onParJour = null, onResume = null, sansJours = false, portee = [] }) {
   const jours = React.useMemo(() => joursDe(debut, fin), [debut, fin]);
   // Fenêtre de lecture : la semaine, plus les 4 semaines avant aujourd'hui
   // quand la semaine porte aujourd'hui ou des jours à venir (moyenne).
@@ -100,6 +104,16 @@ function CarteCoutPersonnel({ etablissement, debut, fin, shifts, aujourdhui, nom
     if (onParJour) onParJour(cleJours ? JSON.parse(cleJours) : null);
   }, [cleJours, onParJour]);
   React.useEffect(() => () => { if (onParJour) onParJour(null); }, [onParJour]);
+
+  // Total rendu à la page, même garde que la carte : rien sans Comptabilité
+  // ni avant le calcul. Clé sérialisée, comme pour les jours.
+  const cleResume = salaires.status !== 'absente' && coutEtat === 'ready' && part
+    ? JSON.stringify({ cout: part.total.cout, part: part.total.part, chargesComprises: cout.chargesPct != null })
+    : '';
+  React.useEffect(() => {
+    if (onResume) onResume(cleResume ? JSON.parse(cleResume) : null);
+  }, [cleResume, onResume]);
+  React.useEffect(() => () => { if (onResume) onResume(null); }, [onResume]);
 
   // Comptabilité pas encore activée sur la base : rien à chiffrer.
   if (salaires.status === 'absente') return null;

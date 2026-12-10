@@ -5433,7 +5433,6 @@ export const UI_GLOSSARY_PT = {
   "Durée entre l'arrivée et le départ pointés, pause déduite ; un horaire sans départ pointé ne compte pas.": "Duração entre a entrada e a saída registadas, pausa deduzida; um horário sem saída registada não conta.",
   "Horaires pointés plus de cinq minutes après le début prévu.": "Horários registados mais de cinco minutos depois do início previsto.",
   "Somme des minutes de retard au-delà de la tolérance de cinq minutes.": "Soma dos minutos de atraso acima da tolerância de cinco minutos.",
-  "Heures pointées moins heures dues selon le contrat, absences créditées déduites ; n/a sans contrat sur la période. Réservé à la direction.": "Horas registadas menos horas devidas segundo o contrato, deduzidas as ausências creditadas; n/d sem contrato no período. Reservado à direção.",
   "Jours couverts par une absence saisie au planning, par personne et par jour, tous motifs.": "Dias cobertos por uma ausência introduzida na escala, por pessoa e por dia, todos os motivos.",
   "Relevés de température": "Registos de temperatura",
   "Relevés hors plage": "Registos fora do intervalo",
@@ -8385,4 +8384,14 @@ export const UI_GLOSSARY_PT = {
   "La demande n'a pas pu être enregistrée. Réessayez.": "Não foi possível guardar o pedido. Tente novamente.",
   "Ce remplacement est déjà pourvu. Merci.": "Esta substituição já está preenchida. Obrigado.",
   "Seules les personnes qui gèrent le planning remplacent un absent.": "Só quem gere a escala pode substituir um ausente.",
+  // Lot A de l'audit du planning (10.12.2026).
+  "Heures prévues, non pointées": "Horas previstas, não registadas",
+  "Ce créneau chevauche un autre horaire de la même personne ce jour-là.": "Este horário sobrepõe-se a outro horário da mesma pessoa nesse dia.",
+  "ce jour-là : l'horaire ira dans « À pourvoir ».": "nesse dia: o horário irá para «A preencher».",
+  "Coût prévu": "Custo previsto",
+  "Coût brut": "Custo bruto",
+  "Aucune infraction": "Nenhuma infração",
+  "Masquer le détail": "Ocultar o detalhe",
+  "Choisir un jour": "Escolher um dia",
+  "Heures pointées, plus les heures prévues des horaires passés non pointés, moins les heures dues selon le contrat, absences créditées déduites ; n/a sans contrat sur la période. Réservé à la direction.": "Horas registadas, mais as horas previstas dos horários passados não registados, menos as horas devidas segundo o contrato, deduzidas as ausências creditadas; n/d sem contrato no período. Reservado à direção.",
 };

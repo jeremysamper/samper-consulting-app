@@ -170,6 +170,13 @@ function LigneSolde({ solde }) {
       ) : (
         <span style={s.soldeRetards}>Aucun retard</span>
       )}
+      {/* Horaires passés sans pointage complet : comptés sur leurs heures
+          prévues (soldesHeures.js), et dits comme tels. */}
+      {solde.avecContrat && solde.horairesNonPointes > 0 && (
+        <span style={s.soldePrevues} data-solde-prevues="">
+          <span>Heures prévues, non pointées</span> <span data-no-translate>{formatDuree(solde.heuresPrevuesNonPointees)}</span>
+        </span>
+      )}
     </div>
   );
 }
@@ -185,6 +192,7 @@ const s = {
   soldeValeur: { fontSize: 'var(--t3)', fontFamily: 'var(--font-num)', fontVariantNumeric: 'tabular-nums' },
   soldeSans: { fontSize: 'var(--t2)', color: 'var(--text2)' },
   soldeRetards: { fontSize: 'var(--t2)', color: 'var(--text2)', marginLeft: 'auto' },
+  soldePrevues: { flexBasis: '100%', fontSize: 'var(--t1)', color: 'var(--text2)' },
   prochain: { padding: '4px 0 12px', borderBottom: '1px solid var(--rule-soft)' },
   prochainLabel: { fontSize: 'var(--t1)', fontWeight: 'var(--g2)', color: 'var(--text2)' },
   prochainQuand: { fontSize: 'var(--t4)', fontFamily: 'var(--font)', fontWeight: 'var(--g3)', color: 'var(--text)', marginTop: 2 },

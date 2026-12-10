@@ -101,10 +101,12 @@
 }
 
 /* ── Écran de la grille (lot L5) ──────────────────────────────────────────────
-   La grille, le coût et la conformité dans une colonne ; « À traiter »
-   (demandes de congé, échanges repris) à droite dès 1180 px de contenu, en
-   tête sinon, ses cartes côte à côte quand la place le permet. Le conteneur
-   (.pl-planning) ne porte aucune fenêtre du module (portails). */
+   La grille, le coût et la conformité dans une colonne. « À traiter »
+   (demandes de congé, échanges repris) n'y est plus depuis le lot A de
+   l'audit du planning : une pilule de la barre ouvre ses cartes dans une
+   fenêtre, côte à côte quand la place le permet (.pl-traiter-liste, lue aussi
+   par l'accueil et par les remplacements). Le conteneur (.pl-planning) ne
+   porte aucune fenêtre du module (portails). */
 .pl-planning {
   container-type: inline-size;
   container-name: plg;
@@ -117,20 +119,11 @@
   min-width: 0;
 }
 .pl-planning-principal { min-width: 0; }
-.pl-planning-traiter { order: -1; min-width: 0; }
 .pl-traiter-liste {
   display: grid;
   gap: 10px;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   min-width: 0;
-}
-@container plg (min-width: 1180px) {
-  .pl-planning-grille.pl-avec-traiter {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 320px;
-    align-items: start;
-  }
-  .pl-planning-traiter { order: 0; }
 }
 @media (max-width: 599.98px) {
   .pl-planning-grille { gap: 16px; }
@@ -138,3 +131,14 @@
 
 /* Mes congés : la dernière ligne de la liste perd son filet. */
 .pl-liste-conges > :last-child { border-bottom-color: transparent !important; }
+
+/* Barre de l'écran au téléphone (lot A de l'audit du planning) : elle passe
+   à la ligne au lieu de défiler, « À traiter » et Gérer restent en vue. La
+   règle commune d'app.css (.module-actions, sous 768 px) la fait défiler sur
+   une ligne ; .pl-ecran est la racine du module. */
+@media (max-width: 767px) {
+  .pl-ecran .module-actions {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+}

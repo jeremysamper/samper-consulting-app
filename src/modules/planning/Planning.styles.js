@@ -41,6 +41,8 @@ const pls = {
   actionsBar: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' },
   addBtn: { padding: '9px 16px', background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', borderRadius: 'var(--r)', fontSize: 'var(--t2)', fontWeight: 'var(--g3)', cursor: 'pointer', fontFamily: 'var(--font)' },
   exportBtn: { padding: '8px 14px', background: 'var(--btn-fond)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)', color: 'var(--btn-texte)', fontWeight: 'var(--g2)', borderRadius: 'var(--r)', fontSize: 'var(--t2)', cursor: 'pointer', fontFamily: 'var(--font)' },
+  // Compte de la pilule « À traiter » (barre de la grille).
+  compteTraiter: { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: 22, height: 22, padding: '0 6px', marginLeft: 2, borderRadius: 'var(--r-full)', background: 'var(--piste)', color: 'var(--text)', fontSize: 'var(--t1)', fontWeight: 'var(--g3)', fontFamily: 'var(--font-num)' },
   ghostBtn: { padding: '8px 14px', background: 'var(--btn-fond)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)', color: 'var(--btn-texte)', fontWeight: 'var(--g2)', borderRadius: 'var(--r)', fontSize: 'var(--t1)', cursor: 'pointer', fontFamily: 'var(--font)' },
   pointBtn: { padding: '10px 16px', background: 'var(--success-fill)', color: 'var(--on-success)', border: 'none', borderRadius: 'var(--r)', fontSize: 'var(--t2)', fontWeight: 'var(--g3)', cursor: 'pointer', fontFamily: 'var(--font)', flex: 1 },
   datePicker: { padding: '8px 12px', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)', borderRadius: 'var(--r)', background: 'var(--surface)', fontFamily: 'var(--font)', fontSize: 'var(--t2)' },
@@ -73,10 +75,17 @@ const pls = {
     avertir: { background: 'var(--warning-bg)', boxShadow: 'inset 0 0 0 2px var(--warning-text)' },
     refus: { background: 'var(--danger-bg)', boxShadow: 'inset 0 0 0 2px var(--danger-strong)' },
   },
-  enteteGrille: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '4px 12px', marginBottom: 10 },
-  // Ligne d'aide du glisser : lisible d'un coup d'œil (texte plein, filet accent à gauche), sans cadre.
-  aideGrille: { flex: '1 1 260px', minWidth: 0, fontSize: 'var(--t2)', fontWeight: 'var(--g2)', color: 'var(--text)', textAlign: 'left', paddingLeft: 10, borderLeftWidth: 3, borderLeftStyle: 'solid', borderLeftColor: 'var(--btn-bord)' },
-  dateGrille: { flex: '1 1 260px', minWidth: 0, fontSize: 'var(--t1)', color: 'var(--text2)', textAlign: 'right' },
+  // En-tête de la carte de la grille : les filtres collés au contenu, groupes à
+  // gauche, semaine à droite (lot A de l'audit du planning).
+  enteteGrille: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px 12px', marginBottom: 10 },
+  groupesGrille: { minWidth: 0, maxWidth: '100%' },
+  semaineGrille: { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginLeft: 'auto' },
+  horizonGrille: { display: 'flex', gap: 4 },
+  // Coût de la période affichée, en une ligne au-dessus de la grille.
+  ligneCout: { fontSize: 'var(--t2)', color: 'var(--text2)', margin: '0 0 10px', lineHeight: 1.4 },
+  ligneCoutChiffre: { fontFamily: 'var(--font-num)', fontVariantNumeric: 'tabular-nums', color: 'var(--text)' },
+  // Ligne d'aide du glisser, sous la grille : discrète, la tête de la carte reste aux filtres.
+  aideGrille: { marginTop: 10, fontSize: 'var(--t1)', color: 'var(--text2)', lineHeight: 1.5 },
   emptyCell: { height: '100%', minHeight: 58, border: '1px dashed var(--border)', borderRadius: 'var(--r)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
   addHint: { fontSize: 'var(--t3)', color: 'var(--text2)' },
   ptTable: { display: 'flex', flexDirection: 'column' },
@@ -105,13 +114,19 @@ const pls = {
   mobileDayNavCenter: { flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, textAlign: 'center', overflow: 'hidden' },
   mobileDayName: { fontSize: 'var(--t3)', fontWeight: 'var(--g3)', fontFamily: 'var(--font)', maxWidth: '100%', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
   mobileTodayChip: { fontSize: 'var(--t1)', fontWeight: 'var(--g3)', color: 'var(--text)', background: 'var(--selection)', padding: '1px 8px', borderRadius: 'var(--r-full)' },
-  mobileTodayBtn: { width: '100%', minHeight: 44, borderRadius: 'var(--r)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)', background: 'var(--btn-fond)', color: 'var(--btn-texte)', fontSize: 'var(--t2)', fontWeight: 'var(--g3)', cursor: 'pointer', fontFamily: 'var(--font)' },
+  // « Aujourd'hui » et le choix d'un jour, sur une ligne gardée tous les jours.
+  mobileJourChoix: { display: 'flex', alignItems: 'center', gap: 8 },
+  mobileDateInput: { flex: '1 1 auto', minWidth: 0, minHeight: 44, padding: '0 12px', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)', borderRadius: 'var(--r)', background: 'var(--surface)', color: 'var(--text)', fontFamily: 'var(--font)', fontSize: 'var(--t2)' },
+  mobileTodayBtn: { flex: '0 0 auto', padding: '0 16px', minHeight: 44, borderRadius: 'var(--r)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)', background: 'var(--btn-fond)', color: 'var(--btn-texte)', fontSize: 'var(--t2)', fontWeight: 'var(--g3)', cursor: 'pointer', fontFamily: 'var(--font)' },
   // Pointage en un geste depuis la liste desktop / iPad.
   ptAction: { display: 'flex', justifyContent: 'flex-end' },
   ptPointBtn: { minHeight: 44, minWidth: 100, padding: '0 14px', background: 'var(--success-fill)', color: 'var(--on-success)', border: 'none', borderRadius: 'var(--r)', fontSize: 'var(--t2)', fontWeight: 'var(--g3)', cursor: 'pointer', fontFamily: 'var(--font)' },
   // Groupes (Salle, Cuisine, groupes ajoutés) : filtre et titres de section.
   groupeFiltre: { marginBottom: 10, minWidth: 0, maxWidth: '100%' },
   // Bandeau du mode remplissage, collé sous la barre d'actions.
+  // Fenêtre « Un horaire » : chevauchement refusé, absence dite avant d'enregistrer.
+  saisieConflit: { fontSize: 'var(--t2)', color: 'var(--danger-text)', lineHeight: 1.4 },
+  saisieAbsence: { fontSize: 'var(--t2)', color: 'var(--warning-text)', lineHeight: 1.4 },
   remplissage: { display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '10px 0', borderBottom: '2px solid var(--onglet)', fontSize: 'var(--t2)', color: 'var(--text)', position: 'sticky', top: 0, zIndex: 3, background: 'var(--bg)' },
   groupeCompte: { fontSize: 'var(--t1)', fontWeight: 'var(--g3)', color: 'var(--text3)', marginLeft: 4 },
   groupeTitreGrille: { gridColumn: '1 / -1', padding: '10px 12px 6px', fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)', background: 'var(--bg)', borderBottom: '1px solid var(--rule-soft)' },
@@ -183,5 +198,7 @@ const pls = {
   selectionGhostBtn: { padding: '10px 14px', background: 'var(--btn-fond)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)', color: 'var(--btn-texte)', borderRadius: 'var(--r)', fontSize: 'var(--t2)', fontWeight: 'var(--g3)', cursor: 'pointer', fontFamily: 'var(--font)', minHeight: 44 },
   selectionDeleteBtn: { padding: '10px 16px', background: 'var(--danger-fill)', color: 'var(--on-danger)', border: 'none', borderRadius: 'var(--r)', fontSize: 'var(--t2)', fontWeight: 'var(--g3)', cursor: 'pointer', fontFamily: 'var(--font)', minHeight: 44 },
 };
+
+pls.gererBtn = { ...pls.exportBtn, marginLeft: 8 };
 
 export { ccnt, ccntCell, pls };

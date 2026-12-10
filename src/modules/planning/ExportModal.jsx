@@ -7,6 +7,7 @@ import { notifyLegacy } from '../../legacy/legacyApi.js';
 import { messageErreur } from '../../utils/messageErreur.js';
 import { lireAbsences } from './contratsService.js';
 import { soldePersonne } from './soldesHeures.js';
+import { zurichToday } from '../../utils/zurichTime.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Exporter : un seul endroit pour tous les documents du planning. On choisit
@@ -86,7 +87,9 @@ export default function ExportModal({
         let soldes;
         if (contrats && etablissement?.id) {
           const absences = await lireAbsences(etablissement.id, debut, fin);
-          soldes = choisis.map(p => soldePersonne({ userId: p.id, debut, fin, contrats, shifts, absences }));
+          // Un horaire non pointé compte ses heures prévues jusqu'à hier.
+          const aujourdhui = zurichToday();
+          soldes = choisis.map(p => soldePersonne({ userId: p.id, debut, fin, contrats, shifts, absences, aujourdhui }));
         }
         const res = await exporterExcel({ nomFichier: `heures-${base}.xlsx`, debut, fin, personnes: choisis, shifts, nomDe, groupeNomDe, soldes });
         if (!res.lignes) notifyLegacy('Aucun horaire sur cette période : le classeur est vide.', 'warning');
