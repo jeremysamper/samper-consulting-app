@@ -10,7 +10,7 @@
 // servent tant que l'établissement n'a rien réglé.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { dureeHeures } from './dureeHoraire.js';
+import { dureeHeures, dureeMinutes } from './dureeHoraire.js';
 
 // Libellé et couleur de chaque type d'horaire, partout dans le module. Les
 // cases restent sur un fond neutre : le type se lit au filet gauche de 2 px
@@ -95,10 +95,21 @@ export const libelleModele = (m) => {
   return pause ? `${heures}, pause ${pause} min` : heures;
 };
 
-// Deux créneaux se chevauchent-ils ? Bornes adjacentes (fin = début) : non.
-// Un midi et un soir coexistent, le service coupé reste possible.
+// Fin d'un créneau en minutes depuis le début de son jour : son début plus sa
+// durée, pause non déduite, selon la règle de dureeHoraire.js. Une fin avant
+// le début tombe le lendemain (22:00 à 02:00 finit à 26:00, 18:00 à 00:00 à
+// 24:00) ; une fin égale au début ne dure rien, jamais 24 h : l'horaire d'un
+// pointage hors planning naît avec fin = début (migrations 20260930 et
+// 20261122) et ne doit pas occuper toute la journée.
+const finCreneau = (debut, fin) => minutes(debut) + (dureeMinutes(debut, fin) ?? 0);
+
+// Deux créneaux du même jour se chevauchent-ils ? Bornes adjacentes (fin =
+// début) : non. Un midi et un soir coexistent, le service coupé reste possible.
+// Une fin après minuit compte jusqu'au lendemain : 22:00 à 02:00 chevauche
+// 23:00 à 01:00. Les deux créneaux sont lus sur la même date : la nuit d'un
+// horaire de la veille n'est pas comparée ici.
 export const chevauche = (aDebut, aFin, bDebut, bFin) =>
-  minutes(aDebut) < minutes(bFin) && minutes(bDebut) < minutes(aFin);
+  minutes(aDebut) < finCreneau(bDebut, bFin) && minutes(bDebut) < finCreneau(aDebut, aFin);
 
 // Horaires à créer pour poser `modele` chez `userId` le `date`, en laissant de
 // côté les segments qui chevauchent un horaire existant. Retourne
