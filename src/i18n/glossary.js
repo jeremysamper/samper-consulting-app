@@ -22,6 +22,16 @@ import { normalizeSearch } from '../utils/searchText.js';
 import { splitAffixes } from './affixes.js';
 
 export const UI_GLOSSARY = {
+  // Inventaire, lot B : les mots des écarts (10.12.2026).
+  'En baisse': 'Down',
+  'En hausse': 'Up',
+  'Sans changement': 'No change',
+  'Dernier comptage': 'Last count',
+  'Différence': 'Difference',
+  'Différence (CHF)': 'Difference (CHF)',
+  'sous le dernier comptage.': 'below the last count.',
+  'au-dessus du dernier comptage.': 'above the last count.',
+  'Produits comptés comme au dernier comptage.': 'Products counted the same as at the last count.',
   // Inventaire, lot A : refus de la base sur un inventaire validé (09.12.2026).
   "Cet inventaire est validé. La quantité n'est pas enregistrée.": "This inventory is validated. The quantity has not been saved.",
   "Cet inventaire est validé. La modification n'est pas enregistrée.": "This inventory is validated. The change has not been saved.",

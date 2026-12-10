@@ -7,6 +7,7 @@ import { normalizeSearch } from '../../utils/searchText.js';
 import { dateCH, estCompte } from './inventaireLignes.js';
 import { libelleZones, estMultiZone } from './zones.js';
 import ChoixZone from './ChoixZone.jsx';
+import { dernierComptage, difference, syntheseDifferences } from './reglesLotB.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Écarts & valeur : le bloc `#inventaire-print` du module Inventaire, extrait
@@ -53,15 +54,15 @@ export default function EcartsPanel({
     + `2fr 1fr 1fr ${canEditLignes ? 'minmax(124px, 1.6fr)' : '1fr'} 1fr 1.2fr 1.2fr`
     + (canManage ? ' 90px' : '');
 
-  // Synthèse des écarts (écart = stock réel - stock théorique, par ligne
-  // comptée). Le moins et le plus sont chiffrés séparément : leur somme en
-  // valeur absolue, affichée autrefois en négatif sous « Écarts défavorables »,
-  // mêlait les surplus aux manques.
-  const totPositif = (inv.lignes || []).filter(l => l.ecart > 0).length;
-  const totNegatif = (inv.lignes || []).filter(l => l.ecart < 0).length;
-  const totNul = (inv.lignes || []).filter(l => l.ecart === 0).length;
-  const valeurEcartsMoins = (inv.lignes || []).reduce((s, l) => s + Math.min(0, Number(l.ecartValeur) || 0), 0);
-  const valeurEcartsPlus = (inv.lignes || []).reduce((s, l) => s + Math.max(0, Number(l.ecartValeur) || 0), 0);
+  // Différences avec le dernier comptage (lot B, B5) : seules les lignes
+  // comptées qui ont un dernier comptage en ont une. La baisse et la hausse
+  // sont chiffrées séparément : leur somme mêlerait les deux.
+  const synthese = syntheseDifferences(inv.lignes);
+  const totPositif = synthese.hausse;
+  const totNegatif = synthese.baisse;
+  const totNul = synthese.egal;
+  const valeurEcartsMoins = synthese.valeurBaisse;
+  const valeurEcartsPlus = synthese.valeurHausse;
   const nbNonComptes = (inv.lignes || []).filter(l => !estCompte(l)).length;
 
   const deltaValeur = previousInv ? (inv.valeurTotale - previousInv.valeurTotale) : null;
@@ -132,23 +133,23 @@ export default function EcartsPanel({
             </div>
           )}
           <div style={st.kpiCard} className="inv-kpi" data-cadre="">
-            <div style={st.kpiLabel}>Écarts en moins</div>
+            <div style={st.kpiLabel}>En baisse</div>
             <div style={{...st.kpiVal, color: totNegatif ? 'var(--danger-strong)' : 'var(--text2)'}}>
               {valeurEcartsMoins < 0 ? '−' : ''}CHF {chfKpi(Math.abs(valeurEcartsMoins))}
             </div>
-            <div style={st.kpiNote}>{nbProduits(totNegatif)} compté{totNegatif > 1 ? 's' : ''} sous le stock théorique.</div>
+            <div style={st.kpiNote}>{nbProduits(totNegatif)} sous le dernier comptage.</div>
           </div>
           <div style={st.kpiCard} className="inv-kpi" data-cadre="">
-            <div style={st.kpiLabel}>Écarts en plus</div>
+            <div style={st.kpiLabel}>En hausse</div>
             <div style={{...st.kpiVal, color: totPositif ? 'var(--success-strong)' : 'var(--text2)'}}>
               {valeurEcartsPlus > 0 ? '+' : ''}CHF {chfKpi(valeurEcartsPlus)}
             </div>
-            <div style={st.kpiNote}>{nbProduits(totPositif)} compté{totPositif > 1 ? 's' : ''} au-dessus du stock théorique.</div>
+            <div style={st.kpiNote}>{nbProduits(totPositif)} au-dessus du dernier comptage.</div>
           </div>
           <div style={st.kpiCard} className="inv-kpi" data-cadre="">
-            <div style={st.kpiLabel}>Sans écart</div>
-            <div style={{...st.kpiVal, color:'var(--success-text)'}}>{totNul} / {(inv.lignes || []).length}</div>
-            <div style={st.kpiNote}>Produits comptés exactement au stock théorique.</div>
+            <div style={st.kpiLabel}>Sans changement</div>
+            <div style={{...st.kpiVal, color:'var(--success-text)'}}>{totNul} / {synthese.avecDifference}</div>
+            <div style={st.kpiNote}>Produits comptés comme au dernier comptage.</div>
           </div>
         </div>
 
@@ -215,10 +216,12 @@ export default function EcartsPanel({
         <div style={st.tableWrap} className="grid-table-scroll inv-tableau" data-cadre="">
           <div className="grid-table-row" style={{...st.tableHead, gridTemplateColumns: colonnesTableau}}>
             {sel.active && <span className="no-print"/>}
-            <span>Produit</span><span>Catégorie</span><span style={{textAlign:'right'}}>Stock théorique</span><span style={{textAlign:'right'}}>Stock réel</span><span style={{textAlign:'right'}}>Écart</span><span style={{textAlign:'right'}}>Valeur (CHF)</span><span style={{textAlign:'right'}}>Écart valeur</span>{canManage && <span className="no-print"/>}
+            <span>Produit</span><span>Catégorie</span><span style={{textAlign:'right'}}>Dernier comptage</span><span style={{textAlign:'right'}}>Stock réel</span><span style={{textAlign:'right'}}>Différence</span><span style={{textAlign:'right'}}>Valeur (CHF)</span><span style={{textAlign:'right'}}>Différence (CHF)</span>{canManage && <span className="no-print"/>}
           </div>
           {(filtered || []).map(l => {
-            const ecartColor = l.ecart < 0 ? 'var(--danger-strong)' : l.ecart > 0 ? 'var(--success-strong)' : 'var(--text2)';
+            const diff = difference(l);
+            const dernier = dernierComptage(l);
+            const ecartColor = !diff ? 'var(--text2)' : l.ecart < 0 ? 'var(--danger-strong)' : l.ecart > 0 ? 'var(--success-strong)' : 'var(--text2)';
             // Type de la ligne (format d'import Samper) en mots, en texte simple.
             const typeBadge = l.type ? (
               <span style={{ marginLeft: 6, fontSize: 'var(--t1)', fontWeight: 'var(--g1)', color: 'var(--text2)' }}>
@@ -241,7 +244,7 @@ export default function EcartsPanel({
                   <span style={st.catTag}>{l.categorie}</span>
                   {libelleZones(l) && <span style={st.zoneTag}>{libelleZones(l)}</span>}
                 </span>
-                <span style={{...st.cell, textAlign:'right'}}>{l.stockTheo} {l.unite}</span>
+                <span style={{...st.cell, textAlign:'right'}}>{dernier == null ? '-' : `${dernier} ${l.unite}`}</span>
                 <span style={{...st.cellBold, textAlign:'right'}}>
                   {canEditLignes ? (
                     <span style={st.stockSaisie}>
@@ -280,12 +283,12 @@ export default function EcartsPanel({
                     <>{estCompte(l) ? `${l.stockReel} ${l.unite}` : '-'}</>
                   )}
                 </span>
-                <span style={{...st.cell, textAlign:'right', color:ecartColor, fontWeight: 'var(--g2)'}}>{l.ecart == null ? '-' : <>{l.ecart > 0 ? '+' : ''}{l.ecart} {l.unite}</>}</span>
+                <span style={{...st.cell, textAlign:'right', color:ecartColor, fontWeight: 'var(--g2)'}}>{!diff ? '-' : <>{l.ecart > 0 ? '+' : ''}{l.ecart} {l.unite}</>}</span>
                 {/* Number(...) || 0 : une ligne relue de la base n'est pas
                     recalculée au chargement, un champ absent ne doit pas faire
                     tomber tout le module. */}
                 <span style={{...st.cellBold, textAlign:'right'}}>{(Number(l.valeur) || 0).toLocaleString('fr-CH', {minimumFractionDigits:2})}</span>
-                <span style={{...st.cell, textAlign:'right', color:ecartColor, fontWeight: 'var(--g2)'}}>{l.ecart == null ? '-' : <>{l.ecartValeur > 0 ? '+' : ''}{(Number(l.ecartValeur) || 0).toFixed(2)}</>}</span>
+                <span style={{...st.cell, textAlign:'right', color:ecartColor, fontWeight: 'var(--g2)'}}>{!diff ? '-' : <>{l.ecartValeur > 0 ? '+' : ''}{(Number(l.ecartValeur) || 0).toFixed(2)}</>}</span>
                 {canManage && <span className="no-print">{canGererLignes && <button className="btn-suppr-discret" style={st.deleteBtn} onClick={() => onDeleteLine(l.id)}>Supprimer</button>}</span>}
               </div>
             );

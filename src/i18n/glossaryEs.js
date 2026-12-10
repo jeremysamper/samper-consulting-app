@@ -16,6 +16,16 @@
 // ════════════════════════════════════════════════════════════════
 
 export const UI_GLOSSARY_ES = {
+  // Inventaire, lot B : les mots des écarts (10.12.2026).
+  'En baisse': 'A la baja',
+  'En hausse': 'Al alza',
+  'Sans changement': 'Sin cambios',
+  'Dernier comptage': 'Último recuento',
+  'Différence': 'Diferencia',
+  'Différence (CHF)': 'Diferencia (CHF)',
+  'sous le dernier comptage.': 'por debajo del último recuento.',
+  'au-dessus du dernier comptage.': 'por encima del último recuento.',
+  'Produits comptés comme au dernier comptage.': 'Productos contados igual que en el último recuento.',
   // Inventaire, lot A : refus de la base sur un inventaire validé (09.12.2026).
   "Cet inventaire est validé. La quantité n'est pas enregistrée.": "Este inventario está validado. La cantidad no se ha guardado.",
   "Cet inventaire est validé. La modification n'est pas enregistrée.": "Este inventario está validado. La modificación no se ha guardado.",

@@ -21,6 +21,16 @@
 // ════════════════════════════════════════════════════════════════
 
 export const UI_GLOSSARY_DE = {
+  // Inventaire, lot B : les mots des écarts (10.12.2026).
+  'En baisse': 'Gesunken',
+  'En hausse': 'Gestiegen',
+  'Sans changement': 'Unverändert',
+  'Dernier comptage': 'Letzte Zählung',
+  'Différence': 'Differenz',
+  'Différence (CHF)': 'Differenz (CHF)',
+  'sous le dernier comptage.': 'unter der letzten Zählung.',
+  'au-dessus du dernier comptage.': 'über der letzten Zählung.',
+  'Produits comptés comme au dernier comptage.': 'Produkte wie bei der letzten Zählung gezählt.',
   // Inventaire, lot A : refus de la base sur un inventaire validé (09.12.2026).
   "Cet inventaire est validé. La quantité n'est pas enregistrée.": "Diese Inventur ist validiert. Die Menge wurde nicht gespeichert.",
   "Cet inventaire est validé. La modification n'est pas enregistrée.": "Diese Inventur ist validiert. Die Änderung wurde nicht gespeichert.",

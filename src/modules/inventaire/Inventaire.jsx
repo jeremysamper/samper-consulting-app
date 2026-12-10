@@ -33,6 +33,7 @@ import {
   ligneDepuisProduit, ligneLibre, lignesReprises,
 } from './inventaireLignes.js';
 import { avecZones, zoneSuggeree, zonesOf, estMultiZone, sommeParZone } from './zones.js';
+import { dernierComptage, difference } from './reglesLotB.js';
 import { appliquerModifLigne, valeursAjout, valeursZones } from './modifsLignes.js';
 import { datePoseeDe, phraseDatePosee, proposerDateDuJour } from './dateInventaire.js';
 import { PHRASE_UNITE_REMISE, arrondi12, prixPourUnite, suiteChangementUnite } from './unitesInventaire.js';
@@ -1373,8 +1374,14 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
     const rows = (invCourant()?.lignes || []).filter(l => sel.ids.has(l.id));
     if (!rows.length) return;
     setBulkBusy(true);
-    const headers = ['Produit', 'Catégorie', 'Unité', 'Stock théorique', 'Stock réel', 'Écart', 'Prix unitaire (CHF)', 'Valeur (CHF)', 'Écart valeur (CHF)'];
-    const data = rows.map(l => [l.produit, l.categorie, l.unite, l.stockTheo, l.stockReel, l.ecart, l.prixUnit, l.valeur, l.ecartValeur]);
+    // Lot B, B5 : les mots disent ce que les chiffres sont ; un dernier comptage
+    // ou une différence absents s'écrivent « - », jamais 0.
+    const headers = ['Produit', 'Catégorie', 'Unité', 'Dernier comptage', 'Stock réel', 'Différence', 'Prix unitaire (CHF)', 'Valeur (CHF)', 'Différence (CHF)'];
+    const data = rows.map(l => {
+      const dernier = dernierComptage(l);
+      const diff = difference(l);
+      return [l.produit, l.categorie, l.unite, dernier == null ? '-' : dernier, l.stockReel, diff ? diff.quantite : '-', l.prixUnit, l.valeur, diff ? diff.valeur : '-'];
+    });
     try {
       await exportRowsToXlsx(`inventaire-${inv.date}.xlsx`, 'Inventaire', headers, data, [28, 18, 8, 14, 12, 10, 16, 14, 16]);
       notifyLegacy(`${rows.length} ligne(s) exportée(s) en Excel.`, 'success');
@@ -1601,7 +1608,9 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
     const XLSX = await import('xlsx'); // chargé à la demande (hors bundle du module)
     const wb = XLSX.utils.book_new();
     const rows = [
-      ['Produit', 'Catégorie', 'Stock théorique', 'Stock réel', 'Unité', 'Prix unitaire (CHF)'],
+      // La troisième colonne s'appelait « Stock théorique » : l'import lit les
+      // colonnes par leur position, un classeur déjà rempli s'importe toujours.
+      ['Produit', 'Catégorie', 'Dernier comptage', 'Stock réel', 'Unité', 'Prix unitaire (CHF)'],
       ['Filet de bœuf CH', 'Viandes', 15, 14.2, 'kg', 48.00],
       ['Tomates cerises bio', 'Légumes', 8, 7.5, 'kg', 6.80],
       ['Beurre doux 250g', 'Produits laitiers', 12, 12, 'pcs', 3.20],
@@ -1616,7 +1625,7 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
       ['Instructions d\'utilisation du template inventaire'],
       [''],
       ['1. Remplissez une ligne par produit dans la feuille "Inventaire"'],
-      ['2. Colonnes requises : Produit, Catégorie, Stock théorique, Stock réel, Unité, Prix unitaire'],
+      ['2. Colonnes requises : Produit, Catégorie, Dernier comptage, Stock réel, Unité, Prix unitaire'],
       ['3. Catégories suggérées : Viandes, Poissons, Légumes, Fruits, Produits laitiers, Féculents, Épicerie, Boissons, Autres'],
       ['4. Unités acceptées : g, kg, ml, L, pcs, btl, cs, cc'],
       ['5. Importez le fichier via le bouton "Importer XLSX" dans le module Inventaire'],
