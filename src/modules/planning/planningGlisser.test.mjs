@@ -36,6 +36,15 @@ test('chevauchement chez la cible : refus avec le conflit', () => {
   assert.equal(r.etat, 'refus');
 });
 
+test('service de nuit vers une case qui a un service après minuit : refus « chevauche »', () => {
+  const nuit = h('n1', 'marco', '2026-11-03', '22:00', '02:00', { typeShift: 'soir' });
+  const tard = h('t1', 'lucie', '2026-11-03', '23:00', '01:00', { typeShift: 'soir' });
+  const r = regleDepot({ horaire: nuit, cible: { userId: 'lucie', date: '2026-11-03' }, existants: [nuit, tard] });
+  assert.equal(r.bloque, 'chevauche');
+  assert.equal(r.conflit, tard);
+  assert.equal(r.etat, 'refus');
+});
+
 test('bornes adjacentes (15:00 / 15:00) : permis', () => {
   const apresMidi = h('a1', 'lucie', '2026-11-03', '15:00', '18:00');
   const r = regleDepot({ horaire: midiMarco, cible: { userId: 'lucie', date: '2026-11-03' }, existants: [midiMarco, apresMidi] });
