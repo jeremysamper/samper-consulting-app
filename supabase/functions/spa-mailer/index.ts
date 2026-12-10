@@ -1063,9 +1063,6 @@ async function actionPublique(req: Request, sb: Admin, cfg: Cfg, action: string,
   const heure = String(body.heure || '');
   const naissance = String(body.dateNaissance || '');
   const consentement = body.consentement === true;
-  // Table choisie sur le plan (facultative) : un id de salle_tables, revérifié
-  // par resa_reserver_en_ligne. Rien de plus n'est cru du client.
-  const table = typeof body.table === 'string' && /^[0-9a-z-]{1,64}$/i.test(body.table) ? body.table : '';
 
   // Robots : champ piège rempli ou formulaire envoyé en moins de 3 secondes.
   // La durée est mesurée par la page elle-même (performance.now), pas par
@@ -1434,6 +1431,9 @@ async function actionTablePublique(req: Request, sb: Admin, cfg: Cfg, action: st
   // Case « actualités et bons cadeaux » : décochée par défaut côté page, seul
   // un true explicite vaut accord.
   const consentement = body.consentement === true;
+  // Table choisie sur le plan (facultative) : un id de salle_tables, revérifié
+  // par resa_reserver_en_ligne. Rien de plus n'est cru du client.
+  const table = typeof body.table === 'string' && /^[0-9a-z-]{1,64}$/i.test(body.table) ? body.table : '';
 
   // Robots : même règle que pour le spa (champ piège, moins de 3 secondes).
   const dureeSaisie = Number(body.dureeSaisie || 0);
