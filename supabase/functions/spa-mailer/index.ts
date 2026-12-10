@@ -53,9 +53,11 @@
 // Ces actions ne renvoient jamais le nom d'un autre client. Anti-abus : champ
 // piège, durée de saisie minimale, puis plafonds par adresse IP (hachée, lue
 // dans cf-connecting-ip), par e-mail et par maison, comptés en base sous
-// verrou (demande_en_ligne_admettre, migration 20261210). L'accusé de
-// réception ne reprend aucun texte saisi par le visiteur. Une fiche client qui
-// existait avant l'appel n'est ni désarchivée ni réinscrite aux actualités.
+// verrou (demande_en_ligne_inscrire, migrations 20261210 et 20261210b). Une
+// demande qui échoue sur une erreur du serveur est notée « echec » au journal
+// et ne compte pas. L'accusé de réception ne reprend aucun texte saisi par le
+// visiteur. Une fiche client qui existait avant l'appel n'est ni désarchivée ni
+// réinscrite aux actualités.
 //
 // Réservation d'une table en ligne (module Réservations, migration 20260929),
 // même principe, page /table/<adresse> :
@@ -1008,9 +1010,16 @@ async function hacher(texte: string) {
 // ── Garde des demandes reçues du site (spa et tables) ─────────────
 // Les plafonds sont comptés et la demande inscrite au journal
 // spa_demandes_en_ligne d'un seul geste, en base, sous verrou par maison
-// (demande_en_ligne_admettre) : deux demandes simultanées ne passent pas
-// toutes deux sous un plafond.
-const PLAFONDS_DEMANDES = { ipHeure: 5, emailJour: 3, maisonHeure: 30, maisonJour: 100 };
+// (demande_en_ligne_inscrire) : deux demandes simultanées ne passent pas
+// toutes deux sous un plafond. L'issue est ensuite posée sur la ligne
+// (demande_en_ligne_conclure) : reservee, refusee (refus métier) ou echec
+// (erreur du serveur). Une demande en échec ne compte pas dans les plafonds :
+// une panne ne bloque pas le visiteur qui réessaie. Deux bornes larges
+// comptent tout, échecs compris (ipHeureTotal, maisonJourTotal) : pendant une
+// panne, le journal ne se remplit pas sans fin. Une demande restée sans issue
+// compte, et la veille du matin la signale (alerts-evaluator, règle
+// demandes_en_ligne).
+const PLAFONDS_DEMANDES = { ipHeure: 5, emailJour: 3, maisonHeure: 30, maisonJour: 100, ipHeureTotal: 20, maisonJourTotal: 300 };
 
 // Adresse du visiteur : celle que la passerelle pose dans cf-connecting-ip,
 // comme pour la commande QR et l'appel serveur (x-forwarded-for n'est pas
@@ -1021,31 +1030,79 @@ function ipVisiteur(req: Request): string | null {
   return ip && ip.length <= 64 ? ip : null;
 }
 
-// 'ok' : demande admise et inscrite au journal. 'plafond' : un plafond est
-// atteint. 'erreur' : base muette ou en erreur, la demande est refusée.
-async function admettreDemande(sb: Admin, req: Request, etabId: string, email: string): Promise<'ok' | 'plafond' | 'erreur'> {
+type InscriptionDemande = { etat: 'ok'; id: number } | { etat: 'plafond' } | { etat: 'erreur' };
+type IssueDemande = 'reservee' | 'refusee' | 'echec';
+
+// 'ok' : demande admise et inscrite au journal, avec le numéro de sa ligne.
+// 'plafond' : un plafond est atteint. 'erreur' : base muette ou en erreur, la
+// demande est refusée.
+async function inscrireDemande(sb: Admin, req: Request, etabId: string, nature: 'spa' | 'table', email: string): Promise<InscriptionDemande> {
   const ip = ipVisiteur(req);
   const ipHash = ip ? await hacher(`${ip}:${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')?.slice(-16) || 'spa'}`) : null;
-  const { data, error } = await sb.rpc('demande_en_ligne_admettre', {
+  const { data, error } = await sb.rpc('demande_en_ligne_inscrire', {
     p_etablissement_id: etabId,
+    p_nature: nature,
     p_ip_hash: ipHash,
     p_email: email,
     p_plafond_ip_heure: PLAFONDS_DEMANDES.ipHeure,
     p_plafond_email_jour: PLAFONDS_DEMANDES.emailJour,
     p_plafond_maison_heure: PLAFONDS_DEMANDES.maisonHeure,
     p_plafond_maison_jour: PLAFONDS_DEMANDES.maisonJour,
+    p_plafond_ip_heure_total: PLAFONDS_DEMANDES.ipHeureTotal,
+    p_plafond_maison_jour_total: PLAFONDS_DEMANDES.maisonJourTotal,
   });
   if (error) {
-    console.error('[spa-mailer] demande_en_ligne_admettre', error);
-    return 'erreur';
+    console.error('[spa-mailer] demande_en_ligne_inscrire', error);
+    return { etat: 'erreur' };
   }
-  if (data === 'ok') return 'ok';
-  if (data === 'ip' || data === 'email' || data === 'maison') {
-    console.warn('[spa-mailer] demande_retenue', JSON.stringify({ etabId, raison: data }));
-    return 'plafond';
+  const reponse = data?.reponse;
+  const id = Number(data?.id);
+  if (reponse === 'ok' && Number.isSafeInteger(id) && id > 0) return { etat: 'ok', id };
+  if (reponse === 'ip' || reponse === 'email' || reponse === 'maison') {
+    console.warn('[spa-mailer] demande_retenue', JSON.stringify({ etabId, raison: reponse }));
+    return { etat: 'plafond' };
   }
-  console.error('[spa-mailer] demande_en_ligne_admettre, réponse inattendue', data);
-  return 'erreur';
+  console.error('[spa-mailer] demande_en_ligne_inscrire, réponse inattendue', data);
+  return { etat: 'erreur' };
+}
+
+// Pose l'issue sur la ligne du journal. Ne lève jamais : une issue qui n'a pas
+// pu être posée laisse la ligne sans issue, comptée par les plafonds et
+// signalée par la veille.
+async function conclureDemande(sb: Admin, id: number, issue: IssueDemande): Promise<void> {
+  try {
+    const { error } = await sb.rpc('demande_en_ligne_conclure', { p_id: id, p_issue: issue });
+    if (error) console.error('[spa-mailer] demande_en_ligne_conclure', error);
+  } catch (e) {
+    console.error('[spa-mailer] demande_en_ligne_conclure', e);
+  }
+}
+
+// Appelle la réservation et pose l'issue de la demande, une seule fois :
+// refusee sur un refus métier ({ erreur }), reservee sur une réservation
+// posée ({ reservation_id }), echec sur une erreur du serveur, une réponse
+// inattendue ou une exception levée pendant l'appel (le finally). Rend null
+// sur une erreur du serveur ; une exception est relancée après l'issue.
+async function reserverAvecIssue<T extends { erreur?: string; reservation_id?: string }>(
+  sb: Admin, demandeId: number, nom: string, appel: () => PromiseLike<{ data: T | null; error: unknown }>,
+): Promise<T | null> {
+  let posee = false;
+  const conclure = async (issue: IssueDemande) => {
+    if (posee) return;
+    posee = true;
+    await conclureDemande(sb, demandeId, issue);
+  };
+  try {
+    const { data, error } = await appel();
+    if (error || !(data?.erreur || data?.reservation_id)) {
+      console.error(`[spa-mailer] ${nom}`, error || data);
+      return null;
+    }
+    await conclure(data.erreur ? 'refusee' : 'reservee');
+    return data;
+  } finally {
+    await conclure('echec');
+  }
 }
 
 // E-mail transactionnel (pas de lien de désinscription : ce n'est pas de la
@@ -1134,24 +1191,23 @@ async function actionPublique(req: Request, sb: Admin, cfg: Cfg, action: string,
   if (!libres.includes(heure)) return json({ error: 'Ce créneau vient d\'être pris. Choisissez-en un autre.', code: 'creneau_pris' }, 409);
 
   // Plafonds par adresse IP, par e-mail et par maison.
-  const admise = await admettreDemande(sb, req, etab.id, email);
-  if (admise === 'erreur') {
+  const inscription = await inscrireDemande(sb, req, etab.id, 'spa', email);
+  if (inscription.etat === 'erreur') {
     return json({ error: 'La demande n\'a pas pu être enregistrée. Réessayez ou appelez le spa.' }, 500);
   }
-  if (admise !== 'ok') {
+  if (inscription.etat !== 'ok') {
     return json({ error: 'Trop de demandes en peu de temps. Merci d\'appeler directement le spa.' }, 429);
   }
 
-  const { data: r, error } = await sb.rpc('spa_reserver_en_ligne', {
+  const r = await reserverAvecIssue(sb, inscription.id, 'spa_reserver_en_ligne', () => sb.rpc('spa_reserver_en_ligne', {
     p_etab: etab.id, p_soin: soin.id, p_date: date, p_heure: heure,
     p_prenom: prenom, p_nom: nom, p_email: email, p_telephone: telephone,
     p_date_naissance: naissance || null, p_consentement: consentement, p_message: message || null,
-  });
-  if (error) {
-    console.error('[spa-mailer] spa_reserver_en_ligne', error);
+  }));
+  if (!r) {
     return json({ error: 'La demande n\'a pas pu être enregistrée. Réessayez ou appelez le spa.' }, 500);
   }
-  if (r?.erreur) {
+  if (r.erreur) {
     const messages: Record<string, string> = {
       creneau_pris: 'Ce créneau vient d\'être pris. Choisissez-en un autre.',
       horaire: 'Ce créneau est en dehors des heures d\'ouverture.',
@@ -1498,26 +1554,25 @@ async function actionTablePublique(req: Request, sb: Admin, cfg: Cfg, action: st
   }
 
   // Plafonds par adresse IP, par e-mail et par maison (journal partagé avec le spa).
-  const admise = await admettreDemande(sb, req, etab.id, email);
-  if (admise === 'erreur') {
+  const inscription = await inscrireDemande(sb, req, etab.id, 'table', email);
+  if (inscription.etat === 'erreur') {
     return json({ error: 'La réservation n\'a pas pu être enregistrée. Réessayez ou appelez le restaurant.' }, 500);
   }
-  if (admise !== 'ok') {
+  if (inscription.etat !== 'ok') {
     return json({ error: 'Trop de demandes en peu de temps. Merci d\'appeler directement le restaurant.' }, 429);
   }
 
-  const { data: r, error } = await sb.rpc('resa_reserver_en_ligne', {
+  const r = await reserverAvecIssue(sb, inscription.id, 'resa_reserver_en_ligne', () => sb.rpc('resa_reserver_en_ligne', {
     p_etab: etab.id, p_date: date, p_service: service, p_heure: heure, p_couverts: couverts,
     p_nom: `${prenom} ${nom}`, p_telephone: telephone, p_email: email, p_message: message || null,
     // Seulement quand une table est choisie : sans elle, l'appel reste celui
     // d'avant le lot L9 (fonctionne aussi sur une base sans la migration).
     ...(table ? { p_table: table } : {}),
-  });
-  if (error) {
-    console.error('[spa-mailer] resa_reserver_en_ligne', error);
+  }));
+  if (!r) {
     return json({ error: 'La réservation n\'a pas pu être enregistrée. Réessayez ou appelez le restaurant.' }, 500);
   }
-  if (r?.erreur) {
+  if (r.erreur) {
     const messages: Record<string, string> = {
       creneau_pris: 'Cette heure vient d\'être prise. Choisissez-en une autre.',
       complet: 'Ce service est complet. Choisissez un autre moment.',
@@ -1613,6 +1668,18 @@ async function completerFicheClient(sb: Admin, reservationId: string, prenom: st
 }
 
 // ── Handler ───────────────────────────────────────────────────────
+// Une exception levée dans une action publique rend une erreur 500 que la page
+// sait lire (avec les en-têtes CORS), jamais une réponse coupée : le visiteur
+// distingue une panne (500) d'un refus pour abus (429).
+async function sansException(action: string, qui: string, faire: () => Promise<Response>): Promise<Response> {
+  try {
+    return await faire();
+  } catch (e) {
+    console.error('[spa-mailer] action publique', action, e);
+    return json({ error: `Le service ne répond pas pour le moment. Réessayez dans un instant ou appelez ${qui}.` }, 500);
+  }
+}
+
 Deno.serve(async (req: Request) => appliquerCors(req, await traiter(req)));
 
 async function traiter(req: Request): Promise<Response> {
@@ -1657,13 +1724,13 @@ async function traiter(req: Request): Promise<Response> {
   // ── Réservation d'une table en ligne : publique, par adresse (slug) ──
   if (action.startsWith('public_table_')) {
     if (!['public_table_infos', 'public_table_creneaux', 'public_table_reserver'].includes(action)) return json({ error: 'Action inconnue.' }, 400);
-    return actionTablePublique(req, sb, cfg, action, body);
+    return await sansException(action, 'le restaurant', () => actionTablePublique(req, sb, cfg, action, body));
   }
 
   // ── Réservation en ligne : publique, par adresse de réservation (slug) ──
   if (action.startsWith('public_')) {
     if (!['public_infos', 'public_creneaux', 'public_reserver'].includes(action)) return json({ error: 'Action inconnue.' }, 400);
-    return actionPublique(req, sb, cfg, action, body);
+    return await sansException(action, 'le spa', () => actionPublique(req, sb, cfg, action, body));
   }
 
   // ── Cron : tous les établissements dont l'envoi est actif ──

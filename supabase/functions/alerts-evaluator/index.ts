@@ -32,6 +32,7 @@ import { evalStock }          from './evaluators/stock.ts';
 import { evalVentes }         from './evaluators/ventes.ts';
 import { evalPertes }         from './evaluators/pertes.ts';
 import { evalPersonnalisee }  from './evaluators/personnalisee.ts';
+import { evalDemandesEnLigne } from './evaluators/demandes-en-ligne.ts';
 import type { AlertItem, AlertRule, EvalResult } from './types.ts';
 import { appliquerCors } from '../_shared/cors.ts';
 
@@ -92,6 +93,7 @@ async function evaluate(
     case 'ventes_inactives':         return evalVentes(sb, rule);
     case 'pertes_elevees':           return evalPertes(sb, rule);
     case 'personnalisee':            return evalPersonnalisee(sb, rule);
+    case 'demandes_en_ligne':        return evalDemandesEnLigne(sb, rule);
     default:
       console.warn(`[alerts] rule_type inconnu : ${rule.rule_type}`);
       return { shouldFire: false };
