@@ -49,12 +49,12 @@ export default function CodePinPersonnel() {
             <Input
               type="password" inputMode="numeric" autoComplete="off" maxLength={4}
               value={code} onChange={(e) => setCode(chiffres(e.target.value))}
-              placeholder="Nouveau code" aria-label="Nouveau code" style={st.champ}
+              placeholder="Nouveau code" aria-label="Nouveau code" style={champStyle(code)}
             />
             <Input
               type="password" inputMode="numeric" autoComplete="off" maxLength={4}
               value={encore} onChange={(e) => setEncore(chiffres(e.target.value))}
-              placeholder="Le même code" aria-label="Confirmer le code" style={st.champ}
+              placeholder="Le même code" aria-label="Confirmer le code" style={champStyle(encore)}
             />
             <div style={st.actions}>
               <Btn variant="primary" onClick={enregistrer} disabled={envoi}>{envoi ? 'Enregistrement…' : 'Enregistrer'}</Btn>
@@ -72,9 +72,14 @@ export default function CodePinPersonnel() {
   );
 }
 
+// L'espacement des points ne vaut que pour le code saisi : le texte indicatif
+// garde l'écriture courante et tient dans le champ.
+const champStyle = (valeur) => (valeur
+  ? { width: 150, fontSize: 'var(--t3)', letterSpacing: '0.3em' }
+  : { width: 150, fontSize: 'var(--t2)' });
+
 const st = {
   formulaire: { display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginTop: 8 },
-  champ: { width: 150, fontSize: 'var(--t3)', letterSpacing: '0.3em' },
   actions: { display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 },
   message: { margin: '8px 0 0', fontSize: 'var(--t2)' },
 };

@@ -21,9 +21,10 @@ export const CLE_SESSION_PIN = 'sc_session_pin';
 // Jeton du poste d'une tablette partagée (lu et écrit par postePartage.js).
 export const CLE_POSTE = 'sc_poste_partage';
 const CLE_PROFIL = 'sc_profile_snapshot';
-// Une marque posée juste avant l'ouverture de la session ne connaît pas
-// encore la personne (code d'invitation) : elle ne vaut que ce délai.
-const MARQUE_SANS_PERSONNE_MS = 2 * 60 * 1000;
+// Une marque posée juste avant l'ouverture de la session ne connaît encore ni
+// la personne (code d'invitation) ni l'heure de fin rendue par le serveur :
+// sans elles, elle ne vaut que ce délai (postePartage.js ferme ensuite).
+export const DELAI_OUVERTURE_PIN_MS = 2 * 60 * 1000;
 
 export async function purgerSessionAppareil() {
   try { effacerChoix(); } catch { /* rien à effacer */ }
@@ -61,5 +62,5 @@ export function estSessionPin(userId) {
   const m = lireSessionPin();
   if (!m) return false;
   if (m.userId) return !userId || String(m.userId) === String(userId);
-  return Date.now() - Number(m.depuis || 0) < MARQUE_SANS_PERSONNE_MS;
+  return Date.now() - Number(m.depuis || 0) < DELAI_OUVERTURE_PIN_MS;
 }

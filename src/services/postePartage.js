@@ -10,7 +10,7 @@
 
 import { AUTH_STORAGE_KEY, supabase } from './supabase.js';
 import { readText, removeStorageKeys, UI_STORAGE_KEYS, writeJson } from '../utils/storage.js';
-import { CLE_POSTE, ecrireSessionPin, effacerSessionPin, lireSessionPin, purgerSessionAppareil } from './sessionAppareil.js';
+import { CLE_POSTE, DELAI_OUVERTURE_PIN_MS, ecrireSessionPin, effacerSessionPin, lireSessionPin, purgerSessionAppareil } from './sessionAppareil.js';
 import { couperPushAppareil } from './pushNotifications.js';
 
 export { CLE_POSTE };
@@ -66,24 +66,29 @@ export function ecouterPoste(rappel) {
   };
 }
 
+// Drapeau lu par React (useSyncExternalStore).
+function drapeau() {
+  let valeur = false;
+  const abonnes = new Set();
+  return {
+    lire: () => valeur,
+    poser: (v) => { valeur = v; abonnes.forEach((rappel) => rappel()); },
+    ecouter: (rappel) => { abonnes.add(rappel); return () => abonnes.delete(rappel); },
+  };
+}
+
 // Ouverture d'une session en cours (entre le code et la confirmation) : l'app
 // garde l'écran « Qui êtes-vous ? » tant que la session n'est pas bornée.
-let ouverture = false;
-const abonnesOuverture = new Set();
+const ouverture = drapeau();
+const poserOuverture = ouverture.poser;
+export const ouvertureEnCours = ouverture.lire;
+export const ecouterOuverture = ouverture.ecouter;
 
-function poserOuverture(valeur) {
-  ouverture = valeur;
-  abonnesOuverture.forEach((rappel) => rappel());
-}
-
-export function ouvertureEnCours() {
-  return ouverture;
-}
-
-export function ecouterOuverture(rappel) {
-  abonnesOuverture.add(rappel);
-  return () => abonnesOuverture.delete(rappel);
-}
+// Fermeture en cours (changement de personne, fin de session) : l'app ne
+// montre plus rien de la personne jusqu'au rechargement.
+const fermeture = drapeau();
+export const fermetureEnCours = fermeture.lire;
+export const ecouterFermeture = fermeture.ecouter;
 
 export function horsLigne() {
   return typeof navigator !== 'undefined' && navigator.onLine === false;
@@ -140,16 +145,29 @@ export async function listerPersonnes() {
   return suivreErreurPoste(r);
 }
 
+// Ferme la session sur ce poste seulement : les autres appareils de la
+// personne restent ouverts. Fermer ne demande pas le réseau : sans lui, ou
+// sans réponse du serveur sous quelques secondes, le jeton de session quitte
+// le poste quand même. Le serveur coupe la session à sa borne de 4 h.
+const ATTENTE_FERMETURE_MS = 4000;
+
 async function fermerSessionLocale() {
-  let erreur = null;
-  try {
-    // Ce poste seulement : les autres appareils de la personne restent ouverts.
-    ({ error: erreur } = await supabase.auth.signOut({ scope: 'local' }));
-  } catch (e) {
-    erreur = e;
+  let fermee = false;
+  if (!horsLigne()) {
+    let minuteur = null;
+    try {
+      const delai = new Promise((resoudre) => {
+        minuteur = setTimeout(() => resoudre({ error: 'DELAI' }), ATTENTE_FERMETURE_MS);
+      });
+      const r = await Promise.race([supabase.auth.signOut({ scope: 'local' }), delai]);
+      fermee = !r?.error;
+    } catch {
+      fermee = false;
+    } finally {
+      clearTimeout(minuteur);
+    }
   }
-  // Serveur injoignable ou session déjà refusée : le jeton ne reste pas sur le poste.
-  if (erreur) removeStorageKeys([AUTH_STORAGE_KEY]);
+  if (!fermee) removeStorageKeys([AUTH_STORAGE_KEY]);
 }
 
 async function ouvrirSession(poste, tokenHash, userId) {
@@ -212,50 +230,93 @@ export function changerMonPin(nouveauPin) {
 
 // ── Changer de personne ─────────────────────────────────────────────────────
 // La session se ferme sur ce poste, rien de la personne ne reste lisible, puis
-// l'app repart de zéro sur la liste des prénoms. Sans réseau, rien ne change.
+// l'app repart de zéro sur la liste des prénoms. Avec ou sans réseau : seule
+// l'entrée de la personne suivante attend le serveur.
 
 let changementEnCours = false;
 
 async function repartirSurLaListe() {
-  await fermerSessionLocale();
-  await purgerSessionAppareil();
-  // La personne suivante arrive sur sa propre page d'accueil.
-  removeStorageKeys([UI_STORAGE_KEYS.page]);
-  window.location.reload();
+  fermeture.poser(true);
+  try {
+    await fermerSessionLocale();
+    await purgerSessionAppareil();
+    // La personne suivante arrive sur sa propre page d'accueil.
+    removeStorageKeys([UI_STORAGE_KEYS.page]);
+  } finally {
+    window.location.reload();
+  }
 }
 
 export async function changerDePersonne() {
-  if (horsLigne()) return { ok: false, erreur: 'HORS_LIGNE' };
-  if (changementEnCours) return { ok: true };
+  if (changementEnCours) return;
   changementEnCours = true;
   await repartirSurLaListe();
-  return { ok: true };
 }
 
-// Fin de la session PIN à l'heure dite (4 h, heure de Zurich), même si le
-// jeton d'accès vit encore. Sans réseau la personne continue ; la fin se
-// rejoue au retour du réseau et au retour au premier plan.
-export function surveillerFinSessionPin(userId) {
+// ── Fin de la session PIN ───────────────────────────────────────────────────
+// La marque de session (sessionAppareil.js) dit quand la session se ferme.
+// Elle se ferme sur ce poste, avec ou sans réseau :
+// - à l'heure de fin rendue par confirmer (4 h, heure de Zurich) ;
+// - si cette heure n'est pas arrivée dans les 2 minutes qui suivent
+//   l'ouverture (application coupée entre le code et la confirmation) : une
+//   session que le poste n'a jamais vue bornée ne reste pas ouverte ;
+// - si la marque nomme une autre personne que la session.
+// Le serveur coupe de son côté les sessions confirmées et celles ouvertes par
+// code puis jamais confirmées (purge de 4 h 05).
+
+function etatSessionPin(userId, maintenant = Date.now()) {
   const m = lireSessionPin();
-  if (!m || !m.expireLe || (m.userId && String(m.userId) !== String(userId))) return () => {};
-  const fin = Date.parse(m.expireLe);
-  if (!Number.isFinite(fin)) return () => {};
+  if (!m) return { etat: 'aucune' };
+  if (m.userId && String(m.userId) !== String(userId)) return { etat: 'a-fermer' };
+  if (m.userId && m.expireLe) {
+    const fin = Date.parse(m.expireLe);
+    if (!Number.isFinite(fin) || maintenant >= fin) return { etat: 'a-fermer' };
+    return { etat: 'ouverte', dans: fin - maintenant };
+  }
+  const reste = Number(m.depuis) + DELAI_OUVERTURE_PIN_MS - maintenant;
+  return reste > 0 ? { etat: 'ouverte', dans: reste } : { etat: 'a-fermer' };
+}
+
+// Lu au rendu : l'app ne montre rien d'une session à fermer.
+export function sessionPinAFermer(userId) {
+  return etatSessionPin(userId).etat === 'a-fermer';
+}
+
+export function surveillerFinSessionPin(userId) {
+  if (!lireSessionPin()) return () => {};
   let minuteur = null;
   const verifier = () => {
-    if (Date.now() < fin || horsLigne()) return;
-    changerDePersonne();
+    clearTimeout(minuteur);
+    const { etat, dans } = etatSessionPin(userId);
+    if (etat === 'a-fermer') changerDePersonne();
+    else if (etat === 'ouverte') minuteur = setTimeout(verifier, Math.min(dans + 1000, 2147483647));
   };
-  const reste = fin - Date.now();
-  if (reste > 0) minuteur = setTimeout(verifier, Math.min(reste + 1000, 2147483647));
-  else verifier();
+  verifier();
+  // Une tablette en veille fige les minuteurs : la fin se rejoue au réveil.
   const surVisible = () => { if (document.visibilityState === 'visible') verifier(); };
-  window.addEventListener('online', verifier);
   document.addEventListener('visibilitychange', surVisible);
   return () => {
     clearTimeout(minuteur);
-    window.removeEventListener('online', verifier);
     document.removeEventListener('visibilitychange', surVisible);
   };
+}
+
+// Sans session gardée sur l'appareil, aucune marque ne reste : une marque ne
+// vaut que pour l'ouverture en cours ou pour la session qu'elle borne. Restée
+// d'une ouverture interrompue, elle fermerait la session suivante. Au
+// démarrage hors ligne, la session expirée reste dans le stockage, et sa
+// marque avec elle : la fin se rejoue au retour du réseau.
+export function installerNettoyageMarquePin() {
+  try {
+    const { data } = supabase.auth.onAuthStateChange((evenement) => {
+      if (evenement !== 'SIGNED_OUT' && evenement !== 'INITIAL_SESSION') return;
+      if (ouvertureEnCours() || readText(AUTH_STORAGE_KEY, '')) return;
+      if (lireSessionPin()) effacerSessionPin();
+    });
+    return () => data?.subscription?.unsubscribe();
+  } catch {
+    return () => {};
+  }
 }
 
 // ── RPC des postes et des codes ─────────────────────────────────────────────

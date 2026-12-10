@@ -33,7 +33,7 @@ import { startEtagesSync } from './services/offline/etagesSync.js';
 import { startCaisseSync } from './services/offline/caisseSync.js';
 import { purgeEtabDataCaches } from './services/offline/offlineCaches.js';
 import { purgerSessionAppareil } from './services/sessionAppareil.js';
-import { changerDePersonne, lirePoste, surveillerFinSessionPin } from './services/postePartage.js';
+import { changerDePersonne, installerNettoyageMarquePin, lirePoste, sessionPinAFermer, surveillerFinSessionPin } from './services/postePartage.js';
 import { messageErreur } from './utils/messageErreur.js';
 import { Btn } from './components/ui/index.jsx';
 
@@ -156,14 +156,18 @@ export default function App() {
   // Tablette partagée (mode PIN) : poste de cet appareil et ouverture d'une
   // session par code en cours. Sur un poste, la connexion par mot de passe
   // reste à un toucher de la liste des prénoms.
-  const { poste, ouverture } = usePostePartage();
+  const { poste, ouverture, fermeture } = usePostePartage();
   const [motDePasse, setMotDePasse] = useState(false);
   useEffect(() => { if (auth.profile) setMotDePasse(false); }, [auth.profile]);
-  // Session ouverte par code : elle se ferme à son heure de fin (4 h, Zurich).
+  // Session ouverte par code : elle se ferme à son heure de fin (4 h, Zurich),
+  // ou aussitôt si ce poste ne l'a jamais vue bornée par le serveur, avec ou
+  // sans réseau, et même si le poste a été oublié entre-temps.
   useEffect(() => {
-    if (!auth.profile || !poste || ouverture) return undefined;
+    if (!auth.profile || ouverture) return undefined;
     return surveillerFinSessionPin(auth.profile.id);
-  }, [auth.profile, poste, ouverture]);
+  }, [auth.profile, ouverture]);
+  // Une marque de session PIN ne survit pas à la session qu'elle borne.
+  useEffect(() => installerNettoyageMarquePin(), []);
 
   useEffect(() => {
     installToastGlobals();
@@ -330,10 +334,9 @@ export default function App() {
   async function handleLogout() {
     // Tablette partagée : se déconnecter, c'est changer de personne. La session
     // se ferme sur ce poste seulement (le téléphone de la personne reste
-    // ouvert), puis la page repart sur la liste des prénoms.
+    // ouvert), avec ou sans réseau, puis la page repart sur la liste des prénoms.
     if (lirePoste()) {
-      const r = await changerDePersonne();
-      if (!r.ok) notify('Pas de réseau. Changer de personne demande une connexion.', 'warning');
+      await changerDePersonne();
       return;
     }
     try {
@@ -391,6 +394,10 @@ export default function App() {
       />
     );
   } else if (auth.loading) {
+    content = null;
+  } else if (fermeture || (auth.profile && !ouverture && sessionPinAFermer(auth.profile.id))) {
+    // Session qui se ferme (changement de personne, fin d'une session PIN) :
+    // rien de la personne ne reste à l'écran jusqu'au rechargement.
     content = null;
   } else if (!auth.profile || (poste && ouverture && !auth.mfa)) {
     // Tablette partagée sans session : « Qui êtes-vous ? ». La session ouverte

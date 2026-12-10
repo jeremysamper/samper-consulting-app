@@ -8739,7 +8739,6 @@ export const UI_GLOSSARY_ES = {
   "Comptes affichés enregistrés.": "Cuentas mostradas guardadas.",
   "Votre code PIN est changé.": "Su código PIN se ha cambiado.",
   "Votre code à 4 chiffres pour entrer sur les tablettes partagées de la maison. Il ne sert pas à la borne de pointage.": "Su código de 4 cifras para entrar en las tabletas compartidas de la casa. No sirve para el terminal de fichaje.",
-  "Pas de réseau. Changer de personne demande une connexion.": "Sin red. Cambiar de persona necesita conexión.",
   "Changer de personne": "Cambiar de persona",
   "Changer": "Cambiar",
   "Tablette partagée et codes PIN": "Tableta compartida y códigos PIN",
