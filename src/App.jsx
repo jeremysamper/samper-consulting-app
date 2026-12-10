@@ -4,14 +4,15 @@ import { ToastContainer, installToastGlobals, notify } from './components/toast/
 import AppLayout from './layouts/AppLayout.jsx';
 import { ContexteApparence } from './components/apparence/ContexteApparence.jsx';
 import Auth from './modules/auth/Auth.jsx';
+import QuiEtesVous from './modules/auth/QuiEtesVous.jsx';
 import ResetPassword from './modules/auth/ResetPassword.jsx';
 import LegacyModuleHost, { prefetchCommonModules } from './modules/LegacyModuleHost.jsx';
 import { useAuth } from './hooks/useAuth.js';
 import { useVueRole } from './hooks/useVueRole.js';
 import VueRole from './components/vueRole/VueRole.jsx';
-import { effacerChoix } from './services/vueRole.js';
 import { usePasswordRecovery } from './hooks/usePasswordRecovery.js';
 import { useCurrentEtablissement } from './hooks/useCurrentEtablissement.js';
+import { usePostePartage } from './hooks/usePostePartage.js';
 import { useIsMobile } from './hooks/useIsMobile.js';
 import { useShellMode } from './hooks/useShellMode.js';
 import SafeModule from './legacy/SafeModule.jsx';
@@ -30,8 +31,9 @@ import { startInventaireSync } from './services/offline/inventaireSync.js';
 import { startHaccpReleveSync } from './services/offline/haccpReleveSync.js';
 import { startEtagesSync } from './services/offline/etagesSync.js';
 import { startCaisseSync } from './services/offline/caisseSync.js';
-import { purgeAllDataCaches, purgeEtabDataCaches } from './services/offline/offlineCaches.js';
-import { clearTranslationCache } from './i18n/domTranslator.js';
+import { purgeEtabDataCaches } from './services/offline/offlineCaches.js';
+import { purgerSessionAppareil } from './services/sessionAppareil.js';
+import { changerDePersonne, lirePoste, surveillerFinSessionPin } from './services/postePartage.js';
 import { messageErreur } from './utils/messageErreur.js';
 import { Btn } from './components/ui/index.jsx';
 
@@ -151,6 +153,17 @@ export default function App() {
   // Coque : barre latérale (ordinateur) ou page d'accueil tactile (tablette,
   // téléphone). Décision distincte d'isMobile, qui reste le seuil des modules.
   const shellMode = useShellMode();
+  // Tablette partagée (mode PIN) : poste de cet appareil et ouverture d'une
+  // session par code en cours. Sur un poste, la connexion par mot de passe
+  // reste à un toucher de la liste des prénoms.
+  const { poste, ouverture } = usePostePartage();
+  const [motDePasse, setMotDePasse] = useState(false);
+  useEffect(() => { if (auth.profile) setMotDePasse(false); }, [auth.profile]);
+  // Session ouverte par code : elle se ferme à son heure de fin (4 h, Zurich).
+  useEffect(() => {
+    if (!auth.profile || !poste || ouverture) return undefined;
+    return surveillerFinSessionPin(auth.profile.id);
+  }, [auth.profile, poste, ouverture]);
 
   useEffect(() => {
     installToastGlobals();
@@ -315,17 +328,23 @@ export default function App() {
   }, []);
 
   async function handleLogout() {
+    // Tablette partagée : se déconnecter, c'est changer de personne. La session
+    // se ferme sur ce poste seulement (le téléphone de la personne reste
+    // ouvert), puis la page repart sur la liste des prénoms.
+    if (lirePoste()) {
+      const r = await changerDePersonne();
+      if (!r.ok) notify('Pas de réseau. Changer de personne demande une connexion.', 'warning');
+      return;
+    }
     try {
       const pendingPunches = getPendingPunchCount();
       await auth.signOut();
-      effacerChoix();
-      dbService.getDb()?.clearUserSettingsCache?.();
-      // Purge des caches SW de données : un autre utilisateur de cet appareil
-      // ne doit rien pouvoir relire hors-ligne. La file de punches (IndexedDB)
-      // est conservée : elle repartira à la prochaine session de ce compte.
-      purgeAllDataCaches();
-      // Même raison : le cache de traduction contient des noms de recettes.
-      clearTranslationCache();
+      // Purge commune avec le changement de personne (sessionAppareil.js) :
+      // vue choisie, réglages en cache, caches de données du service worker,
+      // cache de traduction (noms de recettes), copie du profil. La file de
+      // punches (IndexedDB) est conservée : elle repartira à la prochaine
+      // session de ce compte.
+      await purgerSessionAppareil();
       // Page mémorisée pour la prochaine connexion sur cet appareil : la page
       // d'accueil de la coque (gros boutons en tactile, tableau de bord sinon).
       setPage(pageAccueil(currentEtablissement.current, getPermissionsForRole(auth.profile?.role), shellMode));
@@ -373,8 +392,14 @@ export default function App() {
     );
   } else if (auth.loading) {
     content = null;
-  } else if (!auth.profile) {
-    content = <Auth bonCadeau={BON_DU_LIEN} onSignIn={auth.signIn} onResetPassword={auth.resetPassword} mfa={auth.mfa} onVerifyMfa={auth.verifyMfa} onCancelMfa={auth.signOut} onNavigateToDashboard={() => setPage(pageAccueil(null, {}, shellMode))} />;
+  } else if (!auth.profile || (poste && ouverture && !auth.mfa)) {
+    // Tablette partagée sans session : « Qui êtes-vous ? ». La session ouverte
+    // par code n'entre dans l'app qu'une fois bornée par le serveur.
+    if (poste && !auth.mfa && !motDePasse && !BON_DU_LIEN) {
+      content = <QuiEtesVous poste={poste} onMotDePasse={() => setMotDePasse(true)} />;
+    } else {
+      content = <Auth bonCadeau={BON_DU_LIEN} tablettePartagee={Boolean(poste)} onRevenirTablette={poste && !auth.mfa ? () => setMotDePasse(false) : null} onSignIn={auth.signIn} onResetPassword={auth.resetPassword} mfa={auth.mfa} onVerifyMfa={auth.verifyMfa} onCancelMfa={auth.signOut} onNavigateToDashboard={() => setPage(pageAccueil(null, {}, shellMode))} />;
+    }
   } else if (auth.profile.actif === false) {
     content = <DisabledAccount onLogout={handleLogout} />;
   } else if (legacyState.loading) {

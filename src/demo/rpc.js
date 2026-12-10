@@ -9,6 +9,7 @@ import { portionRendue } from '../modules/caisse/rupture.js';
 import { creerRpcControles, refusChambrePrete } from './gardesControles.js';
 import { evaluerCandidats, trierCandidats } from '../modules/remplacements/regles.js';
 import { creerRpcInventaire } from './rpcInventaire.js';
+import { creerRpcPin } from './pinDemo.js';
 
 const heureZurich = () => new Intl.DateTimeFormat('fr-CH', { timeZone: 'Europe/Zurich', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(new Date());
 const jourZurich = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Zurich', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -380,6 +381,8 @@ function relierIngredients(ctx, a) {
 // sur les interventions de ménage.
 const CONTROLES = creerRpcControles({ uuid, maintenant, deriver: deriverMenageDemo });
 const INVENTAIRE = creerRpcInventaire({ ErreurRpc });
+// Mode PIN (10.12.2026) : tablettes partagées et codes d'invitation, pinDemo.js.
+const PIN = creerRpcPin({ ErreurRpc });
 
 const RPC = {
   ...CONTROLES.rpc,
@@ -544,6 +547,7 @@ const RPC = {
   // Inventaire : les trois fonctions de comptage, avec les règles du lot A
   // (statuts, refus sur un inventaire validé, date posée, unités) : rpcInventaire.js.
   ...INVENTAIRE,
+  ...PIN,
 
   // KDS : la démo n'est reliée à aucune caisse Lightspeed.
   kds_lightspeed_actif() { return false; },

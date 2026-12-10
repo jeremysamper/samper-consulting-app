@@ -1,0 +1,413 @@
+import { useCallback, useEffect, useState } from 'react';
+import { notify } from '../../../components/toast/index.js';
+import { Btn, Input } from '../../../components/ui/index.jsx';
+import { BoutonActions, Fenetre, st as fst } from '../../../components/ui/Fenetres.jsx';
+import { usePostePartage } from '../../../hooks/usePostePartage.js';
+import FenetreCodePin, { phraseDoubleAuth } from '../../auth/FenetreCodePin.jsx';
+import { messageRpcPin } from '../../auth/messagesPin.js';
+import { ouvrirCompte } from '../../../services/navigationService.js';
+import {
+  definirComptesAffiches,
+  listerPostes,
+  niveauSession,
+  oublierPoste,
+  personnesPinMaison,
+  renouvelerPoste,
+  revoquerPoste,
+  verrouillerCetteTablette,
+} from '../../../services/postePartage.js';
+import { profileService } from '../../../services/supabase.js';
+import { zurichDateHeure } from '../../../utils/zurichTime.js';
+import { Ligne, ui } from './reglagesUi.jsx';
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Section « Tablette partagée » (Cet appareil), pour le consultant et les
+// patrons : verrouiller cette tablette pour 30 jours (double authentification
+// exigée par la base), la renouveler, la révoquer, choisir les comptes qu'elle
+// affiche ; les autres tablettes de la maison ; les codes PIN de l'équipe.
+// Contrat : § 5 du document d'architecture du mode PIN (10.12.2026). La base
+// refuse d'elle-même ce que l'écran ne propose pas.
+// ─────────────────────────────────────────────────────────────────────────────
+
+function jour(iso) {
+  if (!iso) return '';
+  try { return zurichDateHeure(iso).date; } catch { return ''; }
+}
+
+function nomPersonne(p) {
+  return [p?.prenom, p?.nom].filter(Boolean).join(' ') || p?.email || '';
+}
+
+function etatPoste(p) {
+  if (p.revoque_le) return { texte: 'Révoquée le', valeur: jour(p.revoque_le) };
+  const fin = Date.parse(p.expire_le);
+  if (Number.isFinite(fin) && fin <= Date.now()) return { texte: 'Échue le', valeur: jour(p.expire_le) };
+  return { texte: "Verrouillée jusqu'au", valeur: jour(p.expire_le) };
+}
+
+function Valeur({ texte, valeur }) {
+  return (
+    <>
+      <span>{texte}</span>{valeur ? <> <span data-no-translate="">{valeur}</span></> : null}
+    </>
+  );
+}
+
+export default function SectionTablettePartagee({ user, etablissement }) {
+  const { poste } = usePostePartage();
+  const etabId = etablissement?.id != null ? String(etablissement.id) : null;
+  const [niveau, setNiveau] = useState(null);
+  const [postes, setPostes] = useState(null);
+  const [pins, setPins] = useState([]);
+  const [equipe, setEquipe] = useState([]);
+  const [erreur, setErreur] = useState(null);
+  const [nom, setNom] = useState('');
+  const [fenetre, setFenetre] = useState(null);
+  const [enCours, setEnCours] = useState(false);
+  const aal2 = niveau === 'aal2';
+
+  const charger = useCallback(async () => {
+    if (!etabId) return;
+    setErreur(null);
+    try {
+      const [listePostes, listePins, profils] = await Promise.all([
+        listerPostes(etabId),
+        personnesPinMaison(etabId),
+        profileService.listProfiles(),
+      ]);
+      setPostes(listePostes);
+      setPins(listePins);
+      setEquipe((profils || [])
+        .filter((p) => p && p.actif !== false && p.role !== 'consultant' && (p.etablissementIds || []).map(String).includes(etabId))
+        .sort((a, b) => nomPersonne(a).localeCompare(nomPersonne(b), 'fr')));
+    } catch (err) {
+      setErreur(messageRpcPin(err));
+      setPostes([]);
+    }
+  }, [etabId]);
+
+  useEffect(() => {
+    let actif = true;
+    niveauSession().then((n) => { if (actif) setNiveau(n); });
+    charger();
+    return () => { actif = false; };
+  }, [charger]);
+
+  // Cette tablette révoquée ailleurs : elle n'est plus une tablette partagée.
+  useEffect(() => {
+    if (!poste || !postes) return;
+    const local = postes.find((p) => String(p.id) === String(poste.posteId));
+    if (local?.revoque_le) oublierPoste();
+  }, [poste, postes]);
+
+  if (!etabId) {
+    return <div style={ui.liste}><div style={ui.aide}>Choisissez d&apos;abord une maison dans la barre du haut.</div></div>;
+  }
+
+  const posteLocal = poste && postes ? postes.find((p) => String(p.id) === String(poste.posteId)) || null : null;
+  const autresPostes = (postes || []).filter((p) => !p.revoque_le && (!poste || String(p.id) !== String(poste.posteId)));
+  const pinDe = (userId) => pins.find((x) => String(x.user_id) === String(userId)) || null;
+
+  const exiger2fa = () => {
+    notify(phraseDoubleAuth(user?.role), 'warning');
+  };
+
+  const renouveler = async (p) => {
+    if (!aal2) { exiger2fa(); return; }
+    try {
+      const fin = await renouvelerPoste(p.id);
+      notify(fin ? 'Verrouillage renouvelé pour 30 jours.' : 'Verrouillage renouvelé.', 'success');
+      charger();
+    } catch (err) {
+      notify(messageRpcPin(err), 'error');
+    }
+  };
+
+  const gerer = (p, local) => (
+    <BoutonActions
+      id={`poste-${p.id}`}
+      label="Gérer"
+      style={{ ...fst.secondaire, minHeight: 40, padding: '0 16px' }}
+      titre="Gérer la tablette"
+      sousTitre={<span data-no-translate="">{p.nom || 'Tablette'}</span>}
+      sections={[{
+        items: [
+          { titre: 'Renouveler pour 30 jours', detail: 'Le verrouillage repart de ce jour.', onClick: () => renouveler(p) },
+          { titre: 'Comptes affichés', detail: 'Les prénoms que la tablette propose.', onClick: () => setFenetre({ type: 'comptes', poste: p }) },
+          { titre: 'Révoquer', detail: 'La tablette revient à la connexion par mot de passe.', danger: true, onClick: () => (aal2 ? setFenetre({ type: 'revoquer', poste: p, local }) : exiger2fa()) },
+        ],
+      }]}
+    />
+  );
+
+  const ligneDoubleAuth = (
+    <div style={s.alerte}>
+      <span>{phraseDoubleAuth(user?.role)}</span>
+      {user?.role === 'consultant' && (
+        <div style={{ marginTop: 10 }}>
+          <Btn variant="ghost" onClick={() => ouvrirCompte('mon_compte')} style={ui.btn44}>Ouvrir Mon compte</Btn>
+        </div>
+      )}
+    </div>
+  );
+
+  return (
+    <div style={ui.liste}>
+      {erreur && <div style={{ ...s.alerte, marginBottom: 8 }} role="alert">{erreur}</div>}
+
+      {/* Cette tablette */}
+      {poste ? (
+        <Ligne
+          titre="Cette tablette est verrouillée"
+          aide={(
+            <>
+              <span data-no-translate="">{poste.nom || posteLocal?.nom || 'Tablette'}</span>
+              <br />
+              <Valeur {...(posteLocal ? etatPoste(posteLocal) : { texte: "Verrouillée jusqu'au", valeur: jour(poste.expireLe) })} />
+            </>
+          )}
+        >
+          {gerer(posteLocal || { id: poste.posteId, nom: poste.nom, expire_le: poste.expireLe, comptes_affiches: null }, true)}
+        </Ligne>
+      ) : (
+        <Ligne
+          colonne
+          titre="Verrouiller cette tablette"
+          aide="Pendant 30 jours, la tablette affiche les prénoms de l'équipe. Chacun entre avec son code à 4 chiffres. Votre session se ferme aussitôt."
+        >
+          {niveau === null ? null : aal2 ? (
+            <form
+              style={s.formulaire}
+              onSubmit={(e) => { e.preventDefault(); setFenetre({ type: 'verrouiller' }); }}
+            >
+              <label style={fst.label} htmlFor="tablette-nom">Nom de la tablette</label>
+              <div style={s.rangee}>
+                <Input id="tablette-nom" value={nom} onChange={(e) => setNom(e.target.value.slice(0, 40))} placeholder="Tablette cuisine" style={{ flex: '1 1 220px', minHeight: 44, fontSize: 'var(--t2)' }} />
+                <Btn type="submit" variant="primary" style={ui.btn44}>Verrouiller pour 30 jours</Btn>
+              </div>
+            </form>
+          ) : ligneDoubleAuth}
+        </Ligne>
+      )}
+
+      {/* Autres tablettes de la maison */}
+      {autresPostes.length > 0 && (
+        <>
+          <div style={s.sousTitre}>Tablettes de la maison</div>
+          {autresPostes.map((p) => (
+            <Ligne key={p.id} titre={<span data-no-translate="">{p.nom || 'Tablette'}</span>} aide={<Valeur {...etatPoste(p)} />}>
+              {gerer(p, false)}
+            </Ligne>
+          ))}
+        </>
+      )}
+
+      {/* Codes PIN de l'équipe */}
+      <div style={s.sousTitre}>Codes PIN de l&apos;équipe</div>
+      {postes === null ? (
+        <div style={{ ...ui.aide, padding: '12px 0' }} role="status">Chargement…</div>
+      ) : equipe.length === 0 ? (
+        <div style={{ ...ui.aide, padding: '12px 0' }}>Aucune personne de l&apos;équipe dans cette maison.</div>
+      ) : equipe.map((p, i) => {
+        const etat = pinDe(p.id);
+        const invitation = etat?.invitation_expire_le && Date.parse(etat.invitation_expire_le) > Date.now()
+          ? zurichDateHeure(etat.invitation_expire_le)
+          : null;
+        return (
+          <Ligne
+            key={p.id}
+            derniere={i === equipe.length - 1}
+            titre={<span data-no-translate="">{nomPersonne(p)}</span>}
+            aide={etat?.a_un_pin
+              ? 'Code actif'
+              : invitation
+                ? <Valeur texte="Invitation valable jusqu'au" valeur={`${invitation.date}, ${invitation.heure}`} />
+                : 'Aucun code'}
+          >
+            <Btn variant="ghost" onClick={() => setFenetre({ type: 'pin', personne: p, aPin: Boolean(etat?.a_un_pin) })} style={ui.btn44}>Code PIN</Btn>
+          </Ligne>
+        );
+      })}
+
+      {fenetre?.type === 'verrouiller' && (
+        <Fenetre
+          id="tablette-verrouiller"
+          titre="Verrouiller cette tablette ?"
+          onClose={() => { if (!enCours) setFenetre(null); }}
+          pied={(
+            <>
+              <button type="button" style={fst.secondaire} onClick={() => setFenetre(null)} disabled={enCours}>Annuler</button>
+              <button
+                type="button"
+                style={fst.primaire}
+                disabled={enCours}
+                onClick={async () => {
+                  setEnCours(true);
+                  try {
+                    await verrouillerCetteTablette(etabId, nom);
+                  } catch (err) {
+                    setEnCours(false);
+                    notify(messageRpcPin(err), 'error');
+                  }
+                }}
+              >
+                {enCours ? 'Verrouillage…' : 'Verrouiller'}
+              </button>
+            </>
+          )}
+        >
+          <div style={s.texte}>
+            <span>Nom de la tablette :</span> <span data-no-translate="">{nom.trim() || 'Tablette'}</span>
+          </div>
+          <div style={fst.remarque}>Votre session se ferme. La tablette affiche ensuite la liste des prénoms pendant 30 jours.</div>
+        </Fenetre>
+      )}
+
+      {fenetre?.type === 'revoquer' && (
+        <Fenetre
+          id="tablette-revoquer"
+          titre="Révoquer cette tablette ?"
+          sousTitre={<span data-no-translate="">{fenetre.poste.nom || 'Tablette'}</span>}
+          onClose={() => { if (!enCours) setFenetre(null); }}
+          pied={(
+            <>
+              <button type="button" style={fst.secondaire} onClick={() => setFenetre(null)} disabled={enCours}>Annuler</button>
+              <button
+                type="button"
+                style={{ ...fst.primaire, background: 'var(--danger-bg-soft)', color: 'var(--danger-text)' }}
+                disabled={enCours}
+                onClick={async () => {
+                  setEnCours(true);
+                  try {
+                    await revoquerPoste(fenetre.poste.id);
+                    notify('Tablette révoquée.', 'success');
+                    setFenetre(null);
+                    charger();
+                  } catch (err) {
+                    notify(messageRpcPin(err), 'error');
+                  } finally {
+                    setEnCours(false);
+                  }
+                }}
+              >
+                {enCours ? 'Révocation…' : 'Révoquer'}
+              </button>
+            </>
+          )}
+        >
+          <div style={s.texte}>La liste des prénoms disparaît de cette tablette, et les sessions ouvertes par code s&apos;y ferment.</div>
+          <div style={fst.remarque}>Pour s&apos;y connecter ensuite, il faudra un mot de passe, jusqu&apos;au prochain verrouillage.</div>
+        </Fenetre>
+      )}
+
+      {fenetre?.type === 'comptes' && (
+        <FenetreComptes
+          poste={fenetre.poste}
+          equipe={equipe}
+          pinDe={pinDe}
+          onClose={() => setFenetre(null)}
+          onEnregistre={() => { setFenetre(null); charger(); }}
+        />
+      )}
+
+      {fenetre?.type === 'pin' && (
+        <FenetreCodePin
+          personne={fenetre.personne}
+          etablissementId={etabId}
+          aPin={fenetre.aPin}
+          aal2={aal2}
+          role={user?.role}
+          onClose={() => setFenetre(null)}
+          onCree={charger}
+        />
+      )}
+    </div>
+  );
+}
+
+// Comptes affichés sur une tablette : « Tout le monde » par défaut (null), ou
+// une liste choisie. La base ferme aussi l'entrée aux comptes non choisis.
+function FenetreComptes({ poste, equipe, pinDe, onClose, onEnregistre }) {
+  const initiaux = Array.isArray(poste.comptes_affiches) ? poste.comptes_affiches.map(String) : null;
+  const [tous, setTous] = useState(initiaux === null);
+  const [choisis, setChoisis] = useState(() => new Set(initiaux || []));
+  const [enCours, setEnCours] = useState(false);
+  const [message, setMessage] = useState(null);
+
+  const basculer = (id) => {
+    setChoisis((avant) => {
+      const suite = new Set(avant);
+      if (suite.has(id)) suite.delete(id); else suite.add(id);
+      return suite;
+    });
+  };
+
+  const enregistrer = async () => {
+    if (!tous && choisis.size === 0) {
+      setMessage('Choisissez au moins une personne, ou « Tout le monde ».');
+      return;
+    }
+    setEnCours(true);
+    try {
+      await definirComptesAffiches(poste.id, tous ? null : [...choisis]);
+      notify('Comptes affichés enregistrés.', 'success');
+      onEnregistre();
+    } catch (err) {
+      setEnCours(false);
+      notify(messageRpcPin(err), 'error');
+    }
+  };
+
+  return (
+    <Fenetre
+      id="tablette-comptes"
+      titre="Comptes affichés"
+      sousTitre={<span data-no-translate="">{poste.nom || 'Tablette'}</span>}
+      onClose={onClose}
+      largeur={500}
+      pied={(
+        <>
+          <button type="button" style={fst.secondaire} onClick={onClose} disabled={enCours}>Annuler</button>
+          <button type="button" style={fst.primaire} onClick={enregistrer} disabled={enCours}>{enCours ? 'Enregistrement…' : 'Enregistrer'}</button>
+        </>
+      )}
+    >
+      <label style={s.case}>
+        <input type="checkbox" checked={tous} onChange={(e) => { setTous(e.target.checked); setMessage(null); }} style={s.coche} />
+        <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <span style={s.caseTitre}>Tout le monde</span>
+          <span style={fst.remarque}>Chaque personne de la maison qui a un code.</span>
+        </span>
+      </label>
+      {!tous && (
+        <div style={s.listeCases}>
+          {equipe.map((p) => {
+            const sansCode = !pinDe(p.id)?.a_un_pin;
+            return (
+              <label key={p.id} style={s.case}>
+                <input type="checkbox" checked={choisis.has(String(p.id))} onChange={() => { basculer(String(p.id)); setMessage(null); }} style={s.coche} />
+                <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+                  <span style={s.caseTitre} data-no-translate="">{nomPersonne(p)}</span>
+                  {sansCode && <span style={fst.remarque}>Pas encore de code</span>}
+                </span>
+              </label>
+            );
+          })}
+        </div>
+      )}
+      {message && <div style={s.alerte} role="alert">{message}</div>}
+    </Fenetre>
+  );
+}
+
+const s = {
+  sousTitre: { fontSize: 'var(--t1)', fontWeight: 'var(--g2)', color: 'var(--text2)', marginTop: 22, paddingBottom: 2 },
+  formulaire: { display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 },
+  rangee: { display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' },
+  texte: { fontSize: 'var(--t2)', color: 'var(--text)', lineHeight: 1.5 },
+  alerte: { borderLeftWidth: 2, borderLeftStyle: 'solid', borderLeftColor: 'var(--warning-bd)', paddingLeft: 12, fontSize: 'var(--t2)', color: 'var(--text)', lineHeight: 1.5 },
+  listeCases: { display: 'flex', flexDirection: 'column', borderTopWidth: 1, borderTopStyle: 'solid', borderTopColor: 'var(--rule-soft)' },
+  case: { display: 'flex', alignItems: 'flex-start', gap: 12, minHeight: 44, padding: '10px 2px', cursor: 'pointer', borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-soft)', boxSizing: 'border-box' },
+  coche: { width: 20, height: 20, marginTop: 1, flexShrink: 0, accentColor: 'var(--accent)' },
+  caseTitre: { fontSize: 'var(--t2)', fontWeight: 'var(--g2)', color: 'var(--text)' },
+};

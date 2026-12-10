@@ -12,6 +12,7 @@
 // - IA : jamais d'appel à ai-proxy.
 import { executer, erreurPg, uuid } from './postgrest.js';
 import { decompterPortions, executerRpc, jetonTableDemo, portionsDeLigne } from './rpc.js';
+import { consommerJetonPin, fonctionConnexionPin } from './pinDemo.js';
 import { creerBase } from './donnees/index.js';
 import EMPREINTE_JEU from 'virtual:demo-empreinte';
 import { ETAB, EQUIPE, ROLES_DEMO, aujourdhui, jour, instant } from './donnees/base.js';
@@ -85,13 +86,20 @@ function utilisateurAuth(profil) {
   };
 }
 
-export function fabriquerSession(userId) {
+// methode : 'password' (connexion ordinaire) ou 'otp' (session ouverte par
+// code PIN sur une tablette partagée, mode PIN). La patronne de démo a la
+// double authentification (aal2) pour montrer le verrouillage d'une tablette ;
+// en production, seul le consultant l'a. Une session PIN reste en aal1, et son
+// jeton de renouvellement garde sa méthode.
+export function fabriquerSession(userId, { methode = 'password' } = {}) {
   const profil = EQUIPE.find((u) => u.id === userId) || EQUIPE[0];
   const maintenant = Math.floor(Date.now() / 1000);
   const exp = maintenant + 365 * 24 * 3600;
+  const pin = methode === 'otp';
+  const aal = !pin && profil.role === 'patron' ? 'aal2' : 'aal1';
   const jeton = [
     b64url({ alg: 'HS256', typ: 'JWT' }),
-    b64url({ sub: profil.id, aud: 'authenticated', role: 'authenticated', email: profil.email, exp, iat: maintenant, aal: 'aal1', amr: [{ method: 'password', timestamp: maintenant }], session_id: 'demo-' + profil.id, is_anonymous: false }),
+    b64url({ sub: profil.id, aud: 'authenticated', role: 'authenticated', email: profil.email, exp, iat: maintenant, aal, amr: [{ method: pin ? 'otp' : 'password', timestamp: maintenant }], session_id: 'demo-' + (pin ? 'pin-' : '') + profil.id, is_anonymous: false }),
     'demo',
   ].join('.');
   return {
@@ -99,9 +107,18 @@ export function fabriquerSession(userId) {
     token_type: 'bearer',
     expires_in: exp - maintenant,
     expires_at: exp,
-    refresh_token: 'demo-renouvellement-' + profil.id,
+    refresh_token: (pin ? 'demo-pin-renouvellement-' : 'demo-renouvellement-') + profil.id,
     user: utilisateurAuth(profil),
   };
+}
+
+// Session gardée dans le stockage isolé (clé de supabase-js), ou null.
+function sessionGardee() {
+  try {
+    return JSON.parse(window.localStorage.getItem('samper-auth') || 'null');
+  } catch {
+    return null;
+  }
 }
 
 // ── Base en mémoire ──────────────────────────────────────────────────────────
@@ -123,15 +140,18 @@ function chargerBase() {
   return creerBase(optionsBase);
 }
 
+function sauverMaintenant() {
+  clearTimeout(minuterieSauvegarde);
+  try {
+    STOCKAGE.setItem(cleBase(), JSON.stringify({ version: versionBase(), tables: db }));
+  } catch (e) {
+    console.warn('[Démo] La base ne tient plus dans le stockage de l\'onglet ; elle reste en mémoire.', e);
+  }
+}
+
 function sauverPlusTard() {
   clearTimeout(minuterieSauvegarde);
-  minuterieSauvegarde = setTimeout(() => {
-    try {
-      STOCKAGE.setItem(cleBase(), JSON.stringify({ version: versionBase(), tables: db }));
-    } catch (e) {
-      console.warn('[Démo] La base ne tient plus dans le stockage de l\'onglet ; elle reste en mémoire.', e);
-    }
-  }, 400);
+  minuterieSauvegarde = setTimeout(sauverMaintenant, 400);
 }
 
 export function oublierBase() {
@@ -694,7 +714,16 @@ function repondreAuth(chemin, methode, url, corps, entetes) {
       userId = EQUIPE.find((u) => u.email === email)?.id || ROLES_DEMO.find((r) => r.role === roleCourant())?.userId;
     }
     sessionUid = userId;
-    return reponse(200, fabriquerSession(userId));
+    const pin = type !== 'password' && String(corps?.refresh_token || '').startsWith('demo-pin-');
+    return reponse(200, fabriquerSession(userId, { methode: pin ? 'otp' : 'password' }));
+  }
+  // Mode PIN : le token_hash rendu par connexion-pin ouvre une session, une fois.
+  if (chemin === '/auth/v1/verify') {
+    const userId = consommerJetonPin(db, corps?.token_hash);
+    sauverMaintenant();
+    if (!userId) return reponse(403, { code: 403, error_code: 'otp_expired', msg: 'Le lien de connexion a expiré ou a déjà servi.' });
+    sessionUid = userId;
+    return reponse(200, fabriquerSession(userId, { methode: 'otp' }));
   }
   if (chemin === '/auth/v1/user') {
     const claims = lireJeton(entetes.get('Authorization'));
@@ -712,7 +741,14 @@ function repondreAuth(chemin, methode, url, corps, entetes) {
 
 const IA_FERMEE = { error: 'L\'assistant IA n\'est pas ouvert dans la démo. Il l\'est dans l\'application.' };
 
-async function repondreFonction(nom, corps) {
+async function repondreFonction(nom, corps, entetes) {
+  // Mode PIN : doublure de la fonction, sur la base de la démo (pinDemo.js).
+  // Statut 200 pour toute réponse { ok }, refus compris, comme la vraie.
+  if (nom === 'connexion-pin') {
+    const r = fonctionConnexionPin(db, corps, lireJeton(entetes?.get('Authorization')));
+    sauverMaintenant();
+    return reponse(r.erreur === 'REQUETE_INVALIDE' ? 400 : 200, r);
+  }
   if (nom === 'ai-proxy') {
     const tache = corps?.task;
     if (tache === 'translate') {
@@ -808,15 +844,18 @@ async function servir(url, input, init) {
   await new Promise((ok) => setTimeout(ok, 20 + Math.random() * 40));
 
   if (chemin.startsWith('/auth/v1/')) return repondreAuth(chemin, methode, url, corps, entetes);
-  if (chemin.startsWith('/functions/v1/')) return repondreFonction(chemin.slice('/functions/v1/'.length).split('/')[0], corps);
+  if (chemin.startsWith('/functions/v1/')) return repondreFonction(chemin.slice('/functions/v1/'.length).split('/')[0], corps, entetes);
   if (chemin.startsWith('/storage/v1/')) return repondreStockage(chemin, methode);
   if (chemin.startsWith('/realtime/v1/')) return reponse(200, {});
   if (chemin.startsWith('/rest/v1/rpc/')) {
     const nom = chemin.slice('/rest/v1/rpc/'.length);
     const args = methode === 'GET' ? Object.fromEntries(url.searchParams) : (corps || {});
     try {
-      const r = executerRpc(contexte(), nom, args);
-      sauverPlusTard();
+      // Le jeton de la session (aal, méthode) sert aux gardes du mode PIN.
+      const ctx = { ...contexte(), jwt: lireJeton(entetes.get('Authorization')) };
+      const r = executerRpc(ctx, nom, args);
+      // Mode PIN : verrouiller une tablette recharge la page aussitôt après.
+      if (/^(poste_|postes_|pin_)/.test(nom)) sauverMaintenant(); else sauverPlusTard();
       // Un résultat texte (une date, par exemple) part encodé en JSON, comme
       // PostgREST : reponse() enverrait sinon la chaîne brute, illisible.
       return reponse(200, r === undefined ? null : (typeof r === 'string' ? JSON.stringify(r) : r));
@@ -850,6 +889,9 @@ export function installerFauxSupabase(options = {}) {
   if (optionsBase.piloteService) db.caisse_formation = [{ etablissement_id: ETAB, depuis: '2026-01-01T00:00:00Z', par_nom: 'Démo' }];
   const role = roleCourant();
   sessionUid = ROLES_DEMO.find((r) => r.role === role)?.userId || 'demo-patron';
+  // Tablette partagée (mode PIN) : la session gardée fait foi (celle de la
+  // personne entrée par son code), et sans elle personne n'est connecté.
+  if (window.localStorage.getItem('sc_poste_partage')) sessionUid = sessionGardee()?.user?.id || null;
 
   const fetchReel = window.fetch.bind(window);
   window.fetch = async (input, init) => {

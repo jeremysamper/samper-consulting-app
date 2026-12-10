@@ -3334,6 +3334,17 @@ span:is([style*="padding: 0px "], [style*="padding: 1px "], [style*="padding: 2p
   padding-right: 0 !important;
 }
 
+/* ─── Tablette partagée (mode PIN) ───────────────────────────────────────────
+   Écran « Qui êtes-vous ? » et pavé de chiffres (src/modules/auth/) : survol
+   et focus que le style en ligne ne sait pas dire. */
+.pin-touche:not(:disabled):hover,
+.pin-personne:hover { background: var(--selection) !important; }
+.pin-lien:not(:disabled):hover { text-decoration: underline; }
+.pin-touche:focus-visible,
+.pin-personne:focus-visible,
+.pin-lien:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.pin-touche:disabled, .pin-lien:disabled { cursor: default; }
+
 /* ─── Direction Galet (béquilles) ────────────────────────────────────────────
    Les familles de la direction qui n'ont pas de règle d'origine. Les autres
    sont posées à leur place, plus haut : boutons secondaires, onglets, toasts,

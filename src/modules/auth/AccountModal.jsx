@@ -246,7 +246,10 @@ function DoubleAuthSection({ disabled }) {
   );
 }
 
-export default function AccountModal({ user, onSaved, onChangePassword, onOrganize, onLogout }) {
+// sessionPin : session ouverte par code sur une tablette partagée. Mot de
+// passe, e-mail, double authentification et code PIN se changent alors depuis
+// le compte personnel de la personne : une phrase le dit à leur place.
+export default function AccountModal({ user, onSaved, onChangePassword, onOrganize, onLogout, sessionPin = false }) {
   const [prenom, setPrenom] = useState(user.prenom || '');
   const [nom, setNom] = useState(user.nom || '');
   const [tel, setTel] = useState('');
@@ -373,11 +376,13 @@ export default function AccountModal({ user, onSaved, onChangePassword, onOrgani
             </span>
           </label>
 
-          <label style={s.field}>
-            <span style={s.label}>E-mail</span>
-            <input type="email" style={{ ...s.input, ...s.inputReadOnly }} value={user.email || ''} readOnly />
-            <span style={s.hint}>Modifiable par le consultant.</span>
-          </label>
+          {!sessionPin && (
+            <label style={s.field}>
+              <span style={s.label}>E-mail</span>
+              <input type="email" style={{ ...s.input, ...s.inputReadOnly }} value={user.email || ''} readOnly />
+              <span style={s.hint}>Modifiable par le consultant.</span>
+            </label>
+          )}
 
           <button
             type="submit"
@@ -390,10 +395,14 @@ export default function AccountModal({ user, onSaved, onChangePassword, onOrgani
 
         <div style={s.divider} />
 
-        <button type="button" className="sc-pop-item" style={s.action} onClick={onChangePassword} disabled={saving}>
-          <span style={{ flex: 1 }}>Changer mon mot de passe</span>
-          <ChevronRight size={16} aria-hidden="true" style={s.chevron} />
-        </button>
+        {sessionPin ? (
+          <div style={s.phrasePin} data-session-pin="">Ces réglages se changent depuis votre compte personnel, avec votre mot de passe.</div>
+        ) : (
+          <button type="button" className="sc-pop-item" style={s.action} onClick={onChangePassword} disabled={saving}>
+            <span style={{ flex: 1 }}>Changer mon mot de passe</span>
+            <ChevronRight size={16} aria-hidden="true" style={s.chevron} />
+          </button>
+        )}
         {onOrganize && (
           <button type="button" className="sc-pop-item" style={s.action} onClick={onOrganize} disabled={saving}>
             <span style={{ flex: 1 }}>Organiser le menu</span>
@@ -401,7 +410,7 @@ export default function AccountModal({ user, onSaved, onChangePassword, onOrgani
           </button>
         )}
 
-        {user.role === 'consultant' && (
+        {user.role === 'consultant' && !sessionPin && (
           <>
             <div style={s.divider} />
             <DoubleAuthSection disabled={saving} />
@@ -457,6 +466,7 @@ const s = {
   },
   inputReadOnly: { color: 'var(--text2)', background: 'var(--surface2)', cursor: 'default' },
   hint: { fontSize: 12, color: 'var(--text3)', marginTop: 5 },
+  phrasePin: { fontSize: 'var(--t2)', color: 'var(--text2)', lineHeight: 1.5, padding: '10px 0' },
   // flexShrink 0 : empilés en colonne sous la règle tactile globale (min-height 44 px).
   primary: {
     width: '100%', minHeight: 44, flexShrink: 0, marginTop: 4, borderRadius: 8,

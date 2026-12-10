@@ -13,6 +13,8 @@ import PhoneLink from '../../components/PhoneLink.jsx';
 import { BoutonActions, st as stFenetre } from '../../components/ui/Fenetres.jsx';
 import { messageErreur } from '../../utils/messageErreur.js';
 import Interrupteur from './Interrupteur.jsx';
+import FenetreCodePin from '../auth/FenetreCodePin.jsx';
+import { niveauSession, personnesPinMaison } from '../../services/postePartage.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // RÔLES & ACCÈS : les comptes et leurs droits, personne par personne.
@@ -135,7 +137,7 @@ function Case({ checked, disabled, onChange, label, texte, titre }) {
   );
 }
 
-const Roles = ({ user }) => {
+const Roles = ({ user, etablissement }) => {
   const legacySB = dbService.getBridge();
   const demoData = getDemoData();
   const isMobile = useIsMobile();
@@ -148,6 +150,18 @@ const Roles = ({ user }) => {
   const [ecartsParId, setEcartsParId] = React.useState(null);
   const [erreurEcarts, setErreurEcarts] = React.useState(false);
   const [selectedId, setSelectedId] = React.useState(null);
+  // Mode PIN : « Code PIN » d'une personne, pour la maison ouverte. La double
+  // authentification et l'état du code sont relus à l'ouverture.
+  const [codePin, setCodePin] = React.useState(null);
+  const etabCourantId = etablissement?.id != null ? String(etablissement.id) : null;
+  const ouvrirCodePin = async (u) => {
+    const [niveau, pins] = await Promise.all([
+      niveauSession(),
+      personnesPinMaison(etabCourantId).catch(() => []),
+    ]);
+    const etat = pins.find((x) => String(x.user_id) === String(u.id));
+    setCodePin({ personne: u, aal2: niveau === 'aal2', aPin: Boolean(etat?.a_un_pin) });
+  };
   const [recherche, setRecherche] = React.useState('');
   const [editingUser, setEditingUser] = React.useState(null);
   const [showUserForm, setShowUserForm] = React.useState(false);
@@ -516,6 +530,8 @@ const Roles = ({ user }) => {
                     u.actif === false
                       ? { titre: 'Activer', detail: "La personne retrouve son accès à l'app.", onClick: () => toggleUserActif(u) }
                       : { titre: 'Désactiver', detail: 'La personne ne peut plus se connecter. Son historique reste.', onClick: () => toggleUserActif(u) },
+                    !estConsultant && u.actif !== false && etabCourantId && (u.etablissementIds || []).map(String).includes(etabCourantId)
+                      && { titre: 'Code PIN', detail: "Un code d'invitation pour entrer sur les tablettes partagées de la maison ouverte.", onClick: () => ouvrirCodePin(u) },
                   ],
                 },
                 {
@@ -750,6 +766,17 @@ const Roles = ({ user }) => {
             </div>
           </div>
         </div>
+      )}
+
+      {codePin && (
+        <FenetreCodePin
+          personne={codePin.personne}
+          etablissementId={etabCourantId}
+          aPin={codePin.aPin}
+          aal2={codePin.aal2}
+          role={user?.role}
+          onClose={() => setCodePin(null)}
+        />
       )}
     </div>
   );

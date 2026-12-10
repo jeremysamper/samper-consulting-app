@@ -5,7 +5,8 @@ import { ROLES_DEMO } from './donnees/base.js';
 import { choisirRole, roleCourant, oublierBase } from './fauxSupabase.js';
 import { effacerStockageDemo, effacerBasesLocales } from './isolation.js';
 
-const CLES_PAR_ROLE = ['samper-auth', 'sc_profile_snapshot', 'sc_page', 'sc_permissions_perso'];
+// Changer de rôle déverrouille aussi la tablette de démo (mode PIN).
+const CLES_PAR_ROLE = ['samper-auth', 'sc_profile_snapshot', 'sc_page', 'sc_permissions_perso', 'sc_poste_partage', 'sc_session_pin'];
 
 const styles = {
   bandeau: {
@@ -97,6 +98,8 @@ function useEtroit() {
 
 export default function BandeauDemo() {
   const [role, setRole] = useState(roleCourant);
+  // Tablette verrouillée (mode PIN) : le code de chaque personne de la démo.
+  const [tablette] = useState(() => Boolean(window.localStorage.getItem('sc_poste_partage')));
   const [replie, setReplie] = useState(false);
   const largeurMenu = useLargeurMenu();
   const etroit = useEtroit();
@@ -137,6 +140,7 @@ export default function BandeauDemo() {
   return (
     <div style={style} role="region" aria-label="Démo" data-bandeau-demo="">
       <span style={styles.libelle}>{etroit ? 'Démo' : 'Démo, données fictives'}</span>
+      {tablette && <span style={styles.libelle}>Code de démo : <span data-no-translate>1357</span></span>}
       <select style={{ ...styles.choix, ...(etroit ? { maxWidth: 150, fontSize: 'var(--t1)' } : null) }} value={role} onChange={(e) => changer(e.target.value)} aria-label="Voir l'application en tant que">
         {ROLES_DEMO.map((r) => <option key={r.role} value={r.role}>{r.libelle}</option>)}
       </select>

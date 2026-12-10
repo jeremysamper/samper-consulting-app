@@ -2,7 +2,7 @@ import React from 'react';
 import { Btn } from './ui/index.jsx';
 import { supabase } from '../services/supabase.js';
 import { dbService } from '../services/dbService.js';
-import { supportPush } from '../services/pushNotifications.js';
+import { supportPush, TABLETTE_PARTAGEE } from '../services/pushNotifications.js';
 import { useNotificationsAppareil } from '../modules/previsions/NotificationsAppareil.jsx';
 import { readText, writeText } from '../utils/storage.js';
 
@@ -53,7 +53,8 @@ export default function CarteAlertes({ user, etablissement, voitReservations, ba
 
   React.useEffect(() => {
     setVise(false);
-    if (!etabId || !voitReservations || plusTard || supportPush() === 'non-supporte') return undefined;
+    const support = supportPush();
+    if (!etabId || !voitReservations || plusTard || support === 'non-supporte' || support === TABLETTE_PARTAGEE) return undefined;
     let vivant = true;
     supabase.from('alert_rules').select('rule_type, rule_config, target_roles')
       .eq('etablissement_id', etabId).eq('is_active', true)

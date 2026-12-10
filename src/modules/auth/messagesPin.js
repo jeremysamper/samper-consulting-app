@@ -1,0 +1,86 @@
+import { zurichDateHeure } from '../../utils/zurichTime.js';
+
+// Messages du mode PIN, au vous, en phrases courtes. Un nombre ou une heure
+// part dans `valeur`, rendu à part dans un nœud data-no-translate : la phrase
+// reste une clé fixe des glossaires.
+
+function heure(iso) {
+  if (!iso) return null;
+  try { return zurichDateHeure(iso).heure; } catch { return null; }
+}
+
+export function messageConnexionPin(r = {}) {
+  switch (r.erreur) {
+    case 'HORS_LIGNE':
+      return { texte: "Pas de réseau. L'entrée par code demande une connexion." };
+    case 'RESEAU':
+      return { texte: 'Le serveur ne répond pas. Vérifiez la connexion, puis réessayez.' };
+    case 'PIN_FAUX':
+      return typeof r.essais_restants === 'number'
+        ?{ texte: 'Code incorrect. Essais restants :', valeur: String(r.essais_restants) }
+        : { texte: 'Code incorrect.' };
+    case 'PIN_BLOQUE':
+      return heure(r.jusqu_a)
+        ? { texte: "Trop d'essais. Prochain essai possible à", valeur: heure(r.jusqu_a) }
+        : { texte: "Trop d'essais. Demandez un nouveau code à votre responsable." };
+    case 'POSTE_BLOQUE':
+      return heure(r.jusqu_a)
+        ? { texte: "Trop d'essais sur cette tablette. Prochain essai possible à", valeur: heure(r.jusqu_a) }
+        : { texte: "Trop d'essais sur cette tablette. Réessayez plus tard." };
+    case 'PERSONNE_REFUSEE':
+      return { texte: 'Ce compte ne peut pas entrer sur cette tablette.' };
+    case 'POSTE_INCONNU':
+      return { texte: "Cette tablette n'est plus reconnue. Connectez-vous avec votre mot de passe." };
+    case 'POSTE_REVOQUE':
+      return { texte: "Cette tablette n'est plus verrouillée. Connectez-vous avec votre mot de passe." };
+    case 'POSTE_ECHU':
+      return { texte: 'Le verrouillage de cette tablette est arrivé à échéance. Connectez-vous avec votre mot de passe.' };
+    case 'PIN_ETEINT':
+      return { texte: 'La connexion par code est coupée dans cette maison. Connectez-vous avec votre mot de passe.' };
+    case 'CODE_INVALIDE':
+      return { texte: "Ce code d'invitation n'est pas reconnu." };
+    case 'CODE_ECHU':
+      return { texte: "Ce code d'invitation a expiré. Demandez-en un nouveau." };
+    case 'PIN_REFUSE':
+      return { texte: 'Ce code est trop simple. Choisissez-en un autre.' };
+    case 'SESSION_REFUSEE':
+    case 'SESSION_INCONNUE':
+      return { texte: "La session n'a pas pu s'ouvrir. Réessayez." };
+    default:
+      return { texte: 'Une erreur est survenue. Réessayez.' };
+  }
+}
+
+// Changement de son propre code, depuis Mon compte (session ouverte par mot de passe).
+export function messageChangerPin(r = {}) {
+  switch (r.erreur) {
+    case 'SESSION_PIN':
+      return { texte: 'Votre code se change depuis une session ouverte avec votre mot de passe.' };
+    case 'PIN_REFUSE':
+      return { texte: "Ce code n'est pas accepté. Évitez les suites simples comme 1234. Sans code, demandez d'abord un code d'invitation." };
+    default:
+      return messageConnexionPin(r);
+  }
+}
+
+// Refus des RPC des postes et des codes (err.code).
+export function messageRpcPin(err) {
+  switch (err?.code) {
+    case 'HORS_LIGNE':
+      return 'Pas de réseau. Réessayez quand le réseau revient.';
+    case 'RESEAU':
+      return 'Le serveur ne répond pas. Vérifiez la connexion, puis réessayez.';
+    case 'DROIT_REFUSE':
+      return "Vous n'avez pas le droit de faire ce changement.";
+    case 'AAL2_REQUIS':
+      return 'Cette action demande la double authentification.';
+    case 'POSTE_INCONNU':
+      return "Cette tablette n'existe plus.";
+    case 'POSTE_REVOQUE':
+      return 'Cette tablette a été révoquée. Verrouillez-la de nouveau.';
+    case 'PERSONNE_REFUSEE':
+      return 'Cette personne ne peut pas recevoir de code dans cette maison.';
+    default:
+      return "L'enregistrement a échoué. Réessayez.";
+  }
+}

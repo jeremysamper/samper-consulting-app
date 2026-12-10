@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { authService, etablissementService, invalidateBootRead, settingsService } from '../services/supabase.js';
 import { dbService } from '../services/dbService.js';
 import { readJson } from '../utils/storage.js';
+import { estSessionPin, lireSessionPin } from '../services/sessionAppareil.js';
 import { useResumeRefresh } from './useResumeRefresh.js';
 
 const SETTING_KEY = 'current_etab_id';
@@ -28,6 +29,19 @@ function sameEtablissement(a, b) {
     }
   }
   return true;
+}
+
+// Session ouverte par code sur une tablette partagée : la maison du poste, et
+// elle seule (mode PIN, 10.12.2026). null hors session PIN.
+function maisonForcee(user) {
+  if (!user || !estSessionPin(user.id)) return null;
+  const id = lireSessionPin()?.etablissementId;
+  return id != null ? String(id) : null;
+}
+
+function filtrerMaison(user, rows) {
+  const forcee = maisonForcee(user);
+  return forcee ? rows.filter((row) => String(row.id) === forcee) : rows;
 }
 
 function keepUnchanged(prev, rows) {
@@ -121,6 +135,7 @@ export function useCurrentEtablissement(user, { bridgeReady = true } = {}) {
           if (!mounted) return;
         }
 
+        rows = filtrerMaison(user, rows);
         const legacyId = readLegacyCurrentEtablissementId();
         const preferredId = selectedIdRef.current || savedId || legacyId;
         const fallbackId = rows[0]?.id || null;
@@ -166,7 +181,7 @@ export function useCurrentEtablissement(user, { bridgeReady = true } = {}) {
     const off = realtime.subscribeReload('etablissements', async () => {
       if (!hasLoadedRef.current) return;
       try {
-        const rows = await etablissementService.listForUser(user);
+        const rows = filtrerMaison(user, await etablissementService.listForUser(user));
         // Liste vide = lecture en échec ou session en cours de refresh : on
         // garde l'état courant plutôt que de vider le sélecteur.
         if (!active || !rows.length) return;
@@ -194,6 +209,9 @@ export function useCurrentEtablissement(user, { bridgeReady = true } = {}) {
   );
 
   async function selectEtablissement(id) {
+    // Session PIN : la maison du poste ne change pas.
+    const forcee = maisonForcee(user);
+    if (forcee && String(id) !== forcee) return;
     // Optimiste : l'UI bascule immédiatement, la persistance suit.
     selectedIdRef.current = id;
     setCurrentId(id);

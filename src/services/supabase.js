@@ -115,7 +115,7 @@ export function buildPasswordResetRedirectUrl() {
 
 configureNetProbe({ url: config.url, apikey: config.anonKey });
 
-const AUTH_STORAGE_KEY = 'samper-auth';
+export const AUTH_STORAGE_KEY = 'samper-auth';
 
 /**
  * Utilisateur de la session PERSISTÉE par supabase-js, lu sans passer par le
