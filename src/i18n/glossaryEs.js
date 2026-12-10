@@ -16,6 +16,24 @@
 // ════════════════════════════════════════════════════════════════
 
 export const UI_GLOSSARY_ES = {
+  // Inventaire, lot B, B1 : une zone à la fois, préparation de la liste
+  'Commencer le comptage': 'Empezar el recuento',
+  'comptés': 'contados',
+  'produits comptés': 'productos contados',
+  'produit compté': 'producto contado',
+  'Reprendre la quantité précédente pour les': 'Retomar la cantidad anterior para los',
+  'Reprendre la quantité précédente pour le dernier produit': 'Retomar la cantidad anterior para el último producto',
+  'Chercher dans la zone…': 'Buscar en la zona…',
+  'Produit oublié : tapez son nom, Entrée': 'Producto olvidado: escriba su nombre, Intro',
+  'Cette zone est comptée.': 'Esta zona está contada.',
+  'produits restent à compter dans cette zone.': 'productos quedan por contar en esta zona.',
+  'produit reste à compter dans cette zone.': 'producto queda por contar en esta zona.',
+  'Zone suivante': 'Zona siguiente',
+  'Retour aux zones': 'Volver a las zonas',
+  'Aucun produit dans cette zone.': 'Ningún producto en esta zona.',
+  'Tout est compté dans cette zone.': 'Todo está contado en esta zona.',
+  'Cochez la zone de chaque produit. Deux cases cochées : le produit se compte dans chacune des deux zones.': 'Marque la zona de cada producto. Dos casillas marcadas: el producto se cuenta en cada una de las dos zonas.',
+  'Aucun produit dans cet inventaire. Ajoutez-les avec « Ajouter des produits ».': 'Ningún producto en este inventario. Añádalos con «Añadir productos».',
   // Inventaire, lot B, B3 et B4 : propositions de Nouvel inventaire
   'Les retirer': 'Quitarlos',
   'Les garder': 'Conservarlos',

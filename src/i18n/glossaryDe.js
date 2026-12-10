@@ -21,6 +21,24 @@
 // ════════════════════════════════════════════════════════════════
 
 export const UI_GLOSSARY_DE = {
+  // Inventaire, lot B, B1 : une zone à la fois, préparation de la liste
+  'Commencer le comptage': 'Zählung beginnen',
+  'comptés': 'gezählt',
+  'produits comptés': 'Produkte gezählt',
+  'produit compté': 'Produkt gezählt',
+  'Reprendre la quantité précédente pour les': 'Vorherige Menge übernehmen für die',
+  'Reprendre la quantité précédente pour le dernier produit': 'Vorherige Menge für das letzte Produkt übernehmen',
+  'Chercher dans la zone…': 'Im Bereich suchen…',
+  'Produit oublié : tapez son nom, Entrée': 'Vergessenes Produkt: Namen eingeben, Enter',
+  'Cette zone est comptée.': 'Dieser Bereich ist gezählt.',
+  'produits restent à compter dans cette zone.': 'Produkte sind in diesem Bereich noch zu zählen.',
+  'produit reste à compter dans cette zone.': 'Produkt ist in diesem Bereich noch zu zählen.',
+  'Zone suivante': 'Nächster Bereich',
+  'Retour aux zones': 'Zurück zu den Bereichen',
+  'Aucun produit dans cette zone.': 'Kein Produkt in diesem Bereich.',
+  'Tout est compté dans cette zone.': 'In diesem Bereich ist alles gezählt.',
+  'Cochez la zone de chaque produit. Deux cases cochées : le produit se compte dans chacune des deux zones.': 'Kreuzen Sie den Bereich jedes Produkts an. Zwei Kästchen angekreuzt: Das Produkt wird in beiden Bereichen gezählt.',
+  'Aucun produit dans cet inventaire. Ajoutez-les avec « Ajouter des produits ».': 'Kein Produkt in dieser Inventur. Fügen Sie sie mit „Produkte hinzufügen“ hinzu.',
   // Inventaire, lot B, B3 et B4 : propositions de Nouvel inventaire
   'Les retirer': 'Entfernen',
   'Les garder': 'Behalten',

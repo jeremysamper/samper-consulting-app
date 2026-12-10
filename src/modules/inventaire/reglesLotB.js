@@ -112,3 +112,14 @@ export const enPieces = (ligne, recette, refs) => {
   }
   return converti;
 };
+
+// B1. La zone à proposer à la fin d'une zone : la suivante dans l'ordre du
+// tour (avancementZones : zones principales, autres, « Sans zone » en
+// dernier) qui reste à compter, sinon la première qui reste avant elle. Null
+// quand tout est compté.
+export const zoneSuivante = (avancement, zone) => {
+  const liste = (avancement || []).filter((a) => a && a.total > 0);
+  const i = liste.findIndex((a) => a.zone === zone);
+  const ordre = i < 0 ? liste : [...liste.slice(i + 1), ...liste.slice(0, i)];
+  return ordre.find((a) => a.comptes < a.total) || null;
+};

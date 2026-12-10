@@ -22,6 +22,24 @@ import { normalizeSearch } from '../utils/searchText.js';
 import { splitAffixes } from './affixes.js';
 
 export const UI_GLOSSARY = {
+  // Inventaire, lot B, B1 : une zone à la fois, préparation de la liste
+  'Commencer le comptage': 'Start counting',
+  'comptés': 'counted',
+  'produits comptés': 'products counted',
+  'produit compté': 'product counted',
+  'Reprendre la quantité précédente pour les': 'Reuse the previous quantity for the',
+  'Reprendre la quantité précédente pour le dernier produit': 'Reuse the previous quantity for the last product',
+  'Chercher dans la zone…': 'Search in the area…',
+  'Produit oublié : tapez son nom, Entrée': 'Forgotten product: type its name, Enter',
+  'Cette zone est comptée.': 'This area is counted.',
+  'produits restent à compter dans cette zone.': 'products are left to count in this area.',
+  'produit reste à compter dans cette zone.': 'product is left to count in this area.',
+  'Zone suivante': 'Next area',
+  'Retour aux zones': 'Back to the areas',
+  'Aucun produit dans cette zone.': 'No product in this area.',
+  'Tout est compté dans cette zone.': 'Everything is counted in this area.',
+  'Cochez la zone de chaque produit. Deux cases cochées : le produit se compte dans chacune des deux zones.': 'Tick the area of each product. Two boxes ticked: the product is counted in each of the two areas.',
+  'Aucun produit dans cet inventaire. Ajoutez-les avec « Ajouter des produits ».': 'No product in this inventory. Add them with “Add products”.',
   // Inventaire, lot B, B3 et B4 : propositions de Nouvel inventaire
   'Les retirer': 'Remove them',
   'Les garder': 'Keep them',

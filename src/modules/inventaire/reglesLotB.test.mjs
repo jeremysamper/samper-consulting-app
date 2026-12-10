@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dernierComptage, difference, syntheseDifferences, aZeroDeuxFois, enPieces } from './reglesLotB.js';
+import { dernierComptage, difference, syntheseDifferences, aZeroDeuxFois, enPieces, zoneSuivante } from './reglesLotB.js';
+import { avancementZones, SANS_ZONE } from './zones.js';
 import { construireReferencesPrix, ligneDepuisRecette, coutUnitaireRecette } from './produitsMaison.js';
 
 test('dernier comptage : repris, absent après un produit pas compté, absent pour une ligne neuve', () => {
@@ -112,4 +113,25 @@ test('ligneDepuisRecette : une fiche neuve naît en pièces, au coût d\'une por
   assert.equal(ligne.stockReel, null);
   assert.equal(ligne.recetteId, 'r-mad');
   assert.equal(ligneDepuisRecette({ id: 'r', nom: 'Sauce', portions: 1, ingredients: [] }, refs).unite, 'pcs');
+});
+
+test('avancement par zone : ordre du tour, multi-zone compté dans chacune, sans zone en dernier, zone suivante', () => {
+  const lignes = [
+    { produit: 'Vin', zone: 'Cave', stockReel: 3 },
+    { produit: 'Beurre', zones: ['Froid positif', 'Économat'], parZone: { 'Froid positif': { q: 2 } }, stockReel: 2 },
+    { produit: 'Farine', zone: 'Économat', stockReel: null },
+    { produit: 'Sel', stockReel: null },
+  ];
+  const av = avancementZones(lignes);
+  assert.deepEqual(av, [
+    { zone: 'Cave', comptes: 1, total: 1 },
+    { zone: 'Économat', comptes: 0, total: 2 },
+    { zone: 'Froid positif', comptes: 1, total: 1 },
+    { zone: SANS_ZONE, comptes: 0, total: 1 },
+  ]);
+  assert.equal(zoneSuivante(av, 'Cave').zone, 'Économat');
+  assert.equal(zoneSuivante(av, 'Économat').zone, SANS_ZONE, 'Froid positif est fini');
+  assert.equal(zoneSuivante(av, SANS_ZONE).zone, 'Économat', 'retour au début du tour');
+  assert.equal(zoneSuivante(av.map(a => ({ ...a, comptes: a.total })), 'Cave'), null);
+  assert.equal(zoneSuivante([], 'Cave'), null);
 });
