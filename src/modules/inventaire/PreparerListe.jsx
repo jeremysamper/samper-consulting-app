@@ -81,18 +81,24 @@ export default function PreparerListe({
       )}
       {lignes.length > 0 && groupes.length === 0 && <div style={st.vide}>Aucun produit ne correspond.</div>}
 
-      {groupes.map(({ zone, lignes: ls }) => (
+      {/* Mots des noms composés (aria-labelledby) : traduits une fois, jamais
+          assemblés avec le nom d'un produit. */}
+      <span id="preparer-libelle-zones" hidden>Zones</span>
+      {groupes.map(({ zone, lignes: ls }, gi) => (
         <Panneau key={zone} style={st.zone}>
           <div style={st.zoneTitre}>
             {zone === SANS_ZONE ? SANS_ZONE : <span data-no-translate>{zone}</span>}
             <span style={st.compte}><span>{ls.length}</span> {ls.length > 1 ? 'produits' : 'produit'}</span>
           </div>
           <div style={st.lignes}>
-            {ls.map((l, i) => (
+            {ls.map((l, i) => {
+              const idNom = `preparer-nom-${gi}-${l.id}`;
+              const idModifier = `preparer-modifier-${gi}-${l.id}`;
+              return (
               <div key={l.id} style={{ ...ligneStyle({ derniere: i === ls.length - 1 }), ...st.ligne }}>
                 <div style={st.tete}>
                   <div style={{ minWidth: 0, flex: '1 1 auto' }}>
-                    <div data-no-translate style={st.nom}>{l.produit}</div>
+                    <div id={idNom} data-no-translate style={st.nom}>{l.produit}</div>
                     <div style={st.detail}>
                       <span data-no-translate>{l.unite}</span>
                       {l.categorie ? <>, <span data-no-translate>{l.categorie}</span></> : null}
@@ -103,17 +109,19 @@ export default function PreparerListe({
                       type="button"
                       style={st.modifier}
                       onClick={() => setEdition({ ligneId: l.id, zone: zone === SANS_ZONE ? '' : zone })}
-                      aria-label={`Modifier le produit - ${l.produit}`}
+                      id={idModifier}
+                      aria-labelledby={`${idModifier} ${idNom}`}
                     >
                       Modifier
                     </button>
                   )}
                 </div>
                 {onChangerZones && (
-                  <CasesZones zones={zonesOf(l)} nom={l.produit} onChange={(zs) => onChangerZones(l.id, zs)} />
+                  <CasesZones zones={zonesOf(l)} nom={l.produit} libelleIds={`preparer-libelle-zones ${idNom}`} onChange={(zs) => onChangerZones(l.id, zs)} />
                 )}
               </div>
-            ))}
+              );
+            })}
           </div>
         </Panneau>
       ))}

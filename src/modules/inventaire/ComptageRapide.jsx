@@ -143,18 +143,20 @@ export default function ComptageRapide({
     const valeur = multi ? quantiteZone(l, zoneCarte) : (estCompte(l) ? l.stockReel : null);
     const precedent = multi ? (l.precedentParZone?.[zoneCarte] ?? null) : l.precedent;
     const commit = (v) => commitStockReel(l.id, v, multi ? zoneCarte : '');
+    // Nom accessible du champ composé de nœuds (libellé, nom, unité) : jamais
+    // une chaîne assemblée qui partirait au traducteur pour chaque produit.
+    const idCarte = `comptage-${String(cle).replace(/[^a-zA-Z0-9_-]/g, '-')}`;
     const rappel = precedent != null && (
       <><span>Dernier comptage :</span> <span data-no-translate>{precedent} {l.unite}</span></>
     );
     return (
       <div key={cle} style={{ ...ligneStyle({ derniere }), ...st.carte }}>
         <div style={st.gauche}>
-          <div data-no-translate style={st.nom}>{l.produit}</div>
+          <div id={`${idCarte}-nom`} data-no-translate style={st.nom}>{l.produit}</div>
           {rappel && (canEdit ? (
             <button
               type="button"
               style={st.rappel}
-              aria-label={`Reprendre le dernier comptage : ${precedent} ${l.unite}`}
               onClick={() => commit(String(precedent))}
             >{rappel}</button>
           ) : <div style={st.rappelTexte}>{rappel}</div>)}
@@ -168,7 +170,8 @@ export default function ComptageRapide({
               type="text"
               inputMode="decimal"
               enterKeyHint={recente ? 'done' : 'next'}
-              aria-label={`Quantité comptée - ${l.produit}${multi ? ` (${zoneCarte})` : ''} (${l.unite})`}
+              aria-labelledby={`comptage-libelle-quantite ${idCarte}-nom ${idCarte}-unite`}
+              data-quantite=""
               ref={el => { if (el) stockRefs.current[cle] = el; else delete stockRefs.current[cle]; }}
               value={brouillon ?? (valeur != null ? String(valeur) : '')}
               onChange={e => setStockDraft(d => ({ ...d, [cle]: e.target.value }))}
@@ -189,7 +192,7 @@ export default function ComptageRapide({
               }}
               style={{ ...st.champ, ...(compte ? st.champCompte : {}) }}
             />
-            <span style={st.unite}>{l.unite}</span>
+            <span id={`${idCarte}-unite`} style={st.unite}>{l.unite}</span>
           </div>
         ) : (
           <div style={st.valeur}>{valeur != null ? <span data-no-translate>{valeur} {l.unite}</span> : '-'}</div>
@@ -201,6 +204,7 @@ export default function ComptageRapide({
   const finie = toutes.length > 0 && restants === 0;
   return (
     <div style={st.root}>
+      <span id="comptage-libelle-quantite" hidden>Quantité comptée</span>
       <div style={st.barre}>
         <SegmentedTabs
           size="sm"
@@ -208,7 +212,8 @@ export default function ComptageRapide({
           onChange={setFiltre}
           tabs={FILTRES.map(f => ({
             id: f.id,
-            label: f.id === 'a_compter' ? `${f.label} (${restants})` : f.id === 'comptes' ? `${f.label} (${nbComptes})` : f.label,
+            // Le compte dans son nœud : le libellé reste une entrée du glossaire.
+            label: f.id === 'tous' ? f.label : <><span>{f.label}</span> <span data-no-translate>{f.id === 'a_compter' ? restants : nbComptes}</span></>,
           }))}
         />
         <SearchToggle value={recherche} onChange={setRecherche} placeholder="Chercher dans la zone…" />

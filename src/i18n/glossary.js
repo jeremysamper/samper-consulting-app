@@ -22,6 +22,8 @@ import { normalizeSearch } from '../utils/searchText.js';
 import { splitAffixes } from './affixes.js';
 
 export const UI_GLOSSARY = {
+  // Inventaire, lot B, B1 : nom accessible du champ de quantité
+  'Quantité comptée': 'Counted quantity',
   // Inventaire, lot B, B1 : une zone à la fois, préparation de la liste
   'Commencer le comptage': 'Start counting',
   'comptés': 'counted',
@@ -54,8 +56,6 @@ export const UI_GLOSSARY = {
   'Voulez-vous les compter en pièces, une pièce par portion de la fiche ?': 'Do you want to count them in pieces, one piece per portion of the recipe card?',
   'Voulez-vous le compter en pièces, une pièce par portion de la fiche ?': 'Do you want to count it in pieces, one piece per portion of the recipe card?',
   'en pièces': 'in pieces',
-  'devient': 'becomes',
-  'deviennent': 'become',
   'Pas de dernier comptage': 'No last count',
   // Inventaire, lot B, B2 : recettes des cartes proposées
   'Recettes des cartes': 'Recipes from the menus',

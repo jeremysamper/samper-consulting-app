@@ -27,6 +27,8 @@
 // ════════════════════════════════════════════════════════════════
 
 export const UI_GLOSSARY_IT = {
+  // Inventaire, lot B, B1 : nom accessible du champ de quantité
+  'Quantité comptée': 'Quantità contata',
   // Inventaire, lot B, B1 : une zone à la fois, préparation de la liste
   'Commencer le comptage': 'Inizia il conteggio',
   'comptés': 'contati',
@@ -59,10 +61,6 @@ export const UI_GLOSSARY_IT = {
   'Voulez-vous les compter en pièces, une pièce par portion de la fiche ?': 'Vuole contarli in pezzi, un pezzo per porzione della scheda?',
   'Voulez-vous le compter en pièces, une pièce par portion de la fiche ?': 'Vuole contarlo in pezzi, un pezzo per porzione della scheda?',
   'en pièces': 'in pezzi',
-  'devient': 'diventa',
-  'deviennent': 'diventano',
-  'pièce': 'pezzo',
-  'pièces': 'pezzi',
   'Pas de dernier comptage': 'Nessun ultimo conteggio',
   // Inventaire, lot B, B2 : recettes des cartes proposées
   'Recettes des cartes': 'Ricette delle carte',
