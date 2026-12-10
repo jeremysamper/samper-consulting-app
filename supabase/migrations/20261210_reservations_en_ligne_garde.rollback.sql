@@ -1,13 +1,48 @@
 -- ============================================================================
 -- Retour arrière de 20261210_reservations_en_ligne_garde.sql
 -- ============================================================================
--- Ordre : d'abord republier spa-mailer dans sa version d'avant (celle du
--- commit 6ccc76f1, v17 en ligne au 10.12.2026), qui n'appelle pas
+-- Ordre : d'abord republier spa-mailer à l'état du commit 473a9920 (correctif
+-- de la réservation de table, sans ce lot), qui n'appelle pas
 -- demande_en_ligne_admettre ; ensuite seulement ce fichier. Dans l'autre ordre,
--- chaque réservation en ligne échoue entre les deux gestes.
+-- chaque réservation en ligne échoue entre les deux gestes. Ne pas republier
+-- 6ccc76f1 (v17) : la réservation de table y lève une erreur à chaque appel.
+-- Si 20261210b_demandes_en_ligne_suivi est en place, jouer d'abord son retour
+-- arrière : la garde ci-dessous refuse sinon. Elle refuse aussi quand les deux
+-- fonctions ne portent ni les corps de 20261210 ni déjà ceux que ce fichier
+-- remet (une migration plus récente les a changées). Les empreintes ignorent
+-- les retours chariot : un corps posé depuis une copie en CRLF est reconnu.
+-- Le fichier porte begin et commit : le jouer tel quel (éditeur SQL ou
+-- db query -f), sans l'envelopper dans un bloc DO.
 -- spa_reserver_en_ligne est remise à l'identique de sa version en base au
 -- 10.12.2026 (relevée par pg_get_functiondef).
 -- ============================================================================
+
+begin;
+
+-- Garde d'ordre : rien ne change si l'état de départ n'est pas celui attendu.
+do $garde$
+declare
+  v_spa text;
+  v_adm text;
+begin
+  if exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+              where n.nspname = 'public' and p.proname = 'demande_en_ligne_inscrire')
+     or exists (select 1 from information_schema.columns
+                 where table_schema = 'public' and table_name = 'spa_demandes_en_ligne'
+                   and column_name = 'issue') then
+    raise exception 'Retour arrière refusé : jouer d''abord 20261210b_demandes_en_ligne_suivi.rollback.sql.';
+  end if;
+  select md5(replace(p.prosrc, E'\r', '')) into v_spa from pg_proc p
+   where p.oid = to_regprocedure('public.spa_reserver_en_ligne(text, text, date, time, text, text, text, text, date, boolean, text)');
+  if v_spa is null or v_spa not in ('bab04f078186ee8900c275dd748e5eb7', '077e98aa4f52d40f25ed83615516b369') then
+    raise exception 'Retour arrière refusé : spa_reserver_en_ligne ne porte ni le corps de 20261210 ni celui d''avant (md5 %).', coalesce(v_spa, 'absente');
+  end if;
+  select md5(replace(p.prosrc, E'\r', '')) into v_adm from pg_proc p
+   where p.oid = to_regprocedure('public.demande_en_ligne_admettre(text, text, text, integer, integer, integer, integer)');
+  if v_adm is not null and v_adm <> '2b84eaa9afe62f72d1da7cb8d3cb7c99' then
+    raise exception 'Retour arrière refusé : demande_en_ligne_admettre a changé depuis 20261210 (md5 %).', v_adm;
+  end if;
+end $garde$;
 
 create or replace function public.spa_reserver_en_ligne(p_etab text, p_soin text, p_date date, p_heure time without time zone, p_prenom text, p_nom text, p_email text, p_telephone text, p_date_naissance date, p_consentement boolean, p_message text)
  returns jsonb
@@ -116,3 +151,5 @@ grant execute on function public.spa_reserver_en_ligne(text, text, date, time, t
 
 drop function if exists public.demande_en_ligne_admettre(text, text, text, integer, integer, integer, integer);
 drop index if exists public.idx_spa_demandes_etab;
+
+commit;
