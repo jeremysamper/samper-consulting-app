@@ -2224,7 +2224,8 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
       {ecran === 'hausses' && canRegler && achatsVue && (
         <EcranTache titre="Hausses de prix" onRetour={retourAccueil}>
           <React.Suspense fallback={<div style={{ padding: 30, color: 'var(--text2)', fontSize: 'var(--t2)' }}>Chargement…</div>}>
-            <HaussesPrix hausses={hausses} />
+            {/* Fiches touchées et écart par portion : la direction seule (consultant, patron), même condition que le widget du tableau de bord (TableauDeBord.jsx, voitHaussesPrix) ; le reste de cette condition est déjà la garde de cet écran. */}
+            <HaussesPrix hausses={hausses} etabId={etabId} voitFiches={user.role === 'consultant' || user.role === 'patron'} />
           </React.Suspense>
         </EcranTache>
       )}

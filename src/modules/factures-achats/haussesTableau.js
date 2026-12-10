@@ -124,22 +124,9 @@ export function useHaussesTableau({ etabId, userId, enabled }) {
 
   const h = useHaussesPrix(etabId, docs || [], userId, { actif: Boolean(enabled && etabId && docs) });
 
-  const [effets, setEffets] = React.useState(() => new Map());
-  // L'effet se relit quand la liste des hausses à voir change (`cles`), pas à
-  // chaque rendu : la liste du moment est lue par référence.
-  const aVoirRef = React.useRef(h.aVoir);
-  aVoirRef.current = h.aVoir;
-  // Rien tant que les hausses vues ne sont pas lues : la liste « à voir » du
-  // chargement les compte encore toutes.
-  const cles = h.etat === 'ready' ? h.aVoir.map((x) => x.cle).join('\n') : '';
-  React.useEffect(() => {
-    if (!enabled || !cles) { setEffets(new Map()); return undefined; }
-    let vivant = true;
-    lireEffets(etabId, aVoirRef.current)
-      .then((m) => { if (vivant) setEffets(m); })
-      .catch((err) => { console.warn('[hausses de prix] effet sur les fiches', err); });
-    return () => { vivant = false; };
-  }, [etabId, enabled, cles]);
+  // Effet sur les fiches : rien tant que les hausses vues ne sont pas lues (la
+  // liste « à voir » du chargement les compte encore toutes).
+  const { effets } = useEffetsHausses({ etabId, hausses: h.etat === 'ready' ? h.aVoir : null, enabled });
 
   if (!enabled || !etabId) return { statut: 'absent', seuil: h.seuil, hausses: [] };
   if (erreur || h.etat === 'error') return { statut: 'erreur', seuil: h.seuil, hausses: [] };
@@ -150,4 +137,38 @@ export function useHaussesTableau({ etabId, userId, enabled }) {
     seuil: h.seuil,
     hausses: h.aVoir.map((x) => ({ ...x, ...(effets.get(x.cle) || {}) })),
   };
+}
+
+// Effet sur les fiches d'une liste de hausses, pour le widget du tableau de
+// bord (useHaussesTableau) et l'écran « Hausses de prix » (HaussesPrix.jsx) :
+// produits, alias et fiches lus d'un seul tenant pour toute la liste
+// (lireEffets), jamais une lecture par ligne. La lecture se refait quand
+// l'ensemble des hausses change, pas quand une hausse passe d'une liste à
+// l'autre. Rend { etat, effets } :
+//   etat    'attente' tant que rien n'est lu, 'pret', ou 'erreur' quand la
+//           dernière lecture a échoué (les effets déjà lus restent) ;
+//   effets  Map cle -> { produitId, suitCatalogue, fiches } (fiches null :
+//           produit non relié au catalogue).
+// La garde est posée par l'appelant (`enabled`) : rien n'est lu sans elle.
+export function useEffetsHausses({ etabId, hausses, enabled }) {
+  // La liste du moment est lue par référence : seul l'ensemble des clés
+  // relance la lecture, pas chaque rendu.
+  const listeRef = React.useRef(hausses);
+  listeRef.current = hausses;
+  const cles = enabled && etabId && hausses?.length
+    ? [...new Set(hausses.map((x) => x.cle))].sort().join('\n')
+    : '';
+  const [lecture, setLecture] = React.useState(() => ({ etat: 'attente', effets: new Map() }));
+  React.useEffect(() => {
+    if (!cles) { setLecture({ etat: 'attente', effets: new Map() }); return undefined; }
+    let vivant = true;
+    lireEffets(etabId, listeRef.current)
+      .then((m) => { if (vivant) setLecture({ etat: 'pret', effets: m }); })
+      .catch((err) => {
+        console.warn('[hausses de prix] effet sur les fiches', err);
+        if (vivant) setLecture((avant) => ({ etat: 'erreur', effets: avant.effets }));
+      });
+    return () => { vivant = false; };
+  }, [etabId, cles]);
+  return lecture;
 }
