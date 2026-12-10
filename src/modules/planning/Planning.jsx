@@ -34,7 +34,7 @@ import { cleCase, lireCase, regleDepot } from './planningGlisser.js';
 import ExportModal from './ExportModal.jsx';
 import MonPlanning from './MonPlanning.jsx';
 import { BoutonActions, Fenetre } from './planningUi.jsx';
-import { TYPES_HORAIRE, ajouterJours as ajouterJoursIso, filetType, fondMoment, formatDuree, libelleModele, typeHoraire } from './planningModeles.js';
+import { TYPES_HORAIRE, ajouterJours as ajouterJoursIso, chevauche, filetType, fondMoment, formatDuree, libelleModele, typeHoraire } from './planningModeles.js';
 import { controleHoraire } from './controleHoraire.js';
 import { usePlanningMasques } from '../../hooks/usePlanningMasques.js';
 import { usePlanningGroupes } from '../../hooks/usePlanningGroupes.js';
@@ -79,14 +79,6 @@ const roleFamily = (role) => {
   return 'autre';
 };
 
-// Détection de chevauchement horaire entre deux créneaux ('HH:MM').
-// Un service midi et un service soir ne se chevauchent pas → le service coupé
-// (double shift) reste possible ; seuls les créneaux qui se recouvrent réellement
-// sont traités comme un conflit. Bornes adjacentes (fin = début) = pas de conflit.
-const timeToMin = (t) => {
-  const [h, m] = (t || '').split(':').map(Number);
-  return (h || 0) * 60 + (m || 0);
-};
 // Pied de grille (lot L5) : coût du jour arrondi au franc et part des
 // ventes, écrits comme la carte du coût (chfEntier et pctTexte de comptaUi).
 const chfEntier = (v) => Math.round(Number(v) || 0).toLocaleString('fr-CH', { maximumFractionDigits: 0 });
@@ -113,12 +105,6 @@ function ServiceAPourvoir({ shift, raison, qui, onOuvrir = null, style = null })
     <div style={{ ...pls.aPourvoirItem, ...style }} data-service-a-pourvoir={raison}>{contenu}</div>
   );
 }
-
-const shiftsOverlap = (aDebut, aFin, bDebut, bFin) => {
-  const aS = timeToMin(aDebut), aE = timeToMin(aFin);
-  const bS = timeToMin(bDebut), bE = timeToMin(bFin);
-  return aS < bE && bS < aE;
-};
 
 const Planning = ({ user, etablissement, initialTab }) => {
   const browserWindow = getBrowserWindow();
@@ -1053,11 +1039,13 @@ const Planning = ({ user, etablissement, initialTab }) => {
       for (const uid of batchUserIds) {
         for (const date of dates) {
           for (const seg of segments) {
-            // Conflit = chevauchement horaire uniquement. Un horaire existant qui ne
-            // chevauche pas le nouveau créneau (ex. midi déjà posé, on ajoute le soir)
-            // est conservé → le service coupé reste possible. Un horaire déjà
+            // Conflit = chevauchement horaire uniquement (chevauche, la règle de
+            // la pose d'un modèle et du glisser : une fin après minuit compte
+            // jusqu'au lendemain). Un horaire existant qui ne chevauche pas le
+            // nouveau créneau (ex. midi déjà posé, on ajoute le soir) est
+            // conservé → le service coupé reste possible. Un horaire déjà
             // pointé n'est jamais remplacé.
-            const overlapping = planningEtab.filter(s => s.userId === uid && s.date === date && shiftsOverlap(s.debut, s.fin, seg.debut, seg.fin));
+            const overlapping = planningEtab.filter(s => s.userId === uid && s.date === date && chevauche(s.debut, s.fin, seg.debut, seg.fin));
             if (overlapping.length > 0) {
               if (batchConflictMode === 'skip' || overlapping.some(ex => ex.pointageDebut || ex.pointageFin)) { skipped += 1; continue; }
               // 'replace' : on ne supprime que les horaires qui se chevauchent
@@ -2478,7 +2466,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
         batchUserIds.forEach(uid => {
           dates.forEach(date => {
             segs.forEach(seg => {
-              const chev = planningEtab.filter(s => s.userId === uid && s.date === date && shiftsOverlap(s.debut, s.fin, seg.debut, seg.fin));
+              const chev = planningEtab.filter(s => s.userId === uid && s.date === date && chevauche(s.debut, s.fin, seg.debut, seg.fin));
               if (chev.length) {
                 conflictCount++;
                 if (chev.some(s => s.pointageDebut || s.pointageFin)) pointesBloquants++;
