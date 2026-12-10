@@ -308,14 +308,14 @@ const Planning = ({ user, etablissement, initialTab }) => {
   const enSections = (items, userIdOf) => {
     if (!groupesActifs || filtreEffectif !== 'tous') return [{ id: null, nom: null, items }];
     const sections = groupesEtab.groupes.map(g => ({ id: g.id, nom: g.nom, items: items.filter(it => groupeDeId(userIdOf(it)) === g.id) }));
-    sections.push({ id: 'sans', nom: 'Sans groupe', items: items.filter(it => !groupeDeId(userIdOf(it))) });
+    sections.push({ id: 'sans', nom: 'Sans catégorie', items: items.filter(it => !groupeDeId(userIdOf(it))) });
     return sections.filter(s => s.items.length > 0);
   };
   const ongletsGroupes = groupesActifs && (groupesProposes.length + (aSansGroupe && !restreintPoste ? 1 : 0)) > 1
     ? [
-        { id: 'tous', label: restreintPoste ? 'Mes groupes' : 'Tous' },
+        { id: 'tous', label: restreintPoste ? 'Mes catégories' : 'Tous' },
         ...groupesProposes.map(g => ({ id: g.id, label: g.nom })),
-        ...(aSansGroupe && !restreintPoste ? [{ id: 'sans', label: 'Sans groupe' }] : []),
+        ...(aSansGroupe && !restreintPoste ? [{ id: 'sans', label: 'Sans catégorie' }] : []),
       ]
     : null;
 
@@ -559,8 +559,8 @@ const Planning = ({ user, etablissement, initialTab }) => {
   const masquesAvecHoraires = planningEtab.some(s => estMasque(s.userId) && s.date >= debutGrille && s.date <= finGrille);
   const porteeCout = [
     groupesActifs && filtreEffectif !== 'tous' && (filtreEffectif === 'sans'
-      ? <span key="g">Personnes sans groupe seulement.</span>
-      : <React.Fragment key="g"><span>Groupe affiché seulement :</span> <span data-no-translate>{groupesEtab.groupes.find(g => g.id === filtreEffectif)?.nom || ''}</span>.</React.Fragment>),
+      ? <span key="g">Personnes sans catégorie seulement.</span>
+      : <React.Fragment key="g"><span>Catégorie affichée seulement :</span> <span data-no-translate>{groupesEtab.groupes.find(g => g.id === filtreEffectif)?.nom || ''}</span>.</React.Fragment>),
     masquesAvecHoraires && <span key="m">Sans les personnes masquées du planning.</span>,
   ].filter(Boolean);
 
@@ -1523,7 +1523,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
   // Modèles d'horaires, groupes, contrats et pointage : Réglages > Planning
   // (plan 15, lot 2). « Gérer » y renvoie, pour qui ouvre ces sections.
   const choixReglages = peutOuvrirSection('planning_modeles', { user, etablissement, shellMode: 'ordinateur' })
-    && { titre: 'Régler le planning', detail: "Modèles d'horaires, groupes, contrats et pointage, dans Réglages.", onClick: () => ouvrirCompte('planning_modeles') };
+    && { titre: 'Régler le planning', detail: "Modèles d'horaires, catégories, contrats et pointage, dans Réglages.", onClick: () => ouvrirCompte('planning_modeles') };
 
   // Plan 15, lot 5 : les contrats de l'équipe, dans Documents (dossier
   // Contrats, réservé à la direction) : consultant et patron qui ouvrent

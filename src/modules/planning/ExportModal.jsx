@@ -52,7 +52,7 @@ export default function ExportModal({
     ? [{ nom: null, personnes: choisis }]
     : [
         ...groupes.map(g => ({ nom: g.nom, personnes: choisis.filter(p => groupeDe(p.id) === g.id) })),
-        { nom: 'Sans groupe', personnes: choisis.filter(p => !groupeDe(p.id)) },
+        { nom: 'Sans catégorie', personnes: choisis.filter(p => !groupeDe(p.id)) },
       ].filter(s => s.personnes.length);
 
   const exporter = async () => {
@@ -106,7 +106,7 @@ export default function ExportModal({
 
   const optionsDoc = peutExporterEquipe
     ? [
-        { v: 'equipe', label: 'Planning de l\'équipe', detail: 'PDF, une semaine par page, toute l\'équipe ou un groupe.' },
+        { v: 'equipe', label: 'Planning de l\'équipe', detail: 'PDF, une semaine par page, toute l\'équipe ou une catégorie.' },
         { v: 'personnes', label: 'Planning par personne', detail: 'PDF, une page par personne, à remettre ou à afficher.' },
         { v: 'pointages', label: 'Pointages', detail: 'PDF, arrivées, départs et écarts, jour par jour.' },
         { v: 'excel', label: 'Heures pour les salaires', detail: 'Excel, le total par personne, le détail des horaires et le solde selon le contrat.' },
@@ -170,7 +170,7 @@ export default function ExportModal({
 
       {peutExporterEquipe && doc !== 'ccnt' && groupes.length > 0 && (
         <div>
-          <label style={st.label} htmlFor="export-groupe">Groupe</label>
+          <label style={st.label} htmlFor="export-groupe">Catégorie</label>
           <select id="export-groupe" style={{ ...st.champ, marginTop: 4 }} value={groupe} onChange={e => setGroupe(e.target.value)}>
             <option value="tous">Toute l'équipe</option>
             {groupes.map(g => <option key={g.id} value={g.id}>{g.nom}</option>)}

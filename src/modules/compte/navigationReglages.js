@@ -62,7 +62,7 @@ const PRESENTATION = {
   roles: { alias: ['roles', 'acces', 'droits', 'permissions'] },
   horaires_fermetures: { alias: ['horaires', 'fermetures', 'vacances', 'jours de fermeture'] },
   reprendre_reglages: { alias: ['copier les reglages', 'reprendre', 'autre etablissement'] },
-  planning_groupes: { titre: 'Groupes du planning' },
+  planning_groupes: { titre: "Catégories de l'équipe", alias: ['categories', 'categorie', "categories de l'equipe", 'salle', 'cuisine', 'groupes du planning', "roles d'office"] },
   planning_pointage: { titre: 'Pointage et borne', alias: ['borne de pointage', 'borne', 'badgeuse', 'pointage'] },
   points: { titre: 'Points et boutique', alias: ['points', 'boutique'] },
   caisse: { titre: 'Réglages de la caisse', alias: ['caisse', 'reglages de la caisse'] },
@@ -166,7 +166,7 @@ const PRECISES = {
   // ── Salle et caisse : les sous-réglages de la caisse ──
   caisse_pourboires: {
     section: 'caisse', cible: 'pourboires', garde: (ctx) => peutReglerPourboires(ctx?.user?.role),
-    titre: 'Pourboires', resultat: 'Régler les pourboires', detail: 'Partage des pourboires entre les groupes du planning',
+    titre: 'Pourboires', resultat: 'Régler les pourboires', detail: "Partage des pourboires entre les catégories de l'équipe",
     alias: ['pourboire', 'pourboires', 'tip', 'tips', 'partage des pourboires'],
   },
   caisse_no_show: {

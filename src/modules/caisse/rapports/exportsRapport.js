@@ -118,7 +118,7 @@ export function feuillePourboires(partage, rapport) {
   if (rapport?.provisoire) rangs.push(rang(['Rapport provisoire : un jour non clôturé peut encore changer.', null, null, null, null]));
   return {
     id: 'pourboires', nom: 'Pourboires', fichier: 'pourboires.csv',
-    colonnes: [T('Personne', 32), T('Groupe', 18), M('Heures pointées', 14), M('Part en pour cent', 14), M('Montant')],
+    colonnes: [T('Personne', 32), T('Catégorie', 18), M('Heures pointées', 14), M('Part en pour cent', 14), M('Montant')],
     rangs,
   };
 }

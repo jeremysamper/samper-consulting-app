@@ -168,7 +168,7 @@ export const heuresCH = (n) => `${nombreCH(n)} h`;
 const plage = (h) => `${h.debut}-${h.fin}`;
 
 const LIBELLES = {
-  meme_groupe: (r) => ({ texte: 'Même groupe', valeur: r.groupe || null }),
+  meme_groupe: (r) => ({ texte: 'Même catégorie', valeur: r.groupe || null }),
   meme_role: () => ({ texte: 'Même rôle', valeur: null }),
   libre: () => ({ texte: 'Libre à cette heure', valeur: null }),
   repos_ok: () => ({ texte: 'Repos de 11 h respecté', valeur: null }),

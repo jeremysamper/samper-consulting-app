@@ -281,9 +281,9 @@ function Pourboires({ r, partage, onReessayer }) {
         const lignes = p.lignes.filter((l) => l.groupeId === g.id);
         return (
           <Section key={g.id} titre={<><span data-no-translate>{g.nom}</span>{', '}<span style={st.num}>{g.part}</span> <span>%</span></>}>
-            <Rang titre="Part du groupe"><Chf v={g.montant} /></Rang>
+            <Rang titre="Part de la catégorie"><Chf v={g.montant} /></Rang>
             {lignes.map((l) => <LignePersonne key={l.id} l={l} />)}
-            {!lignes.length && <p style={st.vide}>Personne de ce groupe n'a pointé sur la période. Sa part n'est pas répartie.</p>}
+            {!lignes.length && <p style={st.vide}>Personne de cette catégorie n'a pointé sur la période. Sa part n'est pas répartie.</p>}
           </Section>
         );
       })}
@@ -294,7 +294,7 @@ function Pourboires({ r, partage, onReessayer }) {
       )}
       {pret && p.horsPartage.length > 0 && (
         <Section titre="Hors partage">
-          <p style={st.vide}>Ces personnes ont pointé sans faire partie d'un groupe retenu par la règle. Elles ne reçoivent rien.</p>
+          <p style={st.vide}>Ces personnes ont pointé sans faire partie d'une catégorie retenue par la règle. Elles ne reçoivent rien.</p>
           {p.horsPartage.map((h) => <Rang key={h.id} titre={h.nom} brut detail={<HeuresPointees h={h.heures} />} />)}
         </Section>
       )}
@@ -680,7 +680,7 @@ function EcranRapport({ etablissement, reglages, periode, setPeriode, jourCouran
     if (!voitPourboires) { setPartage({ status: 'idle', data: null, erreur: null }); return; }
     if (planning.status === 'loading' || maison.status === 'loading') { setPartage({ status: 'loading', data: null, erreur: null }); return; }
     if (planning.status === 'error' || maison.status === 'error') {
-      setPartage({ status: 'error', data: null, erreur: "Les groupes ou les règles de pointage n'ont pas pu être lus. Réessayez." });
+      setPartage({ status: 'error', data: null, erreur: "Les catégories ou les règles de pointage n'ont pas pu être lues. Réessayez." });
       return;
     }
     setPartage((x) => ({ ...x, status: 'loading', erreur: null }));

@@ -10,7 +10,7 @@ import { zurichDateHeure } from '../../utils/zurichTime.js';
 
 // Lot 5 : HACCP, planning et réservations, présents dans la démo, ont aussi
 // leur nom (le déclencheur de la base ne les journalise pas aujourd'hui).
-export const MODULES_JOURNAL = { recettes: 'Recettes', produits: 'Produits', pertes: 'Pertes', inventaires: 'Inventaires', caisse: 'Caisse', haccp: 'HACCP', planning: 'Planning', reservations: 'Réservations', connexions: 'Connexions' };
+export const MODULES_JOURNAL = { recettes: 'Recettes', produits: 'Produits', pertes: 'Pertes', inventaires: 'Inventaires', caisse: 'Caisse', haccp: 'HACCP', planning: 'Planning', planning_groupes: "Catégories de l'équipe", reservations: 'Réservations', connexions: 'Connexions' };
 export const OPERATIONS_JOURNAL = { INSERT: 'Création', UPDATE: 'Modification', DELETE: 'Suppression' };
 
 const ajouter = (acc, cle) => { acc[cle] = (acc[cle] || 0) + 1; };
