@@ -16,6 +16,12 @@
 // ════════════════════════════════════════════════════════════════
 
 export const UI_GLOSSARY_ES = {
+  // Inventaire, lot B, B2 : recettes des cartes proposées
+  'Recettes des cartes': 'Recetas de las cartas',
+  'Voir et ajouter': 'Ver y añadir',
+  'recettes des cartes ne sont pas dans la liste.': 'recetas de las cartas no están en la lista.',
+  'recette des cartes n\'est pas dans la liste.': 'receta de las cartas no está en la lista.',
+  'Elles se comptent en pièces, une pièce par portion de la fiche.': 'Se cuentan en piezas, una pieza por porción de la ficha.',
   // Inventaire, lot B : un seul endroit pour compter (10.12.2026).
   'Les écarts et la consommation s\'affichent quand l\'inventaire est validé.': 'Las diferencias y el consumo se muestran cuando se valida el inventario.',
   'Prix des dernières factures': 'Precios de las últimas facturas',

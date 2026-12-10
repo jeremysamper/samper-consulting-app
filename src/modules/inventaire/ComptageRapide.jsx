@@ -46,6 +46,7 @@ export default function ComptageRapide({
   onAjoutRapide, onChangerZones, onRangerSansZone, onReprendreRestants, catalogue,
   ajoutsRecents = [], focusDemande = null, onFocusFait,
   onModifier, onAnnulerSaisie, onSupprimer, canGerer = false,
+  recettesManquantes = [], onVoirRecettes,
 }) {
   const [filtre, setFiltre] = React.useState('tous');
   // 'toutes', une zone, ou SANS_ZONE.
@@ -287,6 +288,16 @@ export default function ComptageRapide({
           )}
         </div>
       </Panneau>
+
+      {/* Lot B, B2 : les recettes des cartes absentes de la liste, proposées. */}
+      {canEdit && recettesManquantes.length > 0 && onVoirRecettes && (
+        <div style={st.astuceZones}>
+          <span style={{ flex: '1 1 220px', minWidth: 0 }}>
+            <span>{recettesManquantes.length}</span> {recettesManquantes.length > 1 ? 'recettes des cartes ne sont pas dans la liste.' : 'recette des cartes n\'est pas dans la liste.'}
+          </span>
+          <button type="button" style={st.rangerBtn} onClick={onVoirRecettes}>Voir et ajouter</button>
+        </div>
+      )}
 
       {canEdit && (
         <div style={st.ajoutBloc}>

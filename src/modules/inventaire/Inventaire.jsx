@@ -40,6 +40,7 @@ import { PHRASE_UNITE_REMISE, arrondi12, prixPourUnite, suiteChangementUnite } f
 import FenetreDateInventaire from './FenetreDateInventaire.jsx';
 import FenetreAvantValider from './FenetreAvantValider.jsx';
 import FenetreUnite from './FenetreUnite.jsx';
+import FenetreRecettesCartes from './FenetreRecettesCartes.jsx';
 import AccueilInventaire from './AccueilInventaire.jsx';
 import ChoixPerimetre from './ChoixPerimetre.jsx';
 import EcranTache from '../../components/parcours/EcranTache.jsx';
@@ -1013,22 +1014,16 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
     () => construireReferencesPrix({ catalogue, lignesInventaire: [...(inv?.lignes || []), ...(previousInv?.lignes || [])] }),
     [catalogue, inv, previousInv],
   );
-  // Recettes des cartes ajoutées d'office à l'inventaire en cours affiché
-  // (une fois par inventaire et par ouverture du module) : Buffet PDJ, Goûter…
-  // dans « Cuisine », Beverage dans « Boissons » (règles : cartesDuPerimetre).
-  // Attend fiches, cartes et catalogue (le prix d'une fiche = son coût matière).
-  // La fonction elle-même est posée plus bas, après ajouterLignes.
-  const synchroFichesRef = React.useRef(null);
-  const fichesSynchroDejaFaites = React.useRef(new Set());
-  React.useEffect(() => {
-    // Monté dans la page des réglages (écran de gestion) : aucun ajout
-    // d'office, l'inventaire ne s'y compte pas.
-    if (enReglage) return;
-    if (!inv || inv.statut === 'validé' || !recettesChargees || !cartesPlats || !catalogueCharge) return;
-    if (fichesSynchroDejaFaites.current.has(inv.id)) return;
-    fichesSynchroDejaFaites.current.add(inv.id);
-    synchroFichesRef.current?.();
-  }, [inv, recettesChargees, cartesPlats, catalogueCharge, enReglage]);
+  // Lot B, B2 : plus aucun ajout à l'ouverture du module. Les recettes des
+  // cartes (Buffet PDJ, Goûter… dans « Cuisine », Beverage dans « Boissons »,
+  // règles : cartesDuPerimetre) étaient ajoutées d'office à la liste en
+  // cours ; la même règle (fichesManquantes) donne désormais une phrase à qui
+  // prépare la liste, qui choisit. Rien n'est calculé dans la page des réglages.
+  const recettesManquantes = React.useMemo(() => {
+    if (enReglage || !inv || inv.statut === 'validé' || !recettesChargees || !cartesPlats) return [];
+    return fichesManquantes(perimetreOf(inv), { cartes: cartesPlats.cartes, plats: cartesPlats.plats, recettes, lignes: inv.lignes });
+  }, [enReglage, inv, recettesChargees, cartesPlats, recettes]);
+  const [fenetreRecettes, setFenetreRecettes] = React.useState(false);
 
   const infoFiche = React.useCallback((recette) => {
     const unite = masseRecette(recette).grammes > 0 ? 'kg' : 'pcs';
@@ -1438,18 +1433,13 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
     return aAjouter;
   };
 
-  synchroFichesRef.current = async () => {
-    if (!canEditLignes) return;
-    const base = invCourant();
-    if (!base) return;
-    const manquantes = fichesManquantes(perimetreOf(base), {
-      cartes: cartesPlats?.cartes, plats: cartesPlats?.plats, recettes, lignes: base.lignes,
-    });
-    if (!manquantes.length) return;
-    const ajoutees = await ajouterLignes(manquantes.map(r => ligneDepuisRecette(r, refsPrix)), { recents: false });
-    if (ajoutees.length) {
-      notifyLegacy(`${ajoutees.length} recette${ajoutees.length > 1 ? 's' : ''} des cartes ajoutée${ajoutees.length > 1 ? 's' : ''} à l'inventaire.`, 'success');
-    }
+  // Recettes des cartes choisies dans leur fenêtre (B2) : ajoutées comme toute
+  // fiche, une par opération, par la file quand le réseau manque.
+  const ajouterRecettesCartes = async (fiches) => {
+    if (!canEditLignes || !fiches.length) return;
+    const ajoutees = await ajouterLignes(fiches.map(r => ligneDepuisRecette(r, refsPrix)), { recents: false });
+    setFenetreRecettes(false);
+    notifyLegacy(`${ajoutees.length} recette${ajoutees.length > 1 ? 's' : ''} des cartes ajoutée${ajoutees.length > 1 ? 's' : ''}.`, 'success');
   };
 
   // `zone` : zone de stockage choisie (vide = celle que désignent le nom et la
@@ -2036,9 +2026,19 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
             ajoutsRecents,
             focusDemande,
             onFocusFait: () => setFocusDemande(null),
+            recettesManquantes: canEditLignes ? recettesManquantes : [],
+            onVoirRecettes: () => setFenetreRecettes(true),
           }}
         />
       ) : renderSansInventaire())}
+      {ecran === 'comptage' && inv && !estValide && fenetreRecettes && recettesManquantes.length > 0 && (
+        <FenetreRecettesCartes
+          key={inv.id}
+          recettes={recettesManquantes}
+          onAjouter={ajouterRecettesCartes}
+          onClose={() => setFenetreRecettes(false)}
+        />
+      )}
       {ecran === 'comptage' && inv && !estValide && fenetreDate && (
         <FenetreDateInventaire
           key={`${inv.id}:${fenetreDate}`}

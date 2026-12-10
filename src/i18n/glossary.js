@@ -22,6 +22,12 @@ import { normalizeSearch } from '../utils/searchText.js';
 import { splitAffixes } from './affixes.js';
 
 export const UI_GLOSSARY = {
+  // Inventaire, lot B, B2 : recettes des cartes proposées
+  'Recettes des cartes': 'Recipes from the menus',
+  'Voir et ajouter': 'View and add',
+  'recettes des cartes ne sont pas dans la liste.': 'recipes from the menus are not in the list.',
+  'recette des cartes n\'est pas dans la liste.': 'recipe from the menus is not in the list.',
+  'Elles se comptent en pièces, une pièce par portion de la fiche.': 'They are counted in pieces, one piece per portion of the recipe card.',
   // Inventaire, lot B : un seul endroit pour compter (10.12.2026).
   'Les écarts et la consommation s\'affichent quand l\'inventaire est validé.': 'Differences and consumption are shown once the inventory is validated.',
   'Prix des dernières factures': 'Prices from the latest invoices',
