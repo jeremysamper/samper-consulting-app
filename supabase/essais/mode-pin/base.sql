@@ -230,6 +230,7 @@ select pg_temp.ok(
     'fonction pin_inviter(text,text)',
     'fonction pin_personnes_maison(text)',
     'fonction poste_comptes_definir(uuid,text[])',
+    'fonction poste_renommer(uuid,text)',
     'fonction poste_renouveler(uuid)',
     'fonction poste_revoquer(uuid)',
     'fonction poste_verrouiller(text,text)',
@@ -237,7 +238,7 @@ select pg_temp.ok(
     'table pin_echecs', 'table pin_invitations', 'table pin_sessions', 'table pins',
     'table postes_partages',
     'tâche mode-pin-purge-4h05'],
-  'objets neufs : 23 fonctions, 5 tables, 1 tâche, aucune politique')
+  'objets neufs : 24 fonctions, 5 tables, 1 tâche, aucune politique')
   from pg_temp.releve() a
  where not exists (select 1 from pg_temp.existant e where e.objet = a.objet);
 
@@ -279,9 +280,10 @@ insert into fonctions_pin values
   ('public.poste_revoquer(uuid)', 'rpc'),
   ('public.postes_lister(text)', 'rpc'),
   ('public.poste_comptes_definir(uuid, text[])', 'rpc'),
+  ('public.poste_renommer(uuid, text)', 'rpc'),
   ('public.pin_inviter(text, text)', 'rpc'),
   ('public.pin_personnes_maison(text)', 'rpc');
-select pg_temp.ok(bool_and(p.proconfig @> array['search_path=""']), 'search_path vide fixé sur les 23 fonctions')
+select pg_temp.ok(bool_and(p.proconfig @> array['search_path=""']), 'search_path vide fixé sur les 24 fonctions')
   from pg_temp.fonctions_pin f join pg_proc p on p.oid = f.sig;
 select pg_temp.ok(bool_and(p.prosecdef = (p.proname not in ('mode_pin_fin_de_journee', 'mode_pin_debut_de_journee'))),
                   'security definer partout, sauf les deux bornes de la journée qui ne lisent aucune table')
@@ -385,6 +387,25 @@ select pg_temp.ok(jsonb_array_length(pg_temp.m('liste_postes')) = 4
 select pg_temp.ok(pg_temp.rpc('patron@beta.test', 'aal1', $q$select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) from public.postes_lister('etab-alpha') x$q$) ->> 'message'
                   = 'DROIT_REFUSE', 'postes_lister d''une autre maison : DROIT_REFUSE');
 
+-- Renommer : mêmes règles de nom qu'au verrouillage, aal1 suffit.
+select pg_temp.rpc('patron@alpha.test', 'aal1',
+  format('select to_jsonb(public.poste_renommer(%L, %L)::text)', pg_temp.t('id_a'), '  Tablette du bar  '));
+select pg_temp.ok((select pp.nom from public.postes_partages pp where pp.id = pg_temp.s('id_a')) = 'Tablette du bar',
+                  'renommer aal1 : nom changé, espaces retirés');
+select pg_temp.rpc('patron@alpha.test', 'aal1',
+  format('select to_jsonb(public.poste_renommer(%L, %L)::text)', pg_temp.t('id_a'), '   '));
+select pg_temp.ok((select pp.nom from public.postes_partages pp where pp.id = pg_temp.s('id_a')) = 'Tablette',
+                  'renommer avec un nom vide : « Tablette »');
+select pg_temp.ok(pg_temp.rpc('cuisinier@alpha.test', 'aal2', format('select to_jsonb(public.poste_renommer(%L, %L)::text)', pg_temp.t('id_a'), 'x')) ->> 'message' = 'DROIT_REFUSE'
+                  and pg_temp.rpc('patron@beta.test', 'aal2', format('select to_jsonb(public.poste_renommer(%L, %L)::text)', pg_temp.t('id_a'), 'x')) ->> 'message' = 'DROIT_REFUSE'
+                  and pg_temp.rpc('patron@alpha.test', 'aal1', format('select to_jsonb(public.poste_renommer(%L, %L)::text)', gen_random_uuid(), 'x'))
+                      = jsonb_build_object('sqlstate', 'P0002', 'message', 'POSTE_INCONNU'),
+                  'renommer : un cuisinier et une autre maison refusés (DROIT_REFUSE), poste inconnu (POSTE_INCONNU)');
+select pg_temp.rpc('patron@alpha.test', 'aal1',
+  format('select to_jsonb(public.poste_renommer(%L, %L)::text)', pg_temp.t('id_a'), 'Tablette du passe'));
+select pg_temp.ok((select pp.nom from public.postes_partages pp where pp.id = pg_temp.s('id_a')) = 'Tablette du passe',
+                  'renommer de nouveau : nom rendu');
+
 select pg_temp.ok(pg_temp.rpc('patron@alpha.test', 'aal1', format('select public.poste_renouveler(%L)', pg_temp.t('id_a'))) ->> 'message'
                   = 'AAL2_REQUIS', 'renouveler aal1 : AAL2_REQUIS');
 select pg_temp.ok(pg_temp.rpc('patron@beta.test', 'aal2', format('select public.poste_renouveler(%L)', pg_temp.t('id_a'))) ->> 'message'
@@ -429,6 +450,10 @@ select pg_temp.garder('serveur_a_etabs', to_jsonb(p.etablissement_ids)) from pub
 select pg_temp.garder('resp_a_role', to_jsonb(p.role)) from public.profiles p where p.id = pg_temp.t('resp_a');
 update public.profiles set etablissement_ids = array['etab-alpha', 'etab-beta'] where id = pg_temp.t('serveur_a');
 update public.profiles set role = 'patron' where id = pg_temp.t('resp_a');
+-- Les patrons visés ont un facteur vérifié : le bloc éprouve la portée seule.
+insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at)
+select gen_random_uuid(), pg_temp.t(k)::uuid, 'banc-portee', 'totp'::auth.factor_type, 'verified'::auth.factor_status, now(), now()
+  from unnest(array['patron_a', 'multi', 'resp_a']) k;
 select pg_temp.ok(bool_and(pg_temp.rpc('patron@alpha.test', 'aal2', format('select public.pin_inviter(%L, %L)', pg_temp.t(k), 'etab-alpha'))
                            = jsonb_build_object('sqlstate', '22023', 'message', 'PERSONNE_REFUSEE')),
                   'portée : un patron d''Alpha n''invite ni une personne qui travaille aussi à Bêta, ni un autre patron (PERSONNE_REFUSEE)')
@@ -458,10 +483,31 @@ delete from public.pin_invitations i where i.user_id in (pg_temp.t('serveur_a'),
 update public.profiles p set etablissement_ids = array(select jsonb_array_elements_text(pg_temp.m('serveur_a_etabs')))
  where p.id = pg_temp.t('serveur_a');
 update public.profiles p set role = pg_temp.m('resp_a_role') #>> '{}' where p.id = pg_temp.t('resp_a');
+delete from auth.mfa_factors f where f.friendly_name = 'banc-portee';
 select pg_temp.ok((select p.etablissement_ids = array['etab-alpha'] from public.profiles p where p.id = pg_temp.t('serveur_a'))
                   and (select p.role = 'resp_cuisine' from public.profiles p where p.id = pg_temp.t('resp_a'))
-                  and not exists (select 1 from public.pin_invitations i where i.user_id in (pg_temp.t('serveur_a'), pg_temp.t('resp_a'))),
-                  'portée : profils du banc remis en l''état, aucun code laissé');
+                  and not exists (select 1 from public.pin_invitations i where i.user_id in (pg_temp.t('serveur_a'), pg_temp.t('resp_a')))
+                  and not exists (select 1 from auth.mfa_factors f where f.friendly_name = 'banc-portee'),
+                  'portée : profils du banc remis en l''état, aucun code ni facteur laissé');
+
+-- Patron sans facteur vérifié (même revue) : sa session PIN, aal1, pourrait
+-- inscrire un facteur puis passer en aal2, ou changer son mot de passe.
+select pg_temp.ok(not public.mode_pin_personne_admise(pg_temp.t('patron_b'), 'etab-beta', null)
+                  and pg_temp.rpc('consultant@samper.test', 'aal2', format('select public.pin_inviter(%L, %L)', pg_temp.t('patron_b'), 'etab-beta'))
+                      = jsonb_build_object('sqlstate', '22023', 'message', 'PERSONNE_REFUSEE'),
+                  'patron sans facteur : ni admis au mode PIN, ni invitable (PERSONNE_REFUSEE)');
+insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at)
+values (gen_random_uuid(), pg_temp.t('patron_b')::uuid, 'banc-totp', 'totp'::auth.factor_type, 'unverified'::auth.factor_status, now(), now());
+select pg_temp.ok(not public.mode_pin_personne_admise(pg_temp.t('patron_b'), 'etab-beta', null),
+                  'patron avec un facteur non vérifié : toujours refusé');
+update auth.mfa_factors f set status = 'verified'::auth.factor_status
+ where f.user_id = pg_temp.t('patron_b')::uuid and f.friendly_name = 'banc-totp';
+select pg_temp.garder('inv_patron_b', pg_temp.rpc('consultant@samper.test', 'aal2', format('select public.pin_inviter(%L, %L)', pg_temp.t('patron_b'), 'etab-beta')));
+select pg_temp.ok(public.mode_pin_personne_admise(pg_temp.t('patron_b'), 'etab-beta', null)
+                  and pg_temp.m('inv_patron_b') ->> 'code' ~ '^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{8}$',
+                  'patron avec un facteur vérifié : admis, le consultant crée son code');
+delete from public.pin_invitations i where i.user_id = pg_temp.t('patron_b');
+delete from auth.mfa_factors f where f.friendly_name = 'banc-totp';
 select pg_temp.garder('code_a_premier', pg_temp.rpc('patron@alpha.test', 'aal2', format('select public.pin_inviter(%L, %L)', pg_temp.t('cuis_a'), 'etab-alpha')));
 select pg_temp.garder('code_a', pg_temp.rpc('patron@alpha.test', 'aal2', format('select public.pin_inviter(%L, %L)', pg_temp.t('cuis_a'), 'etab-alpha')));
 select pg_temp.ok(pg_temp.m('code_a') ->> 'code' ~ '^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{8}$'
@@ -762,6 +808,9 @@ select pg_temp.ok(pg_temp.personnes(pg_temp.t('jh_b')) = '{"ok": false, "erreur"
 select pg_temp.ok(pg_temp.rpc('patron@beta.test', 'aal2', format('select public.poste_renouveler(%L)', pg_temp.t('id_b')))
                   = jsonb_build_object('sqlstate', '22023', 'message', 'POSTE_REVOQUE'),
                   'renouveler un poste révoqué : POSTE_REVOQUE (22023)');
+select pg_temp.ok(pg_temp.rpc('patron@beta.test', 'aal1', format('select to_jsonb(public.poste_renommer(%L, %L)::text)', pg_temp.t('id_b'), 'x'))
+                  = jsonb_build_object('sqlstate', '22023', 'message', 'POSTE_REVOQUE'),
+                  'renommer un poste révoqué : POSTE_REVOQUE (22023)');
 select pg_temp.garder('s5', to_jsonb(pg_temp.session('cuisinier@beta.test', 'otp')));
 select pg_temp.garder('c_s5', pg_temp.confirmer(pg_temp.t('jh_b'), pg_temp.s('s5'), pg_temp.t('cuis_b')));
 select pg_temp.ok(pg_temp.m('c_s5') ->> 'erreur' = 'POSTE_REVOQUE'

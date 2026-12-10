@@ -54,6 +54,7 @@ drop function if exists public.mode_pin_sessions_a_couper(uuid, text, timestampt
 drop function if exists public.mode_pin_poste_bloque_jusqu_a(uuid, text, timestamptz);
 drop function if exists public.mode_pin_personne_admise(text, text, text[]);
 drop function if exists public.mode_pin_peut_inviter(text, text);
+drop function if exists public.poste_renommer(uuid, text);
 drop function if exists public.mode_pin_direction(text, boolean);
 drop function if exists public.mode_pin_debut_de_journee(timestamptz);
 drop function if exists public.mode_pin_fin_de_journee(timestamptz);

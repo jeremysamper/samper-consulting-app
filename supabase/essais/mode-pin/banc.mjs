@@ -464,6 +464,13 @@ async function main() {
   ok((await inscrire(P1.jeton, invHote.json.code, PIN.hoteA))?.erreur === 'PERSONNE_REFUSEE' && codeHoteIntact(),
     'inscrire pour un compte non choisi : PERSONNE_REFUSEE, code intact');
   ok((await rpc(A1, 'poste_comptes_definir', { p_poste_id: P1.id, p_user_ids: null })).ok, '« Tout le monde » remis');
+  {
+    const ren = await rpc(A1, 'poste_renommer', { p_poste_id: P1.id, p_nom: '  Passe chaud  ' });
+    const nom = (await personnes(P1.jeton))?.poste?.nom;
+    const retour = await rpc(A1, 'poste_renommer', { p_poste_id: P1.id, p_nom: 'Tablette du passe' });
+    ok(ren.ok && nom === 'Passe chaud' && retour.ok && (await personnes(P1.jeton))?.poste?.nom === 'Tablette du passe',
+      'poste_renommer (aal1) : la tablette affiche le nouveau nom', { ren: ren.json, nom });
+  }
   ok((await inscrire(P1.jeton, invHote.json.code, PIN.hoteA))?.ok, 'le même code sert ensuite');
   {
     const p = await personnes(P1.jeton);

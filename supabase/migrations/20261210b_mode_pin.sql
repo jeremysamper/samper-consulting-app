@@ -26,7 +26,8 @@
 --      corps (consultant ou patron actif de la maison ; aal2 pour verrouiller,
 --      renouveler, révoquer et inviter) : poste_verrouiller,
 --      poste_renouveler, poste_revoquer, postes_lister,
---      poste_comptes_definir, pin_inviter, pin_personnes_maison.
+--      poste_comptes_definir, poste_renommer, pin_inviter,
+--      pin_personnes_maison.
 --   4. la purge mode_pin_purger, planifiée à 4 h 05 heure de Zurich.
 --
 -- Écart au document d'architecture (§ 4), écrit dans ses précisions :
@@ -45,6 +46,13 @@
 -- est une maison de l'appelant, et le code d'un patron vient du consultant
 -- ou du patron lui-même (mode_pin_peut_inviter). pin_personnes_maison rend
 -- peut_inviter, pour que l'écran ne propose que ce que la base accepte.
+--
+-- Patrons (même revue) : une session PIN est aal1. Sans facteur vérifié,
+-- GoTrue la laisserait inscrire un facteur, puis passer en aal2, ou changer
+-- le mot de passe et l'e-mail du compte. Un patron n'entre donc par PIN que
+-- s'il a un facteur vérifié : GoTrue refuse alors ces gestes à une session
+-- aal1. Pour les autres rôles, une session PIN peut changer le mot de passe
+-- d'un compte sans facteur : risque écrit, laissé à la décision de Jérémy.
 --
 -- Données de l'appareil : le poste garde un jeton de 256 bits (64 caractères
 -- hexadécimaux), la base n'en garde que l'empreinte sha256. Le PIN n'arrive
@@ -252,7 +260,8 @@ $fn$;
 
 -- Une personne peut-elle entrer sur un poste de cette maison ? Profil actif,
 -- rôle connu et autre que consultant, maison dans ses établissements, compte
--- Auth ni banni ni supprimé, et dans la liste du poste quand elle existe.
+-- Auth ni banni ni supprimé, et dans la liste du poste quand elle existe. Un
+-- patron doit en plus avoir un facteur vérifié (voir l'en-tête).
 create or replace function public.mode_pin_personne_admise(
   p_user_id text, p_etablissement_id text, p_comptes text[])
 returns boolean
@@ -272,6 +281,9 @@ as $fn$
           and p.actif is not false
           and p.role is not null
           and p.role <> 'consultant'
+          and (p.role <> 'patron'
+               or exists (select 1 from auth.mfa_factors f
+                           where f.user_id = u.id and f.status = 'verified'))
           and coalesce(p_etablissement_id = any(p.etablissement_ids), false)
           and (u.banned_until is null or u.banned_until <= now())
           and u.deleted_at is null
@@ -893,6 +905,30 @@ begin
 end;
 $fn$;
 
+-- Mêmes règles de nom qu'au verrouillage (60 caractères, vide : « Tablette »).
+-- Ne donne aucun accès : aal1 suffit, comme pour les comptes affichés. Un
+-- poste révoqué ne se renomme plus.
+create or replace function public.poste_renommer(p_poste_id uuid, p_nom text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $fn$
+declare
+  v_etab    text;
+  v_revoque timestamptz;
+begin
+  select pp.etablissement_id, pp.revoque_le into v_etab, v_revoque
+    from public.postes_partages pp where pp.id = p_poste_id;
+  if not found then raise exception 'POSTE_INCONNU' using errcode = 'P0002'; end if;
+  perform public.mode_pin_direction(v_etab, false);
+  if v_revoque is not null then raise exception 'POSTE_REVOQUE' using errcode = '22023'; end if;
+  update public.postes_partages pp
+     set nom = coalesce(nullif(left(btrim(p_nom), 60), ''), 'Tablette')
+   where pp.id = p_poste_id;
+end;
+$fn$;
+
 -- Code de 8 caractères sans lettres ambiguës, 24 h, usage unique. Remplace
 -- les codes précédents de la personne, efface son PIN et coupe ses sessions
 -- PIN en cours : c'est la remise à zéro. Qui voit le code peut ouvrir la
@@ -1015,6 +1051,7 @@ revoke all on function public.poste_renouveler(uuid)              from public, a
 revoke all on function public.poste_revoquer(uuid)                from public, anon, service_role;
 revoke all on function public.postes_lister(text)                 from public, anon, service_role;
 revoke all on function public.poste_comptes_definir(uuid, text[]) from public, anon, service_role;
+revoke all on function public.poste_renommer(uuid, text)          from public, anon, service_role;
 revoke all on function public.pin_inviter(text, text)             from public, anon, service_role;
 revoke all on function public.pin_personnes_maison(text)          from public, anon, service_role;
 grant execute on function public.poste_verrouiller(text, text)       to authenticated;
@@ -1022,6 +1059,7 @@ grant execute on function public.poste_renouveler(uuid)              to authenti
 grant execute on function public.poste_revoquer(uuid)                to authenticated;
 grant execute on function public.postes_lister(text)                 to authenticated;
 grant execute on function public.poste_comptes_definir(uuid, text[]) to authenticated;
+grant execute on function public.poste_renommer(uuid, text)          to authenticated;
 grant execute on function public.pin_inviter(text, text)             to authenticated;
 grant execute on function public.pin_personnes_maison(text)          to authenticated;
 
@@ -1035,6 +1073,8 @@ comment on function public.poste_verrouiller(text, text) is
   'Mode PIN : verrouille une tablette sur la maison pour 30 jours. Consultant ou patron actif de la maison, aal2. Rend le jeton une seule fois.';
 comment on function public.pin_inviter(text, text) is
   'Mode PIN : code d''invitation de 8 caractères, 24 h, usage unique. Consultant ou patron actif de la maison, aal2 ; chaque maison de la personne est une maison de l''appelant, et un patron ne reçoit un code que du consultant ou de lui-même. Remplace les codes précédents, efface le PIN et coupe les sessions PIN de la personne.';
+comment on function public.poste_renommer(uuid, text) is
+  'Mode PIN : renomme une tablette (60 caractères, vide : Tablette). Consultant ou patron actif de la maison, aal1 suffit ; un poste révoqué refuse.';
 
 -- ── 7. Purge de 4 h 05, heure de Zurich ──────────────────────────────────────
 -- cron.timezone vaut GMT en production : 2 h 05 et 3 h 05 UTC couvrent 4 h 05
