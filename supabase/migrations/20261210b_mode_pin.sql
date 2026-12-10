@@ -28,7 +28,8 @@
 --      poste_renouveler, poste_revoquer, postes_lister,
 --      poste_comptes_definir, poste_renommer, pin_inviter,
 --      pin_personnes_maison.
---   4. la purge mode_pin_purger, planifiée à 4 h 05 heure de Zurich.
+--   4. la purge mode_pin_purger, planifiée à 4 h 05 heure de Zurich, et le
+--      balayage mode_pin_balayer, toutes les 5 minutes.
 --
 -- Écart au document d'architecture (§ 4), écrit dans ses précisions :
 -- pin_sessions reçoit une ligne dès l'émission (entrer, inscrire), avec
@@ -51,8 +52,10 @@
 -- GoTrue la laisserait inscrire un facteur, puis passer en aal2, ou changer
 -- le mot de passe et l'e-mail du compte. Un patron n'entre donc par PIN que
 -- s'il a un facteur vérifié : GoTrue refuse alors ces gestes à une session
--- aal1. Pour les autres rôles, une session PIN peut changer le mot de passe
--- d'un compte sans facteur : risque écrit, laissé à la décision de Jérémy.
+-- aal1. Si ce facteur disparaît pendant la session, le balayage de 5 minutes
+-- la coupe (voir mode_pin_balayer). Pour les autres rôles, une session PIN
+-- peut changer le mot de passe d'un compte sans facteur : risque écrit,
+-- laissé à la décision de Jérémy.
 --
 -- Données de l'appareil : le poste garde un jeton de 256 bits (64 caractères
 -- hexadécimaux), la base n'en garde que l'empreinte sha256. Le PIN n'arrive
@@ -784,6 +787,47 @@ begin
 end;
 $fn$;
 
+-- Balayage (pg_cron, toutes les 5 minutes ; revue de sécurité du 11.12.2026).
+-- L'admission n'est relue qu'à l'entrée : une personne désactivée, bannie ou
+-- supprimée, retirée de la maison, ou devenue patron sans facteur vérifié
+-- (un patron dont on retire le facteur) garderait sinon sa session PIN
+-- jusqu'à 4 h, et pin_inviter, qui refuse une personne qui n'est plus admise,
+-- ne pourrait pas la couper. GoTrue refuse une session coupée dès la coupure
+-- (403 session_not_found, mesuré au banc) : plus d'inscription de facteur ni
+-- de changement de mot de passe. La liste des comptes affichés n'entre pas
+-- ici : la retoucher en plein service ne met personne dehors. p_maintenant
+-- sert aux essais.
+create or replace function public.mode_pin_balayer(p_maintenant timestamptz default now())
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $fn$
+declare
+  v_coupees integer;
+begin
+  v_coupees := public.mode_pin_couper(array(
+    select c.session_id
+      from (select distinct ps.poste_id, ps.user_id, ps.etablissement_id
+              from public.pin_sessions ps
+             where ps.fin_le is null
+               and (ps.session_id is not null
+                    or ps.cree_le > p_maintenant - interval '48 hours')) x
+     cross join lateral public.mode_pin_sessions_a_couper(
+                  x.poste_id, x.user_id, null, p_maintenant) as c(session_id)
+     where not public.mode_pin_personne_admise(x.user_id, x.etablissement_id, null)),
+    p_maintenant);
+  -- Émissions en attente de ces personnes closes : un lien déjà remis ne se
+  -- confirme plus, et le balayage suivant ne les relit pas.
+  update public.pin_sessions ps
+     set fin_le = p_maintenant
+   where ps.session_id is null
+     and ps.fin_le is null
+     and not public.mode_pin_personne_admise(ps.user_id, ps.etablissement_id, null);
+  return v_coupees;
+end;
+$fn$;
+
 -- ── 5. RPC du contrat (authenticated, gardées dans le corps) ─────────────────
 
 create or replace function public.poste_verrouiller(p_etablissement_id text, p_nom text)
@@ -1030,6 +1074,7 @@ revoke all on function public.mode_pin_poste_bloque_jusqu_a(uuid, text, timestam
 revoke all on function public.mode_pin_sessions_a_couper(uuid, text, timestamptz, timestamptz) from public, anon, authenticated, service_role;
 revoke all on function public.mode_pin_couper(uuid[], timestamptz)                    from public, anon, authenticated, service_role;
 revoke all on function public.mode_pin_purger(timestamptz)                            from public, anon, authenticated, service_role;
+revoke all on function public.mode_pin_balayer(timestamptz)                           from public, anon, authenticated, service_role;
 
 revoke all on function public.mode_pin_personnes(text)                    from public, anon, authenticated;
 revoke all on function public.mode_pin_tentative(text, text)              from public, anon, authenticated;
@@ -1069,6 +1114,8 @@ comment on function public.mode_pin_confirmer(text, uuid, text) is
   'Mode PIN, service_role seul (connexion-pin) : rattache la session neuve à son émission et pose not_after à 4 h, heure de Zurich.';
 comment on function public.mode_pin_purger(timestamptz) is
   'Mode PIN : purge planifiée (mode-pin-purge-4h05). Coupe les sessions PIN échues et les sessions otp non confirmées ouvertes après une émission ; efface ce qui a plus de 60 jours.';
+comment on function public.mode_pin_balayer(timestamptz) is
+  'Mode PIN : balayage planifié (mode-pin-balayage-5min). Coupe les sessions PIN, confirmées ou non, d''une personne qui n''est plus admise sur la maison du poste : compte désactivé, banni ou supprimé, maison retirée, patron sans facteur vérifié.';
 comment on function public.poste_verrouiller(text, text) is
   'Mode PIN : verrouille une tablette sur la maison pour 30 jours. Consultant ou patron actif de la maison, aal2. Rend le jeton une seule fois.';
 comment on function public.pin_inviter(text, text) is
@@ -1081,3 +1128,6 @@ comment on function public.poste_renommer(uuid, text) is
 -- en heure d'été et en heure d'hiver. Le passage qui tombe une heure à côté
 -- ne coupe rien de neuf : la purge ne vise que ce qui a passé 4 h.
 select cron.schedule('mode-pin-purge-4h05', '5 2,3 * * *', $cron$select public.mode_pin_purger()$cron$);
+
+-- ── 8. Balayage toutes les 5 minutes ────────────────────────────────────────
+select cron.schedule('mode-pin-balayage-5min', '*/5 * * * *', $cron$select public.mode_pin_balayer()$cron$);

@@ -30,6 +30,7 @@ $retour$;
 
 -- 2. Tâche de 4 h 05.
 select cron.unschedule(j.jobid) from cron.job j where j.jobname = 'mode-pin-purge-4h05';
+select cron.unschedule(j.jobid) from cron.job j where j.jobname = 'mode-pin-balayage-5min';
 
 -- 3. RPC du contrat.
 drop function if exists public.pin_personnes_maison(text);
@@ -42,6 +43,7 @@ drop function if exists public.poste_verrouiller(text, text);
 
 -- 4. Fonctions de service et d'aide.
 drop function if exists public.mode_pin_purger(timestamptz);
+drop function if exists public.mode_pin_balayer(timestamptz);
 drop function if exists public.mode_pin_changer(text, uuid, text);
 drop function if exists public.mode_pin_confirmer(text, uuid, text);
 drop function if exists public.mode_pin_inscrire(text, uuid, text, text);

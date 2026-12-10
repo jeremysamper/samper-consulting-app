@@ -208,6 +208,17 @@ async function utilisateur(acces) {
   const j = await corps(r);
   return { statut: r.status, code: j?.error_code ?? j?.code ?? null };
 }
+// Envoie le mot de passe actuel : rien ne change, et GoTrue ne répond « même
+// mot de passe » qu'une fois ses gardes de session passées.
+async function changerMotDePasse(acces) {
+  const r = await fetch(`${c.api}/auth/v1/user`, {
+    method: 'PUT',
+    headers: { apikey: c.anon, Authorization: `Bearer ${acces}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ password: MOT_DE_PASSE }),
+  });
+  const j = await corps(r);
+  return { statut: r.status, code: j?.error_code ?? j?.code ?? null };
+}
 async function lireProfil(acces, uid) {
   const r = await fetch(`${c.api}/rest/v1/profiles?select=id&id=eq.${encodeURIComponent(uid)}`, {
     headers: { apikey: c.anon, Authorization: `Bearer ${acces}` },
@@ -484,16 +495,9 @@ async function main() {
     const s7 = await entree(P1.jeton, id.cuisA, PIN.cuisA);
     ok(s7.confirmation?.ok && (await changerPin(s7.session.access_token, PIN.cuisA2))?.erreur === 'SESSION_PIN',
       'changer_pin depuis une session PIN confirmée : SESSION_PIN');
-    // § 2 : « à vérifier ». Le même mot de passe ne change rien, et GoTrue ne
-    // répond « même mot de passe » qu'une fois ses gardes de session passées.
-    const mdp = await fetch(`${c.api}/auth/v1/user`, {
-      method: 'PUT',
-      headers: { apikey: c.anon, Authorization: `Bearer ${s7.session.access_token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ password: MOT_DE_PASSE }),
-    });
-    const mdpCorps = await mdp.json().catch(() => null);
+    // § 2 : « à vérifier ».
     mesure('mot de passe changé depuis une session PIN (même mot de passe envoyé, rien de changé)',
-      { statut: mdp.status, code: mdpCorps?.error_code ?? null });
+      await changerMotDePasse(s7.session.access_token));
     await sortir(s7.session.access_token);
     const s8 = await entree(P1.jeton, id.cuisA, PIN.cuisA, { confirme: false });
     ok(s8.session && (await changerPin(s8.session.access_token, PIN.cuisA2))?.erreur === 'SESSION_PIN',
@@ -558,7 +562,7 @@ async function main() {
     ok(commande === 'select public.mode_pin_purger()', 'tâche de 4 h 05 en place', commande);
     const tache = sql(`select cron.schedule(${lit(TACHE_ESSAI)}, '2 seconds', ${lit(commande)})`);
     let tour = null;
-    for (let i = 0; i < 40 && !(tour && !['starting', 'running'].includes(tour.status)); i += 1) {
+    for (let i = 0; i < 40 && !(tour && !['starting', 'connecting', 'sending', 'running'].includes(tour.status)); i += 1) {
       await attendre(1000);
       tour = sqlJson(`select to_json(d) from (select status, return_message from cron.job_run_details
                        where jobid = ${Number(tache)} order by start_time limit 1) d`);
@@ -595,6 +599,31 @@ async function main() {
     const ligne = Array.isArray(liste.json) ? liste.json.find((p) => p.id === P2.id) : null;
     ok(liste.ok && Boolean(ligne?.revoque_le) && !('jeton_empreinte' in ligne), "postes_lister (aal1) : révocation datée, jamais l'empreinte", liste.json);
     ok(refus(await rpc(A2, 'poste_renouveler', { p_poste_id: P2.id }), '22023', 'POSTE_REVOQUE'), 'renouveler un poste révoqué : refusé');
+  }
+
+  section('Point 4 bis : balayage de 5 minutes');
+  {
+    // Compte désactivé pendant sa session PIN : le balayage la coupe, et
+    // GoTrue refuse alors de changer le mot de passe. La commande est jouée
+    // ici ; la vraie tâche passe toutes les 5 minutes et peut la devancer,
+    // d'où des contrôles sur l'état seul.
+    const b1 = await entree(P1.jeton, id.respA, PIN.respA);
+    const b2 = await entree(P1.jeton, id.cuisA, PIN.cuisA2);
+    ok(b1.confirmation?.ok && b2.confirmation?.ok, 'balayage : deux sessions PIN confirmées sur la tablette du passe', { b1: b1.refus, b2: b2.refus });
+    const actif = sql(`select coalesce(actif::text, 'null') from public.profiles where id = ${lit(id.respA)}`);
+    sql(`update public.profiles set actif = false where id = ${lit(id.respA)}`);
+    try {
+      sql('select public.mode_pin_balayer()');
+      ok(!vivante(b1.id) && vivante(b2.id), "balayage : la session du compte désactivé est coupée, l'autre reste");
+      const mdp = await changerMotDePasse(b1.session.access_token);
+      ok(mdp.statut === 403 && mdp.code === 'session_not_found',
+        'après le balayage : GoTrue refuse de changer le mot de passe (session_not_found)', mdp);
+      const rr = await rafraichir(b1.session.refresh_token);
+      ok(rr.statut >= 400, 'après le balayage : rafraîchissement refusé', rr);
+    } finally {
+      sql(`update public.profiles set actif = ${actif} where id = ${lit(id.respA)}`);
+    }
+    await sortir(b2.session.access_token);
   }
 
   section('Point 8 : aucun e-mail');
