@@ -562,7 +562,7 @@ async function main() {
     ok(commande === 'select public.mode_pin_purger()', 'tâche de 4 h 05 en place', commande);
     const tache = sql(`select cron.schedule(${lit(TACHE_ESSAI)}, '2 seconds', ${lit(commande)})`);
     let tour = null;
-    for (let i = 0; i < 40 && !(tour && !['starting', 'connecting', 'sending', 'running'].includes(tour.status)); i += 1) {
+    for (let i = 0; i < 40 && !(tour && ['succeeded', 'failed'].includes(tour.status)); i += 1) {
       await attendre(1000);
       tour = sqlJson(`select to_json(d) from (select status, return_message from cron.job_run_details
                        where jobid = ${Number(tache)} order by start_time limit 1) d`);
