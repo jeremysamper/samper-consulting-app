@@ -27,3 +27,18 @@ export function joursFermesEnLigne(fermetures, herites, aujourdhui) {
   const maison = joursFermesMaison(fermetures, aujourdhui);
   return [...new Set([...maison, ...(herites || []).filter((d) => d >= aujourdhui)])].sort();
 }
+
+// Réservation en ligne à resynchroniser : les jours que la maison ferme sur
+// l'horizon de la page publique et qui manquent dans jours_fermes. L'horizon
+// est celui que lit la page (horizon_jours, 60 par défaut comme choixTable.js),
+// borné à celui de la recopie : resynchroniser vide toujours la liste. Un jour
+// en trop dans jours_fermes (posé à la main avant le plan, « hérité ») n'est
+// pas un écart. Pas d'écart sans ligne de réservation en ligne, ni quand elle
+// est fermée : la page ne propose rien, et l'ouvrir recopie les fermetures
+// (ReglagesTableEnLigne.jsx).
+export function joursASynchroniser(fermetures, ligne, aujourdhui) {
+  if (!ligne || !ligne.en_ligne_actif) return [];
+  const horizon = Math.min(Number(ligne.horizon_jours) || 60, HORIZON_FERMETURES_JOURS);
+  const presents = new Set(ligne.jours_fermes || []);
+  return joursFermesMaison(fermetures, aujourdhui, horizon).filter((d) => !presents.has(d));
+}
