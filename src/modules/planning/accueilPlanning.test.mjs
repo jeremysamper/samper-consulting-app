@@ -1,7 +1,7 @@
 // node --test : chiffres de l'accueil du Planning (accueilPlanning.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { equipeParEtat, heuresPrevues } from './accueilPlanning.js';
+import { equipeParEtat, heuresDe, heuresPrevues } from './accueilPlanning.js';
 
 const midi = 12 * 60;
 
@@ -37,6 +37,19 @@ test('heures prévues : pause déduite, fin après minuit, horaire illisible ign
     { debut: '', fin: '12:00' },
   ]), 11);
   assert.equal(heuresPrevues([]), 0);
+});
+
+test("heures d'une personne : ses horaires seuls, du lundi au dimanche compris", () => {
+  const horaires = [
+    { userId: 'ines', date: '2026-12-07', debut: '09:00', fin: '14:30', pause: 30 },
+    { userId: 'ines', date: '2026-12-13', debut: '18:00', fin: '23:00' },
+    { userId: 'ines', date: '2026-12-14', debut: '09:00', fin: '17:00' },
+    { userId: 'anna', date: '2026-12-08', debut: '09:00', fin: '17:00' },
+  ];
+  assert.equal(heuresDe(horaires, 'ines', '2026-12-07', '2026-12-13'), 10);
+  assert.equal(heuresDe(horaires, 'anna', '2026-12-07', '2026-12-13'), 8);
+  assert.equal(heuresDe(horaires, 'paul', '2026-12-07', '2026-12-13'), 0);
+  assert.equal(heuresDe(undefined, 'ines', '2026-12-07', '2026-12-13'), 0);
 });
 
 test('service du jour : en cours, sinon le prochain, sinon le dernier', async () => {

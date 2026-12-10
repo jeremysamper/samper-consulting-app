@@ -4533,6 +4533,8 @@ export const UI_GLOSSARY = {
   "pointés sur": "clocked in out of",
   "pointé sur": "clocked in out of",
   "heures prévues cette semaine": "hours planned this week",
+  "vos heures prévues cette semaine": "your hours planned this week",
+  "Aucun horaire pour vous cette semaine": "No shift for you this week",
   "absents aujourd'hui": "absent today",
   "absent aujourd'hui": "absent today",
   "Aucune absence aujourd'hui": "No absence today",

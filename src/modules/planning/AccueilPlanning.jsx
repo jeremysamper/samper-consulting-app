@@ -20,8 +20,8 @@ import ATraiter from './ATraiter.jsx';
 // propres nœuds : la phrase autour reste une entrée du glossaire.
 //
 // Direction Galet : repères et carte de l'équipe du jour autour des tuiles
-// (ReperesPlanning.jsx, planning.css). etats, heures et absents viennent des
-// horaires et des absences que Planning.jsx a déjà chargés.
+// (ReperesPlanning.jsx, planning.css). etats, heures, mesHeures et absents
+// viennent des horaires et des absences que Planning.jsx a déjà chargés.
 //
 // « À traiter » (lot L5, ATraiter.jsx) : demandes de congé et échanges repris,
 // pour qui gère le planning, au-dessus des tuiles.
@@ -40,7 +40,7 @@ function etatDuJour(jour) {
   return <>hors planning, ajouté au planning à votre nom</>;
 }
 
-export default function AccueilPlanning({ jour, prochain, equipe, semaine, etats, heures, absents, canWrite, gerer, onPointer, onHoraires, onEquipe, onPlanning, sansEquipe = false, aValider = [], shifts = [], nomDe = () => '', onDecider = null, demandes = [], absences = [], onDeciderDemande = null, carteRemplacements = null }) {
+export default function AccueilPlanning({ jour, prochain, equipe, semaine, etats, heures, mesHeures = null, absents, canWrite, gerer, onPointer, onHoraires, onEquipe, onPlanning, sansEquipe = false, aValider = [], shifts = [], nomDe = () => '', onDecider = null, demandes = [], absences = [], onDeciderDemande = null, carteRemplacements = null }) {
   const [gererOuvert, setGererOuvert] = React.useState(false);
   const fermer = React.useCallback(() => setGererOuvert(false), []);
   const choix = gerer.filter(Boolean);
@@ -97,7 +97,7 @@ export default function AccueilPlanning({ jour, prochain, equipe, semaine, etats
           />
         )}
         <div className="pl-grille">
-          <ReperesPlanning equipe={equipe} heures={heures} absents={absents} avecCarte={etats.total > 0} />
+          <ReperesPlanning equipe={equipe} heures={heures} mesHeures={mesHeures} absents={absents} avecCarte={etats.total > 0} />
           <CartePlanningEquipe etats={etats} />
           <AccueilModule tuiles={tuiles} />
         </div>

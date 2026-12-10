@@ -15,6 +15,10 @@
 // heuresPrevues : la somme des durées des horaires donnés, pause déduite, par
 // la seule règle de l'app (dureeHoraire.js). Un horaire sans heure lisible ne
 // compte pas.
+//
+// heuresDe : les heures prévues d'une personne entre deux jours compris
+// (« vos heures prévues cette semaine », audit du planning 5.4) : ses
+// horaires seuls, avec la règle de heuresPrevues.
 // ─────────────────────────────────────────────────────────────────────────────
 import { dureeMinutes } from './dureeHoraire.js';
 
@@ -76,4 +80,8 @@ export function serviceDuJour(horaires, maintenant) {
 export function heuresPrevues(horaires) {
   const minutes = (horaires || []).reduce((t, s) => t + (dureeMinutes(s.debut, s.fin, s.pause) || 0), 0);
   return minutes / 60;
+}
+
+export function heuresDe(horaires, userId, debut, fin) {
+  return heuresPrevues((horaires || []).filter((s) => s.userId === userId && s.date >= debut && s.date <= fin));
 }

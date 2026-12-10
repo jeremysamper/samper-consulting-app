@@ -4464,6 +4464,8 @@ export const UI_GLOSSARY_DE = {
   "pointés sur": "gestempelt von",
   "pointé sur": "gestempelt von",
   "heures prévues cette semaine": "geplante Stunden diese Woche",
+  "vos heures prévues cette semaine": "Ihre geplanten Stunden diese Woche",
+  "Aucun horaire pour vous cette semaine": "Diese Woche kein Dienst für Sie",
   "absents aujourd'hui": "heute abwesend",
   "absent aujourd'hui": "heute abwesend",
   "Aucune absence aujourd'hui": "Heute keine Abwesenheit",

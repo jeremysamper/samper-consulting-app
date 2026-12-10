@@ -4508,6 +4508,8 @@ export const UI_GLOSSARY_ES = {
   "pointés sur": "fichados de",
   "pointé sur": "fichado de",
   "heures prévues cette semaine": "horas previstas esta semana",
+  "vos heures prévues cette semaine": "sus horas previstas esta semana",
+  "Aucun horaire pour vous cette semaine": "Ningún turno para usted esta semana",
   "absents aujourd'hui": "ausentes hoy",
   "absent aujourd'hui": "ausente hoy",
   "Aucune absence aujourd'hui": "Ninguna ausencia hoy",
