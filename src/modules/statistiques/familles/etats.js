@@ -12,11 +12,23 @@
 // 'pct'). Une valeur que l'écran ne chiffre pas (plat sans fiche, sans prix)
 // vaut « n/a », jamais 0.
 
-import { etatMarges } from '../../comptabilite/serieMarges.js';
+import { BASE_FOOD_COST, motFoodCost, niveauFoodCost } from '../../../utils/chiffrage.js';
+import { etatMarges, PHRASE_MARGES } from '../../comptabilite/serieMarges.js';
 import { etatChiffrage } from '../../consultant-tools/serieChiffrage.js';
 import { carnetsAVenir } from '../../previsions/rapport/computeReservationStats.js';
 
 const pct = (v) => (v == null ? null : v / 100);
+
+// Food cost dans un tableau dense : le mot du niveau à côté du chiffre (le
+// seuil vit dans src/utils/chiffrage.js ; la valeur est ici un rapport entre 0
+// et 1) et, sous le tableau, la base du calcul. La couleur ne porte pas seule
+// le sens.
+//   mot(valeur) → { texte, ton } | null ; note : phrase écrite sous le tableau.
+export const motRapportFoodCost = (v) => {
+  const ton = typeof v === 'number' ? niveauFoodCost(v * 100) : null;
+  return ton ? { texte: motFoodCost(v * 100), ton } : null;
+};
+const avecNiveau = (mesure, note) => ({ ...mesure, mot: motRapportFoodCost, note });
 const instantane = (calculer) => (donnees, tranches, ctx) => {
   const point = calculer(donnees, ctx);
   return (tranches || []).map(() => point);
@@ -76,16 +88,16 @@ export const familleMarges = {
       'Prix de vente TVA comprise de chaque plat de la carte choisie, celui du plat, sinon celui de son unique fiche ; « un plat de chaque » fait la somme des plats comptés.'),
     mesureCarte('marges.carte_cout', 'Coût matière des plats', 'chf', (l) => l.cout, (c) => c.cout,
       'Coût d\'une portion de chaque fiche du plat, prix du catalogue, sinon prix noté dans la fiche, comme l\'écran Marges.'),
-    mesureCarte('marges.carte_food_cost', 'Food cost des plats', 'pct', (l) => pct(l.foodCost), (c) => pct(c.foodCost),
-      'Coût matière divisé par le prix de vente ; pour la carte, somme des coûts sur somme des prix, un plat de chaque, sans les quantités vendues.'),
+    avecNiveau(mesureCarte('marges.carte_food_cost', 'Food cost des plats', 'pct', (l) => pct(l.foodCost), (c) => pct(c.foodCost),
+      'Coût matière divisé par le prix de vente ; pour la carte, somme des coûts sur somme des prix, un plat de chaque, sans les quantités vendues.'), PHRASE_MARGES),
     mesureCarte('marges.carte_marge', 'Marge des plats', 'chf', (l) => l.marge, (c) => c.marge,
       'Prix de vente moins coût matière ; n/a pour un plat sans fiche ou sans prix, qui n\'entre pas dans la ligne d\'ensemble.'),
     mesureFiche('marges.fiche_prix', 'Prix de vente des fiches', 'chf', (r) => Number(r.prixVente), 'fiches_marges',
       'Prix de vente des fiches non archivées qui en ont un, comme l\'onglet Fiches des Marges.'),
     mesureFiche('marges.fiche_cout', 'Coût par portion des fiches', 'chf', (r, c) => c.coutPortion, 'fiches_marges',
       'Coût matière de la fiche divisé par ses portions.'),
-    mesureFiche('marges.fiche_food_cost', 'Food cost des fiches', 'pct', (r, c) => pct(c.foodCost), 'fiches_marges',
-      'Coût par portion divisé par le prix de vente de la fiche.'),
+    avecNiveau(mesureFiche('marges.fiche_food_cost', 'Food cost des fiches', 'pct', (r, c) => pct(c.foodCost), 'fiches_marges',
+      'Coût par portion divisé par le prix de vente de la fiche.'), BASE_FOOD_COST),
     mesureFiche('marges.fiche_marge', 'Marge brute des fiches', 'chf', (r, c) => c.margeBrute, 'fiches_marges',
       'Prix de vente moins coût par portion.'),
   ],
@@ -103,8 +115,8 @@ export const familleChiffrage = {
       'Coût matière divisé par les portions de la fiche.'),
     mesureFiche('chiffrage.prix', 'Prix de vente d\'une fiche', 'chf', (r) => (Number(r.prixVente) > 0 ? Number(r.prixVente) : null), 'fiches_chiffrage',
       'Prix de vente saisi dans la fiche ; n/a sans prix.'),
-    mesureFiche('chiffrage.food_cost', 'Food cost d\'une fiche', 'pct', (r, c) => pct(c.foodCost), 'fiches_chiffrage',
-      'Coût par portion divisé par le prix de vente ; n/a sans prix.'),
+    avecNiveau(mesureFiche('chiffrage.food_cost', 'Food cost d\'une fiche', 'pct', (r, c) => pct(c.foodCost), 'fiches_chiffrage',
+      'Coût par portion divisé par le prix de vente ; n/a sans prix.'), BASE_FOOD_COST),
     mesureFiche('chiffrage.marge', 'Marge brute par portion', 'chf', (r, c) => (Number(r.prixVente) > 0 ? c.margeBrute : null), 'fiches_chiffrage',
       'Prix de vente moins coût par portion ; n/a sans prix (le Chiffrage affiche alors 0).'),
   ],

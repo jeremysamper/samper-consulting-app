@@ -143,9 +143,21 @@ export function chiffrerCarte(plats, recettesParId, produitIndex) {
   };
 }
 
-// Couleur du food cost, comme le Chiffrage : moins de 30 % succès, moins de
-// 35 % alerte, sinon danger. Rend le nom du statut, l'écran choisit son jeton.
+// Niveau du food cost : moins de 30 % succès, moins de 35 % alerte, sinon
+// danger. Les deux seuils ne sont écrits qu'ici : le Chiffrage, les Marges et
+// les Statistiques lisent cette fonction (chiffrage.test.mjs refuse une copie
+// ailleurs dans src/). Rend le nom du statut, l'écran choisit son jeton.
 export function niveauFoodCost(foodCost) {
   if (foodCost == null || !Number.isFinite(foodCost)) return null;
   return foodCost < 30 ? 'succes' : foodCost < 35 ? 'alerte' : 'danger';
 }
+
+// Le mot du niveau, écrit à côté du chiffre : la couleur ne porte pas seule le
+// sens. Les trois mots sont aux glossaires.
+const MOTS_NIVEAU = { succes: 'bon', alerte: 'à surveiller', danger: 'trop haut' };
+export function motFoodCost(foodCost) {
+  return MOTS_NIVEAU[niveauFoodCost(foodCost)] || null;
+}
+
+// La base du food cost d'une fiche, écrite sous le chiffre (chiffrerFiche).
+export const BASE_FOOD_COST = 'Le food cost est le coût par portion divisé par le prix de vente TVA comprise.';

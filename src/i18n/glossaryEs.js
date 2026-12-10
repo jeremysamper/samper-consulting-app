@@ -2062,6 +2062,7 @@ export const UI_GLOSSARY_ES = {
   'Le nouveau salaire commence après le début du salaire actuel.': 'El nuevo salario empieza después del inicio del salario actual.',
   'Salaire enregistré.': 'Salario guardado.',
   'Même calcul que le Chiffrage de Cartes & Recettes : prix du catalogue, sinon prix noté dans la fiche. Prix de vente TVA comprise. La moyenne de la carte compte un plat de chaque, sans les quantités vendues.': 'Mismo cálculo que el Escandallo de Cartas y recetas: precio del catálogo, si no, precio anotado en la ficha. Precios de venta con IVA. La media de la carta cuenta un plato de cada, sin las cantidades vendidas.',
+  'Le food cost est le coût par portion divisé par le prix de vente TVA comprise.': 'El food cost es el coste por ración dividido por el precio de venta con IVA incluido.',
   'fiche à prix de vente': 'ficha con precio de venta',
   'fiches à prix de vente': 'fichas con precio de venta',
   'food cost': 'food cost',

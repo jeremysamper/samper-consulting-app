@@ -3,9 +3,11 @@
 // avant l'extraction (lignes 226 à 229 et 546 à 549), copiés ici à la lettre.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { buildProduitIndex, computeCoutMatiere } from '../services/prixResolution.js';
 import {
-  chiffrerCarte, chiffrerFiche, chiffrerPlat, fichesDuPlat, lignesNonChiffrees, niveauFoodCost,
+  chiffrerCarte, chiffrerFiche, chiffrerPlat, fichesDuPlat, lignesNonChiffrees, motFoodCost, niveauFoodCost,
 } from './chiffrage.js';
 
 const proche = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} au lieu de ${b}`);
@@ -178,4 +180,49 @@ test('niveau du food cost : mêmes seuils que le Chiffrage', () => {
   assert.equal(niveauFoodCost(30), 'alerte');
   assert.equal(niveauFoodCost(35), 'danger');
   assert.equal(niveauFoodCost(null), null);
+});
+
+test('mot du food cost : un mot par niveau, sur les mêmes seuils', () => {
+  assert.equal(motFoodCost(29.9), 'bon');
+  assert.equal(motFoodCost(30), 'à surveiller');
+  assert.equal(motFoodCost(34.9), 'à surveiller');
+  assert.equal(motFoodCost(35), 'trop haut');
+  assert.equal(motFoodCost(null), null);
+  assert.equal(motFoodCost(NaN), null);
+});
+
+// Les couleurs que le Chiffrage écrivait lui-même avant de lire niveauFoodCost,
+// copiées ici à la lettre : la fonction rend le même ton, valeur non finie comprise.
+test('niveau du food cost : même ton que les deux copies retirées du Chiffrage', () => {
+  const avant = (fc) => (fc < 30 ? 'succes' : fc < 35 ? 'alerte' : 'danger');
+  const ton = (fc) => niveauFoodCost(fc) || 'danger';
+  for (const fc of [0, 0.1, 9.4, 29.99, 30, 30.01, 33.7, 34.99, 35, 36.6, 250, NaN, Infinity]) {
+    assert.equal(ton(fc), avant(fc), `food cost ${fc}`);
+  }
+});
+
+// Le seuil ne vit que dans chiffrage.js : aucun autre fichier de src/ ne
+// compare un food cost à un nombre (zéro excepté, qui n'est pas un seuil).
+test('le seuil du food cost n\'est écrit qu\'une fois dans src/', () => {
+  const racine = fileURLToPath(new URL('..', import.meta.url));
+  const motif = /(food_?cost[\w.)\]]*|\bfc\b)\s*(<=|>=|<|>)\s*(?!0(?![.\d]))[0-9.]+/i;
+  const fautifs = [];
+  let lus = 0;
+  for (const f of readdirSync(racine, { recursive: true })) {
+    const chemin = String(f).replace(/\\/g, '/');
+    if (!/\.(js|jsx|mjs)$/.test(chemin) || /\.test\.mjs$/.test(chemin) || chemin === 'utils/chiffrage.js') continue;
+    lus += 1;
+    readFileSync(racine + chemin, 'utf8').split(/\r?\n/).forEach((ligne, i) => {
+      if (motif.test(ligne)) fautifs.push(`${chemin}:${i + 1}`);
+    });
+  }
+  // Un parcours qui ne lit rien ne prouve rien.
+  assert.ok(lus > 500, `${lus} fichiers lus : le parcours de src/ est cassé`);
+  assert.deepEqual(fautifs, []);
+  // Le motif reconnaît les copies d'avant, et la fonction elle-même.
+  assert.ok(motif.test("color: r.foodCost < 30 ? 'a' : 'b'"));
+  assert.ok(motif.test("foodCost == null ? 'x' : foodCost < 35 ? 'a' : 'b'"));
+  assert.ok(motif.test('if (fc >= 0.35) return'));
+  assert.ok(!motif.test('if (foodCost > 0) return'));
+  assert.ok(motif.test(readFileSync(racine + 'utils/chiffrage.js', 'utf8')));
 });
