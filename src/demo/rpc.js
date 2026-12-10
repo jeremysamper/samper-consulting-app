@@ -382,6 +382,41 @@ const CONTROLES = creerRpcControles({ uuid, maintenant, deriver: deriverMenageDe
 const INVENTAIRE = creerRpcInventaire({ ErreurRpc });
 
 const RPC = {
+  // Catégories de l'équipe (migration 20261211_categories_equipe_schema) :
+  // supprime une catégorie et, avec une catégorie d'accueil, y fait passer
+  // les personnes affectées, les rôles d'office et (consultant, patron) les
+  // comptes de pointage partagés. Sans accueil, ce qui était rattaché part
+  // avec elle, comme la cascade de la base.
+  planning_groupe_supprimer: (ctx, a) => {
+    const g = (ctx.db.planning_groupes || []).find((x) => x.id === a.p_groupe);
+    if (!g) throw new ErreurRpc('Catégorie introuvable', 'P0002');
+    if (!gereCategories(ctx)) throw new ErreurRpc('Gestion des catégories refusée', '42501');
+    const etab = g.etablissement_id;
+    const accueil = a.p_accueil || null;
+    if (accueil && (accueil === g.id || !(ctx.db.planning_groupes || []).some((x) => x.id === accueil && x.etablissement_id === etab))) {
+      throw new ErreurRpc('Catégorie d\'accueil invalide', '22023');
+    }
+    const rattaches = (t) => (ctx.db[t] || []).filter((x) => x.groupe_id === g.id);
+    const postesAvant = rattaches('pointage_postes').length;
+    let membres = 0;
+    let roles = 0;
+    let postes = 0;
+    if (accueil) {
+      const quand = maintenant();
+      rattaches('planning_groupe_membres').forEach((m) => { ctx.maj('planning_groupe_membres', m, { groupe_id: accueil, updated_at: quand }); membres += 1; });
+      rattaches('planning_groupe_roles').forEach((r) => { ctx.maj('planning_groupe_roles', r, { groupe_id: accueil, updated_at: quand }); roles += 1; });
+      if (['consultant', 'patron'].includes(profilDe(ctx)?.role)) {
+        rattaches('pointage_postes').forEach((p) => {
+          if ((ctx.db.pointage_postes || []).some((x) => x.user_id === p.user_id && x.groupe_id === accueil)) return;
+          ctx.maj('pointage_postes', p, { groupe_id: accueil });
+          postes += 1;
+        });
+      }
+    }
+    ['planning_groupe_membres', 'planning_groupe_roles', 'pointage_postes'].forEach((t) => rattaches(t).forEach((x) => ctx.supprimer(t, x)));
+    ctx.supprimer('planning_groupes', g);
+    return { nom: g.nom, accueil, membres, roles, postes, postes_detaches: Math.max(postesAvant - postes, 0) };
+  },
   ...CONTROLES.rpc,
   pertes_frequentes: pertesFrequentes,
   recettes_relier_ingredients: relierIngredients,
@@ -1713,15 +1748,21 @@ function horaireInchange(ctx, d) {
   if (!s || s.user_id !== d.absent_id || s.date !== d.jour || hhmm(s.debut) !== hhmm(d.debut) || hhmm(s.fin) !== hhmm(d.fin)) return null;
   return s;
 }
-// Groupe de planning d'une personne : son rattachement, sinon la famille de
-// son rôle (même règle que planning_groupe_de).
+// Catégorie de l'équipe d'une personne : son affectation, sinon la catégorie
+// de son rôle (rôles d'office), sinon aucune. Même règle que
+// planning_groupe_de en base (migration 20261211_categories_equipe_bascule)
+// et que categorieDe (src/modules/planning/categoriesEquipe.js).
 function groupePlanningDe(ctx, userId, etab) {
+  const existe = (id) => (ctx.db.planning_groupes || []).some((g) => g.id === id && g.etablissement_id === etab);
   const m = (ctx.db.planning_groupe_membres || []).find((x) => x.etablissement_id === etab && x.user_id === userId);
-  if (m) return m.groupe_id;
+  if (m && existe(m.groupe_id)) return m.groupe_id;
   const role = profilDe(ctx, userId)?.role;
-  const famille = ['serveur', 'hote'].includes(role) ? 'salle' : ['cuisinier', 'resp_cuisine'].includes(role) ? 'cuisine' : null;
-  return famille ? ((ctx.db.planning_groupes || []).find((g) => g.etablissement_id === etab && g.famille === famille)?.id || null) : null;
+  const r = (ctx.db.planning_groupe_roles || []).find((x) => x.etablissement_id === etab && x.role === role);
+  return r && existe(r.groupe_id) ? r.groupe_id : null;
 }
+// Gérer les catégories (peut_gerer_categories_equipe) : « Modifier » du
+// planning et le droit categories_equipe, rôles par défaut.
+const gereCategories = (ctx) => gerePlanning(ctx) && ['consultant', 'patron'].includes(profilDe(ctx)?.role);
 function evaluerRemplacement(ctx, s, candidat = null) {
   const etab = s.etablissement_id;
   return evaluerCandidats({

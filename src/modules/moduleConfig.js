@@ -203,6 +203,15 @@ export const droitsAction = [
   //   par défaut : les tenir en phase. L'identité de facturation (IBAN) ne
   //   s'écrit que par le consultant et le patron, case ou non.
   { id: 'factures_groupes', module: 'groupes', label: 'Devis et factures des groupes', defaultRoles: ['consultant', 'patron'] },
+  //   categories_equipe : créer, renommer, ordonner et supprimer les catégories
+  //   de l'équipe (Salle, Cuisine, Spa...) et régler leurs rôles d'office
+  //   (Réglages, Établissement et équipe, 11.12.2026). Demande aussi
+  //   « Modifier » du planning. Vérifié en base par les politiques de
+  //   planning_groupes et planning_groupe_roles et par
+  //   planning_groupe_supprimer (peut_gerer_categories_equipe, migration
+  //   20261211_categories_equipe_schema), mêmes rôles par défaut : les tenir
+  //   en phase. Changer une personne de catégorie reste à qui gère le planning.
+  { id: 'categories_equipe', module: 'planning', label: "Gérer les catégories de l'équipe", defaultRoles: ['consultant', 'patron'], requiertGerer: true },
 ];
 
 // Rôles par défaut du droit « gérer » d'un module ou d'un droit d'action

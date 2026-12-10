@@ -216,7 +216,7 @@ test('hiérarchie : une entrée par module, ses sections en pilules nommées', (
   const modules = groupes.find((g) => g.id === 'modules').entrees;
   const planning = modules.find((e) => e.id === 'module:planning');
   assert.deepEqual(planning.sections.map((s) => s.id), ['planning_modeles', 'planning_groupes', 'planning_contrats', 'planning_pointage']);
-  assert.deepEqual(planning.detail, ["Modèles d'horaires", 'Groupes', 'Contrats', 'Pointage']);
+  assert.deepEqual(planning.detail, ["Modèles d'horaires", 'Catégories', 'Contrats', 'Pointage']);
   // Chaque section d'un module à plusieurs sections a sa pilule.
   for (const e of modules.filter((x) => x.sections.length > 1)) {
     for (const s of e.sections) assert.ok(s.onglet, `${s.id} : onglet`);

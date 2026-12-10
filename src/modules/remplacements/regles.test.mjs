@@ -117,7 +117,7 @@ test('durées, bornes et semaine', () => {
 });
 
 test('libellés : texte fixe et valeur à part', () => {
-  assert.deepEqual(libelle({ code: 'meme_groupe', groupe: 'Cuisine' }), { texte: 'Même groupe', valeur: 'Cuisine' });
+  assert.deepEqual(libelle({ code: 'meme_groupe', groupe: 'Cuisine' }), { texte: 'Même catégorie', valeur: 'Cuisine' });
   assert.deepEqual(libelle({ code: 'repos_avant', heures: 9.5 }), { texte: 'Repos trop court avant', valeur: '9,5 h' });
   assert.deepEqual(libelle({ code: 'chevauchement', horaires: [{ debut: '18:00', fin: '23:00' }] }), { texte: 'Déjà au planning', valeur: '18:00-23:00' });
   assert.equal(libelle({ code: 'heures' }), null);

@@ -8,7 +8,7 @@ import ContratsModal from './ContratsModal.jsx';
 import GroupesModal from './GroupesModal.jsx';
 import ModelesModal from './ModelesModal.jsx';
 import { useContrats } from './contratsService.js';
-import { equipeDuPlanning, estDirectionPlanning, heuresContractuelles, peutEcrirePlanning } from './gardesPlanning.js';
+import { equipeDuPlanning, estDirectionPlanning, heuresContractuelles, peutEcrirePlanning, peutGererCategories } from './gardesPlanning.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Les réglages du Planning, sections de la page des réglages : modèles
@@ -57,20 +57,26 @@ export function SectionModeles({ etablissement }) {
   );
 }
 
-export function SectionGroupes({ user, etablissement }) {
+// Catégories de l'équipe. Sans catégorie du tout (toutes supprimées), la
+// section reste ouverte : on en ajoute une.
+export function SectionGroupes({ user, etablissement, signaler }) {
   const etabId = etablissement?.id || null;
   const { groupesEtab, equipeEtab, equipe, roles } = useEquipe(etabId);
   if (!etabId) return null;
   if (groupesEtab.status === 'loading') return <Attente />;
-  if (!(groupesEtab.status === 'ready' && groupesEtab.groupes.length > 0)) return <Absent />;
+  if (groupesEtab.status === 'error') return <p style={st.note}>Les catégories n'ont pas pu être lues. Nouvel essai dans quelques secondes.</p>;
+  if (groupesEtab.status !== 'ready') return <Absent />;
   return (
     <GroupesModal
       groupesEtab={groupesEtab}
       personnes={equipe}
       comptes={equipeEtab}
-      canGerer={peutEcrirePlanning(user?.role)}
+      canGerer={peutGererCategories(user?.role)}
+      canAffecter={peutEcrirePlanning(user?.role)}
       canPostes={estDirectionPlanning(user?.role)}
       roles={roles}
+      etabId={etabId}
+      signaler={signaler}
     />
   );
 }

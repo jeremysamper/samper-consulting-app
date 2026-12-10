@@ -18,6 +18,14 @@ const G_SALLE = PLANNING_GROUPES[1].id;
 const G_SPA = PLANNING_GROUPES[2].id;
 const groupeDe = (role) => (role === 'praticien_spa' ? G_SPA : ['serveur', 'hote'].includes(role) ? G_SALLE : G_CUISINE);
 
+// Rôles d'office des catégories (migration 20261211_categories_equipe) :
+// Salle et Cuisine comme la reprise en base, le Spa avec la praticienne.
+export const PLANNING_GROUPE_ROLES = [
+  ['serveur', G_SALLE], ['hote', G_SALLE], ['receptionniste', G_SALLE],
+  ['cuisinier', G_CUISINE], ['resp_cuisine', G_CUISINE],
+  ['praticien_spa', G_SPA],
+].map(([role, groupe_id]) => ({ etablissement_id: ETAB, role, groupe_id, updated_at: '2026-02-01T08:00:00Z' }));
+
 export const PLANNING_GROUPE_MEMBRES = EQUIPE
   .filter((u) => u.role !== 'patron')
   .map((u) => ({ etablissement_id: ETAB, user_id: u.id, groupe_id: groupeDe(u.role), updated_at: '2026-02-01T08:00:00Z' }));

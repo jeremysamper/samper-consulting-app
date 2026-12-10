@@ -202,8 +202,8 @@ test('aucune heure pointée : sans_heures, personne en montant', () => {
 });
 
 test('refus et forme écrite d\'une règle', () => {
-  assert.equal(refusReglePourboires({ mode: 'heures', groupes: [] }), 'Cochez au moins un groupe.');
-  assert.equal(refusReglePourboires({ mode: 'cle', groupes: [{ id: SALLE, part: 60 }, { id: CUISINE, part: 30 }] }), 'Les parts des groupes doivent faire 100 %.');
+  assert.equal(refusReglePourboires({ mode: 'heures', groupes: [] }), 'Cochez au moins une catégorie.');
+  assert.equal(refusReglePourboires({ mode: 'cle', groupes: [{ id: SALLE, part: 60 }, { id: CUISINE, part: 30 }] }), 'Les parts des catégories doivent faire 100 %.');
   assert.equal(refusReglePourboires({ mode: 'cle', groupes: [{ id: SALLE, part: 70 }, { id: CUISINE, part: 30 }] }), null);
   assert.deepEqual(versConfigPourboires({ mode: 'heures', groupes: [{ id: SALLE, part: 70 }] }), { mode: 'heures', groupes: [{ id: SALLE }] });
   assert.equal(versConfigPourboires({ mode: 'x' }), null);
