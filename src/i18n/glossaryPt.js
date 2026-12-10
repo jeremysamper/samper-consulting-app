@@ -34,6 +34,25 @@
 // ════════════════════════════════════════════════════════════════
 
 export const UI_GLOSSARY_PT = {
+  // Inventaire, lot B, B3 et B4 : propositions de Nouvel inventaire
+  'Les retirer': 'Retirá-los',
+  'Les garder': 'Mantê-los',
+  'Voir la liste': 'Ver a lista',
+  'Masquer la liste': 'Ocultar a lista',
+  'produits sont à zéro aux deux derniers comptages.': 'produtos estão a zero nas duas últimas contagens.',
+  'produit est à zéro aux deux derniers comptages.': 'produto está a zero nas duas últimas contagens.',
+  'Voulez-vous les retirer de ce comptage ?': 'Quer retirá-los desta contagem?',
+  'Voulez-vous le retirer de ce comptage ?': 'Quer retirá-lo desta contagem?',
+  'produits maison se comptent au poids.': 'produtos caseiros contam-se ao peso.',
+  'produit maison se compte au poids.': 'produto caseiro conta-se ao peso.',
+  'Voulez-vous les compter en pièces, une pièce par portion de la fiche ?': 'Quer contá-los em peças, uma peça por porção da ficha?',
+  'Voulez-vous le compter en pièces, une pièce par portion de la fiche ?': 'Quer contá-lo em peças, uma peça por porção da ficha?',
+  'en pièces': 'em peças',
+  'devient': 'passa a',
+  'deviennent': 'passam a',
+  'pièce': 'peça',
+  'pièces': 'peças',
+  'Pas de dernier comptage': 'Sem última contagem',
   // Inventaire, lot B, B2 : recettes des cartes proposées
   'Recettes des cartes': 'Receitas das cartas',
   'Voir et ajouter': 'Ver e adicionar',

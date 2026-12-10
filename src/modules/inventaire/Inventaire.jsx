@@ -33,7 +33,8 @@ import {
   ligneDepuisProduit, ligneLibre, lignesReprises,
 } from './inventaireLignes.js';
 import { avecZones, zoneSuggeree, zonesOf, estMultiZone, sommeParZone } from './zones.js';
-import { dernierComptage, difference } from './reglesLotB.js';
+import { dernierComptage, difference, aZeroDeuxFois, enPieces } from './reglesLotB.js';
+import PropositionsNouvelInventaire from './PropositionsNouvelInventaire.jsx';
 import { appliquerModifLigne, valeursAjout, valeursZones } from './modifsLignes.js';
 import { datePoseeDe, phraseDatePosee, proposerDateDuJour } from './dateInventaire.js';
 import { PHRASE_UNITE_REMISE, arrondi12, prixPourUnite, suiteChangementUnite } from './unitesInventaire.js';
@@ -492,7 +493,36 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
       date: zurichToday(),
       base: 'dupliquer',
     });
+    setChoixNouvel(CHOIX_NOUVEL_ORIGINE);
     setShowNew(true);
+  };
+
+  // Lot B, B3 et B4 : propositions de la fenêtre « Nouvel inventaire », en
+  // reprise du dernier inventaire du périmètre, pour qui gère (le retrait et
+  // le prix restent à qui gère, L-1). Les produits à zéro aux deux derniers
+  // inventaires validés (L-7) ; les produits maison comptés au poids dont la
+  // fiche donne le poids d'une pièce (L-9). Rien sur un inventaire en cours.
+  const CHOIX_NOUVEL_ORIGINE = { zeros: 'retirer', decochesZeros: [], decochesPieces: [] };
+  const [choixNouvel, setChoixNouvel] = React.useState(CHOIX_NOUVEL_ORIGINE);
+  const propositionsNouvel = (nom, base) => {
+    const vide = { zeros: [], pieces: [] };
+    if (base !== 'dupliquer' || !canManage) return vide;
+    const duPerimetre = inventairesEtab.filter(i => perimetreOf(i) === nom);
+    const source = [...duPerimetre].sort(parDateDesc)[0];
+    if (!source) return vide;
+    const zeros = aZeroDeuxFois(source.lignes, duPerimetre.filter(i => i.statut === 'validé'));
+    const fiches = new Map((recettes || []).map(r => [r.id, r]));
+    const vues = new Set();
+    const pieces = lignesReprises(source.lignes)
+      .filter(l => l.recetteId && fiches.has(l.recetteId))
+      .map(l => ({ ligne: l, converti: enPieces(l, fiches.get(l.recetteId), refsPrix) }))
+      .filter(({ ligne, converti }) => {
+        const cle = cleProduit(ligne.produit);
+        if (!converti || vues.has(cle)) return false;
+        vues.add(cle);
+        return true;
+      });
+    return { zeros, pieces };
   };
 
   // Périmètre effectivement retenu par le formulaire de création
@@ -505,7 +535,7 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
   // produits s'ouvre juste après) ou 'vierge'. Appelée par la seule fenêtre
   // « Nouvel inventaire », à sa confirmation (lot A, A1) : rien n'est écrit
   // avant.
-  const creerInventaire = async ({ nom, date, base }) => {
+  const creerInventaire = async ({ nom, date, base, retirer = null, enPiecesCles = null }) => {
     // Deux comptages du même stock le même jour = double saisie neuf fois sur
     // dix. On laisse passer, mais après confirmation explicite.
     const doublon = inventairesEtab.find(i => perimetreOf(i) === nom && i.date === date);
@@ -530,6 +560,16 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
     // devient le stock théorique et l'indication « préc. ». Le stock réel
     // repart vide : chaque produit est à recompter (« = » le reprend d'un tap).
     clone.lignes = lignesReprises(clone.lignes);
+    // Choix de la fenêtre (B3, B4), appliqués aux lignes construites, avant
+    // l'enregistrement : rien d'autre n'est écrit.
+    if (source && (retirer?.size || enPiecesCles?.size)) {
+      const fiches = new Map((recettes || []).map(r => [r.id, r]));
+      clone.lignes = clone.lignes
+        .filter(l => !retirer?.has(cleProduit(l.produit)))
+        .map(l => (l.recetteId && enPiecesCles?.has(cleProduit(l.produit))
+          ? enPieces(l, fiches.get(l.recetteId), refsPrix) || l
+          : l));
+    }
     recalcInventaire(clone);
     appliquerListe(liste => [clone, ...liste]);
     setPerimetre(nom);
@@ -546,11 +586,18 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
     }
   };
 
-  const createInventory = () => creerInventaire({
-    nom: nomPerimetreSaisi(),
-    date: newInv.date || zurichToday(),
-    base: newInv.base,
-  });
+  const createInventory = () => {
+    const nom = nomPerimetreSaisi();
+    const { zeros, pieces } = propositionsNouvel(nom, newInv.base);
+    const cles = (lignes, decoches) => new Set(lignes.map(l => cleProduit(l.produit)).filter(c => !decoches.includes(c)));
+    return creerInventaire({
+      nom,
+      date: newInv.date || zurichToday(),
+      base: newInv.base,
+      retirer: choixNouvel.zeros === 'retirer' ? cles(zeros, choixNouvel.decochesZeros) : null,
+      enPiecesCles: cles(pieces.map(p => p.ligne), choixNouvel.decochesPieces),
+    });
+  };
 
   // « Je compte » : un seul périmètre dont le dernier inventaire est en cours,
   // le comptage s'ouvre directement ; sinon « Quel périmètre ? ».
@@ -908,12 +955,17 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
     const nomRetenu = nomPerimetreSaisi();
     const suggestions = PERIMETRES_SUGGERES.filter(p => !perimetres.includes(p));
     const sourceDuplication = inventairesEtab.filter(i => perimetreOf(i) === nomRetenu).sort(parDateDesc)[0];
+    const propositions = propositionsNouvel(nomRetenu, newInv.base);
+    const basculer = (champ) => (cle) => setChoixNouvel(c => ({
+      ...c,
+      [champ]: c[champ].includes(cle) ? c[champ].filter(x => x !== cle) : [...c[champ], cle],
+    }));
     return (
       <Fenetre
         id="inventaire-nouveau"
         titre="Nouvel inventaire"
         onClose={() => setShowNew(false)}
-        largeur={420}
+        largeur={propositions.zeros.length || propositions.pieces.length ? 480 : 420}
         pied={(
           <>
             <button style={invs.exportBtn} onClick={() => setShowNew(false)}>Annuler</button>
@@ -981,6 +1033,17 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
                       : `Aucun inventaire précédent dans « ${nomRetenu} » : il démarrera vierge.`}
               </div>
             </div>
+            <PropositionsNouvelInventaire
+              key={nomRetenu}
+              zeros={propositions.zeros}
+              pieces={propositions.pieces}
+              choixZeros={choixNouvel.zeros}
+              onChoixZeros={(zeros) => setChoixNouvel(c => ({ ...c, zeros }))}
+              decochesZeros={choixNouvel.decochesZeros}
+              onBasculerZero={basculer('decochesZeros')}
+              decochesPieces={choixNouvel.decochesPieces}
+              onBasculerPiece={basculer('decochesPieces')}
+            />
           </div>
       </Fenetre>
     );
@@ -1026,10 +1089,10 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
   const [fenetreRecettes, setFenetreRecettes] = React.useState(false);
 
   const infoFiche = React.useCallback((recette) => {
-    const unite = masseRecette(recette).grammes > 0 ? 'kg' : 'pcs';
-    const c = coutUnitaireRecette(recette, unite, refsPrix);
+    // Une fiche ajoutée se compte en pièces (lot B, L-8) : le coût d'une portion.
+    const c = coutUnitaireRecette(recette, 'pcs', refsPrix);
     if (!c.prix) return `coût matière non chiffrable${c.detail ? ' (' + c.detail + ')' : ''}`;
-    return `${c.prix.toFixed(2)} CHF/${unite === 'kg' ? 'kg' : 'portion'}${c.estime ? ' (estimé)' : ''}`;
+    return `${c.prix.toFixed(2)} CHF/portion${c.estime ? ' (estimé)' : ''}`;
   }, [refsPrix]);
 
   // Aucun inventaire dans l'établissement : l'accueil du module se rend quand

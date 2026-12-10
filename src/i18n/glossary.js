@@ -22,6 +22,23 @@ import { normalizeSearch } from '../utils/searchText.js';
 import { splitAffixes } from './affixes.js';
 
 export const UI_GLOSSARY = {
+  // Inventaire, lot B, B3 et B4 : propositions de Nouvel inventaire
+  'Les retirer': 'Remove them',
+  'Les garder': 'Keep them',
+  'Voir la liste': 'Show the list',
+  'Masquer la liste': 'Hide the list',
+  'produits sont à zéro aux deux derniers comptages.': 'products are at zero in the last two counts.',
+  'produit est à zéro aux deux derniers comptages.': 'product is at zero in the last two counts.',
+  'Voulez-vous les retirer de ce comptage ?': 'Do you want to remove them from this count?',
+  'Voulez-vous le retirer de ce comptage ?': 'Do you want to remove it from this count?',
+  'produits maison se comptent au poids.': 'homemade products are counted by weight.',
+  'produit maison se compte au poids.': 'homemade product is counted by weight.',
+  'Voulez-vous les compter en pièces, une pièce par portion de la fiche ?': 'Do you want to count them in pieces, one piece per portion of the recipe card?',
+  'Voulez-vous le compter en pièces, une pièce par portion de la fiche ?': 'Do you want to count it in pieces, one piece per portion of the recipe card?',
+  'en pièces': 'in pieces',
+  'devient': 'becomes',
+  'deviennent': 'become',
+  'Pas de dernier comptage': 'No last count',
   // Inventaire, lot B, B2 : recettes des cartes proposées
   'Recettes des cartes': 'Recipes from the menus',
   'Voir et ajouter': 'View and add',

@@ -21,6 +21,25 @@
 // ════════════════════════════════════════════════════════════════
 
 export const UI_GLOSSARY_DE = {
+  // Inventaire, lot B, B3 et B4 : propositions de Nouvel inventaire
+  'Les retirer': 'Entfernen',
+  'Les garder': 'Behalten',
+  'Voir la liste': 'Liste anzeigen',
+  'Masquer la liste': 'Liste ausblenden',
+  'produits sont à zéro aux deux derniers comptages.': 'Produkte stehen bei den letzten zwei Zählungen auf null.',
+  'produit est à zéro aux deux derniers comptages.': 'Produkt steht bei den letzten zwei Zählungen auf null.',
+  'Voulez-vous les retirer de ce comptage ?': 'Möchten Sie sie aus dieser Zählung entfernen?',
+  'Voulez-vous le retirer de ce comptage ?': 'Möchten Sie es aus dieser Zählung entfernen?',
+  'produits maison se comptent au poids.': 'Hausprodukte werden nach Gewicht gezählt.',
+  'produit maison se compte au poids.': 'Hausprodukt wird nach Gewicht gezählt.',
+  'Voulez-vous les compter en pièces, une pièce par portion de la fiche ?': 'Möchten Sie sie in Stück zählen, ein Stück pro Portion des Rezepts?',
+  'Voulez-vous le compter en pièces, une pièce par portion de la fiche ?': 'Möchten Sie es in Stück zählen, ein Stück pro Portion des Rezepts?',
+  'en pièces': 'in Stück',
+  'devient': 'wird zu',
+  'deviennent': 'werden zu',
+  'pièce': 'Stück',
+  'pièces': 'Stück',
+  'Pas de dernier comptage': 'Keine letzte Zählung',
   // Inventaire, lot B, B2 : recettes des cartes proposées
   'Recettes des cartes': 'Rezepte der Karten',
   'Voir et ajouter': 'Ansehen und hinzufügen',

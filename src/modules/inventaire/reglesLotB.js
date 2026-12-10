@@ -3,7 +3,9 @@
 // Sans React ni service : chaque valeur vit ici une seule fois.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { estCompte } from './inventaireLignes.js';
+import { estCompte, cleProduit } from './inventaireLignes.js';
+import { masseRecette, coutUnitaireRecette } from './produitsMaison.js';
+import { arrondi12 } from './unitesInventaire.js';
 
 // B5. Le dernier comptage d'une ligne : la quantité comptée à l'inventaire
 // dont celui-ci est repris (`stockTheo`, que la conversion d'unité du lot A
@@ -48,4 +50,65 @@ export const syntheseDifferences = (lignes) => {
   s.valeurBaisse = +s.valeurBaisse.toFixed(2);
   s.valeurHausse = +s.valeurHausse.toFixed(2);
   return s;
+};
+
+// B3 (L-7). Produits à zéro aux deux derniers inventaires validés du
+// périmètre : présents dans les deux (même produit par cleProduit), à zéro ou
+// non comptés dans les deux. Rend les lignes de lignesSource concernées. Moins
+// de deux inventaires validés : rien. Un inventaire en cours passé dans la
+// liste est ignoré : la règle ne lit que les validés.
+const quantitesParProduit = (inventaire) => {
+  const m = new Map();
+  (inventaire?.lignes || []).forEach((l) => {
+    const cle = cleProduit(l?.produit);
+    if (!cle) return;
+    const q = estCompte(l) ? Number(l.stockReel) || 0 : 0;
+    m.set(cle, (m.get(cle) || 0) + Math.abs(q));
+  });
+  return m;
+};
+export const aZeroDeuxFois = (lignesSource, inventairesValidesDuPerimetre) => {
+  const valides = (inventairesValidesDuPerimetre || [])
+    .filter((i) => i && i.statut === 'validé')
+    .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+  if (valides.length < 2) return [];
+  const [dernier, avant] = valides.map(quantitesParProduit);
+  return (lignesSource || []).filter((l) => {
+    const cle = cleProduit(l?.produit);
+    return !!cle && dernier.get(cle) === 0 && avant.get(cle) === 0;
+  });
+};
+
+// B4 (L-9). Une préparation maison comptée au poids (kg, g, L, ml) passe en
+// pièces, une pièce par portion de la fiche. Le dernier comptage est converti
+// par le poids d'une pièce (poids de la fiche divisé par ses portions, à 1 kg
+// par litre comme masseRecette), arrondi à une décimale ; le prix devient le
+// coût d'une portion, à 12 décimales (sans coût chiffrable, le prix au poids
+// ramené à la pièce). Rend null quand la conversion n'est pas
+// sûre : fiche absente, poids ou portions inconnus, ligne déjà à la pièce.
+const GRAMMES_LIGNE = { kg: 1000, g: 1, l: 1000, dl: 100, cl: 10, ml: 1 };
+const uneDecimale = (x) => Math.round(Number(x) * 10) / 10;
+export const enPieces = (ligne, recette, refs) => {
+  if (!ligne || !recette) return null;
+  const parUnite = GRAMMES_LIGNE[String(ligne.unite || '').toLowerCase()];
+  if (!parUnite) return null;
+  const portions = Number(recette.portions) || 0;
+  const { grammes } = masseRecette(recette);
+  if (portions <= 0 || !(grammes > 0)) return null;
+  const grammesPiece = grammes / portions;
+  const versPieces = (q) => uneDecimale((Number(q) || 0) * parUnite / grammesPiece);
+  const { prix } = coutUnitaireRecette(recette, 'pcs', refs);
+  const prixPiece = prix > 0 ? prix : (Number(ligne.prixUnit) || 0) * grammesPiece / parUnite;
+  const converti = {
+    ...ligne,
+    unite: 'pcs',
+    stockTheo: versPieces(ligne.stockTheo),
+    prixUnit: arrondi12(prixPiece),
+  };
+  if (ligne.precedent != null) converti.precedent = versPieces(ligne.precedent);
+  if (ligne.stockReel != null) converti.stockReel = versPieces(ligne.stockReel);
+  if (ligne.precedentParZone) {
+    converti.precedentParZone = Object.fromEntries(Object.entries(ligne.precedentParZone).map(([z, q]) => [z, versPieces(q)]));
+  }
+  return converti;
 };
