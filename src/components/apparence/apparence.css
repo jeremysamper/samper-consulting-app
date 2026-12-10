@@ -53,9 +53,17 @@
     --verre-voile-bas: 86%;
   }
 
+  /* Chaque teinte est un jeton déclaré sur l'élément qui la lit (le voile :
+     sur la racine du mode, dont son ::before hérite) : posé plus haut, il
+     serait figé avec les réglages du parent et perdrait ceux d'un module
+     (KDS). La capture PDF redéclare ces jetons en hex (THEME_VAR_OVERRIDES
+     de src/design/brandTokens.js). */
   [data-jouanet-verre] {
     position: relative;
     isolation: isolate;
+    --verre-teinte-voile-haut: color-mix(in srgb, var(--verre-fond) var(--verre-voile-haut), transparent);
+    --verre-teinte-voile-milieu: color-mix(in srgb, var(--verre-fond) var(--verre-voile-milieu), transparent);
+    --verre-teinte-voile-bas: color-mix(in srgb, var(--verre-fond) var(--verre-voile-bas), transparent);
   }
   [data-jouanet-verre]::before {
     content: "";
@@ -65,17 +73,19 @@
     pointer-events: none;
     background: linear-gradient(
         180deg,
-        color-mix(in srgb, var(--verre-fond) var(--verre-voile-haut), transparent),
-        color-mix(in srgb, var(--verre-fond) var(--verre-voile-milieu), transparent) 44%,
-        color-mix(in srgb, var(--verre-fond) var(--verre-voile-bas), transparent)
+        var(--verre-teinte-voile-haut),
+        var(--verre-teinte-voile-milieu) 44%,
+        var(--verre-teinte-voile-bas)
       ), var(--jouanet-image-fond) 50% 53% / cover no-repeat;
     filter: blur(8px);
   }
   [data-jouanet-verre] :is(#app-sidebar, .sc-barre-laterale) {
-    background-color: color-mix(in srgb, var(--verre-base-laterale) var(--verre-lateral), transparent) !important;
+    --verre-teinte-laterale: color-mix(in srgb, var(--verre-base-laterale) var(--verre-lateral), transparent);
+    background-color: var(--verre-teinte-laterale) !important;
   }
   [data-jouanet-verre] .app-glass-bar {
-    background-color: color-mix(in srgb, var(--verre-base-barre) var(--verre-barre), transparent) !important;
+    --verre-teinte-barre: color-mix(in srgb, var(--verre-base-barre) var(--verre-barre), transparent);
+    background-color: var(--verre-teinte-barre) !important;
   }
 
   /* Panneaux neutres, y compris modules à cadres historiques et listes.
@@ -98,7 +108,8 @@
     .haccp-carte, .haccp-controles-section, .grp-carte, .hotel-compteurs,
     .inv-tableau, .caisse-plan-carte, .fv-vignette:not(button)
   ):not(:is(.pdf-render-root, [role="dialog"], [role="menu"], [role="listbox"], .jouanet-service) *):not([data-verre-opaque], [role="dialog"], [role="menu"], [role="listbox"]) {
-    background-color: color-mix(in srgb, var(--verre-base) var(--verre-cadre), transparent) !important;
+    --verre-teinte-cadre: color-mix(in srgb, var(--verre-base) var(--verre-cadre), transparent);
+    background-color: var(--verre-teinte-cadre) !important;
   }
 
   /* Pas de verre sur les états métiers ni sur les valeurs critiques du KDS.
@@ -116,6 +127,7 @@
     backdrop-filter: blur(8px);
   }
   [data-jouanet-verre-fenetre] > .modal-sheet {
-    background-color: color-mix(in srgb, var(--verre-base) var(--verre-dialogue), transparent) !important;
+    --verre-teinte-dialogue: color-mix(in srgb, var(--verre-base) var(--verre-dialogue), transparent);
+    background-color: var(--verre-teinte-dialogue) !important;
   }
 }

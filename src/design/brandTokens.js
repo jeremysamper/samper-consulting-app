@@ -241,6 +241,16 @@ export const THEME_VAR_OVERRIDES = `
     --medaille-bronze: #c98a5c;
     --medaille-texte: ${BRAND.color.ink};
     --medaille-ruban: ${BRAND.color.primary};
+    /* Fond personnel, modes Dépoli et Contraste (apparence.css) : une vue
+       capturée ne montre ni l'image ni le verre, ses teintes sortent en
+       blanc comme les cartes. */
+    --verre-teinte-voile-haut: ${BRAND.color.white};
+    --verre-teinte-voile-milieu: ${BRAND.color.white};
+    --verre-teinte-voile-bas: ${BRAND.color.white};
+    --verre-teinte-laterale: ${BRAND.color.white};
+    --verre-teinte-barre: ${BRAND.color.white};
+    --verre-teinte-cadre: ${BRAND.color.white};
+    --verre-teinte-dialogue: ${BRAND.color.white};
   }
 `;
 
