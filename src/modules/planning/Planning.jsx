@@ -31,6 +31,7 @@ import BandeauNonActualise from '../previsions/BandeauNonActualise.jsx';
 import { useEcrituresHoraires } from './useEcrituresHoraires.js';
 import { useGlisserHoraires } from './useGlisserHoraires.js';
 import { cleCase, lireCase, regleDepot } from './planningGlisser.js';
+import { accord, casesAbsentes } from './planningDuplication.js';
 import ExportModal from './ExportModal.jsx';
 import MonPlanning from './MonPlanning.jsx';
 import { BoutonActions, Fenetre } from './planningUi.jsx';
@@ -1049,9 +1050,13 @@ const Planning = ({ user, etablissement, initialTab }) => {
     const toCreate = [];
     const idsToRemove = new Set();
     let skipped = 0;
+    // Jour d'absence (congé, formation, absence acceptée) : sauté et compté,
+    // comme dans la duplication.
+    const absents = casesAbsentes(batchUserIds, dates, estAbsent);
     try {
       for (const uid of batchUserIds) {
         for (const date of dates) {
+          if (absents.has(cleCase(uid, date))) continue;
           for (const seg of segments) {
             // Conflit = chevauchement horaire uniquement. Un horaire existant qui ne
             // chevauche pas le nouveau créneau (ex. midi déjà posé, on ajoute le soir)
@@ -1106,6 +1111,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
       let msg = `${createdShifts.length} horaire${createdShifts.length > 1 ? 's' : ''} créé${createdShifts.length > 1 ? 's' : ''} pour ${empCount} employé${empCount > 1 ? 's' : ''} sur ${dates.length} jour${dates.length > 1 ? 's' : ''}`;
       if (idsToRemove.size > 0) msg += ` (${idsToRemove.size} remplacé${idsToRemove.size > 1 ? 's' : ''})`;
       if (skipped > 0) msg += ` - ${skipped} conflit${skipped > 1 ? 's' : ''} ignoré${skipped > 1 ? 's' : ''}`;
+      if (absents.size > 0) msg += `, ${absents.size} ${accord(absents.size, 'jour d\'absence sauté', 'jours d\'absence sautés')}`;
       notifyLegacy(msg, 'success');
       if (batchOuvertureRef.current === ouverture) setShowBatchModal(false);
     } catch (err) {
@@ -2473,10 +2479,13 @@ const Planning = ({ user, etablissement, initialTab }) => {
         // Conflits = couples (employé, date) dont un horaire existant CHEVAUCHE le créneau
         // (un midi déjà posé n'est pas un conflit quand on ajoute un soir → service coupé).
         const segs = batchSegments();
+        // Jours d'absence : sautés et comptés, comme dans la duplication.
+        const absents = casesAbsentes(batchUserIds, dates, estAbsent);
         let conflictCount = 0;
         let pointesBloquants = 0;
         batchUserIds.forEach(uid => {
           dates.forEach(date => {
+            if (absents.has(cleCase(uid, date))) return;
             segs.forEach(seg => {
               const chev = planningEtab.filter(s => s.userId === uid && s.date === date && shiftsOverlap(s.debut, s.fin, seg.debut, seg.fin));
               if (chev.length) {
@@ -2486,7 +2495,8 @@ const Planning = ({ user, etablissement, initialTab }) => {
             });
           });
         });
-        const totalPairs = batchUserIds.size * dates.length * segs.length;
+        const totalPairs = (batchUserIds.size * dates.length - absents.size) * segs.length;
+        const sautes = absents.size > 0 && <><span>{absents.size}</span> {accord(absents.size, 'jour d\'absence sauté', 'jours d\'absence sautés')}</>;
         const willCreate = batchConflictMode === 'skip' ? totalPairs - conflictCount : totalPairs - pointesBloquants;
         const heuresCreneau = segs.reduce((t, s) => t + (calcHeures(s.debut, s.fin, s.pause) || 0), 0);
         return (
@@ -2646,8 +2656,8 @@ const Planning = ({ user, etablissement, initialTab }) => {
                 <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', alignItems: 'center', paddingTop: 8, borderTop: '1px solid var(--border)' }}>
                   <span style={{ flex: 1, fontSize: 'var(--t1)', color: willCreate > 0 ? 'var(--text)' : 'var(--text2)' }}>
                     {willCreate > 0
-                      ? <>Aperçu : <strong>{willCreate}</strong> horaire{willCreate > 1 ? 's' : ''} {willCreate > 1 ? 'seront créés' : 'sera créé'}{conflictCount > 0 && batchConflictMode === 'skip' ? ` (${conflictCount} ignoré${conflictCount > 1 ? 's' : ''})` : ''}</>
-                      : 'Configuration incomplète'}
+                      ? <>Aperçu : <strong>{willCreate}</strong> horaire{willCreate > 1 ? 's' : ''} {willCreate > 1 ? 'seront créés' : 'sera créé'}{conflictCount > 0 && batchConflictMode === 'skip' ? ` (${conflictCount} ignoré${conflictCount > 1 ? 's' : ''})` : ''}{sautes && <>, {sautes}</>}</>
+                      : sautes ? <>Aucun horaire à créer : {sautes}.</> : 'Configuration incomplète'}
                   </span>
                   <button style={pls.exportBtn} onClick={() => setShowBatchModal(false)}>{batchSaving ? 'Fermer' : 'Annuler'}</button>
                   <button style={{ ...pls.addBtn, opacity: willCreate === 0 || batchSaving ? 0.5 : 1 }} onClick={doBatchCreate} disabled={willCreate === 0 || batchSaving}>

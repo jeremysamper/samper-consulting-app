@@ -1,7 +1,8 @@
 // node --test : plans de duplication (planningDuplication.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planCopieVers, planDuplication, planReprendre, planSemaines, planVersSuivante, resumeDuplication, semainesAReprendre } from './planningDuplication.js';
+import { casesAbsentes, planCopieVers, planDuplication, planReprendre, planSemaines, planVersSuivante, resumeDuplication, semainesAReprendre } from './planningDuplication.js';
+import { cleCase } from './planningGlisser.js';
 
 let n = 0;
 const h = (userId, date, debut, fin, extra = {}) => {
@@ -42,6 +43,19 @@ test('jours d\'absence sautés : couples (personne, jour) distincts, une coupure
   const plan = planReprendre({ semaine: S2, existants: src, estAbsent, etablissementId: 'e1' });
   assert.equal(plan.aCreer.length, 0);
   assert.equal(plan.joursAbsence, 2);
+});
+
+test('saisie groupée : seuls les jours d\'absence de la personne sont sautés, une case par jour', () => {
+  // « a » en congé du mardi au jeudi, « b » présent toute la semaine.
+  const estAbsent = (uid, d) => uid === 'a' && d >= '2026-11-03' && d <= '2026-11-05';
+  const jours = ['2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05', '2026-11-06'];
+  const cases = casesAbsentes(new Set(['a', 'b']), jours, estAbsent);
+  assert.equal(cases.size, 3);
+  assert.ok(cases.has(cleCase('a', '2026-11-04')));
+  assert.ok(!cases.has(cleCase('a', '2026-11-02')));
+  assert.ok(!cases.has(cleCase('b', '2026-11-04')));
+  // Sans règle d'absence connue, rien n'est sauté.
+  assert.equal(casesAbsentes(['a'], jours, null).size, 0);
 });
 
 test('les pointages ne sont jamais copiés, une coupure donne deux horaires', () => {

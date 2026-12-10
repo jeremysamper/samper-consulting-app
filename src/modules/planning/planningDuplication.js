@@ -2,7 +2,8 @@
 // Plans de duplication du Planning : ce qui sera créé, remplacé, gardé ou
 // sauté, calculé avant d'écrire. Pur, sans React : la fenêtre Dupliquer, la
 // fenêtre « Dupliquer vers… » et leurs tests appellent ces fonctions, et le
-// résumé lu avant de valider vient du même plan que l'écriture.
+// résumé lu avant de valider vient du même plan que l'écriture. La saisie
+// groupée y prend la règle des absences (casesAbsentes).
 //
 // Règles tenues partout :
 // - conflit = chevauchement horaire, jamais « même personne, même jour » : un
@@ -159,6 +160,20 @@ export function planCopieVers({ sources, userIds, dates, existants, estAbsent, e
   });
 
   return { sources, aCreer, aSupprimer: [...aSupprimer], dejaPresents: 0, joursAbsence: absences.size, pointesGardes: pointes.size, doublons, cases };
+}
+
+// Saisie groupée : les cases (personne, jour) sautées parce que la personne y
+// est absente, avec la règle des plans ci-dessus. Leur nombre est celui des
+// jours d'absence sautés du résumé : une coupure ce jour-là compte 1.
+export function casesAbsentes(userIds, dates, estAbsent) {
+  const cases = new Set();
+  if (!estAbsent) return cases;
+  for (const userId of userIds) {
+    for (const date of dates) {
+      if (estAbsent(userId, date)) cases.add(cleCase(userId, date));
+    }
+  }
+  return cases;
 }
 
 // Accord d'une phrase du résumé : 0 et 1 au singulier.
