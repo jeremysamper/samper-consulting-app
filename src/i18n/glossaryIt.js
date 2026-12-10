@@ -4357,6 +4357,8 @@ export const UI_GLOSSARY_IT = {
   "pointés sur": "timbrati su",
   "pointé sur": "timbrato su",
   "heures prévues cette semaine": "ore previste questa settimana",
+  "vos heures prévues cette semaine": "le sue ore previste questa settimana",
+  "Aucun horaire pour vous cette semaine": "Nessun orario per lei questa settimana",
   "absents aujourd'hui": "assenti oggi",
   "absent aujourd'hui": "assente oggi",
   "Aucune absence aujourd'hui": "Nessuna assenza oggi",

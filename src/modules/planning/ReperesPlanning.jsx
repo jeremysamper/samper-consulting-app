@@ -1,6 +1,7 @@
 import React from 'react';
 import { CalendarOff, Clock, UserCheck } from 'lucide-react';
 import { Anneau, CarteAvant, CarteRepere, carteAvantStyles } from '../../components/ui/index.jsx';
+import { formatDuree } from './planningModeles.js';
 import './planning.css';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -11,8 +12,10 @@ import './planning.css';
 //
 //   repères      personnes pointées sur l'équipe du jour (le chiffre de la
 //                tuile « L'équipe aujourd'hui ») ; heures prévues cette
-//                semaine (heuresPrevues, accueilPlanning.js) ; absences du
-//                jour et leurs noms (absencesDuJour, utils/absences.js)
+//                semaine, celles de l'équipe pour qui gère le planning
+//                (heures, heuresPrevues), sinon les siennes (mesHeures,
+//                heuresDe ; audit du planning 5.4) ; absences du jour et
+//                leurs noms (absencesDuJour, utils/absences.js)
 //   carte nuit   l'équipe du jour par état de pointage, une tuile et un
 //                anneau par état (equipeParEtat, accueilPlanning.js)
 //
@@ -27,7 +30,7 @@ import './planning.css';
 
 const N = ({ children }) => <span data-no-translate="">{children}</span>;
 
-export default function ReperesPlanning({ equipe, heures, absents, avecCarte = false }) {
+export default function ReperesPlanning({ equipe, heures, mesHeures = null, absents, avecCarte = false }) {
   // La carte de l'équipe dit déjà qui a pointé, pour le service qu'elle nomme :
   // le repère « pointés » ne la redit pas (un seul bloc équipe).
   return (
@@ -43,12 +46,23 @@ export default function ReperesPlanning({ equipe, heures, absents, avecCarte = f
       ) : (
         <CarteRepere data-repere="pointes" Icone={UserCheck} texte="aucun horaire aujourd'hui" />
       )}
-      <CarteRepere
-        data-repere="heures"
-        Icone={Clock}
-        valeur={heures}
-        libelle="heures prévues cette semaine"
-      />
+      {heures != null ? (
+        <CarteRepere
+          data-repere="heures"
+          Icone={Clock}
+          valeur={heures}
+          libelle="heures prévues cette semaine"
+        />
+      ) : mesHeures == null ? null : mesHeures > 0 ? (
+        <CarteRepere
+          data-repere="heures"
+          Icone={Clock}
+          valeur={formatDuree(mesHeures)}
+          libelle="vos heures prévues cette semaine"
+        />
+      ) : (
+        <CarteRepere data-repere="heures" Icone={Clock} texte="Aucun horaire pour vous cette semaine" />
+      )}
       {absents.length ? (
         <CarteRepere
           data-repere="absences"

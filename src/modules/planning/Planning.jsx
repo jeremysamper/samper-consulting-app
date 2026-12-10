@@ -45,7 +45,7 @@ import EcranTache from '../../components/parcours/EcranTache.jsx';
 import { ECRAN_ACCUEIL, useEcranModule } from '../../components/parcours/useEcranModule.js';
 import { useDemandeEcran } from '../../services/demandeEcran.js';
 import AccueilPlanning from './AccueilPlanning.jsx';
-import { equipeParEtat, heuresPrevues, serviceDeHoraire, serviceDuJour } from './accueilPlanning.js';
+import { equipeParEtat, heuresDe, heuresPrevues, serviceDeHoraire, serviceDuJour } from './accueilPlanning.js';
 import { envoyerHorsPlanning, horaireHorsPlanning, pointageDuJour } from './pointageDuJour.js';
 import { equipeDuPlanning, estDirectionPlanning, heuresContractuelles, peutEcrirePlanning } from './gardesPlanning.js';
 import MasquesModal from './MasquesModal.jsx';
@@ -1490,6 +1490,10 @@ const Planning = ({ user, etablissement, initialTab }) => {
   // tuiles, absences du jour sous la garde de la grille (absencesVisibles).
   const etatsEquipe = { ...equipeParEtat(duService, zurichNowMinutes()), service: serviceEquipe };
   const heuresSemaine = dureeLisible(heuresPrevues(planningVisible.filter(s => s.date >= lundiZ && s.date <= ajouterJoursIso(lundiZ, 6))));
+  // Le total de l'équipe est un chiffre de direction (audit du planning 5.4) :
+  // qui ne gère pas le planning voit ses propres heures de la semaine, celles
+  // de Mes horaires ; un compte de pointage partagé n'en voit aucune.
+  const mesHeuresSemaine = !canWrite && pointePourMoi ? heuresDe(planningEtab, user.id, lundiZ, ajouterJoursIso(lundiZ, 6)) : null;
   const absentsDuJour = absencesDuJour(absencesVisibles, aujourdhuiZ).map(a => nomDe(a.userId));
 
   // Un geste, une action : le départ en cours, l'arrivée prévue, ou l'arrivée
@@ -1615,7 +1619,8 @@ const Planning = ({ user, etablissement, initialTab }) => {
           equipe={equipeDuJour}
           semaine={horairesSemaine}
           etats={etatsEquipe}
-          heures={heuresSemaine}
+          heures={canWrite ? heuresSemaine : null}
+          mesHeures={mesHeuresSemaine}
           absents={absentsDuJour}
           canWrite={canWrite}
           sansEquipe={canWrite && !employees.some(u => !['consultant', 'patron'].includes(u.role))}
