@@ -22,6 +22,9 @@ import { normalizeSearch } from '../utils/searchText.js';
 import { splitAffixes } from './affixes.js';
 
 export const UI_GLOSSARY = {
+  // Inventaire, lot B : un seul endroit pour compter (10.12.2026).
+  'Les écarts et la consommation s\'affichent quand l\'inventaire est validé.': 'Differences and consumption are shown once the inventory is validated.',
+  'Prix des dernières factures': 'Prices from the latest invoices',
   // Inventaire, lot B : les mots des écarts (10.12.2026).
   'En baisse': 'Down',
   'En hausse': 'Up',

@@ -1223,15 +1223,6 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
     }
   };
 
-  // Entrée = ligne suivante : on compte une étagère de haut en bas sans lâcher
-  // le clavier de la tablette.
-  const focusLigneSuivante = (ligneId, lignesVisibles) => {
-    const index = lignesVisibles.findIndex(l => l.id === ligneId);
-    const suivante = lignesVisibles[index + 1];
-    const champ = suivante && stockRefs.current[suivante.id];
-    if (champ) { champ.focus(); champ.select(); }
-  };
-
   // ─── Modification d'un produit, en ligne comme hors-ligne ───
   // Une opération sur UNE ligne : affichée tout de suite sur l'appareil (même
   // règle que la RPC, modifsLignes.js), envoyée si le réseau répond, sinon
@@ -2116,11 +2107,6 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
             canGererLignes={canGererLignes}
             sel={sel}
             bulkBusy={bulkBusy}
-            stockDraft={stockDraft}
-            setStockDraft={setStockDraft}
-            stockRefs={stockRefs}
-            commitStockReel={commitStockReel}
-            focusLigneSuivante={focusLigneSuivante}
             onDeleteLine={deleteLine}
             onSupprimerSelection={supprimerLignesSelection}
             onExporterSelection={exporterLignesSelection}
@@ -2136,6 +2122,7 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
               perimetres={perimetres}
               inv={inv}
               previousInv={previousInv}
+              estValide={estValide}
               catalogue={catalogue}
               canEditLignes={canEditLignes}
               canAppliquerPrix={canGererLignes}

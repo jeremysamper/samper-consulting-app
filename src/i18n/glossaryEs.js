@@ -16,6 +16,9 @@
 // ════════════════════════════════════════════════════════════════
 
 export const UI_GLOSSARY_ES = {
+  // Inventaire, lot B : un seul endroit pour compter (10.12.2026).
+  'Les écarts et la consommation s\'affichent quand l\'inventaire est validé.': 'Las diferencias y el consumo se muestran cuando se valida el inventario.',
+  'Prix des dernières factures': 'Precios de las últimas facturas',
   // Inventaire, lot B : les mots des écarts (10.12.2026).
   'En baisse': 'A la baja',
   'En hausse': 'Al alza',
