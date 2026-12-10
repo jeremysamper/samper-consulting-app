@@ -396,6 +396,16 @@ export async function revoquerPoste(posteId) {
   if (local && String(local.posteId) === String(posteId)) oublierPoste();
 }
 
+// Mêmes règles qu'en base : 60 caractères au plus, nom vide : « Tablette ».
+// Cette tablette renommée ici prend son nouveau nom tout de suite.
+export async function renommerPoste(posteId, nom) {
+  const propre = (nom || '').trim().slice(0, 60);
+  await appelerRpc(() => supabase.rpc('poste_renommer', { p_poste_id: String(posteId), p_nom: propre }));
+  const local = lirePoste();
+  if (local && String(local.posteId) === String(posteId)) ecrirePoste({ ...local, nom: propre || 'Tablette' });
+  return propre || 'Tablette';
+}
+
 export async function listerPostes(etablissementId) {
   return liste(await appelerRpc(() => supabase.rpc('postes_lister', { p_etablissement_id: String(etablissementId) })));
 }

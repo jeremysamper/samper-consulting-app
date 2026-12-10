@@ -8,6 +8,9 @@
 //   d'invitation n'a été créé pour elle (PIN_DEMO) ;
 // - la patronne de démo a la double authentification (fauxSupabase.js), pour
 //   montrer le verrouillage ; en production, seul le consultant l'a ;
+// - un patron entre par code seulement s'il a un facteur vérifié ; ceux de la
+//   démo en ont un, sauf un profil marqué totp: false (aucun dans les données),
+//   qui sert à essayer la règle ;
 // - les plafonds par poste et par maison (POSTE_BLOQUE) ne sont pas simulés ;
 // - le jeton du poste et les codes sont gardés en clair (aucune empreinte).
 // Fonctions pures sur la base : importables par Node (npm run lint:demo).
@@ -64,6 +67,20 @@ function compte(db, uid) {
   return c;
 }
 const peutAvoirPin = (p, etabId) => Boolean(p) && p.actif !== false && p.role !== 'consultant' && deLaMaison(p, etabId);
+// Sans facteur, la session PIN d'un patron (aal1) pourrait inscrire un facteur
+// et passer en aal2 : il n'entre pas par code (précisions du contrat, 11.12.2026).
+const patronSansFacteur = (p) => p?.role === 'patron' && p.totp === false;
+const peutEntrer = (p, etabId) => peutAvoirPin(p, etabId) && !patronSansFacteur(p);
+// Qui voit le code peut ouvrir la session de la personne dans toutes ses
+// maisons : le patron invite qui ne travaille que dans ses maisons, pas un
+// autre patron ; le code d'un patron vient du consultant ou de lui-même.
+function peutInviter(appelant, cible, etabId) {
+  if (!peutEntrer(cible, etabId) || !appelant) return false;
+  if (appelant.role === 'consultant') return true;
+  if (cible.role === 'patron') return String(cible.id) === String(appelant.id);
+  const siennes = (appelant.etablissement_ids || []).map(String);
+  return (cible.etablissement_ids || []).every((id) => siennes.includes(String(id)));
+}
 const estOtp = (claims) => (claims?.amr || []).some((m) => m?.method === 'otp');
 
 // ── Fonction connexion-pin ──────────────────────────────────────────────────
@@ -73,7 +90,7 @@ const refus = (erreur, extra = {}) => ({ ok: false, erreur, ...extra });
 function personnesDuPoste(db, poste) {
   const choisis = Array.isArray(poste.comptes_affiches) ? new Set(poste.comptes_affiches.map(String)) : null;
   return (db.profiles || [])
-    .filter((p) => peutAvoirPin(p, poste.etablissement_id) && aUnPin(db, p.id) && (!choisis || choisis.has(String(p.id))))
+    .filter((p) => peutEntrer(p, poste.etablissement_id) && aUnPin(db, p.id) && (!choisis || choisis.has(String(p.id))))
     .sort((a, b) => String(a.prenom || '').localeCompare(String(b.prenom || ''), 'fr'))
     .map((p) => ({ id: String(p.id), prenom: p.prenom || '', initiale: String(p.nom || '').trim().charAt(0).toUpperCase() }));
 }
@@ -120,6 +137,7 @@ function inscrire(db, poste, corps, maintenant) {
   if (!inv || !peutAvoirPin(profilDe(db, inv.user_id), poste.etablissement_id)) return refus('CODE_INVALIDE');
   if (Date.parse(inv.expire_le) <= maintenant) return refus('CODE_ECHU');
   if (Array.isArray(poste.comptes_affiches) && !poste.comptes_affiches.map(String).includes(inv.user_id)) return refus('PERSONNE_REFUSEE');
+  if (patronSansFacteur(profilDe(db, inv.user_id))) return refus('PERSONNE_REFUSEE');
   const pin = String(corps?.pin ?? '');
   if (pinTropSimple(pin)) return refus('PIN_REFUSE');
   inv.utilise_le = iso(maintenant);
@@ -191,7 +209,7 @@ export function creerRpcPin({ ErreurRpc }) {
       garderDirection(ctx, etabId, { aal2: true });
       const maintenant = Date.now();
       const poste = {
-        id: idDemo(), etablissement_id: etabId, nom: String(a.p_nom || '').trim().slice(0, 40) || 'Tablette',
+        id: idDemo(), etablissement_id: etabId, nom: String(a.p_nom || '').trim().slice(0, 60) || 'Tablette',
         jeton: hex(32), cree_par: ctx.uid, cree_le: iso(maintenant), expire_le: iso(maintenant + 30 * JOUR_MS),
         revoque_le: null, vu_le: null, comptes_affiches: null,
       };
@@ -202,6 +220,11 @@ export function creerRpcPin({ ErreurRpc }) {
       const poste = posteActif(ctx, a.p_poste_id, { aal2: true });
       poste.expire_le = iso(Date.now() + 30 * JOUR_MS);
       return { expire_le: poste.expire_le };
+    },
+    poste_renommer(ctx, a) {
+      const poste = posteActif(ctx, a.p_poste_id);
+      poste.nom = String(a.p_nom || '').trim().slice(0, 60) || 'Tablette';
+      return null;
     },
     poste_revoquer(ctx, a) {
       const poste = posteParId(ctx, a.p_poste_id);
@@ -229,7 +252,7 @@ export function creerRpcPin({ ErreurRpc }) {
       const etabId = String(a.p_etablissement_id || '');
       garderDirection(ctx, etabId, { aal2: true });
       const userId = String(a.p_user_id || '');
-      if (!peutAvoirPin(profilDe(ctx.db, userId), etabId)) throw new ErreurRpc('PERSONNE_REFUSEE', '22023');
+      if (!peutInviter(profilDe(ctx.db, ctx.uid), profilDe(ctx.db, userId), etabId)) throw new ErreurRpc('PERSONNE_REFUSEE', '22023');
       const invitations = table(ctx.db, 'demo_pin_invitations');
       for (let i = invitations.length - 1; i >= 0; i -= 1) {
         if (invitations[i].user_id === userId && !invitations[i].utilise_le) invitations.splice(i, 1);
@@ -245,11 +268,12 @@ export function creerRpcPin({ ErreurRpc }) {
       garderDirection(ctx, etabId);
       const maintenant = Date.now();
       const invitations = table(ctx.db, 'demo_pin_invitations');
+      const appelant = profilDe(ctx.db, ctx.uid);
       return (ctx.db.profiles || [])
         .filter((p) => peutAvoirPin(p, etabId))
         .map((p) => {
           const inv = invitations.find((i) => i.user_id === String(p.id) && i.etablissement_id === etabId && !i.utilise_le && Date.parse(i.expire_le) > maintenant);
-          return { user_id: String(p.id), a_un_pin: aUnPin(ctx.db, p.id), invitation_expire_le: inv?.expire_le || null };
+          return { user_id: String(p.id), a_un_pin: aUnPin(ctx.db, p.id), invitation_expire_le: inv?.expire_le || null, peut_inviter: peutInviter(appelant, p, etabId) };
         });
     },
   };

@@ -8522,4 +8522,13 @@ export const UI_GLOSSARY_IT = {
   "Ces réglages se changent depuis votre compte personnel, avec votre mot de passe.": "Queste impostazioni si cambiano dal Suo account personale, con la Sua password.",
   "Revenir à la liste des prénoms": "Torna all'elenco dei nomi",
   "Code de démo :": "Codice demo:",
+  // Mode PIN : tablettes partagées et codes PIN, précisions du contrat (11.12.2026).
+  "Le nom affiché sur la tablette et dans les réglages.": "Il nome mostrato sul tablet e nelle impostazioni.",
+  "Renommer la tablette": "Rinomina il tablet",
+  "Tablette renommée.": "Tablet rinominato.",
+  "Pour un patron, le code PIN demande la double authentification, ouverte au consultant seul pour l'instant.": "Per un titolare, il codice PIN richiede l'autenticazione a due fattori, per ora aperta solo al consulente.",
+  "Seuls le consultant et ce patron peuvent créer son code.": "Solo il consulente e questo titolare possono creare il suo codice.",
+  "Cette personne travaille aussi dans une maison que vous ne dirigez pas. Son code vient du consultant.": "Questa persona lavora anche in una struttura che Lei non dirige. Il suo codice viene dal consulente.",
+  "Vous ne pouvez pas créer de code pour cette personne.": "Non può creare un codice per questa persona.",
+  "Le code d'invitation a été créé, mais la fenêtre était fermée. Créez-en un nouveau pour l'afficher.": "Il codice di invito è stato creato, ma la finestra era chiusa. Ne crei uno nuovo per visualizzarlo.",
 };

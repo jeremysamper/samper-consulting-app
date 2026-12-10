@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { notify } from '../../../components/toast/index.js';
 import { Btn, Input } from '../../../components/ui/index.jsx';
 import { BoutonActions, Fenetre, st as fst } from '../../../components/ui/Fenetres.jsx';
 import { usePostePartage } from '../../../hooks/usePostePartage.js';
-import FenetreCodePin, { phraseDoubleAuth } from '../../auth/FenetreCodePin.jsx';
+import FenetreCodePin, { phraseDoubleAuth, raisonSansCodePin } from '../../auth/FenetreCodePin.jsx';
 import { messageRpcPin } from '../../auth/messagesPin.js';
 import { ouvrirCompte } from '../../../services/navigationService.js';
 import {
@@ -12,6 +12,7 @@ import {
   niveauSession,
   oublierPoste,
   personnesPinMaison,
+  renommerPoste,
   renouvelerPoste,
   revoquerPoste,
   verrouillerCetteTablette,
@@ -23,10 +24,13 @@ import { Ligne, ui } from './reglagesUi.jsx';
 // ─────────────────────────────────────────────────────────────────────────────
 // Section « Tablette partagée » (Cet appareil), pour le consultant et les
 // patrons : verrouiller cette tablette pour 30 jours (double authentification
-// exigée par la base), la renouveler, la révoquer, choisir les comptes qu'elle
-// affiche ; les autres tablettes de la maison ; les codes PIN de l'équipe.
-// Contrat : § 5 du document d'architecture du mode PIN (10.12.2026). La base
-// refuse d'elle-même ce que l'écran ne propose pas.
+// exigée par la base), la renouveler, la renommer, la révoquer, choisir les
+// comptes qu'elle affiche ; les autres tablettes de la maison ; les codes PIN
+// de l'équipe, proposés pour qui la base laisse inviter (peut_inviter).
+// Contrat : § 5 du document d'architecture du mode PIN (10.12.2026) et ses
+// précisions (11.12.2026). La base refuse d'elle-même ce que l'écran ne
+// propose pas. Une fenêtre se ferme toujours, même pendant une écriture :
+// l'écriture continue et dit son issue par un message.
 // ─────────────────────────────────────────────────────────────────────────────
 
 function jour(iso) {
@@ -43,6 +47,17 @@ function etatPoste(p) {
   const fin = Date.parse(p.expire_le);
   if (Number.isFinite(fin) && fin <= Date.now()) return { texte: 'Échue le', valeur: jour(p.expire_le) };
   return { texte: "Verrouillée jusqu'au", valeur: jour(p.expire_le) };
+}
+
+// Vrai tant que la fenêtre est montée : une écriture finie après sa fermeture
+// dit son issue par un message et ne touche plus l'écran.
+function useOuvert() {
+  const ouvert = useRef(true);
+  useEffect(() => {
+    ouvert.current = true;
+    return () => { ouvert.current = false; };
+  }, []);
+  return ouvert;
 }
 
 function Valeur({ texte, valeur }) {
@@ -63,8 +78,8 @@ export default function SectionTablettePartagee({ user, etablissement }) {
   const [erreur, setErreur] = useState(null);
   const [nom, setNom] = useState('');
   const [fenetre, setFenetre] = useState(null);
-  const [enCours, setEnCours] = useState(false);
   const aal2 = niveau === 'aal2';
+  const fermer = useCallback(() => setFenetre(null), []);
 
   const charger = useCallback(async () => {
     if (!etabId) return;
@@ -123,7 +138,7 @@ export default function SectionTablettePartagee({ user, etablissement }) {
     }
   };
 
-  const gerer = (p, local) => (
+  const gerer = (p) => (
     <BoutonActions
       id={`poste-${p.id}`}
       label="Gérer"
@@ -133,8 +148,9 @@ export default function SectionTablettePartagee({ user, etablissement }) {
       sections={[{
         items: [
           { titre: 'Renouveler pour 30 jours', detail: 'Le verrouillage repart de ce jour.', onClick: () => renouveler(p) },
+          { titre: 'Renommer', detail: 'Le nom affiché sur la tablette et dans les réglages.', onClick: () => setFenetre({ type: 'renommer', poste: p }) },
           { titre: 'Comptes affichés', detail: 'Les prénoms que la tablette propose.', onClick: () => setFenetre({ type: 'comptes', poste: p }) },
-          { titre: 'Révoquer', detail: 'La tablette revient à la connexion par mot de passe.', danger: true, onClick: () => (aal2 ? setFenetre({ type: 'revoquer', poste: p, local }) : exiger2fa()) },
+          { titre: 'Révoquer', detail: 'La tablette revient à la connexion par mot de passe.', danger: true, onClick: () => (aal2 ? setFenetre({ type: 'revoquer', poste: p }) : exiger2fa()) },
         ],
       }]}
     />
@@ -161,13 +177,13 @@ export default function SectionTablettePartagee({ user, etablissement }) {
           titre="Cette tablette est verrouillée"
           aide={(
             <>
-              <span data-no-translate="">{poste.nom || posteLocal?.nom || 'Tablette'}</span>
+              <span data-no-translate="">{posteLocal?.nom || poste.nom || 'Tablette'}</span>
               <br />
               <Valeur {...(posteLocal ? etatPoste(posteLocal) : { texte: "Verrouillée jusqu'au", valeur: jour(poste.expireLe) })} />
             </>
           )}
         >
-          {gerer(posteLocal || { id: poste.posteId, nom: poste.nom, expire_le: poste.expireLe, comptes_affiches: null }, true)}
+          {gerer(posteLocal || { id: poste.posteId, nom: poste.nom, expire_le: poste.expireLe, comptes_affiches: null })}
         </Ligne>
       ) : (
         <Ligne
@@ -182,7 +198,7 @@ export default function SectionTablettePartagee({ user, etablissement }) {
             >
               <label style={fst.label} htmlFor="tablette-nom">Nom de la tablette</label>
               <div style={s.rangee}>
-                <Input id="tablette-nom" value={nom} onChange={(e) => setNom(e.target.value.slice(0, 40))} placeholder="Tablette cuisine" style={{ flex: '1 1 220px', minHeight: 44, fontSize: 'var(--t2)' }} />
+                <Input id="tablette-nom" value={nom} onChange={(e) => setNom(e.target.value.slice(0, 60))} placeholder="Tablette cuisine" style={{ flex: '1 1 220px', minHeight: 44, fontSize: 'var(--t2)' }} />
                 <Btn type="submit" variant="primary" style={ui.btn44}>Verrouiller pour 30 jours</Btn>
               </div>
             </form>
@@ -196,7 +212,7 @@ export default function SectionTablettePartagee({ user, etablissement }) {
           <div style={s.sousTitre}>Tablettes de la maison</div>
           {autresPostes.map((p) => (
             <Ligne key={p.id} titre={<span data-no-translate="">{p.nom || 'Tablette'}</span>} aide={<Valeur {...etatPoste(p)} />}>
-              {gerer(p, false)}
+              {gerer(p)}
             </Ligne>
           ))}
         </>
@@ -210,104 +226,34 @@ export default function SectionTablettePartagee({ user, etablissement }) {
         <div style={{ ...ui.aide, padding: '12px 0' }}>Aucune personne de l&apos;équipe dans cette maison.</div>
       ) : equipe.map((p, i) => {
         const etat = pinDe(p.id);
+        const peutInviter = etat?.peut_inviter === true;
         const invitation = etat?.invitation_expire_le && Date.parse(etat.invitation_expire_le) > Date.now()
           ? zurichDateHeure(etat.invitation_expire_le)
           : null;
+        const etatCode = etat?.a_un_pin
+          ? 'Code actif'
+          : invitation
+            ? <Valeur texte="Invitation valable jusqu'au" valeur={`${invitation.date}, ${invitation.heure}`} />
+            : 'Aucun code';
         return (
           <Ligne
             key={p.id}
             derniere={i === equipe.length - 1}
             titre={<span data-no-translate="">{nomPersonne(p)}</span>}
-            aide={etat?.a_un_pin
-              ? 'Code actif'
-              : invitation
-                ? <Valeur texte="Invitation valable jusqu'au" valeur={`${invitation.date}, ${invitation.heure}`} />
-                : 'Aucun code'}
+            aide={peutInviter ? etatCode : <>{etatCode}<br /><span>{raisonSansCodePin(p, user)}</span></>}
           >
-            <Btn variant="ghost" onClick={() => setFenetre({ type: 'pin', personne: p, aPin: Boolean(etat?.a_un_pin) })} style={ui.btn44}>Code PIN</Btn>
+            {peutInviter && (
+              <Btn variant="ghost" onClick={() => setFenetre({ type: 'pin', personne: p, aPin: Boolean(etat?.a_un_pin) })} style={ui.btn44}>Code PIN</Btn>
+            )}
           </Ligne>
         );
       })}
 
-      {fenetre?.type === 'verrouiller' && (
-        <Fenetre
-          id="tablette-verrouiller"
-          titre="Verrouiller cette tablette ?"
-          onClose={() => { if (!enCours) setFenetre(null); }}
-          pied={(
-            <>
-              <button type="button" style={fst.secondaire} onClick={() => setFenetre(null)} disabled={enCours}>Annuler</button>
-              <button
-                type="button"
-                style={fst.primaire}
-                disabled={enCours}
-                onClick={async () => {
-                  setEnCours(true);
-                  try {
-                    await verrouillerCetteTablette(etabId, nom);
-                  } catch (err) {
-                    setEnCours(false);
-                    notify(messageRpcPin(err), 'error');
-                  }
-                }}
-              >
-                {enCours ? 'Verrouillage…' : 'Verrouiller'}
-              </button>
-            </>
-          )}
-        >
-          <div style={s.texte}>
-            <span>Nom de la tablette :</span> <span data-no-translate="">{nom.trim() || 'Tablette'}</span>
-          </div>
-          <div style={fst.remarque}>Votre session se ferme. La tablette affiche ensuite la liste des prénoms pendant 30 jours.</div>
-        </Fenetre>
-      )}
-
-      {fenetre?.type === 'revoquer' && (
-        <Fenetre
-          id="tablette-revoquer"
-          titre="Révoquer cette tablette ?"
-          sousTitre={<span data-no-translate="">{fenetre.poste.nom || 'Tablette'}</span>}
-          onClose={() => { if (!enCours) setFenetre(null); }}
-          pied={(
-            <>
-              <button type="button" style={fst.secondaire} onClick={() => setFenetre(null)} disabled={enCours}>Annuler</button>
-              <button
-                type="button"
-                style={{ ...fst.primaire, background: 'var(--danger-bg-soft)', color: 'var(--danger-text)' }}
-                disabled={enCours}
-                onClick={async () => {
-                  setEnCours(true);
-                  try {
-                    await revoquerPoste(fenetre.poste.id);
-                    notify('Tablette révoquée.', 'success');
-                    setFenetre(null);
-                    charger();
-                  } catch (err) {
-                    notify(messageRpcPin(err), 'error');
-                  } finally {
-                    setEnCours(false);
-                  }
-                }}
-              >
-                {enCours ? 'Révocation…' : 'Révoquer'}
-              </button>
-            </>
-          )}
-        >
-          <div style={s.texte}>La liste des prénoms disparaît de cette tablette, et les sessions ouvertes par code s&apos;y ferment.</div>
-          <div style={fst.remarque}>Pour s&apos;y connecter ensuite, il faudra un mot de passe, jusqu&apos;au prochain verrouillage.</div>
-        </Fenetre>
-      )}
-
+      {fenetre?.type === 'verrouiller' && <FenetreVerrouiller etabId={etabId} nom={nom} onClose={fermer} />}
+      {fenetre?.type === 'revoquer' && <FenetreRevoquer key={fenetre.poste.id} poste={fenetre.poste} onClose={fermer} onFait={charger} />}
+      {fenetre?.type === 'renommer' && <FenetreRenommer key={fenetre.poste.id} poste={fenetre.poste} onClose={fermer} onFait={charger} />}
       {fenetre?.type === 'comptes' && (
-        <FenetreComptes
-          poste={fenetre.poste}
-          equipe={equipe}
-          pinDe={pinDe}
-          onClose={() => setFenetre(null)}
-          onEnregistre={() => { setFenetre(null); charger(); }}
-        />
+        <FenetreComptes key={fenetre.poste.id} poste={fenetre.poste} equipe={equipe} pinDe={pinDe} onClose={fermer} onFait={charger} />
       )}
 
       {fenetre?.type === 'pin' && (
@@ -317,7 +263,7 @@ export default function SectionTablettePartagee({ user, etablissement }) {
           aPin={fenetre.aPin}
           aal2={aal2}
           role={user?.role}
-          onClose={() => setFenetre(null)}
+          onClose={fermer}
           onCree={charger}
         />
       )}
@@ -325,9 +271,127 @@ export default function SectionTablettePartagee({ user, etablissement }) {
   );
 }
 
+// Verrouiller : en cas de réussite, la session se ferme et la tablette passe à
+// la liste des prénoms ; la fenêtre disparaît avec l'écran.
+function FenetreVerrouiller({ etabId, nom, onClose }) {
+  const ouvert = useOuvert();
+  const [enCours, setEnCours] = useState(false);
+  const verrouiller = async () => {
+    if (enCours) return;
+    setEnCours(true);
+    try {
+      await verrouillerCetteTablette(etabId, nom);
+    } catch (err) {
+      if (ouvert.current) setEnCours(false);
+      notify(messageRpcPin(err), 'error');
+    }
+  };
+  return (
+    <Fenetre
+      id="tablette-verrouiller"
+      titre="Verrouiller cette tablette ?"
+      onClose={onClose}
+      pied={(
+        <>
+          <button type="button" style={fst.secondaire} onClick={onClose}>{enCours ? 'Fermer' : 'Annuler'}</button>
+          <button type="button" style={fst.primaire} disabled={enCours} onClick={verrouiller}>{enCours ? 'Verrouillage…' : 'Verrouiller'}</button>
+        </>
+      )}
+    >
+      <div style={s.texte}>
+        <span>Nom de la tablette :</span> <span data-no-translate="">{nom.trim() || 'Tablette'}</span>
+      </div>
+      <div style={fst.remarque}>Votre session se ferme. La tablette affiche ensuite la liste des prénoms pendant 30 jours.</div>
+    </Fenetre>
+  );
+}
+
+function FenetreRevoquer({ poste, onClose, onFait }) {
+  const ouvert = useOuvert();
+  const [enCours, setEnCours] = useState(false);
+  const revoquer = async () => {
+    if (enCours) return;
+    setEnCours(true);
+    try {
+      await revoquerPoste(poste.id);
+      notify('Tablette révoquée.', 'success');
+      onFait();
+      if (ouvert.current) onClose();
+    } catch (err) {
+      if (ouvert.current) setEnCours(false);
+      notify(messageRpcPin(err), 'error');
+    }
+  };
+  return (
+    <Fenetre
+      id="tablette-revoquer"
+      titre="Révoquer cette tablette ?"
+      sousTitre={<span data-no-translate="">{poste.nom || 'Tablette'}</span>}
+      onClose={onClose}
+      pied={(
+        <>
+          <button type="button" style={fst.secondaire} onClick={onClose}>{enCours ? 'Fermer' : 'Annuler'}</button>
+          <button
+            type="button"
+            style={{ ...fst.primaire, background: 'var(--danger-bg-soft)', color: 'var(--danger-text)' }}
+            disabled={enCours}
+            onClick={revoquer}
+          >
+            {enCours ? 'Révocation…' : 'Révoquer'}
+          </button>
+        </>
+      )}
+    >
+      <div style={s.texte}>La liste des prénoms disparaît de cette tablette, et les sessions ouvertes par code s&apos;y ferment.</div>
+      <div style={fst.remarque}>Pour s&apos;y connecter ensuite, il faudra un mot de passe, jusqu&apos;au prochain verrouillage.</div>
+    </Fenetre>
+  );
+}
+
+// Renommer : 60 caractères au plus, nom vide : « Tablette » (comme la base).
+function FenetreRenommer({ poste, onClose, onFait }) {
+  const ouvert = useOuvert();
+  const [nom, setNom] = useState(poste.nom || '');
+  const [enCours, setEnCours] = useState(false);
+  const enregistrer = async (e) => {
+    e.preventDefault();
+    if (enCours) return;
+    setEnCours(true);
+    try {
+      await renommerPoste(poste.id, nom);
+      notify('Tablette renommée.', 'success');
+      onFait();
+      if (ouvert.current) onClose();
+    } catch (err) {
+      if (ouvert.current) setEnCours(false);
+      notify(messageRpcPin(err), 'error');
+    }
+  };
+  return (
+    <Fenetre
+      id="tablette-renommer"
+      titre="Renommer la tablette"
+      sousTitre={<span data-no-translate="">{poste.nom || 'Tablette'}</span>}
+      onClose={onClose}
+      pied={(
+        <>
+          <button type="button" style={fst.secondaire} onClick={onClose}>{enCours ? 'Fermer' : 'Annuler'}</button>
+          <button type="submit" form="tablette-renommer-form" style={fst.primaire} disabled={enCours}>{enCours ? 'Enregistrement…' : 'Enregistrer'}</button>
+        </>
+      )}
+    >
+      <form id="tablette-renommer-form" style={s.formulaire} onSubmit={enregistrer}>
+        <label style={fst.label} htmlFor="tablette-renommer-nom">Nom de la tablette</label>
+        <Input id="tablette-renommer-nom" value={nom} onChange={(e) => setNom(e.target.value.slice(0, 60))} placeholder="Tablette cuisine" style={{ minHeight: 44, fontSize: 'var(--t2)' }} />
+      </form>
+    </Fenetre>
+  );
+}
+
 // Comptes affichés sur une tablette : « Tout le monde » par défaut (null), ou
 // une liste choisie. La base ferme aussi l'entrée aux comptes non choisis.
-function FenetreComptes({ poste, equipe, pinDe, onClose, onEnregistre }) {
+function FenetreComptes({ poste, equipe, pinDe, onClose, onFait }) {
+  const ouvert = useOuvert();
   const initiaux = Array.isArray(poste.comptes_affiches) ? poste.comptes_affiches.map(String) : null;
   const [tous, setTous] = useState(initiaux === null);
   const [choisis, setChoisis] = useState(() => new Set(initiaux || []));
@@ -347,13 +411,15 @@ function FenetreComptes({ poste, equipe, pinDe, onClose, onEnregistre }) {
       setMessage('Choisissez au moins une personne, ou « Tout le monde ».');
       return;
     }
+    if (enCours) return;
     setEnCours(true);
     try {
       await definirComptesAffiches(poste.id, tous ? null : [...choisis]);
       notify('Comptes affichés enregistrés.', 'success');
-      onEnregistre();
+      onFait();
+      if (ouvert.current) onClose();
     } catch (err) {
-      setEnCours(false);
+      if (ouvert.current) setEnCours(false);
       notify(messageRpcPin(err), 'error');
     }
   };
@@ -367,7 +433,7 @@ function FenetreComptes({ poste, equipe, pinDe, onClose, onEnregistre }) {
       largeur={500}
       pied={(
         <>
-          <button type="button" style={fst.secondaire} onClick={onClose} disabled={enCours}>Annuler</button>
+          <button type="button" style={fst.secondaire} onClick={onClose}>{enCours ? 'Fermer' : 'Annuler'}</button>
           <button type="button" style={fst.primaire} onClick={enregistrer} disabled={enCours}>{enCours ? 'Enregistrement…' : 'Enregistrer'}</button>
         </>
       )}

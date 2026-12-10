@@ -8794,6 +8794,15 @@ export const UI_GLOSSARY = {
   "Ces réglages se changent depuis votre compte personnel, avec votre mot de passe.": "These settings are changed from your personal account, with your password.",
   "Revenir à la liste des prénoms": "Back to the list of first names",
   "Code de démo :": "Demo code:",
+  // Mode PIN : tablettes partagées et codes PIN, précisions du contrat (11.12.2026).
+  "Le nom affiché sur la tablette et dans les réglages.": "The name shown on the tablet and in the settings.",
+  "Renommer la tablette": "Rename the tablet",
+  "Tablette renommée.": "Tablet renamed.",
+  "Pour un patron, le code PIN demande la double authentification, ouverte au consultant seul pour l'instant.": "For an owner, the PIN code requires two-factor authentication, which is open to the consultant only for now.",
+  "Seuls le consultant et ce patron peuvent créer son code.": "Only the consultant and this owner can create their code.",
+  "Cette personne travaille aussi dans une maison que vous ne dirigez pas. Son code vient du consultant.": "This person also works at a venue you do not manage. Their code comes from the consultant.",
+  "Vous ne pouvez pas créer de code pour cette personne.": "You cannot create a code for this person.",
+  "Le code d'invitation a été créé, mais la fenêtre était fermée. Créez-en un nouveau pour l'afficher.": "The invitation code was created, but the window was closed. Create a new one to display it.",
 };
 
 // Chaînes à ne JAMAIS traduire : marques, sigles métier, unités.

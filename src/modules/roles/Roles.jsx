@@ -150,16 +150,29 @@ const Roles = ({ user, etablissement }) => {
   const [ecartsParId, setEcartsParId] = React.useState(null);
   const [erreurEcarts, setErreurEcarts] = React.useState(false);
   const [selectedId, setSelectedId] = React.useState(null);
-  // Mode PIN : « Code PIN » d'une personne, pour la maison ouverte. La double
+  // Mode PIN : « Code PIN » d'une personne, pour la maison ouverte, proposé
+  // seulement pour qui la base laisse inviter (peut_inviter). La double
   // authentification et l'état du code sont relus à l'ouverture.
   const [codePin, setCodePin] = React.useState(null);
+  const [pinsMaison, setPinsMaison] = React.useState([]);
   const etabCourantId = etablissement?.id != null ? String(etablissement.id) : null;
+  const directionPin = user?.role === 'consultant' || user?.role === 'patron';
+  React.useEffect(() => {
+    if (!directionPin || !etabCourantId) { setPinsMaison([]); return undefined; }
+    let actif = true;
+    personnesPinMaison(etabCourantId)
+      .then((liste) => { if (actif) setPinsMaison(liste); })
+      .catch(() => { if (actif) setPinsMaison([]); });
+    return () => { actif = false; };
+  }, [directionPin, etabCourantId]);
+  const peutInviterPin = (id) => pinsMaison.some((x) => String(x.user_id) === String(id) && x.peut_inviter === true);
   const ouvrirCodePin = async (u) => {
     const [niveau, pins] = await Promise.all([
       niveauSession(),
-      personnesPinMaison(etabCourantId).catch(() => []),
+      personnesPinMaison(etabCourantId).catch(() => null),
     ]);
-    const etat = pins.find((x) => String(x.user_id) === String(u.id));
+    if (pins) setPinsMaison(pins);
+    const etat = (pins || pinsMaison).find((x) => String(x.user_id) === String(u.id));
     setCodePin({ personne: u, aal2: niveau === 'aal2', aPin: Boolean(etat?.a_un_pin) });
   };
   const [recherche, setRecherche] = React.useState('');
@@ -530,7 +543,7 @@ const Roles = ({ user, etablissement }) => {
                     u.actif === false
                       ? { titre: 'Activer', detail: "La personne retrouve son accès à l'app.", onClick: () => toggleUserActif(u) }
                       : { titre: 'Désactiver', detail: 'La personne ne peut plus se connecter. Son historique reste.', onClick: () => toggleUserActif(u) },
-                    !estConsultant && u.actif !== false && etabCourantId && (u.etablissementIds || []).map(String).includes(etabCourantId)
+                    !estConsultant && u.actif !== false && peutInviterPin(u.id)
                       && { titre: 'Code PIN', detail: "Un code d'invitation pour entrer sur les tablettes partagées de la maison ouverte.", onClick: () => ouvrirCodePin(u) },
                   ],
                 },
