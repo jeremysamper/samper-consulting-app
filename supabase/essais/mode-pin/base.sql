@@ -16,7 +16,8 @@
 -- Ordre : gardes, relevé de l'existant, migration deux fois, rien d'existant
 -- touché, droits, bornes de la journée, RPC de la direction, fonctions de
 -- service et compteurs, poste échu, confirmer et changer_pin, remise à zéro,
--- révocation, purge, balayage, retour arrière deux fois, l'existant intact.
+-- révocation, purge, balayage, gestes sensibles depuis une session PIN,
+-- retour arrière deux fois, l'existant intact.
 -- ============================================================================
 \set ON_ERROR_STOP 1
 \if :{?migration}
@@ -95,13 +96,32 @@ exception when others then
   return jsonb_build_object('sqlstate', sqlstate, 'message', sqlerrm);
 end $f$;
 
-create function pg_temp.jwt(p_email text, p_aal text) returns jsonb
+-- Jeton comme GoTrue le signe : sub, aal et session_id. pg_temp.jwt prend la
+-- session ouverte par mot de passe de l'adresse, créée au premier appel ;
+-- pg_temp.jeton prend une session donnée, en texte libre pour essayer un
+-- session_id absent ou mal formé.
+create function pg_temp.jeton(p_email text, p_aal text, p_session text) returns jsonb
 language sql stable as $f$
-  select jsonb_build_object('sub', u.id::text, 'role', 'authenticated', 'aal', p_aal, 'email', u.email)
+  select jsonb_strip_nulls(jsonb_build_object('sub', u.id::text, 'role', 'authenticated', 'aal', p_aal,
+                                              'email', u.email, 'session_id', p_session))
     from auth.users u where u.email = p_email;
 $f$;
+create function pg_temp.jwt(p_email text, p_aal text) returns jsonb
+language plpgsql as $f$
+declare
+  v_cle     text := 'mot de passe ' || p_email;
+  v_session text := (select m.val #>> '{}' from pg_temp.memo m where m.cle = v_cle);
+begin
+  if v_session is null and exists (select 1 from auth.users u where u.email = p_email) then
+    v_session := pg_temp.session(p_email, 'password')::text;
+    perform pg_temp.garder(v_cle, to_jsonb(v_session));
+  end if;
+  return pg_temp.jeton(p_email, p_aal, v_session);
+end $f$;
 create function pg_temp.rpc(p_email text, p_aal text, p_sql text) returns jsonb
 language sql as $f$ select pg_temp.sous('authenticated', pg_temp.jwt(p_email, p_aal), p_sql) $f$;
+create function pg_temp.rpc_s(p_email text, p_aal text, p_session text, p_sql text) returns jsonb
+language sql as $f$ select pg_temp.sous('authenticated', pg_temp.jeton(p_email, p_aal, p_session), p_sql) $f$;
 create function pg_temp.svc(p_sql text) returns jsonb
 language sql as $f$ select pg_temp.sous('service_role', null, p_sql) $f$;
 
@@ -226,6 +246,7 @@ select pg_temp.ok(
     'fonction mode_pin_peut_inviter(text,text)',
     'fonction mode_pin_poste_bloque_jusqu_a(uuid,text,timestamp with time zone)',
     'fonction mode_pin_purger(timestamp with time zone)',
+    'fonction mode_pin_session_mot_de_passe(uuid)',
     'fonction mode_pin_sessions_a_couper(uuid,text,timestamp with time zone,timestamp with time zone)',
     'fonction mode_pin_tentative(text,text)',
     'fonction pin_inviter(text,text)',
@@ -239,7 +260,7 @@ select pg_temp.ok(
     'table pin_echecs', 'table pin_invitations', 'table pin_sessions', 'table pins',
     'table postes_partages',
     'tâche mode-pin-balayage-5min', 'tâche mode-pin-purge-4h05'],
-  'objets neufs : 25 fonctions, 5 tables, 2 tâches, aucune politique')
+  'objets neufs : 26 fonctions, 5 tables, 2 tâches, aucune politique')
   from pg_temp.releve() a
  where not exists (select 1 from pg_temp.existant e where e.objet = a.objet);
 
@@ -263,6 +284,7 @@ insert into fonctions_pin values
   ('public.mode_pin_fin_de_journee(timestamptz)', 'aide'),
   ('public.mode_pin_debut_de_journee(timestamptz)', 'aide'),
   ('public.mode_pin_direction(text, boolean)', 'aide'),
+  ('public.mode_pin_session_mot_de_passe(uuid)', 'aide'),
   ('public.mode_pin_personne_admise(text, text, text[])', 'aide'),
   ('public.mode_pin_peut_inviter(text, text)', 'aide'),
   ('public.mode_pin_poste_bloque_jusqu_a(uuid, text, timestamptz)', 'aide'),
@@ -285,7 +307,7 @@ insert into fonctions_pin values
   ('public.poste_renommer(uuid, text)', 'rpc'),
   ('public.pin_inviter(text, text)', 'rpc'),
   ('public.pin_personnes_maison(text)', 'rpc');
-select pg_temp.ok(bool_and(p.proconfig @> array['search_path=""']), 'search_path vide fixé sur les 25 fonctions')
+select pg_temp.ok(bool_and(p.proconfig @> array['search_path=""']), 'search_path vide fixé sur les 26 fonctions')
   from pg_temp.fonctions_pin f join pg_proc p on p.oid = f.sig;
 select pg_temp.ok(bool_and(p.prosecdef = (p.proname not in ('mode_pin_fin_de_journee', 'mode_pin_debut_de_journee'))),
                   'security definer partout, sauf les deux bornes de la journée qui ne lisent aucune table')
@@ -337,8 +359,8 @@ select pg_temp.ok(pg_temp.sous('authenticated', null, $q$select public.poste_ver
                   = 'DROIT_REFUSE', 'authenticated sans personne : DROIT_REFUSE');
 select pg_temp.ok(pg_temp.rpc('cuisinier@alpha.test', 'aal2', $q$select public.poste_verrouiller('etab-alpha', 'x')$q$)
                   = jsonb_build_object('sqlstate', '42501', 'message', 'DROIT_REFUSE'), 'cuisinier aal2 : DROIT_REFUSE (42501)');
-select pg_temp.ok(pg_temp.rpc('patron@alpha.test', 'aal1', $q$select public.poste_verrouiller('etab-alpha', 'x')$q$)
-                  = jsonb_build_object('sqlstate', '42501', 'message', 'AAL2_REQUIS'), 'patron aal1 : AAL2_REQUIS (42501)');
+select pg_temp.ok(pg_temp.rpc('consultant@samper.test', 'aal1', $q$select public.poste_verrouiller('etab-alpha', 'x')$q$)
+                  = jsonb_build_object('sqlstate', '42501', 'message', 'AAL2_REQUIS'), 'consultant aal1 : AAL2_REQUIS (42501)');
 select pg_temp.ok(pg_temp.rpc('patron@alpha.test', 'aal2', $q$select public.poste_verrouiller('etab-beta', 'x')$q$) ->> 'message'
                   = 'DROIT_REFUSE', 'patron d''Alpha sur Bêta : DROIT_REFUSE');
 select pg_temp.ok(pg_temp.rpc('sans.profil@samper.test', 'aal2', $q$select public.poste_verrouiller('etab-alpha', 'x')$q$) ->> 'message'
@@ -351,11 +373,11 @@ select pg_temp.ok(pg_temp.rpc('patron@beta.test', 'aal2', $q$select public.poste
                   = 'DROIT_REFUSE', 'établissements avec un NULL : refus, sans erreur');
 update public.profiles set etablissement_ids = array['etab-beta'] where id = pg_temp.t('patron_b');
 
-select pg_temp.garder('poste_a', pg_temp.rpc('patron@alpha.test', 'aal2',
+select pg_temp.garder('poste_a', pg_temp.rpc('patron@alpha.test', 'aal1',
   $q$select public.poste_verrouiller('etab-alpha', '  Tablette du passe  ')$q$));
 select pg_temp.garder('jh_a', to_jsonb(pg_temp.h(pg_temp.m('poste_a') ->> 'jeton')));
 select pg_temp.garder('id_a', pg_temp.m('poste_a') -> 'poste_id');
-select pg_temp.ok(pg_temp.m('poste_a') ->> 'jeton' ~ '^[0-9a-f]{64}$', 'verrouiller : jeton de 64 caractères hexadécimaux');
+select pg_temp.ok(pg_temp.m('poste_a') ->> 'jeton' ~ '^[0-9a-f]{64}$', 'verrouiller (patron aal1, session par mot de passe) : jeton de 64 caractères hexadécimaux');
 select pg_temp.ok((pg_temp.m('poste_a') ->> 'expire_le')::timestamptz = now() + interval '30 days', 'verrouiller : 30 jours');
 select pg_temp.ok(exists (select 1 from public.postes_partages pp
                            where pp.id = pg_temp.s('id_a') and pp.nom = 'Tablette du passe'
@@ -414,17 +436,17 @@ select pg_temp.rpc('patron@alpha.test', 'aal1',
 select pg_temp.ok((select pp.nom from public.postes_partages pp where pp.id = pg_temp.s('id_a')) = 'Tablette du passe',
                   'renommer de nouveau : nom rendu');
 
-select pg_temp.ok(pg_temp.rpc('patron@alpha.test', 'aal1', format('select public.poste_renouveler(%L)', pg_temp.t('id_a'))) ->> 'message'
-                  = 'AAL2_REQUIS', 'renouveler aal1 : AAL2_REQUIS');
+select pg_temp.ok(pg_temp.rpc('consultant@samper.test', 'aal1', format('select public.poste_renouveler(%L)', pg_temp.t('id_a'))) ->> 'message'
+                  = 'AAL2_REQUIS', 'renouveler, consultant aal1 : AAL2_REQUIS');
 select pg_temp.ok(pg_temp.rpc('patron@beta.test', 'aal2', format('select public.poste_renouveler(%L)', pg_temp.t('id_a'))) ->> 'message'
                   = 'DROIT_REFUSE', 'renouveler le poste d''une autre maison : DROIT_REFUSE');
 select pg_temp.ok(pg_temp.rpc('patron@alpha.test', 'aal2', format('select public.poste_renouveler(%L)', gen_random_uuid()))
                   = jsonb_build_object('sqlstate', 'P0002', 'message', 'POSTE_INCONNU'), 'renouveler un poste inconnu : POSTE_INCONNU (P0002)');
-select pg_temp.garder('renouv_a', pg_temp.rpc('patron@alpha.test', 'aal2', format('select public.poste_renouveler(%L)', pg_temp.t('id_a'))));
+select pg_temp.garder('renouv_a', pg_temp.rpc('patron@alpha.test', 'aal1', format('select public.poste_renouveler(%L)', pg_temp.t('id_a'))));
 select pg_temp.ok(pg_temp.m('renouv_a') = jsonb_build_object('expire_le', now() + interval '30 days')
                   and exists (select 1 from public.postes_partages pp where pp.id = pg_temp.s('id_a')
                                  and pp.renouvele_par = pg_temp.t('patron_a') and pp.renouvele_le = now()),
-                  'renouveler aal2 : 30 jours de plus, auteur noté');
+                  'renouveler (patron aal1) : 30 jours de plus, auteur noté');
 
 select pg_temp.ok(pg_temp.rpc('cuisinier@alpha.test', 'aal2', format('select to_jsonb(public.poste_comptes_definir(%L, null)::text)', pg_temp.t('id_a'))) ->> 'message'
                   = 'DROIT_REFUSE', 'comptes affichés par un cuisinier : DROIT_REFUSE');
@@ -441,8 +463,8 @@ select pg_temp.rpc('patron@alpha.test', 'aal1', format('select to_jsonb(public.p
 select pg_temp.ok((select pp.comptes_affiches from public.postes_partages pp where pp.id = pg_temp.s('id_a')) is null,
                   'comptes affichés : null remet tout le monde');
 
-select pg_temp.ok(pg_temp.rpc('patron@alpha.test', 'aal1', format('select public.pin_inviter(%L, %L)', pg_temp.t('cuis_a'), 'etab-alpha')) ->> 'message'
-                  = 'AAL2_REQUIS', 'inviter aal1 : AAL2_REQUIS');
+select pg_temp.ok(pg_temp.rpc('consultant@samper.test', 'aal1', format('select public.pin_inviter(%L, %L)', pg_temp.t('cuis_a'), 'etab-alpha')) ->> 'message'
+                  = 'AAL2_REQUIS', 'inviter, consultant aal1 : AAL2_REQUIS');
 select pg_temp.ok(pg_temp.rpc('patron@beta.test', 'aal2', format('select public.pin_inviter(%L, %L)', pg_temp.t('cuis_a'), 'etab-alpha')) ->> 'message'
                   = 'DROIT_REFUSE', 'inviter dans une autre maison : DROIT_REFUSE');
 select pg_temp.ok(bool_and(pg_temp.rpc('patron@alpha.test', 'aal2', format('select public.pin_inviter(%L, %L)', pg_temp.t(k), 'etab-alpha'))
@@ -507,10 +529,10 @@ select pg_temp.ok(pg_temp.rpc('patron.multi@samper.test', 'aal2', format('select
                   'patron sans facteur : un autre patron ne crée pas son code (PERSONNE_REFUSEE)');
 delete from public.pin_invitations i where i.user_id = pg_temp.t('patron_b');
 select pg_temp.garder('code_a_premier', pg_temp.rpc('patron@alpha.test', 'aal2', format('select public.pin_inviter(%L, %L)', pg_temp.t('cuis_a'), 'etab-alpha')));
-select pg_temp.garder('code_a', pg_temp.rpc('patron@alpha.test', 'aal2', format('select public.pin_inviter(%L, %L)', pg_temp.t('cuis_a'), 'etab-alpha')));
+select pg_temp.garder('code_a', pg_temp.rpc('patron@alpha.test', 'aal1', format('select public.pin_inviter(%L, %L)', pg_temp.t('cuis_a'), 'etab-alpha')));
 select pg_temp.ok(pg_temp.m('code_a') ->> 'code' ~ '^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{8}$'
                   and (pg_temp.m('code_a') ->> 'expire_le')::timestamptz = now() + interval '24 hours',
-                  'inviter aal2 : code de 8 caractères sans lettres ambiguës, 24 h');
+                  'inviter (patron aal1) : code de 8 caractères sans lettres ambiguës, 24 h');
 select pg_temp.ok((select count(*) from public.pin_invitations i where i.user_id = pg_temp.t('cuis_a') and i.utilise_le is null) = 1
                   and exists (select 1 from public.pin_invitations i
                                where i.code_empreinte = pg_temp.h(pg_temp.m('code_a') ->> 'code')
@@ -783,11 +805,11 @@ select pg_temp.garder('s2', to_jsonb(pg_temp.session('cuisinier@beta.test', 'otp
 select pg_temp.garder('s3', to_jsonb(pg_temp.session('cuisinier@beta.test', 'password')));
 select pg_temp.garder('s4', to_jsonb(pg_temp.session('gouvernante@beta.test', 'otp')));
 select pg_temp.garder('t_avant', pg_temp.tentative(pg_temp.t('jh_b'), pg_temp.t('cuis_b')));
-select pg_temp.ok(pg_temp.rpc('patron@beta.test', 'aal1', format('select to_jsonb(public.poste_revoquer(%L)::text)', pg_temp.t('id_b'))) ->> 'message' = 'AAL2_REQUIS'
+select pg_temp.ok(pg_temp.rpc('consultant@samper.test', 'aal1', format('select to_jsonb(public.poste_revoquer(%L)::text)', pg_temp.t('id_b'))) ->> 'message' = 'AAL2_REQUIS'
                   and pg_temp.rpc('patron@alpha.test', 'aal2', format('select to_jsonb(public.poste_revoquer(%L)::text)', pg_temp.t('id_b'))) ->> 'message' = 'DROIT_REFUSE'
                   and pg_temp.rpc('patron@alpha.test', 'aal2', format('select to_jsonb(public.poste_revoquer(%L)::text)', gen_random_uuid())) ->> 'message' = 'POSTE_INCONNU',
-                  'révoquer : aal1, autre maison et poste inconnu refusés');
-select pg_temp.rpc('patron@beta.test', 'aal2', format('select to_jsonb(public.poste_revoquer(%L)::text)', pg_temp.t('id_b')));
+                  'révoquer : consultant aal1, autre maison et poste inconnu refusés');
+select pg_temp.rpc('patron@beta.test', 'aal1', format('select to_jsonb(public.poste_revoquer(%L)::text)', pg_temp.t('id_b')));
 select pg_temp.ok(not pg_temp.vivante(pg_temp.s('s1')) and not pg_temp.vivante(pg_temp.s('s2')),
                   'révocation : la session PIN confirmée et la session jamais confirmée sont coupées');
 select pg_temp.ok(pg_temp.vivante(pg_temp.s('s3')) and pg_temp.vivante(pg_temp.s('s4')),
@@ -888,6 +910,38 @@ select pg_temp.ok(pg_temp.vivante(pg_temp.s('b3')) and pg_temp.vivante(pg_temp.s
 select pg_temp.ok(public.mode_pin_balayer() = 0, 'balayage rejoué : rien de plus');
 update public.profiles p set actif = (pg_temp.m('resp_a_actif') #>> '{}')::boolean where p.id = pg_temp.t('resp_a');
 delete from public.pins where user_id in (pg_temp.t('patron_a'), pg_temp.t('cuis_a'));
+
+-- ── 11 ter. Gestes sensibles du patron, jamais depuis une session PIN ───────
+-- b4 : session PIN confirmée de patron_a (11 bis). Une session de lien sans
+-- ligne (PIN jamais confirmé, ou lien de récupération), b4 passée en aal2,
+-- un jeton sans session_id, mal formé ou d'une session coupée refusent les
+-- quatre gestes (SESSION_PIN) ; lister reste ouvert, sa garde ne lit pas la
+-- session.
+select pg_temp.garder('lien_p', to_jsonb(pg_temp.session('patron@alpha.test', 'otp')));
+select pg_temp.garder('gestes', jsonb_build_array(
+  $q$select public.poste_verrouiller('etab-alpha', 'x')$q$,
+  format('select public.poste_renouveler(%L)', pg_temp.t('id_a')),
+  format('select to_jsonb(public.poste_revoquer(%L)::text)', pg_temp.t('id_a')),
+  format('select public.pin_inviter(%L, %L)', pg_temp.t('cuis_a'), 'etab-alpha')));
+select pg_temp.ok(bool_and(pg_temp.rpc_s('patron@alpha.test', 'aal1', pg_temp.t('b4'), g.geste)
+                           = jsonb_build_object('sqlstate', '42501', 'message', 'SESSION_PIN')),
+                  'session PIN confirmée du patron : verrouiller, renouveler, révoquer et inviter refusés (SESSION_PIN, 42501)')
+  from jsonb_array_elements_text(pg_temp.m('gestes')) as g(geste);
+select pg_temp.ok(bool_and(pg_temp.rpc_s('patron@alpha.test', 'aal1', pg_temp.t('lien_p'), g.geste) ->> 'message' = 'SESSION_PIN'),
+                  'session de lien sans ligne (PIN jamais confirmé, ou lien de récupération) : les quatre gestes refusés (SESSION_PIN)')
+  from jsonb_array_elements_text(pg_temp.m('gestes')) as g(geste);
+insert into auth.mfa_amr_claims (id, session_id, created_at, updated_at, authentication_method)
+values (gen_random_uuid(), pg_temp.s('b4'), now(), now(), 'totp');
+select pg_temp.ok(bool_and(pg_temp.rpc_s('patron@alpha.test', 'aal2', pg_temp.t('b4'), g.geste) ->> 'message' = 'SESSION_PIN'),
+                  'session PIN passée en aal2 (otp et totp) : les quatre gestes refusés (SESSION_PIN)')
+  from jsonb_array_elements_text(pg_temp.m('gestes')) as g(geste);
+select pg_temp.ok(bool_and(pg_temp.rpc_s('patron@alpha.test', 'aal1', v.s, g.geste) ->> 'message' = 'SESSION_PIN'),
+                  'jeton sans session_id, mal formé ou d''une session coupée : les quatre gestes refusés (SESSION_PIN, sans erreur de format)')
+  from jsonb_array_elements_text(pg_temp.m('gestes')) as g(geste),
+       (values (null::text), ('pas-une-session'), (gen_random_uuid()::text)) as v(s);
+select pg_temp.ok(jsonb_typeof(pg_temp.rpc_s('patron@alpha.test', 'aal1', pg_temp.t('b4'),
+                    $q$select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) from public.postes_lister('etab-alpha') x$q$)) = 'array',
+                  'session PIN du patron : lister les tablettes reste ouvert (garde sans session)');
 
 -- ── 12. Retour arrière, deux fois ───────────────────────────────────────────
 \i :inverse

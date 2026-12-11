@@ -58,6 +58,7 @@ drop function if exists public.mode_pin_personne_admise(text, text, text[]);
 drop function if exists public.mode_pin_peut_inviter(text, text);
 drop function if exists public.poste_renommer(uuid, text);
 drop function if exists public.mode_pin_direction(text, boolean);
+drop function if exists public.mode_pin_session_mot_de_passe(uuid);
 drop function if exists public.mode_pin_debut_de_journee(timestamptz);
 drop function if exists public.mode_pin_fin_de_journee(timestamptz);
 

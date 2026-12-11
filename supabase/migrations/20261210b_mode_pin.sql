@@ -2,8 +2,9 @@
 -- Mode PIN (lot 8 révisé) : tablettes partagées, entrée par prénom et PIN
 --
 -- Architecture validée par Jérémy le 10.12.2026 (document d'architecture du
--- mode PIN, hors dépôt). Une connexion entreprise (consultant ou patron de la
--- maison, session aal2) verrouille une tablette sur la maison pour 30 jours.
+-- mode PIN, hors dépôt). Une connexion entreprise (consultant en aal2, ou
+-- patron de la maison connecté par mot de passe) verrouille une tablette sur
+-- la maison pour 30 jours.
 -- Ensuite chacun entre par son prénom et son PIN : la fonction Edge
 -- connexion-pin vérifie le poste et le PIN, puis émet une vraie session
 -- Supabase de la personne (generateLink magiclink, verifyOtp côté client).
@@ -23,8 +24,9 @@
 --      mode_pin_confirmer, mode_pin_changer. Elles rendent du jsonb
 --      { ok, erreur, ... } dans les codes du contrat.
 --   3. les RPC du contrat, exécutables par authenticated, gardées dans leur
---      corps (consultant ou patron actif de la maison ; aal2 pour verrouiller,
---      renouveler, révoquer et inviter) : poste_verrouiller,
+--      corps (consultant ou patron actif de la maison ; pour verrouiller,
+--      renouveler, révoquer et inviter : le consultant en aal2, le patron
+--      par mot de passe, jamais une session PIN) : poste_verrouiller,
 --      poste_renouveler, poste_revoquer, postes_lister,
 --      poste_comptes_definir, poste_renommer, pin_inviter,
 --      pin_personnes_maison.
@@ -52,8 +54,10 @@
 -- les autres rôles, sans facteur vérifié. Une session PIN est aal1 : sur un
 -- compte sans facteur vérifié, un appel direct à GoTrue peut changer le mot
 -- de passe, ou inscrire un facteur puis passer en aal2. Risque accepté pour
--- tous les rôles. Les gardes aal2 de poste_verrouiller, poste_renouveler,
--- poste_revoquer et pin_inviter ne changent pas.
+-- tous les rôles. Même décision pour verrouiller, renouveler, révoquer et
+-- créer un code : un patron le fait sans double authentification, dans une
+-- session ouverte par mot de passe ; une session PIN, confirmée ou non, même
+-- passée en aal2, refuse (SESSION_PIN). Le consultant reste en aal2.
 --
 -- Données de l'appareil : le poste garde un jeton de 256 bits (64 caractères
 -- hexadécimaux), la base n'en garde que l'empreinte sha256. Le PIN n'arrive
@@ -230,18 +234,43 @@ as $fn$
          at time zone 'Europe/Zurich';
 $fn$;
 
+-- Session ouverte par mot de passe, et non session PIN : méthode password
+-- dans auth.mfa_amr_claims, et aucune ligne de pin_sessions. Une session PIN
+-- porte la méthode otp, confirmée ou non, et la garde même passée en aal2
+-- (otp et totp) ; une session ouverte par un lien de récupération aussi, et
+-- refuse donc de même. Une session coupée n'a plus de méthode : elle refuse.
+-- Sert à changer_pin et aux gestes sensibles du patron (mode_pin_direction).
+create or replace function public.mode_pin_session_mot_de_passe(p_session_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $fn$
+  select p_session_id is not null
+     and not exists (select 1 from public.pin_sessions ps where ps.session_id = p_session_id)
+     and exists (select 1 from auth.mfa_amr_claims c
+                  where c.session_id = p_session_id and c.authentication_method = 'password');
+$fn$;
+
 -- Garde des RPC de la direction : consultant ou patron actif, maison dans ses
--- établissements, aal2 si demandé. Échoue fermée : un rôle inconnu, une
--- maison nulle ou un tableau d'établissements qui contient NULL refusent.
-create or replace function public.mode_pin_direction(p_etablissement_id text, p_aal2 boolean)
+-- établissements. Gestes sensibles (p_sensible : verrouiller, renouveler,
+-- révoquer, créer un code ; décision de Jérémy du 11.12.2026) : le consultant
+-- en aal2 ; le patron dans une session ouverte par mot de passe, aal1 suffit,
+-- jamais une session PIN, confirmée ou non, même passée en aal2
+-- (SESSION_PIN). Échoue fermée : un rôle inconnu, une maison nulle, un
+-- tableau d'établissements qui contient NULL ou un jeton sans session_id
+-- refusent.
+create or replace function public.mode_pin_direction(p_etablissement_id text, p_sensible boolean)
 returns void
 language plpgsql
 security definer
 set search_path = ''
 as $fn$
 declare
-  v_role  text;
-  v_etabs text[];
+  v_role    text;
+  v_etabs   text[];
+  v_session text := (select auth.jwt()) ->> 'session_id';
 begin
   select p.role, p.etablissement_ids
     into v_role, v_etabs
@@ -252,9 +281,17 @@ begin
      or not coalesce(p_etablissement_id = any(v_etabs), false) then
     raise exception 'DROIT_REFUSE' using errcode = '42501';
   end if;
-  if coalesce(p_aal2, true)
-     and coalesce((select auth.jwt()) ->> 'aal', '') <> 'aal2' then
-    raise exception 'AAL2_REQUIS' using errcode = '42501';
+  if not coalesce(p_sensible, true) then
+    return;
+  end if;
+  if v_role = 'consultant' then
+    if coalesce((select auth.jwt()) ->> 'aal', '') <> 'aal2' then
+      raise exception 'AAL2_REQUIS' using errcode = '42501';
+    end if;
+  elsif v_session is null
+     or v_session !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+     or not public.mode_pin_session_mot_de_passe(v_session::uuid) then
+    raise exception 'SESSION_PIN' using errcode = '42501';
   end if;
 end;
 $fn$;
@@ -706,8 +743,8 @@ end;
 $fn$;
 
 -- changer_pin : seule une session ouverte par mot de passe change le PIN
--- (méthode password, et jamais une session de pin_sessions). Il faut un PIN
--- déjà posé : le premier passe par un code d'invitation.
+-- (mode_pin_session_mot_de_passe). Il faut un PIN déjà posé : le premier
+-- passe par un code d'invitation.
 create or replace function public.mode_pin_changer(p_user_id text, p_session_id uuid, p_empreinte text)
 returns jsonb
 language plpgsql
@@ -722,9 +759,7 @@ begin
                   where s.id = p_session_id and s.user_id::text = p_user_id) then
     return jsonb_build_object('ok', false, 'erreur', 'SESSION_INCONNUE');
   end if;
-  if exists (select 1 from public.pin_sessions ps where ps.session_id = p_session_id)
-     or not exists (select 1 from auth.mfa_amr_claims c
-                     where c.session_id = p_session_id and c.authentication_method = 'password') then
+  if not public.mode_pin_session_mot_de_passe(p_session_id) then
     return jsonb_build_object('ok', false, 'erreur', 'SESSION_PIN');
   end if;
   if not exists (select 1 from public.profiles p
@@ -1029,7 +1064,8 @@ end;
 $fn$;
 
 -- peut_inviter : pin_inviter accepterait cette personne de cet appelant
--- (l'aal2 mise à part, qui tient à la session et non à la personne).
+-- (la session mise à part, qui ne tient pas à la personne : aal2 du
+-- consultant, session ouverte par mot de passe du patron).
 create or replace function public.pin_personnes_maison(p_etablissement_id text)
 returns table (user_id text, a_un_pin boolean, invitation_expire_le timestamptz, peut_inviter boolean)
 language plpgsql
@@ -1060,6 +1096,7 @@ $fn$;
 -- appeler.
 revoke all on function public.mode_pin_fin_de_journee(timestamptz)                    from public, anon, authenticated, service_role;
 revoke all on function public.mode_pin_debut_de_journee(timestamptz)                  from public, anon, authenticated, service_role;
+revoke all on function public.mode_pin_session_mot_de_passe(uuid)                      from public, anon, authenticated, service_role;
 revoke all on function public.mode_pin_direction(text, boolean)                       from public, anon, authenticated, service_role;
 revoke all on function public.mode_pin_personne_admise(text, text, text[])            from public, anon, authenticated, service_role;
 revoke all on function public.mode_pin_peut_inviter(text, text)                         from public, anon, authenticated, service_role;
@@ -1110,9 +1147,11 @@ comment on function public.mode_pin_purger(timestamptz) is
 comment on function public.mode_pin_balayer(timestamptz) is
   'Mode PIN : balayage planifié (mode-pin-balayage-5min). Coupe les sessions PIN, confirmées ou non, d''une personne qui n''est plus admise sur la maison du poste : compte désactivé, banni ou supprimé, maison retirée.';
 comment on function public.poste_verrouiller(text, text) is
-  'Mode PIN : verrouille une tablette sur la maison pour 30 jours. Consultant ou patron actif de la maison, aal2. Rend le jeton une seule fois.';
+  'Mode PIN : verrouille une tablette sur la maison pour 30 jours. Consultant en aal2, ou patron actif de la maison dans une session ouverte par mot de passe (aal1 suffit, jamais une session PIN : SESSION_PIN). Rend le jeton une seule fois.';
 comment on function public.pin_inviter(text, text) is
-  'Mode PIN : code d''invitation de 8 caractères, 24 h, usage unique. Consultant ou patron actif de la maison, aal2 ; chaque maison de la personne est une maison de l''appelant, et un patron ne reçoit un code que du consultant ou de lui-même. Remplace les codes précédents, efface le PIN et coupe les sessions PIN de la personne.';
+  'Mode PIN : code d''invitation de 8 caractères, 24 h, usage unique. Consultant en aal2, ou patron actif de la maison dans une session ouverte par mot de passe (aal1 suffit, jamais une session PIN : SESSION_PIN) ; chaque maison de la personne est une maison de l''appelant, et un patron ne reçoit un code que du consultant ou de lui-même. Remplace les codes précédents, efface le PIN et coupe les sessions PIN de la personne.';
+comment on function public.mode_pin_session_mot_de_passe(uuid) is
+  'Mode PIN : vrai pour une session ouverte par mot de passe (méthode password) qui n''est pas une session PIN. Garde de changer_pin et des gestes sensibles du patron.';
 comment on function public.poste_renommer(uuid, text) is
   'Mode PIN : renomme une tablette (60 caractères, vide : Tablette). Consultant ou patron actif de la maison, aal1 suffit ; un poste révoqué refuse.';
 

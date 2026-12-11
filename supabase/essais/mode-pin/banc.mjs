@@ -11,10 +11,12 @@
 //
 // Prouve sur HTTP les points 1 à 4 et 7 à 11 du § 7 de l'architecture du
 // mode PIN ; les points 5 et 6 (purge du navigateur, files hors ligne)
-// relèvent du front. Le TOTP est éteint sur le banc local : l'aal2 des RPC de
-// la direction vient d'un jeton signé avec le secret local, copie exacte
-// d'une vraie session de mot de passe à laquelle s'ajoutent aal2 et la
-// méthode totp, comme GoTrue les poserait (PostgREST le lit pareil).
+// relèvent du front. Le TOTP est éteint sur le banc local : l'aal2 du
+// consultant, et d'une session PIN qui tenterait d'y passer, vient d'un jeton
+// signé avec le secret local, copie exacte d'une vraie session à laquelle
+// s'ajoutent aal2 et la méthode totp, comme GoTrue les poserait (PostgREST le
+// lit pareil). Un patron fait ses gestes sensibles dans sa session de mot de
+// passe, en aal1 (décision du 11.12.2026).
 //
 // Applique la migration, puis le retour arrière en fin de course, même après
 // un échec (BANC_GARDER=1 laisse la base en l'état pour l'inspecter). Le
@@ -240,6 +242,16 @@ async function rpc(jeton, nom, args = {}) {
   return { statut: r.status, ok: r.ok, json: await corps(r) };
 }
 const refus = (r, code, message) => !r.ok && r.json?.code === code && r.json?.message === message;
+// Les quatre gestes sensibles de la direction, dans l'ordre : verrouiller,
+// renouveler, révoquer, inviter.
+async function gestesSensibles(jeton, posteId, cibleId) {
+  return [
+    await rpc(jeton, 'poste_verrouiller', { p_etablissement_id: 'etab-alpha', p_nom: 'x' }),
+    await rpc(jeton, 'poste_renouveler', { p_poste_id: posteId }),
+    await rpc(jeton, 'poste_revoquer', { p_poste_id: posteId }),
+    await rpc(jeton, 'pin_inviter', { p_user_id: cibleId, p_etablissement_id: 'etab-alpha' }),
+  ];
+}
 async function courriels() {
   const r = await fetch(`${MAILPIT}/api/v1/messages?limit=1`);
   return (await r.json()).total;
@@ -327,16 +339,16 @@ async function main() {
   const C2 = aal2(sConsultant.access_token);
   const personnelle = charge(sCuisA.access_token).session_id;
   {
-    const r1 = await rpc(A1, 'poste_verrouiller', { p_etablissement_id: 'etab-alpha', p_nom: 'Tablette du passe' });
-    ok(refus(r1, '42501', 'AAL2_REQUIS'), 'verrouiller : patron sans second facteur refusé (AAL2_REQUIS)', r1.json);
+    const r1 = await rpc(sConsultant.access_token, 'poste_verrouiller', { p_etablissement_id: 'etab-alpha', p_nom: 'Tablette du passe' });
+    ok(refus(r1, '42501', 'AAL2_REQUIS'), 'verrouiller : consultant sans second facteur refusé (AAL2_REQUIS)', r1.json);
     const r2 = await rpc(sCuisA.access_token, 'poste_verrouiller', { p_etablissement_id: 'etab-alpha', p_nom: 'x' });
     ok(refus(r2, '42501', 'DROIT_REFUSE'), 'verrouiller : cuisinier refusé (DROIT_REFUSE)', r2.json);
     const r3 = await rpc(A2, 'poste_verrouiller', { p_etablissement_id: 'etab-beta', p_nom: 'x' });
     ok(refus(r3, '42501', 'DROIT_REFUSE'), "verrouiller : patron d'une autre maison refusé", r3.json);
   }
-  const v1 = await rpc(A2, 'poste_verrouiller', { p_etablissement_id: 'etab-alpha', p_nom: 'Tablette du passe' });
+  const v1 = await rpc(A1, 'poste_verrouiller', { p_etablissement_id: 'etab-alpha', p_nom: 'Tablette du passe' });
   ok(v1.ok && /^[0-9a-f]{64}$/.test(v1.json?.jeton ?? '') && pres(v1.json.expire_le, Date.now() + 30 * 864e5, 120e3),
-    'verrouiller (patron, aal2) : jeton de 256 bits, 30 jours', v1.json);
+    'verrouiller (patron par mot de passe, aal1) : jeton de 256 bits, 30 jours', v1.json);
   const P1 = { id: v1.json.poste_id, jeton: v1.json.jeton };
   ok(sql(`select count(*) from public.postes_partages where id = ${lit(P1.id)} and jeton_empreinte = encode(extensions.digest(${lit(P1.jeton)}, 'sha256'), 'hex')`) === '1',
     "la base ne garde que l'empreinte du jeton");
@@ -346,12 +358,12 @@ async function main() {
        && pres(p.poste.expire_le, Date.now() + 30 * 864e5, 120e3) && p.personnes.length === 0,
     'personnes : poste décrit, personne encore sans PIN', p);
   }
-  const invCuis = await rpc(A2, 'pin_inviter', { p_user_id: id.cuisA, p_etablissement_id: 'etab-alpha' });
+  const invCuis = await rpc(A1, 'pin_inviter', { p_user_id: id.cuisA, p_etablissement_id: 'etab-alpha' });
   ok(invCuis.ok && /^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{8}$/.test(invCuis.json?.code ?? '') && pres(invCuis.json.expire_le, Date.now(), 7 * 864e5),
-    'pin_inviter (aal2) : code de 8 caractères', invCuis.json);
+    'pin_inviter (patron, aal1) : code de 8 caractères', invCuis.json);
   {
-    const r = await rpc(A1, 'pin_inviter', { p_user_id: id.cuisA, p_etablissement_id: 'etab-alpha' });
-    ok(refus(r, '42501', 'AAL2_REQUIS'), 'pin_inviter sans second facteur refusé', r.json);
+    const r = await rpc(sConsultant.access_token, 'pin_inviter', { p_user_id: id.cuisA, p_etablissement_id: 'etab-alpha' });
+    ok(refus(r, '42501', 'AAL2_REQUIS'), 'pin_inviter : consultant sans second facteur refusé', r.json);
     const m = await rpc(A1, 'pin_personnes_maison', { p_etablissement_id: 'etab-alpha' });
     const ligne = Array.isArray(m.json) ? m.json.find((l) => l.user_id === id.cuisA) : null;
     ok(m.ok && ligne?.a_un_pin === false && Boolean(ligne?.invitation_expire_le) && ligne?.peut_inviter === true,
@@ -528,9 +540,9 @@ async function main() {
     const tardive = await ouvrir(enCours.token_hash);
     const c9 = await confirmer(P1.jeton, tardive.session.access_token);
     ok(c9?.erreur === 'POSTE_ECHU' && !vivante(tardive.id), "lien remis avant l'échéance, ouvert après : confirmer refuse et coupe la session", c9);
-    const ren = await rpc(A2, 'poste_renouveler', { p_poste_id: P1.id });
+    const ren = await rpc(A1, 'poste_renouveler', { p_poste_id: P1.id });
     ok(ren.ok && pres(ren.json.expire_le, Date.now() + 30 * 864e5, 120e3) && (await personnes(P1.jeton))?.ok,
-      'renouveler (aal2) : 30 jours de plus, la liste revient', ren.json);
+      'renouveler (patron, aal1) : 30 jours de plus, la liste revient', ren.json);
   }
 
   section('Point 3 : not_after au rafraîchissement');
@@ -585,10 +597,10 @@ async function main() {
     const r1 = await entree(P2.jeton, id.cuisA, PIN.cuisA2);
     const r2 = await entree(P2.jeton, id.respA, PIN.respA, { confirme: false });
     ok(r1.confirmation?.ok && r2.session, 'tablette du bar : une session confirmée, une session jamais confirmée');
-    ok(refus(await rpc(A1, 'poste_revoquer', { p_poste_id: P2.id }), '42501', 'AAL2_REQUIS'), 'révoquer sans second facteur refusé');
+    ok(refus(await rpc(sConsultant.access_token, 'poste_revoquer', { p_poste_id: P2.id }), '42501', 'AAL2_REQUIS'), 'révoquer : consultant sans second facteur refusé');
     ok(refus(await rpc(sCuisA.access_token, 'poste_revoquer', { p_poste_id: P2.id }), '42501', 'DROIT_REFUSE'), 'révoquer : cuisinier refusé');
-    const rev = await rpc(A2, 'poste_revoquer', { p_poste_id: P2.id });
-    ok(rev.ok, 'révoquer (aal2) accepté', rev.json);
+    const rev = await rpc(A1, 'poste_revoquer', { p_poste_id: P2.id });
+    ok(rev.ok, 'révoquer (patron, aal1) accepté', rev.json);
     ok(!vivante(r1.id) && !vivante(r2.id) && vivante(personnelle), 'révocation : sessions du poste coupées, compte personnel intact');
     const rr = await rafraichir(r1.session.refresh_token);
     ok(rr.statut >= 400, 'après la révocation : rafraîchissement refusé', rr);
@@ -626,20 +638,26 @@ async function main() {
     await sortir(b2.session.access_token);
   }
 
-  section('Point 4 ter : un patron entre par code, sans facteur (décision du 11.12.2026)');
+  section('Point 4 ter : un patron entre par code, sans facteur ; ses gestes sensibles jamais depuis une session PIN (décisions du 11.12.2026)');
   {
     const facteurs = sql(`select count(*) from auth.mfa_factors where user_id::text = ${lit(id.patronA)}`);
     ok(facteurs === '0', 'patron du banc : aucun facteur, comme les patrons en production', facteurs);
-    const inv = await rpc(A2, 'pin_inviter', { p_user_id: id.patronA, p_etablissement_id: 'etab-alpha' });
-    ok(inv.ok && /^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{8}$/.test(inv.json?.code ?? ''), 'pin_inviter : le patron crée son propre code', inv.json);
+    const inv = await rpc(A1, 'pin_inviter', { p_user_id: id.patronA, p_etablissement_id: 'etab-alpha' });
+    ok(inv.ok && /^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{8}$/.test(inv.json?.code ?? ''), 'pin_inviter : le patron crée son propre code (mot de passe, aal1)', inv.json);
     const insc = await inscrire(P1.jeton, inv.json?.code, PIN.patronA);
     const s = insc?.ok ? await ouvrir(insc.token_hash, 'email') : { erreur: insc };
     const conf = s.session ? await confirmer(P1.jeton, s.session.access_token) : null;
     ok(conf?.ok && charge(s.session.access_token).aal === 'aal1',
       'inscrire, verifyOtp, confirmer : session PIN du patron, aal1', { insc, erreur: s.erreur, conf });
     if (s.session) {
-      const r = await rpc(s.session.access_token, 'poste_verrouiller', { p_etablissement_id: 'etab-alpha', p_nom: 'x' });
-      ok(refus(r, '42501', 'AAL2_REQUIS'), 'session PIN du patron : verrouiller une tablette refusé (AAL2_REQUIS)', r.json);
+      const r = await gestesSensibles(s.session.access_token, P1.id, id.cuisA);
+      ok(r.every((x) => refus(x, '42501', 'SESSION_PIN')),
+        'session PIN confirmée du patron : verrouiller, renouveler, révoquer et inviter refusés (SESSION_PIN)', r.map((x) => x.json));
+      const r2 = await gestesSensibles(aal2(s.session.access_token), P1.id, id.cuisA);
+      ok(r2.every((x) => refus(x, '42501', 'SESSION_PIN')),
+        'la même session PIN passée en aal2 : les quatre gestes refusés (SESSION_PIN)', r2.map((x) => x.json));
+      const liste = await rpc(s.session.access_token, 'postes_lister', { p_etablissement_id: 'etab-alpha' });
+      ok(liste.ok && Array.isArray(liste.json), 'session PIN du patron : lister les tablettes reste ouvert (garde sans session)', liste.json);
       sql('select public.mode_pin_balayer()');
       ok(vivante(s.id), 'balayage : la session PIN du patron sans facteur reste');
       mesure('risque accepté : la session PIN du patron demande à GoTrue de changer le mot de passe',
@@ -647,10 +665,17 @@ async function main() {
       await sortir(s.session.access_token);
     }
     const p = await personnes(P1.jeton);
+    const n = await entree(P1.jeton, id.patronA, PIN.patronA, { confirme: false });
+    const r3 = n.session ? await gestesSensibles(n.session.access_token, P1.id, id.cuisA) : [];
+    ok(r3.length === 4 && r3.every((x) => refus(x, '42501', 'SESSION_PIN')),
+      'session PIN jamais confirmée du patron : les quatre gestes refusés (SESSION_PIN)', n.session ? r3.map((x) => x.json) : n);
+    if (n.session) await sortir(n.session.access_token);
     const e = await entree(P1.jeton, id.patronA, PIN.patronA);
     ok(p?.personnes?.some((x) => x.id === id.patronA) && e.confirmation?.ok,
       'le patron figure sur la tablette et revient par son PIN', e.refus ?? e.refusOtp ?? e.confirmation);
     if (e.session) await sortir(e.session.access_token);
+    const v = await rpc(A1, 'poste_renouveler', { p_poste_id: P1.id });
+    ok(v.ok, 'après ses sessions PIN, la session par mot de passe du patron renouvelle toujours (aal1)', v.json);
     sql(`delete from public.pins where user_id = ${lit(id.patronA)}`);
   }
 
