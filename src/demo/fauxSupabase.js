@@ -12,7 +12,7 @@
 // - IA : jamais d'appel à ai-proxy.
 import { executer, erreurPg, uuid } from './postgrest.js';
 import { decompterPortions, executerRpc, jetonTableDemo, portionsDeLigne } from './rpc.js';
-import { consommerJetonPin, fonctionConnexionPin } from './pinDemo.js';
+import { consommerJetonPin, fonctionConnexionPin, sessionPinCoupee } from './pinDemo.js';
 import { creerBase } from './donnees/index.js';
 import EMPREINTE_JEU from 'virtual:demo-empreinte';
 import { ETAB, EQUIPE, ROLES_DEMO, aujourdhui, jour, instant } from './donnees/base.js';
@@ -715,6 +715,11 @@ function repondreAuth(chemin, methode, url, corps, entetes) {
     }
     sessionUid = userId;
     const pin = type !== 'password' && String(corps?.refresh_token || '').startsWith('demo-pin-');
+    // Session ouverte par code que le serveur a coupée : GoTrue refuse le
+    // renouvellement dès la coupure (pinDemo.js, sessionPinCoupee).
+    if (pin && sessionPinCoupee(db, userId)) {
+      return reponse(403, { code: 403, error_code: 'session_not_found', msg: 'Session from session_id claim in JWT does not exist' });
+    }
     return reponse(200, fabriquerSession(userId, { methode: pin ? 'otp' : 'password' }));
   }
   // Mode PIN : le token_hash rendu par connexion-pin ouvre une session, une fois.

@@ -12,6 +12,8 @@
 //   démo en ont un, sauf un profil marqué totp: false (aucun dans les données),
 //   qui sert à essayer la règle ;
 // - les plafonds par poste et par maison (POSTE_BLOQUE) ne sont pas simulés ;
+// - une session coupée par le serveur ne se voit qu'au renouvellement de son
+//   jeton (sessionPinCoupee) ; la purge de 4 h 05 n'est pas simulée ;
 // - le jeton du poste et les codes sont gardés en clair (aucune empreinte).
 // Fonctions pures sur la base : importables par Node (npm run lint:demo).
 // Les tables sont créées à la demande : l'app ne les lit jamais directement.
@@ -108,7 +110,30 @@ export function consommerJetonPin(db, tokenHash, maintenant = Date.now()) {
   const j = table(db, 'demo_pin_jetons').find((x) => x.token_hash === String(tokenHash || ''));
   if (!j || j.utilise || j.expire < maintenant) return null;
   j.utilise = true;
+  noterSessionPin(db, j.user_id, j.poste_id);
   return j.user_id;
+}
+
+// Sessions ouvertes par code, relues au renouvellement du jeton. Le serveur
+// coupe celles d'un poste révoqué ou échu, celles d'une personne qui n'est
+// plus admise (balayage de 5 minutes) et celles d'une personne qui reçoit un
+// nouveau code (pin_inviter) : le renouvellement rend alors 403
+// session_not_found (fauxSupabase.js), comme GoTrue après la coupure. Une
+// session par personne suffit à la démo.
+function noterSessionPin(db, userId, posteId) {
+  const sessions = table(db, 'demo_pin_sessions');
+  for (let i = sessions.length - 1; i >= 0; i -= 1) if (sessions[i].user_id === String(userId)) sessions.splice(i, 1);
+  sessions.push({ user_id: String(userId), poste_id: String(posteId), coupee: false });
+}
+
+export function sessionPinCoupee(db, userId, maintenant = Date.now()) {
+  const s = table(db, 'demo_pin_sessions').find((x) => x.user_id === String(userId));
+  // Session ouverte avant cette doublure (base de démo plus ancienne) : rien à relire.
+  if (!s) return false;
+  if (s.coupee) return true;
+  const poste = table(db, 'demo_pin_postes').find((p) => p.id === s.poste_id);
+  if (!poste || poste.revoque_le || Date.parse(poste.expire_le) <= maintenant) return true;
+  return !peutEntrer(profilDe(db, userId), poste.etablissement_id);
 }
 
 function entrer(db, poste, corps, maintenant) {
@@ -261,6 +286,8 @@ export function creerRpcPin({ ErreurRpc }) {
       const inv = { id: idDemo(), user_id: userId, etablissement_id: etabId, code: codeInvitation(), expire_le: iso(maintenant + JOUR_MS), utilise_le: null, cree_par: ctx.uid };
       invitations.push(inv);
       Object.assign(compte(ctx.db, userId), { pin: null, echecs: 0, bloque_jusqua: null });
+      // Le nouveau code ferme les sessions PIN de la personne.
+      table(ctx.db, 'demo_pin_sessions').forEach((x) => { if (x.user_id === userId) x.coupee = true; });
       return { code: inv.code, expire_le: inv.expire_le };
     },
     pin_personnes_maison(ctx, a) {

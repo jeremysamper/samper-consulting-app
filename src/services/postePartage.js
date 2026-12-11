@@ -306,12 +306,24 @@ export function surveillerFinSessionPin(userId) {
 // d'une ouverture interrompue, elle fermerait la session suivante. Au
 // démarrage hors ligne, la session expirée reste dans le stockage, et sa
 // marque avec elle : la fin se rejoue au retour du réseau.
+// Une session fermée par le serveur (balayage de 5 minutes, poste révoqué
+// depuis un autre appareil, nouveau code) arrive ici par un renouvellement
+// refusé, sans passer par le changement de personne. Sur une tablette
+// verrouillée, il fait alors la purge et le rechargement : la personne
+// suivante ne relit rien de la précédente, ni dans le stockage ni en mémoire.
+// Il part hors du rappel d'auth, qui n'attend rien de Supabase. Au démarrage,
+// une marque restée sans session (session fermée pendant que l'app dormait,
+// ou ouverture interrompue) demande la même purge ; la page est neuve.
 export function installerNettoyageMarquePin() {
   try {
     const { data } = supabase.auth.onAuthStateChange((evenement) => {
       if (evenement !== 'SIGNED_OUT' && evenement !== 'INITIAL_SESSION') return;
       if (ouvertureEnCours() || readText(AUTH_STORAGE_KEY, '')) return;
-      if (lireSessionPin()) effacerSessionPin();
+      if (evenement === 'SIGNED_OUT' && lirePoste()) {
+        setTimeout(changerDePersonne, 0);
+        return;
+      }
+      if (lireSessionPin()) purgerSessionAppareil();
     });
     return () => data?.subscription?.unsubscribe();
   } catch {
