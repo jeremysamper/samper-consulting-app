@@ -376,6 +376,15 @@ export async function niveauSession() {
   }
 }
 
+// Gestes gardés par la base (verrouiller, renouveler, révoquer une tablette,
+// créer un code), décision du 11.12.2026 : le consultant avec la double
+// authentification, le patron connecté par mot de passe, sans elle. Une
+// session PIN ne les fait jamais. L'écran s'en sert ; la base refuse d'elle-même.
+export function gestesPermis(role, niveau, sessionPin) {
+  if (sessionPin) return false;
+  return role === 'consultant' ? niveau === 'aal2' : role === 'patron';
+}
+
 // Verrouille cette tablette pour 30 jours. Le jeton n'est rendu qu'une fois :
 // il est rangé aussitôt. La personne qui verrouille sort ensuite, et la
 // tablette passe à la liste des prénoms.

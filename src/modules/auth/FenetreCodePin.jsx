@@ -3,15 +3,7 @@ import { notify } from '../../components/toast/index.js';
 import { Fenetre, st } from '../../components/ui/Fenetres.jsx';
 import { inviterPin } from '../../services/postePartage.js';
 import { zurichDateHeure } from '../../utils/zurichTime.js';
-import { messageRpcPin } from './messagesPin.js';
-
-// La double authentification n'est ouverte qu'au consultant (décision du
-// 29.10.2026, TotpRappel.jsx) : la phrase dit à chacun ce qu'il peut faire.
-export function phraseDoubleAuth(role) {
-  return role === 'consultant'
-    ? 'Cette action demande la double authentification. Activez-la dans Mon compte, puis reconnectez-vous.'
-    : "Cette action demande la double authentification, ouverte au consultant seul pour l'instant. Demandez-lui de la faire.";
-}
+import { messageRpcPin, phraseGesteRefuse } from './messagesPin.js';
 
 // Pourquoi « Code PIN » n'est pas proposé (peut_inviter faux) : la base
 // décide, la phrase reprend ses règles (précisions du contrat, 11.12.2026). Le
@@ -37,10 +29,11 @@ function codeLisible(code) {
 // Action « Code PIN » d'une personne : un code d'invitation à usage unique,
 // valable 24 heures, montré une seule fois avec son heure d'expiration. Il
 // remplace le précédent et efface le code PIN en cours de la personne.
-// aal2 : la session porte la double authentification (sinon, la phrase).
+// permis : la session peut créer un code (gestesPermis de postePartage.js) ;
+// sinon, la phrase dit ce qui manque.
 // La fenêtre se ferme toujours, même pendant la création : un code arrivé
 // après sa fermeture n'a été vu par personne, un message le dit.
-export default function FenetreCodePin({ personne, etablissementId, aPin = false, aal2, role, onClose, onCree }) {
+export default function FenetreCodePin({ personne, etablissementId, aPin = false, permis, role, onClose, onCree }) {
   const [etat, setEtat] = useState('intro');
   const [resultat, setResultat] = useState(null);
   const ouvert = useRef(true);
@@ -64,7 +57,7 @@ export default function FenetreCodePin({ personne, etablissementId, aPin = false
       setEtat('code');
     } catch (err) {
       if (ouvert.current) setEtat('intro');
-      notify(messageRpcPin(err), 'error');
+      notify(messageRpcPin(err, role), 'error');
     }
   };
 
@@ -75,7 +68,7 @@ export default function FenetreCodePin({ personne, etablissementId, aPin = false
     : (
       <>
         <button type="button" style={st.secondaire} onClick={onClose}>{etat === 'envoi' ? 'Fermer' : 'Annuler'}</button>
-        {aal2 && (
+        {permis && (
           <button type="button" style={st.primaire} onClick={creer} disabled={etat === 'envoi'}>
             {etat === 'envoi' ? 'Création…' : 'Créer le code'}
           </button>
@@ -100,7 +93,7 @@ export default function FenetreCodePin({ personne, etablissementId, aPin = false
           <div style={s.ligne}>Un code d&apos;invitation permet à cette personne de choisir son code à 4 chiffres sur la tablette.</div>
           <div style={st.remarque}>Il est valable 24 heures et ne sert qu&apos;une fois. Il remplace le code d&apos;invitation précédent.</div>
           {aPin && <div style={st.remarque}>Son code PIN actuel sera effacé, et ses sessions ouvertes par code se fermeront.</div>}
-          {!aal2 && <div style={s.alerte}>{phraseDoubleAuth(role)}</div>}
+          {!permis && <div style={s.alerte}>{phraseGesteRefuse(role)}</div>}
         </>
       )}
     </Fenetre>

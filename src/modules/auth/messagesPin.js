@@ -63,8 +63,18 @@ export function messageChangerPin(r = {}) {
   }
 }
 
-// Refus des RPC des postes et des codes (err.code).
-export function messageRpcPin(err) {
+// Geste gardé refusé (verrouiller, renouveler, révoquer, créer un code) : il
+// manque au consultant la double authentification, et à tout autre une
+// connexion par mot de passe (décision du 11.12.2026).
+export function phraseGesteRefuse(role) {
+  return role === 'consultant'
+    ? 'Cette action demande la double authentification. Activez-la dans Mon compte, puis reconnectez-vous.'
+    : 'Pour cette action, connectez-vous avec votre mot de passe.';
+}
+
+// Refus des RPC des postes et des codes (err.code). role : celui de la
+// personne connectée, pour dire ce qui lui manque.
+export function messageRpcPin(err, role) {
   switch (err?.code) {
     case 'HORS_LIGNE':
       return 'Pas de réseau. Réessayez quand le réseau revient.';
@@ -73,7 +83,7 @@ export function messageRpcPin(err) {
     case 'DROIT_REFUSE':
       return "Vous n'avez pas le droit de faire ce changement.";
     case 'AAL2_REQUIS':
-      return 'Cette action demande la double authentification.';
+      return phraseGesteRefuse(role);
     case 'POSTE_INCONNU':
       return "Cette tablette n'existe plus.";
     case 'POSTE_REVOQUE':

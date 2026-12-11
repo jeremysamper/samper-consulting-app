@@ -3,11 +3,12 @@ import { notify } from '../../../components/toast/index.js';
 import { Btn, Input } from '../../../components/ui/index.jsx';
 import { BoutonActions, Fenetre, st as fst } from '../../../components/ui/Fenetres.jsx';
 import { usePostePartage } from '../../../hooks/usePostePartage.js';
-import FenetreCodePin, { phraseDoubleAuth, raisonSansCodePin } from '../../auth/FenetreCodePin.jsx';
-import { messageRpcPin } from '../../auth/messagesPin.js';
+import FenetreCodePin, { raisonSansCodePin } from '../../auth/FenetreCodePin.jsx';
+import { messageRpcPin, phraseGesteRefuse } from '../../auth/messagesPin.js';
 import { ouvrirCompte } from '../../../services/navigationService.js';
 import {
   definirComptesAffiches,
+  gestesPermis,
   listerPostes,
   niveauSession,
   oublierPoste,
@@ -17,16 +18,19 @@ import {
   revoquerPoste,
   verrouillerCetteTablette,
 } from '../../../services/postePartage.js';
+import { estSessionPin } from '../../../services/sessionAppareil.js';
 import { profileService } from '../../../services/supabase.js';
 import { zurichDateHeure } from '../../../utils/zurichTime.js';
 import { Ligne, ui } from './reglagesUi.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Section « Tablette partagée » (Cet appareil), pour le consultant et les
-// patrons : verrouiller cette tablette pour 30 jours (double authentification
-// exigée par la base), la renouveler, la renommer, la révoquer, choisir les
-// comptes qu'elle affiche ; les autres tablettes de la maison ; les codes PIN
-// de l'équipe, proposés pour qui la base laisse inviter (peut_inviter).
+// patrons : verrouiller cette tablette pour 30 jours, la renouveler, la
+// renommer, la révoquer, choisir les comptes qu'elle affiche ; les autres
+// tablettes de la maison ; les codes PIN de l'équipe, proposés pour qui la
+// base laisse inviter (peut_inviter). Verrouiller, renouveler, révoquer et
+// créer un code : le consultant avec la double authentification, le patron
+// connecté par mot de passe (gestesPermis).
 // Contrat : § 5 du document d'architecture du mode PIN (10.12.2026) et ses
 // précisions (11.12.2026). La base refuse d'elle-même ce que l'écran ne
 // propose pas. Une fenêtre se ferme toujours, même pendant une écriture :
@@ -78,7 +82,7 @@ export default function SectionTablettePartagee({ user, etablissement }) {
   const [erreur, setErreur] = useState(null);
   const [nom, setNom] = useState('');
   const [fenetre, setFenetre] = useState(null);
-  const aal2 = niveau === 'aal2';
+  const permis = gestesPermis(user?.role, niveau, estSessionPin(user?.id));
   const fermer = useCallback(() => setFenetre(null), []);
 
   const charger = useCallback(async () => {
@@ -123,18 +127,18 @@ export default function SectionTablettePartagee({ user, etablissement }) {
   const autresPostes = (postes || []).filter((p) => !p.revoque_le && (!poste || String(p.id) !== String(poste.posteId)));
   const pinDe = (userId) => pins.find((x) => String(x.user_id) === String(userId)) || null;
 
-  const exiger2fa = () => {
-    notify(phraseDoubleAuth(user?.role), 'warning');
+  const refuserGeste = () => {
+    notify(phraseGesteRefuse(user?.role), 'warning');
   };
 
   const renouveler = async (p) => {
-    if (!aal2) { exiger2fa(); return; }
+    if (!permis) { refuserGeste(); return; }
     try {
       const fin = await renouvelerPoste(p.id);
       notify(fin ? 'Verrouillage renouvelé pour 30 jours.' : 'Verrouillage renouvelé.', 'success');
       charger();
     } catch (err) {
-      notify(messageRpcPin(err), 'error');
+      notify(messageRpcPin(err, user?.role), 'error');
     }
   };
 
@@ -150,15 +154,15 @@ export default function SectionTablettePartagee({ user, etablissement }) {
           { titre: 'Renouveler pour 30 jours', detail: 'Le verrouillage repart de ce jour.', onClick: () => renouveler(p) },
           { titre: 'Renommer', detail: 'Le nom affiché sur la tablette et dans les réglages.', onClick: () => setFenetre({ type: 'renommer', poste: p }) },
           { titre: 'Comptes affichés', detail: 'Les prénoms que la tablette propose.', onClick: () => setFenetre({ type: 'comptes', poste: p }) },
-          { titre: 'Révoquer', detail: 'La tablette revient à la connexion par mot de passe.', danger: true, onClick: () => (aal2 ? setFenetre({ type: 'revoquer', poste: p }) : exiger2fa()) },
+          { titre: 'Révoquer', detail: 'La tablette revient à la connexion par mot de passe.', danger: true, onClick: () => (permis ? setFenetre({ type: 'revoquer', poste: p }) : refuserGeste()) },
         ],
       }]}
     />
   );
 
-  const ligneDoubleAuth = (
+  const ligneGesteRefuse = (
     <div style={s.alerte}>
-      <span>{phraseDoubleAuth(user?.role)}</span>
+      <span>{phraseGesteRefuse(user?.role)}</span>
       {user?.role === 'consultant' && (
         <div style={{ marginTop: 10 }}>
           <Btn variant="ghost" onClick={() => ouvrirCompte('mon_compte')} style={ui.btn44}>Ouvrir Mon compte</Btn>
@@ -191,7 +195,7 @@ export default function SectionTablettePartagee({ user, etablissement }) {
           titre="Verrouiller cette tablette"
           aide="Pendant 30 jours, la tablette affiche les prénoms de l'équipe. Chacun entre avec son code à 4 chiffres. Votre session se ferme aussitôt."
         >
-          {niveau === null ? null : aal2 ? (
+          {niveau === null ? null : permis ? (
             <form
               style={s.formulaire}
               onSubmit={(e) => { e.preventDefault(); setFenetre({ type: 'verrouiller' }); }}
@@ -202,7 +206,7 @@ export default function SectionTablettePartagee({ user, etablissement }) {
                 <Btn type="submit" variant="primary" style={ui.btn44}>Verrouiller pour 30 jours</Btn>
               </div>
             </form>
-          ) : ligneDoubleAuth}
+          ) : ligneGesteRefuse}
         </Ligne>
       )}
 
@@ -249,8 +253,8 @@ export default function SectionTablettePartagee({ user, etablissement }) {
         );
       })}
 
-      {fenetre?.type === 'verrouiller' && <FenetreVerrouiller etabId={etabId} nom={nom} onClose={fermer} />}
-      {fenetre?.type === 'revoquer' && <FenetreRevoquer key={fenetre.poste.id} poste={fenetre.poste} onClose={fermer} onFait={charger} />}
+      {fenetre?.type === 'verrouiller' && <FenetreVerrouiller etabId={etabId} nom={nom} role={user?.role} onClose={fermer} />}
+      {fenetre?.type === 'revoquer' && <FenetreRevoquer key={fenetre.poste.id} poste={fenetre.poste} role={user?.role} onClose={fermer} onFait={charger} />}
       {fenetre?.type === 'renommer' && <FenetreRenommer key={fenetre.poste.id} poste={fenetre.poste} onClose={fermer} onFait={charger} />}
       {fenetre?.type === 'comptes' && (
         <FenetreComptes key={fenetre.poste.id} poste={fenetre.poste} equipe={equipe} pinDe={pinDe} onClose={fermer} onFait={charger} />
@@ -261,7 +265,7 @@ export default function SectionTablettePartagee({ user, etablissement }) {
           personne={fenetre.personne}
           etablissementId={etabId}
           aPin={fenetre.aPin}
-          aal2={aal2}
+          permis={permis}
           role={user?.role}
           onClose={fermer}
           onCree={charger}
@@ -273,7 +277,7 @@ export default function SectionTablettePartagee({ user, etablissement }) {
 
 // Verrouiller : en cas de réussite, la session se ferme et la tablette passe à
 // la liste des prénoms ; la fenêtre disparaît avec l'écran.
-function FenetreVerrouiller({ etabId, nom, onClose }) {
+function FenetreVerrouiller({ etabId, nom, role, onClose }) {
   const ouvert = useOuvert();
   const [enCours, setEnCours] = useState(false);
   const verrouiller = async () => {
@@ -283,7 +287,7 @@ function FenetreVerrouiller({ etabId, nom, onClose }) {
       await verrouillerCetteTablette(etabId, nom);
     } catch (err) {
       if (ouvert.current) setEnCours(false);
-      notify(messageRpcPin(err), 'error');
+      notify(messageRpcPin(err, role), 'error');
     }
   };
   return (
@@ -306,7 +310,7 @@ function FenetreVerrouiller({ etabId, nom, onClose }) {
   );
 }
 
-function FenetreRevoquer({ poste, onClose, onFait }) {
+function FenetreRevoquer({ poste, role, onClose, onFait }) {
   const ouvert = useOuvert();
   const [enCours, setEnCours] = useState(false);
   const revoquer = async () => {
@@ -319,7 +323,7 @@ function FenetreRevoquer({ poste, onClose, onFait }) {
       if (ouvert.current) onClose();
     } catch (err) {
       if (ouvert.current) setEnCours(false);
-      notify(messageRpcPin(err), 'error');
+      notify(messageRpcPin(err, role), 'error');
     }
   };
   return (

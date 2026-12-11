@@ -87,19 +87,17 @@ function utilisateurAuth(profil) {
 }
 
 // methode : 'password' (connexion ordinaire) ou 'otp' (session ouverte par
-// code PIN sur une tablette partagée, mode PIN). La patronne de démo a la
-// double authentification (aal2) pour montrer le verrouillage d'une tablette ;
-// en production, seul le consultant l'a. Une session PIN reste en aal1, et son
-// jeton de renouvellement garde sa méthode.
+// code PIN sur une tablette partagée, mode PIN). Personne n'a la double
+// authentification dans la démo : toute session est en aal1, comme celle d'un
+// patron en production. Le jeton de renouvellement garde sa méthode.
 export function fabriquerSession(userId, { methode = 'password' } = {}) {
   const profil = EQUIPE.find((u) => u.id === userId) || EQUIPE[0];
   const maintenant = Math.floor(Date.now() / 1000);
   const exp = maintenant + 365 * 24 * 3600;
   const pin = methode === 'otp';
-  const aal = !pin && profil.role === 'patron' ? 'aal2' : 'aal1';
   const jeton = [
     b64url({ alg: 'HS256', typ: 'JWT' }),
-    b64url({ sub: profil.id, aud: 'authenticated', role: 'authenticated', email: profil.email, exp, iat: maintenant, aal, amr: [{ method: pin ? 'otp' : 'password', timestamp: maintenant }], session_id: 'demo-' + (pin ? 'pin-' : '') + profil.id, is_anonymous: false }),
+    b64url({ sub: profil.id, aud: 'authenticated', role: 'authenticated', email: profil.email, exp, iat: maintenant, aal: 'aal1', amr: [{ method: pin ? 'otp' : 'password', timestamp: maintenant }], session_id: 'demo-' + (pin ? 'pin-' : '') + profil.id, is_anonymous: false }),
     'demo',
   ].join('.');
   return {

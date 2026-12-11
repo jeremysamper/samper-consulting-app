@@ -14,7 +14,8 @@ import { BoutonActions, st as stFenetre } from '../../components/ui/Fenetres.jsx
 import { messageErreur } from '../../utils/messageErreur.js';
 import Interrupteur from './Interrupteur.jsx';
 import FenetreCodePin from '../auth/FenetreCodePin.jsx';
-import { niveauSession, personnesPinMaison } from '../../services/postePartage.js';
+import { gestesPermis, niveauSession, personnesPinMaison } from '../../services/postePartage.js';
+import { estSessionPin } from '../../services/sessionAppareil.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // RÔLES & ACCÈS : les comptes et leurs droits, personne par personne.
@@ -173,7 +174,7 @@ const Roles = ({ user, etablissement }) => {
     ]);
     if (pins) setPinsMaison(pins);
     const etat = (pins || pinsMaison).find((x) => String(x.user_id) === String(u.id));
-    setCodePin({ personne: u, aal2: niveau === 'aal2', aPin: Boolean(etat?.a_un_pin) });
+    setCodePin({ personne: u, permis: gestesPermis(user?.role, niveau, estSessionPin(user?.id)), aPin: Boolean(etat?.a_un_pin) });
   };
   const [recherche, setRecherche] = React.useState('');
   const [editingUser, setEditingUser] = React.useState(null);
@@ -786,7 +787,7 @@ const Roles = ({ user, etablissement }) => {
           personne={codePin.personne}
           etablissementId={etabCourantId}
           aPin={codePin.aPin}
-          aal2={codePin.aal2}
+          permis={codePin.permis}
           role={user?.role}
           onClose={() => setCodePin(null)}
         />

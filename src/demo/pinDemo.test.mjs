@@ -1,6 +1,7 @@
 // Doublure du mode PIN : une session ouverte par code est refusée au
 // renouvellement quand le serveur l'aurait coupée (balayage de 5 minutes,
-// poste révoqué, nouveau code d'invitation).
+// poste révoqué, nouveau code d'invitation) ; les gestes des tablettes et
+// des codes suivent les décisions du 11.12.2026.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { consommerJetonPin, creerRpcPin, fonctionConnexionPin, sessionPinCoupee } from './pinDemo.js';
@@ -13,12 +14,12 @@ class ErreurRpc extends Error {
 }
 const RPC = creerRpcPin({ ErreurRpc });
 const profil = (id, role) => ({ id, prenom: id, nom: 'X', role, etablissement_ids: ['etab-demo'], actif: true });
-const ctx = (db, uid, aal = 'aal1') => ({ db, uid, jwt: { aal } });
+const ctx = (db, uid, aal = 'aal1', methode = 'password') => ({ db, uid, jwt: { aal, amr: [{ method: methode }] } });
 
 // Une tablette verrouillée par la patronne, Hugo entré par son code.
 function ouvrir() {
   const db = { profiles: [profil('claire', 'patron'), profil('hugo', 'cuisinier')] };
-  const poste = RPC.poste_verrouiller(ctx(db, 'claire', 'aal2'), { p_etablissement_id: 'etab-demo', p_nom: 'Cuisine' });
+  const poste = RPC.poste_verrouiller(ctx(db, 'claire'), { p_etablissement_id: 'etab-demo', p_nom: 'Cuisine' });
   const r = fonctionConnexionPin(db, { action: 'entrer', jeton_poste: poste.jeton, user_id: 'hugo', pin: '1357' }, null);
   assert.equal(r.ok, true);
   assert.equal(consommerJetonPin(db, r.token_hash), 'hugo');
@@ -44,13 +45,13 @@ test('balayage : une maison retirée coupe la session', () => {
 
 test('un poste révoqué coupe ses sessions', () => {
   const { db, poste } = ouvrir();
-  RPC.poste_revoquer(ctx(db, 'claire', 'aal2'), { p_poste_id: poste.poste_id });
+  RPC.poste_revoquer(ctx(db, 'claire'), { p_poste_id: poste.poste_id });
   assert.equal(sessionPinCoupee(db, 'hugo'), true);
 });
 
 test('un nouveau code ferme les sessions de la personne', () => {
   const { db } = ouvrir();
-  RPC.pin_inviter(ctx(db, 'claire', 'aal2'), { p_user_id: 'hugo', p_etablissement_id: 'etab-demo' });
+  RPC.pin_inviter(ctx(db, 'claire'), { p_user_id: 'hugo', p_etablissement_id: 'etab-demo' });
   assert.equal(sessionPinCoupee(db, 'hugo'), true);
 });
 
@@ -86,4 +87,30 @@ test("le code d'un patron sans facteur vient du consultant ou de lui-même", () 
   const { code } = RPC.pin_inviter(ctx(db, 'jeremy', 'aal2'), { p_user_id: 'marc', p_etablissement_id: 'etab-demo' });
   const r = fonctionConnexionPin(db, { action: 'inscrire', jeton_poste: poste.jeton, code, pin: '4826' }, null);
   assert.equal(r.ok, true);
+});
+
+// Décision du 11.12.2026 : le patron connecté par mot de passe gère les
+// tablettes et les codes sans double authentification ; le consultant la
+// garde ; une session PIN ne fait aucun de ces gestes.
+test('un patron connecté par mot de passe gère les tablettes sans double authentification', () => {
+  const { db, poste } = ouvrir();
+  assert.ok(RPC.poste_renouveler(ctx(db, 'claire'), { p_poste_id: poste.poste_id }).expire_le);
+  assert.ok(RPC.pin_inviter(ctx(db, 'claire'), { p_user_id: 'hugo', p_etablissement_id: 'etab-demo' }).code);
+  RPC.poste_revoquer(ctx(db, 'claire'), { p_poste_id: poste.poste_id });
+  assert.ok(db.demo_pin_postes[0].revoque_le);
+});
+
+test('une session PIN ne verrouille pas et ne crée aucun code', () => {
+  const { db, poste } = ouvrir();
+  const pin = ctx(db, 'claire', 'aal1', 'otp');
+  assert.throws(() => RPC.poste_verrouiller(pin, { p_etablissement_id: 'etab-demo' }), { message: 'AAL2_REQUIS' });
+  assert.throws(() => RPC.poste_renouveler(pin, { p_poste_id: poste.poste_id }), { message: 'AAL2_REQUIS' });
+  assert.throws(() => RPC.pin_inviter(pin, { p_user_id: 'hugo', p_etablissement_id: 'etab-demo' }), { message: 'AAL2_REQUIS' });
+});
+
+test('le consultant garde la double authentification', () => {
+  const { db } = ouvrir();
+  db.profiles.push(profil('jeremy', 'consultant'));
+  assert.throws(() => RPC.poste_verrouiller(ctx(db, 'jeremy'), { p_etablissement_id: 'etab-demo' }), { message: 'AAL2_REQUIS' });
+  assert.ok(RPC.poste_verrouiller(ctx(db, 'jeremy', 'aal2'), { p_etablissement_id: 'etab-demo' }).jeton);
 });

@@ -6,8 +6,6 @@
 // Écarts voulus avec la vraie base :
 // - chaque personne de l'équipe a le code 1357 tant qu'aucun code
 //   d'invitation n'a été créé pour elle (PIN_DEMO) ;
-// - la patronne de démo a la double authentification (fauxSupabase.js), pour
-//   montrer le verrouillage ; en production, seul le consultant l'a ;
 // - les plafonds par poste et par maison (POSTE_BLOQUE) ne sont pas simulés ;
 // - une session coupée par le serveur ne se voit qu'au renouvellement de son
 //   jeton (sessionPinCoupee) ; la purge de 4 h 05 n'est pas simulée ;
@@ -79,6 +77,7 @@ function peutInviter(appelant, cible, etabId) {
   return (cible.etablissement_ids || []).every((id) => siennes.includes(String(id)));
 }
 const estOtp = (claims) => (claims?.amr || []).some((m) => m?.method === 'otp');
+const parMotDePasse = (claims) => (claims?.amr || []).some((m) => m?.method === 'password');
 
 // ── Fonction connexion-pin ──────────────────────────────────────────────────
 
@@ -204,11 +203,16 @@ export function fonctionConnexionPin(db, corps, claims, maintenant = Date.now())
 
 // ctx : { db, uid, jwt } (jwt : le jeton de la session, lu par fauxSupabase.js).
 export function creerRpcPin({ ErreurRpc }) {
-  const garderDirection = (ctx, etabId, { aal2 = false } = {}) => {
+  // geste : verrouiller, renouveler, révoquer, créer un code. Le consultant
+  // garde la double authentification ; le patron les fait connecté par mot de
+  // passe, sans elle ; une session PIN jamais (décision du 11.12.2026).
+  const garderDirection = (ctx, etabId, { geste = false } = {}) => {
     const p = profilDe(ctx.db, ctx.uid);
     const direction = p && p.actif !== false && (p.role === 'consultant' || (p.role === 'patron' && deLaMaison(p, etabId)));
     if (!direction) throw new ErreurRpc('DROIT_REFUSE', '42501');
-    if (aal2 && ctx.jwt?.aal !== 'aal2') throw new ErreurRpc('AAL2_REQUIS', '42501');
+    if (!geste) return;
+    const permis = p.role === 'consultant' ? ctx.jwt?.aal === 'aal2' : parMotDePasse(ctx.jwt);
+    if (!permis) throw new ErreurRpc('AAL2_REQUIS', '42501');
   };
   const posteParId = (ctx, id) => {
     const poste = table(ctx.db, 'demo_pin_postes').find((x) => x.id === String(id || ''));
@@ -225,7 +229,7 @@ export function creerRpcPin({ ErreurRpc }) {
   return {
     poste_verrouiller(ctx, a) {
       const etabId = String(a.p_etablissement_id || '');
-      garderDirection(ctx, etabId, { aal2: true });
+      garderDirection(ctx, etabId, { geste: true });
       const maintenant = Date.now();
       const poste = {
         id: idDemo(), etablissement_id: etabId, nom: String(a.p_nom || '').trim().slice(0, 60) || 'Tablette',
@@ -236,7 +240,7 @@ export function creerRpcPin({ ErreurRpc }) {
       return { poste_id: poste.id, jeton: poste.jeton, expire_le: poste.expire_le };
     },
     poste_renouveler(ctx, a) {
-      const poste = posteActif(ctx, a.p_poste_id, { aal2: true });
+      const poste = posteActif(ctx, a.p_poste_id, { geste: true });
       poste.expire_le = iso(Date.now() + 30 * JOUR_MS);
       return { expire_le: poste.expire_le };
     },
@@ -247,7 +251,7 @@ export function creerRpcPin({ ErreurRpc }) {
     },
     poste_revoquer(ctx, a) {
       const poste = posteParId(ctx, a.p_poste_id);
-      garderDirection(ctx, poste.etablissement_id, { aal2: true });
+      garderDirection(ctx, poste.etablissement_id, { geste: true });
       if (!poste.revoque_le) poste.revoque_le = iso(Date.now());
       return null;
     },
@@ -269,7 +273,7 @@ export function creerRpcPin({ ErreurRpc }) {
     },
     pin_inviter(ctx, a) {
       const etabId = String(a.p_etablissement_id || '');
-      garderDirection(ctx, etabId, { aal2: true });
+      garderDirection(ctx, etabId, { geste: true });
       const userId = String(a.p_user_id || '');
       if (!peutInviter(profilDe(ctx.db, ctx.uid), profilDe(ctx.db, userId), etabId)) throw new ErreurRpc('PERSONNE_REFUSEE', '22023');
       const invitations = table(ctx.db, 'demo_pin_invitations');
