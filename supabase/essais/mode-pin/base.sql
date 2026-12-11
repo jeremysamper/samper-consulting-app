@@ -458,10 +458,6 @@ select pg_temp.garder('serveur_a_etabs', to_jsonb(p.etablissement_ids)) from pub
 select pg_temp.garder('resp_a_role', to_jsonb(p.role)) from public.profiles p where p.id = pg_temp.t('resp_a');
 update public.profiles set etablissement_ids = array['etab-alpha', 'etab-beta'] where id = pg_temp.t('serveur_a');
 update public.profiles set role = 'patron' where id = pg_temp.t('resp_a');
--- Les patrons visés ont un facteur vérifié : le bloc éprouve la portée seule.
-insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at)
-select gen_random_uuid(), pg_temp.t(k)::uuid, 'banc-portee', 'totp'::auth.factor_type, 'verified'::auth.factor_status, now(), now()
-  from unnest(array['patron_a', 'multi', 'resp_a']) k;
 select pg_temp.ok(bool_and(pg_temp.rpc('patron@alpha.test', 'aal2', format('select public.pin_inviter(%L, %L)', pg_temp.t(k), 'etab-alpha'))
                            = jsonb_build_object('sqlstate', '22023', 'message', 'PERSONNE_REFUSEE')),
                   'portée : un patron d''Alpha n''invite ni une personne qui travaille aussi à Bêta, ni un autre patron (PERSONNE_REFUSEE)')
@@ -491,31 +487,25 @@ delete from public.pin_invitations i where i.user_id in (pg_temp.t('serveur_a'),
 update public.profiles p set etablissement_ids = array(select jsonb_array_elements_text(pg_temp.m('serveur_a_etabs')))
  where p.id = pg_temp.t('serveur_a');
 update public.profiles p set role = pg_temp.m('resp_a_role') #>> '{}' where p.id = pg_temp.t('resp_a');
-delete from auth.mfa_factors f where f.friendly_name = 'banc-portee';
 select pg_temp.ok((select p.etablissement_ids = array['etab-alpha'] from public.profiles p where p.id = pg_temp.t('serveur_a'))
                   and (select p.role = 'resp_cuisine' from public.profiles p where p.id = pg_temp.t('resp_a'))
-                  and not exists (select 1 from public.pin_invitations i where i.user_id in (pg_temp.t('serveur_a'), pg_temp.t('resp_a')))
-                  and not exists (select 1 from auth.mfa_factors f where f.friendly_name = 'banc-portee'),
-                  'portée : profils du banc remis en l''état, aucun code ni facteur laissé');
+                  and not exists (select 1 from public.pin_invitations i where i.user_id in (pg_temp.t('serveur_a'), pg_temp.t('resp_a'))),
+                  'portée : profils du banc remis en l''état, aucun code laissé');
 
--- Patron sans facteur vérifié (même revue) : sa session PIN, aal1, pourrait
--- inscrire un facteur puis passer en aal2, ou changer son mot de passe.
-select pg_temp.ok(not public.mode_pin_personne_admise(pg_temp.t('patron_b'), 'etab-beta', null)
-                  and pg_temp.rpc('consultant@samper.test', 'aal2', format('select public.pin_inviter(%L, %L)', pg_temp.t('patron_b'), 'etab-beta'))
-                      = jsonb_build_object('sqlstate', '22023', 'message', 'PERSONNE_REFUSEE'),
-                  'patron sans facteur : ni admis au mode PIN, ni invitable (PERSONNE_REFUSEE)');
-insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at)
-values (gen_random_uuid(), pg_temp.t('patron_b')::uuid, 'banc-totp', 'totp'::auth.factor_type, 'unverified'::auth.factor_status, now(), now());
-select pg_temp.ok(not public.mode_pin_personne_admise(pg_temp.t('patron_b'), 'etab-beta', null),
-                  'patron avec un facteur non vérifié : toujours refusé');
-update auth.mfa_factors f set status = 'verified'::auth.factor_status
- where f.user_id = pg_temp.t('patron_b')::uuid and f.friendly_name = 'banc-totp';
+-- Patron sans facteur vérifié (décision de Jérémy du 11.12.2026) : admis au
+-- mode PIN comme les autres rôles. Son code vient du consultant ou de
+-- lui-même, jamais d'un autre patron.
 select pg_temp.garder('inv_patron_b', pg_temp.rpc('consultant@samper.test', 'aal2', format('select public.pin_inviter(%L, %L)', pg_temp.t('patron_b'), 'etab-beta')));
-select pg_temp.ok(public.mode_pin_personne_admise(pg_temp.t('patron_b'), 'etab-beta', null)
-                  and pg_temp.m('inv_patron_b') ->> 'code' ~ '^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{8}$',
-                  'patron avec un facteur vérifié : admis, le consultant crée son code');
+select pg_temp.garder('inv_patron_b_soi', pg_temp.rpc('patron@beta.test', 'aal2', format('select public.pin_inviter(%L, %L)', pg_temp.t('patron_b'), 'etab-beta')));
+select pg_temp.ok(not exists (select 1 from auth.mfa_factors f where f.user_id = pg_temp.t('patron_b')::uuid)
+                  and public.mode_pin_personne_admise(pg_temp.t('patron_b'), 'etab-beta', null)
+                  and pg_temp.m('inv_patron_b') ->> 'code' ~ '^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{8}$'
+                  and pg_temp.m('inv_patron_b_soi') ->> 'code' ~ '^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{8}$',
+                  'patron sans facteur : admis au mode PIN, son code vient du consultant ou de lui-même');
+select pg_temp.ok(pg_temp.rpc('patron.multi@samper.test', 'aal2', format('select public.pin_inviter(%L, %L)', pg_temp.t('patron_b'), 'etab-beta'))
+                  = jsonb_build_object('sqlstate', '22023', 'message', 'PERSONNE_REFUSEE'),
+                  'patron sans facteur : un autre patron ne crée pas son code (PERSONNE_REFUSEE)');
 delete from public.pin_invitations i where i.user_id = pg_temp.t('patron_b');
-delete from auth.mfa_factors f where f.friendly_name = 'banc-totp';
 select pg_temp.garder('code_a_premier', pg_temp.rpc('patron@alpha.test', 'aal2', format('select public.pin_inviter(%L, %L)', pg_temp.t('cuis_a'), 'etab-alpha')));
 select pg_temp.garder('code_a', pg_temp.rpc('patron@alpha.test', 'aal2', format('select public.pin_inviter(%L, %L)', pg_temp.t('cuis_a'), 'etab-alpha')));
 select pg_temp.ok(pg_temp.m('code_a') ->> 'code' ~ '^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{8}$'
@@ -859,7 +849,7 @@ select pg_temp.ok((public.mode_pin_purger(now()) ->> 'lignes_effacees')::int = 3
 
 -- ── 11 bis. Balayage de 5 minutes ───────────────────────────────────────────
 -- resp_a : une session PIN confirmée et une jamais confirmée ; cuis_a : une
--- confirmée ; patron_a, avec un facteur vérifié et un PIN : une confirmée.
+-- confirmée ; patron_a, sans facteur, avec un PIN : une confirmée.
 update public.pins set echecs = 0, bloque_jusqu_a = null;
 -- cuis_a n'a plus de PIN depuis la remise à zéro : il en reçoit un ici.
 insert into public.pins (user_id, empreinte) values (pg_temp.t('cuis_a'), pg_temp.h('pin-c2')) on conflict (user_id) do nothing;
@@ -871,8 +861,6 @@ select pg_temp.garder('b2', to_jsonb(pg_temp.session('resp.cuisine@alpha.test', 
 select pg_temp.garder('e_b3', pg_temp.entrer(pg_temp.t('jh_a'), pg_temp.t('cuis_a')));
 select pg_temp.garder('b3', to_jsonb(pg_temp.session('cuisinier@alpha.test', 'otp')));
 select pg_temp.garder('c_b3', pg_temp.confirmer(pg_temp.t('jh_a'), pg_temp.s('b3'), pg_temp.t('cuis_a')));
-insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at)
-values (gen_random_uuid(), pg_temp.t('patron_a')::uuid, 'banc-balayage', 'totp'::auth.factor_type, 'verified'::auth.factor_status, now(), now());
 insert into public.pins (user_id, empreinte) values (pg_temp.t('patron_a'), pg_temp.h('pin-p'));
 select pg_temp.garder('e_b4', pg_temp.entrer(pg_temp.t('jh_a'), pg_temp.t('patron_a')));
 select pg_temp.garder('b4', to_jsonb(pg_temp.session('patron@alpha.test', 'otp')));
@@ -884,20 +872,19 @@ select pg_temp.ok(pg_temp.m('e_b1') ->> 'ok' = 'true' and pg_temp.m('e_b2') ->> 
                   and (pg_temp.m('balai_0') #>> '{}')::int = 0
                   and pg_temp.vivante(pg_temp.s('b1')) and pg_temp.vivante(pg_temp.s('b2'))
                   and pg_temp.vivante(pg_temp.s('b3')) and pg_temp.vivante(pg_temp.s('b4')),
-                  'balayage : personne n''est coupé tant que chacun reste admis, patron à facteur compris');
+                  'balayage : personne n''est coupé tant que chacun reste admis, patron sans facteur compris');
 select pg_temp.garder('resp_a_actif', (select to_jsonb(p.actif) from public.profiles p where p.id = pg_temp.t('resp_a')));
 update public.profiles set actif = false where id = pg_temp.t('resp_a');
-delete from auth.mfa_factors f where f.friendly_name = 'banc-balayage';
 select pg_temp.garder('balai', to_jsonb(public.mode_pin_balayer()));
-select pg_temp.ok((pg_temp.m('balai') #>> '{}')::int = 3
-                  and not pg_temp.vivante(pg_temp.s('b1')) and not pg_temp.vivante(pg_temp.s('b2'))
-                  and not pg_temp.vivante(pg_temp.s('b4')),
-                  'balayage : compte désactivé et patron sans facteur, sessions PIN confirmées et jamais confirmées coupées');
-select pg_temp.ok(pg_temp.vivante(pg_temp.s('b3')) and pg_temp.vivante(pg_temp.s('p4'))
+select pg_temp.ok((pg_temp.m('balai') #>> '{}')::int = 2
+                  and not pg_temp.vivante(pg_temp.s('b1')) and not pg_temp.vivante(pg_temp.s('b2')),
+                  'balayage : compte désactivé, session PIN confirmée et session jamais confirmée coupées');
+select pg_temp.ok(pg_temp.vivante(pg_temp.s('b3')) and pg_temp.vivante(pg_temp.s('b4')) and pg_temp.vivante(pg_temp.s('p4'))
                   and exists (select 1 from public.pin_sessions ps where ps.session_id = pg_temp.s('b3') and ps.fin_le is null)
+                  and exists (select 1 from public.pin_sessions ps where ps.session_id = pg_temp.s('b4') and ps.fin_le is null)
                   and not exists (select 1 from public.pin_sessions ps
-                                   where ps.user_id in (pg_temp.t('resp_a'), pg_temp.t('patron_a')) and ps.fin_le is null),
-                  'balayage : la session PIN d''une personne admise et la session par mot de passe restent ; lignes coupées et émission en attente closes');
+                                   where ps.user_id = pg_temp.t('resp_a') and ps.fin_le is null),
+                  'balayage : les sessions PIN des personnes admises, patron sans facteur compris, et la session par mot de passe restent ; lignes coupées et émission en attente closes');
 select pg_temp.ok(public.mode_pin_balayer() = 0, 'balayage rejoué : rien de plus');
 update public.profiles p set actif = (pg_temp.m('resp_a_actif') #>> '{}')::boolean where p.id = pg_temp.t('resp_a');
 delete from public.pins where user_id in (pg_temp.t('patron_a'), pg_temp.t('cuis_a'));

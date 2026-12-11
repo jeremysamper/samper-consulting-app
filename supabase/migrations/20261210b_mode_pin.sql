@@ -48,14 +48,12 @@
 -- ou du patron lui-même (mode_pin_peut_inviter). pin_personnes_maison rend
 -- peut_inviter, pour que l'écran ne propose que ce que la base accepte.
 --
--- Patrons (même revue) : une session PIN est aal1. Sans facteur vérifié,
--- GoTrue la laisserait inscrire un facteur, puis passer en aal2, ou changer
--- le mot de passe et l'e-mail du compte. Un patron n'entre donc par PIN que
--- s'il a un facteur vérifié : GoTrue refuse alors ces gestes à une session
--- aal1. Si ce facteur disparaît pendant la session, le balayage de 5 minutes
--- la coupe (voir mode_pin_balayer). Pour les autres rôles, une session PIN
--- peut changer le mot de passe d'un compte sans facteur : risque écrit,
--- laissé à la décision de Jérémy.
+-- Patrons (décision de Jérémy du 11.12.2026) : un patron entre par PIN comme
+-- les autres rôles, sans facteur vérifié. Une session PIN est aal1 : sur un
+-- compte sans facteur vérifié, un appel direct à GoTrue peut changer le mot
+-- de passe, ou inscrire un facteur puis passer en aal2. Risque accepté pour
+-- tous les rôles. Les gardes aal2 de poste_verrouiller, poste_renouveler,
+-- poste_revoquer et pin_inviter ne changent pas.
 --
 -- Données de l'appareil : le poste garde un jeton de 256 bits (64 caractères
 -- hexadécimaux), la base n'en garde que l'empreinte sha256. Le PIN n'arrive
@@ -263,8 +261,7 @@ $fn$;
 
 -- Une personne peut-elle entrer sur un poste de cette maison ? Profil actif,
 -- rôle connu et autre que consultant, maison dans ses établissements, compte
--- Auth ni banni ni supprimé, et dans la liste du poste quand elle existe. Un
--- patron doit en plus avoir un facteur vérifié (voir l'en-tête).
+-- Auth ni banni ni supprimé, et dans la liste du poste quand elle existe.
 create or replace function public.mode_pin_personne_admise(
   p_user_id text, p_etablissement_id text, p_comptes text[])
 returns boolean
@@ -284,9 +281,6 @@ as $fn$
           and p.actif is not false
           and p.role is not null
           and p.role <> 'consultant'
-          and (p.role <> 'patron'
-               or exists (select 1 from auth.mfa_factors f
-                           where f.user_id = u.id and f.status = 'verified'))
           and coalesce(p_etablissement_id = any(p.etablissement_ids), false)
           and (u.banned_until is null or u.banned_until <= now())
           and u.deleted_at is null
@@ -789,14 +783,13 @@ $fn$;
 
 -- Balayage (pg_cron, toutes les 5 minutes ; revue de sécurité du 11.12.2026).
 -- L'admission n'est relue qu'à l'entrée : une personne désactivée, bannie ou
--- supprimée, retirée de la maison, ou devenue patron sans facteur vérifié
--- (un patron dont on retire le facteur) garderait sinon sa session PIN
--- jusqu'à 4 h, et pin_inviter, qui refuse une personne qui n'est plus admise,
--- ne pourrait pas la couper. GoTrue refuse une session coupée dès la coupure
--- (403 session_not_found, mesuré au banc) : plus d'inscription de facteur ni
--- de changement de mot de passe. La liste des comptes affichés n'entre pas
--- ici : la retoucher en plein service ne met personne dehors. p_maintenant
--- sert aux essais.
+-- supprimée, ou retirée de la maison, garderait sinon sa session PIN jusqu'à
+-- 4 h, et pin_inviter, qui refuse une personne qui n'est plus admise, ne
+-- pourrait pas la couper. GoTrue refuse une session coupée dès la coupure
+-- (403 session_not_found, mesuré au banc) : plus de changement de mot de
+-- passe ni d'inscription de facteur. La liste des comptes affichés n'entre
+-- pas ici : la retoucher en plein service ne met personne dehors.
+-- p_maintenant sert aux essais.
 create or replace function public.mode_pin_balayer(p_maintenant timestamptz default now())
 returns integer
 language plpgsql
@@ -1115,7 +1108,7 @@ comment on function public.mode_pin_confirmer(text, uuid, text) is
 comment on function public.mode_pin_purger(timestamptz) is
   'Mode PIN : purge planifiée (mode-pin-purge-4h05). Coupe les sessions PIN échues et les sessions otp non confirmées ouvertes après une émission ; efface ce qui a plus de 60 jours.';
 comment on function public.mode_pin_balayer(timestamptz) is
-  'Mode PIN : balayage planifié (mode-pin-balayage-5min). Coupe les sessions PIN, confirmées ou non, d''une personne qui n''est plus admise sur la maison du poste : compte désactivé, banni ou supprimé, maison retirée, patron sans facteur vérifié.';
+  'Mode PIN : balayage planifié (mode-pin-balayage-5min). Coupe les sessions PIN, confirmées ou non, d''une personne qui n''est plus admise sur la maison du poste : compte désactivé, banni ou supprimé, maison retirée.';
 comment on function public.poste_verrouiller(text, text) is
   'Mode PIN : verrouille une tablette sur la maison pour 30 jours. Consultant ou patron actif de la maison, aal2. Rend le jeton une seule fois.';
 comment on function public.pin_inviter(text, text) is

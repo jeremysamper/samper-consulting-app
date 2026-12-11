@@ -53,7 +53,7 @@ const COMPTES = {
   hoteA: 'hote@alpha.test',
   cuisB: 'cuisinier@beta.test',
 };
-const PIN = { cuisA: '3817', cuisA2: '7316', serveurA: '5063', serveurA2: '8591', respA: '4720', hoteA: '2741', cuisB: '4096' };
+const PIN = { cuisA: '3817', cuisA2: '7316', serveurA: '5063', serveurA2: '8591', respA: '4720', hoteA: '2741', cuisB: '4096', patronA: '6158' };
 const FAUX = '9402';
 
 // ── Contrôles et mesures ──
@@ -624,6 +624,34 @@ async function main() {
       sql(`update public.profiles set actif = ${actif} where id = ${lit(id.respA)}`);
     }
     await sortir(b2.session.access_token);
+  }
+
+  section('Point 4 ter : un patron entre par code, sans facteur (décision du 11.12.2026)');
+  {
+    const facteurs = sql(`select count(*) from auth.mfa_factors where user_id::text = ${lit(id.patronA)}`);
+    ok(facteurs === '0', 'patron du banc : aucun facteur, comme les patrons en production', facteurs);
+    const inv = await rpc(A2, 'pin_inviter', { p_user_id: id.patronA, p_etablissement_id: 'etab-alpha' });
+    ok(inv.ok && /^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{8}$/.test(inv.json?.code ?? ''), 'pin_inviter : le patron crée son propre code', inv.json);
+    const insc = await inscrire(P1.jeton, inv.json?.code, PIN.patronA);
+    const s = insc?.ok ? await ouvrir(insc.token_hash, 'email') : { erreur: insc };
+    const conf = s.session ? await confirmer(P1.jeton, s.session.access_token) : null;
+    ok(conf?.ok && charge(s.session.access_token).aal === 'aal1',
+      'inscrire, verifyOtp, confirmer : session PIN du patron, aal1', { insc, erreur: s.erreur, conf });
+    if (s.session) {
+      const r = await rpc(s.session.access_token, 'poste_verrouiller', { p_etablissement_id: 'etab-alpha', p_nom: 'x' });
+      ok(refus(r, '42501', 'AAL2_REQUIS'), 'session PIN du patron : verrouiller une tablette refusé (AAL2_REQUIS)', r.json);
+      sql('select public.mode_pin_balayer()');
+      ok(vivante(s.id), 'balayage : la session PIN du patron sans facteur reste');
+      mesure('risque accepté : la session PIN du patron demande à GoTrue de changer le mot de passe',
+        await changerMotDePasse(s.session.access_token));
+      await sortir(s.session.access_token);
+    }
+    const p = await personnes(P1.jeton);
+    const e = await entree(P1.jeton, id.patronA, PIN.patronA);
+    ok(p?.personnes?.some((x) => x.id === id.patronA) && e.confirmation?.ok,
+      'le patron figure sur la tablette et revient par son PIN', e.refus ?? e.refusOtp ?? e.confirmation);
+    if (e.session) await sortir(e.session.access_token);
+    sql(`delete from public.pins where user_id = ${lit(id.patronA)}`);
   }
 
   section('Point 8 : aucun e-mail');
