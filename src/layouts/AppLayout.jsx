@@ -29,6 +29,7 @@ import { useCanGoBack } from '../hooks/useBackLayer.js';
 import { goBack, goHome as goHomeHistory } from '../services/historyNav.js';
 import EtabSwitcher from '../components/nav/EtabSwitcher.jsx';
 import AccountButton from '../components/nav/AccountButton.jsx';
+import ChangerDePersonne from '../components/nav/ChangerDePersonne.jsx';
 import TotpRappel from '../components/nav/TotpRappel.jsx';
 import { peutChangerLogo, regleLaCoque } from '../components/nav/gardesCoque.js';
 import MessagerieBarre from '../components/nav/MessagerieBarre.jsx';
@@ -877,6 +878,8 @@ export default function AppLayout({
                 {unreadCount > 0 && <div style={mls.notifDot}>{unreadCount}</div>}
               </button>
               {notifOpen && renderAlertPanel(mls.notifPanel, mls.notifHeader, mls.notifItem)}
+              {/* Tablette partagée seulement (rien ailleurs). */}
+              <ChangerDePersonne compact={shellMode === 'telephone'} style={{ marginLeft: 6 }} />
             </div>
           </header>
 
@@ -1039,6 +1042,8 @@ export default function AppLayout({
                 {notifOpen && renderAlertPanel(ls.notifPanel, ls.notifHeader, ls.notifItem)}
               </div>
               <span className="app-bar-sep" aria-hidden="true" />
+              {/* Tablette partagée seulement (rien ailleurs). */}
+              <ChangerDePersonne style={{ marginLeft: 4 }} />
               {renderAccountButton('barre', { marginLeft: 0 })}
             </div>
           </header>

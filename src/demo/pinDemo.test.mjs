@@ -1,0 +1,134 @@
+// Doublure du mode PIN : une session ouverte par code est refusée au
+// renouvellement quand le serveur l'aurait coupée (balayage de 5 minutes,
+// poste révoqué, nouveau code d'invitation) ; les gestes des tablettes et
+// des codes suivent les décisions du 11.12.2026.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { consommerJetonPin, creerRpcPin, fonctionConnexionPin, sessionPinCoupee } from './pinDemo.js';
+
+class ErreurRpc extends Error {
+  constructor(message, code = 'P0001') {
+    super(message);
+    this.code = code;
+  }
+}
+const RPC = creerRpcPin({ ErreurRpc });
+const profil = (id, role) => ({ id, prenom: id, nom: 'X', role, etablissement_ids: ['etab-demo'], actif: true });
+const ctx = (db, uid, aal = 'aal1', methode = 'password') => ({ db, uid, jwt: { aal, amr: [{ method: methode }] } });
+
+// Une tablette verrouillée par la patronne, Hugo entré par son code.
+function ouvrir() {
+  const db = { profiles: [profil('claire', 'patron'), profil('hugo', 'cuisinier')] };
+  const poste = RPC.poste_verrouiller(ctx(db, 'claire'), { p_etablissement_id: 'etab-demo', p_nom: 'Cuisine' });
+  const r = fonctionConnexionPin(db, { action: 'entrer', jeton_poste: poste.jeton, user_id: 'hugo', pin: '1357' }, null);
+  assert.equal(r.ok, true);
+  assert.equal(consommerJetonPin(db, r.token_hash), 'hugo');
+  return { db, poste };
+}
+
+test('une session admise se renouvelle', () => {
+  const { db } = ouvrir();
+  assert.equal(sessionPinCoupee(db, 'hugo'), false);
+});
+
+test('balayage : une personne désactivée est coupée', () => {
+  const { db } = ouvrir();
+  db.profiles.find((p) => p.id === 'hugo').actif = false;
+  assert.equal(sessionPinCoupee(db, 'hugo'), true);
+});
+
+test('balayage : une maison retirée coupe la session', () => {
+  const { db } = ouvrir();
+  db.profiles.find((p) => p.id === 'hugo').etablissement_ids = ['etab-autre'];
+  assert.equal(sessionPinCoupee(db, 'hugo'), true);
+});
+
+test('un poste révoqué coupe ses sessions', () => {
+  const { db, poste } = ouvrir();
+  RPC.poste_revoquer(ctx(db, 'claire'), { p_poste_id: poste.poste_id });
+  assert.equal(sessionPinCoupee(db, 'hugo'), true);
+});
+
+test('un nouveau code ferme les sessions de la personne', () => {
+  const { db } = ouvrir();
+  RPC.pin_inviter(ctx(db, 'claire'), { p_user_id: 'hugo', p_etablissement_id: 'etab-demo' });
+  assert.equal(sessionPinCoupee(db, 'hugo'), true);
+});
+
+test("une session ouverte avant cette doublure n'est pas coupée", () => {
+  assert.equal(sessionPinCoupee({ profiles: [] }, 'hugo'), false);
+});
+
+// Décision du 11.12.2026 : un patron entre par code sans double
+// authentification. Avant, la doublure écartait un profil marqué totp: false.
+function avecPatronSansFacteur() {
+  const { db, poste } = ouvrir();
+  db.profiles.push({ ...profil('marc', 'patron'), totp: false }, profil('jeremy', 'consultant'));
+  return { db, poste };
+}
+
+test('un patron sans facteur est sur la liste et entre par code', () => {
+  const { db, poste } = avecPatronSansFacteur();
+  const liste = fonctionConnexionPin(db, { action: 'personnes', jeton_poste: poste.jeton }, null);
+  assert.ok(liste.personnes.some((p) => p.id === 'marc'));
+  const r = fonctionConnexionPin(db, { action: 'entrer', jeton_poste: poste.jeton, user_id: 'marc', pin: '1357' }, null);
+  assert.equal(r.ok, true);
+  assert.equal(consommerJetonPin(db, r.token_hash), 'marc');
+  assert.equal(sessionPinCoupee(db, 'marc'), false);
+});
+
+test("le code d'un patron sans facteur vient du consultant ou de lui-même", () => {
+  const { db, poste } = avecPatronSansFacteur();
+  const peut = (uid) => RPC.pin_personnes_maison(ctx(db, uid), { p_etablissement_id: 'etab-demo' })
+    .find((p) => p.user_id === 'marc').peut_inviter;
+  assert.equal(peut('jeremy'), true);
+  assert.equal(peut('marc'), true);
+  assert.equal(peut('claire'), false);
+  const { code } = RPC.pin_inviter(ctx(db, 'jeremy', 'aal2'), { p_user_id: 'marc', p_etablissement_id: 'etab-demo' });
+  const r = fonctionConnexionPin(db, { action: 'inscrire', jeton_poste: poste.jeton, code, pin: '4826' }, null);
+  assert.equal(r.ok, true);
+});
+
+// Décision du 11.12.2026 : le patron connecté par mot de passe gère les
+// tablettes et les codes sans double authentification ; le consultant la
+// garde ; une session PIN ne fait aucun de ces gestes (SESSION_PIN, point
+// « Gestes sensibles » des précisions de la base).
+test('un patron connecté par mot de passe gère les tablettes sans double authentification', () => {
+  const { db, poste } = ouvrir();
+  assert.ok(RPC.poste_renouveler(ctx(db, 'claire'), { p_poste_id: poste.poste_id }).expire_le);
+  assert.ok(RPC.pin_inviter(ctx(db, 'claire'), { p_user_id: 'hugo', p_etablissement_id: 'etab-demo' }).code);
+  RPC.poste_revoquer(ctx(db, 'claire'), { p_poste_id: poste.poste_id });
+  assert.ok(db.demo_pin_postes[0].revoque_le);
+});
+
+test('une session PIN, même passée en aal2, ne fait aucun geste sensible', () => {
+  const { db, poste } = ouvrir();
+  for (const pin of [ctx(db, 'claire', 'aal1', 'otp'), ctx(db, 'claire', 'aal2', 'otp')]) {
+    const refus = { message: 'SESSION_PIN', code: '42501' };
+    assert.throws(() => RPC.poste_verrouiller(pin, { p_etablissement_id: 'etab-demo' }), refus);
+    assert.throws(() => RPC.poste_renouveler(pin, { p_poste_id: poste.poste_id }), refus);
+    assert.throws(() => RPC.poste_revoquer(pin, { p_poste_id: poste.poste_id }), refus);
+    assert.throws(() => RPC.pin_inviter(pin, { p_user_id: 'hugo', p_etablissement_id: 'etab-demo' }), refus);
+  }
+  assert.equal(db.demo_pin_postes[0].revoque_le, null);
+});
+
+test('une session PIN garde la liste des tablettes, leur nom et leurs comptes affichés', () => {
+  const { db, poste } = ouvrir();
+  const pin = ctx(db, 'claire', 'aal1', 'otp');
+  assert.equal(RPC.postes_lister(pin, { p_etablissement_id: 'etab-demo' }).length, 1);
+  assert.ok(RPC.pin_personnes_maison(pin, { p_etablissement_id: 'etab-demo' }).length > 0);
+  RPC.poste_renommer(pin, { p_poste_id: poste.poste_id, p_nom: 'Bar' });
+  RPC.poste_comptes_definir(pin, { p_poste_id: poste.poste_id, p_user_ids: ['hugo'] });
+  assert.equal(db.demo_pin_postes[0].nom, 'Bar');
+  assert.deepEqual(db.demo_pin_postes[0].comptes_affiches, ['hugo']);
+});
+
+test('le consultant garde la double authentification', () => {
+  const { db } = ouvrir();
+  db.profiles.push(profil('jeremy', 'consultant'));
+  assert.throws(() => RPC.poste_verrouiller(ctx(db, 'jeremy'), { p_etablissement_id: 'etab-demo' }), { message: 'AAL2_REQUIS' });
+  assert.ok(RPC.poste_verrouiller(ctx(db, 'jeremy', 'aal2'), { p_etablissement_id: 'etab-demo' }).jeton);
+  // Il n'entre jamais par code : l'aal2 seule le garde, quelle que soit la méthode.
+  assert.ok(RPC.pin_inviter(ctx(db, 'jeremy', 'aal2', 'otp'), { p_user_id: 'hugo', p_etablissement_id: 'etab-demo' }).code);
+});

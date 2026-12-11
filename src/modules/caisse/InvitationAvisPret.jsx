@@ -1,7 +1,7 @@
 import React from 'react';
 import { Btn } from '../../components/ui/index.jsx';
 import { getPermissionsForRole } from '../../data/demoData.js';
-import { supportPush } from '../../services/pushNotifications.js';
+import { supportPush, TABLETTE_PARTAGEE } from '../../services/pushNotifications.js';
 import { readText, writeText } from '../../utils/storage.js';
 import { MESSAGE_IOS, useNotificationsAppareil } from '../previsions/NotificationsAppareil.jsx';
 import { ceQueRecoit, clePlusTard, invitationAvisPret, pageEssai } from './avisPret.js';
@@ -19,8 +19,9 @@ import { ceQueRecoit, clePlusTard, invitationAvisPret, pageEssai } from './avisP
 export default function InvitationAvisPret({ user, etablissement }) {
   const cle = clePlusTard(user?.id);
   const [plusTard, setPlusTard] = React.useState(() => readText(cle, '') === '1');
-  // Rangée, ou appareil sans notifications : rien n'est lu ni monté.
-  if (!user?.id || !etablissement?.id || plusTard || supportPush() === 'non-supporte') return null;
+  // Rangée, ou appareil sans notifications (tablette partagée comprise) : rien n'est lu ni monté.
+  const support = supportPush();
+  if (!user?.id || !etablissement?.id || plusTard || support === 'non-supporte' || support === TABLETTE_PARTAGEE) return null;
   const remettre = () => { writeText(cle, '1'); setPlusTard(true); };
   return <Ligne user={user} etablissement={etablissement} onPlusTard={remettre} />;
 }

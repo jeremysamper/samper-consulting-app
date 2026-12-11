@@ -29,6 +29,8 @@ writeLegacyGlobal('SAMPER_DEMO_CARTE_PDF', (carteId) => (
 ));
 
 // Session de la personne du rôle choisi, dans le stockage isolé de la démo.
-window.localStorage.setItem('samper-auth', JSON.stringify(sessionDemo()));
+// Sur une tablette partagée (mode PIN), la session est celle de la personne
+// entrée par son code, ou aucune : la tablette montre alors ses prénoms.
+if (!window.localStorage.getItem('sc_poste_partage')) window.localStorage.setItem('samper-auth', JSON.stringify(sessionDemo()));
 
 import('./lancement.jsx');

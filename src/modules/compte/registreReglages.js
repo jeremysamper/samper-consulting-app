@@ -161,6 +161,17 @@ export const SECTIONS = [
     garde: (ctx) => ouvreLeModule('previsions')(ctx) || ouvreLeModule('caisse')(ctx) || ouvreLeModule('messages')(ctx),
     charger: () => import('../previsions/SectionNotificationsAppareil.jsx'),
   },
+  // Mode PIN (10.12.2026) : verrouiller cette tablette pour 30 jours, choisir
+  // les comptes qu'elle affiche, les codes PIN de l'équipe. Consultant et
+  // patrons ; verrouiller, renouveler, révoquer et créer un code demandent au
+  // consultant la double authentification, au patron une connexion par mot de
+  // passe (décision du 11.12.2026).
+  {
+    id: 'tablette_partagee', libelle: 'Tablette partagée', detail: "Verrouiller cette tablette pour l'équipe, les codes PIN",
+    motsCles: 'pin code poste partagé verrouiller brigade prénoms invitation', groupe: 'appareil', portee: 'appareil',
+    garde: (ctx) => estDirectionMaison(ctx.user?.role),
+    charger: () => import('./sections/SectionTablettePartagee.jsx'),
+  },
 
   // ── La maison ──
   {

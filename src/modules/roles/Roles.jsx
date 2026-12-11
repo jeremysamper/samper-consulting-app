@@ -13,6 +13,9 @@ import PhoneLink from '../../components/PhoneLink.jsx';
 import { BoutonActions, st as stFenetre } from '../../components/ui/Fenetres.jsx';
 import { messageErreur } from '../../utils/messageErreur.js';
 import Interrupteur from './Interrupteur.jsx';
+import FenetreCodePin from '../auth/FenetreCodePin.jsx';
+import { gestesPermis, niveauSession, personnesPinMaison } from '../../services/postePartage.js';
+import { estSessionPin } from '../../services/sessionAppareil.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // RÔLES & ACCÈS : les comptes et leurs droits, personne par personne.
@@ -135,7 +138,7 @@ function Case({ checked, disabled, onChange, label, texte, titre }) {
   );
 }
 
-const Roles = ({ user }) => {
+const Roles = ({ user, etablissement }) => {
   const legacySB = dbService.getBridge();
   const demoData = getDemoData();
   const isMobile = useIsMobile();
@@ -148,6 +151,31 @@ const Roles = ({ user }) => {
   const [ecartsParId, setEcartsParId] = React.useState(null);
   const [erreurEcarts, setErreurEcarts] = React.useState(false);
   const [selectedId, setSelectedId] = React.useState(null);
+  // Mode PIN : « Code PIN » d'une personne, pour la maison ouverte, proposé
+  // seulement pour qui la base laisse inviter (peut_inviter). La double
+  // authentification et l'état du code sont relus à l'ouverture.
+  const [codePin, setCodePin] = React.useState(null);
+  const [pinsMaison, setPinsMaison] = React.useState([]);
+  const etabCourantId = etablissement?.id != null ? String(etablissement.id) : null;
+  const directionPin = user?.role === 'consultant' || user?.role === 'patron';
+  React.useEffect(() => {
+    if (!directionPin || !etabCourantId) { setPinsMaison([]); return undefined; }
+    let actif = true;
+    personnesPinMaison(etabCourantId)
+      .then((liste) => { if (actif) setPinsMaison(liste); })
+      .catch(() => { if (actif) setPinsMaison([]); });
+    return () => { actif = false; };
+  }, [directionPin, etabCourantId]);
+  const peutInviterPin = (id) => pinsMaison.some((x) => String(x.user_id) === String(id) && x.peut_inviter === true);
+  const ouvrirCodePin = async (u) => {
+    const [niveau, pins] = await Promise.all([
+      niveauSession(),
+      personnesPinMaison(etabCourantId).catch(() => null),
+    ]);
+    if (pins) setPinsMaison(pins);
+    const etat = (pins || pinsMaison).find((x) => String(x.user_id) === String(u.id));
+    setCodePin({ personne: u, permis: gestesPermis(user?.role, niveau, estSessionPin(user?.id)), aPin: Boolean(etat?.a_un_pin) });
+  };
   const [recherche, setRecherche] = React.useState('');
   const [editingUser, setEditingUser] = React.useState(null);
   const [showUserForm, setShowUserForm] = React.useState(false);
@@ -516,6 +544,8 @@ const Roles = ({ user }) => {
                     u.actif === false
                       ? { titre: 'Activer', detail: "La personne retrouve son accès à l'app.", onClick: () => toggleUserActif(u) }
                       : { titre: 'Désactiver', detail: 'La personne ne peut plus se connecter. Son historique reste.', onClick: () => toggleUserActif(u) },
+                    !estConsultant && u.actif !== false && peutInviterPin(u.id)
+                      && { titre: 'Code PIN', detail: "Un code d'invitation pour entrer sur les tablettes partagées de la maison ouverte.", onClick: () => ouvrirCodePin(u) },
                   ],
                 },
                 {
@@ -750,6 +780,17 @@ const Roles = ({ user }) => {
             </div>
           </div>
         </div>
+      )}
+
+      {codePin && (
+        <FenetreCodePin
+          personne={codePin.personne}
+          etablissementId={etabCourantId}
+          aPin={codePin.aPin}
+          permis={codePin.permis}
+          role={user?.role}
+          onClose={() => setCodePin(null)}
+        />
       )}
     </div>
   );

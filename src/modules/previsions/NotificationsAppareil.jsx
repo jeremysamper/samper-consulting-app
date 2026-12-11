@@ -24,6 +24,7 @@ const MESSAGES = {
   'ios-a-installer': "Sur iPhone et iPad, ajoutez d'abord l'app à l'écran d'accueil (Safari : bouton Partager, puis « Sur l'écran d'accueil »), ouvrez-la depuis l'icône, puis revenez ici.",
   'non-supporte': 'Ce navigateur ne permet pas les notifications. Utilisez Chrome, Edge, Firefox ou Safari récent.',
   refuse: "Les notifications sont bloquées pour l'app sur cet appareil. Autorisez-les dans les réglages du navigateur (ou de l'app), puis revenez ici.",
+  'tablette-partagee': "Cette tablette est partagée par l'équipe : elle ne reçoit les notifications de personne. Activez-les sur votre téléphone.",
 };
 // Le mode d'emploi de l'iPhone, repris tel quel par l'invitation de la Caisse.
 export const MESSAGE_IOS = MESSAGES['ios-a-installer'];

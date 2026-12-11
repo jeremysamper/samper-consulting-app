@@ -11,7 +11,10 @@ import { authStyles as as } from './authStyles.js';
 // bonCadeau : code d'un bon ouvert depuis son QR par l'appareil photo d'un
 // téléphone (App.jsx). Un client qui le lit apprend où le présenter ; un
 // membre de l'équipe se connecte et la Caisse ouvre le bon.
-export default function Auth({ bonCadeau = null, onSignIn, onResetPassword, onNavigateToDashboard, mfa, onVerifyMfa, onCancelMfa }) {
+// tablettePartagee : l'appareil est une tablette verrouillée (mode PIN). La
+// case « Rester connecté 30 jours » n'y est pas proposée.
+// onRevenirTablette : retour à la liste des prénoms de la tablette.
+export default function Auth({ bonCadeau = null, tablettePartagee = false, onRevenirTablette = null, onSignIn, onResetPassword, onNavigateToDashboard, mfa, onVerifyMfa, onCancelMfa }) {
   const [mode, setMode] = useState('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -52,9 +55,10 @@ export default function Auth({ bonCadeau = null, onSignIn, onResetPassword, onNa
         const result = await onSignIn(email.trim(), password);
         // Si l'utilisateur n'a pas coché "Rester connecté", on marque la session
         // comme éphémère. useAuth.js effacera la session au prochain boot (nouvelle ouverture PWA).
-        if (!rememberMe) {
+        // Tablette partagée : la case n'est pas proposée, rien n'est marqué.
+        if (!tablettePartagee && !rememberMe) {
           try { sessionStorage.setItem('sc_session_only', '1'); } catch (_) {}
-        } else {
+        } else if (!tablettePartagee) {
           try { sessionStorage.removeItem('sc_session_only'); } catch (_) {}
         }
         // Compte avec double authentification : l'écran passe au code (prop mfa).
@@ -210,7 +214,7 @@ export default function Auth({ bonCadeau = null, onSignIn, onResetPassword, onNa
             </div>
           )}
 
-          {mode === 'signin' && (
+          {mode === 'signin' && !tablettePartagee && (
             <label style={as.rememberLabel}>
               <input
                 type="checkbox"
@@ -237,6 +241,13 @@ export default function Auth({ bonCadeau = null, onSignIn, onResetPassword, onNa
             <button type="button" onClick={() => { setMode('signin'); setError(''); setInfo(''); }} style={as.linkBtn}>
               Retour à la connexion
             </button>
+          )}
+          {onRevenirTablette && (
+            <div style={{ marginTop: 6 }}>
+              <button type="button" onClick={onRevenirTablette} style={as.linkBtn}>
+                Revenir à la liste des prénoms
+              </button>
+            </div>
           )}
         </div>
 

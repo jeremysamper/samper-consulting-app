@@ -1,4 +1,5 @@
 import { supabase } from './supabase.js';
+import { estSessionPin, tablettePartagee } from './sessionAppareil.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Notifications push de cet appareil (téléphone, tablette, poste).
@@ -16,9 +17,15 @@ const estIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent)
   || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const estInstallee = () => window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true;
 
-// 'ok' | 'ios-a-installer' | 'non-supporte'
+// Tablette partagée (mode PIN) : aucun abonnement. Une session ouverte par
+// code, ou tout compte sur une tablette verrouillée : les alertes d'une
+// personne ne doivent pas arriver sur l'écran de la brigade après son départ.
+export const TABLETTE_PARTAGEE = 'tablette-partagee';
+
+// 'ok' | 'ios-a-installer' | 'non-supporte' | 'tablette-partagee'
 export function supportPush() {
   if (typeof window === 'undefined') return 'non-supporte';
+  if (tablettePartagee() || estSessionPin()) return TABLETTE_PARTAGEE;
   const api = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   if (estIos() && !estInstallee()) return 'ios-a-installer';
   return api ? 'ok' : 'non-supporte';
@@ -91,6 +98,21 @@ export async function activerPush(etablissementId, userId) {
   }, { onConflict: 'endpoint,etablissement_id' });
   if (error) return { error: 'L\'abonnement n\'a pas pu être enregistré. Réessayez.' };
   return { error: null };
+}
+
+// Verrouillage d'une tablette partagée : le navigateur se désabonne, et les
+// lignes de cet appareil que la session peut retirer partent avec lui. Au mieux :
+// un abonnement mort est aussi refusé par le service de notifications.
+export async function couperPushAppareil() {
+  try {
+    const reg = await inscription();
+    const abo = await reg?.pushManager?.getSubscription();
+    if (!abo) return;
+    await supabase.from('push_abonnements').delete().eq('endpoint', abo.endpoint);
+    await abo.unsubscribe().catch(() => {});
+  } catch {
+    // Au mieux : le verrouillage ne dépend pas des notifications.
+  }
 }
 
 // Retire cet appareil pour l'établissement (le navigateur reste abonné s'il
