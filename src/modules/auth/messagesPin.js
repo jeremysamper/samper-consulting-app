@@ -64,12 +64,14 @@ export function messageChangerPin(r = {}) {
 }
 
 // Geste gardé refusé (verrouiller, renouveler, révoquer, créer un code) : il
-// manque au consultant la double authentification, et à tout autre une
-// connexion par mot de passe (décision du 11.12.2026).
+// manque au consultant la double authentification (AAL2_REQUIS), et à tout
+// autre une session ouverte par mot de passe (SESSION_PIN), décision du
+// 11.12.2026.
+const PHRASE_MOT_DE_PASSE = 'Pour cette action, connectez-vous avec votre mot de passe.';
 export function phraseGesteRefuse(role) {
   return role === 'consultant'
     ? 'Cette action demande la double authentification. Activez-la dans Mon compte, puis reconnectez-vous.'
-    : 'Pour cette action, connectez-vous avec votre mot de passe.';
+    : PHRASE_MOT_DE_PASSE;
 }
 
 // Refus des RPC des postes et des codes (err.code). role : celui de la
@@ -84,6 +86,8 @@ export function messageRpcPin(err, role) {
       return "Vous n'avez pas le droit de faire ce changement.";
     case 'AAL2_REQUIS':
       return phraseGesteRefuse(role);
+    case 'SESSION_PIN':
+      return PHRASE_MOT_DE_PASSE;
     case 'POSTE_INCONNU':
       return "Cette tablette n'existe plus.";
     case 'POSTE_REVOQUE':

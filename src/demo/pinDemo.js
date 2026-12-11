@@ -203,16 +203,22 @@ export function fonctionConnexionPin(db, corps, claims, maintenant = Date.now())
 
 // ctx : { db, uid, jwt } (jwt : le jeton de la session, lu par fauxSupabase.js).
 export function creerRpcPin({ ErreurRpc }) {
-  // geste : verrouiller, renouveler, révoquer, créer un code. Le consultant
-  // garde la double authentification ; le patron les fait connecté par mot de
-  // passe, sans elle ; une session PIN jamais (décision du 11.12.2026).
+  // geste : verrouiller, renouveler, révoquer, créer un code (point « Gestes
+  // sensibles » des précisions de la base, 11.12.2026). Le consultant : aal2,
+  // sinon AAL2_REQUIS ; il n'entre jamais par code. Le patron : aal1 suffit,
+  // dans une session ouverte par mot de passe, sinon SESSION_PIN, même passée
+  // en aal2. La base lit aussi pin_sessions ; dans la démo, une session sans
+  // la méthode password est une session PIN.
   const garderDirection = (ctx, etabId, { geste = false } = {}) => {
     const p = profilDe(ctx.db, ctx.uid);
     const direction = p && p.actif !== false && (p.role === 'consultant' || (p.role === 'patron' && deLaMaison(p, etabId)));
     if (!direction) throw new ErreurRpc('DROIT_REFUSE', '42501');
     if (!geste) return;
-    const permis = p.role === 'consultant' ? ctx.jwt?.aal === 'aal2' : parMotDePasse(ctx.jwt);
-    if (!permis) throw new ErreurRpc('AAL2_REQUIS', '42501');
+    if (p.role === 'consultant') {
+      if (ctx.jwt?.aal !== 'aal2') throw new ErreurRpc('AAL2_REQUIS', '42501');
+    } else if (!parMotDePasse(ctx.jwt)) {
+      throw new ErreurRpc('SESSION_PIN', '42501');
+    }
   };
   const posteParId = (ctx, id) => {
     const poste = table(ctx.db, 'demo_pin_postes').find((x) => x.id === String(id || ''));

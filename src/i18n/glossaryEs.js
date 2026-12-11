@@ -8688,6 +8688,7 @@ export const UI_GLOSSARY_ES = {
   "Saisissez-le une deuxième fois.": "Introdúzcalo una segunda vez.",
   "Cette action demande la double authentification. Activez-la dans Mon compte, puis reconnectez-vous.": "Esta acción requiere la autenticación de dos factores. Actívela en Mi cuenta y vuelva a iniciar sesión.",
   "Pour cette action, connectez-vous avec votre mot de passe.": "Para esta acción, inicie sesión con su contraseña.",
+  "Cette session est ouverte par code. Pour créer un code, renouveler ou révoquer une tablette, connectez-vous avec votre mot de passe.": "Esta sesión se abrió con un código. Para crear un código, renovar o revocar una tableta, inicie sesión con su contraseña.",
   "Créer le code": "Crear el código",
   "Code PIN": "Código PIN",
   "Pas de réseau. L'entrée par code demande une connexion.": "Sin red. La entrada con código necesita conexión.",

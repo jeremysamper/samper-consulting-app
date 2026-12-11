@@ -30,7 +30,8 @@ import { Ligne, ui } from './reglagesUi.jsx';
 // tablettes de la maison ; les codes PIN de l'équipe, proposés pour qui la
 // base laisse inviter (peut_inviter). Verrouiller, renouveler, révoquer et
 // créer un code : le consultant avec la double authentification, le patron
-// connecté par mot de passe (gestesPermis).
+// connecté par mot de passe (gestesPermis). En session PIN, ces gestes ne
+// sont pas proposés (la base répond SESSION_PIN) ; une ligne dit pourquoi.
 // Contrat : § 5 du document d'architecture du mode PIN (10.12.2026) et ses
 // précisions (11.12.2026). La base refuse d'elle-même ce que l'écran ne
 // propose pas. Une fenêtre se ferme toujours, même pendant une écriture :
@@ -82,7 +83,8 @@ export default function SectionTablettePartagee({ user, etablissement }) {
   const [erreur, setErreur] = useState(null);
   const [nom, setNom] = useState('');
   const [fenetre, setFenetre] = useState(null);
-  const permis = gestesPermis(user?.role, niveau, estSessionPin(user?.id));
+  const sessionPin = estSessionPin(user?.id);
+  const permis = gestesPermis(user?.role, niveau, sessionPin);
   const fermer = useCallback(() => setFenetre(null), []);
 
   const charger = useCallback(async () => {
@@ -150,12 +152,13 @@ export default function SectionTablettePartagee({ user, etablissement }) {
       titre="Gérer la tablette"
       sousTitre={<span data-no-translate="">{p.nom || 'Tablette'}</span>}
       sections={[{
+        // En session PIN, la base refuse renouveler et révoquer : le menu les retire.
         items: [
-          { titre: 'Renouveler pour 30 jours', detail: 'Le verrouillage repart de ce jour.', onClick: () => renouveler(p) },
+          !sessionPin && { titre: 'Renouveler pour 30 jours', detail: 'Le verrouillage repart de ce jour.', onClick: () => renouveler(p) },
           { titre: 'Renommer', detail: 'Le nom affiché sur la tablette et dans les réglages.', onClick: () => setFenetre({ type: 'renommer', poste: p }) },
           { titre: 'Comptes affichés', detail: 'Les prénoms que la tablette propose.', onClick: () => setFenetre({ type: 'comptes', poste: p }) },
-          { titre: 'Révoquer', detail: 'La tablette revient à la connexion par mot de passe.', danger: true, onClick: () => (permis ? setFenetre({ type: 'revoquer', poste: p }) : refuserGeste()) },
-        ],
+          !sessionPin && { titre: 'Révoquer', detail: 'La tablette revient à la connexion par mot de passe.', danger: true, onClick: () => (permis ? setFenetre({ type: 'revoquer', poste: p }) : refuserGeste()) },
+        ].filter(Boolean),
       }]}
     />
   );
@@ -189,7 +192,7 @@ export default function SectionTablettePartagee({ user, etablissement }) {
         >
           {gerer(posteLocal || { id: poste.posteId, nom: poste.nom, expire_le: poste.expireLe, comptes_affiches: null })}
         </Ligne>
-      ) : (
+      ) : sessionPin ? null : (
         <Ligne
           colonne
           titre="Verrouiller cette tablette"
@@ -208,6 +211,12 @@ export default function SectionTablettePartagee({ user, etablissement }) {
             </form>
           ) : ligneGesteRefuse}
         </Ligne>
+      )}
+
+      {sessionPin && (
+        <div style={{ ...ui.aide, padding: '12px 0' }}>
+          Cette session est ouverte par code. Pour créer un code, renouveler ou révoquer une tablette, connectez-vous avec votre mot de passe.
+        </div>
       )}
 
       {/* Autres tablettes de la maison */}
@@ -230,7 +239,7 @@ export default function SectionTablettePartagee({ user, etablissement }) {
         <div style={{ ...ui.aide, padding: '12px 0' }}>Aucune personne de l&apos;équipe dans cette maison.</div>
       ) : equipe.map((p, i) => {
         const etat = pinDe(p.id);
-        const peutInviter = etat?.peut_inviter === true;
+        const peutInviter = !sessionPin && etat?.peut_inviter === true;
         const invitation = etat?.invitation_expire_le && Date.parse(etat.invitation_expire_le) > Date.now()
           ? zurichDateHeure(etat.invitation_expire_le)
           : null;
@@ -244,7 +253,7 @@ export default function SectionTablettePartagee({ user, etablissement }) {
             key={p.id}
             derniere={i === equipe.length - 1}
             titre={<span data-no-translate="">{nomPersonne(p)}</span>}
-            aide={peutInviter ? etatCode : <>{etatCode}<br /><span>{raisonSansCodePin(p, user)}</span></>}
+            aide={peutInviter || sessionPin ? etatCode : <>{etatCode}<br /><span>{raisonSansCodePin(p, user)}</span></>}
           >
             {peutInviter && (
               <Btn variant="ghost" onClick={() => setFenetre({ type: 'pin', personne: p, aPin: Boolean(etat?.a_un_pin) })} style={ui.btn44}>Code PIN</Btn>

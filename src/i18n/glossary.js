@@ -8708,6 +8708,7 @@ export const UI_GLOSSARY = {
   "Saisissez-le une deuxième fois.": "Enter it a second time.",
   "Cette action demande la double authentification. Activez-la dans Mon compte, puis reconnectez-vous.": "This action requires two-factor authentication. Turn it on in My account, then sign in again.",
   "Pour cette action, connectez-vous avec votre mot de passe.": "For this action, sign in with your password.",
+  "Cette session est ouverte par code. Pour créer un code, renouveler ou révoquer une tablette, connectez-vous avec votre mot de passe.": "This session was opened with a code. To create a code, renew or revoke a tablet, sign in with your password.",
   "Créer le code": "Create the code",
   "Code PIN": "PIN code",
   "Pas de réseau. L'entrée par code demande une connexion.": "No network. Signing in with a code needs a connection.",

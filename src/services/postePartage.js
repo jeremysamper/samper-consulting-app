@@ -333,7 +333,8 @@ export function installerNettoyageMarquePin() {
 
 // ── RPC des postes et des codes ─────────────────────────────────────────────
 // Un refus porte son code dans error.message (DROIT_REFUSE, AAL2_REQUIS,
-// POSTE_INCONNU, POSTE_REVOQUE, PERSONNE_REFUSEE) : il remonte en err.code.
+// SESSION_PIN, POSTE_INCONNU, POSTE_REVOQUE, PERSONNE_REFUSEE) : il remonte en
+// err.code.
 // Chaque appel écrit le nom de sa RPC en toutes lettres : npm run lint:demo
 // les retrouve et vérifie que la démo les simule.
 
@@ -378,8 +379,9 @@ export async function niveauSession() {
 
 // Gestes gardés par la base (verrouiller, renouveler, révoquer une tablette,
 // créer un code), décision du 11.12.2026 : le consultant avec la double
-// authentification, le patron connecté par mot de passe, sans elle. Une
-// session PIN ne les fait jamais. L'écran s'en sert ; la base refuse d'elle-même.
+// authentification (sinon AAL2_REQUIS), le patron connecté par mot de passe,
+// sans elle. Une session PIN ne les fait jamais (SESSION_PIN) et l'écran ne
+// les y propose pas. La base refuse d'elle-même.
 export function gestesPermis(role, niveau, sessionPin) {
   if (sessionPin) return false;
   return role === 'consultant' ? niveau === 'aal2' : role === 'patron';
