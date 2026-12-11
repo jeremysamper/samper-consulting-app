@@ -8,9 +8,6 @@
 //   d'invitation n'a été créé pour elle (PIN_DEMO) ;
 // - la patronne de démo a la double authentification (fauxSupabase.js), pour
 //   montrer le verrouillage ; en production, seul le consultant l'a ;
-// - un patron entre par code seulement s'il a un facteur vérifié ; ceux de la
-//   démo en ont un, sauf un profil marqué totp: false (aucun dans les données),
-//   qui sert à essayer la règle ;
 // - les plafonds par poste et par maison (POSTE_BLOQUE) ne sont pas simulés ;
 // - une session coupée par le serveur ne se voit qu'au renouvellement de son
 //   jeton (sessionPinCoupee) ; la purge de 4 h 05 n'est pas simulée ;
@@ -68,16 +65,14 @@ function compte(db, uid) {
   }
   return c;
 }
+// Un patron entre par code comme le reste de l'équipe, sans double
+// authentification (décision du 11.12.2026).
 const peutAvoirPin = (p, etabId) => Boolean(p) && p.actif !== false && p.role !== 'consultant' && deLaMaison(p, etabId);
-// Sans facteur, la session PIN d'un patron (aal1) pourrait inscrire un facteur
-// et passer en aal2 : il n'entre pas par code (précisions du contrat, 11.12.2026).
-const patronSansFacteur = (p) => p?.role === 'patron' && p.totp === false;
-const peutEntrer = (p, etabId) => peutAvoirPin(p, etabId) && !patronSansFacteur(p);
 // Qui voit le code peut ouvrir la session de la personne dans toutes ses
 // maisons : le patron invite qui ne travaille que dans ses maisons, pas un
 // autre patron ; le code d'un patron vient du consultant ou de lui-même.
 function peutInviter(appelant, cible, etabId) {
-  if (!peutEntrer(cible, etabId) || !appelant) return false;
+  if (!peutAvoirPin(cible, etabId) || !appelant) return false;
   if (appelant.role === 'consultant') return true;
   if (cible.role === 'patron') return String(cible.id) === String(appelant.id);
   const siennes = (appelant.etablissement_ids || []).map(String);
@@ -92,7 +87,7 @@ const refus = (erreur, extra = {}) => ({ ok: false, erreur, ...extra });
 function personnesDuPoste(db, poste) {
   const choisis = Array.isArray(poste.comptes_affiches) ? new Set(poste.comptes_affiches.map(String)) : null;
   return (db.profiles || [])
-    .filter((p) => peutEntrer(p, poste.etablissement_id) && aUnPin(db, p.id) && (!choisis || choisis.has(String(p.id))))
+    .filter((p) => peutAvoirPin(p, poste.etablissement_id) && aUnPin(db, p.id) && (!choisis || choisis.has(String(p.id))))
     .sort((a, b) => String(a.prenom || '').localeCompare(String(b.prenom || ''), 'fr'))
     .map((p) => ({ id: String(p.id), prenom: p.prenom || '', initiale: String(p.nom || '').trim().charAt(0).toUpperCase() }));
 }
@@ -133,7 +128,7 @@ export function sessionPinCoupee(db, userId, maintenant = Date.now()) {
   if (s.coupee) return true;
   const poste = table(db, 'demo_pin_postes').find((p) => p.id === s.poste_id);
   if (!poste || poste.revoque_le || Date.parse(poste.expire_le) <= maintenant) return true;
-  return !peutEntrer(profilDe(db, userId), poste.etablissement_id);
+  return !peutAvoirPin(profilDe(db, userId), poste.etablissement_id);
 }
 
 function entrer(db, poste, corps, maintenant) {
@@ -162,7 +157,6 @@ function inscrire(db, poste, corps, maintenant) {
   if (!inv || !peutAvoirPin(profilDe(db, inv.user_id), poste.etablissement_id)) return refus('CODE_INVALIDE');
   if (Date.parse(inv.expire_le) <= maintenant) return refus('CODE_ECHU');
   if (Array.isArray(poste.comptes_affiches) && !poste.comptes_affiches.map(String).includes(inv.user_id)) return refus('PERSONNE_REFUSEE');
-  if (patronSansFacteur(profilDe(db, inv.user_id))) return refus('PERSONNE_REFUSEE');
   const pin = String(corps?.pin ?? '');
   if (pinTropSimple(pin)) return refus('PIN_REFUSE');
   inv.utilise_le = iso(maintenant);

@@ -14,17 +14,13 @@ export function phraseDoubleAuth(role) {
 }
 
 // Pourquoi « Code PIN » n'est pas proposé (peut_inviter faux) : la base
-// décide, la phrase reprend ses règles (précisions du contrat, 11.12.2026). Un
-// patron entre par code seulement avec un facteur vérifié ; le code d'un
-// patron vient du consultant ou de lui-même ; un patron invite qui ne
-// travaille que dans ses maisons. La phrase du patron suit phraseDoubleAuth :
-// les deux changent ensemble le jour où la double authentification s'ouvre aux
-// patrons.
+// décide, la phrase reprend ses règles (précisions du contrat, 11.12.2026). Le
+// code d'un patron vient du consultant ou de lui-même ; un patron invite qui
+// ne travaille que dans ses maisons. Un patron entre par code sans double
+// authentification (décision du 11.12.2026).
 export function raisonSansCodePin(personne, moi) {
-  if (personne?.role === 'patron') {
-    return moi?.role === 'consultant' || String(moi?.id) === String(personne.id)
-      ? "Pour un patron, le code PIN demande la double authentification, ouverte au consultant seul pour l'instant."
-      : 'Seuls le consultant et ce patron peuvent créer son code.';
+  if (personne?.role === 'patron' && moi?.role !== 'consultant' && String(moi?.id) !== String(personne.id)) {
+    return 'Seuls le consultant et ce patron peuvent créer son code.';
   }
   const miennes = (moi?.etablissementIds || []).map(String);
   if (moi?.role === 'patron' && (personne?.etablissementIds || []).some((id) => !miennes.includes(String(id)))) {

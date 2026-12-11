@@ -8727,7 +8727,6 @@ export const UI_GLOSSARY_DE = {
   "Le nom affiché sur la tablette et dans les réglages.": "Der Name, der auf dem Tablet und in den Einstellungen angezeigt wird.",
   "Renommer la tablette": "Tablet umbenennen",
   "Tablette renommée.": "Tablet umbenannt.",
-  "Pour un patron, le code PIN demande la double authentification, ouverte au consultant seul pour l'instant.": "Für einen Chef erfordert der PIN-Code die Zwei-Faktor-Authentifizierung, die vorerst nur dem Berater offensteht.",
   "Seuls le consultant et ce patron peuvent créer son code.": "Nur der Berater und dieser Chef können seinen Code erstellen.",
   "Cette personne travaille aussi dans une maison que vous ne dirigez pas. Son code vient du consultant.": "Diese Person arbeitet auch in einem Haus, das Sie nicht leiten. Ihr Code kommt vom Berater.",
   "Vous ne pouvez pas créer de code pour cette personne.": "Sie können für diese Person keinen Code erstellen.",

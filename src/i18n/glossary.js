@@ -8798,7 +8798,6 @@ export const UI_GLOSSARY = {
   "Le nom affiché sur la tablette et dans les réglages.": "The name shown on the tablet and in the settings.",
   "Renommer la tablette": "Rename the tablet",
   "Tablette renommée.": "Tablet renamed.",
-  "Pour un patron, le code PIN demande la double authentification, ouverte au consultant seul pour l'instant.": "For an owner, the PIN code requires two-factor authentication, which is open to the consultant only for now.",
   "Seuls le consultant et ce patron peuvent créer son code.": "Only the consultant and this owner can create their code.",
   "Cette personne travaille aussi dans une maison que vous ne dirigez pas. Son code vient du consultant.": "This person also works at a venue you do not manage. Their code comes from the consultant.",
   "Vous ne pouvez pas créer de code pour cette personne.": "You cannot create a code for this person.",

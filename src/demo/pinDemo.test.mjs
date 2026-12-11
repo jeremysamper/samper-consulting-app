@@ -57,3 +57,33 @@ test('un nouveau code ferme les sessions de la personne', () => {
 test("une session ouverte avant cette doublure n'est pas coupée", () => {
   assert.equal(sessionPinCoupee({ profiles: [] }, 'hugo'), false);
 });
+
+// Décision du 11.12.2026 : un patron entre par code sans double
+// authentification. Avant, la doublure écartait un profil marqué totp: false.
+function avecPatronSansFacteur() {
+  const { db, poste } = ouvrir();
+  db.profiles.push({ ...profil('marc', 'patron'), totp: false }, profil('jeremy', 'consultant'));
+  return { db, poste };
+}
+
+test('un patron sans facteur est sur la liste et entre par code', () => {
+  const { db, poste } = avecPatronSansFacteur();
+  const liste = fonctionConnexionPin(db, { action: 'personnes', jeton_poste: poste.jeton }, null);
+  assert.ok(liste.personnes.some((p) => p.id === 'marc'));
+  const r = fonctionConnexionPin(db, { action: 'entrer', jeton_poste: poste.jeton, user_id: 'marc', pin: '1357' }, null);
+  assert.equal(r.ok, true);
+  assert.equal(consommerJetonPin(db, r.token_hash), 'marc');
+  assert.equal(sessionPinCoupee(db, 'marc'), false);
+});
+
+test("le code d'un patron sans facteur vient du consultant ou de lui-même", () => {
+  const { db, poste } = avecPatronSansFacteur();
+  const peut = (uid) => RPC.pin_personnes_maison(ctx(db, uid), { p_etablissement_id: 'etab-demo' })
+    .find((p) => p.user_id === 'marc').peut_inviter;
+  assert.equal(peut('jeremy'), true);
+  assert.equal(peut('marc'), true);
+  assert.equal(peut('claire'), false);
+  const { code } = RPC.pin_inviter(ctx(db, 'jeremy', 'aal2'), { p_user_id: 'marc', p_etablissement_id: 'etab-demo' });
+  const r = fonctionConnexionPin(db, { action: 'inscrire', jeton_poste: poste.jeton, code, pin: '4826' }, null);
+  assert.equal(r.ok, true);
+});
