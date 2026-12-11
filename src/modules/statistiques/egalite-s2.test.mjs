@@ -140,16 +140,13 @@ test('haccp : relevés et anomalies font le total du registre, le taux est le si
 });
 
 // ── Inventaire ──
-test("inventaire : stock de la Comptabilité, manques et surplus de l'écran des écarts, en cours exclu", () => {
+test("inventaire : stock de la Comptabilité, en cours exclu ; manques et surplus hors du catalogue (lot B)", () => {
   const inventaires = jeuInventaires();
   const valides = inventaires.filter((i) => i.statut === 'validé');
-  ['jour', 'semaine', 'mois'].forEach((pas) => verifierFlux('inventaire', lire('inventaire', { inventaires }, '2026-01-01', '2026-11-30', pas), {
-    'inventaire.manques': 1, 'inventaire.surplus': 1,
-  }));
+  // Lot B de l'inventaire, B5 : plus de mesure fondée sur un stock attendu.
+  assert.equal(famille('inventaire').mesures.some((m) => m.id === 'inventaire.manques' || m.id === 'inventaire.surplus'), false);
+  ['jour', 'semaine', 'mois'].forEach((pas) => verifierFlux('inventaire', lire('inventaire', { inventaires }, '2026-01-01', '2026-11-30', pas)));
   const lu = lire('inventaire', { inventaires }, '2026-01-01', '2026-11-30', 'mois');
-  const sommeLignes = (f) => valides.reduce((t, i) => t + i.lignes.reduce((u, l) => u + f(Number(l.ecartValeur) || 0), 0), 0);
-  assert.equal(mesure('inventaire.manques').valeur(lu.total).toFixed(2), sommeLignes((v) => Math.min(0, v)).toFixed(2));
-  assert.equal(mesure('inventaire.surplus').valeur(lu.total).toFixed(2), sommeLignes((v) => Math.max(0, v)).toFixed(2));
   assert.equal(mesure('inventaire.comptages').valeur(lu.total), valides.length);
   // Stock : la période vaut son dernier relevé, celui de la Comptabilité à la fin.
   const c = composer({ graphique: { mesures: ['inventaire.stock'] }, mesures: [mesure('inventaire.stock')], tranches: lu.tranches, sources: { points: { inventaire: lu.points }, totaux: { inventaire: lu.total } }, etats: { inventaire: 'ready' }, familles: FAMILLES });
@@ -466,7 +463,7 @@ test('catalogue S2 : nombre de mesures par famille', () => {
   assert.equal(compte('pertes'), 2);
   assert.equal(compte('planning'), 6);
   assert.equal(compte('haccp'), 4);
-  assert.equal(compte('inventaire'), 4);
+  assert.equal(compte('inventaire'), 2); // lot B de l'inventaire : manques et surplus retirés
   assert.equal(compte('groupes'), 3);
   assert.equal(compte('journal'), 1);
   assert.equal(compte('sop'), 4);

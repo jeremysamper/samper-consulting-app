@@ -11,6 +11,7 @@ export interface AlertRule {
   rule_type: string;
   // Discriminant : 'pointage_manquant' | 'haccp_manquant' | 'reservation_non_confirmee'
   //              | 'stock_critique' | 'ventes_inactives' | 'pertes_elevees' | 'personnalisee'
+  //              | 'demandes_en_ligne'
   rule_config: Record<string, unknown>;
   severity: string;          // 'info' | 'warning' | 'critical'
   schedule_type: string;     // 'hourly' | 'daily'

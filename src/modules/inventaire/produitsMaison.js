@@ -28,6 +28,7 @@
 import { buildProduitIndex, describePrixIngredient, resolvePrixProduit, convertPrix } from '../../services/prixResolution.js';
 import { matchIngredient, tokenize } from '../../services/recipeProductMatching.js';
 import { nouvelIdLigne } from './inventaireLignes.js';
+import { arrondi12 } from './unitesInventaire.js';
 
 export const CATEGORIE_MAISON = 'Produits maison';
 const SUFFIXE = ' (maison)';
@@ -203,10 +204,10 @@ export const nomMaison = (recette) => {
   return /maison/i.test(nom) ? nom : nom + SUFFIXE;
 };
 
-// Ligne d'inventaire neuve depuis une fiche. Une préparation se pèse (kg),
-// sauf une fiche sans ingrédient pesable, qui se compte en portions.
+// Ligne d'inventaire neuve depuis une fiche (lot B, L-8) : elle se compte en
+// pièces, une pièce par portion de la fiche, au coût d'une portion.
 export function ligneDepuisRecette(recette, refs, { zone = '' } = {}) {
-  const unite = masseRecette(recette).grammes > 0 ? 'kg' : 'pcs';
+  const unite = 'pcs';
   const { prix } = coutUnitaireRecette(recette, unite, refs);
   return {
     id: nouvelIdLigne(),
@@ -215,7 +216,7 @@ export function ligneDepuisRecette(recette, refs, { zone = '' } = {}) {
     unite,
     stockTheo: 0,
     stockReel: null,
-    prixUnit: prix != null ? +prix.toFixed(4) : 0,
+    prixUnit: prix != null ? arrondi12(prix) : 0,
     recetteId: recette.id,
     recetteNom: recette.nom,
     ...(zone ? { zone } : {}),

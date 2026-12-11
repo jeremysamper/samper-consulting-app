@@ -25,11 +25,11 @@ const MAX_GROUPES = 40;
 export const PHRASES_REGLE = {
   egales: 'Les pourboires sont partagés à parts égales entre les personnes qui ont pointé sur la période.',
   heures: 'Les pourboires sont partagés selon les heures pointées de chacun.',
-  cle: 'Chaque groupe reçoit sa part, puis elle est partagée selon les heures pointées de chacun.',
+  cle: 'Chaque catégorie reçoit sa part, puis elle est partagée selon les heures pointées de chacun.',
 };
 export const RAISONS = {
   sans_regle: "Aucune règle de partage n'est réglée. Vous la réglez dans Réglages, Caisse, Pourboires.",
-  regle_a_revoir: 'La règle de partage ne correspond plus aux groupes du Planning. Vous la corrigez dans Réglages, Caisse, Pourboires.',
+  regle_a_revoir: "La règle de partage ne correspond plus aux catégories de l'équipe. Vous la corrigez dans Réglages, Caisse, Pourboires.",
   sans_heures: 'Aucune heure pointée sur cette période. Le partage ne peut pas se calculer.',
 };
 
@@ -70,10 +70,10 @@ export function versConfigPourboires(regle) {
 // Ce qui empêche d'enregistrer un brouillon de règle, en une phrase, ou null.
 export function refusReglePourboires(brouillon) {
   const groupes = (brouillon?.groupes || []).filter((g) => g && g.id);
-  if (!groupes.length) return 'Cochez au moins un groupe.';
+  if (!groupes.length) return 'Cochez au moins une catégorie.';
   if (brouillon.mode === 'cle') {
     const somme = groupes.reduce((s, g) => s + (Number.isFinite(Number(g.part)) ? Math.round(Number(g.part)) : 0), 0);
-    if (somme !== 100) return "Les parts des groupes doivent faire 100 %.";
+    if (somme !== 100) return 'Les parts des catégories doivent faire 100 %.';
   }
   return null;
 }

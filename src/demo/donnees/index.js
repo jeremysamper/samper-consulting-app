@@ -11,7 +11,7 @@ import {
   genererReservations, genererGroupes, genererPrevisions,
 } from './salle.js';
 import {
-  PLANNING_GROUPES, PLANNING_GROUPE_MEMBRES, ABSENCES, CONTRATS_TRAVAIL, PLANNING_MODELES, genererShifts, genererEchanges,
+  PLANNING_GROUPES, PLANNING_GROUPE_MEMBRES, PLANNING_GROUPE_ROLES, ABSENCES, CONTRATS_TRAVAIL, PLANNING_MODELES, genererShifts, genererEchanges,
   HACCP_ZONES, HACCP_CRENEAUX, HACCP_CTRL_TEMPLATES, HACCP_TRACABILITE, ETIQUETTES_PERSO, genererHaccp,
   genererInventaires, PERTES, COMMANDE_ITEMS, MEP_LISTES, MEP_ITEMS, SOPS, DOCUMENTS, genererMessages,
   PROFILE_CONTACTS, POINTS_REGLAGES, POINTS_CADEAUX, genererPointsMouvements, COMPTA_REGLAGES, CHARGES_FIXES,
@@ -183,6 +183,7 @@ function baseUneMaison() {
     previsions_jour: genererPrevisions(reservations),
     planning_groupes: PLANNING_GROUPES,
     planning_groupe_membres: PLANNING_GROUPE_MEMBRES,
+    planning_groupe_roles: PLANNING_GROUPE_ROLES,
     planning_masques: [],
     planning_modeles: PLANNING_MODELES,
     pointage_postes: [],

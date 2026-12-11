@@ -20,7 +20,7 @@ import { PHRASES_REGLE, refusReglePourboires, versConfigPourboires } from './pou
 const MODES = [
   { id: 'egales', label: 'Parts égales' },
   { id: 'heures', label: 'Selon les heures' },
-  { id: 'cle', label: 'Par groupe' },
+  { id: 'cle', label: 'Par catégorie' },
 ];
 
 // Brouillon tiré de la règle enregistrée : un état par groupe de la maison.
@@ -54,14 +54,14 @@ export default function SectionPourboires({ reglages, regler, groupes = [], stat
     setRefus(null);
   }, [cleRegle, cleGroupes]);
 
-  if (statutGroupes === 'loading') return <p style={st.aide}>Lecture des groupes du Planning…</p>;
+  if (statutGroupes === 'loading') return <p style={st.aide}>Lecture des catégories de l'équipe…</p>;
   if (statutGroupes === 'error') {
-    return <p style={st.aide}>Les groupes du Planning n'ont pas pu être lus. La règle de partage ne peut pas se régler pour le moment.</p>;
+    return <p style={st.aide}>Les catégories de l'équipe n'ont pas pu être lues. La règle de partage ne peut pas se régler pour le moment.</p>;
   }
   if (statutGroupes === 'absent' || !groupes.length) {
     return (
       <div style={st.bloc}>
-        <p style={st.aide}>La règle de partage s'appuie sur les groupes du Planning, Salle et Cuisine par exemple. Créez-les d'abord dans Réglages, Planning, Groupes.</p>
+        <p style={st.aide}>La règle de partage s'appuie sur les catégories de l'équipe, Salle et Cuisine par exemple. Créez-les d'abord dans Réglages, Établissement et équipe, Catégories de l'équipe.</p>
       </div>
     );
   }
@@ -117,7 +117,7 @@ export default function SectionPourboires({ reglages, regler, groupes = [], stat
       <SegmentedTabs tabs={MODES} active={brouillon.mode} onChange={(m) => { setRefus(null); setBrouillon((b) => ({ ...b, mode: m })); }} retourLigne />
       <p style={st.aide}>{PHRASES_REGLE[brouillon.mode]}</p>
 
-      <div style={st.sousTitre}>{brouillon.mode === 'cle' ? 'Groupes qui partagent, et la part de chacun' : 'Groupes qui partagent'}</div>
+      <div style={st.sousTitre}>{brouillon.mode === 'cle' ? 'Catégories qui partagent, et la part de chacune' : 'Catégories qui partagent'}</div>
       <div style={st.liste}>
         {groupes.map((g) => {
           const e = brouillon.groupes[g.id] || { coche: false, part: '' };
@@ -141,7 +141,7 @@ export default function SectionPourboires({ reglages, regler, groupes = [], stat
                     max={100}
                     step={1}
                     value={e.part}
-                    aria-label="Part du groupe en pour cent"
+                    aria-label="Part de la catégorie en pour cent"
                     onChange={(ev) => changerGroupe(g.id, { part: ev.target.value.replace(/[^\d]/g, '').slice(0, 3) })}
                     style={st.champ}
                   />

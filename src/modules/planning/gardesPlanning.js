@@ -19,9 +19,15 @@ export function peutEcrirePlanning(role) {
 export const ROLES_DIRECTION_PLANNING = ['consultant', 'patron'];
 export const estDirectionPlanning = (role) => ROLES_DIRECTION_PLANNING.includes(role);
 
-// Qui ouvre les groupes : qui écrit le planning (les groupes), ou la direction
-// (les comptes de pointage partagés).
+// Qui ouvre les catégories de l'équipe : qui écrit le planning (affecter une
+// personne), ou la direction (les comptes de pointage partagés).
 export const peutOuvrirGroupes = (role) => peutEcrirePlanning(role) || estDirectionPlanning(role);
+
+// Qui crée, renomme, ordonne et supprime les catégories et règle leurs rôles
+// d'office : « Modifier » du planning et le droit d'action categories_equipe
+// (même règle que peut_gerer_categories_equipe() en base, migration
+// 20261211_categories_equipe_schema).
+export const peutGererCategories = (role) => peutEcrirePlanning(role) && canManageModule(role, 'categories_equipe');
 
 // Équipe d'un établissement. equipeEtab : les comptes actifs, hors consultant
 // et patron (qui ne sont pas planifiés). equipe : les personnes, sans les

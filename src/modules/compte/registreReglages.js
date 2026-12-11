@@ -256,7 +256,7 @@ export const SECTIONS = [
     charger: () => import('../planning/SectionsPlanning.jsx').then((m) => ({ default: m.SectionModeles })),
   },
   {
-    id: 'planning_groupes', libelle: 'Planning : groupes', onglet: 'Groupes', detail: 'Salle, Cuisine, groupes ajoutés et comptes de pointage partagés',
+    id: 'planning_groupes', libelle: "Planning : catégories de l'équipe", onglet: 'Catégories', detail: "Salle, Cuisine ou les vôtres, leurs rôles d'office et les comptes de pointage partagés",
     groupe: 'modules', portee: 'maison', module: 'planning',
     garde: (ctx) => ouvreLeModule('planning')(ctx) && peutOuvrirGroupes(ctx.user?.role),
     charger: () => import('../planning/SectionsPlanning.jsx').then((m) => ({ default: m.SectionGroupes })),
