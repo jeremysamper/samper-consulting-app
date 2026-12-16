@@ -2,7 +2,7 @@
 // Edge Function « notifications » : notifications push (Web Push) sur les
 // téléphones et tablettes de l'équipe.
 //
-// Trois événements :
+// Quatre événements :
 // - une nouvelle réservation de table en ligne. La base appelle cette fonction
 //   elle-même (déclencheur push_nouvelle_resa sur reservations, migration
 //   20261002_push_notifications) : peu importe le chemin qui a créé la
@@ -11,7 +11,10 @@
 //   alerts-evaluator (migration 20261027_alertes_notification_push) ;
 // - des plats de la caisse cochés au KDS. La base appelle cette fonction à
 //   chaque ligne qui passe à prêt (déclencheur trg_caisse_ligne_pret_avis,
-//   migration 20261112_caisse_prets_avis) ; les règles sont dans platsPrets.js.
+//   migration 20261112_caisse_prets_avis) ; les règles sont dans platsPrets.js ;
+// - une semaine du planning publiée. La base appelle cette fonction à chaque
+//   publication (déclencheur trg_planning_publication_push, migration
+//   20261216_planning_publications) ; les règles sont dans planningPublie.js.
 //
 // Actions (POST JSON { action, ... }) :
 //   cle            session  → { cle } : clé publique VAPID, pour abonner un
@@ -50,19 +53,26 @@
 //                             dryRun : rien n'est pris, envoyé ni écrit ; rend
 //                             l'aperçu (titre, corps, nombre d'appareils) des
 //                             instances en attente, ou de instanceIds.
+//   planning_publie interne → { publicationId, secret } : prévient les
+//                             destinataires d'une publication du planning
+//                             (planning_publications.destinataires), sur leurs
+//                             appareils abonnés à l'établissement. Prise
+//                             atomique a_envoyer vers en_cours : une
+//                             publication ne part qu'une fois. Sans dryRun.
 //
 // Les abonnements (push_abonnements) sont écrits par l'app sous RLS : un
 // appareil, un utilisateur, un établissement. Un abonnement que le service de
 // push déclare expiré (404 / 410) est supprimé.
 //
 // Sécurité : verify_jwt=false (l'appel de la base n'a pas de session) ; cle et
-// test vérifient eux-mêmes le JWT, nouvelle_resa, alertes et plats_prets le
-// secret interne.
+// test vérifient eux-mêmes le JWT, nouvelle_resa, alertes, plats_prets et
+// planning_publie le secret interne.
 // ================================================================
 import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2';
 import * as webpush from 'jsr:@negrel/webpush@0.5.0';
 import { appliquerCors } from '../_shared/cors.ts';
 import { sujetPush, traiterPlatsPrets, VIBRATION } from './platsPrets.js';
+import { traiterPublication } from './planningPublie.js';
 
 const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -416,6 +426,26 @@ async function traiter(req: Request): Promise<Response> {
     } catch (e) {
       console.error('[notifications] plats_prets', e instanceof Error ? e.message : String(e));
       return json({ error: 'Lecture des avis impossible.' }, 500);
+    }
+  }
+
+  // ── Appel de la base : une semaine du planning publiée ──
+  if (action === 'planning_publie') {
+    const cfg = await lireConfig(sb);
+    if (!cfg || !body.secret || String(body.secret) !== cfg.secret_interne) return json({ error: 'Non autorisé.' }, 401);
+    const publicationId = String(body.publicationId || '');
+    if (!UUID.test(publicationId)) return json({ error: 'Publication invalide.' }, 400);
+    try {
+      const res = await traiterPublication({
+        sb,
+        abonnes: (etabId: string, garde: (p: Profil) => boolean) => abonnesDeLEtab(sb, etabId, garde),
+        envoyer: (appareils: Abonnement[], message: Message) => envoyer(sb, appareils, message),
+      }, publicationId);
+      console.log('[notifications] planning_publie', publicationId, JSON.stringify(res));
+      return json({ ok: true, ...res });
+    } catch (e) {
+      console.error('[notifications] planning_publie', e instanceof Error ? e.message : String(e));
+      return json({ error: 'Lecture de la publication impossible.' }, 500);
     }
   }
 
