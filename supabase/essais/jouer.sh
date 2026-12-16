@@ -13,7 +13,9 @@
 set -euo pipefail
 
 IMAGE="${ESSAI_IMAGE:-public.ecr.aws/supabase/postgres:17.12.0.006}"
-[ "$#" -eq 4 ] || { echo "usage : jouer.sh <schema.sql> <essai.sql> <migration.sql> <inverse.sql>" >&2; exit 2; }
+# Fichiers en plus (facultatifs, après les quatre) : copiés dans le conteneur
+# et nommés :extra1, :extra2... dans l'essai (dossier de données, par exemple).
+[ "$#" -ge 4 ] || { echo "usage : jouer.sh <schema.sql> <essai.sql> <migration.sql> <inverse.sql> [fichier en plus...]" >&2; exit 2; }
 for f in "$@"; do [ -f "$f" ] || { echo "fichier absent : $f" >&2; exit 2; }; done
 
 nom="essai-migration-$(date +%s)"
@@ -38,9 +40,16 @@ docker cp "$1" "$nom:/tmp/essai-schema.sql"
 docker cp "$2" "$nom:/tmp/essai-essai.sql"
 docker cp "$3" "$nom:/tmp/essai-migration.sql"
 docker cp "$4" "$nom:/tmp/essai-inverse.sql"
+extras=()
+i=0
+for f in "${@:5}"; do
+  i=$((i + 1))
+  docker cp "$f" "$nom:/tmp/essai-extra$i.sql"
+  extras+=(-v "extra$i=/tmp/essai-extra$i.sql")
+done
 
 # Git Bash réécrit les chemins /tmp/... : pas pour ces appels, ils visent le conteneur.
 echo "chargement du schéma de la prod dans la base jetable ($IMAGE, sans réseau)"
 MSYS_NO_PATHCONV=1 docker exec "$nom" psql -U supabase_admin -d postgres -X -q -v ON_ERROR_STOP=1 -f /tmp/essai-schema.sql >/dev/null
 MSYS_NO_PATHCONV=1 docker exec "$nom" psql -U supabase_admin -d postgres -X -q -v ON_ERROR_STOP=1 \
-  -v migration=/tmp/essai-migration.sql -v inverse=/tmp/essai-inverse.sql -f /tmp/essai-essai.sql
+  -v migration=/tmp/essai-migration.sql -v inverse=/tmp/essai-inverse.sql ${extras[@]+"${extras[@]}"} -f /tmp/essai-essai.sql
