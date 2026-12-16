@@ -50,16 +50,39 @@ export function jourValide(v) {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
 }
 
-// Adresse d'une photo : https, sans espace ni caractère de contrôle.
+// Longueur en caractères, comme char_length de la base (pas en unités UTF-16).
+export const longueur = (v) => [...v].length;
+
+// Texte qui n'est pas fait que d'espaces (btrim de la base n'ôte que l'espace).
+const nonBlanc = (v) => typeof v === 'string' && /[^ ]/.test(v);
+
+// Adresse d'une photo, même règle que la base (et que les QR) : ASCII visible,
+// sans barre oblique inverse, https://hôte[:port][/...]. La saisie passe par
+// new URL(saisie).href avant d'être posée.
+const PHOTO = /^https:\/\/[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?(?::[0-9]{1,5})?(?:[/?#].*)?$/;
 export function photoValide(v) {
-  return typeof v === 'string' && v.length <= LIMITES.photo && /^https:\/\/[^\s/?#]+[^\s]*$/.test(v)
-    && ![...v].some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127);
+  return typeof v === 'string' && longueur(v) <= LIMITES.photo && /^[!-~]+$/.test(v) && !v.includes('\\') && PHOTO.test(v);
 }
 
-// Montant en CHF : nombre de 0 à 10 000, deux décimales au plus.
+// Adresse saisie ramenée à la forme que la base lit, ou null si illisible.
+export function photoNormalisee(saisie) {
+  const t = typeof saisie === 'string' ? saisie.trim() : '';
+  if (!t) return null;
+  try {
+    const href = new URL(t).href;
+    return photoValide(href) ? href : null;
+  } catch { return null; }
+}
+
+// Montant en CHF : nombre de 0 à 10 000, deux décimales au plus, lues sur le
+// nombre tel qu'il part en JSON (0.1 + 0.2 part avec 17 décimales : refusé,
+// comme la base le refuse).
 export function chfValide(v) {
   if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > LIMITES.chf) return false;
-  return Math.abs(v * 100 - Math.round(v * 100)) < 1e-7;
+  const s = String(v);
+  if (/e/i.test(s)) return v === 0;
+  const decimales = s.split('.')[1];
+  return !decimales || decimales.length <= 2;
 }
 
 // Montant ramené à deux décimales (prix des fiches, saisie), ou null.
@@ -72,10 +95,23 @@ export function arrondiChf(v) {
 const texteDe = (v) => (typeof v === 'string' ? v.trim() : '');
 const estObjet = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
-// Taille du contenu en octets, écrit en JSON (UTF-8).
+// Séparateurs de structure : le texte d'un jsonb met une espace après chaque
+// « : » de clé et chaque « , » entre éléments ou clés.
+function separateurs(v) {
+  if (Array.isArray(v)) return Math.max(0, v.length - 1) + v.reduce((n, x) => n + separateurs(x), 0);
+  if (v !== null && typeof v === 'object') {
+    const cles = Object.keys(v).filter((k) => v[k] !== undefined);
+    return cles.length + Math.max(0, cles.length - 1) + cles.reduce((n, k) => n + separateurs(v[k]), 0);
+  }
+  return 0;
+}
+
+// Taille du contenu en octets, mesurée comme la base (octet_length du texte
+// du jsonb) : JSON.stringify en UTF-8, plus un octet par séparateur.
 export function tailleContenu(contenu) {
   const s = JSON.stringify(contenu ?? null);
-  return typeof TextEncoder !== 'undefined' ? new TextEncoder().encode(s).length : unescape(encodeURIComponent(s)).length;
+  const octets = typeof TextEncoder !== 'undefined' ? new TextEncoder().encode(s).length : unescape(encodeURIComponent(s)).length;
+  return octets + separateurs(contenu ?? null);
 }
 
 // Identifiant neuf (uuid v4). Le navigateur et Node 22 ont crypto.randomUUID.
@@ -144,9 +180,8 @@ export function validerContenu(contenu) {
     clesEnTrop(volet, CLES.volet).forEach((k) => err(`${cv}.${k}`, `${ici} : champ inconnu « ${k} ».`));
     clesManquantes(volet, CLES.volet).forEach((k) => err(`${cv}.${k}`, `${ici} : le champ « ${k} » manque.`));
     if (!estUuid(volet.id)) err(`${cv}.id`, `${ici} : identifiant invalide.`);
-    const titre = texteDe(volet.titre);
-    if (typeof volet.titre !== 'string' || !titre) err(`${cv}.titre`, `${ici} : donnez un titre au volet.`);
-    else if (volet.titre.length > LIMITES.titre) err(`${cv}.titre`, `${ici} : le titre dépasse ${LIMITES.titre} caractères.`);
+    if (!nonBlanc(volet.titre)) err(`${cv}.titre`, `${ici} : donnez un titre au volet.`);
+    else if (longueur(volet.titre) > LIMITES.titre) err(`${cv}.titre`, `${ici} : le titre dépasse ${LIMITES.titre} caractères.`);
     const du = volet.du ?? null;
     const au = volet.au ?? null;
     if (du !== null && !jourValide(du)) err(`${cv}.du`, `${ici} : la date de début est invalide.`);
@@ -163,9 +198,8 @@ export function validerContenu(contenu) {
       clesEnTrop(rubrique, CLES.rubrique).forEach((k) => err(`${cr}.${k}`, `${icr} : champ inconnu « ${k} ».`));
       clesManquantes(rubrique, CLES.rubrique).forEach((k) => err(`${cr}.${k}`, `${icr} : le champ « ${k} » manque.`));
       if (!estUuid(rubrique.id)) err(`${cr}.id`, `${icr} : identifiant invalide.`);
-      const tr = texteDe(rubrique.titre);
-      if (typeof rubrique.titre !== 'string' || !tr) err(`${cr}.titre`, `${icr} : donnez un titre à la rubrique.`);
-      else if (rubrique.titre.length > LIMITES.titre) err(`${cr}.titre`, `${icr} : le titre dépasse ${LIMITES.titre} caractères.`);
+      if (!nonBlanc(rubrique.titre)) err(`${cr}.titre`, `${icr} : donnez un titre à la rubrique.`);
+      else if (longueur(rubrique.titre) > LIMITES.titre) err(`${cr}.titre`, `${icr} : le titre dépasse ${LIMITES.titre} caractères.`);
       if (!Array.isArray(rubrique.articles)) { err(`${cr}.articles`, `${icr} : la liste des articles manque.`); return; }
       if (rubrique.articles.length > LIMITES.articles) err(`${cr}.articles`, `${icr} : ${LIMITES.articles} articles au plus par rubrique.`);
 
@@ -176,15 +210,14 @@ export function validerContenu(contenu) {
         clesEnTrop(article, CLES.article).forEach((k) => err(`${ca}.${k}`, `${ica} : champ inconnu « ${k} ».`));
         clesManquantes(article, CLES.article).forEach((k) => err(`${ca}.${k}`, `${ica} : le champ « ${k} » manque.`));
         if (!estUuid(article.id)) err(`${ca}.id`, `${ica} : identifiant invalide.`);
-        if (article.plat_id !== null && article.plat_id !== undefined && (typeof article.plat_id !== 'string' || !article.plat_id)) {
+        if (article.plat_id !== null && article.plat_id !== undefined && (typeof article.plat_id !== 'string' || !article.plat_id || longueur(article.plat_id) > 200)) {
           err(`${ca}.plat_id`, `${ica} : le plat lié est invalide.`);
         }
-        const nom = texteDe(article.nom);
-        if (typeof article.nom !== 'string' || !nom) err(`${ca}.nom`, `${ica} : donnez un nom à l'article.`);
-        else if (article.nom.length > LIMITES.nom) err(`${ca}.nom`, `${ica} : le nom dépasse ${LIMITES.nom} caractères.`);
+        if (!nonBlanc(article.nom)) err(`${ca}.nom`, `${ica} : donnez un nom à l'article.`);
+        else if (longueur(article.nom) > LIMITES.nom) err(`${ca}.nom`, `${ica} : le nom dépasse ${LIMITES.nom} caractères.`);
         if (article.description !== null && article.description !== undefined) {
           if (typeof article.description !== 'string') err(`${ca}.description`, `${ica} : la description est illisible.`);
-          else if (article.description.length > LIMITES.description) err(`${ca}.description`, `${ica} : la description dépasse ${LIMITES.description} caractères.`);
+          else if (longueur(article.description) > LIMITES.description) err(`${ca}.description`, `${ica} : la description dépasse ${LIMITES.description} caractères.`);
         }
         if (!Array.isArray(article.prix)) err(`${ca}.prix`, `${ica} : la liste des prix manque.`);
         else {
@@ -195,12 +228,12 @@ export function validerContenu(contenu) {
             clesEnTrop(p, CLES.prix).forEach((k) => err(`${cp}.${k}`, `${ica} : prix ${ip + 1}, champ inconnu « ${k} ».`));
             clesManquantes(p, CLES.prix).forEach((k) => err(`${cp}.${k}`, `${ica} : prix ${ip + 1}, le champ « ${k} » manque.`));
             if (typeof p.libelle !== 'string') err(`${cp}.libelle`, `${ica} : prix ${ip + 1}, le libellé est illisible.`);
-            else if (p.libelle.length > LIMITES.libelle) err(`${cp}.libelle`, `${ica} : prix ${ip + 1}, le libellé dépasse ${LIMITES.libelle} caractères.`);
+            else if (longueur(p.libelle) > LIMITES.libelle) err(`${cp}.libelle`, `${ica} : prix ${ip + 1}, le libellé dépasse ${LIMITES.libelle} caractères.`);
             if (!chfValide(p.chf)) err(`${cp}.chf`, `${ica} : prix ${ip + 1}, montant refusé (de 0 à 10 000 CHF, deux décimales au plus).`);
           });
         }
         if (article.photo !== null && article.photo !== undefined && !photoValide(article.photo)) {
-          err(`${ca}.photo`, `${ica} : la photo doit être une adresse https de ${LIMITES.photo} caractères au plus.`);
+          err(`${ca}.photo`, `${ica} : la photo doit être une adresse https sans espace ni accent, de ${LIMITES.photo} caractères au plus.`);
         }
         if (!Array.isArray(article.regimes)) err(`${ca}.regimes`, `${ica} : la liste des régimes manque.`);
         else if (article.regimes.some((r) => !REGIMES.includes(r)) || new Set(article.regimes).size !== article.regimes.length) {
