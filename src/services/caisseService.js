@@ -384,15 +384,18 @@ export async function listAllergenesFiches(etablissementId) {
 }
 
 // Fichier clients pour la recherche de la caisse : nom, prénom, allergies.
-// Les coordonnées ne quittent pas la base.
+// Les coordonnées ne quittent pas la base. Tout le fichier, par pages : le
+// serveur ne rend jamais plus de 1000 lignes, et un client au-delà manquait
+// à la recherche sans le dire.
 export async function listClients(etablissementId) {
-  const { data, error } = await supabase
+  const { data, error } = await toutesLesPages((de, a) => supabase
     .from('resa_clients')
     .select('id, prenom, nom, allergies')
     .eq('etablissement_id', etablissementId)
     .eq('archive', false)
     .order('nom', { ascending: true })
-    .limit(2000);
+    .order('id', { ascending: true })
+    .range(de, a));
   if (error) return { data: null, error: mapError(error, 'Fichier clients illisible. Réessayez.') };
   return { data: data || [], error: null };
 }
