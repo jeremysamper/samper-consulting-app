@@ -456,12 +456,16 @@ export function installLegacySupabase() {
 
     // ─── SHIFTS (planning) ───
     // strict : cf. _readFailed - remonte l'erreur au lieu de renvoyer [].
-    async listShifts(etabId, { strict = false } = {}) {
+    // depuis (inclus) et avant (exclu) : lecture bornée par date du planning
+    // (lot E de l'audit du 09.12.2026), servie par idx_shifts_etab_date.
+    async listShifts(etabId, { strict = false, depuis = null, avant = null } = {}) {
       // Par pages : le serveur ne rend jamais plus de 1000 lignes, et les plus
       // récentes tombaient au-delà (tri par date croissante).
       const { data, error } = await toutesLesPages((de, a) => {
         let q = client.from('shifts').select('*');
         if (etabId) q = q.eq('etablissement_id', etabId);
+        if (depuis) q = q.gte('date', depuis);
+        if (avant) q = q.lt('date', avant);
         return q.order('date').order('debut').order('id').range(de, a);
       });
       if (error) return _readFailed('[listShifts]', error, strict);

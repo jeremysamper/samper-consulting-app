@@ -23,7 +23,7 @@ const finDuMois = (iso) => {
 
 export default function ExportModal({
   semaine, horizon, user, peutExporterEquipe, personnes, groupes, groupeDe, groupeNomDe,
-  shifts, absenceDe, nomDe, etablissement, contrats, onCCNT, onClose,
+  shifts, absenceDe, nomDe, etablissement, contrats, onCCNT, onClose, horairesCouvrent = null, assurerHoraires = null,
 }) {
   const [doc, setDoc] = React.useState(peutExporterEquipe ? 'equipe' : 'personnes');
   const [periode, setPeriode] = React.useState('affichee');
@@ -40,6 +40,10 @@ export default function ExportModal({
       ? [du, au]
       : [semaine, ajouterJours(semaine, horizon * 7 - 1)];
   const periodeOk = debut && fin && debut <= fin;
+  // Lot E de l'audit : la période choisie est lue avant l'export (lecture des
+  // horaires par fenêtre, useHorairesPlanning.js).
+  React.useEffect(() => { if (periodeOk && assurerHoraires) assurerHoraires(debut); }, [periodeOk, debut, assurerHoraires]);
+  const periodeLue = !periodeOk || !horairesCouvrent || horairesCouvrent(debut);
 
   const dansGroupe = (p) => groupe === 'tous' || groupeDe(p.id) === groupe;
   const choisis = personnes.filter(dansGroupe).filter(p => doc !== 'personnes' || personne === 'tous' || p.id === personne);
@@ -124,8 +128,8 @@ export default function ExportModal({
       pied={(
         <>
           <button type="button" style={st.secondaire} onClick={onClose} disabled={enCours}>Annuler</button>
-          <button type="button" style={{ ...st.primaire, opacity: (doc === 'ccnt' || (periodeOk && choisis.length)) && !enCours ? 1 : 0.5 }}
-            onClick={exporter} disabled={enCours || (doc !== 'ccnt' && (!periodeOk || !choisis.length))}>
+          <button type="button" style={{ ...st.primaire, opacity: (doc === 'ccnt' || (periodeOk && choisis.length && periodeLue)) && !enCours ? 1 : 0.5 }}
+            onClick={exporter} disabled={enCours || (doc !== 'ccnt' && (!periodeOk || !choisis.length || !periodeLue))}>
             {enCours ? 'Préparation…' : doc === 'ccnt' ? 'Ouvrir le relevé' : 'Télécharger'}
           </button>
         </>

@@ -29,7 +29,7 @@ const quand = (date, aujourdhui) => {
   return jourLong(date).toLowerCase();
 };
 
-export default function MonPlanning({ userId, shifts, absenceDe, semaineInitiale, aujourdhui, maintenant, solde, onExporter, echanges = null, nomDe = () => '', conges = null, publication = null }) {
+export default function MonPlanning({ userId, shifts, horairesCouvrent = null, assurerHoraires = null, absenceDe, semaineInitiale, aujourdhui, maintenant, solde, onExporter, echanges = null, nomDe = () => '', conges = null, publication = null }) {
   // Échanges de services (lot C2) : sans la migration, echanges.statut vaut
   // 'absent' et rien ne change à l'écran.
   const avecEchanges = echanges?.statut === 'pret';
@@ -45,7 +45,15 @@ export default function MonPlanning({ userId, shifts, absenceDe, semaineInitiale
     setEnCours(null);
     notify(err || succes, err ? 'error' : 'success');
   };
-  const [semaine, setSemaine] = React.useState(semaineInitiale);
+  // Lot E de l'audit : la semaine demandée est lue avant d'être montrée
+  // (lecture des horaires par fenêtre, useHorairesPlanning.js) ; la semaine
+  // d'avant reste à l'écran en attendant.
+  const [semaineDemandee, setSemaine] = React.useState(semaineInitiale);
+  React.useEffect(() => { if (assurerHoraires) assurerHoraires(semaineDemandee); }, [semaineDemandee, assurerHoraires]);
+  const lue = !horairesCouvrent || horairesCouvrent(semaineDemandee);
+  const [semaineVue, setSemaineVue] = React.useState(semaineDemandee);
+  if (lue && semaineVue !== semaineDemandee) setSemaineVue(semaineDemandee);
+  const semaine = lue ? semaineDemandee : semaineVue;
   const mesShifts = shifts.filter(s => s.userId === userId);
   const jours = Array.from({ length: 7 }, (_, i) => ajouterJours(semaine, i));
   const totalSemaine = mesShifts
@@ -100,13 +108,13 @@ export default function MonPlanning({ userId, shifts, absenceDe, semaineInitiale
       )}
 
       <div style={s.navigation}>
-        <button type="button" style={s.fleche} onClick={() => setSemaine(ajouterJours(semaine, -7))} aria-label="Semaine précédente">‹</button>
+        <button type="button" style={s.fleche} onClick={() => setSemaine(x => ajouterJours(x, -7))} aria-label="Semaine précédente">‹</button>
         <div style={s.periode}>
           <h3 style={s.periodeTitre}>Semaine {libellePeriode(jours[0], jours[6])}</h3>
           <div style={s.total}>{totalSemaine ? `${formatDuree(totalSemaine)} prévues` : 'Aucun horaire'}</div>
           <EtatPublicationEmploye etat={etatPublication} />
         </div>
-        <button type="button" style={s.fleche} onClick={() => setSemaine(ajouterJours(semaine, 7))} aria-label="Semaine suivante">›</button>
+        <button type="button" style={s.fleche} onClick={() => setSemaine(x => ajouterJours(x, 7))} aria-label="Semaine suivante">›</button>
       </div>
       {semaine !== semaineInitiale && (
         <button type="button" style={s.retour} onClick={() => setSemaine(semaineInitiale)}>Revenir à cette semaine</button>
