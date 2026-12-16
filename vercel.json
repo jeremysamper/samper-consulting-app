@@ -4,7 +4,7 @@
   "cleanUrls": true,
   "headers": [
     {
-      "source": "/((?!reserver/|table/|carte/|q/|components/|index.html|demo$|demo\\.html$).*)",
+      "source": "/((?!reserver/|table/|carte/|q/|menu/|components/|index.html|demo$|demo\\.html$).*)",
       "headers": [
         { "key": "X-Content-Type-Options", "value": "nosniff" },
         { "key": "X-Frame-Options", "value": "DENY" },
@@ -78,6 +78,18 @@
       ]
     },
     {
+      "source": "/menu/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "X-Frame-Options", "value": "DENY" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+        { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=(), payment=()" },
+        { "key": "Strict-Transport-Security", "value": "max-age=63072000; includeSubDomains; preload" },
+        { "key": "X-Robots-Tag", "value": "noindex" },
+        { "key": "Content-Security-Policy", "value": "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' https://ppmtoiqgajwcdkbnrcll.supabase.co; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" }
+      ]
+    },
+    {
       "source": "/widget-carte.js",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=3600, must-revalidate" },
@@ -144,6 +156,12 @@
     { "source": "/q/:espace/:code/", "destination": "/api/q?espace=:espace&code=:code" },
     { "source": "/q", "destination": "/api/q" },
     { "source": "/q/(.*)", "destination": "/api/q" },
+    { "source": "/menu/:espace", "destination": "/api/menu?espace=:espace" },
+    { "source": "/menu/:espace/", "destination": "/api/menu?espace=:espace" },
+    { "source": "/menu/:espace/:langue", "destination": "/api/menu?espace=:espace&langue=:langue" },
+    { "source": "/menu/:espace/:langue/", "destination": "/api/menu?espace=:espace&langue=:langue" },
+    { "source": "/menu", "destination": "/api/menu" },
+    { "source": "/menu/(.*)", "destination": "/api/menu" },
     { "source": "/(.*)", "destination": "/index.html" }
   ],
   "crons": [
