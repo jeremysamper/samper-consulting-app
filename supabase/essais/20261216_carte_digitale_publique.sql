@@ -7,11 +7,15 @@
 --     supabase/essais/20261216_carte_digitale_publique.prerequis.sql \
 --     supabase/migrations/20261216_qr_permanents.sql \
 --     supabase/migrations/20261216_qr_maintenance.sql \
---     supabase/migrations/20261216_carte_digitale.sql
+--     supabase/migrations/20261216_carte_digitale.sql \
+--     supabase/migrations/20261216_carte_digitale_publique_cible.sql \
+--     supabase/migrations/20261216_carte_digitale_publique_cible.rollback.sql
 -- <schema.sql> : export du schéma de la prod du 02.12.2026 (hors dépôt).
 -- Prérequis, tous en production et absents de l'export : user_peut_ouvrir
 -- (:extra1), carte_traductions (:extra2), lots 1 et 2 de la carte digitale
--- (:extra3 à :extra5). L'essai compare leurs empreintes à celles de la prod
+-- (:extra3 à :extra5). Le correctif D-6 du brief amendé (:extra6) se joue
+-- après la migration, son inverse (:extra7) avant celui de la migration.
+-- L'essai compare les empreintes des prérequis à celles de la prod
 -- (relevées le 16.12.2026 en lecture seule, retours chariot retirés).
 -- Jamais sur la prod : l'essai refuse de tourner s'il reconnaît une maison
 -- réelle. La migration est jouée sous postgres, comme en prod. Les appels
@@ -137,7 +141,7 @@ create function essai.objets_presents() returns int language sql stable as $f$
             and p.proname in ('carte_digitale_publique', 'carte_digitale_identite_valide'))
        + (select count(*)::int from pg_attribute a where a.attrelid = 'public.espaces_publics'::regclass
             and a.attname = 'identite' and not a.attisdropped)
-       + (select count(*)::int from pg_constraint c where c.conname in ('espaces_publics_identite_forme', 'qr_liens_cible_carte_digitale'));
+       + (select count(*)::int from pg_constraint c where c.conname = 'espaces_publics_identite_forme');
 $f$;
 create function essai.md5f(p_fn text) returns text language sql stable as $f$
   select md5(replace(pg_get_functiondef(p_fn::regprocedure), chr(13), ''));
@@ -352,13 +356,18 @@ select essai.verifier('départ : aucun objet de la migration', essai.objets_pres
 begin;
 set local role postgres;
 \i :migration
+\i :extra6
 commit;
-select essai.verifier('migration appliquée : 2 fonctions, 1 colonne, 2 contraintes', essai.objets_presents() = 5, essai.objets_presents()::text) \g /dev/null
+select essai.verifier('migration et correctif appliqués : 2 fonctions, 1 colonne, 1 contrainte, sans cible_url nulle imposée', essai.objets_presents() = 4, essai.objets_presents()::text) \g /dev/null
 begin;
 set local role postgres;
 \i :migration
+\i :extra6
 commit;
-select essai.verifier('migration rejouée : acceptée, mêmes objets', essai.objets_presents() = 5, essai.objets_presents()::text) \g /dev/null
+select essai.verifier('migration rejouée : acceptée, mêmes objets', essai.objets_presents() = 4, essai.objets_presents()::text) \g /dev/null
+select essai.verifier('correctif : aucune contrainte cible_url nulle, garde du type url inchangée',
+  not exists (select 1 from pg_constraint where conname = 'qr_liens_cible_carte_digitale')
+  and essai.md5c('public.qr_liens', 'qr_liens_cible_url') = '280d15e32a85d87660d5d29e73da8e75') \g /dev/null
 
 -- ----------------------------------------------------------------------------
 -- 4. Relecture statique.
@@ -625,18 +634,17 @@ select essai.verifier('qr url inchangé : ok et cible', essai.qr('maison-a', 'ca
 select essai.verifier('type refusé (23514) : ' || x.nom,
   essai.etat(essai.ecrire(essai.m('patron_a'), format(
     $$update public.qr_liens set type_cible = %L, cible_url = %L where etablissement_id = 'essai-a' and code = 'carte'$$, x.t, x.u))) = '23514')
-  from (values ('carte_digitale avec adresse', 'carte_digitale', 'https://a.example.ch/carte'),
-               ('carte_imprimee', 'carte_imprimee', null),
+  from (values ('carte_imprimee', 'carte_imprimee', null),
                ('url sans adresse', 'url', null)) as x(nom, t, u) \g /dev/null
 
 select essai.noter('r', essai.ecrire(essai.m('serveur_a'),
-  $$update public.qr_liens set type_cible = 'carte_digitale', cible_url = null where etablissement_id = 'essai-a' and code = 'carte'$$)::text) \g /dev/null
+  $$update public.qr_liens set type_cible = 'carte_digitale' where etablissement_id = 'essai-a' and code = 'carte'$$)::text) \g /dev/null
 select essai.verifier('carte_digitale : serveur refusé (aucune ligne)', essai.n(essai.j('r')) = 0, essai.m('r')) \g /dev/null
 select essai.noter('r', essai.ecrire(essai.m('patron_a'),
-  $$update public.qr_liens set type_cible = 'carte_digitale', cible_url = null where etablissement_id = 'essai-a' and code = 'carte'$$)::text) \g /dev/null
+  $$update public.qr_liens set type_cible = 'carte_digitale' where etablissement_id = 'essai-a' and code = 'carte'$$)::text) \g /dev/null
 select essai.verifier('carte_digitale : patron de A accepté', essai.n(essai.j('r')) = 1, essai.m('r')) \g /dev/null
 select essai.verifier('carte_digitale : historique écrit (type et cible)',
-  (select h.apres ->> 'type_cible' = 'carte_digitale' and h.apres -> 'cible_url' = 'null'::jsonb
+  (select h.apres ->> 'type_cible' = 'carte_digitale' and h.apres ->> 'cible_url' = 'https://a.example.ch/carte'
           and h.avant ->> 'cible_url' = 'https://a.example.ch/carte'
      from public.qr_liens_historique h join public.qr_liens l on l.id = h.lien_id
     where l.etablissement_id = 'essai-a' and l.code = 'carte' order by h.created_at desc limit 1)) \g /dev/null
@@ -664,6 +672,17 @@ select essai.verifier('qr carte_digitale désactivé : inactif (priorité gardé
 update public.qr_liens set actif = true where etablissement_id = 'essai-a' and code = 'carte';
 select essai.verifier('qr : aucun passage compté en maintenance ni désactivé',
   (select sum(p.nombre) from public.qr_passages p) = 2) \g /dev/null
+
+select essai.noter('r', essai.ecrire(essai.m('patron_a'),
+  $$update public.qr_liens set type_cible = 'url' where etablissement_id = 'essai-a' and code = 'carte'$$)::text) \g /dev/null
+select essai.verifier('retour à l''adresse web d''un geste : accepté', essai.n(essai.j('r')) = 1, essai.m('r')) \g /dev/null
+select essai.verifier('retour à l''adresse web : la cible gardée sert',
+  essai.qr('maison-a', 'carte', false) = '{"statut": "ok", "cible": "https://a.example.ch/carte"}'::jsonb) \g /dev/null
+select essai.verifier('carte_digitale sans adresse : accepté aussi',
+  essai.n(essai.ecrire(essai.m('patron_a'),
+    $$update public.qr_liens set type_cible = 'carte_digitale', cible_url = null where etablissement_id = 'essai-a' and code = 'carte'$$)) = 1) \g /dev/null
+select essai.verifier('carte_digitale sans adresse : ok et menu',
+  essai.qr('maison-a', 'carte', false) = '{"statut": "ok", "menu": "maison-a"}'::jsonb) \g /dev/null
 
 update public.qr_liens set type_cible = 'carte_digitale', cible_url = null where etablissement_id = 'essai-d' and code = 'carte';
 select essai.verifier('qr carte_digitale sans version en ligne (programmée seulement) : inactif, rien compté',
@@ -730,11 +749,12 @@ delete from public.carte_digitale_suggestions where etablissement_id = 'essai-e'
 \set ON_ERROR_STOP 0
 begin;
 set local role postgres;
+\i :extra7
 \i :inverse
 commit;
 \set ON_ERROR_STOP 1
 select essai.verifier('retour arrière refusé avec des liens carte_digitale : rien retiré',
-  essai.objets_presents() = 5) \g /dev/null
+  essai.objets_presents() = 4) \g /dev/null
 
 update public.qr_liens set type_cible = 'url', cible_url = 'https://a.example.ch/carte' where etablissement_id = 'essai-a' and code = 'carte';
 update public.qr_liens set type_cible = 'url', cible_url = 'https://c.example.ch/carte' where etablissement_id = 'essai-c' and code = 'carte';
@@ -742,6 +762,7 @@ update public.qr_liens set type_cible = 'url', cible_url = 'https://d.example.ch
 
 begin;
 set local role postgres;
+\i :extra7
 \i :inverse
 commit;
 select essai.verifier('retour arrière : plus aucun objet de la migration', essai.objets_presents() = 0, essai.objets_presents()::text) \g /dev/null
@@ -754,17 +775,20 @@ select essai.verifier('retour arrière : qr url rend la même réponse',
   essai.qr('maison-a', 'carte', false) = '{"statut": "ok", "cible": "https://a.example.ch/carte"}'::jsonb) \g /dev/null
 begin;
 set local role postgres;
+\i :extra7
 \i :inverse
 commit;
 select essai.verifier('retour arrière rejoué : accepté', essai.objets_presents() = 0) \g /dev/null
 begin;
 set local role postgres;
 \i :migration
+\i :extra6
 commit;
 select essai.verifier('migration reposée après le retour arrière, identités nulles',
-  essai.objets_presents() = 5 and (select count(*) from public.espaces_publics where identite is not null) = 0) \g /dev/null
+  essai.objets_presents() = 4 and (select count(*) from public.espaces_publics where identite is not null) = 0) \g /dev/null
 begin;
 set local role postgres;
+\i :extra7
 \i :inverse
 commit;
 select essai.verifier('fin : état de départ', essai.objets_presents() = 0) \g /dev/null
