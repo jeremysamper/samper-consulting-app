@@ -2679,11 +2679,15 @@ export function installLegacySupabase() {
     async listProduits(etabId, { strict = false } = {}) {
       try {
         return await _cachedRead('produits', etabId, async () => {
-          let q = client.from('produits')
-            .select(`*, fournisseurs(nom), produit_fournisseurs(id,fournisseur_id,prix_achat,conditionnement,quantite_cond,unite_cond,prix_unitaire,est_principal,reference,fournisseurs(nom))`)
-            .order('categorie').order('nom');
-          if (etabId) q = q.eq('etablissement_id', etabId);
-          const { data, error } = await q;
+          // Par pages : le serveur ne rend jamais plus de 1000 lignes, et la
+          // maison la plus fournie en compte déjà plus de 800.
+          const { data, error } = await toutesLesPages((de, a) => {
+            let q = client.from('produits')
+              .select(`*, fournisseurs(nom), produit_fournisseurs(id,fournisseur_id,prix_achat,conditionnement,quantite_cond,unite_cond,prix_unitaire,est_principal,reference,fournisseurs(nom))`)
+              .order('categorie').order('nom').order('id');
+            if (etabId) q = q.eq('etablissement_id', etabId);
+            return q.range(de, a);
+          });
           if (error) throw error;
           return (data || []).map(r => this.mapProduitFromDB(r));
         });
