@@ -1,7 +1,7 @@
 import React from 'react';
 import { getDemoData, getPermissionsForRole } from '../../data/demoData.js';
-import { confirmLegacy, getBrowserWindow, notifyLegacy, readLegacyStorage } from '../../legacy/legacyApi.js';
-import { LibellesHoraires, libellesHoraires } from './ShiftCell.jsx';
+import { getBrowserWindow, readLegacyStorage } from '../../legacy/legacyApi.js';
+import { libellesHoraires } from './ShiftCell.jsx';
 import { useGrilleClavier } from './useGrilleClavier.js';
 import { pls } from './Planning.styles.js';
 import { userDisplay } from '../../utils/userDisplay.js';
@@ -11,68 +11,48 @@ import SegmentedTabs from '../../components/ui/SegmentedTabs.jsx';
 import { ouvrirCompte, ouvrirDossier } from '../../services/navigationService.js';
 import { DOSSIERS_MODULES, peutOuvrirDocuments, peutReglerVisibilite } from '../documents/gardesDocuments.js';
 import { peutOuvrirSection } from '../../components/ui/BoutonRegler.jsx';
-import { punchOnlineOrQueue } from '../../services/offline/punchSync.js';
 import { useAbsences } from '../../hooks/useAbsences.js';
 import { absenceDe, metaMotif } from '../../utils/absences.js';
-import { zurichClock, zurichLundi, zurichToday } from '../../utils/zurichTime.js';
+import { zurichLundi, zurichToday } from '../../utils/zurichTime.js';
 import { useEchanges } from './echanges.js';
-import AbsencesModal from './AbsencesModal.jsx';
-import ATraiter from './ATraiter.jsx';
-import SaisieRapide from './SaisieRapide.jsx';
-import DupliquerModal from './DupliquerModal.jsx';
-import DupliquerVersModal from './DupliquerVersModal.jsx';
-import FantomeHoraire from './FantomeHoraire.jsx';
-import BandeauAnnuler from './BandeauAnnuler.jsx';
 import BandeauNonActualise from '../previsions/BandeauNonActualise.jsx';
 import { useEcrituresHoraires } from './useEcrituresHoraires.js';
 import { indexerHoraires } from './indexHoraires.js';
 import { useHorairesPlanning } from './useHorairesPlanning.js';
-import { besoinPlanning, besoinReprendre, contexteEcriture } from './fenetreHoraires.js';
+import { besoinPlanning, contexteEcriture } from './fenetreHoraires.js';
 import { useGlisserHoraires } from './useGlisserHoraires.js';
 import { lireCase, regleDepot } from './planningGlisser.js';
-import ExportModal from './ExportModal.jsx';
-import MonPlanning from './MonPlanning.jsx';
-import { Fenetre } from './planningUi.jsx';
-import { ajouterJours as ajouterJoursIso, formatDuree, libelleModele } from './planningModeles.js';
+import { formatDuree, libelleModele } from './planningModeles.js';
 import { controleHoraire } from './controleHoraire.js';
 import { usePlanningMasques } from '../../hooks/usePlanningMasques.js';
 import { usePlanningGroupes } from '../../hooks/usePlanningGroupes.js';
 import { usePlanningModeles } from '../../hooks/usePlanningModeles.js';
-import { messageErreur } from '../../utils/messageErreur.js';
 import EcranTache from '../../components/parcours/EcranTache.jsx';
 import { ECRAN_ACCUEIL, useEcranModule } from '../../components/parcours/useEcranModule.js';
 import { useDemandeEcran } from '../../services/demandeEcran.js';
-import { envoyerHorsPlanning, horaireHorsPlanning } from './pointageDuJour.js';
-import { equipeDuPlanning, heuresContractuelles, peutEcrirePlanning } from './gardesPlanning.js';
-import MasquesModal from './MasquesModal.jsx';
+import { equipeDuPlanning, peutEcrirePlanning } from './gardesPlanning.js';
 import { useReglagesMaison } from '../../hooks/useReglagesMaison.js';
-import { MESSAGE_BORNE, estRefusBorne } from './borne/borneLogique.js';
 import { maisonFermee, periodeDe } from '../../utils/reglagesMaison.js';
 import { useContrats } from './contratsService.js';
-import { calcHeures, periodeEnCours, soldePersonne } from './soldesHeures.js';
-import { TEXTES_CCNT, analyserEquipe, constatsParCase, decaler as decalerCcnt, infractionsCreees, lundiDe as lundiCcnt } from './conformiteCcnt.js';
-import { ConfirmationCcnt, PanneauCcnt } from './ConformiteCcnt.jsx';
-import { constatsDelai, etatBarre, etatEmploye, etatSemaine, marquesChangement, semainesDes } from './publicationPlanning.js';
+import { periodeEnCours, soldePersonne } from './soldesHeures.js';
 import { usePublicationsPlanning } from './usePublicationsPlanning.js';
 import { estDirection } from '../comptabilite/gardesCompta.js';
 import { readText, writeText } from '../../utils/storage.js';
 import { ecranOuvert } from '../statistiques/gardesStatistiques.js';
 import { isModuleActiveForEtab } from '../moduleConfig.js';
-import { CLE_REMPLACEMENTS, FenetreRemplacer, peutRemplacer, useRemplacements } from '../remplacements/index.js';
-import PlanningTelephone from './PlanningTelephone.jsx';
+import { CLE_REMPLACEMENTS, peutRemplacer, useRemplacements } from '../remplacements/index.js';
 import { DATE_ISO } from './planningAides.jsx';
-import PointageJour from './PointageJour.jsx';
-import GrillePlanning from './GrillePlanning.jsx';
-import FenetreDetail from './FenetreDetail.jsx';
-import FenetreHoraire from './FenetreHoraire.jsx';
-import ReleveCcnt from './ReleveCcnt.jsx';
-import SaisieGroupee from './SaisieGroupee.jsx';
 import PlanningAccueil from './PlanningAccueil.jsx';
 import ActionsEcran from './ActionsEcran.jsx';
-
-// Coût du personnel (direction seulement) : chargé à la demande, la lecture de
-// la Comptabilité ne part que pour qui voit les salaires.
-const CarteCoutPersonnel = React.lazy(() => import('./CarteCoutPersonnel.jsx'));
+import { useConfirmationCcnt } from './useConfirmationCcnt.js';
+import { filtreDesGroupes } from './filtreGroupes.js';
+import { actionsPointage } from './actionsPointage.js';
+import { ouvertureFenetres } from './ouvertureFenetres.js';
+import { actionsSelection } from './actionsSelection.js';
+import { useCompositionGrille } from './useCompositionGrille.jsx';
+import { useHeuresEquipe } from './useHeuresEquipe.js';
+import ContenuPlanning from './ContenuPlanning.jsx';
+import FenetresPlanning from './FenetresPlanning.jsx';
 
 // ─────────────────────────────────────────────────────
 // PLANNING & POINTAGE - Module unifié, par établissement, responsive
@@ -237,45 +217,12 @@ const Planning = ({ user, etablissement, initialTab }) => {
     }
   }, [estComptePoste, initialTab, setEcran]);
 
-  // ─── Groupes : filtre et sections ───
-  // Un compte partagé qui ne gère pas le planning ne voit au pointage que ses
-  // groupes ; partout ailleurs, tous les groupes.
-  const groupesPointage = groupesActifs && estComptePoste && !canWrite
-    ? groupesEtab.groupes.filter(g => mesGroupesPoste.has(g.id))
-    : groupesEtab.groupes;
-  const groupesProposes = activeTab === 'pointage' ? groupesPointage : groupesEtab.groupes;
-  const aSansGroupe = groupesActifs && employees.some(e => !groupeDeId(e.id));
-  const restreintPoste = activeTab === 'pointage' && groupesActifs && estComptePoste && !canWrite;
-  const groupeParDefaut = activeTab === 'planning' && groupesActifs && groupesProposes.length > 1
-    ? (groupesProposes.find(g => g.id === groupeDeId(user.id)) || groupesProposes[0]).id
-    : 'tous';
-  const filtreEffectif = groupeFiltre == null
-    ? groupeParDefaut
-    : groupeFiltre !== 'tous' && !groupesProposes.some(g => g.id === groupeFiltre) && groupeFiltre !== 'sans'
-      ? 'tous' : groupeFiltre;
-  const passeFiltre = (userId) => {
-    if (!groupesActifs) return true;
-    const gid = groupeDeId(userId);
-    if (restreintPoste && userId !== user.id && !mesGroupesPoste.has(gid)) return false;
-    if (filtreEffectif === 'tous') return true;
-    if (filtreEffectif === 'sans') return !gid;
-    return gid === filtreEffectif;
-  };
-  // Découpe une liste en sections par groupe (ordre des groupes, « Sans groupe »
-  // à la fin). Sans groupes ou avec un filtre posé : une seule section sans titre.
-  const enSections = (items, userIdOf) => {
-    if (!groupesActifs || filtreEffectif !== 'tous') return [{ id: null, nom: null, items }];
-    const sections = groupesEtab.groupes.map(g => ({ id: g.id, nom: g.nom, items: items.filter(it => groupeDeId(userIdOf(it)) === g.id) }));
-    sections.push({ id: 'sans', nom: 'Sans catégorie', items: items.filter(it => !groupeDeId(userIdOf(it))) });
-    return sections.filter(s => s.items.length > 0);
-  };
-  const ongletsGroupes = groupesActifs && (groupesProposes.length + (aSansGroupe && !restreintPoste ? 1 : 0)) > 1
-    ? [
-        { id: 'tous', label: restreintPoste ? 'Mes catégories' : 'Tous' },
-        ...groupesProposes.map(g => ({ id: g.id, label: g.nom })),
-        ...(aSansGroupe && !restreintPoste ? [{ id: 'sans', label: 'Sans catégorie' }] : []),
-      ]
-    : null;
+  const {
+    enSections, filtreEffectif, ongletsGroupes, passeFiltre
+  } = filtreDesGroupes({
+    activeTab, canWrite, employees, estComptePoste, groupeDeId, groupeFiltre, groupesActifs,
+    groupesEtab, mesGroupesPoste, user
+  });
 
   // Absences de l'équipe (congé, formation, absence), posées par la direction
   // ou demandées par l'employé puis acceptées (lot L5). absencesEtab.absences
@@ -358,34 +305,11 @@ const Planning = ({ user, etablissement, initialTab }) => {
   // grille vient de conformiteCcnt.js.
   const maison = useReglagesMaison(etabId);
 
-  // ─── Conformité CCNT (conformiteCcnt.js) ───
-  // Avant chaque écriture d'horaires : les infractions que l'écriture crée.
-  // Aucune : true tout de suite, l'écriture part comme avant. Sinon la fenêtre
-  // ConfirmationCcnt les nomme et la promesse rend la réponse. Ni blocage ni
-  // motif stocké. Toutes les absences comptent (une personne masquée garde ses
-  // règles).
-  const absencesCcnt = absencesEtab.status === 'absent' ? [] : absencesEtab.absences;
-  const reglagesCcnt = { heuresSemaine: heuresContractuelles(etablissement), saisonnier: etablissement?.type === 'saisonnier' };
-  const ccntRef = React.useRef(null);
-  ccntRef.current = { existants: planningEtab, absences: absencesCcnt, ...reglagesCcnt };
-  const [confirmationCcnt, setConfirmationCcnt] = React.useState(null);
-  const confirmationCcntRef = React.useRef(null);
-  const confirmerCcnt = React.useCallback((projet) => {
-    const infractions = infractionsCreees({ ...ccntRef.current, ...projet });
-    if (!infractions.length) return true;
-    // Une demande encore ouverte (double geste) vaut un retour sans enregistrer.
-    confirmationCcntRef.current?.resolve(false);
-    return new Promise((resolve) => {
-      confirmationCcntRef.current = { infractions, resolve };
-      setConfirmationCcnt(confirmationCcntRef.current);
-    });
-  }, []);
-  const repondreCcnt = React.useCallback((ok) => {
-    const demande = confirmationCcntRef.current;
-    confirmationCcntRef.current = null;
-    setConfirmationCcnt(null);
-    demande?.resolve(ok);
-  }, []);
+  const {
+    absencesCcnt, confirmationCcnt, confirmerCcnt, reglagesCcnt, repondreCcnt
+  } = useConfirmationCcnt({
+    absencesEtab, etablissement, planningEtab
+  });
 
   // Écritures des gestes de la grille (modèle posé, glisser, duplication) et
   // leur retour arrière : useEcrituresHoraires.js.
@@ -423,109 +347,21 @@ const Planning = ({ user, etablissement, initialTab }) => {
     return Number(h) < 0 ? `${Number(h).toFixed(1)} h` : formatDuree(h);
   };
 
-  // ─── Calculs heures par employé ───
-  // Semaine = total des 7 jours affichés (DAYS) - change avec la navigation hebdo.
-  // Mois = total du mois calendaire de selectedDate - change avec la navigation hebdo.
-  // Tous les hooks doivent rester au top niveau du composant (pas après early return).
-  const weeklyHoursByUser = React.useMemo(() => {
-    const out = {};
-    employees.forEach(emp => {
-      let total = 0;
-      DAYS.forEach(d => {
-        indexEtab.duJour(emp.id, d.date).forEach(sh => {
-          const h = parseFloat(calcHeures(sh.debut, sh.fin, sh.pause));
-          if (!isNaN(h)) total += h;
-        });
-      });
-      out[emp.id] = total;
-    });
-    return out;
-  }, [employees, DAYS, indexEtab]);
+  const {
+    monthlyHoursByUser, weeklyHoursByUser
+  } = useHeuresEquipe({
+    DAYS, employees, indexEtab, selectedDate
+  });
 
-  const monthlyHoursByUser = React.useMemo(() => {
-    // Mois calendaire de selectedDate (premier jour de la semaine affichée)
-    const ref = new Date(selectedDate + 'T12:00:00');
-    const year = ref.getFullYear();
-    const month = ref.getMonth(); // 0-indexed
-    const out = {};
-    employees.forEach(emp => {
-      let total = 0;
-      indexEtab.dePersonne(emp.id).forEach(sh => {
-        const d = new Date(sh.date + 'T12:00:00');
-        if (d.getFullYear() === year && d.getMonth() === month) {
-          const h = parseFloat(calcHeures(sh.debut, sh.fin, sh.pause));
-          if (!isNaN(h)) total += h;
-        }
-      });
-      out[emp.id] = total;
-    });
-    return out;
-  }, [employees, indexEtab, selectedDate]);
-
-  // ─── Grille, lot L5 (composition de l'écran 11) ───
-  // Lignes affichées (masques et filtre de groupe), leurs horaires, la ligne
-  // « À pourvoir », les heures dues sous chaque nom et le total du jour en
-  // pied. Le coût par jour vient de la carte du coût du personnel (direction
-  // seule, onParJour) : la grille ne lit rien de la Comptabilité.
-  const joursGrille = DAYS.map(d => d.date);
-  const debutGrille = joursGrille[0];
-  const finGrille = joursGrille[joursGrille.length - 1];
-  const lignesGrille = employees.filter(e => passeFiltre(e.id));
-  const cleLignesGrille = lignesGrille.map(e => e.id).join(',');
-  const shiftsGrille = React.useMemo(() => {
-    const ids = new Set(cleLignesGrille ? cleLignesGrille.split(',') : []);
-    return planningEtab.filter(s => ids.has(s.userId));
-  }, [planningEtab, cleLignesGrille]);
-  const [coutJours, setCoutJours] = React.useState(null);
-  // Ce que la carte du coût ne compte pas : un groupe filtré, des personnes
-  // masquées qui ont des horaires sur la période.
-  const masquesAvecHoraires = planningEtab.some(s => estMasque(s.userId) && s.date >= debutGrille && s.date <= finGrille);
-  const porteeCout = [
-    groupesActifs && filtreEffectif !== 'tous' && (filtreEffectif === 'sans'
-      ? <span key="g">Personnes sans catégorie seulement.</span>
-      : <React.Fragment key="g"><span>Catégorie affichée seulement :</span> <span data-no-translate>{groupesEtab.groupes.find(g => g.id === filtreEffectif)?.nom || ''}</span>.</React.Fragment>),
-    masquesAvecHoraires && <span key="m">Sans les personnes masquées du planning.</span>,
-  ].filter(Boolean);
-
-  // Constats de conformité CCNT de la période affichée, pour qui écrit le
-  // planning : la grille (semaines affichées) ou, au téléphone, la semaine du
-  // jour lu. Marques par case et panneau « Conformité CCNT ».
-  const periodeCcnt = isMobile
-    ? { debut: lundiCcnt(mobileDate), fin: decalerCcnt(lundiCcnt(mobileDate), 6) }
-    : { debut: DAYS[0]?.date, fin: DAYS[DAYS.length - 1]?.date };
-  const constatsCcnt = React.useMemo(() => (canWrite && periodeCcnt.debut ? analyserEquipe({
-    userIds: employees.map(e => e.id),
-    shifts: planningEtab,
-    absences: absencesCcnt,
-    debut: periodeCcnt.debut,
-    fin: periodeCcnt.fin,
-    ...reglagesCcnt,
-  }) : []), [canWrite, employees, planningEtab, absencesCcnt, periodeCcnt.debut, periodeCcnt.fin, reglagesCcnt.heuresSemaine, reglagesCcnt.saisonnier]);
-  const constatsCcntCase = React.useMemo(() => constatsParCase(constatsCcnt), [constatsCcnt]);
-
-  // Publication (lot C de l'audit), pour qui écrit le planning : les semaines
-  // que touchent les jours affichés, ou au téléphone la semaine du jour lu.
-  // L'état et le bouton de la barre, la marque des horaires changés depuis la
-  // publication, le point CCNT du délai de deux semaines. Les écarts se
-  // comptent sur tous les horaires de la maison, comme l'instantané de la base.
-  const cleSemainesPub = (isMobile ? [lundiCcnt(mobileDate)] : semainesDes(joursGrille)).join(',');
-  const etatsPub = React.useMemo(() => (canWrite && publicationPrete && cleSemainesPub
-    ? cleSemainesPub.split(',').map(semaine => etatSemaine({ semaine, publications: publicationsEtab.publications, horaires: planningEtab, aujourdhui: todayStr }))
-    : []), [canWrite, publicationPrete, cleSemainesPub, publicationsEtab.publications, planningEtab, todayStr]);
-  const barrePub = etatBarre(etatsPub);
-  const marquesPub = React.useMemo(() => marquesChangement(etatsPub), [etatsPub]);
-  const pointsCcntPub = React.useMemo(() => constatsDelai(etatsPub, TEXTES_CCNT.delaiPublication), [etatsPub]);
-  // Côté employé (« Mes horaires ») : l'état d'une semaine qu'il parcourt.
-  const publicationEmploye = publicationPrete
-    ? (semaine) => etatEmploye({ semaine, publications: publicationsEtab.publications, aPublie: publicationsEtab.aPublie, horaires: planningEtab, aujourdhui: todayStr })
-    : null;
-
-  // Mois courant en label fr (ex: "avril 2026")
-  const currentMonthLabel = React.useMemo(() => {
-    const ref = new Date(selectedDate + 'T12:00:00');
-    return ref.toLocaleDateString('fr-CH', { month: 'long', year: 'numeric' });
-  }, [selectedDate]);
-
+  const {
+    barrePub, constatsCcnt, constatsCcntCase, coutJours, currentMonthLabel, debutGrille, finGrille,
+    joursGrille, lignesGrille, marquesPub, pointsCcntPub, porteeCout, publicationEmploye,
+    setCoutJours, shiftsGrille
+  } = useCompositionGrille({
+    absencesCcnt, canWrite, DAYS, employees, estMasque, filtreEffectif, groupesActifs, groupesEtab,
+    isMobile, mobileDate, passeFiltre, planningEtab, publicationPrete, publicationsEtab,
+    reglagesCcnt, selectedDate, todayStr
+  });
 
   // Toucher une case ouvre la saisie en un geste : on choisit un modèle, c'est
   // posé. Sans personne (ajout depuis la vue du jour), on la choisit d'abord.
@@ -550,109 +386,12 @@ const Planning = ({ user, etablissement, initialTab }) => {
     setShowEditModal(true);
   };
 
-
-  const nowTime = () => {
-    const n = new Date();
-    return `${String(n.getHours()).padStart(2,'0')}:${String(n.getMinutes()).padStart(2,'0')}`;
-  };
-
-  // ─── Pointage arrivée/départ : ne JAMAIS bloquer un punch ───
-  // Online : RPC serveur inchangée (heure Zurich générée côté base, anti-double).
-  // Hors-ligne ou réseau défaillant (timeout 8 s) : le punch part en file
-  // IndexedDB, horodaté au moment du geste, puis rejoué au retour du réseau via
-  // la RPC idempotente pointer_offline (zéro doublon même si l'appel online
-  // avait abouti côté serveur malgré le timeout). Une erreur MÉTIER (déjà
-  // pointé...) reste affichée : seule une défaillance réseau bascule sur la file.
-  const applyPunchPatch = (shiftId, patch) => {
-    setPlanning(prev => prev.map(s => s.id === shiftId ? { ...s, ...patch } : s));
-    setSelectedShift(prev => prev && prev.id === shiftId ? { ...prev, ...patch } : prev);
-  };
-
-  const pointer = async (shift, type) => {
-    const label = type === 'arrivee' ? 'arrivée' : 'départ';
-    // Pointage à la borne seulement (Réglages > Planning > Pointage) : le
-    // bouton le dit au lieu de pointer. La base refuse aussi (borne_seulement).
-    if (maison.pointage.borneSeulement) { notifyLegacy(MESSAGE_BORNE, 'info'); return; }
-    if (!legacySB) {
-      // Mode démo sans bridge : comportement historique conservé.
-      const t = nowTime();
-      applyPunchPatch(shift.id, type === 'arrivee' ? { pointageDebut: t } : { pointageFin: t, pointageFinAuto: false });
-      return;
-    }
-    const cle = `${shift.id}:${type}`;
-    if (punchEnCoursRef.current.has(cle)) return;
-    punchEnCoursRef.current.add(cle);
-    try {
-      const res = await punchOnlineOrQueue({
-        call: () => (type === 'arrivee' ? legacySB.db.pointerArrivee(shift.id) : legacySB.db.pointerDepart(shift.id)),
-        shiftId: shift.id,
-        type,
-        userId: user?.id || null,
-        etablissementId: shift.etablissementId || etabId || null,
-      });
-      if (res.mode === 'online') {
-        const mapped = legacySB.db.mapShiftFromDB(res.row);
-        setPlanning(prev => prev.map(s => s.id === shift.id ? mapped : s));
-        setSelectedShift(mapped);
-      } else {
-        // Hors-ligne : heure optimiste affichée, punch en file (rejeu auto).
-        applyPunchPatch(shift.id, type === 'arrivee'
-          ? { pointageDebut: res.queued.optimisticTime }
-          : { pointageFin: res.queued.optimisticTime, pointageFinAuto: false });
-        notifyLegacy('Pointage enregistré : il sera synchronisé au retour du réseau', 'warning');
-      }
-    } catch (err) {
-      notifyLegacy(estRefusBorne(err) ? MESSAGE_BORNE : `Pointage (${label}) non enregistré. ` + messageErreur(err, 'pointage'), estRefusBorne(err) ? 'info' : 'error');
-    } finally {
-      punchEnCoursRef.current.delete(cle);
-    }
-  };
-
-  const pointerArrivee = (shift) => pointer(shift, 'arrivee');
-  const pointerDepart = (shift) => pointer(shift, 'depart');
-
-  // Arrivée sans horaire prévu, même chemin que le tableau de bord
-  // (pointageDuJour.js) : horaire provisoire affiché, puis celui du serveur ;
-  // hors-ligne, il reste affiché et part en file.
-  const pointerHorsPlanning = async () => {
-    if (!legacySB || horsPlanningEnCoursRef.current) return;
-    if (maison.pointage.borneSeulement) { notifyLegacy(MESSAGE_BORNE, 'info'); return; }
-    horsPlanningEnCoursRef.current = true;
-    const provisoire = horaireHorsPlanning({ etablissementId: etabId, userId: user.id, date: zurichToday() });
-    setPlanning(prev => [...prev, provisoire]);
-    try {
-      const res = await envoyerHorsPlanning(legacySB, provisoire);
-      if (res.mode === 'online') {
-        const mapped = legacySB.db.mapShiftFromDB(res.row);
-        setPlanning(prev => prev.map(s => s.id === provisoire.id ? mapped : s));
-      } else {
-        notifyLegacy('Pointage enregistré : il sera synchronisé au retour du réseau', 'warning');
-      }
-    } catch (err) {
-      setPlanning(prev => prev.filter(s => s.id !== provisoire.id));
-      notifyLegacy(estRefusBorne(err) ? MESSAGE_BORNE : 'Pointage (arrivée) non enregistré. ' + messageErreur(err, 'pointage'), estRefusBorne(err) ? 'info' : 'error');
-    } finally {
-      horsPlanningEnCoursRef.current = false;
-    }
-  };
-
-  const resetPointage = async (shift) => {
-    if (!confirmLegacy('Réinitialiser le pointage ?')) return;
-    if (legacySB) {
-      try {
-        const row = await legacySB.db.updateShift(shift.id, { pointageDebut: null, pointageFin: null });
-        const mapped = legacySB.db.mapShiftFromDB(row);
-        setPlanning(prev => prev.map(s => s.id === shift.id ? mapped : s));
-        setSelectedShift(mapped);
-      } catch (err) {
-        notifyLegacy(messageErreur(err, 'planning'), 'error');
-      }
-    } else {
-      setPlanning(prev => prev.map(s => s.id === shift.id ? { ...s, pointageDebut: null, pointageFin: null } : s));
-      setSelectedShift(prev => prev ? { ...prev, pointageDebut: null, pointageFin: null } : prev);
-    }
-  };
-
+  const {
+    pointerArrivee, pointerDepart, pointerHorsPlanning, resetPointage
+  } = actionsPointage({
+    etabId, horsPlanningEnCoursRef, legacySB, maison, punchEnCoursRef, setPlanning,
+    setSelectedShift, user
+  });
 
   // ═══════════════ DUPLICATION ═══════════════
 
@@ -676,7 +415,6 @@ const Planning = ({ user, etablissement, initialTab }) => {
   const [selectedIds, setSelectedIds] = React.useState(new Set());
   const [showBulkDeleteConfirm, setShowBulkDeleteConfirm] = React.useState(false);
   const [bulkDeleting, setBulkDeleting] = React.useState(false);
-
 
   // ─── État pour la saisie groupée d'horaires (Axe 3) ───
   // Crée des horaires pour plusieurs employés × une plage de dates (filtrée par jours
@@ -752,118 +490,24 @@ const Planning = ({ user, etablissement, initialTab }) => {
   // Loading guard APRÈS tous les hooks (sinon React error #310 : hooks appelés de manière conditionnelle)
   if (loading) return <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text2)' }}>Chargement…</div>;
 
+  const {
+    allVisibleSelected, doBulkDelete, toggleSelectAllVisible, toggleSelectionMode,
+    toggleShiftSelected
+  } = actionsSelection({
+    DAYS, isMobile, legacySB, mobileDate, planningVisible, selectedIds, setBulkDeleting,
+    setPlanning, setSelectedIds, setSelectionMode, setShowBulkDeleteConfirm
+  });
 
-  // ═══════════════ SUPPRESSION MULTIPLE (Axe 2) ═══════════════
-
-  // Horaires actuellement visibles dans la vue planning - base du « tout sélectionner ».
-  // En mobile, l'unité affichée est le jour ; en desktop, la plage de jours de la grille.
-  const visibleShifts = isMobile
-    ? planningVisible.filter(s => s.date === mobileDate)
-    : planningVisible.filter(s => DAYS.some(d => d.date === s.date));
-
-  const toggleSelectionMode = () => {
-    setSelectionMode(prev => {
-      if (prev) setSelectedIds(new Set()); // on quitte → on vide la sélection
-      return !prev;
-    });
-  };
-
-  const toggleShiftSelected = (id) => {
-    setSelectedIds(prev => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id); else next.add(id);
-      return next;
-    });
-  };
-
-  const allVisibleSelected = visibleShifts.length > 0 && visibleShifts.every(s => selectedIds.has(s.id));
-  const toggleSelectAllVisible = () => {
-    if (allVisibleSelected) setSelectedIds(new Set());
-    else setSelectedIds(new Set(visibleShifts.map(s => s.id)));
-  };
-
-  const doBulkDelete = async () => {
-    const ids = Array.from(selectedIds);
-    if (ids.length === 0) return;
-    setBulkDeleting(true);
-    try {
-      if (legacySB) {
-        await legacySB.db.deleteShifts(ids); // une seule requête delete().in('id', [...])
-      }
-      const idSet = new Set(ids);
-      setPlanning(prev => prev.filter(s => !idSet.has(s.id)));
-      notifyLegacy(`${ids.length} horaire${ids.length > 1 ? 's' : ''} supprimé${ids.length > 1 ? 's' : ''}`, 'success');
-      setSelectedIds(new Set());
-      setSelectionMode(false);
-      setShowBulkDeleteConfirm(false);
-    } catch (err) {
-      notifyLegacy('Suppression impossible. ' + messageErreur(err, 'planning'), 'error');
-    } finally {
-      setBulkDeleting(false);
-    }
-  };
-
-  // ═══════════════ SAISIE GROUPÉE (Axe 3) ═══════════════
-
-  const openBatchModal = () => {
-    const premier = modeles.find(m => m.segments.length === 1) || null;
-    const seg = premier?.segments[0];
-    setBatchUserIds(new Set());
-    setBatchStart(selectedDate);
-    setBatchEnd(ajouterJoursIso(selectedDate, 6));
-    setBatchWeekdays(new Set([0, 1, 2, 3, 4, 5, 6]));
-    setBatchTypeShift(seg?.typeShift || 'simple');
-    setBatchDebut(seg?.debut || '09:00');
-    setBatchFin(seg?.fin || '17:00');
-    setBatchPause(seg?.pause ?? 30);
-    setBatchModele(null);
-    setBatchPoste('');
-    setBatchConflictMode('skip');
-    batchOuvertureRef.current += 1;
-    setShowBatchModal(true);
-  };
-
-
-  // ─── « Dupliquer vers… » depuis le mode sélection ───
-  // Les horaires sélectionnés vers N employés × N jours cochés
-  // (DupliquerVersModal, plan planCopieVers : un horaire pointé n'est jamais remplacé).
-  const openDuplicateSelection = () => {
-    const sources = planningEtab.filter(s => selectedIds.has(s.id));
-    if (sources.length === 0) { notifyLegacy('Sélectionnez au moins un horaire.', 'warning'); return; }
-    setDemultSources(sources);
-  };
-
-  // Après une duplication de la fenêtre Dupliquer encore ouverte : la grille
-  // montre le résultat (semaine suivante après « Copier sur la suivante »),
-  // et l'accueil ouvre « Faire le planning ».
-  const apresDuplication = (action) => {
-    if (action === 'suivante') {
-      if (isMobile) setMobileDate(d => ajouterJoursIso(d, 7));
-      else setSelectedDate(d => ajouterJoursIso(d, 7));
-    }
-    if (ecran !== 'planning') setEcran('planning');
-  };
-  // Sur téléphone, la semaine de la fenêtre est celle du jour affiché.
-  const lundiDe = (iso) => ajouterJoursIso(iso, -((new Date(iso + 'T12:00:00').getDay() + 6) % 7));
-  // « Dupliquer » s'ouvre une fois lues les huit semaines que « Reprendre la
-  // semaine du … » propose (lot E). Lecture en échec : la fenêtre s'ouvre et
-  // le dit (nonActualise).
-  const ouvrirDupliquer = () => {
-    if (lectureEchec) { setShowDupliquer(true); return; }
-    assurerHoraires(besoinReprendre(isMobile ? lundiDe(mobileDate) : selectedDate)).then(() => setShowDupliquer(true));
-  };
-
-  // ═══════════════ EXPORT CCNT ═══════════════
-  // Conforme aux art. 15 et 21 CCNT hôtellerie-restauration suisse
-
-  const openCCNTModal = () => {
-    setCcntEmployeeId(equipe[0]?.id || null);
-    setCcntMonth(todayStr.slice(0, 7));
-    setShowCCNTModal(true);
-  };
-
-
-
+  const {
+    apresDuplication, lundiDe, openBatchModal, openCCNTModal, openDuplicateSelection,
+    ouvrirDupliquer
+  } = ouvertureFenetres({
+    assurerHoraires, batchOuvertureRef, ecran, equipe, isMobile, lectureEchec, mobileDate, modeles,
+    planningEtab, selectedDate, selectedIds, setBatchConflictMode, setBatchDebut, setBatchEnd,
+    setBatchFin, setBatchModele, setBatchPause, setBatchPoste, setBatchStart, setBatchTypeShift,
+    setBatchUserIds, setBatchWeekdays, setCcntEmployeeId, setCcntMonth, setDemultSources, setEcran,
+    setMobileDate, setSelectedDate, setShowBatchModal, setShowCCNTModal, setShowDupliquer, todayStr
+  });
 
   // Choix de « Gérer », partagés par la barre de la grille et la tuile Gérer
   // de l'accueil, avec les gardes d'aujourd'hui.
@@ -981,367 +625,96 @@ const Planning = ({ user, etablissement, initialTab }) => {
       {lectureEchec && <div className="no-print"><BandeauNonActualise onRetry={() => horaires.relire()} /></div>}
 
       {/* Contenu */}
-      {activeTab === 'moi' ? (
-        <MonPlanning
-          userId={user.id}
-          shifts={planningEtab}
-          horairesCouvrent={horairesCouvrent}
-          assurerHoraires={assurerHoraires}
-          absenceDe={(uid, d) => { const a = absenceDe(absencesVisibles, uid, d); return a ? metaMotif(a.motif).label : null; }}
-          semaineInitiale={getMondayOfCurrentWeek()}
-          aujourdhui={zurichToday()}
-          maintenant={zurichClock()}
-          solde={monSolde}
-          onExporter={() => setExportOuvert(true)}
-          echanges={echanges}
-          nomDe={nomDe}
-          conges={pointePourMoi && absencesEtab.status !== 'absent' ? { lignes: absencesEtab.lignes, demander: absencesEtab.demander, retirer: absencesEtab.supprimer } : null}
-          publication={publicationEmploye}
-        />
-      ) : activeTab === 'planning' ? (
-        // Écran de la grille (lot L5, puis lot A de l'audit) : la grille et ses
-        // filtres dans une carte, le coût en une ligne au-dessus d'elle, la
-        // carte détaillée du coût et la conformité dessous. « À traiter » est
-        // une pilule de la barre (fenêtre).
-        <div className="pl-planning">
-        <LibellesHoraires libelles={libelles} />
-        <div className="pl-planning-grille">
-        <div className="pl-planning-principal">
-        {isMobile ? (
-          <PlanningTelephone
-            absencesVisibles={absencesVisibles}
-            barrePub={barrePub}
-            canWrite={canWrite}
-            demoData={demoData}
-            echanges={echanges}
-            enSections={enSections}
-            groupesActifs={groupesActifs}
-            idPl={idPl}
-            libelleFermeture={libelleFermeture}
-            libelles={libelles}
-            marquesPub={marquesPub}
-            jourDemande={jourMobileDemande}
-            mobileDate={mobileDate}
-            openAddPrefill={openAddPrefill}
-            openEditShift={openEditShift}
-            passeFiltre={passeFiltre}
-            phones={phones}
-            planningVisible={planningVisible}
-            prenomDe={prenomDe}
-            publicationsEtab={publicationsEtab}
-            selectedIds={selectedIds}
-            selectionMode={selectionMode}
-            setMobileDate={setMobileDate}
-            todayStr={todayStr}
-            toggleShiftSelected={toggleShiftSelected}
-          />
-        ) : (
-          <GrillePlanning
-            absencesVisibles={absencesVisibles} barrePub={barrePub} canWrite={canWrite}
-            clavier={clavier} constatsCcntCase={constatsCcntCase} contratsEtab={contratsEtab}
-            coutJours={coutJours} currentMonthLabel={currentMonthLabel} DAYS={DAYS}
-            debutGrille={debutGrille} demoData={demoData} dureeLisible={dureeLisible}
-            echanges={echanges} enSections={enSections} etablissement={etablissement}
-            filtreEffectif={filtreEffectif} finGrille={finGrille}
-            getMondayOfCurrentWeek={getMondayOfCurrentWeek} getShiftsDay={getShiftsDay}
-            glisse={glisse} glisser={glisser} glisserActif={glisserActif} horizon={horizon}
-            idPl={idPl} joursGrille={joursGrille} libelleFermeture={libelleFermeture}
-            libelles={libelles} lignesGrille={lignesGrille} marquesPub={marquesPub}
-            monthlyHoursByUser={monthlyHoursByUser} ongletsGroupes={ongletsGroupes}
-            openAddPrefill={openAddPrefill} openEditShift={openEditShift} phones={phones}
-            prenomDe={prenomDe} publicationsEtab={publicationsEtab} remplirCase={remplirCase}
-            remplissage={remplissage} resumeCout={resumeCout} selectedDate={selectedDate}
-            selectedIds={selectedIds} selectionMode={selectionMode}
-            semaineDemandee={semaineDemandee} setGroupeFiltre={setGroupeFiltre}
-            setHorizon={setHorizon} setSelectedDate={setSelectedDate} shiftsGrille={shiftsGrille}
-            toggleShiftSelected={toggleShiftSelected} voitCoutPersonnel={voitCoutPersonnel}
-            weeklyHoursByUser={weeklyHoursByUser}
-          />
-        )}
-        {voitCoutPersonnel && (
-          <React.Suspense fallback={null}>
-            <CarteCoutPersonnel
-              etablissement={etablissement}
-              debut={isMobile ? lundiCcnt(mobileDate) : debutGrille}
-              fin={isMobile ? decalerCcnt(lundiCcnt(mobileDate), 6) : finGrille}
-              shifts={shiftsGrille}
-              aujourdhui={zurichToday()}
-              nomDe={nomDe}
-              heuresEtab={heuresContractuelles(etablissement)}
-              onParJour={isMobile ? null : setCoutJours}
-              onResume={isMobile ? null : setResumeCout}
-              sansJours={!isMobile}
-              portee={porteeCout}
-            />
-          </React.Suspense>
-        )}
-        {canWrite && (
-          <div className="no-print">
-            <PanneauCcnt constats={constatsCcnt} personnes={lignesGrille} nomDe={nomDe} pointsMaison={pointsCcntPub} />
-          </div>
-        )}
-        </div>
-        </div>
-        </div>
-      ) : activeTab === 'pointage' ? (
-        <PointageJour
-          canPointShift={canPointShift}
-          canWrite={canWrite}
-          demoData={demoData}
-          dureeLisible={dureeLisible}
-          enSections={enSections}
-          isMobile={isMobile}
-          passeFiltre={passeFiltre}
-          planningVisible={planningVisible}
-          pointageDate={pointageDate}
-          pointerArrivee={pointerArrivee}
-          pointerDepart={pointerDepart}
-          resetPointage={resetPointage}
-          setSelectedShift={setSelectedShift}
-          setShowDetailModal={setShowDetailModal}
-        />
-      ) : null}
+      <ContenuPlanning
+        absencesEtab={absencesEtab} absencesVisibles={absencesVisibles} activeTab={activeTab}
+        assurerHoraires={assurerHoraires} barrePub={barrePub} canPointShift={canPointShift}
+        canWrite={canWrite} clavier={clavier}
+        constatsCcnt={constatsCcnt} constatsCcntCase={constatsCcntCase} contratsEtab={contratsEtab}
+        coutJours={coutJours} currentMonthLabel={currentMonthLabel} DAYS={DAYS}
+        debutGrille={debutGrille} demoData={demoData} dureeLisible={dureeLisible}
+        echanges={echanges} enSections={enSections} etablissement={etablissement}
+        filtreEffectif={filtreEffectif} finGrille={finGrille}
+        getMondayOfCurrentWeek={getMondayOfCurrentWeek} getShiftsDay={getShiftsDay} glisse={glisse}
+        glisser={glisser} glisserActif={glisserActif} groupesActifs={groupesActifs}
+        horairesCouvrent={horairesCouvrent} horizon={horizon} idPl={idPl} isMobile={isMobile}
+        jourMobileDemande={jourMobileDemande} joursGrille={joursGrille}
+        libelleFermeture={libelleFermeture} libelles={libelles} lignesGrille={lignesGrille}
+        marquesPub={marquesPub} mobileDate={mobileDate} monSolde={monSolde}
+        monthlyHoursByUser={monthlyHoursByUser} nomDe={nomDe} ongletsGroupes={ongletsGroupes}
+        openAddPrefill={openAddPrefill} openEditShift={openEditShift} passeFiltre={passeFiltre}
+        phones={phones} planningEtab={planningEtab} planningVisible={planningVisible}
+        pointageDate={pointageDate} pointePourMoi={pointePourMoi} pointerArrivee={pointerArrivee}
+        pointerDepart={pointerDepart} pointsCcntPub={pointsCcntPub} porteeCout={porteeCout}
+        prenomDe={prenomDe} publicationEmploye={publicationEmploye}
+        publicationsEtab={publicationsEtab} remplirCase={remplirCase} remplissage={remplissage}
+        resetPointage={resetPointage} resumeCout={resumeCout} selectedDate={selectedDate}
+        selectedIds={selectedIds} selectionMode={selectionMode} semaineDemandee={semaineDemandee}
+        setCoutJours={setCoutJours} setExportOuvert={setExportOuvert}
+        setGroupeFiltre={setGroupeFiltre} setHorizon={setHorizon} setMobileDate={setMobileDate}
+        setResumeCout={setResumeCout} setSelectedDate={setSelectedDate}
+        setSelectedShift={setSelectedShift} setShowDetailModal={setShowDetailModal}
+        shiftsGrille={shiftsGrille} todayStr={todayStr} toggleShiftSelected={toggleShiftSelected}
+        user={user} voitCoutPersonnel={voitCoutPersonnel} weeklyHoursByUser={weeklyHoursByUser}
+      />
 
-      {/* Modale détail */}
-      {/* Fenêtres sur Fenetre : portail, rôle de dialogue, Échap, « × » nommé,
-          geste retour ; ouvertes depuis un menu, elles restent ouvertes. */}
-      {showDetailModal && selectedShift && (
-        <FenetreDetail
-          canPointShift={canPointShift} canWrite={canWrite} legacySB={legacySB}
-          peutRemplacerShift={peutRemplacerShift} phones={phones}
-          pointageEditForm={pointageEditForm} pointageEditMode={pointageEditMode}
-          pointageEditSaving={pointageEditSaving} pointerArrivee={pointerArrivee}
-          pointerDepart={pointerDepart} resetPointage={resetPointage} selectedShift={selectedShift}
-          setPlanning={setPlanning} setPointageEditForm={setPointageEditForm}
-          setPointageEditMode={setPointageEditMode} setPointageEditSaving={setPointageEditSaving}
-          setRemplacerShiftId={setRemplacerShiftId} setSelectedShift={setSelectedShift}
-          setShowDetailModal={setShowDetailModal}
-        />
-      )}
-
-      {/* « À traiter » de la grille : les cartes de l'accueil du module
-          (Accepter, Refuser), sans leur cadre ; la fenêtre se ferme quand
-          plus rien n'attend (effet resteATraiter). */}
-      {aTraiterOuvert && aTraiterVisible && (
-        <Fenetre id="planning-a-traiter" titre="À traiter" onClose={() => setATraiterOuvert(false)} largeur={600}>
-          <ATraiter
-            demandes={absencesEtab.demandes}
-            echanges={echanges.statut === 'pret' ? echanges.echanges : []}
-            absences={absencesVisibles}
-            shifts={planningEtab}
-            nomDe={nomDe}
-            onDeciderDemande={absencesEtab.decider}
-            onDeciderEchange={echanges.decider}
-            sansCadre
-          />
-        </Fenetre>
-      )}
-
-      {/* Modale ajout/édition */}
-      {showEditModal && editForm && (
-        <FenetreHoraire
-          absencesVisibles={absencesVisibles} canWrite={canWrite} confirmerCcnt={confirmerCcnt}
-          controleSaisie={controleSaisie} demoData={demoData} dureeLisible={dureeLisible}
-          editForm={editForm} editionPrete={editionPrete} employees={employees} etabId={etabId}
-          idPl={idPl} isMobile={isMobile} legacySB={legacySB} modeles={modeles}
-          peutRemplacerShift={peutRemplacerShift} planningEtab={planningEtab}
-          setEditForm={setEditForm} setPlanning={setPlanning}
-          setRemplacerShiftId={setRemplacerShiftId} setShowDetailModal={setShowDetailModal}
-          setShowEditModal={setShowEditModal}
-        />
-      )}
-
-      {/* Remplacer un absent (lot RH-R1) */}
-      {remplacerShiftId && (
-        <FenetreRemplacer shiftId={remplacerShiftId} service={remplacements} nomDe={nomDe}
-          onClose={() => setRemplacerShiftId(null)} onValide={() => horaires.relire()} />
-      )}
-
-      <ReleveCcnt
+      <FenetresPlanning
+        absencesEtab={absencesEtab} absencesVisibles={absencesVisibles} activeTab={activeTab}
+        allVisibleSelected={allVisibleSelected} apresDuplication={apresDuplication}
+        assurerHoraires={assurerHoraires} aTraiterOuvert={aTraiterOuvert}
+        aTraiterVisible={aTraiterVisible} batchConflictMode={batchConflictMode}
+        batchDebut={batchDebut} batchEnd={batchEnd} batchFin={batchFin} batchModele={batchModele}
+        batchOuvertureRef={batchOuvertureRef} batchPause={batchPause} batchPoste={batchPoste}
+        batchSaving={batchSaving} batchStart={batchStart} batchTypeShift={batchTypeShift}
+        batchUserIds={batchUserIds} batchWeekdays={batchWeekdays} bulkDeleting={bulkDeleting}
+        canExport={canExport} canPointShift={canPointShift} canWrite={canWrite}
         ccntEmployeeId={ccntEmployeeId} ccntJoursFeries={ccntJoursFeries}
         ccntJoursRepos={ccntJoursRepos} ccntMonth={ccntMonth} ccntSoldePrec={ccntSoldePrec}
-        ccntVacances={ccntVacances} demoData={demoData} equipe={equipe} etabId={etabId}
-        etablissement={etablissement} planning={planning} releveCcntPret={releveCcntPret}
-        setCcntEmployeeId={setCcntEmployeeId} setCcntJoursFeries={setCcntJoursFeries}
-        setCcntJoursRepos={setCcntJoursRepos} setCcntMonth={setCcntMonth}
-        setCcntSoldePrec={setCcntSoldePrec} setCcntVacances={setCcntVacances}
-        setShowCCNTModal={setShowCCNTModal} showCCNTModal={showCCNTModal}
+        ccntVacances={ccntVacances} confirmationCcnt={confirmationCcnt}
+        confirmerCcnt={confirmerCcnt} contratsEtab={contratsEtab} controleSaisie={controleSaisie}
+        DAYS={DAYS} demoData={demoData} demultSources={demultSources} doBulkDelete={doBulkDelete}
+        dureeLisible={dureeLisible} echanges={echanges} ecritures={ecritures} editForm={editForm}
+        editionPrete={editionPrete} employees={employees} equipe={equipe} estAbsent={estAbsent}
+        etabId={etabId} etablissement={etablissement} exportOuvert={exportOuvert}
+        getMondayOfCurrentWeek={getMondayOfCurrentWeek} glisse={glisse} glisser={glisser}
+        groupeDeId={groupeDeId} groupeePrete={groupeePrete} groupesActifs={groupesActifs}
+        groupesEtab={groupesEtab} horaires={horaires} horairesCouvrent={horairesCouvrent}
+        horizon={horizon} idPl={idPl} indexEtab={indexEtab} isMobile={isMobile}
+        lectureEchec={lectureEchec} legacySB={legacySB} lundiDe={lundiDe} masquesEtab={masquesEtab}
+        mobileDate={mobileDate} modeles={modeles} nomDe={nomDe} openCCNTModal={openCCNTModal}
+        openDuplicateSelection={openDuplicateSelection} openNouvelHoraire={openNouvelHoraire}
+        peutRemplacerShift={peutRemplacerShift} phones={phones} planning={planning}
+        planningEtab={planningEtab} planningVisible={planningVisible}
+        pointageEditForm={pointageEditForm} pointageEditMode={pointageEditMode}
+        pointageEditSaving={pointageEditSaving} pointerArrivee={pointerArrivee}
+        pointerDepart={pointerDepart} releveCcntPret={releveCcntPret} remplacements={remplacements}
+        remplacerShiftId={remplacerShiftId} repondreCcnt={repondreCcnt}
+        resetPointage={resetPointage} saisieRapide={saisieRapide} selectedDate={selectedDate}
+        selectedIds={selectedIds} selectedShift={selectedShift} selectionMode={selectionMode}
+        setATraiterOuvert={setATraiterOuvert} setBatchConflictMode={setBatchConflictMode}
+        setBatchDebut={setBatchDebut} setBatchEnd={setBatchEnd} setBatchFin={setBatchFin}
+        setBatchModele={setBatchModele} setBatchPause={setBatchPause} setBatchPoste={setBatchPoste}
+        setBatchSaving={setBatchSaving} setBatchStart={setBatchStart}
+        setBatchTypeShift={setBatchTypeShift} setBatchUserIds={setBatchUserIds}
+        setBatchWeekdays={setBatchWeekdays} setCcntEmployeeId={setCcntEmployeeId}
+        setCcntJoursFeries={setCcntJoursFeries} setCcntJoursRepos={setCcntJoursRepos}
+        setCcntMonth={setCcntMonth} setCcntSoldePrec={setCcntSoldePrec}
+        setCcntVacances={setCcntVacances} setDemultSources={setDemultSources}
+        setEditForm={setEditForm} setExportOuvert={setExportOuvert} setPlanning={setPlanning}
+        setPointageEditForm={setPointageEditForm} setPointageEditMode={setPointageEditMode}
+        setPointageEditSaving={setPointageEditSaving} setRemplacerShiftId={setRemplacerShiftId}
+        setSaisieRapide={setSaisieRapide} setSelectedIds={setSelectedIds}
+        setSelectedShift={setSelectedShift} setSelectionMode={setSelectionMode}
+        setShowAbsences={setShowAbsences} setShowBatchModal={setShowBatchModal}
+        setShowBulkDeleteConfirm={setShowBulkDeleteConfirm} setShowCCNTModal={setShowCCNTModal}
+        setShowDetailModal={setShowDetailModal} setShowDupliquer={setShowDupliquer}
+        setShowEditModal={setShowEditModal} setShowMasques={setShowMasques}
+        showAbsences={showAbsences} showBatchModal={showBatchModal}
+        showBulkDeleteConfirm={showBulkDeleteConfirm} showCCNTModal={showCCNTModal}
+        showDetailModal={showDetailModal} showDupliquer={showDupliquer}
+        showEditModal={showEditModal} showMasques={showMasques}
+        toggleSelectAllVisible={toggleSelectAllVisible} toggleSelectionMode={toggleSelectionMode}
+        user={user}
       />
-
-      {/* ═══ « Dupliquer vers… » (depuis le mode sélection) ═══ */}
-      {demultSources && (
-        <DupliquerVersModal
-          sources={demultSources}
-          jours={DAYS}
-          employees={employees}
-          existants={planningEtab}
-          estAbsent={estAbsent}
-          etablissementId={etabId}
-          onAppliquer={(plan) => ecritures.appliquerDuplication(plan, { mode: 'toast' })}
-          onFait={() => { setDemultSources(null); setSelectionMode(false); setSelectedIds(new Set()); }}
-          onClose={() => setDemultSources(null)}
-        />
-      )}
-      {/* ═════════ BARRE D'ACTION SÉLECTION MULTIPLE (Axe 2) ═════════ */}
-      {selectionMode && activeTab === 'planning' && (
-        <div className="no-print barre-selection-planning" style={pls.selectionBar}>
-          <button style={pls.selectionGhostBtn} onClick={toggleSelectAllVisible}>
-            {allVisibleSelected ? 'Tout désélectionner' : 'Tout sélectionner'}
-          </button>
-          <span style={pls.selectionCount}>{selectedIds.size} sélectionné{selectedIds.size > 1 ? 's' : ''}</span>
-          <div style={{ flex: 1 }} />
-          <button style={pls.selectionGhostBtn} onClick={toggleSelectionMode}>Annuler</button>
-          <button
-            style={{ ...pls.selectionGhostBtn, opacity: selectedIds.size === 0 ? 0.5 : 1 }}
-            disabled={selectedIds.size === 0}
-            onClick={openDuplicateSelection}
-          >Dupliquer vers…</button>
-          <button
-            style={{ ...pls.selectionDeleteBtn, opacity: selectedIds.size === 0 ? 0.5 : 1 }}
-            disabled={selectedIds.size === 0}
-            onClick={() => setShowBulkDeleteConfirm(true)}
-          >Supprimer ({selectedIds.size})</button>
-        </div>
-      )}
-
-      {/* Confirmation CCNT : ouverte par confirmerCcnt avant une écriture qui
-          crée une infraction, au-dessus de la fenêtre qui écrit. */}
-      {confirmationCcnt && (
-        <ConfirmationCcnt infractions={confirmationCcnt.infractions} nomDe={nomDe} onRepondre={repondreCcnt} />
-      )}
-
-      {saisieRapide && canWrite && (
-        <SaisieRapide
-          date={saisieRapide.date}
-          userId={saisieRapide.userId}
-          employees={employees}
-          nomDe={nomDe}
-          modeles={modeles}
-          existants={planningEtab}
-          onPoser={(m, uid, d) => ecritures.poserModele(m, uid, d)}
-          onAutre={openNouvelHoraire}
-          onClose={() => setSaisieRapide(null)}
-        />
-      )}
-
-      {showDupliquer && canWrite && (
-        <DupliquerModal
-          semaine={isMobile ? lundiDe(mobileDate) : selectedDate}
-          existants={planningEtab}
-          employees={employees}
-          estAbsent={estAbsent}
-          nonActualise={lectureEchec}
-          etablissementId={etabId}
-          onDupliquer={(plan) => ecritures.appliquerDuplication(plan)}
-          onFait={apresDuplication}
-          onClose={() => setShowDupliquer(false)}
-        />
-      )}
-
-      {/* Glisser-déposer : le fantôme qui suit le pointeur, puis le bandeau du
-          dernier geste (Annuler, Copier plutôt, Copier ici). */}
-      <FantomeHoraire glisse={glisse} refRacine={glisser.fantomeRef} nomDe={nomDe} />
-      <BandeauAnnuler
-        bandeau={ecritures.bandeau}
-        nomDe={nomDe}
-        pendantGlisser={Boolean(glisse)}
-        onAnnuler={ecritures.annulerDernier}
-        onCopierPlutot={ecritures.copierPlutot}
-        onCopierIci={ecritures.copierIci}
-        onFermer={ecritures.fermerMessage}
-      />
-
-      {exportOuvert && (
-        <ExportModal
-          semaine={activeTab === 'moi' ? getMondayOfCurrentWeek() : selectedDate}
-          horizon={activeTab === 'moi' ? 1 : horizon}
-          user={user}
-          peutExporterEquipe={canExport}
-          personnes={canExport ? employees : equipe.filter(u => u.id === user.id)}
-          groupes={groupesActifs ? groupesEtab.groupes : []}
-          groupeDe={groupeDeId}
-          groupeNomDe={(uid) => groupesEtab.groupes.find(g => g.id === groupeDeId(uid))?.nom || ''}
-          shifts={canExport ? planningVisible : planningEtab.filter(s => s.userId === user.id)}
-          horairesCouvrent={horairesCouvrent}
-          assurerHoraires={assurerHoraires}
-          absenceDe={(uid, d) => { const a = absenceDe(absencesVisibles, uid, d); return a ? metaMotif(a.motif).label : null; }}
-          nomDe={nomDe}
-          etablissement={etablissement}
-          contrats={contratsEtab.status === 'ready' ? contratsEtab.contrats : null}
-          onCCNT={openCCNTModal}
-          onClose={() => setExportOuvert(false)}
-        />
-      )}
-
-      {/* Modèles d'horaires, groupes et contrats : dans la page des réglages
-          (SectionsPlanning.jsx). Les personnes masquées restent ici. */}
-      {showMasques && (
-        <Fenetre id="planning-masques" titre="Personnes masquées" onClose={() => setShowMasques(false)} largeur={520}>
-          {masquesEtab.status === 'loading'
-            ? <p style={{ margin: 0, padding: 18, fontSize: 'var(--t2)', color: 'var(--text2)' }}>Chargement…</p>
-            : (
-              <MasquesModal
-                employees={equipe}
-                masques={masquesEtab.masques}
-                masquer={masquesEtab.masquer}
-                afficher={masquesEtab.afficher}
-                roles={demoData.roles}
-              />
-            )}
-        </Fenetre>
-      )}
-
-      {/* ═════════ MODALE CONFIRMATION SUPPRESSION MULTIPLE ═════════ */}
-      {showAbsences && (
-        <AbsencesModal
-          onClose={() => setShowAbsences(false)}
-          employees={employees}
-          absences={absencesVisibles}
-          status={absencesEtab.status}
-          canWrite={canWrite}
-          creer={absencesEtab.creer}
-          supprimer={absencesEtab.supprimer}
-          aujourdhui={zurichToday()}
-        />
-      )}
-
-      {showBulkDeleteConfirm && (
-        <Fenetre id="planning-supprimer-selection" titre="Supprimer les horaires sélectionnés ?" onClose={() => setShowBulkDeleteConfirm(false)} largeur={420}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <div style={{ fontSize: 'var(--t2)', color: 'var(--text2)', lineHeight: 1.5 }}>
-                Cette action est <strong>définitive</strong>. {selectedIds.size} horaire{selectedIds.size > 1 ? 's' : ''} {selectedIds.size > 1 ? 'seront supprimés' : 'sera supprimé'} en une seule opération.
-              </div>
-              <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-                <button style={pls.exportBtn} onClick={() => setShowBulkDeleteConfirm(false)}>{bulkDeleting ? 'Fermer' : 'Annuler'}</button>
-                <button
-                  style={{ ...pls.addBtn, background: 'var(--danger-fill)', borderColor: 'var(--danger-fill)', color: 'var(--on-danger)', opacity: bulkDeleting ? 0.5 : 1 }}
-                  onClick={doBulkDelete}
-                  disabled={bulkDeleting}
-                >{bulkDeleting ? 'Suppression…' : `Supprimer (${selectedIds.size})`}</button>
-              </div>
-            </div>
-        </Fenetre>
-      )}
-
-      {/* ═════════ MODALE SAISIE GROUPÉE (Axe 3) ═════════ */}
-      {showBatchModal && (
-        <SaisieGroupee
-          batchConflictMode={batchConflictMode} batchDebut={batchDebut} batchEnd={batchEnd}
-          batchFin={batchFin} batchModele={batchModele} batchOuvertureRef={batchOuvertureRef}
-          batchPause={batchPause} batchPoste={batchPoste} batchSaving={batchSaving}
-          batchStart={batchStart} batchTypeShift={batchTypeShift} batchUserIds={batchUserIds}
-          batchWeekdays={batchWeekdays} confirmerCcnt={confirmerCcnt} demoData={demoData}
-          dureeLisible={dureeLisible} employees={employees} estAbsent={estAbsent} etabId={etabId}
-          groupeDeId={groupeDeId} groupeePrete={groupeePrete} groupesActifs={groupesActifs}
-          groupesEtab={groupesEtab} indexEtab={indexEtab} legacySB={legacySB} modeles={modeles}
-          setBatchConflictMode={setBatchConflictMode} setBatchDebut={setBatchDebut}
-          setBatchEnd={setBatchEnd} setBatchFin={setBatchFin} setBatchModele={setBatchModele}
-          setBatchPause={setBatchPause} setBatchPoste={setBatchPoste} setBatchSaving={setBatchSaving}
-          setBatchStart={setBatchStart} setBatchTypeShift={setBatchTypeShift}
-          setBatchUserIds={setBatchUserIds} setBatchWeekdays={setBatchWeekdays}
-          setPlanning={setPlanning} setShowBatchModal={setShowBatchModal}
-        />
-      )}
     </div>
   );
 };
