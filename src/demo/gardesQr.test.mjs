@@ -92,3 +92,21 @@ test('maintenance : statut rendu sans comptage, désactivé l’emporte, histori
   assert.equal(ligne.avant.maintenance, false);
   assert.equal(ligne.apres.maintenance, true);
 });
+
+test('lot 3 (D-6) : lien vers la carte digitale, sans adresse, résolu en menu quand une version est en ligne', () => {
+  const db = base();
+  const lien = db.qr_liens.find((l) => l.code === 'carte');
+  const vers = { ...lien, type_cible: 'carte_digitale', cible_url: null };
+  assert.equal(refusQr('UPDATE', 'qr_liens', vers, lien, { db, uid: 'patron' }), null);
+  assert.equal(refusQr('UPDATE', 'qr_liens', { ...vers, cible_url: 'https://jouanet.com/demo' }, lien, { db, uid: 'patron' })?.code, '23514');
+  assert.equal(refusQr('UPDATE', 'qr_liens', { ...lien, type_cible: 'carte_imprimee' }, lien, { db, uid: 'patron' })?.code, '23514');
+  Object.assign(lien, { type_cible: 'carte_digitale', cible_url: null });
+  const maintenant = new Date('2026-12-16T12:00:00Z');
+  db.cartes_digitales = [];
+  assert.equal(resoudreQrDemo(db, { p_espace: ESPACE_DEMO, p_code: 'carte' }, { jourZurich: '2026-12-16', maintenant }).statut, 'inactif');
+  db.cartes_digitales = [{ id: 'v1', etablissement_id: 'e1', titre: 'Hiver', mise_en_ligne_le: '2026-12-01T08:00:00Z', created_at: '2026-11-30T08:00:00Z' }];
+  assert.deepEqual(resoudreQrDemo(db, { p_espace: ESPACE_DEMO, p_code: 'carte', p_source: 'carte' }, { jourZurich: '2026-12-16', maintenant }), { statut: 'ok', menu: ESPACE_DEMO });
+  assert.ok(db.qr_passages.some((p) => p.lien_id === lien.id && p.source === 'carte' && p.jour === '2026-12-16'));
+  lien.maintenance = true;
+  assert.equal(resoudreQrDemo(db, { p_espace: ESPACE_DEMO, p_code: 'carte' }, { jourZurich: '2026-12-16', maintenant }).statut, 'maintenance');
+});

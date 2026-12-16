@@ -7,10 +7,13 @@
 //   - qr_liens_journal : une ligne d'historique par création et par
 //     changement réel ;
 //   - contraintes : destination https (qr_url_valide, 23514), nom de 1 à 80 ;
+//     type url avec son adresse, ou carte_digitale sans adresse (lot 3, D-6) ;
 //   - RLS : modifier pour consultant et patron de la maison, créer pour le
 //     consultant ; aucune suppression (la ligne reste, rien n'est touché).
 // Les passages ne doivent rien au hasard : la même date donne les mêmes
 // chiffres. Testé dans gardesQr.test.mjs.
+
+import { statutsDesVersions } from '../carteDigitale/statuts.js';
 
 export const TABLES_QR = ['espaces_publics', 'qr_liens', 'qr_liens_historique', 'qr_passages'];
 export const ESPACE_DEMO = 'demo-brasserie';
@@ -90,7 +93,9 @@ export function refusQr(type, table, nouvelle, ancienne, { db, uid }) {
   }
   const nom = String(nouvelle.nom ?? '');
   if (!nom.trim() || nom.length > 80) return refus('qr_liens_nom_forme', '23514');
-  if ((nouvelle.type_cible ?? 'url') !== 'url' || !urlQrValide(nouvelle.cible_url)) return refus('qr_liens_cible_url', '23514');
+  const typeCible = nouvelle.type_cible ?? 'url';
+  if (!['url', 'carte_digitale'].includes(typeCible)) return refus('qr_liens_type_cible', '23514');
+  if (typeCible === 'url' ? !urlQrValide(nouvelle.cible_url) : nouvelle.cible_url != null) return refus('qr_liens_cible_url', '23514');
   if (type === 'INSERT' && (db.qr_liens || []).some((l) => l.etablissement_id === nouvelle.etablissement_id && l.code === nouvelle.code)) {
     return refus('duplicate key value violates unique constraint "qr_liens_code_unique"', '23505');
   }
@@ -126,7 +131,9 @@ export function journalQr(evt, { uid, maintenant, cle }) {
 }
 
 // qr_resoudre, comme la base : statut, cible ou site, et +1 au passage.
-export function resoudreQrDemo(db, a, { jourZurich }) {
+// Un lien vers la carte digitale rend { statut: 'ok', menu } quand la maison a
+// une version en ligne, sinon « inactif » (lot 3, D-6).
+export function resoudreQrDemo(db, a, { jourZurich, maintenant = new Date() }) {
   if (!['qr', 'carte'].includes(a.p_source ?? 'qr')) throw refus('Source de passage inconnue', '22023');
   const espace = String(a.p_espace || '').toLowerCase();
   const code = String(a.p_code || '').toLowerCase();
@@ -137,7 +144,10 @@ export function resoudreQrDemo(db, a, { jourZurich }) {
   const site = e.site_officiel ? { site: e.site_officiel } : {};
   const lien = (db.qr_liens || []).find((l) => l.etablissement_id === e.etablissement_id && l.code === code);
   if (!lien) return { statut: 'introuvable', ...site };
-  if (!lien.actif || lien.type_cible !== 'url' || !lien.cible_url) return { statut: 'inactif', ...site };
+  const versCarte = lien.type_cible === 'carte_digitale';
+  const enLigne = versCarte && statutsDesVersions((db.cartes_digitales || []).filter((v) => v.etablissement_id === e.etablissement_id), maintenant)
+    .some((v) => v.statut === 'publiee');
+  if (!lien.actif || (versCarte ? !enLigne : lien.type_cible !== 'url' || !lien.cible_url)) return { statut: 'inactif', ...site };
   // Maintenance : désactivé l'emporte (ci-dessus), aucun passage compté.
   if (lien.maintenance === true) return { statut: 'maintenance', ...site };
   if (a.p_compter ?? true) {
@@ -147,5 +157,5 @@ export function resoudreQrDemo(db, a, { jourZurich }) {
     if (p) p.nombre += 1;
     else db.qr_passages.push({ lien_id: lien.id, etablissement_id: lien.etablissement_id, jour: jourZurich, source, nombre: 1 });
   }
-  return { statut: 'ok', cible: lien.cible_url };
+  return versCarte ? { statut: 'ok', menu: e.espace } : { statut: 'ok', cible: lien.cible_url };
 }

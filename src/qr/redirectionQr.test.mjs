@@ -223,3 +223,35 @@ test('route : la mémoire passe par retenirDestination', () => {
   assert.match(route, /retenirDestination\(memoire, cle, resolution\)/);
   assert.doesNotMatch(route, /memoire\.set\(/);
 });
+
+test('carte digitale (D-6) : adresse /menu/ bâtie sur l’hôte de la requête', () => {
+  const p = preparerQr({ methode: 'GET', url: PROD, hote: 'jouanet.com', agent: NAVIGATEUR });
+  assert.deepEqual(lireResolution({ statut: 'ok', menu: 'woodland' }, { hote: p.hote }), { statut: 'ok', cible: 'https://jouanet.com/menu/woodland' });
+  const apercu = preparerQr({ methode: 'GET', url: PROD, hote: 'sc-app-git-x-samper-consulting.vercel.app', agent: NAVIGATEUR });
+  assert.equal(lireResolution({ statut: 'ok', menu: 'woodland' }, { hote: apercu.hote }).cible, 'https://sc-app-git-x-samper-consulting.vercel.app/menu/woodland');
+  // Forme refusée : lue comme une panne, jamais une adresse bâtie de travers.
+  assert.equal(lireResolution({ statut: 'ok', menu: 'Woodland/../x' }, { hote: 'jouanet.com' }), null);
+  assert.equal(lireResolution({ statut: 'ok', menu: 'woodland' }, { hote: 'evil.com/x' }), null);
+  assert.equal(lireResolution({ statut: 'ok', menu: 'woodland' }), null);
+  assert.equal(lireResolution({ statut: 'ok', menu: 'woodland' }, { hote: 'a..b' }), null);
+  // Une réponse d'avant le lot 3 garde sa lecture.
+  assert.deepEqual(lireResolution({ statut: 'ok', cible: 'https://woodlandvillage.ch/' }, { hote: 'jouanet.com' }), { statut: 'ok', cible: 'https://woodlandvillage.ch/' });
+});
+
+test('carte digitale (D-6) : source « carte » pour ?depuis=carte, sinon « qr »', () => {
+  const depuisCarte = preparerQr({ methode: 'GET', url: 'https://jouanet.com/q/woodland/reservation?depuis=carte', hote: 'jouanet.com', agent: NAVIGATEUR });
+  assert.equal(depuisCarte.source, 'carte');
+  assert.equal(depuisCarte.compter, true);
+  assert.equal(JSON.parse(corpsResolution(depuisCarte)).p_source, 'carte');
+  const scan = preparerQr({ methode: 'GET', url: PROD, hote: 'jouanet.com', agent: NAVIGATEUR });
+  assert.equal(JSON.parse(corpsResolution(scan)).p_source, 'qr');
+  const autre = preparerQr({ methode: 'GET', url: `${PROD}?depuis=ailleurs`, hote: 'jouanet.com', agent: NAVIGATEUR });
+  assert.equal(JSON.parse(corpsResolution(autre)).p_source, 'qr');
+  assert.equal(JSON.parse(corpsResolution({ lien: { espace: 'a1b', code: 'c2d' }, compter: true, source: 'x' })).p_source, 'qr');
+});
+
+test('route : api/q.ts passe l’hôte à lireResolution et la source à corpsResolution', () => {
+  const route = readFileSync(new URL('../../api/q.ts', import.meta.url), 'utf8');
+  assert.match(route, /lireResolution\(await r\.json\(\), \{ hote: prep\.hote \}\)/);
+  assert.match(route, /source: string/);
+});

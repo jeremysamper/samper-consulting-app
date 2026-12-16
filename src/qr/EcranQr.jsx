@@ -6,7 +6,8 @@ import { notify } from '../components/toast/index.js';
 import { zurichDateHeure } from '../utils/zurichTime.js';
 import { adressePermanente, matriceQr, svgQr } from './dessinQr.js';
 import {
-  domaineDe, etatLien, lireDestination, messageRefus, motValide, peutCreerQr, peutModifierQr, morceauxHistorique, versMot,
+  adresseMenuMaison, domaineDe, etatLien, lireDestination, messageRefus, motValide, peutCreerQr, peutModifierQr, morceauxHistorique,
+  typeCible, versMot,
 } from './liensQr.js';
 import {
   creerEspaceQr, creerLienQr, lireHistoriqueQr, lireNomsAuteurs, lireQrMaison, modifierLienQr, modifierSiteOfficiel,
@@ -77,24 +78,28 @@ function useEcriture(onClose) {
 
 function FenetreDestination({ lien, etabId, onFait, onClose }) {
   const { enCours, setEnCours, ouvert, fermer } = useEcriture(onClose);
+  const [type, setType] = React.useState(typeCible(lien));
   const [saisie, setSaisie] = React.useState(lien.cible_url || '');
   const [actif, setActif] = React.useState(lien.actif !== false);
   const [erreur, setErreur] = React.useState('');
-  const lue = lireDestination(saisie);
+  const versCarte = type === 'carte_digitale';
+  const lue = versCarte ? { href: null } : lireDestination(saisie);
 
   async function enregistrer(e) {
     e?.preventDefault();
     if (lue.erreur) { setErreur(lue.erreur); return; }
     setErreur('');
     setEnCours(true);
-    const r = await modifierLienQr(lien.id, etabId, { cible_url: lue.href, actif });
+    const r = await modifierLienQr(lien.id, etabId, { type_cible: type, cible_url: lue.href, actif });
     setEnCours(false);
     if (r.erreur) {
       if (ouvert.current) setErreur(messageRefus(r.erreur));
       else notify(messageRefus(r.erreur), 'error');
       return;
     }
-    notify(`Le QR « ${lien.nom} » mène maintenant à ${domaineDe(r.lien.cible_url)}.`, 'success');
+    notify(typeCible(r.lien) === 'carte_digitale'
+      ? `Le QR « ${lien.nom} » mène maintenant à la carte digitale.`
+      : `Le QR « ${lien.nom} » mène maintenant à ${domaineDe(r.lien.cible_url)}.`, 'success');
     onFait(r.lien);
     if (ouvert.current) fermer();
   }
@@ -110,14 +115,26 @@ function FenetreDestination({ lien, etabId, onFait, onClose }) {
         </>
       )}>
       <form id="qr-destination-form" onSubmit={enregistrer} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <label style={fst.section}>
-          <span style={fst.label}>Adresse de destination</span>
-          <input type="url" inputMode="url" autoComplete="off" spellCheck={false} value={saisie}
-            onChange={(e) => { setSaisie(e.target.value); setErreur(''); }} style={fst.champ} placeholder="https://" />
-        </label>
-        {lue.domaine
-          ? <div style={sq.domaineAvant}>Le QR mènera à <span style={sq.domaine} data-no-translate="">{lue.domaine}</span></div>
-          : saisie.trim() ? <div style={sq.erreur}>{lue.erreur}</div> : null}
+        <Options nom="Destination" valeur={type} onChange={(v) => { setType(v); setErreur(''); }} options={[
+          { v: 'url', label: 'Une adresse web', detail: 'Le site du restaurant, une page de réservation ou toute autre adresse.' },
+          { v: 'carte_digitale', label: 'La carte digitale (la version en ligne)', detail: 'La carte publiée dans Cartes & Recettes, à jour de ses épuisés et de ses suggestions.' },
+        ]} />
+        {versCarte ? (
+          <div style={sq.domaineAvant} data-qr-vers-carte="">
+            Le QR mènera à la carte digitale. Sans version en ligne, il mène à la page neutre, avec le lien du site de l'établissement.
+          </div>
+        ) : (
+          <>
+            <label style={fst.section}>
+              <span style={fst.label}>Adresse de destination</span>
+              <input type="url" inputMode="url" autoComplete="off" spellCheck={false} value={saisie}
+                onChange={(e) => { setSaisie(e.target.value); setErreur(''); }} style={fst.champ} placeholder="https://" />
+            </label>
+            {lue.domaine
+              ? <div style={sq.domaineAvant}>Le QR mènera à <span style={sq.domaine} data-no-translate="">{lue.domaine}</span></div>
+              : saisie.trim() ? <div style={sq.erreur}>{lue.erreur}</div> : null}
+          </>
+        )}
         <Options nom="Statut du lien" valeur={actif ? 'actif' : 'inactif'} onChange={(v) => setActif(v === 'actif')} options={[
           { v: 'actif', label: 'Actif', detail: 'Le QR mène à cette adresse.' },
           { v: 'inactif', label: 'Désactivé', detail: "Le QR mène à une page neutre, avec le lien du site de l'établissement." },
@@ -315,8 +332,17 @@ function CarteLien({ espace, lien, etabId, peutModifier, noms, onDestination, on
           </div>
           <div style={sq.champ}>
             <span style={sq.etiquette}>Destination</span>
-            <span style={sq.valeur}><span style={sq.domaine} data-no-translate="">{domaineDe(lien.cible_url)}</span></span>
-            <span style={{ ...sq.note, overflowWrap: 'anywhere' }} data-no-translate="">{lien.cible_url}</span>
+            {typeCible(lien) === 'carte_digitale' ? (
+              <>
+                <span style={sq.valeur}><span style={sq.domaine}>La carte digitale</span></span>
+                <span style={{ ...sq.note, overflowWrap: 'anywhere' }} data-no-translate="">{adresseMenuMaison(espace.espace)}</span>
+              </>
+            ) : (
+              <>
+                <span style={sq.valeur}><span style={sq.domaine} data-no-translate="">{domaineDe(lien.cible_url)}</span></span>
+                <span style={{ ...sq.note, overflowWrap: 'anywhere' }} data-no-translate="">{lien.cible_url}</span>
+              </>
+            )}
           </div>
           <span style={sq.etiquette}>Modifié le <span data-no-translate="">{quand(lien.updated_at)}</span> par <span data-no-translate="">{auteur}</span></span>
         </div>

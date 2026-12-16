@@ -42,11 +42,11 @@ async function resoudre(prep: ReturnType<typeof preparerQr>) {
     const r = await fetch(`${url}/rest/v1/rpc/qr_resoudre`, {
       method: 'POST',
       headers: { apikey: cle, Authorization: `Bearer ${cle}`, 'Content-Type': 'application/json' },
-      body: corpsResolution(prep as { lien: { espace: string; code: string }; compter: boolean }),
+      body: corpsResolution(prep as { lien: { espace: string; code: string }; compter: boolean; source: string }),
       signal: arret.signal,
     });
     if (!r.ok) return null;
-    return lireResolution(await r.json());
+    return lireResolution(await r.json(), { hote: prep.hote });
   } catch {
     return null;
   } finally {
