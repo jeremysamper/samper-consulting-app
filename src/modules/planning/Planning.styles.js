@@ -51,6 +51,8 @@ const pls = {
   // Grille de la semaine et pointages du jour : un Panneau (O11), retrait d'avant.
   panneau: { padding: 16 },
   grid: { display: 'grid', gap: 0 },
+  // Texte lu par le lecteur d'écran seul (en-tête de la colonne des personnes).
+  horsEcran: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap' },
   empColHeader: { height: 48, borderBottom: '1px solid var(--rule-soft)', background: 'var(--bg)' },
   dayHeader: { height: 48, borderBottom: '1px solid var(--rule-soft)', borderLeft: '1px solid var(--rule-soft)', background: 'var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 4 },
   empCol: { display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderBottom: '1px solid var(--rule-soft)', background: 'var(--bg)', position: 'sticky', left: 0, zIndex: 1 },
@@ -163,6 +165,8 @@ const pls = {
   mobileCardSelected: { borderColor: 'var(--onglet)', background: 'var(--selection)' },
   mobileCardBand: { width: 5, flexShrink: 0 },
   mobileCardBody: { flex: 1, minWidth: 0, padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 4 },
+  // Heure et nom, le geste de la carte au clavier : mêmes espacements que le corps.
+  mobileCardGeste: { display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 },
   mobileCardTop: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   mobileHour: { fontSize: 'var(--t4)', fontWeight: 'var(--g3)', color: 'var(--text)', letterSpacing: 0.3, fontFamily: 'var(--font)' },
   mobileCheckbox: { width: 22, height: 22, flexShrink: 0 },

@@ -56,7 +56,7 @@ export default function MonPlanning({ userId, shifts, absenceDe, semaineInitiale
       <div style={s.prochain}>
         {prochain ? (
           <>
-            <div style={s.prochainLabel}>Prochain service</div>
+            <h3 style={s.prochainLabel}>Prochain service</h3>
             <div style={s.prochainQuand}>
               {quand(prochain.date, aujourdhui).replace(/^./, c => c.toUpperCase())}, {typeHoraire(prochain.typeShift).label.toLowerCase()}
             </div>
@@ -71,7 +71,7 @@ export default function MonPlanning({ userId, shifts, absenceDe, semaineInitiale
 
       {aReprendre.length > 0 && (
         <Panneau style={s.echanges} data-echanges-a-reprendre="">
-          <div style={s.echangesTitre}>Services à reprendre</div>
+          <h3 style={s.echangesTitre}>Services à reprendre</h3>
           {aReprendre.map(({ e, x }) => (
             <div key={e.id} style={s.echangeLigne}>
               <span style={{ minWidth: 0, flex: '1 1 220px' }}>
@@ -94,7 +94,7 @@ export default function MonPlanning({ userId, shifts, absenceDe, semaineInitiale
       <div style={s.navigation}>
         <button type="button" style={s.fleche} onClick={() => setSemaine(ajouterJours(semaine, -7))} aria-label="Semaine précédente">‹</button>
         <div style={s.periode}>
-          <div style={s.periodeTitre}>Semaine {libellePeriode(jours[0], jours[6])}</div>
+          <h3 style={s.periodeTitre}>Semaine {libellePeriode(jours[0], jours[6])}</h3>
           <div style={s.total}>{totalSemaine ? `${formatDuree(totalSemaine)} prévues` : 'Aucun horaire'}</div>
         </div>
         <button type="button" style={s.fleche} onClick={() => setSemaine(ajouterJours(semaine, 7))} aria-label="Semaine suivante">›</button>
@@ -183,7 +183,8 @@ function LigneSolde({ solde }) {
 
 const s = {
   echanges: { display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 16 },
-  echangesTitre: { fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)' },
+  // Titres de bloc : des titres pour le lecteur d'écran (lot B de l'audit du planning).
+  echangesTitre: { margin: 0, fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)' },
   echangeLigne: { display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', fontSize: 'var(--t2)', lineHeight: 1.45, color: 'var(--text)' },
   echangeEtat: { flexBasis: '100%', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 'var(--t2)', color: 'var(--text2)' },
   racine: { display: 'flex', flexDirection: 'column', gap: 14, maxWidth: 640 },
@@ -194,13 +195,13 @@ const s = {
   soldeRetards: { fontSize: 'var(--t2)', color: 'var(--text2)', marginLeft: 'auto' },
   soldePrevues: { flexBasis: '100%', fontSize: 'var(--t1)', color: 'var(--text2)' },
   prochain: { padding: '4px 0 12px', borderBottom: '1px solid var(--rule-soft)' },
-  prochainLabel: { fontSize: 'var(--t1)', fontWeight: 'var(--g2)', color: 'var(--text2)' },
+  prochainLabel: { margin: 0, fontSize: 'var(--t1)', fontWeight: 'var(--g2)', color: 'var(--text2)' },
   prochainQuand: { fontSize: 'var(--t4)', fontFamily: 'var(--font)', fontWeight: 'var(--g3)', color: 'var(--text)', marginTop: 2 },
   prochainHeures: { fontSize: 'var(--t5)', fontFamily: 'var(--font-num)', color: 'var(--text)', marginTop: 2 },
   navigation: { display: 'flex', alignItems: 'center', gap: 8 },
   fleche: { width: 44, height: 44, flexShrink: 0, background: 'var(--btn-fond)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)', borderRadius: 'var(--r)', fontSize: 'var(--t4)', color: 'var(--btn-texte)', fontWeight: 'var(--g2)', cursor: 'pointer', fontFamily: 'var(--font)' },
   periode: { flex: 1, minWidth: 0, textAlign: 'center' },
-  periodeTitre: { fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)' },
+  periodeTitre: { margin: 0, fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)' },
   total: { fontSize: 'var(--t2)', color: 'var(--text2)', marginTop: 2 },
   retour: { alignSelf: 'center', background: 'none', border: 'none', color: 'var(--lien)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)', cursor: 'pointer', minHeight: 36, fontFamily: 'var(--font)' },
   jour: { display: 'flex', gap: 12, padding: '12px 0', borderBottom: '1px solid var(--rule-soft)', flexWrap: 'wrap' },

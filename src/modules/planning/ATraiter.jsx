@@ -125,7 +125,7 @@ export default function ATraiter({ demandes = [], echanges = [], absences = [], 
     <section data-a-traiter="" className="no-print" style={style}>
     <Panneau style={st.carte}>
       <div style={st.entete}>
-        <div style={st.titreCarte}>À traiter</div>
+        <h2 style={st.titreCarte}>À traiter</h2>
         <span style={st.compte} data-no-translate>{total}</span>
       </div>
       {liste}
@@ -137,7 +137,7 @@ export default function ATraiter({ demandes = [], echanges = [], absences = [], 
 const st = {
   carte: { display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 },
   entete: { display: 'flex', alignItems: 'center', gap: 10 },
-  titreCarte: { fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)' },
+  titreCarte: { margin: 0, fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)' },
   compte: {
     minWidth: 28, height: 28, padding: '0 8px', borderRadius: 'var(--r-full)', background: 'var(--piste)', color: 'var(--text)',
     display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 'var(--t1)', fontWeight: 'var(--g3)', fontFamily: 'var(--font-num)',

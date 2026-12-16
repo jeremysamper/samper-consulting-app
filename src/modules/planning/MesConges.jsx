@@ -121,7 +121,7 @@ export default function MesConges({ userId, aujourdhui, lignes = [], onDemander,
     <section data-mes-conges="">
       <Panneau style={st.carte}>
         <div style={st.entete}>
-          <div style={st.titre}>Mes congés</div>
+          <h3 style={st.titre}>Mes congés</h3>
           <Btn onClick={() => setOuvert(true)} style={st.demander}>Demander un congé</Btn>
         </div>
         {miennes.length === 0 ? (
@@ -156,7 +156,7 @@ export default function MesConges({ userId, aujourdhui, lignes = [], onDemander,
 const st = {
   carte: { display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 },
   entete: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' },
-  titre: { fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)' },
+  titre: { margin: 0, fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)' },
   demander: { minHeight: 40, fontSize: 'var(--t2)' },
   vide: { fontSize: 'var(--t2)', color: 'var(--text2)' },
   ligne: { ...ligneStyle(), gap: 10, flexWrap: 'wrap', padding: '6px 0' },

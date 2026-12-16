@@ -15,7 +15,8 @@ const PuceAbsence = ({ absence }) => {
 };
 
 // Une case qui agit au clic agit aussi au clavier : focusable, Entrée et Espace.
-const activable = (agir) => ({
+// Reprise par les cartes de la liste du jour (Planning.jsx).
+export const activable = (agir) => ({
   role: 'button',
   tabIndex: 0,
   onKeyDown: (e) => {
@@ -34,7 +35,15 @@ const activable = (agir) => ({
 // pied : posé sous les horaires du jour, dans la case (marque de conformité
 // CCNT) ; une case vide n'en reçoit pas, les règles du jour visent un jour
 // travaillé.
-const ShiftCell = ({ userId, date, getShiftsDay, canWrite, openAddPrefill, openEditShift, calcHeures, selectionMode = false, selectedIds, toggleShiftSelected, absence = null, onRemplir = null, glisser = null, pied = null }) => {
+//
+// Noms (lot B de l'audit du planning) : chaque commande se nomme par son
+// geste, la personne, le jour, puis les heures, assemblés par aria-labelledby
+// sur des nœuds déjà affichés (idNom : le nom dans l'en-tête de ligne ; idJour :
+// le jour dans l'en-tête de colonne) et sur les libellés communs de
+// LibellesHoraires (libelles), rendus une fois par la grille. Aucune chaîne
+// neuve à traduire.
+const ShiftCell = ({ userId, date, getShiftsDay, canWrite, openAddPrefill, openEditShift, calcHeures, selectionMode = false, selectedIds, toggleShiftSelected, absence = null, onRemplir = null, glisser = null, pied = null, idNom, idJour, libelles }) => {
+  const contexte = `${idNom} ${idJour}`;
   const shifts = getShiftsDay(userId, date);
   const remplir = (e) => { e.stopPropagation(); onRemplir(userId, date); };
   if (shifts.length === 0) {
@@ -44,8 +53,7 @@ const ShiftCell = ({ userId, date, getShiftsDay, canWrite, openAddPrefill, openE
       <div
         style={{ ...pls.emptyCell, ...(absence ? { flexDirection: 'column', gap: 2, justifyContent: 'center' } : null), ...(onRemplir ? { background: 'var(--selection)' } : null) }}
         onClick={ajouter}
-        {...(actif ? activable(ajouter) : null)}
-        aria-label={actif ? 'Ajouter un horaire' : undefined}
+        {...(actif ? { ...activable(ajouter), 'aria-labelledby': `${libelles.ajouter} ${contexte}` } : null)}
       >
         {absence && <PuceAbsence absence={absence} />}
         {canWrite && !selectionMode && !absence && <span style={pls.addHint} aria-hidden="true">+</span>}
@@ -78,8 +86,8 @@ const ShiftCell = ({ userId, date, getShiftsDay, canWrite, openAddPrefill, openE
           if (canWrite) openEditShift(shift);
         };
         // Hors sélection (la case à cocher porte alors l'action), l'horaire se
-        // modifie au clavier ; son nom, « Modifier l'horaire de 16:00-21:00 »,
-        // est assemblé par aria-labelledby : un seul libellé à traduire.
+        // modifie au clavier ; son nom, « Modifier l'horaire de Tom Durand,
+        // mar 15.12., 16:00-21:00, Soir », est assemblé par aria-labelledby.
         const modifiable = !selectionMode && (canWrite || Boolean(onRemplir));
         return (
           <div
@@ -90,14 +98,13 @@ const ShiftCell = ({ userId, date, getShiftsDay, canWrite, openAddPrefill, openE
             }}
             onClick={onClick}
             {...(attrapable ? { 'data-planning-horaire': shift.id, onPointerDown: (e) => glisser.surPointerDown(e, shift), onContextMenu: (e) => e.preventDefault() } : null)}
-            {...(modifiable ? { ...activable(onClick), 'aria-labelledby': `shift-lbl-${shift.id} shift-h-${shift.id}` } : null)}
+            {...(modifiable ? { ...activable(onClick), 'aria-labelledby': `${libelles.modifier} ${contexte} shift-h-${shift.id} shift-t-${shift.id}` } : null)}
           >
-            {modifiable && <span id={`shift-lbl-${shift.id}`} hidden>Modifier l'horaire de</span>}
             {selectionMode && (
-              <input type="checkbox" checked={!!selected} onChange={() => toggleShiftSelected?.(shift.id)} onClick={(e) => e.stopPropagation()} style={{ marginTop: 1 }} aria-label="Sélectionner cet horaire" />
+              <input type="checkbox" checked={!!selected} onChange={() => toggleShiftSelected?.(shift.id)} onClick={(e) => e.stopPropagation()} style={{ marginTop: 1 }} aria-labelledby={`${libelles.selection} ${contexte} shift-h-${shift.id}`} />
             )}
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 'var(--t1)', fontWeight: 'var(--g3)', color: 'var(--text2)' }}>{t.label}{etat ? `, ${etat}` : ''}</div>
+              <div id={`shift-t-${shift.id}`} style={{ fontSize: 'var(--t1)', fontWeight: 'var(--g3)', color: 'var(--text2)' }}>{t.label}{etat ? `, ${etat}` : ''}</div>
               <div id={`shift-h-${shift.id}`} style={{ fontSize: 'var(--t1)', fontWeight: 'var(--g3)', color: 'var(--text)', whiteSpace: 'nowrap' }}>{shift.debut}-{shift.fin}</div>
               {(shift.poste || heures) && (
                 <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)' }}>{[heures > 0 && formatDuree(heures), shift.poste].filter(Boolean).join(', ')}</div>
@@ -112,7 +119,7 @@ const ShiftCell = ({ userId, date, getShiftsDay, canWrite, openAddPrefill, openE
           style={{ ...pls.emptyCell, minHeight: 22, padding: '2px', fontSize: 'var(--t1)' }}
           onClick={(e) => { e.stopPropagation(); openAddPrefill(userId, date); }}
           {...activable((e) => { e.stopPropagation(); openAddPrefill(userId, date); })}
-          aria-label="Ajouter un second horaire"
+          aria-labelledby={`${libelles.second} ${contexte}`}
         >
           <span style={{ ...pls.addHint, fontSize: 'var(--t2)' }} aria-hidden="true">+</span>
         </div>
@@ -120,5 +127,26 @@ const ShiftCell = ({ userId, date, getShiftsDay, canWrite, openAddPrefill, openE
     </div>
   );
 };
+
+// Libellés communs des commandes de la grille, rendus une fois et cachés : les
+// noms des cases s'y réfèrent par aria-labelledby. prefixe : un useId de la
+// grille, pour que deux écrans montés ensemble ne partagent pas leurs ids.
+export const libellesHoraires = (prefixe) => ({
+  modifier: `${prefixe}modifier`,
+  ajouter: `${prefixe}ajouter`,
+  second: `${prefixe}second`,
+  selection: `${prefixe}selection`,
+});
+
+export function LibellesHoraires({ libelles }) {
+  return (
+    <div hidden>
+      <span id={libelles.modifier}>Modifier l'horaire de</span>
+      <span id={libelles.ajouter}>Ajouter un horaire</span>
+      <span id={libelles.second}>Ajouter un second horaire</span>
+      <span id={libelles.selection}>Sélectionner cet horaire</span>
+    </div>
+  );
+}
 
 export default ShiftCell;
