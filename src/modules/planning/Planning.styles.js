@@ -84,7 +84,9 @@ const pls = {
   semaineGrille: { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginLeft: 'auto' },
   horizonGrille: { display: 'flex', gap: 4 },
   // Coût de la période affichée, en une ligne au-dessus de la grille.
-  ligneCout: { fontSize: 'var(--t2)', color: 'var(--text2)', margin: '0 0 10px', lineHeight: 1.4 },
+  ligneCout: { fontSize: 'var(--t2)', color: 'var(--text2)', lineHeight: 1.4 },
+  // Ligne de la période affichée : le coût à gauche, la publication à droite.
+  lignePeriode: { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px 12px', margin: '0 0 10px' },
   ligneCoutChiffre: { fontFamily: 'var(--font-num)', fontVariantNumeric: 'tabular-nums', color: 'var(--text)' },
   // Ligne d'aide du glisser, sous la grille : discrète, la tête de la carte reste aux filtres.
   aideGrille: { marginTop: 10, fontSize: 'var(--t1)', color: 'var(--text2)', lineHeight: 1.5 },

@@ -1352,8 +1352,8 @@ const Planning = ({ user, etablissement, initialTab }) => {
 
         <div style={pls.mobilePlanList} id="planning-print">
           {/* Publication de la semaine du jour lu (lot C), pour qui gère le
-              planning : la semaine nommée, son état et son bouton. */}
-          <BarrePublication barre={barrePub} onPublier={publicationsEtab.publier} compact semaine={lundiCcnt(mobileDate)} />
+              planning : son état et son bouton, sur une rangée. */}
+          <BarrePublication barre={barrePub} onPublier={publicationsEtab.publier} />
           {/* Résumé de couverture du jour : qui / combien / quels postes */}
           {uniqueEmpIds.length > 0 && (
             <div style={pls.mobileCoverage}>
@@ -1792,20 +1792,25 @@ const Planning = ({ user, etablissement, initialTab }) => {
                 <div className="no-print" style={pls.horizonGrille}>
                   {[1, 2, 3].map(n => <button key={n} style={{ ...pls.smallBtn, ...(horizon === n ? pls.smallBtnActive : {}) }} onClick={() => setHorizon(n)} aria-pressed={horizon === n}>{n} sem.</button>)}
                 </div>
-                {/* Publication des semaines affichées (lot C) : l'état et son
-                    bouton, dans la barre de la semaine. */}
-                <BarrePublication barre={barrePub} onPublier={publicationsEtab.publier} />
               </div>
             </div>
-            {/* Coût de la période affichée, en une ligne (carte du coût, onResume) :
-                la carte détaillée reste sous la grille. */}
-            {voitCoutPersonnel && resumeCout && (
-              <div style={pls.ligneCout} className="no-print" data-cout-ligne="">
-                <span>{resumeCout.chargesComprises ? 'Coût prévu' : 'Coût brut'}</span>{' '}
-                <span style={pls.ligneCoutChiffre} data-no-translate>CHF {chfEntier(resumeCout.cout)}</span>
-                {resumeCout.part != null && (
-                  <>, <span style={pls.ligneCoutChiffre} data-no-translate>{pctJour(resumeCout.part)}</span> <span>des ventes</span></>
+            {/* Ligne de la période affichée, sous la barre de la semaine : le coût
+                en une ligne (carte du coût, onResume ; la carte détaillée reste
+                sous la grille), puis à droite la publication des semaines
+                affichées (lot C de l'audit). La barre de la semaine est pleine à
+                1280 px : la publication y prendrait une ligne de plus. */}
+            {((voitCoutPersonnel && resumeCout) || barrePub) && (
+              <div style={pls.lignePeriode} className="no-print">
+                {voitCoutPersonnel && resumeCout && (
+                  <div style={pls.ligneCout} data-cout-ligne="">
+                    <span>{resumeCout.chargesComprises ? 'Coût prévu' : 'Coût brut'}</span>{' '}
+                    <span style={pls.ligneCoutChiffre} data-no-translate>CHF {chfEntier(resumeCout.cout)}</span>
+                    {resumeCout.part != null && (
+                      <>, <span style={pls.ligneCoutChiffre} data-no-translate>{pctJour(resumeCout.part)}</span> <span>des ventes</span></>
+                    )}
+                  </div>
                 )}
+                <BarrePublication barre={barrePub} onPublier={publicationsEtab.publier} style={{ marginLeft: 'auto' }} />
               </div>
             )}
             {/* Zone du glisser : le touchmove y est annulé pendant un glisser au

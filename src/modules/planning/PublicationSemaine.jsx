@@ -78,11 +78,12 @@ const ACTIONS = {
   prevenir: 'Prévenir les personnes concernées',
 };
 
-// État de la semaine et son bouton, dans la barre de la semaine (grille) ou
-// en tête de la liste du jour (téléphone, compact : la semaine nommée au-dessus
-// de l'état). barre : etatBarre ; null, rien n'est rendu. onPublier(cibles)
-// rend { ajoutees, error } ; la confirmation passe par notify.
-export function BarrePublication({ barre, onPublier, compact = false, semaine = null }) {
+// État de la semaine et son bouton, sur une rangée : à droite de la ligne de
+// la période sous la barre de la semaine (grille), en tête de la liste du jour
+// (téléphone). Le bouton passe sous l'état quand la place manque. barre :
+// etatBarre ; null, rien n'est rendu. onPublier(cibles) rend { ajoutees,
+// error } ; la confirmation passe par notify.
+export function BarrePublication({ barre, onPublier, style = null }) {
   const [enCours, setEnCours] = React.useState(false);
   if (!barre) return null;
   const { etat, action, cibles } = barre;
@@ -109,14 +110,9 @@ export function BarrePublication({ barre, onPublier, compact = false, semaine = 
       data-publication-semaine={etat.type}
       role="group"
       aria-label="Publication de la semaine"
-      style={{ display: 'flex', alignItems: 'center', gap: '4px 8px', fontSize: 'var(--t1)', fontWeight: 'var(--g2)', lineHeight: 1.3, ...(compact ? { justifyContent: 'space-between', padding: '2px 2px 4px' } : null) }}
+      style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px 8px', fontSize: 'var(--t1)', fontWeight: 'var(--g2)', lineHeight: 1.3, ...style }}
     >
-      {compact ? (
-        <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-          {semaine && <span style={{ color: 'var(--text3)', fontWeight: 'var(--g1)' }}><span>Semaine du</span> <span>{semaineEnLettres(semaine)}</span></span>}
-          {texte}
-        </span>
-      ) : texte}
+      {texte}
       {action && (
         <Btn small onClick={agir} disabled={enCours} style={{ flexShrink: 0 }}>
           {ACTIONS[action]}
