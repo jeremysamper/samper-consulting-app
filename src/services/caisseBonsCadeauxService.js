@@ -25,26 +25,30 @@ function mapError(error, fallback) {
   return fallback || 'Erreur technique. Réessayez.';
 }
 
+// Tous les bons, par pages : le serveur ne rend jamais plus de 1000 lignes,
+// et un bon ancien peut rester valable.
 export async function listBonsCadeaux(etablissementId) {
-  const { data, error } = await supabase
+  const { data, error } = await toutesLesPages((de, a) => supabase
     .from('caisse_bons_cadeaux')
     .select('*')
     .eq('etablissement_id', etablissementId)
     .order('emis_at', { ascending: false })
-    .limit(1000);
+    .order('id', { ascending: true })
+    .range(de, a));
   if (error) return { data: null, error: mapError(error, 'Les bons cadeaux ne se lisent pas. Réessayez.') };
   return { data: data || [], error: null };
 }
 
-// Les mouvements d'argent depuis une date (repères du mois).
+// Les mouvements d'argent depuis une date (repères du mois), par pages.
 export async function listMouvementsDepuis(etablissementId, depuisIso) {
-  const { data, error } = await supabase
+  const { data, error } = await toutesLesPages((de, a) => supabase
     .from('caisse_bons_cadeaux_mouvements')
     .select('id, bon_id, genre, montant, moyen, libelle, jour_exploitation, created_at, externe, ref_externe, origine_id')
     .eq('etablissement_id', etablissementId)
     .gte('created_at', depuisIso)
     .order('created_at', { ascending: false })
-    .limit(2000);
+    .order('id', { ascending: true })
+    .range(de, a));
   if (error) return { data: null, error: mapError(error, 'Le registre des bons ne se lit pas.') };
   return { data: data || [], error: null };
 }
