@@ -9114,4 +9114,6 @@ export const UI_GLOSSARY_ES = {
   "Vous avez pointé votre départ à": "Ha fichado su salida a las",
   "Voulez-vous pointer une nouvelle arrivée, hors planning ?": "¿Quiere fichar una nueva entrada, fuera de la planificación?",
   "Pointer l'arrivée": "Fichar la entrada",
+  // Pointage à vérifier, écrans du Planning (lot D)
+  "Corriger manuellement": "Corregir manualmente",
 };

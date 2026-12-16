@@ -53,6 +53,8 @@ import { useCompositionGrille } from './useCompositionGrille.jsx';
 import { useHeuresEquipe } from './useHeuresEquipe.js';
 import ContenuPlanning from './ContenuPlanning.jsx';
 import FenetresPlanning from './FenetresPlanning.jsx';
+import { horairesAVerifier, periodeAVerifier } from './pointageRegles.js';
+import { useConfirmationPointage } from './ConfirmationPointage.jsx';
 
 // ─────────────────────────────────────────────────────
 // PLANNING & POINTAGE - Module unifié, par établissement, responsive
@@ -87,6 +89,9 @@ const Planning = ({ user, etablissement, initialTab }) => {
   // toucher de la tuile « J'arrive » : un double tap ne pointe pas le départ.
   const horsPlanningEnCoursRef = React.useRef(false);
   const dernierGesteRef = React.useRef(-Infinity);
+  // Confirmation d'un départ ou d'une arrivée hors planning (lot D) : la
+  // fenêtre est rendue en fin d'écran, la question part des gestes.
+  const confirmationPointage = useConfirmationPointage();
   const [enCoursAccueil, setEnCoursAccueil] = React.useState(false);
   const [isMobile, setIsMobile] = React.useState(browserWindow?.innerWidth < 768);
 
@@ -247,7 +252,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
   const besoinHoraires = besoinPlanning({
     semaine: semaineDemandee, jourMobile: jourMobileDemande, jourPointage: jourPointageDemande,
     aujourdhui: todayStr, lundi: getMondayOfCurrentWeek(), debutSolde: periodeEnCours(todayStr).debut,
-    ecrit: canWrite, demandes: absencesEtab.demandes,
+    ecrit: canWrite, demandes: absencesEtab.demandes, verifierDepuis: periodeAVerifier(todayStr).depuis,
   });
   const horaires = useHorairesPlanning({
     bridge: legacySB, etabId, besoin: besoinHoraires,
@@ -385,8 +390,8 @@ const Planning = ({ user, etablissement, initialTab }) => {
   const {
     pointerArrivee, pointerDepart, pointerHorsPlanning, resetPointage
   } = actionsPointage({
-    etabId, horsPlanningEnCoursRef, legacySB, maison, punchEnCoursRef, setPlanning,
-    setSelectedShift, user
+    demander: confirmationPointage.demander, etabId, horsPlanningEnCoursRef, legacySB, maison,
+    planningEtab, punchEnCoursRef, setPlanning, setSelectedShift, user
   });
 
   // ═══════════════ DUPLICATION ═══════════════
@@ -398,6 +403,30 @@ const Planning = ({ user, etablissement, initialTab }) => {
   const [pointageEditMode, setPointageEditMode] = React.useState(false);
   const [pointageEditForm, setPointageEditForm] = React.useState({ debut: '', fin: '' });
   const [pointageEditSaving, setPointageEditSaving] = React.useState(false);
+
+  // Pointage à vérifier (lot D) : la ligne d'« À traiter » ouvre le détail de
+  // l'horaire (raison, « Garder le pointage », correction) ; « Corriger
+  // manuellement » de la fenêtre « Un horaire » ouvre la correction à sa place
+  // (la saisie de la fenêtre, qui porte les heures pointées de son ouverture,
+  // ne peut plus repartir par-dessus) ; une garde remplace l'horaire par celui
+  // que la base rend.
+  const ouvrirPointage = (shift) => {
+    setSelectedShift(shift);
+    setPointageEditMode(false);
+    setShowDetailModal(true);
+  };
+  const ouvrirCorrection = (shift) => {
+    setShowEditModal(false);
+    setSelectedShift(shift);
+    setPointageEditForm({ debut: shift.pointageDebut || '', fin: shift.pointageFin || '' });
+    setPointageEditMode(true);
+    setShowDetailModal(true);
+  };
+  const surGarde = (garde) => {
+    if (!garde?.id) return;
+    setPlanning(prev => prev.map(s => s.id === garde.id ? garde : s));
+    setSelectedShift(prev => prev && prev.id === garde.id ? garde : prev);
+  };
 
   // « Dupliquer vers… » (mode sélection) : copie des horaires sélectionnés
   // vers plusieurs jours × employés (DupliquerVersModal). Horaires cochés | null.
@@ -466,9 +495,14 @@ const Planning = ({ user, etablissement, initialTab }) => {
     ouverturesRef.current = ouvertures;
   });
 
+  // Pointages à vérifier (lot D) : du 1er du mois précédent à hier, pour qui
+  // gère le planning (« À traiter », pointageRegles.js).
+  const periodeVerif = periodeAVerifier(todayStr);
+  const aVerifierListe = canWrite ? horairesAVerifier(planningVisible, periodeVerif.depuis, periodeVerif.jusqua) : [];
+
   // La fenêtre « À traiter » se ferme quand plus rien n'attend : une demande
   // arrivée plus tard ne la rouvre pas d'elle-même.
-  const resteATraiter = absencesEtab.demandes.length
+  const resteATraiter = absencesEtab.demandes.length + aVerifierListe.length
     + (echanges.statut === 'pret' ? echanges.echanges.filter(e => e.statut === 'repris').length : 0);
   React.useEffect(() => { if (!resteATraiter) setATraiterOuvert(false); }, [resteATraiter]);
 
@@ -503,10 +537,10 @@ const Planning = ({ user, etablissement, initialTab }) => {
 
   // Choix de « Gérer », partagés par la barre de la grille et la tuile Gérer
   // de l'accueil, avec les gardes d'aujourd'hui.
-  // « À traiter » (lot L5) : demandes de congé et échanges repris, pour qui
-  // gère le planning.
+  // « À traiter » (lot L5) : demandes de congé, échanges repris et pointages
+  // à vérifier (lot D), pour qui gère le planning.
   const echangesRepris = echanges.statut === 'pret' ? echanges.echanges.filter(e => e.statut === 'repris') : [];
-  const aTraiterVisible = canWrite && (absencesEtab.demandes.length > 0 || echangesRepris.length > 0);
+  const aTraiterVisible = canWrite && (absencesEtab.demandes.length > 0 || echangesRepris.length > 0 || aVerifierListe.length > 0);
   const choixAbsences = absencesEtab.status !== 'absent' && { titre: 'Absences', detail: 'Congés, formations et absences de l\'équipe.', onClick: () => setShowAbsences(true) };
 
   // Modèles d'horaires, groupes, contrats et pointage : Réglages > Planning
@@ -531,7 +565,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
     ? controleHoraire({ horaire: editForm, existants: planningEtab, absences: absencesVisibles })
     : null;
   const titreEcran = { horaires: 'Mes horaires', equipe: 'L\'équipe aujourd\'hui', planning: canWrite ? 'Faire le planning' : 'La semaine de l\'équipe' }[ecran];
-  const nbATraiter = aTraiterVisible ? absencesEtab.demandes.length + echangesRepris.length : 0;
+  const nbATraiter = aTraiterVisible ? absencesEtab.demandes.length + echangesRepris.length + aVerifierListe.length : 0;
 
   // Barre de l'écran, sur la ligne du titre (EcranTache) : Ajouter, Dupliquer,
   // Exporter, « À traiter » quand une demande attend, puis Gérer. Les actions
@@ -558,7 +592,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
       {/* ─── Accueil du module, ou en-tête de l'écran de tâche ─── */}
       {ecran === ECRAN_ACCUEIL ? (
         <PlanningAccueil
-          absencesEtab={absencesEtab} absencesVisibles={absencesVisibles} canExport={canExport}
+          absencesEtab={absencesEtab} absencesVisibles={absencesVisibles} aVerifier={aVerifierListe} canExport={canExport}
           canWrite={canWrite} choixAbsences={choixAbsences} choixContrats={choixContrats}
           choixReglages={choixReglages} dernierGesteRef={dernierGesteRef}
           dureeLisible={dureeLisible} echanges={echanges} echangesRepris={echangesRepris}
@@ -570,7 +604,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
           pointerDepart={pointerDepart} pointerHorsPlanning={pointerHorsPlanning}
           remplacements={remplacements} setEcran={setEcran} setEnCoursAccueil={setEnCoursAccueil}
           setExportOuvert={setExportOuvert} setRemplacerShiftId={setRemplacerShiftId}
-          setShowDupliquer={setShowDupliquer} user={user}
+          setShowDupliquer={setShowDupliquer} surGarde={surGarde} ouvrirPointage={ouvrirPointage} user={user}
         />
       ) : (
         <EcranTache titre={titreEcran} onRetour={retourAccueil} actions={actionsEcran} />
@@ -651,7 +685,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
         absencesEtab={absencesEtab} absencesVisibles={absencesVisibles} activeTab={activeTab}
         allVisibleSelected={allVisibleSelected} apresDuplication={apresDuplication}
         assurerHoraires={assurerHoraires} aTraiterOuvert={aTraiterOuvert}
-        aTraiterVisible={aTraiterVisible} batchConflictMode={batchConflictMode}
+        aTraiterVisible={aTraiterVisible} aVerifier={aVerifierListe} batchConflictMode={batchConflictMode}
         batchDebut={batchDebut} batchEnd={batchEnd} batchFin={batchFin} batchModele={batchModele}
         batchOuvertureRef={batchOuvertureRef} batchPause={batchPause} batchPoste={batchPoste}
         batchSaving={batchSaving} batchStart={batchStart} batchTypeShift={batchTypeShift}
@@ -699,8 +733,10 @@ const Planning = ({ user, etablissement, initialTab }) => {
         showDetailModal={showDetailModal} showDupliquer={showDupliquer}
         showEditModal={showEditModal} showMasques={showMasques}
         toggleSelectAllVisible={toggleSelectAllVisible} toggleSelectionMode={toggleSelectionMode}
+        ouvrirCorrection={ouvrirCorrection} ouvrirPointage={ouvrirPointage} surGarde={surGarde}
         user={user}
       />
+      {confirmationPointage.fenetre}
     </div>
   );
 };

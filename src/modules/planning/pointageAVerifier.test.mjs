@@ -2,7 +2,7 @@
 // (lot D de l'audit du planning). Les cas réels de Woodland y sont, sans nom.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { aVerifier, ecartCadran, horairesAVerifier, pointeEnEntier, raisonsAVerifier, heuresPointees } from './pointageRegles.js';
+import { aVerifier, ecartCadran, horairesAVerifier, periodeAVerifier, pointeEnEntier, raisonsAVerifier, heuresPointees } from './pointageRegles.js';
 import { heuresFaites, soldePersonne } from './soldesHeures.js';
 import { heuresHoraire } from '../comptabilite/personnelCompta.js';
 import { payloadPointages } from './planningExport.js';
@@ -137,6 +137,13 @@ test('À traiter : horaires à vérifier d\'une période, du plus ancien au plus
     h('09:00', '14:00', '22:35', '22:35', { id: 'e', date: '2026-10-31' }),
   ];
   assert.deepEqual(horairesAVerifier(liste, '2026-11-01', '2026-12-15').map((s) => s.id), ['a', 'b']);
+});
+
+test('À traiter : du 1er du mois précédent à hier, changement d\'année et 1er du mois compris', () => {
+  assert.deepEqual(periodeAVerifier('2026-12-17'), { depuis: '2026-11-01', jusqua: '2026-12-16' });
+  assert.deepEqual(periodeAVerifier('2027-01-05'), { depuis: '2026-12-01', jusqua: '2027-01-04' });
+  assert.deepEqual(periodeAVerifier('2027-03-01'), { depuis: '2027-02-01', jusqua: '2027-02-28' });
+  assert.deepEqual(periodeAVerifier('2027-01-01'), { depuis: '2026-12-01', jusqua: '2026-12-31' });
 });
 
 test('refus de la garde : une phrase par message de la base', () => {

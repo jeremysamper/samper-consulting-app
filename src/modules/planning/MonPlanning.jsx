@@ -6,6 +6,8 @@ import { Btn, Panneau } from '../../components/ui/index.jsx';
 import { notify } from '../../components/toast/index.js';
 import MesConges from './MesConges.jsx';
 import { EtatPublicationEmploye, MarqueChangement } from './PublicationSemaine.jsx';
+import { aVerifier } from './pointageRegles.js';
+import { PhraseAVerifier } from './PointageAVerifier.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Mon planning : ce qu'un employé veut savoir en ouvrant le module. Quand est
@@ -19,6 +21,9 @@ import { EtatPublicationEmploye, MarqueChangement } from './PublicationSemaine.j
 // table des publications. Rien tant que la maison n'a jamais publié ; ensuite
 // « Horaire provisoire » ou « Publié le … » sous la semaine, et la marque
 // d'un horaire changé depuis la publication.
+//
+// Pointage à vérifier (lot D) : une phrase sous l'horaire de la personne ;
+// son solde compte alors l'horaire prévu (soldesHeures.js).
 // ─────────────────────────────────────────────────────────────────────────────
 
 const parHeure = (a, b) => (a.debut || '').localeCompare(b.debut || '');
@@ -141,6 +146,7 @@ export default function MonPlanning({ userId, shifts, horairesCouvrent = null, a
                       <span style={s.heures}>{x.debut} à {x.fin}</span>
                       <span style={s.duree}>{formatDuree(heuresSegment(x))}</span>
                       {marques?.get(x.id) && <span style={s.marque}><MarqueChangement type={marques.get(x.id)} /></span>}
+                      {aVerifier(x) && <span style={s.marque}><PhraseAVerifier /></span>}
                       {avecEchanges && x.date >= aujourdhui && (() => {
                         const e = parShift.get(x.id);
                         if (!e) return <Btn small disabled={enCours === x.id} onClick={() => agir(x.id, () => echanges.proposer(x.id), "Service proposé à l'équipe. Vous restez au planning tant que l'échange n'est pas validé.")}>Proposer l'échange</Btn>;

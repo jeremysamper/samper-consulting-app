@@ -28,6 +28,11 @@ import ATraiter from './ATraiter.jsx';
 //
 // « Remplacements » (lot RH-R1, carteRemplacements) : la proposition reçue par
 // l'employé et le suivi du chef, au-dessus de « À traiter ».
+//
+// Lot D : « À traiter » porte aussi les pointages à vérifier (aVerifier) ; un
+// horaire resté ouvert derrière le geste du jour (jour.precedents, après la
+// bascule) a sa ligne et son bouton « Pointer ce départ », au-dessus des
+// tuiles.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const jourCH = (iso) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}`;
@@ -40,7 +45,7 @@ function etatDuJour(jour) {
   return <>hors planning, ajouté au planning à votre nom</>;
 }
 
-export default function AccueilPlanning({ jour, prochain, equipe, semaine, etats, heures, mesHeures = null, absents, canWrite, gerer, onPointer, onHoraires, onEquipe, onPlanning, sansEquipe = false, aValider = [], shifts = [], nomDe = () => '', onDecider = null, demandes = [], absences = [], onDeciderDemande = null, carteRemplacements = null }) {
+export default function AccueilPlanning({ jour, prochain, equipe, semaine, etats, heures, mesHeures = null, absents, canWrite, gerer, onPointer, onHoraires, onEquipe, onPlanning, sansEquipe = false, aValider = [], shifts = [], nomDe = () => '', onDecider = null, demandes = [], absences = [], onDeciderDemande = null, carteRemplacements = null, aVerifier = [], moi = null, onGarde = null, onOuvrirPointage = null, onPointerPrecedent = null }) {
   const [gererOuvert, setGererOuvert] = React.useState(false);
   const fermer = React.useCallback(() => setGererOuvert(false), []);
   const choix = gerer.filter(Boolean);
@@ -93,8 +98,24 @@ export default function AccueilPlanning({ jour, prochain, equipe, semaine, etats
             nomDe={nomDe}
             onDeciderDemande={onDeciderDemande}
             onDeciderEchange={onDecider}
+            aVerifier={aVerifier}
+            moi={moi}
+            onGarde={onGarde}
+            onOuvrirPointage={onOuvrirPointage}
             style={{ marginBottom: 24 }}
           />
+        )}
+        {jour?.precedents?.length > 0 && onPointerPrecedent && (
+          <Panneau style={{ marginBottom: 24 }}>
+            {jour.precedents.map(sh => (
+              <div key={sh.id} style={st.precedent} data-service-precedent={sh.id}>
+                <p style={st.vide}>Vous n'avez pas pointé le départ de votre service précédent.</p>
+                <button type="button" style={st.boutonPrecedent} onClick={() => onPointerPrecedent(sh)} disabled={jour.enCours}>
+                  Pointer ce départ
+                </button>
+              </div>
+            ))}
+          </Panneau>
         )}
         <div className="pl-grille">
           <ReperesPlanning equipe={equipe} heures={heures} mesHeures={mesHeures} absents={absents} avecCarte={etats.total > 0} />
@@ -116,4 +137,10 @@ export default function AccueilPlanning({ jour, prochain, equipe, semaine, etats
 const st = {
   choix: { display: 'flex', flexDirection: 'column', gap: 6 },
   vide: { margin: 0, fontSize: 'var(--t2)', lineHeight: 1.5, color: 'var(--text)' },
+  precedent: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' },
+  boutonPrecedent: {
+    display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 18px', borderRadius: 'var(--r-full)',
+    background: 'var(--btn-fond)', color: 'var(--btn-texte)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)',
+    fontSize: 'var(--t2)', fontWeight: 'var(--g2)', fontFamily: 'var(--font)', cursor: 'pointer',
+  },
 };

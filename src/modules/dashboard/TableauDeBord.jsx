@@ -35,7 +35,8 @@ import { useAbsences } from '../../hooks/useAbsences.js';
 import { useUnreadPrivateMessages } from '../../hooks/useUnreadPrivateMessages.js';
 import { useTeamPhones } from '../../hooks/useTeamPhones.js';
 import { punchOnlineOrQueue } from '../../services/offline/punchSync.js';
-import { zurichClock, zurichNowMinutes, zurichToday } from '../../utils/zurichTime.js';
+import { zurichClock, zurichNowMinutes } from '../../utils/zurichTime.js';
+import { useMaintenantZurich } from '../../hooks/useMaintenantZurich.js';
 import { envoyerHorsPlanning, horaireHorsPlanning } from '../planning/pointageDuJour.js';
 import { confirmationDepart, confirmationHorsPlanning } from '../planning/gestePointage.js';
 import { useConfirmationPointage } from '../planning/ConfirmationPointage.jsx';
@@ -69,26 +70,9 @@ import { useTempsGagne } from '../../hooks/useTempsGagne.js';
 import { useMiseEnRoute } from '../demarrage/CarteDemarrage.jsx';
 import { peutOuvrirDemarrage } from '../moduleConfig.js';
 
-// Heure de Zurich, rafraîchie toutes les 30 s (durée en poste, retards) et au
-// retour sur l'app. Le jour suit : passé minuit, tout se relit sur le nouveau.
-function useMaintenant() {
-  const lire = () => ({ jour: zurichToday(), minutes: zurichNowMinutes() });
-  const [m, setM] = React.useState(lire);
-  React.useEffect(() => {
-    const maj = () => setM((prec) => {
-      const n = lire();
-      return n.jour === prec.jour && n.minutes === prec.minutes ? prec : n;
-    });
-    const id = setInterval(maj, 30000);
-    const surVisible = () => { if (document.visibilityState === 'visible') maj(); };
-    document.addEventListener('visibilitychange', surVisible);
-    return () => { clearInterval(id); document.removeEventListener('visibilitychange', surVisible); };
-  }, []);
-  return m;
-}
-
 export default function TableauDeBord({ user, etablissement, setPage }) {
-  const { jour: aujourdhui, minutes: maintenant } = useMaintenant();
+  // Heure de Zurich, rafraîchie toutes les 30 s (src/hooks/useMaintenantZurich.js).
+  const { jour: aujourdhui, minutes: maintenant } = useMaintenantZurich();
   const mobile = useIsMobile();
   const poste = useShellMode();
   const shell = useShell();

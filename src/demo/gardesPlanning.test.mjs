@@ -163,6 +163,11 @@ test('colonnes de garde : neutralisées hors de la fonction, effacées par une h
   const prevu = { ...avant, debut: '10:00:00' };
   poserGardePointage('UPDATE', prevu, avant);
   assert.equal(prevu.pointage_garde_le, garde.pointage_garde_le);
+  // La fenêtre d'un horaire renvoie les heures pointées à la minute
+  // (« 09:03 » pour « 09:03:00 ») : même heure pour la base, la garde reste.
+  const renvoye = { ...avant, pointage_debut: avant.pointage_debut.slice(0, 5), pointage_fin: avant.pointage_fin.slice(0, 5), debut: '09:30' };
+  poserGardePointage('UPDATE', renvoye, avant);
+  assert.equal(renvoye.pointage_garde_le, garde.pointage_garde_le);
   // Départ corrigé : la garde tombe.
   const corrige = { ...avant, pointage_fin: '14:05:00' };
   poserGardePointage('UPDATE', corrige, avant);

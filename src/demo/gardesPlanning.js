@@ -150,10 +150,19 @@ export function refusGarderPointage(db, uid, shift) {
   return null;
 }
 
+// Une heure pointée comme la base la compare (colonne time) : « 09:03 », que
+// le front renvoie avec la ligne entière, et « 09:03:00 » sont la même heure.
+const heureBase = (t) => {
+  if (t == null || t === '') return null;
+  const s = String(t);
+  return /^\d{1,2}:\d{2}$/.test(s) ? `${s.padStart(5, '0')}:00` : s;
+};
+
 /** Ce que pose le déclencheur des shifts sur les colonnes de garde. */
 export function poserGardePointage(type, ligne, avant) {
   const change = type === 'INSERT' || !avant
-    || ligne.pointage_debut !== avant.pointage_debut || ligne.pointage_fin !== avant.pointage_fin;
+    || heureBase(ligne.pointage_debut) !== heureBase(avant.pointage_debut)
+    || heureBase(ligne.pointage_fin) !== heureBase(avant.pointage_fin);
   ligne.pointage_garde_par = change ? null : (avant.pointage_garde_par ?? null);
   ligne.pointage_garde_le = change ? null : (avant.pointage_garde_le ?? null);
 }

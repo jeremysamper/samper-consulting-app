@@ -8,15 +8,21 @@ import { BandeauRemplacer } from '../remplacements/index.js';
 import { alertLegacy, confirmLegacy, notifyLegacy } from '../../legacy/legacyApi.js';
 import { messageErreur } from '../../utils/messageErreur.js';
 import { controleHoraire } from './controleHoraire.js';
+import { aVerifier } from './pointageRegles.js';
+import { DetailAVerifier, GarderPointage } from './PointageAVerifier.jsx';
 
 // Fenêtre « Nouvel horaire » ou « Modifier l'horaire » (lot E : sortie de
 // Planning.jsx) : la saisie, son contrôle (chevauchement, règles CCNT),
 // l'enregistrement et la suppression. Son état reste au parent.
+// Pointage à vérifier (lot D) : en tête, la raison, « Garder le pointage » et
+// la correction manuelle (fenêtre du détail), sous la condition de la
+// correction. Lus sur l'horaire enregistré, pas sur la saisie en cours.
 export default function FenetreHoraire({
-  absencesVisibles, canWrite, confirmerCcnt, controleSaisie, demoData, dureeLisible, editForm,
-  editionPrete, employees, etabId, idPl, isMobile, legacySB, modeles, peutRemplacerShift,
-  planningEtab, setEditForm, setPlanning, setRemplacerShiftId, setShowDetailModal, setShowEditModal
+  absencesVisibles, canPointShift, canWrite, confirmerCcnt, controleSaisie, demoData, dureeLisible, editForm,
+  editionPrete, employees, etabId, idPl, isMobile, legacySB, modeles, moi, ouvrirCorrection, peutRemplacerShift,
+  planningEtab, setEditForm, setPlanning, setRemplacerShiftId, setShowDetailModal, setShowEditModal, surGarde
 }) {
+  const enregistre = editForm.id ? planningEtab.find(s => s.id === editForm.id) || null : null;
   const deleteShift = async (id) => {
     if (!canWrite || !confirmLegacy('Supprimer cet horaire ?')) return;
     if (legacySB) {
@@ -76,6 +82,17 @@ export default function FenetreHoraire({
   return (
     <Fenetre id="planning-horaire" titre={editForm.id ? 'Modifier l\'horaire' : 'Nouvel horaire'} onClose={() => setShowEditModal(false)} largeur={460}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {enregistre && aVerifier(enregistre) && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }} data-horaire-a-verifier="">
+              <DetailAVerifier shift={enregistre} />
+              {canWrite && canPointShift(enregistre) && (
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <GarderPointage shift={enregistre} moi={moi} onGarde={surGarde} boutonStyle={pls.exportBtn} />
+                  <button type="button" style={pls.exportBtn} onClick={() => ouvrirCorrection(enregistre)}>Corriger manuellement</button>
+                </div>
+              )}
+            </div>
+          )}
           {/* Chaque champ est relié à son libellé (lot B de l'audit du planning). */}
           <div>
             <label htmlFor={`${idPl}h-employe`} style={pls.fieldLabel}>Employé</label>

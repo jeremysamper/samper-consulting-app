@@ -18,10 +18,12 @@ import { gesteDuJour } from './gestePointage.js';
 // cours, ou l'arrivée de l'horaire suivant une fois la bascule passée (avec
 // `maintenant`, minutes du jour), sinon l'arrivée du prochain horaire non
 // pointé, sinon une arrivée hors planning (aucun horaire, ou tous terminés).
+// precedents : les horaires restés ouverts derrière le geste, dont le départ
+// reste un geste secondaire.
 export function pointageDuJour(shifts, maintenant = null) {
-  const { principal } = gesteDuJour(shifts, maintenant);
-  if (principal) return { action: principal.action, shift: principal.shift };
-  return { action: 'horsPlanning', shift: null, termine: (shifts || []).length > 0 };
+  const { principal, precedents } = gesteDuJour(shifts, maintenant);
+  if (principal) return { action: principal.action, shift: principal.shift, precedents };
+  return { action: 'horsPlanning', shift: null, termine: (shifts || []).length > 0, precedents };
 }
 
 export function horaireHorsPlanning({ etablissementId, userId, date }) {

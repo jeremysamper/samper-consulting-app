@@ -1,6 +1,7 @@
 import React from 'react';
 import { Fenetre } from './planningUi.jsx';
 import { closDOffice, LIBELLE_CLOS_D_OFFICE } from './pointageRegles.js';
+import { DetailAVerifier, GarderPointage } from './PointageAVerifier.jsx';
 import { pls } from './Planning.styles.js';
 import { BandeauRemplacer } from '../remplacements/index.js';
 import { encadreStyle, encadreTitreStyle } from '../../components/ui/index.jsx';
@@ -12,11 +13,13 @@ import PhoneLink from '../../components/PhoneLink.jsx';
 // Fenêtre « Détail de l'horaire » (lot E : sortie de Planning.jsx) : l'horaire,
 // le pointage et sa correction à la main par qui gère le planning, le
 // remplacement d'un absent. Son état reste au parent, qui la ferme.
+// Pointage à vérifier (lot D) : la raison sous les heures pointées, et
+// « Garder le pointage » à côté de la correction, sous la même condition.
 export default function FenetreDetail({
-  canPointShift, canWrite, legacySB, peutRemplacerShift, phones, pointageEditForm, pointageEditMode,
+  canPointShift, canWrite, legacySB, moi, peutRemplacerShift, phones, pointageEditForm, pointageEditMode,
   pointageEditSaving, pointerArrivee, pointerDepart, resetPointage, selectedShift, setPlanning,
   setPointageEditForm, setPointageEditMode, setPointageEditSaving, setRemplacerShiftId,
-  setSelectedShift, setShowDetailModal
+  setSelectedShift, setShowDetailModal, surGarde
 }) {
   // ─── Correction manuelle du pointage (manager seulement) ───
   // Permet de saisir les heures à la main quand un employé a oublié de pointer.
@@ -98,12 +101,14 @@ export default function FenetreDetail({
               {closDOffice(selectedShift) && (
                 <div style={{ color: 'var(--warning-text)' }}>{LIBELLE_CLOS_D_OFFICE}. Corrigez l'heure si besoin, ou confirmez-la par « Corriger manuellement ».</div>
               )}
+              <DetailAVerifier shift={selectedShift} />
 
               {canPointShift(selectedShift) && (
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
                   {!selectedShift.pointageDebut && <button style={pls.pointBtn} onClick={() => pointerArrivee(selectedShift)}>Pointer arrivée</button>}
                   {selectedShift.pointageDebut && !selectedShift.pointageFin && <button style={pls.pointBtn} onClick={() => pointerDepart(selectedShift)}>Pointer départ</button>}
                   {(selectedShift.pointageDebut || selectedShift.pointageFin) && canWrite && <button style={pls.ghostBtn} onClick={() => resetPointage(selectedShift)}>Réinit.</button>}
+                  {canWrite && <GarderPointage shift={selectedShift} moi={moi} onGarde={surGarde} boutonStyle={pls.ghostBtn} />}
                   {canWrite && <button style={pls.ghostBtn} onClick={() => openPointageEdit(selectedShift)} title="Modifier manuellement les heures (oubli de pointage)">Corriger manuellement</button>}
                 </div>
               )}

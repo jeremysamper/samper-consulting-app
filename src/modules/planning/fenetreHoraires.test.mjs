@@ -25,6 +25,10 @@ test('besoin à l\'ouverture : qui gère lit le contexte CCNT, qui lit commence 
   assert.equal(besoinPlanning({ ...base, semaine: '2026-11-30', ecrit: false }), '2026-11-01');
   // Une demande de congé passée recule la fenêtre.
   assert.equal(besoinPlanning({ ...base, ecrit: false, demandes: [{ dateDebut: '2026-11-20' }, null] }), '2026-11-20');
+  // Pointages à vérifier (lot D) : qui gère lit depuis le 1er du mois
+  // précédent ; qui ne gère pas, non.
+  assert.equal(besoinPlanning({ ...base, ecrit: true, verifierDepuis: '2026-11-01' }), '2026-11-01');
+  assert.equal(besoinPlanning({ ...base, ecrit: false, verifierDepuis: '2026-11-01' }), '2026-12-01');
   assert.equal(besoinReprendre('2026-12-14'), '2026-10-19');
 });
 

@@ -23,7 +23,7 @@ import { absenceDe, metaMotif } from '../../utils/absences.js';
 // d'avant. Chacune s'ouvre sur un état que le parent garde.
 export default function FenetresPlanning({
   absencesEtab, absencesVisibles, activeTab, allVisibleSelected, apresDuplication, assurerHoraires,
-  aTraiterOuvert, aTraiterVisible, batchConflictMode, batchDebut, batchEnd, batchFin, batchModele,
+  aTraiterOuvert, aTraiterVisible, aVerifier = [], batchConflictMode, batchDebut, batchEnd, batchFin, batchModele,
   batchOuvertureRef, batchPause, batchPoste, batchSaving, batchStart, batchTypeShift, batchUserIds,
   batchWeekdays, bulkDeleting, canExport, canPointShift, canWrite, ccntEmployeeId, ccntMonth,
   confirmationCcnt, confirmerCcnt, contratsEtab, controleSaisie, DAYS, demoData, demultSources,
@@ -43,7 +43,7 @@ export default function FenetresPlanning({
   setShowBatchModal, setShowBulkDeleteConfirm, setShowCCNTModal, setShowDetailModal,
   setShowDupliquer, setShowEditModal, setShowMasques, showAbsences, showBatchModal,
   showBulkDeleteConfirm, showCCNTModal, showDetailModal, showDupliquer, showEditModal, showMasques,
-  toggleSelectAllVisible, toggleSelectionMode, user
+  toggleSelectAllVisible, toggleSelectionMode, user, ouvrirCorrection, ouvrirPointage, surGarde
 }) {
   return (
     <>
@@ -52,8 +52,8 @@ export default function FenetresPlanning({
           geste retour ; ouvertes depuis un menu, elles restent ouvertes. */}
       {showDetailModal && selectedShift && (
         <FenetreDetail
-          canPointShift={canPointShift} canWrite={canWrite} legacySB={legacySB}
-          peutRemplacerShift={peutRemplacerShift} phones={phones}
+          canPointShift={canPointShift} canWrite={canWrite} legacySB={legacySB} moi={user.id}
+          peutRemplacerShift={peutRemplacerShift} phones={phones} surGarde={surGarde}
           pointageEditForm={pointageEditForm} pointageEditMode={pointageEditMode}
           pointageEditSaving={pointageEditSaving} pointerArrivee={pointerArrivee}
           pointerDepart={pointerDepart} resetPointage={resetPointage} selectedShift={selectedShift}
@@ -65,8 +65,10 @@ export default function FenetresPlanning({
       )}
 
       {/* « À traiter » de la grille : les cartes de l'accueil du module
-          (Accepter, Refuser), sans leur cadre ; la fenêtre se ferme quand
-          plus rien n'attend (effet resteATraiter). */}
+          (Accepter, Refuser, Garder le pointage), sans leur cadre ; la
+          fenêtre se ferme quand plus rien n'attend (effet resteATraiter).
+          Le détail d'un horaire, ouvert depuis une ligne, monte par-dessus
+          (monté après elle) et y ramène à sa fermeture. */}
       {aTraiterOuvert && aTraiterVisible && (
         <Fenetre id="planning-a-traiter" titre="À traiter" onClose={() => setATraiterOuvert(false)} largeur={600}>
           <ATraiter
@@ -77,6 +79,10 @@ export default function FenetresPlanning({
             nomDe={nomDe}
             onDeciderDemande={absencesEtab.decider}
             onDeciderEchange={echanges.decider}
+            aVerifier={aVerifier}
+            moi={user.id}
+            onGarde={surGarde}
+            onOuvrirPointage={ouvrirPointage}
             sansCadre
           />
         </Fenetre>
@@ -85,10 +91,11 @@ export default function FenetresPlanning({
       {/* Modale ajout/édition */}
       {showEditModal && editForm && (
         <FenetreHoraire
-          absencesVisibles={absencesVisibles} canWrite={canWrite} confirmerCcnt={confirmerCcnt}
+          absencesVisibles={absencesVisibles} canPointShift={canPointShift} canWrite={canWrite} confirmerCcnt={confirmerCcnt}
           controleSaisie={controleSaisie} demoData={demoData} dureeLisible={dureeLisible}
           editForm={editForm} editionPrete={editionPrete} employees={employees} etabId={etabId}
-          idPl={idPl} isMobile={isMobile} legacySB={legacySB} modeles={modeles}
+          idPl={idPl} isMobile={isMobile} legacySB={legacySB} modeles={modeles} moi={user.id}
+          ouvrirCorrection={ouvrirCorrection} surGarde={surGarde}
           peutRemplacerShift={peutRemplacerShift} planningEtab={planningEtab}
           setEditForm={setEditForm} setPlanning={setPlanning}
           setRemplacerShiftId={setRemplacerShiftId} setShowDetailModal={setShowDetailModal}

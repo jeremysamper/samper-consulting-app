@@ -8862,4 +8862,6 @@ export const UI_GLOSSARY_IT = {
   "Vous avez pointé votre départ à": "Ha timbrato la sua uscita alle",
   "Voulez-vous pointer une nouvelle arrivée, hors planning ?": "Vuole timbrare un nuovo arrivo, fuori piano?",
   "Pointer l'arrivée": "Timbra l'arrivo",
+  // Pointage à vérifier, écrans du Planning (lot D)
+  "Corriger manuellement": "Correggi manualmente",
 };

@@ -7,25 +7,32 @@ import { absencesDuJour } from '../../utils/absences.js';
 import AccueilPlanning from './AccueilPlanning.jsx';
 import { CarteRemplacements } from '../remplacements/index.js';
 import { heuresPointees } from './pointageRegles.js';
+import { useMaintenantZurich } from '../../hooks/useMaintenantZurich.js';
 
 // Accueil du module (lot E : sorti de Planning.jsx) : la personne (pointage du
 // jour, prochain service), l'équipe du jour, la semaine et « Gérer ». Les
 // calculs partent des horaires déjà lus par le parent.
+//
+// Lot D : le geste du jour suit la règle de la carte du tableau de bord
+// (gestePointage.js), bascule comprise, sur l'heure relue toutes les 30 s ; un
+// horaire resté ouvert derrière le geste garde sa ligne et son départ. Les
+// pointages à vérifier rejoignent « À traiter ».
 export default function PlanningAccueil({
-  absencesEtab, absencesVisibles, canExport, canWrite, choixAbsences, choixContrats, choixReglages,
+  absencesEtab, absencesVisibles, aVerifier = [], canExport, canWrite, choixAbsences, choixContrats, choixReglages,
   dernierGesteRef, dureeLisible, echanges, echangesRepris, employees, enCoursAccueil,
   estComptePoste, groupeDeId, groupesActifs, horaires, isMobile, mesGroupesPoste, nomDe,
   planningEtab, planningVisible, pointePourMoi, pointerArrivee, pointerDepart, pointerHorsPlanning,
   remplacements, setEcran, setEnCoursAccueil, setExportOuvert, setRemplacerShiftId,
-  setShowDupliquer, user
+  setShowDupliquer, surGarde, ouvrirPointage, user
 }) {
+  const { minutes: maintenantMin } = useMaintenantZurich();
   // ─── Accueil du module : la personne, l'équipe du jour, la semaine ───
   const aujourdhuiZ = zurichToday();
   const maintenantZ = zurichClock();
   const mesHoraires = planningEtab.filter(s => s.userId === user.id);
   const mesHorairesDuJour = mesHoraires.filter(s => s.date === aujourdhuiZ);
   const dureePointee = mesHorairesDuJour.reduce((t, s) => t + (heuresPointees(s) || 0), 0);
-  const jour = pointePourMoi ? { ...pointageDuJour(mesHorairesDuJour), duree: dureeLisible(dureePointee), enCours: enCoursAccueil } : null;
+  const jour = pointePourMoi ? { ...pointageDuJour(mesHorairesDuJour, maintenantMin), duree: dureeLisible(dureePointee), enCours: enCoursAccueil } : null;
   // Prochain service : le premier qui n'est pas encore terminé (même règle que MonPlanning).
   const prochainService = mesHoraires
     .filter(s => s.date > aujourdhuiZ || (s.date === aujourdhuiZ && (s.fin || '') > maintenantZ))
@@ -52,20 +59,25 @@ export default function PlanningAccueil({
   const absentsDuJour = absencesDuJour(absencesVisibles, aujourdhuiZ).map(a => nomDe(a.userId));
 
   // Un geste, une action : le départ en cours, l'arrivée prévue, ou l'arrivée
-  // hors planning ; un second toucher dans la foulée est ignoré.
-  const pointerDepuisAccueil = async () => {
+  // hors planning ; un second toucher dans la foulée est ignoré. Le départ
+  // d'un horaire resté ouvert passe par le même temps mort.
+  const unGeste = async (geste) => {
     const t = performance.now();
     if (enCoursAccueil || t - dernierGesteRef.current < 1500) return;
     dernierGesteRef.current = t;
     setEnCoursAccueil(true);
     try {
-      if (jour.action === 'depart') await pointerDepart(jour.shift);
-      else if (jour.action === 'arrivee') await pointerArrivee(jour.shift);
-      else await pointerHorsPlanning();
+      await geste();
     } finally {
       setEnCoursAccueil(false);
     }
   };
+  const pointerDepuisAccueil = () => unGeste(() => {
+    if (jour.action === 'depart') return pointerDepart(jour.shift);
+    if (jour.action === 'arrivee') return pointerArrivee(jour.shift);
+    return pointerHorsPlanning();
+  });
+  const pointerPrecedent = (shift) => unGeste(() => pointerDepart(shift));
   return (
     <AccueilPlanning
       jour={jour}
@@ -84,6 +96,11 @@ export default function PlanningAccueil({
           onValide={() => horaires.relire()} onOuvrir={setRemplacerShiftId} style={{ marginBottom: 24 }} />
       )}
       demandes={canWrite ? absencesEtab.demandes : []}
+      aVerifier={canWrite ? aVerifier : []}
+      moi={user.id}
+      onGarde={surGarde}
+      onOuvrirPointage={ouvrirPointage}
+      onPointerPrecedent={pointerPrecedent}
       absences={absencesVisibles}
       onDeciderDemande={absencesEtab.decider}
       shifts={planningEtab}

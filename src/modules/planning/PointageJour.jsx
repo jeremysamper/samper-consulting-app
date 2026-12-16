@@ -1,5 +1,6 @@
 import React from 'react';
-import { LIBELLE_CLOS_D_OFFICE, closDOffice, heuresPointees } from './pointageRegles.js';
+import { LIBELLE_CLOS_D_OFFICE, aVerifier, closDOffice, heuresPointees } from './pointageRegles.js';
+import { MarqueAVerifier } from './PointageAVerifier.jsx';
 import { Panneau } from '../../components/ui/index.jsx';
 import { calcHeures } from './soldesHeures.js';
 import { pls } from './Planning.styles.js';
@@ -45,6 +46,7 @@ export default function PointageJour({ canPointShift, canWrite, demoData, dureeL
                 <div><div style={{ color: 'var(--text2)' }}>Départ</div><div style={{ fontWeight: 'var(--g2)' }}>{shift.pointageFin || '-'}</div>{clos && <div style={{ color: 'var(--warning-text)' }}>{LIBELLE_CLOS_D_OFFICE}</div>}</div>
                 <div><div style={{ color: 'var(--text2)' }}>Réel</div><div style={{ fontWeight: 'var(--g2)' }}>{heuresReel ? dureeLisible(heuresReel) : '-'}</div></div>
               </div>
+              {aVerifier(shift) && <MarqueAVerifier style={{ marginTop: 8 }} />}
               {canPointShift(shift) && (
                 <div style={{ display: 'flex', gap: 6, marginTop: 10 }} className="no-print">
                   {!shift.pointageDebut && <button style={{ ...pls.pointBtn, fontSize: 'var(--t1)', padding: '8px 10px' }} onClick={() => pointerArrivee(shift)}>Arrivée</button>}
@@ -86,7 +88,7 @@ export default function PointageJour({ canPointShift, canWrite, demoData, dureeL
                 <span style={pls.ptCell}>{shift.pointageDebut || '-'}</span>
                 <span style={pls.ptCell}>{shift.pointageFin || (enPoste ? 'En cours' : '-')}{clos && <><br /><span style={{ fontSize: 'var(--t1)', color: 'var(--warning-text)' }}>{LIBELLE_CLOS_D_OFFICE}</span></>}</span>
                 <span style={pls.ptCell}>{heuresReel ? <>{dureeLisible(heuresReel)} {ecartMin !== 0 && <span style={{ color: ecartMin > 0 ? 'var(--success-strong)' : 'var(--danger-strong)', fontSize: 'var(--t1)' }}>({ecartMin > 0 ? '+' : '-'}{dureeLisible(Math.abs(ecartMin) / 60)})</span>}</> : '-'}</span>
-                <span style={pls.ptCell}><span style={{ ...pls.statusBadge, background: enPoste ? 'var(--success-bg)' : shift.pointageFin && !clos ? 'var(--info-bg)' : 'var(--warning-bg)', color: enPoste ? 'var(--success-text)' : shift.pointageFin && !clos ? 'var(--info-text)' : 'var(--warning-text)' }}>{enPoste ? 'En poste' : clos ? "Clos d'office" : shift.pointageFin ? 'Terminé' : 'Non pointé'}</span></span>
+                <span style={pls.ptCell}><span style={{ ...pls.statusBadge, background: enPoste ? 'var(--success-bg)' : shift.pointageFin && !clos ? 'var(--info-bg)' : 'var(--warning-bg)', color: enPoste ? 'var(--success-text)' : shift.pointageFin && !clos ? 'var(--info-text)' : 'var(--warning-text)' }}>{enPoste ? 'En poste' : clos ? "Clos d'office" : shift.pointageFin ? 'Terminé' : 'Non pointé'}</span>{aVerifier(shift) && <><br /><MarqueAVerifier style={{ marginTop: 4 }} /></>}</span>
                 {/* Pointage en un geste depuis la liste (iPad du restaurant, compte partagé) */}
                 <span style={pls.ptAction} className="no-print" onClick={e => e.stopPropagation()}>
                   {canPointShift(shift) && !shift.pointageDebut && <button style={pls.ptPointBtn} onClick={() => pointerArrivee(shift)}>Arrivée</button>}

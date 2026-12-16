@@ -130,3 +130,11 @@ export const pointeEnEntier = (s) => Boolean(s?.pointageDebut && s?.pointageFin)
 export const horairesAVerifier = (shifts, depuis, jusqua) => (shifts || [])
   .filter((s) => s?.date && s.date >= depuis && s.date <= jusqua && aVerifier(s))
   .sort((a, b) => a.date.localeCompare(b.date) || (a.debut || '').localeCompare(b.debut || ''));
+
+// Période de cette liste pour le jour ISO `aujourdhui` : du 1er du mois
+// précédent à hier.
+export function periodeAVerifier(aujourdhui) {
+  const [a, m, j] = String(aujourdhui).split('-').map(Number);
+  const iso = (d) => d.toISOString().slice(0, 10);
+  return { depuis: iso(new Date(Date.UTC(a, m - 2, 1))), jusqua: iso(new Date(Date.UTC(a, m - 1, j - 1))) };
+}

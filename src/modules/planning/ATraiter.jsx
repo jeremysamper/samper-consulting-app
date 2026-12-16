@@ -3,6 +3,8 @@ import { Btn, Panneau } from '../../components/ui/index.jsx';
 import { notify } from '../../components/toast/index.js';
 import { periodeAbsence } from '../../utils/absences.js';
 import { contexteDemande, demandesATraiter, PHRASE_DEMANDE } from './demandesConge.js';
+import { raisonsAVerifier } from './pointageRegles.js';
+import { GarderPointage, TexteRaison } from './PointageAVerifier.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // « À traiter » (lot L5) : ce qui attend la décision de qui gère le planning.
@@ -10,6 +12,11 @@ import { contexteDemande, demandesATraiter, PHRASE_DEMANDE } from './demandesCon
 // par un collègue (lot C2). Une carte par demande, avec ce qu'il faut savoir
 // pour décider : la période, qui d'autre est absent, les services de la
 // personne ces jours-là (ils passent à pourvoir si la demande est acceptée).
+//
+// Puis les pointages à vérifier (lot D) : ceux du 1er du mois précédent à
+// hier (pointageRegles.js), chacun avec sa raison et « Garder le pointage » en
+// un toucher ; toucher la ligne ouvre le détail de l'horaire pour le corriger.
+// Sur sa propre ligne, la phrase remplace le bouton.
 //
 // Monté par l'accueil du module (sa carte, titre et compte) et par la grille,
 // dans la fenêtre que la pilule « À traiter » de la barre ouvre (sansCadre :
@@ -71,12 +78,27 @@ function CarteEchange({ echange, shift, nomDe, occupe, onDecider }) {
   );
 }
 
-export default function ATraiter({ demandes = [], echanges = [], absences = [], shifts = [], nomDe = () => '', onDeciderDemande = null, onDeciderEchange = null, style = null, sansCadre = false }) {
+function CartePointage({ shift, nomDe, moi, onGarde, onOuvrir }) {
+  return (
+    <div style={st.item} data-pointage-a-verifier-ligne={shift.id}>
+      <button type="button" style={st.ouvrir} onClick={() => onOuvrir?.(shift)}>
+        <span style={st.titre} data-no-translate>{nomDe(shift.userId)}</span>
+        <span style={st.detail} data-no-translate>{dateCH(shift.date)}, {shift.debut}-{shift.fin}</span>
+        {raisonsAVerifier(shift).map((r) => <span key={r.type} style={st.detail}><TexteRaison r={r} /></span>)}
+      </button>
+      <div style={st.boutons}>
+        <GarderPointage shift={shift} moi={moi} onGarde={onGarde} />
+      </div>
+    </div>
+  );
+}
+
+export default function ATraiter({ demandes = [], echanges = [], absences = [], shifts = [], nomDe = () => '', onDeciderDemande = null, onDeciderEchange = null, aVerifier = [], moi = null, onGarde = null, onOuvrirPointage = null, style = null, sansCadre = false }) {
   const [occupe, setOccupe] = React.useState(null);
   const ouvertes = onDeciderDemande ? demandesATraiter(demandes) : [];
   const aValider = onDeciderEchange ? echanges.filter((e) => e.statut === 'repris') : [];
   const shiftParId = React.useMemo(() => new Map(shifts.map((x) => [x.id, x])), [shifts]);
-  const total = ouvertes.length + aValider.length;
+  const total = ouvertes.length + aValider.length + aVerifier.length;
   if (!total) return null;
 
   const agir = async (cle, action, succes) => {
@@ -114,6 +136,14 @@ export default function ATraiter({ demandes = [], echanges = [], absences = [], 
               accepter ? 'Échange validé : le planning est à jour.' : 'Échange refusé.')}
           />
         ))}
+        {aVerifier.length > 0 && (
+          <>
+            <h3 style={st.groupe}>Pointages à vérifier</h3>
+            {aVerifier.map((x) => (
+              <CartePointage key={x.id} shift={x} nomDe={nomDe} moi={moi} onGarde={onGarde} onOuvrir={onOuvrirPointage} />
+            ))}
+          </>
+        )}
       </div>
   );
 
@@ -146,6 +176,13 @@ const st = {
   item: { background: 'var(--piste)', borderRadius: 'var(--r)', padding: 14, display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 },
   titre: { fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)', lineHeight: 1.4 },
   detail: { fontSize: 'var(--t1)', color: 'var(--text2)', lineHeight: 1.5 },
-  boutons: { display: 'flex', gap: 8, marginTop: 6 },
+  boutons: { display: 'flex', gap: 8, marginTop: 6, flexWrap: 'wrap' },
+  // Titre du groupe : toute la largeur de la grille des cartes (.pl-traiter-liste).
+  groupe: { gridColumn: '1 / -1', margin: '6px 0 0', fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)' },
+  // La ligne s'ouvre au toucher : bouton transparent, pleine largeur.
+  ouvrir: {
+    display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 6, width: '100%', padding: 0, margin: 0,
+    background: 'transparent', borderWidth: 0, borderStyle: 'none', textAlign: 'left', color: 'inherit', cursor: 'pointer', fontFamily: 'var(--font)',
+  },
   bouton: { flex: '1 1 0', minHeight: 40, fontSize: 'var(--t2)' },
 };

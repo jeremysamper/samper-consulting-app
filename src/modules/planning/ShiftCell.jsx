@@ -2,8 +2,9 @@ import React from 'react';
 import { pls } from './Planning.styles.js';
 import { metaMotif } from '../../utils/absences.js';
 import { filetType, fondMoment, formatDuree, typeHoraire } from './planningModeles.js';
-import { closDOffice } from './pointageRegles.js';
+import { aVerifier, closDOffice } from './pointageRegles.js';
 import { LIBELLES_CHANGEMENT, PointChangement } from './PublicationSemaine.jsx';
+import { PointAVerifier } from './PointageAVerifier.jsx';
 
 // Absence (congé, formation, absence) posée en tête de case.
 const PuceAbsence = ({ absence }) => {
@@ -47,6 +48,9 @@ export const activable = (agir) => ({
 // marques (lot C, publication) : Map(id → 'ajoute' | 'modifie') des horaires
 // changés depuis la publication de leur semaine ; un point discret, et son
 // libellé ajouté au nom de l'horaire pour le lecteur d'écran.
+//
+// Pointage à vérifier (lot D) : un point ambré dans la ligne du type, image
+// nommée « Pointage à vérifier », lue avec le nom de l'horaire.
 const ShiftCell = ({ userId, date, getShiftsDay, canWrite, openAddPrefill, openEditShift, calcHeures, selectionMode = false, selectedIds, toggleShiftSelected, absence = null, onRemplir = null, glisser = null, pied = null, idNom, idJour, libelles, marques = null }) => {
   const contexte = `${idNom} ${idJour}`;
   const shifts = getShiftsDay(userId, date);
@@ -111,7 +115,7 @@ const ShiftCell = ({ userId, date, getShiftsDay, canWrite, openAddPrefill, openE
               <input type="checkbox" checked={!!selected} onChange={() => toggleShiftSelected?.(shift.id)} onClick={(e) => e.stopPropagation()} style={{ marginTop: 1 }} aria-labelledby={`${libelles.selection} ${contexte} shift-h-${shift.id}${nomMarque}`} />
             )}
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div id={`shift-t-${shift.id}`} style={{ fontSize: 'var(--t1)', fontWeight: 'var(--g3)', color: 'var(--text2)' }}>{t.label}{etat ? `, ${etat}` : ''}{marque && <PointChangement type={marque} style={{ marginLeft: 5, verticalAlign: 'middle' }} />}</div>
+              <div id={`shift-t-${shift.id}`} style={{ fontSize: 'var(--t1)', fontWeight: 'var(--g3)', color: 'var(--text2)' }}>{t.label}{etat ? `, ${etat}` : ''}{marque && <PointChangement type={marque} style={{ marginLeft: 5, verticalAlign: 'middle' }} />}{aVerifier(shift) && <PointAVerifier style={{ marginLeft: 5, verticalAlign: 'middle' }} />}</div>
               <div id={`shift-h-${shift.id}`} style={{ fontSize: 'var(--t1)', fontWeight: 'var(--g3)', color: 'var(--text)', whiteSpace: 'nowrap' }}>{shift.debut}-{shift.fin}</div>
               {(shift.poste || heures) && (
                 <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)' }}>{[heures > 0 && formatDuree(heures), shift.poste].filter(Boolean).join(', ')}</div>

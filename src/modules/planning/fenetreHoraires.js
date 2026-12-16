@@ -25,10 +25,11 @@ export const contexteConstats = (iso) => decaler(lundiDe(iso), -14);
 // des écritures. Le jour lu au téléphone, avec le même contexte. Le jour du
 // pointage. L'accueil : aujourd'hui, la semaine en cours, le solde du mois.
 // Les demandes de congé en attente : leurs jours (« À traiter » montre les
-// services qu'elles touchent).
-export function besoinPlanning({ semaine, jourMobile, jourPointage, aujourdhui, lundi, debutSolde, ecrit, demandes = [] }) {
+// services qu'elles touchent). Pour qui gère, le début des pointages à
+// vérifier d'« À traiter » (verifierDepuis, lot D : 1er du mois précédent).
+export function besoinPlanning({ semaine, jourMobile, jourPointage, aujourdhui, lundi, debutSolde, ecrit, demandes = [], verifierDepuis = null }) {
   return plusAncienne(
-    semaine, debutDuMois(semaine), jourMobile, jourPointage, aujourdhui, lundi, debutSolde,
+    semaine, debutDuMois(semaine), jourMobile, jourPointage, aujourdhui, lundi, debutSolde, ecrit && verifierDepuis,
     ecrit && contexteConstats(semaine), ecrit && contexteEcriture(semaine),
     ecrit && contexteConstats(jourMobile), ecrit && contexteEcriture(jourMobile),
     ...demandes.map((d) => d && d.dateDebut),

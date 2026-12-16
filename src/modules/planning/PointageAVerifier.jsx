@@ -6,7 +6,7 @@ import { PHRASE_PROPRE_POINTAGE, SUCCES_GARDE, garderPointage } from './gardePoi
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Pointage à vérifier (lot D de l'audit du planning, 16.12.2026) : les pièces
-// d'écran partagées par la grille, la fenêtre « Un horaire », « À traiter » et
+// d'écran partagées par la grille, la fenêtre d'un horaire, « À traiter » et
 // « Mes horaires ». La règle est dans pointageRegles.js, la garde dans
 // gardePointage.js. Pas de marque au tableau de bord.
 // Une heure ne partage jamais le nœud de texte d'une phrase : la phrase reste
@@ -20,11 +20,11 @@ const point = {
   display: 'inline-block', width: 8, height: 8, borderRadius: 'var(--r-full)', background: 'var(--warning-strong)', flexShrink: 0,
 };
 
-// Point de la grille : muet pour le lecteur d'écran, qui lit LIBELLE_A_VERIFIER
-// dans le nom de l'horaire (aria-labelledby, LibellesHoraires) ; infobulle pour
-// la souris. Comme le point de la publication (PublicationSemaine.jsx).
+// Point de la grille : une image nommée « Pointage à vérifier ». Posé dans le
+// texte de l'horaire, il entre dans le nom que la case assemble par
+// aria-labelledby, et se lit aussi quand la case n'est pas une commande.
 export function PointAVerifier({ style = null }) {
-  return <span className="no-print" aria-hidden="true" title={LIBELLE_A_VERIFIER} data-pointage-a-verifier="" style={{ ...point, ...style }} />;
+  return <span className="no-print" role="img" aria-label={LIBELLE_A_VERIFIER} title={LIBELLE_A_VERIFIER} data-pointage-a-verifier="" style={{ ...point, ...style }} />;
 }
 
 // Marque lisible (listes) : le point et sa phrase.
@@ -37,18 +37,30 @@ export function MarqueAVerifier({ style = null }) {
   );
 }
 
-function Raison({ r }) {
-  if (r.type === 'court') return <li>moins de 15 minutes pointées</li>;
-  const [pointe, prevu] = r.type === 'arrivee' ? ['arrivée pointée à', 'prévue à'] : ['départ pointé à', 'prévu à'];
+// « Mes horaires » : la phrase sous l'horaire de la personne.
+export function PhraseAVerifier({ style = null }) {
   return (
-    <li>
-      <span>{pointe}</span>{' '}<span data-no-translate>{r.pointe},</span>{' '}
-      <span>{prevu}</span>{' '}<span data-no-translate>{r.prevu}</span>
-    </li>
+    <span data-pointage-a-verifier="" style={{ ...s.marque, ...s.phrase, ...style }}>
+      <span aria-hidden="true" style={{ ...point, marginTop: 6 }} />
+      <span>{PHRASE_MES_HORAIRES}</span>
+    </span>
   );
 }
 
-// La raison, dans la fenêtre « Un horaire » ; rien si l'horaire n'est pas à
+// Une raison, sans sa ponctuation de liste : la phrase, puis les heures dans
+// leurs nœuds.
+export function TexteRaison({ r }) {
+  if (r.type === 'court') return <span>moins de 15 minutes pointées</span>;
+  const [pointe, prevu] = r.type === 'arrivee' ? ['arrivée pointée à', 'prévue à'] : ['départ pointé à', 'prévu à'];
+  return (
+    <>
+      <span>{pointe}</span>{' '}<span data-no-translate>{r.pointe},</span>{' '}
+      <span>{prevu}</span>{' '}<span data-no-translate>{r.prevu}</span>
+    </>
+  );
+}
+
+// La raison, dans la fenêtre d'un horaire ; rien si l'horaire n'est pas à
 // vérifier.
 export function DetailAVerifier({ shift }) {
   const raisons = raisonsAVerifier(shift);
@@ -56,17 +68,17 @@ export function DetailAVerifier({ shift }) {
   return (
     <div data-pointage-a-verifier="" style={s.detail}>
       <p style={s.detailTitre}>Ce pointage est à vérifier :</p>
-      <ul style={s.liste}>{raisons.map((r) => <Raison key={r.type} r={r} />)}</ul>
+      <ul style={s.liste}>{raisons.map((r) => <li key={r.type}><TexteRaison r={r} /></li>)}</ul>
       <p style={s.detailTexte}>Le solde compte l'horaire prévu tant que le pointage n'est pas gardé ou corrigé.</p>
     </div>
   );
 }
 
-// « Garder le pointage », en un toucher. Sa propre ligne : la phrase à la place
-// du bouton. L'appelant décide de l'afficher (même condition que la correction
-// manuelle de la fenêtre) ; rien si l'horaire n'est pas à vérifier.
+// « Garder le pointage », en un toucher. Sur sa propre ligne : la phrase à la
+// place du bouton. L'appelant décide de l'afficher (même condition que la
+// correction manuelle) ; rien si l'horaire n'est pas à vérifier.
 // onGarde(shift) reçoit l'horaire rendu par la base. Un geste à la fois.
-export function GarderPointage({ shift, moi, onGarde = null, style = null }) {
+export function GarderPointage({ shift, moi, onGarde = null, boutonStyle = null }) {
   const [enCours, setEnCours] = React.useState(false);
   const verrou = React.useRef(false);
   if (!aVerifier(shift)) return null;
@@ -87,7 +99,7 @@ export function GarderPointage({ shift, moi, onGarde = null, style = null }) {
     }
   };
   return (
-    <button type="button" onClick={garder} disabled={enCours} aria-busy={enCours || undefined} style={{ ...st.secondaire, ...style }}>
+    <button type="button" onClick={garder} disabled={enCours} aria-busy={enCours || undefined} data-garder-pointage="" style={boutonStyle || st.secondaire}>
       Garder le pointage
     </button>
   );
@@ -95,6 +107,7 @@ export function GarderPointage({ shift, moi, onGarde = null, style = null }) {
 
 const s = {
   marque: { display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 'var(--t1)', color: 'var(--warning-text)' },
+  phrase: { alignItems: 'flex-start', fontSize: 'var(--t2)', lineHeight: 1.45 },
   detail: {
     padding: '12px 14px', borderRadius: 'var(--r)', background: 'var(--warning-bg)', color: 'var(--warning-text)',
     fontSize: 'var(--t2)', lineHeight: 1.5,
@@ -102,5 +115,6 @@ const s = {
   detailTitre: { margin: 0, fontWeight: 'var(--g3)' },
   liste: { margin: '4px 0 0', paddingLeft: 20 },
   detailTexte: { margin: '6px 0 0' },
-  propre: { margin: 0, fontSize: 'var(--t2)', lineHeight: 1.5, color: 'var(--text2)' },
+  // Dans une rangée de boutons : sur sa propre ligne, après eux.
+  propre: { margin: 0, flexBasis: '100%', order: 1, fontSize: 'var(--t2)', lineHeight: 1.5, color: 'var(--text2)' },
 };

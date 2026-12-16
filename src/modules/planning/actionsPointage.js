@@ -3,13 +3,22 @@ import { estRefusBorne, MESSAGE_BORNE } from './borne/borneLogique.js';
 import { punchOnlineOrQueue } from '../../services/offline/punchSync.js';
 import { messageErreur } from '../../utils/messageErreur.js';
 import { envoyerHorsPlanning, horaireHorsPlanning } from './pointageDuJour.js';
-import { zurichToday } from '../../utils/zurichTime.js';
+import { confirmationDepart, confirmationHorsPlanning } from './gestePointage.js';
+import { zurichNowMinutes, zurichToday } from '../../utils/zurichTime.js';
 
 // Gestes du pointage (lot E : sortis de Planning.jsx) : arrivée, départ,
 // arrivée hors planning et remise à zéro, refaits à chaque rendu comme avant.
+//
+// Confirmations (lot D, gestePointage.js), sur ce qu'on pointe pour soi
+// (« votre arrivée ») : un départ moins de 10 minutes après l'arrivée du même
+// horaire, une arrivée hors planning moins de 10 minutes après le dernier
+// départ pointé du jour. demander (useConfirmationPointage) rend true pour
+// pointer. Rien ne part avant la réponse, ni appel ni affichage optimiste, et
+// le verrou du geste reste pris pendant la question. Pointer pour quelqu'un
+// d'autre (direction, compte partagé) garde le geste d'avant.
 export function actionsPointage({
-  etabId, horsPlanningEnCoursRef, legacySB, maison, punchEnCoursRef, setPlanning, setSelectedShift,
-  user
+  demander = null, etabId, horsPlanningEnCoursRef, legacySB, maison, planningEtab = [], punchEnCoursRef,
+  setPlanning, setSelectedShift, user
 }) {
   const nowTime = () => {
     const n = new Date();
@@ -33,16 +42,20 @@ export function actionsPointage({
     // Pointage à la borne seulement (Réglages > Planning > Pointage) : le
     // bouton le dit au lieu de pointer. La base refuse aussi (borne_seulement).
     if (maison.pointage.borneSeulement) { notifyLegacy(MESSAGE_BORNE, 'info'); return; }
-    if (!legacySB) {
-      // Mode démo sans bridge : comportement historique conservé.
-      const t = nowTime();
-      applyPunchPatch(shift.id, type === 'arrivee' ? { pointageDebut: t } : { pointageFin: t, pointageFinAuto: false });
-      return;
-    }
     const cle = `${shift.id}:${type}`;
     if (punchEnCoursRef.current.has(cle)) return;
     punchEnCoursRef.current.add(cle);
     try {
+      if (type === 'depart' && demander && shift.userId === user?.id) {
+        const conf = confirmationDepart(shift, zurichNowMinutes());
+        if (conf && !(await demander(conf))) return;
+      }
+      if (!legacySB) {
+        // Mode démo sans bridge : comportement historique conservé.
+        const t = nowTime();
+        applyPunchPatch(shift.id, type === 'arrivee' ? { pointageDebut: t } : { pointageFin: t, pointageFinAuto: false });
+        return;
+      }
       const res = await punchOnlineOrQueue({
         call: () => (type === 'arrivee' ? legacySB.db.pointerArrivee(shift.id) : legacySB.db.pointerDepart(shift.id)),
         shiftId: shift.id,
@@ -78,19 +91,27 @@ export function actionsPointage({
     if (!legacySB || horsPlanningEnCoursRef.current) return;
     if (maison.pointage.borneSeulement) { notifyLegacy(MESSAGE_BORNE, 'info'); return; }
     horsPlanningEnCoursRef.current = true;
-    const provisoire = horaireHorsPlanning({ etablissementId: etabId, userId: user.id, date: zurichToday() });
-    setPlanning(prev => [...prev, provisoire]);
     try {
-      const res = await envoyerHorsPlanning(legacySB, provisoire);
-      if (res.mode === 'online') {
-        const mapped = legacySB.db.mapShiftFromDB(res.row);
-        setPlanning(prev => prev.map(s => s.id === provisoire.id ? mapped : s));
-      } else {
-        notifyLegacy('Pointage enregistré : il sera synchronisé au retour du réseau', 'warning');
+      if (demander) {
+        const jour = zurichToday();
+        const miens = planningEtab.filter(s => s.userId === user.id && s.date === jour);
+        const conf = confirmationHorsPlanning(miens, zurichNowMinutes());
+        if (conf && !(await demander(conf))) return;
       }
-    } catch (err) {
-      setPlanning(prev => prev.filter(s => s.id !== provisoire.id));
-      notifyLegacy(estRefusBorne(err) ? MESSAGE_BORNE : 'Pointage (arrivée) non enregistré. ' + messageErreur(err, 'pointage'), estRefusBorne(err) ? 'info' : 'error');
+      const provisoire = horaireHorsPlanning({ etablissementId: etabId, userId: user.id, date: zurichToday() });
+      setPlanning(prev => [...prev, provisoire]);
+      try {
+        const res = await envoyerHorsPlanning(legacySB, provisoire);
+        if (res.mode === 'online') {
+          const mapped = legacySB.db.mapShiftFromDB(res.row);
+          setPlanning(prev => prev.map(s => s.id === provisoire.id ? mapped : s));
+        } else {
+          notifyLegacy('Pointage enregistré : il sera synchronisé au retour du réseau', 'warning');
+        }
+      } catch (err) {
+        setPlanning(prev => prev.filter(s => s.id !== provisoire.id));
+        notifyLegacy(estRefusBorne(err) ? MESSAGE_BORNE : 'Pointage (arrivée) non enregistré. ' + messageErreur(err, 'pointage'), estRefusBorne(err) ? 'info' : 'error');
+      }
     } finally {
       horsPlanningEnCoursRef.current = false;
     }

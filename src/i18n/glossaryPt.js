@@ -8857,4 +8857,6 @@ export const UI_GLOSSARY_PT = {
   "Vous avez pointé votre départ à": "Registou a sua saída às",
   "Voulez-vous pointer une nouvelle arrivée, hors planning ?": "Quer registar uma nova entrada, fora da escala?",
   "Pointer l'arrivée": "Registar a entrada",
+  // Pointage à vérifier, écrans du Planning (lot D)
+  "Corriger manuellement": "Corrigir manualmente",
 };

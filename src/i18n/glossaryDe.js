@@ -9063,4 +9063,6 @@ export const UI_GLOSSARY_DE = {
   "Vous avez pointé votre départ à": "Sie haben Ihren Weggang gestempelt um",
   "Voulez-vous pointer une nouvelle arrivée, hors planning ?": "Möchten Sie eine neue Ankunft stempeln, ausserhalb des Dienstplans?",
   "Pointer l'arrivée": "Ankunft stempeln",
+  // Pointage à vérifier, écrans du Planning (lot D)
+  "Corriger manuellement": "Manuell korrigieren",
 };

@@ -4,7 +4,8 @@ import { BarrePublication, PointChangement } from './PublicationSemaine.jsx';
 import PhoneLink from '../../components/PhoneLink.jsx';
 import { absencesDuJour, metaMotif, resteAbsence } from '../../utils/absences.js';
 import { activable } from './ShiftCell.jsx';
-import { closDOffice } from './pointageRegles.js';
+import { aVerifier, closDOffice } from './pointageRegles.js';
+import { PointAVerifier } from './PointageAVerifier.jsx';
 import { fondMoment, typeHoraire } from './planningModeles.js';
 import { pls } from './Planning.styles.js';
 import { servicesAPourvoir } from './grillePlanning.js';
@@ -157,7 +158,7 @@ export default function PlanningTelephone({ absencesVisibles, barrePub, canWrite
                     <div style={pls.mobileCardGeste} {...(ouvrable ? { ...activable(onCardClick), 'aria-labelledby': `${libelles.modifier} ${idCarte}-nom ${idCarte}-heure${statusLabel ? ` ${idCarte}-etat` : ''}${nomMarque}` } : null)}>
                     <div style={pls.mobileCardTop}>
                       {/* Heure = élément héros */}
-                      <span id={`${idCarte}-heure`} style={pls.mobileHour}>{shift.debut} à {shift.fin}{marque && <PointChangement type={marque} style={{ marginLeft: 8, verticalAlign: 'middle' }} />}</span>
+                      <span id={`${idCarte}-heure`} style={pls.mobileHour}>{shift.debut} à {shift.fin}{marque && <PointChangement type={marque} style={{ marginLeft: 8, verticalAlign: 'middle' }} />}{aVerifier(shift) && <PointAVerifier style={{ marginLeft: 8, verticalAlign: 'middle' }} />}</span>
                       {selectionMode
                         ? <input type="checkbox" checked={!!selected} onChange={() => toggleShiftSelected(shift.id)} onClick={(e) => e.stopPropagation()} style={pls.mobileCheckbox} aria-labelledby={`${libelles.selection} ${idCarte}-nom ${idCarte}-heure${nomMarque}`} />
                         : (statusLabel && <span id={`${idCarte}-etat`} style={{ ...pls.mobileStatus, background: enPoste ? 'var(--success-bg)' : shift.pointageFin && !clos ? 'var(--info-bg)' : 'var(--warning-bg)', color: enPoste ? 'var(--success-text)' : shift.pointageFin && !clos ? 'var(--info-text)' : 'var(--warning-text)' }}>{statusLabel}</span>)}

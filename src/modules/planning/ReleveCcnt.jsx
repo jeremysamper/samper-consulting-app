@@ -4,6 +4,7 @@ import { encadreStyle } from '../../components/ui/index.jsx';
 import { ccnt, ccntCell, pls } from './Planning.styles.js';
 import { heuresContractuelles } from './gardesPlanning.js';
 import { calcHeures } from './soldesHeures.js';
+import { pointeEnEntier } from './pointageRegles.js';
 import { alertLegacy } from '../../legacy/legacyApi.js';
 import { pdfUtils } from '../../services/pdf.js';
 
@@ -55,7 +56,8 @@ export default function ReleveCcnt({
       let heuresPrev = 0, heuresReel = 0;
       shiftsJour.forEach(sh => {
         heuresPrev += parseFloat(calcHeures(sh.debut, sh.fin, sh.pause)) || 0;
-        if (sh.pointageDebut && sh.pointageFin) {
+        // Prédicat unique (lot D) : un pointage à vérifier ne compte pas en réel.
+        if (pointeEnEntier(sh)) {
           heuresReel += parseFloat(calcHeures(sh.pointageDebut, sh.pointageFin, sh.pause)) || 0;
         }
       });

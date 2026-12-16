@@ -9134,6 +9134,8 @@ export const UI_GLOSSARY = {
   "Vous avez pointé votre départ à": "You clocked out at",
   "Voulez-vous pointer une nouvelle arrivée, hors planning ?": "Do you want to clock in again, off schedule?",
   "Pointer l'arrivée": "Clock in",
+  // Pointage à vérifier, écrans du Planning (lot D)
+  "Corriger manuellement": "Correct manually",
 };
 
 // Chaînes à ne JAMAIS traduire : marques, sigles métier, unités.
