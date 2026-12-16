@@ -42,11 +42,11 @@ async function resoudre(prep: ReturnType<typeof preparerQr>) {
     const r = await fetch(`${url}/rest/v1/rpc/qr_resoudre`, {
       method: 'POST',
       headers: { apikey: cle, Authorization: `Bearer ${cle}`, 'Content-Type': 'application/json' },
-      body: corpsResolution(prep as { lien: { espace: string; code: string }; compter: boolean }),
+      body: corpsResolution(prep as { lien: { espace: string; code: string }; compter: boolean; source: string }),
       signal: arret.signal,
     });
     if (!r.ok) return null;
-    return lireResolution(await r.json());
+    return lireResolution(await r.json(), { hote: prep.hote });
   } catch {
     return null;
   } finally {
@@ -64,7 +64,7 @@ export default async function handler(request: Request): Promise<Response> {
   let resolution: ReturnType<typeof lireResolution> = { statut: 'introuvable' };
   let derniere: string | null = null;
   if (prep.lien) {
-    const cle = `${prep.lien.espace}/${prep.lien.code}`;
+    const cle = `${prep.hote}|${prep.lien.espace}/${prep.lien.code}`;
     resolution = await resoudre(prep);
     derniere = retenirDestination(memoire, cle, resolution);
   }

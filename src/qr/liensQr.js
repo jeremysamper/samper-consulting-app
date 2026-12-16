@@ -81,14 +81,26 @@ export function messageRefus(erreur) {
 }
 
 // Résumé lisible d'une ligne d'historique.
+// Destination d'un lien (lot 3, D-6) : une adresse web, ou la carte digitale
+// de la maison (version en ligne), sans adresse en base.
+export const TYPES_CIBLE = ['url', 'carte_digitale'];
+export const typeCible = (lien) => (lien?.type_cible === 'carte_digitale' ? 'carte_digitale' : 'url');
+export const LIBELLE_CARTE_DIGITALE = 'la carte digitale';
+const morceauDestination = (lien) => (typeCible(lien) === 'carte_digitale' ? { t: LIBELLE_CARTE_DIGITALE } : { d: domaineDe(lien?.cible_url) });
+
+// Adresse de la carte digitale d'un espace (jamais imprimée : le QR passe par /q/).
+export const adresseMenuMaison = (espace) => `https://jouanet.com/menu/${espace}`;
+
 // Une ligne de l'historique en morceaux : t = texte de l'interface (traduit),
 // d = donnée (domaine, nom) rendue hors traduction. Une entrée par changement.
 export function morceauxHistorique(ligne) {
   const avant = ligne?.avant || {};
   const apres = ligne?.apres || {};
-  if (ligne?.action === 'creation') return [[{ t: 'Lien créé vers' }, { d: domaineDe(apres.cible_url) }]];
+  if (ligne?.action === 'creation') return [[{ t: 'Lien créé vers' }, morceauDestination(apres)]];
   const changes = [];
-  if (avant.cible_url !== apres.cible_url) changes.push([{ t: 'Destination :' }, { d: domaineDe(avant.cible_url) }, { t: 'vers' }, { d: domaineDe(apres.cible_url) }]);
+  if (avant.cible_url !== apres.cible_url || typeCible(avant) !== typeCible(apres)) {
+    changes.push([{ t: 'Destination :' }, morceauDestination(avant), { t: 'vers' }, morceauDestination(apres)]);
+  }
   if (avant.nom !== apres.nom) changes.push([{ t: 'Nom :' }, { d: avant.nom }, { t: 'vers' }, { d: apres.nom }]);
   if (avant.actif !== apres.actif) changes.push([{ t: apres.actif ? 'Lien réactivé' : 'Lien désactivé' }]);
   // Les lignes écrites avant la maintenance n'ont pas la clé : absente vaut faux.

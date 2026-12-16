@@ -17,6 +17,12 @@
 //     l'instance (302), sinon une page de secours en 503 qui se recharge seule.
 // Toutes les réponses portent noindex et une CSP sans script.
 //
+// Carte digitale (lot 3, D-6) : un lien de type carte_digitale se résout en
+// { statut: 'ok', menu: <espace> } ; la route bâtit alors
+// https://<hôte de la requête>/menu/<espace>. Aucun domaine dans la base.
+// Source du passage : « carte » pour un lien suivi depuis la page de la carte
+// (?depuis=carte), sinon « qr ».
+//
 // Comptage (décision Q-11 du brief) : jamais pour ?essai (bouton Tester), une
 // requête HEAD, un hôte autre que jouanet.com (aperçus, ancien domaine) ni un
 // robot d'aperçu de lien.
@@ -84,21 +90,44 @@ export function hoteDe(brut) {
 export function preparerQr({ methode, url, hote, agent } = {}) {
   const lien = lireLien(url);
   let essai = false;
+  let source = 'qr';
   try {
-    essai = new URL(url, 'https://jouanet.com').searchParams.has('essai');
+    const params = new URL(url, 'https://jouanet.com').searchParams;
+    essai = params.has('essai');
+    if (params.get('depuis') === 'carte') source = 'carte';
   } catch { /* adresse illisible : lien null, rien ne compte */ }
   const tete = String(methode || 'GET').toUpperCase() === 'HEAD';
   const compter = Boolean(lien) && !essai && !tete
     && HOTES_COMPTES.includes(hoteDe(hote)) && !estRobot(agent);
-  return { lien, compter, tete, essai };
+  return { lien, compter, tete, essai, source, hote: hoteDe(hote) };
+}
+
+// Hôtes qui servent l'app : jouanet.com et les aperçus Vercel du projet.
+// Un en-tête d'hôte hors de cette liste ne bâtit jamais une adresse : la
+// carte s'ouvre alors sur l'origine canonique.
+export const ORIGINE_CANONIQUE = 'jouanet.com';
+const APERCU = /^sc-app(?:-[a-z0-9-]+)?-samper-consulting\.vercel\.app$/;
+export const hoteSur = (hote) => typeof hote === 'string'
+  && (HOTES_COMPTES.includes(hote) || (hote.length <= 253 && APERCU.test(hote)));
+
+// Adresse de la carte digitale d'un espace, sur l'hôte de la requête s'il
+// sert l'app, sinon sur l'origine canonique.
+export function adresseMenu(hote, espace) {
+  if (!motValide(espace)) return null;
+  return `https://${hoteSur(hote) ? hote : ORIGINE_CANONIQUE}/menu/${espace}`;
 }
 
 // La réponse de qr_resoudre, lue avec méfiance : toute autre forme est une
 // panne (base injoignable, fonction absente, réponse tronquée).
-export function lireResolution(corps) {
+// hote : celui de la requête, pour un lien vers la carte digitale.
+export function lireResolution(corps, { hote } = {}) {
   if (!corps || typeof corps !== 'object') return null;
   const site = siteSur(corps.site);
   if (corps.statut === 'ok') {
+    if (corps.menu !== undefined) {
+      const cible = adresseMenu(hote, corps.menu);
+      return cible ? { statut: 'ok', cible } : null;
+    }
     return cibleSure(corps.cible) ? { statut: 'ok', cible: corps.cible } : null;
   }
   if (corps.statut === 'inactif' || corps.statut === 'introuvable' || corps.statut === 'maintenance') {
@@ -258,6 +287,6 @@ export function retenirDestination(memoire, cle, resolution) {
 
 // Corps de l'appel à qr_resoudre (POST obligatoire : un GET tourne en
 // lecture seule et échouerait au comptage).
-export const corpsResolution = ({ lien, compter }) => JSON.stringify({
-  p_espace: lien.espace, p_code: lien.code, p_compter: Boolean(compter), p_source: 'qr',
+export const corpsResolution = ({ lien, compter, source }) => JSON.stringify({
+  p_espace: lien.espace, p_code: lien.code, p_compter: Boolean(compter), p_source: source === 'carte' ? 'carte' : 'qr',
 });
