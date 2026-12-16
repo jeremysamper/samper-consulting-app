@@ -173,7 +173,9 @@ export default defineConfig({
         // /demo : la démo publique (src/demo) ne passe jamais par l'app shell.
         // /commande/ : la commande par QR (lot L3), page publique à part.
         // /carte/ : la carte interactive publique (QR), page publique à part.
-        navigateFallbackDenylist: [/^\/api\//, /^\/reserver\//, /^\/table\//, /^\/commande\//, /^\/carte\//, /^\/chambre\//, /^\/confidentialite/, /^\/demo/],
+        // /q/ : redirection des QR permanents (api/q.ts) ; /menu/ : la carte
+        // digitale publique (lot 3). Un QR imprimé ne doit jamais ouvrir l'app.
+        navigateFallbackDenylist: [/^\/api\//, /^\/reserver\//, /^\/table\//, /^\/commande\//, /^\/carte\//, /^\/chambre\//, /^\/confidentialite/, /^\/demo/, /^\/q\//, /^\/menu\//],
         cleanupOutdatedCaches: true,
         // Caches runtime : l'ordre compte (première route qui matche gagne).
         // Les clés de cache sont les URL PostgREST complètes : le filtre
