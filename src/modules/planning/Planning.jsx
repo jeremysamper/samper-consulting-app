@@ -15,7 +15,6 @@ import { ouvrirCompte, ouvrirDossier } from '../../services/navigationService.js
 import { DOSSIERS_MODULES, peutOuvrirDocuments, peutReglerVisibilite } from '../documents/gardesDocuments.js';
 import { peutOuvrirSection } from '../../components/ui/BoutonRegler.jsx';
 import { punchOnlineOrQueue } from '../../services/offline/punchSync.js';
-import { useResumeRefresh } from '../../hooks/useResumeRefresh.js';
 import { useAbsences } from '../../hooks/useAbsences.js';
 import { absenceDe, absencesDuJour, metaMotif, resteAbsence } from '../../utils/absences.js';
 import { zurichClock, zurichLundi, zurichNowMinutes, zurichToday } from '../../utils/zurichTime.js';
@@ -31,6 +30,8 @@ import BandeauAnnuler from './BandeauAnnuler.jsx';
 import BandeauNonActualise from '../previsions/BandeauNonActualise.jsx';
 import { useEcrituresHoraires } from './useEcrituresHoraires.js';
 import { indexerHoraires } from './indexHoraires.js';
+import { useHorairesPlanning } from './useHorairesPlanning.js';
+import { besoinPlanning, besoinReprendre, contexteEcriture } from './fenetreHoraires.js';
 import { useGlisserHoraires } from './useGlisserHoraires.js';
 import { cleCase, lireCase, regleDepot } from './planningGlisser.js';
 import { accord, casesAbsentes } from './planningDuplication.js';
@@ -122,6 +123,8 @@ function ServiceAPourvoir({ shift, raison, qui, onOuvrir = null, style = null, i
   );
 }
 
+const DATE_ISO = /^\d{4}-\d{2}-\d{2}$/;
+
 const shiftsOverlap = (aDebut, aFin, bDebut, bFin) => {
   const aS = timeToMin(aDebut), aE = timeToMin(aFin);
   const bS = timeToMin(bDebut), bE = timeToMin(bFin);
@@ -147,13 +150,6 @@ const Planning = ({ user, etablissement, initialTab }) => {
   const [showEditModal, setShowEditModal] = React.useState(false);
   const [selectedShift, setSelectedShift] = React.useState(null);
   const [editForm, setEditForm] = React.useState(null);
-  const [planning, setPlanning] = React.useState([]); // shifts chargés depuis Supabase
-  const [loading, setLoading] = React.useState(true);
-  // Dernière lecture des horaires en échec : la grille le dit (BandeauNonActualise)
-  // au lieu de passer pour vide, et la duplication attend une lecture réussie.
-  const [lectureEchec, setLectureEchec] = React.useState(false);
-  // Refetch des shifts de l'effet courant, rejoué au réveil de l'appareil.
-  const reloadShiftsRef = React.useRef(null);
   // Horaires dont un pointage est en cours d'envoi : un double tap sur l'iPad
   // partagé ne repart pas en second appel (qui reviendrait en « déjà pointé »).
   const punchEnCoursRef = React.useRef(new Set());
@@ -350,6 +346,38 @@ const Planning = ({ user, etablissement, initialTab }) => {
   );
   const estAbsent = React.useCallback((uid, d) => !!absenceDe(absencesVisibles, uid, d), [absencesVisibles]);
 
+  // ═══ Horaires : lecture par fenêtre + Realtime (useHorairesPlanning.js) ═══
+  // Lot E de l'audit : à partir de la date la plus ancienne dont un écran a
+  // besoin (fenetreHoraires.js), sans borne vers l'avenir. Une lecture en
+  // échec : la grille le dit (BandeauNonActualise) au lieu de passer pour
+  // vide, et la duplication attend une lecture réussie.
+  const besoinHoraires = besoinPlanning({
+    semaine: selectedDate, jourMobile: mobileDate, jourPointage: pointageDate,
+    aujourdhui: todayStr, lundi: getMondayOfCurrentWeek(), debutSolde: periodeEnCours(todayStr).debut,
+    ecrit: canWrite, demandes: absencesEtab.demandes,
+  });
+  const horaires = useHorairesPlanning({
+    bridge: legacySB, etabId, besoin: besoinHoraires,
+    repli: () => readLegacyStorage('sc_planning', demoData.planning),
+  });
+  const { planning, setPlanning, loading, lectureEchec, assurerDepuis: assurerHoraires } = horaires;
+  // Ce qu'un écran ou une fenêtre lit est-il là ? Une lecture en échec garde
+  // l'écran et son bandeau, comme avant le lot E.
+  const horairesCouvrent = (date) => lectureEchec || horaires.couvre(date);
+  // Une fenêtre plus ancienne en cours de lecture : l'écran attend, comme à
+  // l'ouverture.
+  const horairesEnAttente = !horairesCouvrent(besoinHoraires);
+  // Fenêtres ouvertes sur une autre date : leurs horaires (et le contexte
+  // des règles CCNT) sont lus avant que leur action principale ne parte.
+  const editionDate = showEditModal && DATE_ISO.test(editForm?.date || '') ? editForm.date : null;
+  React.useEffect(() => { if (editionDate) assurerHoraires(contexteEcriture(editionDate)); }, [editionDate, assurerHoraires]);
+  const editionPrete = !editionDate || horairesCouvrent(contexteEcriture(editionDate));
+  // Relevé CCNT : le mois choisi (la zone d'impression le relit tant qu'une
+  // personne est choisie).
+  const releveMois = showCCNTModal || ccntEmployeeId ? `${ccntMonth}-01` : null;
+  React.useEffect(() => { if (releveMois) assurerHoraires(releveMois); }, [releveMois, assurerHoraires]);
+  const releveCcntPret = !releveMois || horairesCouvrent(releveMois);
+
   // Planning de cet établissement uniquement
   const planningEtab = React.useMemo(() => planning.filter(s => (s.etablissementId || 'etab-1') === etabId), [planning, etabId]);
   // Échanges de services (lot C2) : proposés dans Mes horaires, validés à
@@ -408,72 +436,6 @@ const Planning = ({ user, etablissement, initialTab }) => {
 
   // Téléphones saisis par chacun dans « Mon compte » (consultant et patron).
   const phones = useTeamPhones(user.role);
-
-  // ═══ Chargement depuis Supabase + Realtime ═══
-  React.useEffect(() => {
-    if (!legacySB) {
-      // Fallback localStorage si Supabase pas configuré
-      setPlanning(readLegacyStorage('sc_planning', demoData.planning));
-      setLoading(false);
-      return;
-    }
-    let mounted = true;
-    let unsubscribe = null;
-
-    // Lecture stricte : une erreur remonte au lieu de rendre []. Le planning
-    // déjà affiché n'est donc jamais remplacé par un écran vide (réveil de
-    // tablette, réseau coupé) - sans shift affiché, plus aucun bouton de
-    // pointage. Planning est le seul module qui écoute le realtime payload par
-    // payload : il ne bénéficie pas du rejeu automatique de subscribeReload, on
-    // le rebranche donc explicitement sur le réveil (useResumeRefresh).
-    const reloadShifts = async () => {
-      try {
-        const rows = await legacySB.db.listShifts(etabId, { strict: true });
-        if (!mounted) return;
-        setPlanning(rows.map(r => legacySB.db.mapShiftFromDB(r)));
-        setLectureEchec(false);
-      } catch (err) {
-        console.error('[Planning] load', err);
-        if (mounted) setLectureEchec(true);
-      } finally {
-        if (mounted) setLoading(false);
-      }
-    };
-    reloadShiftsRef.current = reloadShifts;
-    reloadShifts();
-
-    // Realtime en dehors du IIFE async : garantit le cleanup même si le chargement initial échoue
-    unsubscribe = legacySB.realtime.subscribe('shifts', (payload) => {
-      const row = payload.new || payload.old;
-      if (!row || row.etablissement_id !== etabId) return; // pas notre établissement
-
-      setPlanning(prev => {
-        if (payload.eventType === 'INSERT') {
-          const mapped = legacySB.db.mapShiftFromDB(payload.new);
-          if (prev.find(s => s.id === mapped.id)) return prev; // déjà présent (créé par nous)
-          return [...prev, mapped];
-        }
-        if (payload.eventType === 'UPDATE') {
-          const mapped = legacySB.db.mapShiftFromDB(payload.new);
-          return prev.map(s => s.id === mapped.id ? mapped : s);
-        }
-        if (payload.eventType === 'DELETE') {
-          return prev.filter(s => s.id !== payload.old.id);
-        }
-        return prev;
-      });
-    });
-
-    return () => {
-      mounted = false;
-      if (reloadShiftsRef.current === reloadShifts) reloadShiftsRef.current = null;
-      if (unsubscribe) unsubscribe();
-    };
-  }, [etabId]);
-
-  useResumeRefresh(React.useCallback(() => {
-    reloadShiftsRef.current && reloadShiftsRef.current();
-  }, []));
 
   const fmtLabel = (d) => new Date(d + 'T12:00:00').toLocaleDateString('fr-CH', {
     weekday: isMobile ? 'short' : 'short', day: '2-digit', month: '2-digit'
@@ -901,6 +863,11 @@ const Planning = ({ user, etablissement, initialTab }) => {
   // Modèle à plusieurs créneaux choisi (Coupure) : ses créneaux remplacent les heures saisies.
   const [batchModele, setBatchModele] = React.useState(null);
   const [batchSaving, setBatchSaving] = React.useState(false);
+  // Saisie groupée sur une autre période : ses horaires et le contexte des
+  // règles CCNT sont lus avant que « Créer » ne parte (lot E).
+  const groupeeDebut = showBatchModal && DATE_ISO.test(batchStart || '') ? batchStart : null;
+  React.useEffect(() => { if (groupeeDebut) assurerHoraires(contexteEcriture(groupeeDebut)); }, [groupeeDebut, assurerHoraires]);
+  const groupeePrete = !groupeeDebut || horairesCouvrent(contexteEcriture(groupeeDebut));
 
   // ─── Glisser-déposer des horaires (grille semaine, ordinateur et iPad) ───
   // Réservé à qui gère le planning, hors sélection et hors pinceau. La règle
@@ -1181,6 +1148,13 @@ const Planning = ({ user, etablissement, initialTab }) => {
   };
   // Sur téléphone, la semaine de la fenêtre est celle du jour affiché.
   const lundiDe = (iso) => ajouterJoursIso(iso, -((new Date(iso + 'T12:00:00').getDay() + 6) % 7));
+  // « Dupliquer » s'ouvre une fois lues les huit semaines que « Reprendre la
+  // semaine du … » propose (lot E). Lecture en échec : la fenêtre s'ouvre et
+  // le dit (nonActualise).
+  const ouvrirDupliquer = () => {
+    if (lectureEchec) { setShowDupliquer(true); return; }
+    assurerHoraires(besoinReprendre(isMobile ? lundiDe(mobileDate) : selectedDate)).then(() => setShowDupliquer(true));
+  };
 
   // ═══════════════ EXPORT CCNT ═══════════════
   // Conforme aux art. 15 et 21 CCNT hôtellerie-restauration suisse
@@ -1623,7 +1597,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
         />
       )}
       {canWrite && activeTab === 'planning' && (
-        <button style={pls.exportBtn} onClick={() => setShowDupliquer(true)}>Dupliquer</button>
+        <button style={pls.exportBtn} onClick={ouvrirDupliquer}>Dupliquer</button>
       )}
       {canExport && (
         <button style={pls.exportBtn} onClick={() => setExportOuvert(true)}>Exporter</button>
@@ -1684,7 +1658,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
           aValider={canWrite ? echangesRepris : []}
           carteRemplacements={(
             <CarteRemplacements service={remplacements} userId={user.id} chef={canWrite} nomDe={nomDe}
-              onValide={() => reloadShiftsRef.current?.()} onOuvrir={setRemplacerShiftId} style={{ marginBottom: 24 }} />
+              onValide={() => horaires.relire()} onOuvrir={setRemplacerShiftId} style={{ marginBottom: 24 }} />
           )}
           demandes={canWrite ? absencesEtab.demandes : []}
           absences={absencesVisibles}
@@ -1748,13 +1722,18 @@ const Planning = ({ user, etablissement, initialTab }) => {
       )}
 
       {/* Lecture des horaires en échec : ce qui s'affiche n'est peut-être pas à jour. */}
-      {lectureEchec && <div className="no-print"><BandeauNonActualise onRetry={() => reloadShiftsRef.current?.()} /></div>}
+      {lectureEchec && <div className="no-print"><BandeauNonActualise onRetry={() => horaires.relire()} /></div>}
 
-      {/* Contenu */}
-      {activeTab === 'moi' ? (
+      {/* Contenu. Une fenêtre de lecture plus ancienne en cours (lot E) :
+          l'écran attend, comme à l'ouverture. Mes horaires attend seul. */}
+      {horairesEnAttente && activeTab !== 'moi' ? (
+        <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text2)' }}>Chargement…</div>
+      ) : activeTab === 'moi' ? (
         <MonPlanning
           userId={user.id}
           shifts={planningEtab}
+          horairesCouvrent={horairesCouvrent}
+          assurerHoraires={assurerHoraires}
           absenceDe={(uid, d) => { const a = absenceDe(absencesVisibles, uid, d); return a ? metaMotif(a.motif).label : null; }}
           semaineInitiale={getMondayOfCurrentWeek()}
           aujourdhui={zurichToday()}
@@ -2209,7 +2188,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
                   >Supprimer</button>
                 )}
                 <button style={pls.exportBtn} onClick={() => setShowEditModal(false)}>Annuler</button>
-                <button style={pls.addBtn} onClick={saveShift}>{controleSaisie?.absence && !controleSaisie.conflit ? 'Enregistrer quand même' : editForm.id ? 'Enregistrer' : 'Créer'}</button>
+                <button style={editionPrete ? pls.addBtn : { ...pls.addBtn, opacity: 0.5 }} onClick={saveShift} disabled={!editionPrete}>{controleSaisie?.absence && !controleSaisie.conflit ? 'Enregistrer quand même' : editForm.id ? 'Enregistrer' : 'Créer'}</button>
               </div>
             </div>
         </Fenetre>
@@ -2218,7 +2197,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
       {/* Remplacer un absent (lot RH-R1) */}
       {remplacerShiftId && (
         <FenetreRemplacer shiftId={remplacerShiftId} service={remplacements} nomDe={nomDe}
-          onClose={() => setRemplacerShiftId(null)} onValide={() => reloadShiftsRef.current?.()} />
+          onClose={() => setRemplacerShiftId(null)} onValide={() => horaires.relire()} />
       )}
 
       {/* ═════════ MODALE RELEVÉ CCNT ═════════ */}
@@ -2273,8 +2252,8 @@ const Planning = ({ user, etablissement, initialTab }) => {
               </div>
               <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 6, flexWrap: 'wrap' }}>
                 <button style={pls.exportBtn} onClick={() => setShowCCNTModal(false)}>Annuler</button>
-                <button style={pls.exportBtn} onClick={() => exportCCNT('print')}>Imprimer</button>
-                <button style={pls.addBtn} onClick={() => exportCCNT('pdf')}>Exporter en PDF</button>
+                <button style={releveCcntPret ? pls.exportBtn : { ...pls.exportBtn, opacity: 0.5 }} onClick={() => exportCCNT('print')} disabled={!releveCcntPret}>Imprimer</button>
+                <button style={releveCcntPret ? pls.addBtn : { ...pls.addBtn, opacity: 0.5 }} onClick={() => exportCCNT('pdf')} disabled={!releveCcntPret}>Exporter en PDF</button>
               </div>
             </div>
         </Fenetre>
@@ -2507,6 +2486,8 @@ const Planning = ({ user, etablissement, initialTab }) => {
           groupeDe={groupeDeId}
           groupeNomDe={(uid) => groupesEtab.groupes.find(g => g.id === groupeDeId(uid))?.nom || ''}
           shifts={canExport ? planningVisible : planningEtab.filter(s => s.userId === user.id)}
+          horairesCouvrent={horairesCouvrent}
+          assurerHoraires={assurerHoraires}
           absenceDe={(uid, d) => { const a = absenceDe(absencesVisibles, uid, d); return a ? metaMotif(a.motif).label : null; }}
           nomDe={nomDe}
           etablissement={etablissement}
@@ -2755,7 +2736,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
                       : sautes ? <>Aucun horaire à créer : {sautes}.</> : 'Configuration incomplète'}
                   </span>
                   <button style={pls.exportBtn} onClick={() => setShowBatchModal(false)}>{batchSaving ? 'Fermer' : 'Annuler'}</button>
-                  <button style={{ ...pls.addBtn, opacity: willCreate === 0 || batchSaving ? 0.5 : 1 }} onClick={doBatchCreate} disabled={willCreate === 0 || batchSaving}>
+                  <button style={{ ...pls.addBtn, opacity: willCreate === 0 || batchSaving || !groupeePrete ? 0.5 : 1 }} onClick={doBatchCreate} disabled={willCreate === 0 || batchSaving || !groupeePrete}>
                     {batchSaving ? 'Création…' : `Créer (${willCreate})`}
                   </button>
                 </div>
