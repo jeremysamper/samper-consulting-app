@@ -12,6 +12,7 @@ import { creerRpcInventaire } from './rpcInventaire.js';
 import { creerRpcPin } from './pinDemo.js';
 import { resoudreQrDemo } from './gardesQr.js';
 import { creerRpcCarteDigitale } from './gardesCarteDigitale.js';
+import { refusGarderPointage } from './gardesPlanning.js';
 
 const heureZurich = () => new Intl.DateTimeFormat('fr-CH', { timeZone: 'Europe/Zurich', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(new Date());
 const jourZurich = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Zurich', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -460,6 +461,14 @@ const RPC = {
     const s = ctx.db.shifts.find((x) => x.id === a.p_shift_id);
     if (borneSeulement(ctx, s?.etablissement_id || a.p_etablissement_id)) throw new ErreurRpc(MESSAGE_BORNE_DEMO);
     return { applique: true };
+  },
+  // Planning, lot D : garder un pointage à vérifier (gardesPlanning.js).
+  pointage_garder(ctx, a) {
+    const s = ctx.db.shifts.find((x) => x.id === a.p_shift_id) || null;
+    const refus = refusGarderPointage(ctx.db, ctx.uid, s);
+    if (refus) throw new ErreurRpc(refus);
+    if (!s.pointage_garde_le) ctx.maj('shifts', s, { pointage_garde_par: ctx.uid, pointage_garde_le: new Date().toISOString() });
+    return { ...s };
   },
 
   borne_declarer(ctx, a) {

@@ -28,7 +28,7 @@ import { REFUS_VERSIONS, TABLE_VERSIONS, versionnerDevis } from './versionsDevis
 import {
   journalEcriture, poserControle, poserDemande, refusChambrePrete, refusControle, refusDemande, refusSop,
 } from './gardesControles.js';
-import { TABLE_PUBLICATIONS, poserPublication, refusPublication } from './gardesPlanning.js';
+import { TABLE_PUBLICATIONS, poserGardePointage, poserPublication, refusPublication } from './gardesPlanning.js';
 
 export const DEMO_URL = 'https://demo.invalid';
 const DEMO_HOTE = new URL(DEMO_URL).hostname;
@@ -163,7 +163,7 @@ export function oublierBase() {
 const DEFAUTS = {
   __sansId: ['apparence_compte', 'user_settings', 'permissions', 'permissions_utilisateurs', 'planning_groupe_membres', 'planning_groupe_roles', 'planning_masques', 'pointage_postes', 'demarrage_etapes', 'achats_hausses_vues', 'compta_reglages', 'caisse_reglages', 'reglages_maison', 'objectifs_maison', 'pointage_codes', 'consultant_messages', 'points_reglages', 'reservation_en_ligne_parametres', 'spa_parametres', 'profile_contacts', 'app_settings', 'donnees_exemple', 'factures_compteurs', 'caisse_compteurs', 'espaces_publics', 'qr_passages', 'carte_digitale_etats', 'cartes_digitales_versions', 'hotel_reglages', 'caisse_commande_qr_parametres', 'demandes_qr_parametres', 'demandes_qr_chambres', 'reglages_modules', 'facturation_reglages', 'groupe_docs_compteurs'],
   reservations: { statut: 'confirme', origine: 'equipe', est_groupe: false, passeport_gourmand: false, created_by: () => sessionUid },
-  shifts: { pause: 0, type_shift: 'simple', statut: 'confirmé', pointage_debut: null, pointage_fin: null, pointage_fin_auto: false },
+  shifts: { pause: 0, type_shift: 'simple', statut: 'confirmé', pointage_debut: null, pointage_fin: null, pointage_fin_auto: false, pointage_garde_par: null, pointage_garde_le: null },
   recettes: { statut: 'brouillon', version: 1, portions: 4, prix_vente: 0, allergenes_ids: [], ingredients: [], etapes: [], masquee: false, created_by: () => sessionUid },
   plats: { categorie: 'Plats', ordre: 0, actif: true },
   salles: { ordre: 0, actif: true, echelle_tables: 1 },
@@ -427,6 +427,9 @@ function avantEcriture(type, table, ligne, avant) {
   if (table === 'demandes') poserDemande(type, ligne, avant, { uid: sessionUid, maintenant });
   // Planning, lot C : numéro, auteur, instantané, écarts et destinataires.
   if (table === TABLE_PUBLICATIONS && type === 'INSERT') poserPublication(db, ligne, { uid: sessionUid, maintenant, cle: uuid() });
+  // Planning, lot D : colonnes de garde du pointage, écrites par
+  // pointage_garder seule ; une heure pointée changée efface la garde.
+  if (table === 'shifts') poserGardePointage(type, ligne, avant);
   // Lot 23 : déclencheur trg_chambres_statut_at. Une écriture directe qui
   // change le statut l'horodate ; personne ne pose cette heure à la main.
   if (table === 'chambres' && type === 'UPDATE') {

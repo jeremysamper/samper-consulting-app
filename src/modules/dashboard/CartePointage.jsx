@@ -2,19 +2,24 @@ import React from 'react';
 import { CalendarClock, CircleCheck, Clock, LogIn, LogOut } from 'lucide-react';
 import { enMinutes, jourRelatif, minutesEcoulees } from './tableauLogique.js';
 import { Duree, LienModule, Section } from './tableauBriques.jsx';
+import { gesteDuJour } from '../planning/gestePointage.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // « Votre service aujourd'hui » : le pointage de l'équipier connecté.
 //
-// Un seul geste à la fois, en grand : le service en cours (le premier qui
-// n'est pas terminé) porte le gros bouton, pointer l'arrivée puis le départ.
-// Les services suivants passent sur une ligne « Ensuite : Service du soir »
-// avec un bouton secondaire, même geste. En poste, la durée tourne en direct.
-// Sans horaire aujourd'hui, la carte dit quand est le prochain service.
+// Un seul geste à la fois, en grand, choisi par la règle partagée avec le
+// module Planning (planning/gestePointage.js) : le départ du service en cours,
+// sinon l'arrivée du prochain service. Service coupé (lot D) : quand le
+// service du midi est resté ouvert, le gros bouton passe à l'arrivée du soir
+// après la marge, et le midi garde une ligne avec un bouton secondaire pour
+// pointer son départ. Les services suivants passent sur une ligne « Ensuite :
+// Service du soir » avec un bouton secondaire, même geste. En poste, la durée
+// tourne en direct. Sans horaire aujourd'hui, la carte dit quand est le
+// prochain service.
 //
-// Le pointage lui-même (optimiste, RPC serveur, file hors-ligne) est géré par
-// le parent : cette carte ne fait qu'afficher et appeler onPointer. Les
-// conditions d'affichage des boutons sont celles d'avant, horaire par horaire.
+// Le pointage lui-même (confirmation, optimiste, RPC serveur, file hors-ligne)
+// est géré par le parent : cette carte ne fait qu'afficher et appeler
+// onPointer.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const LIBELLES = {
@@ -45,8 +50,12 @@ export default function CartePointage({
   const toutTermine = shifts.length > 0 && shifts.every((sh) => sh.pointageDebut && sh.pointageFin);
   const horsPlanningPossible = typeof onPointerHorsPlanning === 'function' && (!shifts.length || toutTermine);
   const attenteHorsPlanning = enCours && !shifts.some((sh) => sh.id === enCours) ? true : false;
-  // Le service en cours : le premier qui n'est pas terminé.
-  const courant = shifts.find((sh) => !(sh.pointageDebut && sh.pointageFin)) || null;
+  // Le geste en grand et les services restés ouverts derrière lui ; ordre
+  // d'affichage : services terminés, geste en grand, services ouverts, puis
+  // les autres.
+  const { principal, precedents } = gesteDuJour(shifts, maintenant);
+  const rang = (sh) => (sh.pointageDebut && sh.pointageFin ? 0 : sh === principal?.shift ? 1 : precedents.includes(sh) ? 2 : 3);
+  const affiches = shifts.map((sh, i) => ({ sh, i })).sort((a, b) => rang(a.sh) - rang(b.sh) || a.i - b.i).map((x) => x.sh);
   const pastilles = usePastillesPoints();
 
   return (
@@ -89,7 +98,7 @@ export default function CartePointage({
       )}
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        {shifts.map((shift) => {
+        {affiches.map((shift) => {
           // Horaire créé par un pointage hors planning : pas d'heure prévue.
           const horsPlanning = shift.note === 'Pointage hors planning';
           const libelle = horsPlanning ? { texte: 'Hors planning' } : (LIBELLES[shift.typeShift] || { texte: 'Service' });
@@ -129,13 +138,34 @@ export default function CartePointage({
             </button>
           );
 
-          // Un service qui suit le service en cours, pas encore commencé :
-          // « Ensuite : Service du soir, 18:00 à 22:30 » et le bouton secondaire.
-          if (shift !== courant && !enPoste) {
+          // Un service resté ouvert derrière le geste en grand : sa phrase et
+          // le bouton secondaire de son départ.
+          if (precedents.includes(shift)) {
+            return (
+              <div key={shift.id} style={s.suivant}>
+                <p style={s.ensuite}>Vous n'avez pas pointé le départ de votre service précédent.</p>
+                <button
+                  type="button"
+                  onClick={() => onPointer(shift, 'depart')}
+                  disabled={attente}
+                  style={{ ...s.action, ...s.secondaire, opacity: attente ? 0.7 : 1 }}
+                >
+                  <LogOut size={18} strokeWidth={1.9} aria-hidden="true" />
+                  <span>{attente ? 'Pointage…' : 'Pointer ce départ'}</span>
+                </button>
+              </div>
+            );
+          }
+
+          // Un autre service pas encore commencé : « Ensuite : Service du
+          // soir, 18:00 à 22:30 » quand il suit le geste en grand, son nom
+          // seul s'il le précède, et le bouton secondaire.
+          if (shift !== principal?.shift && !shift.pointageDebut) {
+            const ensuite = !principal || (shift.debut || '') > (principal.shift.debut || '');
             return (
               <div key={shift.id} style={s.suivant}>
                 <p style={s.ensuite}>
-                  <span>Ensuite :</span>{' '}
+                  {ensuite && <><span>Ensuite :</span>{' '}</>}
                   <span style={{ color: 'var(--text)', fontWeight: 'var(--g3)' }}>{libelle.texte}</span>
                   {!horsPlanning && <>, <span data-no-translate>{shift.debut} à {shift.fin}</span></>}
                 </p>

@@ -37,6 +37,8 @@ import { useTeamPhones } from '../../hooks/useTeamPhones.js';
 import { punchOnlineOrQueue } from '../../services/offline/punchSync.js';
 import { zurichClock, zurichNowMinutes, zurichToday } from '../../utils/zurichTime.js';
 import { envoyerHorsPlanning, horaireHorsPlanning } from '../planning/pointageDuJour.js';
+import { confirmationDepart, confirmationHorsPlanning } from '../planning/gestePointage.js';
+import { useConfirmationPointage } from '../planning/ConfirmationPointage.jsx';
 import { MESSAGE_BORNE, estRefusBorne } from '../planning/borne/borneLogique.js';
 import { useRegulariteEquipe } from '../planning/contratsService.js';
 import { userDisplay } from '../../utils/userDisplay.js';
@@ -166,15 +168,34 @@ export default function TableauDeBord({ user, etablissement, setPage }) {
   const mesShifts = shiftsDu(d.shifts, aujourdhui).filter((s) => s.userId === user?.id);
   const monProchain = prochainShift(d.shifts, user?.id, aujourdhui);
 
+  // Un geste à la fois (lot D) : un verrou synchrone, car un état React ne
+  // voit pas un second appui avant le rendu suivant. Deux gestes demandent une
+  // confirmation (planning/gestePointage.js) : rien ne part avant la réponse,
+  // ni appel ni affichage optimiste ; Annuler, la croix ou Échap n'envoient
+  // rien. Hors ligne, la même règle joue sur l'heure de l'appareil.
+  const verrou = React.useRef(false);
+  const confirmation = useConfirmationPointage();
+  async function unGeste(geste) {
+    if (verrou.current) return;
+    verrou.current = true;
+    try { await geste(); } finally { verrou.current = false; }
+  }
+  const pointer = (shift, type) => unGeste(() => envoyerPointage(shift, type));
+  const pointerHorsPlanning = () => unGeste(envoyerArriveeHorsPlanning);
+
   // Optimiste (heure de Zurich) puis confirmé par le serveur, qui pose l'heure
   // réelle. Réseau coupé : le pointage part en file hors-ligne et sera rejoué ;
   // seul un refus métier annule l'affichage. Ne JAMAIS bloquer un pointage.
-  async function pointer(shift, type) {
+  async function envoyerPointage(shift, type) {
     setErreurPointage('');
     // Pointage à la borne seulement : le bouton le dit au lieu de pointer.
     if (maison.pointage.borneSeulement) { setErreurPointage(MESSAGE_BORNE); notify(MESSAGE_BORNE, 'info'); return; }
     const bridge = dbService.getBridge();
     if (!bridge?.db) { setErreurPointage('Connexion à la base indisponible.'); return; }
+    if (type === 'depart') {
+      const conf = confirmationDepart(shift, zurichNowMinutes());
+      if (conf && !(await confirmation.demander(conf))) return;
+    }
     const champ = type === 'arrivee' ? 'pointageDebut' : 'pointageFin';
     d.remplacerShift({ ...shift, [champ]: zurichClock() });
     setEnCours(shift.id);
@@ -205,11 +226,13 @@ export default function TableauDeBord({ user, etablissement, setPage }) {
 
   // Arrivée sans horaire prévu : l'horaire du jour est créé au nom de
   // l'équipier (pointageDuJour.js, partagé avec le module Planning).
-  async function pointerHorsPlanning() {
+  async function envoyerArriveeHorsPlanning() {
     setErreurPointage('');
     if (maison.pointage.borneSeulement) { setErreurPointage(MESSAGE_BORNE); notify(MESSAGE_BORNE, 'info'); return; }
     const bridge = dbService.getBridge();
     if (!bridge?.db) { setErreurPointage('Connexion à la base indisponible.'); return; }
+    const conf = confirmationHorsPlanning(mesShifts, zurichNowMinutes());
+    if (conf && !(await confirmation.demander(conf))) return;
     const provisoire = horaireHorsPlanning({ etablissementId: etabId, userId: user?.id, date: aujourdhui });
     d.remplacerShift(provisoire);
     setEnCours(provisoire.id);
@@ -425,6 +448,7 @@ export default function TableauDeBord({ user, etablissement, setPage }) {
           onQuitterMode={() => setPersonnaliser(false)}
         />
       )}
+      {confirmation.fenetre}
     </div>
   );
 }

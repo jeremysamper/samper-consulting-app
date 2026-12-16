@@ -127,3 +127,33 @@ export function publicationsDemo({ shifts, etab, semaine, publieAt, auteur }) {
     created_at: publieAt,
   }];
 }
+
+// ── Lot D : garder un pointage à vérifier ──────────────────────────────────
+// Fonction pointage_garder et déclencheur des colonnes de garde, comme la base
+// (contrat du brief du lot D) :
+//   - refus par message, dans l'ordre de la base : HORAIRE_INTROUVABLE,
+//     DROIT_REFUSE (qui ne peut pas modifier les horaires de la maison),
+//     PROPRE_POINTAGE (sa propre ligne), POINTAGE_INCOMPLET ; un horaire déjà
+//     gardé est rendu tel quel ;
+//   - hors de la fonction, une écriture des colonnes de garde est neutralisée,
+//     et tout changement d'heure d'arrivée ou de départ efface la garde.
+// Rôles par défaut de user_peut_gerer('planning'), comme la publication.
+export const ROLES_GARDER_POINTAGE = ROLES_PUBLIER;
+
+/** Message du refus de pointage_garder, ou null. */
+export function refusGarderPointage(db, uid, shift) {
+  if (!shift) return 'HORAIRE_INTROUVABLE';
+  const profil = profilDe(db, uid);
+  if (!(accede(profil, shift.etablissement_id) && ROLES_GARDER_POINTAGE.includes(profil.role))) return 'DROIT_REFUSE';
+  if (shift.user_id === uid) return 'PROPRE_POINTAGE';
+  if (!shift.pointage_debut || !shift.pointage_fin) return 'POINTAGE_INCOMPLET';
+  return null;
+}
+
+/** Ce que pose le déclencheur des shifts sur les colonnes de garde. */
+export function poserGardePointage(type, ligne, avant) {
+  const change = type === 'INSERT' || !avant
+    || ligne.pointage_debut !== avant.pointage_debut || ligne.pointage_fin !== avant.pointage_fin;
+  ligne.pointage_garde_par = change ? null : (avant.pointage_garde_par ?? null);
+  ligne.pointage_garde_le = change ? null : (avant.pointage_garde_le ?? null);
+}

@@ -1,6 +1,7 @@
 import { punchOnlineOrQueue } from '../../services/offline/punchSync.js';
 import { generateUuid } from '../../services/offline/offlineNet.js';
 import { zurichClock } from '../../utils/zurichTime.js';
+import { gesteDuJour } from './gestePointage.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Pointage du jour, partagé par le tableau de bord (« Mon service ») et le
@@ -12,16 +13,15 @@ import { zurichClock } from '../../utils/zurichTime.js';
 // affiche l'horaire provisoire, puis le remplace par la réponse du serveur.
 // ─────────────────────────────────────────────────────────────────────────────
 
-// Ce que fait le pointage de la personne aujourd'hui (ses horaires du jour) :
-// le départ de l'horaire en cours, sinon l'arrivée du prochain horaire non
+// Ce que fait le pointage de la personne aujourd'hui (ses horaires du jour),
+// par la règle de la carte (gestePointage.js) : le départ de l'horaire en
+// cours, ou l'arrivée de l'horaire suivant une fois la bascule passée (avec
+// `maintenant`, minutes du jour), sinon l'arrivée du prochain horaire non
 // pointé, sinon une arrivée hors planning (aucun horaire, ou tous terminés).
-export function pointageDuJour(shifts) {
-  const duJour = shifts.slice().sort((a, b) => (a.debut || '').localeCompare(b.debut || ''));
-  const enCours = duJour.find(s => s.pointageDebut && !s.pointageFin);
-  if (enCours) return { action: 'depart', shift: enCours };
-  const prochain = duJour.find(s => !s.pointageDebut);
-  if (prochain) return { action: 'arrivee', shift: prochain };
-  return { action: 'horsPlanning', shift: null, termine: duJour.length > 0 };
+export function pointageDuJour(shifts, maintenant = null) {
+  const { principal } = gesteDuJour(shifts, maintenant);
+  if (principal) return { action: principal.action, shift: principal.shift };
+  return { action: 'horsPlanning', shift: null, termine: (shifts || []).length > 0 };
 }
 
 export function horaireHorsPlanning({ etablissementId, userId, date }) {

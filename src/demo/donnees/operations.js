@@ -44,23 +44,43 @@ const RYTHMES = {
   'demo-spa': [[1, 2], [['09:30', '18:30']]],
 };
 
+// Planning, lot D (pointage à vérifier, service coupé) : Inès travaille hier
+// et aujourd'hui, Julien hier, même un jour de repos. Hier, Inès a pointé le
+// départ du midi en fin de soirée, puis l'arrivée et le départ du soir dans la
+// même minute, comme les pointages réels qui ont lancé le lot : deux pointages
+// à vérifier. Julien a pointé sept minutes le soir : sa propre ligne, qu'une
+// autre personne de la direction doit garder. Aujourd'hui, Inès a oublié le
+// départ du midi : dès 15 h, la carte propose l'arrivée du soir.
+const JOURS_FORCES = { 'demo-cuisinier': [-1, 0], 'demo-chef': [-1] };
+const POINTAGES_LOT_D = {
+  'demo-cuisinier|-1|0': ['09:03:00', '23:04:00'],
+  'demo-cuisinier|-1|1': ['23:04:00', '23:04:00'],
+  'demo-chef|-1|1': ['17:26:00', '17:33:00'],
+};
+
 export function genererShifts() {
   const alea = graine('shifts-' + aujourdhui());
   const shifts = [];
   const debutSemaine = lundi();
+  const relatif = { [jour(-1)]: -1, [aujourdhui()]: 0 };
   const maintenant = new Intl.DateTimeFormat('fr-CH', { timeZone: 'Europe/Zurich', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
   let k = 0;
   for (let d = -21; d <= 13; d += 1) {
     const date = jour(d, debutSemaine);
     const js = jourSemaine(date);
     for (const [uid, [repos, segments]] of Object.entries(RYTHMES)) {
-      if (repos.includes(js)) continue;
+      if (repos.includes(js) && !(JOURS_FORCES[uid] || []).includes(relatif[date])) continue;
       segments.forEach(([debut, fin], i) => {
         k += 1;
         const passe = date < aujourdhui() || (date === aujourdhui() && fin <= maintenant && fin > debut);
         const commence = date < aujourdhui() || (date === aujourdhui() && debut <= maintenant);
         const ecart = Math.round((alea() - 0.6) * 10);
         const decale = (hhmm, min) => { const [h, m] = hhmm.split(':').map(Number); const t = Math.max(0, h * 60 + m + min); return `${String(Math.floor(t / 60) % 24).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}:00`; };
+        let pointageDebut = commence ? decale(debut, ecart) : null;
+        let pointageFin = passe ? decale(fin, Math.round(alea() * 12)) : null;
+        const casLotD = POINTAGES_LOT_D[`${uid}|${relatif[date]}|${i}`];
+        if (casLotD) [pointageDebut, pointageFin] = casLotD;
+        if (uid === 'demo-cuisinier' && relatif[date] === 0 && i === 0) pointageFin = null;
         shifts.push({
           id: `sh-${k}`,
           etablissement_id: ETAB,
@@ -72,8 +92,8 @@ export function genererShifts() {
           poste: null,
           type_shift: segments.length > 1 ? (i === 0 ? 'midi' : 'soir') : 'simple',
           statut: 'confirmé',
-          pointage_debut: commence ? decale(debut, ecart) : null,
-          pointage_fin: passe ? decale(fin, Math.round(alea() * 12)) : null,
+          pointage_debut: pointageDebut,
+          pointage_fin: pointageFin,
           note: null,
           created_at: instant(jour(-28), '09:00'),
           updated_at: instant(jour(-28), '09:00'),

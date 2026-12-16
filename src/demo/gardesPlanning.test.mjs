@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   REFUS_SANS_CHANGEMENT, REFUS_SEMAINE_PASSEE, TABLE_PUBLICATIONS,
-  poserPublication, preparerPublication, publicationsDemo, refusPublication,
+  poserGardePointage, poserPublication, preparerPublication, publicationsDemo, refusGarderPointage, refusPublication,
 } from './gardesPlanning.js';
 import { ecartsInstantanes, instantaneSemaine } from '../../supabase/functions/notifications/planningPublie.js';
 
@@ -121,4 +121,51 @@ test('données de départ : semaine publiée, deux changements depuis, dont un d
   assert.deepEqual(p.destinataires, ['demo-chef', 'demo-cuisinier']);
   const ecarts = ecartsInstantanes(p.instantane, instantaneSemaine(shifts, '2026-12-14'));
   assert.deepEqual(ecarts, { ajoutes: ['c'], modifies: ['b'], retires: [] });
+});
+
+// ── Lot D : garder un pointage à vérifier ──
+const dbGarde = () => ({
+  profiles: [
+    { id: 'patron', role: 'patron', etablissement_ids: ['e1'] },
+    { id: 'chef', role: 'resp_cuisine', etablissement_ids: ['e1'] },
+    { id: 'cuisinier', role: 'cuisinier', etablissement_ids: ['e1'] },
+    { id: 'ailleurs', role: 'patron', etablissement_ids: ['e2'] },
+    { id: 'parti', role: 'patron', etablissement_ids: ['e1'], actif: false },
+  ],
+});
+const pointe = (extra = {}) => horaire('s1', 'cuisinier', '2026-12-15', '09', '14', { pointage_debut: '09:12:00', pointage_fin: '23:04:00', ...extra });
+
+test('pointage_garder : refus dans l\'ordre de la base', () => {
+  const db = dbGarde();
+  assert.equal(refusGarderPointage(db, 'patron', null), 'HORAIRE_INTROUVABLE');
+  // Le droit passe avant la propre ligne et avant l'horaire incomplet.
+  assert.equal(refusGarderPointage(db, 'cuisinier', pointe({ pointage_fin: null })), 'DROIT_REFUSE');
+  assert.equal(refusGarderPointage(db, 'ailleurs', pointe()), 'DROIT_REFUSE');
+  assert.equal(refusGarderPointage(db, 'parti', pointe()), 'DROIT_REFUSE');
+  assert.equal(refusGarderPointage(db, 'chef', pointe({ user_id: 'chef', pointage_fin: null })), 'PROPRE_POINTAGE');
+  assert.equal(refusGarderPointage(db, 'chef', pointe({ pointage_fin: null })), 'POINTAGE_INCOMPLET');
+  assert.equal(refusGarderPointage(db, 'chef', pointe()), null);
+  assert.equal(refusGarderPointage(db, 'patron', pointe()), null);
+});
+
+test('colonnes de garde : neutralisées hors de la fonction, effacées par une heure pointée changée', () => {
+  const garde = { pointage_garde_par: 'patron', pointage_garde_le: '2026-12-16T09:00:00Z' };
+  const ins = { ...pointe(), ...garde };
+  poserGardePointage('INSERT', ins, null);
+  assert.equal(ins.pointage_garde_par, null);
+  assert.equal(ins.pointage_garde_le, null);
+  const avant = { ...pointe(), ...garde };
+  // Écriture forgée des colonnes : la base garde l'ancienne valeur.
+  const forge = { ...avant, pointage_garde_par: 'cuisinier', pointage_garde_le: '2026-12-17T00:00:00Z', note: 'x' };
+  poserGardePointage('UPDATE', forge, avant);
+  assert.deepEqual([forge.pointage_garde_par, forge.pointage_garde_le], [garde.pointage_garde_par, garde.pointage_garde_le]);
+  // Horaire prévu changé, heures pointées intactes : la garde reste.
+  const prevu = { ...avant, debut: '10:00:00' };
+  poserGardePointage('UPDATE', prevu, avant);
+  assert.equal(prevu.pointage_garde_le, garde.pointage_garde_le);
+  // Départ corrigé : la garde tombe.
+  const corrige = { ...avant, pointage_fin: '14:05:00' };
+  poserGardePointage('UPDATE', corrige, avant);
+  assert.equal(corrige.pointage_garde_par, null);
+  assert.equal(corrige.pointage_garde_le, null);
 });
