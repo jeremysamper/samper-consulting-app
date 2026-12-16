@@ -1,6 +1,6 @@
 import React from 'react';
 import { getDemoData, getPermissionsForRole } from '../../data/demoData.js';
-import { alertLegacy, confirmLegacy, getBrowserWindow, notifyLegacy, readLegacyStorage } from '../../legacy/legacyApi.js';
+import { confirmLegacy, getBrowserWindow, notifyLegacy, readLegacyStorage } from '../../legacy/legacyApi.js';
 import { LibellesHoraires, libellesHoraires } from './ShiftCell.jsx';
 import { useGrilleClavier } from './useGrilleClavier.js';
 import { pls } from './Planning.styles.js';
@@ -8,14 +8,13 @@ import { userDisplay } from '../../utils/userDisplay.js';
 import { dbService } from '../../services/dbService.js';
 import { useTeamPhones } from '../../hooks/useTeamPhones.js';
 import SegmentedTabs from '../../components/ui/SegmentedTabs.jsx';
-import { encadreStyle, encadreTitreStyle } from '../../components/ui/index.jsx';
 import { ouvrirCompte, ouvrirDossier } from '../../services/navigationService.js';
 import { DOSSIERS_MODULES, peutOuvrirDocuments, peutReglerVisibilite } from '../documents/gardesDocuments.js';
 import { peutOuvrirSection } from '../../components/ui/BoutonRegler.jsx';
 import { punchOnlineOrQueue } from '../../services/offline/punchSync.js';
 import { useAbsences } from '../../hooks/useAbsences.js';
-import { absenceDe, absencesDuJour, metaMotif } from '../../utils/absences.js';
-import { zurichClock, zurichLundi, zurichNowMinutes, zurichToday } from '../../utils/zurichTime.js';
+import { absenceDe, metaMotif } from '../../utils/absences.js';
+import { zurichClock, zurichLundi, zurichToday } from '../../utils/zurichTime.js';
 import { useEchanges } from './echanges.js';
 import AbsencesModal from './AbsencesModal.jsx';
 import ATraiter from './ATraiter.jsx';
@@ -30,12 +29,11 @@ import { indexerHoraires } from './indexHoraires.js';
 import { useHorairesPlanning } from './useHorairesPlanning.js';
 import { besoinPlanning, besoinReprendre, contexteEcriture } from './fenetreHoraires.js';
 import { useGlisserHoraires } from './useGlisserHoraires.js';
-import { cleCase, lireCase, regleDepot } from './planningGlisser.js';
-import { accord, casesAbsentes } from './planningDuplication.js';
+import { lireCase, regleDepot } from './planningGlisser.js';
 import ExportModal from './ExportModal.jsx';
 import MonPlanning from './MonPlanning.jsx';
-import { BoutonActions, Fenetre } from './planningUi.jsx';
-import { TYPES_HORAIRE, ajouterJours as ajouterJoursIso, filetType, formatDuree, libelleModele } from './planningModeles.js';
+import { Fenetre } from './planningUi.jsx';
+import { ajouterJours as ajouterJoursIso, formatDuree, libelleModele } from './planningModeles.js';
 import { controleHoraire } from './controleHoraire.js';
 import { usePlanningMasques } from '../../hooks/usePlanningMasques.js';
 import { usePlanningGroupes } from '../../hooks/usePlanningGroupes.js';
@@ -44,12 +42,9 @@ import { messageErreur } from '../../utils/messageErreur.js';
 import EcranTache from '../../components/parcours/EcranTache.jsx';
 import { ECRAN_ACCUEIL, useEcranModule } from '../../components/parcours/useEcranModule.js';
 import { useDemandeEcran } from '../../services/demandeEcran.js';
-import AccueilPlanning from './AccueilPlanning.jsx';
-import { equipeParEtat, heuresDe, heuresPrevues, serviceDeHoraire, serviceDuJour } from './accueilPlanning.js';
-import { envoyerHorsPlanning, horaireHorsPlanning, pointageDuJour } from './pointageDuJour.js';
-import { equipeDuPlanning, estDirectionPlanning, heuresContractuelles, peutEcrirePlanning } from './gardesPlanning.js';
+import { envoyerHorsPlanning, horaireHorsPlanning } from './pointageDuJour.js';
+import { equipeDuPlanning, heuresContractuelles, peutEcrirePlanning } from './gardesPlanning.js';
 import MasquesModal from './MasquesModal.jsx';
-import { heuresPointees } from './pointageRegles.js';
 import { useReglagesMaison } from '../../hooks/useReglagesMaison.js';
 import { MESSAGE_BORNE, estRefusBorne } from './borne/borneLogique.js';
 import { maisonFermee, periodeDe } from '../../utils/reglagesMaison.js';
@@ -63,14 +58,17 @@ import { estDirection } from '../comptabilite/gardesCompta.js';
 import { readText, writeText } from '../../utils/storage.js';
 import { ecranOuvert } from '../statistiques/gardesStatistiques.js';
 import { isModuleActiveForEtab } from '../moduleConfig.js';
-import { CarteRemplacements, CLE_REMPLACEMENTS, FenetreRemplacer, peutRemplacer, useRemplacements } from '../remplacements/index.js';
+import { CLE_REMPLACEMENTS, FenetreRemplacer, peutRemplacer, useRemplacements } from '../remplacements/index.js';
 import PlanningTelephone from './PlanningTelephone.jsx';
-import { DATE_ISO, shiftsOverlap } from './planningAides.jsx';
+import { DATE_ISO } from './planningAides.jsx';
 import PointageJour from './PointageJour.jsx';
 import GrillePlanning from './GrillePlanning.jsx';
 import FenetreDetail from './FenetreDetail.jsx';
 import FenetreHoraire from './FenetreHoraire.jsx';
 import ReleveCcnt from './ReleveCcnt.jsx';
+import SaisieGroupee from './SaisieGroupee.jsx';
+import PlanningAccueil from './PlanningAccueil.jsx';
+import ActionsEcran from './ActionsEcran.jsx';
 
 // Coût du personnel (direction seulement) : chargé à la demande, la lecture de
 // la Comptabilité ne part que pour qui voit les salaires.
@@ -825,128 +823,6 @@ const Planning = ({ user, etablissement, initialTab }) => {
     setShowBatchModal(true);
   };
 
-  // Créneaux posés par la saisie groupée : ceux du modèle à plusieurs créneaux
-  // choisi, sinon le créneau saisi.
-  const batchSegments = () => (batchModele
-    ? batchModele.segments
-    : [{ typeShift: batchTypeShift, debut: batchDebut, fin: batchFin, pause: batchPause }]);
-
-  const toggleBatchUser = (uid) => {
-    setBatchUserIds(prev => {
-      const next = new Set(prev);
-      if (next.has(uid)) next.delete(uid); else next.add(uid);
-      return next;
-    });
-  };
-
-  const toggleBatchWeekday = (idx) => {
-    setBatchWeekdays(prev => {
-      const next = new Set(prev);
-      if (next.has(idx)) next.delete(idx); else next.add(idx);
-      return next;
-    });
-  };
-
-  // Construit les dates de la plage [batchStart, batchEnd] filtrées par jours de semaine.
-  // Indice ISO : 0=lundi … 6=dimanche. Garde-fou : 366 jours max.
-  const buildBatchDates = () => {
-    if (!batchStart || !batchEnd) return [];
-    const start = new Date(batchStart + 'T12:00:00');
-    const end = new Date(batchEnd + 'T12:00:00');
-    if (end < start) return [];
-    const dates = [];
-    const cursor = new Date(start);
-    for (let i = 0; i < 366 && cursor <= end; i++) {
-      const jsDay = cursor.getDay(); // 0=dim … 6=sam
-      const isoDay = jsDay === 0 ? 6 : jsDay - 1; // 0=lun … 6=dim
-      if (batchWeekdays.has(isoDay)) dates.push(cursor.toISOString().slice(0, 10));
-      cursor.setDate(cursor.getDate() + 1);
-    }
-    return dates;
-  };
-
-  const doBatchCreate = async () => {
-    if (batchUserIds.size === 0) { alertLegacy('Sélectionnez au moins une personne.'); return; }
-    const segments = batchSegments();
-    if (segments.some(s => !s.debut || !s.fin)) { alertLegacy('Renseignez le créneau (début et fin).'); return; }
-    const dates = buildBatchDates();
-    if (dates.length === 0) { alertLegacy('Aucune date valide (vérifie la plage et les jours sélectionnés).'); return; }
-
-    const ouverture = batchOuvertureRef.current;
-    setBatchSaving(true);
-    const toCreate = [];
-    const idsToRemove = new Set();
-    let skipped = 0;
-    // Jour d'absence (congé, formation, absence acceptée) : sauté et compté,
-    // comme dans la duplication.
-    const absents = casesAbsentes(batchUserIds, dates, estAbsent);
-    try {
-      for (const uid of batchUserIds) {
-        for (const date of dates) {
-          if (absents.has(cleCase(uid, date))) continue;
-          for (const seg of segments) {
-            // Conflit = chevauchement horaire uniquement. Un horaire existant qui ne
-            // chevauche pas le nouveau créneau (ex. midi déjà posé, on ajoute le soir)
-            // est conservé → le service coupé reste possible. Un horaire déjà
-            // pointé n'est jamais remplacé.
-            const overlapping = indexEtab.duJour(uid, date).filter(s => shiftsOverlap(s.debut, s.fin, seg.debut, seg.fin));
-            if (overlapping.length > 0) {
-              if (batchConflictMode === 'skip' || overlapping.some(ex => ex.pointageDebut || ex.pointageFin)) { skipped += 1; continue; }
-              // 'replace' : on ne supprime que les horaires qui se chevauchent
-              overlapping.forEach(ex => idsToRemove.add(ex.id));
-            }
-            toCreate.push({
-              etablissementId: etabId,
-              userId: uid,
-              date,
-              debut: seg.debut,
-              fin: seg.fin,
-              pause: seg.pause || 0,
-              poste: batchPoste || '',
-              typeShift: seg.typeShift || 'simple',
-              statut: 'confirmé',
-              pointageDebut: null,
-              pointageFin: null,
-            });
-          }
-        }
-      }
-
-      if (toCreate.length === 0) {
-        notifyLegacy(skipped > 0 ? `Aucun horaire créé - ${skipped} conflit(s) ignoré(s).` : 'Aucun horaire à créer.', 'warning');
-        setBatchSaving(false);
-        return;
-      }
-
-      // Revenir sans enregistrer : la fenêtre de saisie groupée reste ouverte.
-      const conforme = confirmerCcnt({ ajouts: toCreate, retraits: Array.from(idsToRemove) });
-      if (conforme !== true && !(await conforme)) return;
-
-      let createdShifts = [];
-      if (legacySB) {
-        // 'replace' : suppression en masse des conflits (1 requête) avant l'insert en masse
-        if (idsToRemove.size > 0) await legacySB.db.deleteShifts(Array.from(idsToRemove));
-        const rows = await legacySB.db.createShifts(toCreate);
-        createdShifts = (rows || []).map(r => legacySB.db.mapShiftFromDB(r));
-      } else {
-        createdShifts = toCreate.map((s, i) => ({ ...s, id: 'sb' + Date.now() + '-' + i }));
-      }
-
-      setPlanning(prev => [...prev.filter(s => !idsToRemove.has(s.id)), ...createdShifts]);
-
-      const empCount = batchUserIds.size;
-      let msg = `${createdShifts.length} horaire${createdShifts.length > 1 ? 's' : ''} créé${createdShifts.length > 1 ? 's' : ''} pour ${empCount} employé${empCount > 1 ? 's' : ''} sur ${dates.length} jour${dates.length > 1 ? 's' : ''}`;
-      if (idsToRemove.size > 0) msg += ` (${idsToRemove.size} remplacé${idsToRemove.size > 1 ? 's' : ''})`;
-      if (skipped > 0) msg += ` - ${skipped} conflit${skipped > 1 ? 's' : ''} ignoré${skipped > 1 ? 's' : ''}`;
-      if (absents.size > 0) msg += `, ${absents.size} ${accord(absents.size, 'jour d\'absence sauté', 'jours d\'absence sautés')}`;
-      notifyLegacy(msg, 'success');
-      if (batchOuvertureRef.current === ouverture) setShowBatchModal(false);
-    } catch (err) {
-      notifyLegacy('Saisie groupée impossible. ' + messageErreur(err, 'planning'), 'error');
-    } finally {
-      setBatchSaving(false);
-    }
-  };
 
   // ─── « Dupliquer vers… » depuis le mode sélection ───
   // Les horaires sélectionnés vers N employés × N jours cochés
@@ -988,53 +864,6 @@ const Planning = ({ user, etablissement, initialTab }) => {
 
 
 
-  // ─── Accueil du module : la personne, l'équipe du jour, la semaine ───
-  const aujourdhuiZ = zurichToday();
-  const maintenantZ = zurichClock();
-  const mesHoraires = planningEtab.filter(s => s.userId === user.id);
-  const mesHorairesDuJour = mesHoraires.filter(s => s.date === aujourdhuiZ);
-  const dureePointee = mesHorairesDuJour.reduce((t, s) => t + (heuresPointees(s) || 0), 0);
-  const jour = pointePourMoi ? { ...pointageDuJour(mesHorairesDuJour), duree: dureeLisible(dureePointee), enCours: enCoursAccueil } : null;
-  // Prochain service : le premier qui n'est pas encore terminé (même règle que MonPlanning).
-  const prochainService = mesHoraires
-    .filter(s => s.date > aujourdhuiZ || (s.date === aujourdhuiZ && (s.fin || '') > maintenantZ))
-    .sort((a, b) => a.date.localeCompare(b.date) || (a.debut || '').localeCompare(b.debut || ''))[0] || null;
-  // L'équipe du jour se compte en personnes : arrivées sur prévues, parmi
-  // celles que l'écran montre (un compte partagé ne voit que ses groupes).
-  const duJour = planningVisible.filter(s => s.date === aujourdhuiZ
-    && (!(groupesActifs && estComptePoste && !canWrite) || mesGroupesPoste.has(groupeDeId(s.userId))));
-  // Un seul service à la fois (celui en cours, sinon le prochain) : la carte
-  // et les chiffres de l'équipe parlent du même, nommé dans le titre.
-  const serviceEquipe = serviceDuJour(duJour, zurichNowMinutes());
-  const duService = serviceEquipe ? duJour.filter(s => serviceDeHoraire(s) === serviceEquipe) : duJour;
-  const equipeDuJour = { pointes: new Set(duJour.filter(s => s.pointageDebut).map(s => s.userId)).size, total: new Set(duJour.map(s => s.userId)).size };
-  const lundiZ = ajouterJoursIso(aujourdhuiZ, -((new Date(aujourdhuiZ + 'T12:00:00').getDay() + 6) % 7));
-  const horairesSemaine = planningVisible.filter(s => s.date >= lundiZ && s.date <= ajouterJoursIso(lundiZ, 6)).length;
-  // Repères et carte de l'accueil (direction Galet) : mêmes horaires que les
-  // tuiles, absences du jour sous la garde de la grille (absencesVisibles).
-  const etatsEquipe = { ...equipeParEtat(duService, zurichNowMinutes()), service: serviceEquipe };
-  const heuresSemaine = dureeLisible(heuresPrevues(planningVisible.filter(s => s.date >= lundiZ && s.date <= ajouterJoursIso(lundiZ, 6))));
-  // Le total de l'équipe est un chiffre de direction (audit du planning 5.4) :
-  // qui ne gère pas le planning voit ses propres heures de la semaine, celles
-  // de Mes horaires ; un compte de pointage partagé n'en voit aucune.
-  const mesHeuresSemaine = !canWrite && pointePourMoi ? heuresDe(planningEtab, user.id, lundiZ, ajouterJoursIso(lundiZ, 6)) : null;
-  const absentsDuJour = absencesDuJour(absencesVisibles, aujourdhuiZ).map(a => nomDe(a.userId));
-
-  // Un geste, une action : le départ en cours, l'arrivée prévue, ou l'arrivée
-  // hors planning ; un second toucher dans la foulée est ignoré.
-  const pointerDepuisAccueil = async () => {
-    const t = performance.now();
-    if (enCoursAccueil || t - dernierGesteRef.current < 1500) return;
-    dernierGesteRef.current = t;
-    setEnCoursAccueil(true);
-    try {
-      if (jour.action === 'depart') await pointerDepart(jour.shift);
-      else if (jour.action === 'arrivee') await pointerArrivee(jour.shift);
-      else await pointerHorsPlanning();
-    } finally {
-      setEnCoursAccueil(false);
-    }
-  };
 
   // Choix de « Gérer », partagés par la barre de la grille et la tuile Gérer
   // de l'accueil, avec les gardes d'aujourd'hui.
@@ -1073,55 +902,17 @@ const Planning = ({ user, etablissement, initialTab }) => {
   // rares sont rangées dans des fenêtres (portail : la barre passe à la ligne
   // au téléphone et couperait un menu posé dedans).
   const actionsEcran = (activeTab === 'planning' || activeTab === 'pointage') ? (
-    <>
-      {canWrite && activeTab === 'planning' && (
-        <BoutonActions
-          id="planning-ajouter"
-          label="Ajouter"
-          style={pls.addBtn}
-          titre="Ajouter des horaires"
-          sousTitre="Ou touche directement une case du planning."
-          sections={[
-            { items: [
-              { titre: 'Un horaire', detail: 'Une personne, un jour, heures au choix.', onClick: () => openNouvelHoraire('', isMobile ? mobileDate : selectedDate) },
-              { titre: 'Plusieurs personnes ou plusieurs jours', detail: 'Le même horaire pour toute une équipe ou toute une semaine.', onClick: openBatchModal },
-            ] },
-            !isMobile && {
-              titre: 'Remplir la grille avec un modèle',
-              items: modeles.map(m => ({ titre: `Remplir avec « ${m.nom} »`, detail: `${libelleModele(m)}. Touchez ensuite chaque case à remplir.`, onClick: () => { setSelectionMode(false); setSelectedIds(new Set()); setRemplissage(m); } })),
-            },
-          ].filter(Boolean)}
-        />
-      )}
-      {canWrite && activeTab === 'planning' && (
-        <button style={pls.exportBtn} onClick={ouvrirDupliquer}>Dupliquer</button>
-      )}
-      {canExport && (
-        <button style={pls.exportBtn} onClick={() => setExportOuvert(true)}>Exporter</button>
-      )}
-      {/* Demandes de congé et échanges repris : la pilule n'est là que si
-          quelque chose attend ; le bloc entier reste sur l'accueil du module. */}
-      {activeTab === 'planning' && nbATraiter > 0 && (
-        <button type="button" style={pls.exportBtn} onClick={() => setATraiterOuvert(true)} aria-haspopup="dialog" data-a-traiter-pilule="">
-          <span>À traiter</span> <span style={pls.compteTraiter} data-no-translate>{nbATraiter}</span>
-        </button>
-      )}
-      {/* « Gérer » à l'écart des actions qui créent (Ajouter, Dupliquer) : il
-          ne se touche pas par erreur. */}
-      <BoutonActions
-        id="planning-gerer"
-        label="Gérer"
-        style={pls.gererBtn}
-        titre="Gérer le planning"
-        sections={[{ items: [
-          canWrite && activeTab === 'planning' && { titre: 'Sélectionner plusieurs horaires', detail: 'Pour les supprimer ou les recopier ailleurs.', onClick: () => { setRemplissage(null); if (!selectionMode) toggleSelectionMode(); } },
-          activeTab === 'planning' && choixAbsences,
-          activeTab === 'planning' && estDirectionPlanning(user?.role) && masquesEtab.status !== 'absent' && { titre: 'Personnes masquées', detail: "Retirer quelqu'un de l'affichage du planning.", onClick: () => setShowMasques(true) },
-          choixContrats,
-          choixReglages,
-        ] }]}
-      />
-    </>
+    <ActionsEcran
+      activeTab={activeTab} canExport={canExport} canWrite={canWrite} choixAbsences={choixAbsences}
+      choixContrats={choixContrats} choixReglages={choixReglages} isMobile={isMobile}
+      masquesEtab={masquesEtab} mobileDate={mobileDate} modeles={modeles} nbATraiter={nbATraiter}
+      openBatchModal={openBatchModal} openNouvelHoraire={openNouvelHoraire}
+      ouvrirDupliquer={ouvrirDupliquer} selectedDate={selectedDate} selectionMode={selectionMode}
+      setATraiterOuvert={setATraiterOuvert} setExportOuvert={setExportOuvert}
+      setRemplissage={setRemplissage} setSelectedIds={setSelectedIds}
+      setSelectionMode={setSelectionMode} setShowMasques={setShowMasques}
+      toggleSelectionMode={toggleSelectionMode} user={user}
+    />
   ) : null;
 
   const glisse = glisser.glisse;
@@ -1130,41 +921,20 @@ const Planning = ({ user, etablissement, initialTab }) => {
     <div style={pls.root} className="pl-ecran">
       {/* ─── Accueil du module, ou en-tête de l'écran de tâche ─── */}
       {ecran === ECRAN_ACCUEIL ? (
-        <AccueilPlanning
-          jour={jour}
-          prochain={prochainService}
-          equipe={equipeDuJour}
-          semaine={horairesSemaine}
-          etats={etatsEquipe}
-          heures={canWrite ? heuresSemaine : null}
-          mesHeures={mesHeuresSemaine}
-          absents={absentsDuJour}
-          canWrite={canWrite}
-          sansEquipe={canWrite && !employees.some(u => !['consultant', 'patron'].includes(u.role))}
-          aValider={canWrite ? echangesRepris : []}
-          carteRemplacements={(
-            <CarteRemplacements service={remplacements} userId={user.id} chef={canWrite} nomDe={nomDe}
-              onValide={() => horaires.relire()} onOuvrir={setRemplacerShiftId} style={{ marginBottom: 24 }} />
-          )}
-          demandes={canWrite ? absencesEtab.demandes : []}
-          absences={absencesVisibles}
-          onDeciderDemande={absencesEtab.decider}
-          shifts={planningEtab}
-          nomDe={nomDe}
-          onDecider={echanges.decider}
-          gerer={[
-            // Sur téléphone, les cartes du pointage n'ouvrent pas le détail : pas de correction.
-            !isMobile && { titre: 'Corriger un pointage', detail: 'Touchez ensuite la ligne de la personne.', onClick: () => setEcran('equipe') },
-            choixAbsences,
-            { titre: 'Dupliquer la semaine', onClick: () => setShowDupliquer(true) },
-            canExport && { titre: 'Exporter', onClick: () => setExportOuvert(true) },
-            choixContrats,
-            choixReglages,
-          ]}
-          onPointer={pointerDepuisAccueil}
-          onHoraires={() => setEcran('horaires')}
-          onEquipe={() => setEcran('equipe')}
-          onPlanning={() => setEcran('planning')}
+        <PlanningAccueil
+          absencesEtab={absencesEtab} absencesVisibles={absencesVisibles} canExport={canExport}
+          canWrite={canWrite} choixAbsences={choixAbsences} choixContrats={choixContrats}
+          choixReglages={choixReglages} dernierGesteRef={dernierGesteRef}
+          dureeLisible={dureeLisible} echanges={echanges} echangesRepris={echangesRepris}
+          employees={employees} enCoursAccueil={enCoursAccueil} estComptePoste={estComptePoste}
+          groupeDeId={groupeDeId} groupesActifs={groupesActifs} horaires={horaires}
+          isMobile={isMobile} mesGroupesPoste={mesGroupesPoste} nomDe={nomDe}
+          planningEtab={planningEtab} planningVisible={planningVisible}
+          pointePourMoi={pointePourMoi} pointerArrivee={pointerArrivee}
+          pointerDepart={pointerDepart} pointerHorsPlanning={pointerHorsPlanning}
+          remplacements={remplacements} setEcran={setEcran} setEnCoursAccueil={setEnCoursAccueil}
+          setExportOuvert={setExportOuvert} setRemplacerShiftId={setRemplacerShiftId}
+          setShowDupliquer={setShowDupliquer} user={user}
         />
       ) : (
         <EcranTache titre={titreEcran} onRetour={retourAccueil} actions={actionsEcran} />
@@ -1554,202 +1324,24 @@ const Planning = ({ user, etablissement, initialTab }) => {
       )}
 
       {/* ═════════ MODALE SAISIE GROUPÉE (Axe 3) ═════════ */}
-      {showBatchModal && (() => {
-        const WEEKDAY_LABELS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
-        const allEmpSelected = employees.length > 0 && employees.every(e => batchUserIds.has(e.id));
-        const dates = buildBatchDates();
-        // Conflits = couples (employé, date) dont un horaire existant CHEVAUCHE le créneau
-        // (un midi déjà posé n'est pas un conflit quand on ajoute un soir → service coupé).
-        const segs = batchSegments();
-        // Jours d'absence : sautés et comptés, comme dans la duplication.
-        const absents = casesAbsentes(batchUserIds, dates, estAbsent);
-        let conflictCount = 0;
-        let pointesBloquants = 0;
-        batchUserIds.forEach(uid => {
-          dates.forEach(date => {
-            if (absents.has(cleCase(uid, date))) return;
-            segs.forEach(seg => {
-              const chev = indexEtab.duJour(uid, date).filter(s => shiftsOverlap(s.debut, s.fin, seg.debut, seg.fin));
-              if (chev.length) {
-                conflictCount++;
-                if (chev.some(s => s.pointageDebut || s.pointageFin)) pointesBloquants++;
-              }
-            });
-          });
-        });
-        const totalPairs = (batchUserIds.size * dates.length - absents.size) * segs.length;
-        const sautes = absents.size > 0 && <><span>{absents.size}</span> {accord(absents.size, 'jour d\'absence sauté', 'jours d\'absence sautés')}</>;
-        const willCreate = batchConflictMode === 'skip' ? totalPairs - conflictCount : totalPairs - pointesBloquants;
-        const heuresCreneau = segs.reduce((t, s) => t + (calcHeures(s.debut, s.fin, s.pause) || 0), 0);
-        return (
-          <Fenetre id="planning-saisie-groupee" titre="Saisie groupée d'horaires" onClose={() => setShowBatchModal(false)} largeur={720}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-
-                {/* ── Employés ── */}
-                <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                    <label style={pls.fieldLabel}>Employés ({batchUserIds.size} sélectionné{batchUserIds.size > 1 ? 's' : ''})</label>
-                    <button type="button" style={{ ...pls.exportBtn, fontSize: 'var(--t1)', padding: '4px 8px' }}
-                      onClick={() => setBatchUserIds(allEmpSelected ? new Set() : new Set(employees.map(e => e.id)))}>
-                      {allEmpSelected ? 'Tout désélectionner' : 'Tout sélectionner'}
-                    </button>
-                  </div>
-                  {/* Sélection d'un groupe entier (ajoute ses membres, ou les retire s'ils sont tous cochés) */}
-                  {groupesActifs && (
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 6 }}>
-                      {groupesEtab.groupes.map(g => {
-                        const ids = employees.filter(e => groupeDeId(e.id) === g.id).map(e => e.id);
-                        if (!ids.length) return null;
-                        const tousCoches = ids.every(id => batchUserIds.has(id));
-                        return (
-                          <button key={g.id} type="button"
-                            style={{ ...pls.exportBtn, fontSize: 'var(--t1)', padding: '4px 10px', ...(tousCoches ? { background: 'var(--selection)', borderColor: 'var(--onglet)', color: 'var(--lien)' } : {}) }}
-                            onClick={() => setBatchUserIds(prev => {
-                              const next = new Set(prev);
-                              ids.forEach(id => (tousCoches ? next.delete(id) : next.add(id)));
-                              return next;
-                            })}>
-                            {g.nom} ({ids.length})
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 6, maxHeight: 200, overflowY: 'auto' }}>
-                    {employees.map(emp => {
-                      const role = demoData.roles[emp.role];
-                      const checked = batchUserIds.has(emp.id);
-                      return (
-                        <label key={emp.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 10px', border: '1px solid transparent', borderRadius: 'var(--r)', fontSize: 'var(--t1)', cursor: 'pointer', background: checked ? 'var(--selection)' : 'var(--surface)' }}>
-                          <input type="checkbox" checked={checked} onChange={() => toggleBatchUser(emp.id)} />
-                          <div style={{ ...pls.empAvatar, background: 'var(--surface2)', color: 'var(--text2)', width: 22, height: 22, fontSize: 'var(--t1)' }}>{emp.avatar}</div>
-                          <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            <span data-no-translate>{emp.prenom} {emp.nom}</span>
-                            <span style={{ fontSize: 'var(--t1)', color: 'var(--text3)', marginLeft: 4 }}>{role?.label}</span>
-                          </span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* ── Plage de dates ── */}
-                <div>
-                  <label style={pls.fieldLabel}>Plage de dates ({dates.length} jour{dates.length > 1 ? 's' : ''})</label>
-                  {/* base a 200px : le champ date iOS occupe ~192px, il faut
-                      qu'une colonne trop etroite provoque le passage a la ligne */}
-                  <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                    <div style={{ flex: '1 1 200px', minWidth: 0 }}>
-                      <label style={{ ...pls.fieldLabel, fontSize: 'var(--t1)' }}>Du</label>
-                      <input type="date" style={pls.fieldInput} value={batchStart} onChange={e => setBatchStart(e.target.value)} />
-                    </div>
-                    <div style={{ flex: '1 1 200px', minWidth: 0 }}>
-                      <label style={{ ...pls.fieldLabel, fontSize: 'var(--t1)' }}>Au</label>
-                      <input type="date" style={pls.fieldInput} value={batchEnd} onChange={e => setBatchEnd(e.target.value)} />
-                    </div>
-                  </div>
-                  <div style={{ marginTop: 8 }}>
-                    <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', marginBottom: 4 }}>Jours concernés :</div>
-                    <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                      {WEEKDAY_LABELS.map((lbl, idx) => {
-                        const checked = batchWeekdays.has(idx);
-                        return (
-                          <button key={lbl} type="button" onClick={() => toggleBatchWeekday(idx)}
-                            style={{ padding: '5px 10px', fontSize: 'var(--t1)', fontWeight: 'var(--g3)', border: '1px solid transparent', background: checked ? 'var(--selection)' : 'var(--surface)', color: checked ? 'var(--text)' : 'var(--text2)', borderRadius: 'var(--r)', cursor: 'pointer', fontFamily: 'var(--font)' }}>
-                            {lbl}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-
-                {/* ── Créneau ── */}
-                <div>
-                  <label style={pls.fieldLabel}>Créneau</label>
-                  <div style={{ display: 'flex', gap: 6, marginBottom: 10, flexWrap: 'wrap' }}>
-                    {modeles.map(m => {
-                      const seg = m.segments[0];
-                      const active = m.segments.length > 1
-                        ? batchModele === m
-                        : !batchModele && batchTypeShift === seg.typeShift && batchDebut === seg.debut && batchFin === seg.fin;
-                      return (
-                        <button key={m.id || m.nom} type="button" aria-pressed={active}
-                          onClick={() => {
-                            if (m.segments.length > 1) { setBatchModele(m); return; }
-                            setBatchModele(null); setBatchTypeShift(seg.typeShift); setBatchDebut(seg.debut); setBatchFin(seg.fin); setBatchPause(seg.pause || 0);
-                          }}
-                          style={{ flex: '1 1 110px', padding: '10px 8px', minHeight: 44, borderRadius: 'var(--r)', fontSize: 'var(--t2)', background: active ? 'var(--selection)' : 'var(--surface)', borderWidth: 1, borderStyle: 'solid', borderColor: active ? 'var(--onglet)' : 'var(--border)', color: active ? 'var(--text)' : 'var(--text2)', fontWeight: 'var(--g2)', cursor: 'pointer', fontFamily: 'var(--font)' }}>
-                          {m.nom}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {batchModele ? (
-                    <div style={{ fontSize: 'var(--t2)', color: 'var(--text)' }}>
-                      {libelleModele(batchModele)} : deux horaires par jour.{' '}
-                      <button type="button" style={{ background: 'none', border: 'none', color: 'var(--lien)', cursor: 'pointer', fontSize: 'var(--t2)', fontWeight: 'var(--g2)', padding: 0, fontFamily: 'var(--font)' }} onClick={() => setBatchModele(null)}>Saisir d'autres heures</button>
-                    </div>
-                  ) : (
-                    <>
-                      <div style={{ display: 'flex', gap: 6, marginBottom: 8, flexWrap: 'wrap' }}>
-                        {Object.entries(TYPES_HORAIRE).map(([id, t]) => (
-                          <button key={id} type="button" aria-pressed={batchTypeShift === id} onClick={() => setBatchTypeShift(id)}
-                            style={{ padding: '6px 10px', minHeight: 36, borderRadius: 'var(--r)', fontSize: 'var(--t1)', fontWeight: 'var(--g2)', cursor: 'pointer', fontFamily: 'var(--font)', borderWidth: 1, borderStyle: 'solid', borderColor: batchTypeShift === id ? 'var(--onglet)' : 'transparent', background: batchTypeShift === id ? 'var(--selection)' : 'transparent', boxShadow: filetType(t), color: batchTypeShift === id ? 'var(--text)' : 'var(--text2)' }}>
-                            {t.label}
-                          </button>
-                        ))}
-                      </div>
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 10 }}>
-                        <div><label style={{ ...pls.fieldLabel, fontSize: 'var(--t1)' }}>Début</label><input type="time" style={pls.fieldInput} value={batchDebut} onChange={e => setBatchDebut(e.target.value)} /></div>
-                        <div><label style={{ ...pls.fieldLabel, fontSize: 'var(--t1)' }}>Fin</label><input type="time" style={pls.fieldInput} value={batchFin} onChange={e => setBatchFin(e.target.value)} /></div>
-                        <div><label style={{ ...pls.fieldLabel, fontSize: 'var(--t1)' }}>Pause (min)</label><input type="number" min="0" step="5" style={pls.fieldInput} value={batchPause} onChange={e => setBatchPause(Number(e.target.value))} /></div>
-                      </div>
-                    </>
-                  )}
-                  <div style={{ marginTop: 10 }}>
-                    <label style={{ ...pls.fieldLabel, fontSize: 'var(--t1)' }}>Poste / Tâche (optionnel)</label>
-                    <input type="text" style={pls.fieldInput} value={batchPoste} placeholder="Ex : Cuisine, Salle…" onChange={e => setBatchPoste(e.target.value)} />
-                  </div>
-                  <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', marginTop: 8 }}>Durée par horaire : <strong>{heuresCreneau ? dureeLisible(heuresCreneau) : '-'}</strong></div>
-                </div>
-
-                {/* ── Gestion des conflits ── */}
-                {conflictCount > 0 && (
-                  <div style={{ ...encadreStyle('alerte') }}>
-                    <div style={{ fontSize: 'var(--t1)', ...encadreTitreStyle('alerte'), marginBottom: 8 }}>
-                      {conflictCount} conflit{conflictCount > 1 ? 's' : ''} détecté{conflictCount > 1 ? 's' : ''} (créneau qui en chevauche un autre)
-                    </div>
-                    <div style={{ display: 'flex', gap: 14, fontSize: 'var(--t1)', color: 'var(--text)', flexWrap: 'wrap' }}>
-                      {[
-                        { v: 'skip', label: 'Ignorer', desc: 'Ne crée pas les créneaux qui se chevauchent' },
-                        { v: 'replace', label: 'Écraser', desc: 'Remplace seulement le créneau chevauché' },
-                      ].map(opt => (
-                        <label key={opt.v} style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
-                          <input type="radio" name="batchConflictMode" value={opt.v} checked={batchConflictMode === opt.v} onChange={() => setBatchConflictMode(opt.v)} />
-                          <span><strong>{opt.label}</strong> <span style={{ color: 'var(--text2)', fontSize: 'var(--t1)' }}>- {opt.desc}</span></span>
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* ── Footer + aperçu ── */}
-                <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', alignItems: 'center', paddingTop: 8, borderTop: '1px solid var(--border)' }}>
-                  <span style={{ flex: 1, fontSize: 'var(--t1)', color: willCreate > 0 ? 'var(--text)' : 'var(--text2)' }}>
-                    {willCreate > 0
-                      ? <>Aperçu : <strong>{willCreate}</strong> horaire{willCreate > 1 ? 's' : ''} {willCreate > 1 ? 'seront créés' : 'sera créé'}{conflictCount > 0 && batchConflictMode === 'skip' ? ` (${conflictCount} ignoré${conflictCount > 1 ? 's' : ''})` : ''}{sautes && <>, {sautes}</>}</>
-                      : sautes ? <>Aucun horaire à créer : {sautes}.</> : 'Configuration incomplète'}
-                  </span>
-                  <button style={pls.exportBtn} onClick={() => setShowBatchModal(false)}>{batchSaving ? 'Fermer' : 'Annuler'}</button>
-                  <button style={{ ...pls.addBtn, opacity: willCreate === 0 || batchSaving || !groupeePrete ? 0.5 : 1 }} onClick={doBatchCreate} disabled={willCreate === 0 || batchSaving || !groupeePrete}>
-                    {batchSaving ? 'Création…' : `Créer (${willCreate})`}
-                  </button>
-                </div>
-              </div>
-          </Fenetre>
-        );
-      })()}
+      {showBatchModal && (
+        <SaisieGroupee
+          batchConflictMode={batchConflictMode} batchDebut={batchDebut} batchEnd={batchEnd}
+          batchFin={batchFin} batchModele={batchModele} batchOuvertureRef={batchOuvertureRef}
+          batchPause={batchPause} batchPoste={batchPoste} batchSaving={batchSaving}
+          batchStart={batchStart} batchTypeShift={batchTypeShift} batchUserIds={batchUserIds}
+          batchWeekdays={batchWeekdays} confirmerCcnt={confirmerCcnt} demoData={demoData}
+          dureeLisible={dureeLisible} employees={employees} estAbsent={estAbsent} etabId={etabId}
+          groupeDeId={groupeDeId} groupeePrete={groupeePrete} groupesActifs={groupesActifs}
+          groupesEtab={groupesEtab} indexEtab={indexEtab} legacySB={legacySB} modeles={modeles}
+          setBatchConflictMode={setBatchConflictMode} setBatchDebut={setBatchDebut}
+          setBatchEnd={setBatchEnd} setBatchFin={setBatchFin} setBatchModele={setBatchModele}
+          setBatchPause={setBatchPause} setBatchPoste={setBatchPoste} setBatchSaving={setBatchSaving}
+          setBatchStart={setBatchStart} setBatchTypeShift={setBatchTypeShift}
+          setBatchUserIds={setBatchUserIds} setBatchWeekdays={setBatchWeekdays}
+          setPlanning={setPlanning} setShowBatchModal={setShowBatchModal}
+        />
+      )}
     </div>
   );
 };
