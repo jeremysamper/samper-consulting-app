@@ -13,10 +13,13 @@
 //                   « absence » ne crédite pas ;
 //   heures faites = la mesure du relevé CCNT : arrivée et départ pointés,
 //                   retenus selon les règles du pointage de la maison
-//                   (pointageRegles.js), pause déduite, coupures comprises ;
+//                   (pointageRegles.js), pause déduite, coupures comprises,
+//                   d'un horaire pointé en entier (pointeEnEntier : un
+//                   pointage à vérifier n'y entre pas, lot D de l'audit) ;
 //   prévues non pointées = durée prévue, pause déduite, d'un horaire passé
-//                   qui n'est pas pointé en entier (rien, ou l'arrivée sans
-//                   le départ), sauf un jour d'absence de la personne
+//                   qui n'est pas pointé en entier (rien, l'arrivée sans le
+//                   départ, ou un pointage à vérifier), sauf un jour
+//                   d'absence de la personne
 //                   (l'horaire y est « à pourvoir ») ; décision 9.1 de l'audit
 //                   du planning (09.12.2026) : une maison qui planifie sans
 //                   pointer garde un solde juste ;
@@ -28,7 +31,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { dureeHeures } from './dureeHoraire.js';
-import { heuresPointees } from './pointageRegles.js';
+import { heuresPointees, pointeEnEntier } from './pointageRegles.js';
 
 export const MOTIFS_CREDITES = new Set(['conge', 'vacances', 'formation', 'ferie']);
 export const SEUIL_RETARD_MIN = 5;
@@ -90,7 +93,7 @@ export function contratDuJour(contrats, jour) {
 // Heures faites : même boucle que buildCCNTData du relevé. Les pourboires de
 // la caisse la lisent aussi : elle ne compte jamais d'heures prévues.
 export const heuresFaites = (shifts) => (shifts || []).reduce((t, s) => (
-  s.pointageDebut && s.pointageFin ? t + (heuresPointees(s) || 0) : t
+  pointeEnEntier(s) ? t + (heuresPointees(s) || 0) : t
 ), 0);
 
 // Minutes de retard d'un horaire pointé (0 si à l'heure, en avance, ou dans
@@ -132,7 +135,7 @@ function prevuesNonPointees(siens, sesAbsences, aujourdhui) {
   let heures = 0;
   let nombre = 0;
   for (const s of siens) {
-    if (s.pointageDebut && s.pointageFin) continue;
+    if (pointeEnEntier(s)) continue;
     if (aujourdhui && s.date >= aujourdhui) continue;
     if (sesAbsences.some(a => a.dateDebut <= s.date && a.dateFin >= s.date)) continue;
     const h = calcHeures(s.debut, s.fin, s.pause);
@@ -233,7 +236,7 @@ export function serieHeures({ shifts, contrats, absences, tranches, aujourdhui }
       const h = parseFloat(calcHeures(s.debut, s.fin, s.pause));
       const p = parPersonne[s.userId] || (parPersonne[s.userId] = { prevues: 0, pointees: 0 });
       if (!Number.isNaN(h)) { prevues += h; p.prevues += h; }
-      if (s.pointageDebut && s.pointageFin) p.pointees += heuresPointees(s) || 0;
+      if (pointeEnEntier(s)) p.pointees += heuresPointees(s) || 0;
     });
     const tropLong = versNumero(t.fin) - versNumero(t.debut) + 1 > 400;
     const soldes = {};

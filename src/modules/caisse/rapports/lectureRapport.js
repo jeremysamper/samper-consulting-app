@@ -14,6 +14,7 @@ import { nomFichierDossier, nomFichierRapport, csvRapport, xlsxRapport, zipCsvRa
 import { clePeriode, periodeLibre, periodePrecedente, tranches } from './periodesCaisse.js';
 import { lirePeriode } from '../../planning/contratsService.js';
 import { heuresFaites } from '../../planning/soldesHeures.js';
+import { pointeEnEntier } from '../../planning/pointageRegles.js';
 import { findUtilisateur, userDisplayName } from '../../../utils/userDisplay.js';
 import { repartirPourboires } from '../pourboires.js';
 
@@ -93,7 +94,9 @@ export async function lirePartagePourboires(etablissementId, periode, { regle, t
   }
   const parPersonne = new Map();
   (shifts || []).forEach((s) => {
-    if (!s?.userId || !s.pointageDebut || !s.pointageFin) return;
+    // Pointé en entier seulement : un pointage à vérifier ne compte pas
+    // (lot D de l'audit du planning), comme dans heuresFaites.
+    if (!s?.userId || !pointeEnEntier(s)) return;
     if (!parPersonne.has(s.userId)) parPersonne.set(s.userId, []);
     parPersonne.get(s.userId).push(s);
   });

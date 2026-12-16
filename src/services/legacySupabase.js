@@ -576,6 +576,14 @@ export function installLegacySupabase() {
       return data;
     },
 
+    // Garder un pointage à vérifier (lot D de l'audit du planning) : la base
+    // note qui et quand, et refuse par message (modules/planning/gardePointage.js).
+    async pointageGarder(shiftId) {
+      const { data, error } = await client.rpc('pointage_garder', { p_shift_id: shiftId });
+      if (error) throw error;
+      return data;
+    },
+
     // Mapper row DB → objet JS camelCase
     mapShiftFromDB(row) {
       if (!row) return null;
@@ -594,6 +602,9 @@ export function installLegacySupabase() {
         pointageFin: row.pointage_fin ? row.pointage_fin.slice(0, 5) : null,
         // Départ clos d'office (clore_pointages_oublies) ; absent = false.
         pointageFinAuto: row.pointage_fin_auto === true,
+        // Pointage gardé tel quel par la direction (lot D) ; absent = null.
+        pointageGardePar: row.pointage_garde_par || null,
+        pointageGardeLe: row.pointage_garde_le || null,
         note: row.note || '',
       };
     },

@@ -4,7 +4,7 @@
 // passe le résultat à pdfUtils.exportPlanningPdf ou à XLSX.
 // ─────────────────────────────────────────────────────────────────────────────
 import { ajouterJours, formatDuree, heuresSegment, typeHoraire } from './planningModeles.js';
-import { heuresPointees as heuresPointeesRetenues } from './pointageRegles.js';
+import { heuresPointees as heuresPointeesRetenues, pointeEnEntier } from './pointageRegles.js';
 import { MOTIFS_ABSENCE } from '../../utils/absences.js';
 
 export const datesEntre = (debut, fin) => {
@@ -33,8 +33,10 @@ export const libellePeriode = (debut, fin) => {
 };
 
 const triHeure = (a, b) => (a.debut || '').localeCompare(b.debut || '');
-// Heures pointées retenues (règles du pointage de la maison, pointageRegles.js).
-const heuresPointees = (s) => (s.pointageDebut && s.pointageFin ? (heuresPointeesRetenues(s) || 0) : 0);
+// Heures pointées retenues (règles du pointage de la maison, pointageRegles.js),
+// d'un horaire pointé en entier : un pointage à vérifier ne compte pas, ses
+// heures brutes restent écrites (arrivée, départ).
+const heuresPointees = (s) => (pointeEnEntier(s) ? (heuresPointeesRetenues(s) || 0) : 0);
 
 // ─── Planning de l'équipe : une semaine par page ───────────────────────────
 // sections = [{ nom | null, personnes: [user] }]
@@ -108,7 +110,7 @@ export function payloadPointages({ titre, sousTitre, debut, fin, personnesIds, s
         lignes: duJour.map(s => {
           const prevu = heuresSegment(s);
           const reel = heuresPointees(s);
-          const ecart = s.pointageDebut && s.pointageFin ? reel - prevu : null;
+          const ecart = pointeEnEntier(s) ? reel - prevu : null;
           return {
             nom: nomDe(s.userId),
             prevu: `${s.debut} à ${s.fin}`,

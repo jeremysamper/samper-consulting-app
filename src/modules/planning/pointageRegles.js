@@ -55,9 +55,78 @@ export function bornesRetenues(s, regles = reglesPointagePour(s?.etablissementId
 }
 
 // Heures pointées retenues, pause déduite ; null s'il manque un pointage.
+// Valeur brute de l'horaire, pour l'affichage : un total, un solde ou un
+// export ne la compte que si l'horaire est pointé en entier (pointeEnEntier).
 export function heuresPointees(s, regles) {
   const b = bornesRetenues(s, regles === undefined ? reglesPointagePour(s?.etablissementId) : regles);
   if (!b) return null;
   const m = dureeMinutes(b.debut, b.fin, s.pause);
   return m == null ? null : m / 60;
 }
+
+// ── Pointage à vérifier (lot D de l'audit du planning, 16.12.2026) ──
+// Un horaire qui a une arrivée et un départ pointés, et que la direction n'a
+// pas gardé, est à vérifier quand :
+//   - la durée pointée fait moins de 15 minutes ;
+//   - ou l'arrivée ou le départ pointé s'écarte de plus de 2 heures de l'heure
+//     prévue.
+// Mesures brutes : les heures pointées telles quelles, sans arrondi ni règle
+// d'avance ; la durée par dureeHoraire.js, sans la pause (une fin égale au
+// début vaut 0) ; l'écart sur le cadran de 24 heures, au plus court, pour
+// qu'un service après minuit ne se lise pas faux. Bornes strictes : 15 minutes
+// tout juste et 2 heures tout juste ne marquent pas. Un horaire sans durée
+// prévue (début égal à la fin, comme un pointage hors planning) n'a pas
+// d'heure prévue : seule la règle des 15 minutes s'y applique. Un départ clos
+// d'office se lit comme les autres.
+// Effet : pointeEnEntier est le seul prédicat « pointé en entier » de l'app.
+// Un horaire à vérifier se lit partout comme un horaire non pointé en entier :
+// le solde compte le prévu, la Comptabilité le range dans les heures prévues
+// non pointées, l'export et les pourboires ne comptent pas ses heures
+// pointées. Les heures brutes restent affichées, et le module Points lit
+// toujours le brut. Garder le pointage (fonction pointage_garder, qui pose
+// pointage_garde_le) ou corriger une heure pointée (la base efface alors la
+// garde) lève la marque.
+export const SEUIL_POINTAGE_COURT_MIN = 15;
+export const SEUIL_ECART_PREVU_MIN = 120;
+
+// Écart de deux heures du jour (minutes), au plus court sur le cadran.
+export const ecartCadran = (a, b) => {
+  const d = Math.abs(a - b) % 1440;
+  return Math.min(d, 1440 - d);
+};
+
+// Pointage gardé par la direction : lu sur l'heure de la garde, qui reste
+// quand le compte qui a gardé disparaît (clé en on delete set null).
+export const pointageGarde = (s) => Boolean(s?.pointageGardeLe);
+
+// Raisons qui rendent un horaire à vérifier, dans l'ordre d'affichage ; []
+// s'il ne l'est pas. Chaque raison : { type: 'court' } ou
+// { type: 'arrivee' | 'depart', pointe: 'HH:MM', prevu: 'HH:MM' }.
+export function raisonsAVerifier(s) {
+  if (!s?.pointageDebut || !s?.pointageFin || pointageGarde(s)) return [];
+  const arrivee = enMinutes(s.pointageDebut);
+  const depart = enMinutes(s.pointageFin);
+  if (arrivee == null || depart == null) return [];
+  const raisons = [];
+  if (dureeMinutes(s.pointageDebut, s.pointageFin, 0) < SEUIL_POINTAGE_COURT_MIN) raisons.push({ type: 'court' });
+  const debut = enMinutes(s.debut);
+  const fin = enMinutes(s.fin);
+  if (debut != null && fin != null && debut !== fin) {
+    if (ecartCadran(arrivee, debut) > SEUIL_ECART_PREVU_MIN) raisons.push({ type: 'arrivee', pointe: versHeure(arrivee), prevu: versHeure(debut) });
+    if (ecartCadran(depart, fin) > SEUIL_ECART_PREVU_MIN) raisons.push({ type: 'depart', pointe: versHeure(depart), prevu: versHeure(fin) });
+  }
+  return raisons;
+}
+
+export const aVerifier = (s) => raisonsAVerifier(s).length > 0;
+
+// Le seul prédicat « pointé en entier » : arrivée et départ pointés, et pas à
+// vérifier. Soldes, Comptabilité, exports, Statistiques et pourboires de la
+// caisse passent tous par lui.
+export const pointeEnEntier = (s) => Boolean(s?.pointageDebut && s?.pointageFin) && !aVerifier(s);
+
+// Horaires à vérifier d'une période [depuis, jusqua] (jours ISO inclus), du
+// plus ancien au plus récent : la liste « À traiter » de qui gère le planning.
+export const horairesAVerifier = (shifts, depuis, jusqua) => (shifts || [])
+  .filter((s) => s?.date && s.date >= depuis && s.date <= jusqua && aVerifier(s))
+  .sort((a, b) => a.date.localeCompare(b.date) || (a.debut || '').localeCompare(b.debut || ''));

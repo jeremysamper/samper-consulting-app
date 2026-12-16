@@ -23,7 +23,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { calcHeures } from '../planning/soldesHeures.js';
-import { heuresPointees } from '../planning/pointageRegles.js';
+import { heuresPointees, pointeEnEntier } from '../planning/pointageRegles.js';
 import { round2 } from '../inventaire/tvaAchats.js';
 import { coutSurPeriode } from './chargesFixes.js';
 
@@ -45,12 +45,13 @@ export function salaireDuJour(salaires, jour) {
 // Brut d'un mois entier d'un salaire mensuel, 13e salaire compris.
 export const mensuelBrut = (s) => (nombre(s?.montant) || 0) * (s?.treizieme === false ? 1 : 13 / 12);
 
-// Heures d'un horaire : pointées (arrivée et départ), sinon prévues pour un
-// horaire passé, sinon rien (aujourd'hui pas fini, ou à venir).
+// Heures d'un horaire : pointées (arrivée et départ, pointage qui n'est pas à
+// vérifier : pointeEnEntier), sinon prévues pour un horaire passé, sinon rien
+// (aujourd'hui pas fini, ou à venir).
 //   → { heures, prevues, apresMinuit } ou null
 export function heuresHoraire(s, aujourdhui) {
   if (!s?.date) return null;
-  const pointe = !!(s.pointageDebut && s.pointageFin);
+  const pointe = pointeEnEntier(s);
   let h = null;
   let prevues = false;
   if (pointe) h = heuresPointees(s);

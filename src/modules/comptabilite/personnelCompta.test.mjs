@@ -83,7 +83,9 @@ test('horaire passé non pointé : heures prévues comptées et signalées ; auj
 });
 
 test('horaire après minuit : compté jusqu\'au lendemain, comme la grille', () => {
-  const r = coutPersonnel({ salaires: [horaire()], shifts: [shift('u2', '2026-10-02', { pointageDebut: '18:00', pointageFin: '01:00', pause: 0 })], reglages: { chargesSocialesPct: 0 }, ...OCTOBRE, aujourdhui: APRES });
+  // Prévu et pointé de 18:00 à 01:00 : un pointage à dix heures de l'horaire
+  // prévu serait à vérifier (lot D) et compterait le prévu.
+  const r = coutPersonnel({ salaires: [horaire()], shifts: [shift('u2', '2026-10-02', { debut: '18:00', fin: '01:00', pointageDebut: '18:00', pointageFin: '01:00', pause: 0 })], reglages: { chargesSocialesPct: 0 }, ...OCTOBRE, aujourdhui: APRES });
   assert.equal(r.apresMinuit, 0);
   proche(r.heures, 7);
   assert.equal(r.total, Math.round(7 * 26.5 * 100) / 100);
