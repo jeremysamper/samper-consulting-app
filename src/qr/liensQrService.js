@@ -9,13 +9,15 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { supabase } from '../services/supabase.js';
 
+// identite : l'apparence de la carte digitale (lot 3, D-5).
+const COLONNES_ESPACE = 'etablissement_id, espace, site_officiel, identite';
 const COLONNES_LIEN = 'id, etablissement_id, code, nom, type_cible, cible_url, actif, maintenance, created_at, created_by, updated_at, updated_by';
 
 export async function lireQrMaison(etabId) {
   if (!etabId) return { espace: null, liens: [] };
   try {
     const [e, l] = await Promise.all([
-      supabase.from('espaces_publics').select('etablissement_id, espace, site_officiel').eq('etablissement_id', etabId).maybeSingle(),
+      supabase.from('espaces_publics').select(COLONNES_ESPACE).eq('etablissement_id', etabId).maybeSingle(),
       supabase.from('qr_liens').select(COLONNES_LIEN).eq('etablissement_id', etabId).order('created_at', { ascending: true }),
     ]);
     if (e.error) return { erreur: e.error };
@@ -90,7 +92,7 @@ export async function creerEspaceQr(etabId, espace, siteOfficiel) {
   try {
     const { data, error } = await supabase.from('espaces_publics')
       .insert({ etablissement_id: etabId, espace, site_officiel: siteOfficiel || null })
-      .select('etablissement_id, espace, site_officiel');
+      .select(COLONNES_ESPACE);
     if (error) return { erreur: error };
     return { espace: data?.[0] || null };
   } catch (erreur) {
@@ -103,7 +105,23 @@ export async function modifierSiteOfficiel(etabId, siteOfficiel) {
     const { data, error } = await supabase.from('espaces_publics')
       .update({ site_officiel: siteOfficiel || null })
       .eq('etablissement_id', etabId)
-      .select('etablissement_id, espace, site_officiel');
+      .select(COLONNES_ESPACE);
+    if (error) return { erreur: error };
+    if (!data || !data.length) return { erreur: { code: '42501' } };
+    return { espace: data[0] };
+  } catch (erreur) {
+    return { erreur };
+  }
+}
+
+// Apparence de la carte digitale : une identité complète, ou null pour
+// revenir à l'apparence par défaut. Même garde que le site officiel.
+export async function modifierIdentite(etabId, identite) {
+  try {
+    const { data, error } = await supabase.from('espaces_publics')
+      .update({ identite: identite || null })
+      .eq('etablissement_id', etabId)
+      .select(COLONNES_ESPACE);
     if (error) return { erreur: error };
     if (!data || !data.length) return { erreur: { code: '42501' } };
     return { espace: data[0] };

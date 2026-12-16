@@ -14,6 +14,7 @@ import {
 } from './liensQrService.js';
 
 const AtelierQr = React.lazy(() => import('./AtelierQr.jsx'));
+const FenetreIdentite = React.lazy(() => import('./FenetreIdentite.jsx'));
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Réglages > QR codes et liens > Carte digitale et QR codes (lot 1b, Q-17).
@@ -434,7 +435,10 @@ export default function EcranQr({ user, etablissement }) {
             Site de l'établissement : <span data-no-translate="">{espace.site_officiel ? domaineDe(espace.site_officiel) : 'aucun'}</span>
           </p>
           {peutModifier && (
-            <div><Btn onClick={() => setFenetre({ type: 'espace' })} style={sq.bouton}>Modifier le site de l'établissement</Btn></div>
+            <div style={sq.actions}>
+              <Btn onClick={() => setFenetre({ type: 'espace' })} style={sq.bouton}>Modifier le site de l'établissement</Btn>
+              <Btn onClick={() => setFenetre({ type: 'identite' })} style={sq.bouton}>Apparence de la carte digitale</Btn>
+            </div>
           )}
         </>
       )}
@@ -445,6 +449,12 @@ export default function EcranQr({ user, etablissement }) {
           onFait={(e) => setEtat((p) => ({ ...p, espace: e }))} />
       )}
       {fenetre?.type === 'nouveau' && <FenetreNouveauLien etabId={etabId} liens={liens} onFait={majLien} onClose={fermer} />}
+      {fenetre?.type === 'identite' && (
+        <React.Suspense fallback={null}>
+          <FenetreIdentite etabId={etabId} espace={espace} nomMaison={etablissement?.nom} onClose={fermer}
+            onFait={(e) => setEtat((p) => ({ ...p, espace: e }))} />
+        </React.Suspense>
+      )}
       {fenetre?.type === 'atelier' && (
         <React.Suspense fallback={null}>
           <AtelierQr espace={espace.espace} lien={fenetre.lien} onClose={fermer} />

@@ -6,8 +6,10 @@
 // la version et des suggestions du jour a sa traduction ; sinon son lien
 // n'apparaît pas et /en ou /de rend le français.
 //
-// Textes d'une version : titre de la version, titres des volets et des
-// rubriques, nom, description et libellés de prix des articles. Textes d'une
+// Textes d'une version : titres des volets et des rubriques, nom, description
+// et libellés de prix des articles. Le titre de la version n'en est pas : la
+// lecture publique (carte_digitale_publique) ne rend pas sa traduction, la
+// page ne l'affiche pas hors du français. Textes d'une
 // suggestion : titre et description. Les régimes et les libellés de la page
 // sont traduits par la page elle-même, jamais par la table.
 //
@@ -19,7 +21,10 @@ export const LANGUES_CARTE = ['fr', 'en', 'de'];
 export const LANGUES_TRADUITES = ['en', 'de'];
 export const NOMS_LANGUES_CARTE = { fr: 'Français', en: 'English', de: 'Deutsch' };
 
-const texte = (v) => (typeof v === 'string' ? v.trim() : '');
+// Les blancs de bord retirés comme par la base (btrim sur espace, tabulation,
+// retour chariot et saut de ligne) : la clé de carte_traductions.source.
+const texte = (v) => (typeof v === 'string' ? v.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, '') : '');
+export const cleSource = texte;
 
 function ajouter(liste, vus, v) {
   const t = texte(v);
@@ -30,7 +35,6 @@ function ajouter(liste, vus, v) {
 export function textesDeVersion(version) {
   const liste = [];
   const vus = new Set();
-  ajouter(liste, vus, version?.titre);
   (version?.contenu?.volets || []).forEach((volet) => {
     ajouter(liste, vus, volet?.titre);
     (volet?.rubriques || []).forEach((rubrique) => {

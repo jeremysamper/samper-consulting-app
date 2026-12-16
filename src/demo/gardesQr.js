@@ -14,6 +14,7 @@
 // chiffres. Testé dans gardesQr.test.mjs.
 
 import { statutsDesVersions } from '../carteDigitale/statuts.js';
+import { identiteValide } from '../carteDigitale/identite.js';
 
 export const TABLES_QR = ['espaces_publics', 'qr_liens', 'qr_liens_historique', 'qr_passages'];
 export const ESPACE_DEMO = 'demo-brasserie';
@@ -83,6 +84,7 @@ export function refusQr(type, table, nouvelle, ancienne, { db, uid }) {
       return refus("L'espace public d'une maison ne change jamais", '42501');
     }
     if (nouvelle.site_officiel != null && !urlQrValide(nouvelle.site_officiel)) return refus('espaces_publics_site_forme', '23514');
+    if (nouvelle.identite != null && !identiteValide(nouvelle.identite)) return refus('carte_digitale_identite_valide', '23514');
     if (type === 'INSERT' && (db.espaces_publics || []).some((e) => e.espace === nouvelle.espace || e.etablissement_id === nouvelle.etablissement_id)) {
       return refus('duplicate key value violates unique constraint "espaces_publics_espace_unique"', '23505');
     }

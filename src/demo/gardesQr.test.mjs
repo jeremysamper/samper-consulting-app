@@ -110,3 +110,16 @@ test('lot 3 (D-6) : lien vers la carte digitale, sans adresse, résolu en menu q
   lien.maintenance = true;
   assert.equal(resoudreQrDemo(db, { p_espace: ESPACE_DEMO, p_code: 'carte' }, { jourZurich: '2026-12-16', maintenant }).statut, 'maintenance');
 });
+
+test('lot 3 (D-5) : identité de la carte, forme exacte comme la base, remise à nulle permise', () => {
+  const db = base();
+  const e = db.espaces_publics[0];
+  const bonne = { police: 'lora', papier: '#f6f1e6', encre: '#25291f', accent: '#1e6b40' };
+  assert.equal(refusQr('UPDATE', 'espaces_publics', { ...e, identite: bonne }, e, { db, uid: 'patron' }), null);
+  assert.equal(refusQr('UPDATE', 'espaces_publics', { ...e, identite: { ...bonne, police: 'inconnue-au-catalogue' } }, e, { db, uid: 'patron' }), null);
+  assert.equal(refusQr('UPDATE', 'espaces_publics', { ...e, identite: null }, e, { db, uid: 'consultant' }), null);
+  for (const mauvaise of [{ ...bonne, papier: '#F6F1E6' }, { ...bonne, encre: '#123' }, { ...bonne, en_trop: 'x' }, { police: 'lora', papier: '#ffffff', encre: '#000000' }, { ...bonne, police: 'Lora' }, [], 'lora']) {
+    assert.equal(refusQr('UPDATE', 'espaces_publics', { ...e, identite: mauvaise }, e, { db, uid: 'patron' }).code, '23514', JSON.stringify(mauvaise));
+  }
+  assert.equal(refusQr('UPDATE', 'espaces_publics', { ...e, identite: bonne }, e, { db, uid: 'serveur' }).code, '42501');
+});

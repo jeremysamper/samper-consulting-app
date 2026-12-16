@@ -17,7 +17,7 @@ const version = {
 };
 
 test('textes d’une version : ordre de lecture, sans vide ni doublon, espaces retirés', () => {
-  assert.deepEqual(textesDeVersion(version), ['Carte d\'hiver', 'La carte', 'Entrées', 'Cappuccino de cèpes', 'Écume au foin.', 'Caviar suisse', '30 g', '50 g']);
+  assert.deepEqual(textesDeVersion(version), ['La carte', 'Entrées', 'Cappuccino de cèpes', 'Écume au foin.', 'Caviar suisse', '30 g', '50 g']);
   assert.deepEqual(textesDeVersion(null), []);
 });
 
@@ -38,15 +38,15 @@ test('couverture : complète seulement quand chaque texte est traduit', () => {
   const vide = couverture(textes, new Map());
   assert.equal(vide.complete, false);
   assert.equal(vide.traduits, 0);
-  assert.equal(phraseCouverture(vide), 'Aucun des 8 textes n\'est traduit.');
-  const presque = new Map(textes.slice(0, 7).map((t) => [t, `EN ${t}`]));
+  assert.equal(phraseCouverture(vide), 'Aucun des 7 textes n\'est traduit.');
+  const presque = new Map(textes.slice(0, 6).map((t) => [t, `EN ${t}`]));
   presque.set('50 g', '   ');
   const p = couverture(textes, presque);
-  assert.deepEqual([p.traduits, p.total, p.complete, p.manquants], [7, 8, false, ['50 g']]);
-  assert.equal(phraseCouverture(p), '7 textes traduits sur 8.');
+  assert.deepEqual([p.traduits, p.total, p.complete, p.manquants], [6, 7, false, ['50 g']]);
+  assert.equal(phraseCouverture(p), '6 textes traduits sur 7.');
   const tout = couverture(textes, Object.fromEntries(textes.map((t) => [t, `EN ${t}`])));
   assert.equal(tout.complete, true);
-  assert.equal(phraseCouverture(tout), 'Les 8 textes sont traduits.');
+  assert.equal(phraseCouverture(tout), 'Les 7 textes sont traduits.');
   assert.equal(couverture([], new Map()).complete, false, 'rien à montrer : jamais complète');
   assert.equal(phraseCouverture(couverture([], null)), 'Aucun texte à traduire.');
 });
@@ -56,4 +56,9 @@ test('traduction d’un texte : la cible, sinon le texte d’origine', () => {
   assert.equal(traduireTexte(' Entrées ', paires), 'Starters');
   assert.equal(traduireTexte('Plats', paires), 'Plats');
   assert.equal(traduireTexte('Plats', null), 'Plats');
+});
+
+test('clé source : les blancs de bord retirés comme par la base, pas l’espace insécable', () => {
+  assert.deepEqual(textesDeVersion({ titre: 'Hors clé', contenu: { volets: [{ titre: '\t Volet \r\n', rubriques: [] }] } }), ['Volet']);
+  assert.equal(traduireTexte('\u00a0Rösti', { '\u00a0Rösti': 'Rosti' }), 'Rosti');
 });
