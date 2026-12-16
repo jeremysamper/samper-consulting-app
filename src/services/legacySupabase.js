@@ -664,9 +664,14 @@ export function installLegacySupabase() {
     // ─── RECETTES ───
     // strict : cf. _readFailed - remonte l'erreur au lieu de renvoyer [].
     async listRecettes(etabId, { strict = false } = {}) {
-      let q = client.from('recettes').select('*').order('nom');
-      if (etabId) q = q.eq('etablissement_id', etabId);
-      const { data, error } = await q;
+      // Par pages : le serveur ne rend jamais plus de 1000 lignes, et une
+      // maison qui les dépasse perdait ses dernières recettes par ordre
+      // alphabétique, sur tous les écrans et dans le calcul des allergènes.
+      const { data, error } = await toutesLesPages((de, a) => {
+        let q = client.from('recettes').select('*');
+        if (etabId) q = q.eq('etablissement_id', etabId);
+        return q.order('nom').order('id').range(de, a);
+      });
       if (error) return _readFailed('[listRecettes]', error, strict);
       return (data || []).map(this.mapRecetteFromDB);
     },

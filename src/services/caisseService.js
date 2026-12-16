@@ -4,6 +4,7 @@ import { listTransactionsTicket } from './caisseTpeService.js';
 import { MESSAGES_BONS_CADEAUX } from '../modules/caisse/bonsCadeaux/codeBon.js';
 import { messagePortions } from '../modules/caisse/rupture.js';
 import { isNetworkError } from './offline/offlineNet.js';
+import { toutesLesPages } from '../utils/lirePages.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Caisse v1 : tickets, lignes, paiements (migration 20261105_caisse_v1).
@@ -369,12 +370,15 @@ export async function listReservations(etablissementId, dates) {
 // Allergènes des fiches techniques de la maison : Map recette_id -> ids du
 // référentiel. Fiches cachées et archivées comprises : un calcul de sécurité
 // alimentaire n'en écarte aucune. Sert à l'alerte d'un plat commandé pour une
-// table qui a signalé un allergène.
+// table qui a signalé un allergène. Par pages : au-delà de 1000 fiches, une
+// lecture d'un seul tenant en perdait sans le dire.
 export async function listAllergenesFiches(etablissementId) {
-  const { data, error } = await supabase
+  const { data, error } = await toutesLesPages((de, a) => supabase
     .from('recettes')
     .select('id, allergenes_ids')
-    .eq('etablissement_id', etablissementId);
+    .eq('etablissement_id', etablissementId)
+    .order('id')
+    .range(de, a));
   if (error) return { data: null, error: mapError(error, 'Allergènes des fiches illisibles.') };
   return { data: new Map((data || []).map((r) => [r.id, Array.isArray(r.allergenes_ids) ? r.allergenes_ids : []])), error: null };
 }
