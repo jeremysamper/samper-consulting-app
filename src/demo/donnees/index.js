@@ -8,6 +8,7 @@ import { carteDemoGraphique, traductionsDemo } from '../../carte/demo.js';
 import { genererConsultationsCarte } from './carteConsultations.js';
 import { donneesQrDemo } from '../gardesQr.js';
 import { publicationsDemo } from '../gardesPlanning.js';
+import { donneesCarteDigitaleDemo } from '../gardesCarteDigitale.js';
 import {
   SALLES, SALLE_TABLES, SALLE_ELEMENTS, RESA_CLIENTS, GROUPE_MENUS, RESERVATION_EN_LIGNE_PARAMETRES,
   genererReservations, genererGroupes, genererPrevisions,
@@ -253,6 +254,9 @@ function baseUneMaison() {
     // QR permanents (lot 1b) : un espace, deux liens, leur historique et
     // 90 jours de passages.
     ...donneesQrDemo({ etab: ETAB, jour: (n) => zurichAjouterJours(aujourdhui(), n), instant }),
+    // Carte digitale (lot 2) : une version en ligne, une archivée, une
+    // programmée, un brouillon, deux états du jour et une suggestion.
+    ...donneesCarteDigitaleDemo({ etab: ETAB, jour: (n) => zurichAjouterJours(aujourdhui(), n), instant, cartes: CARTES, plats: PLATS, cartePlats: CARTE_PLATS }),
     temps_gagne: [],
     reglages_maison: [],
     reglages_modules: REGLAGES_MODULES,
