@@ -51,6 +51,12 @@ test('couverture : complète seulement quand chaque texte est traduit', () => {
   assert.equal(phraseCouverture(couverture([], null)), 'Aucun texte à traduire.');
 });
 
+test('compte des textes traduits : singulier pour 0 et 1, pluriel à partir de 2', () => {
+  assert.equal(phraseCouverture({ total: 36, traduits: 0 }), 'Aucun des 36 textes n\'est traduit.');
+  assert.equal(phraseCouverture({ total: 36, traduits: 1 }), '1 texte traduit sur 36.');
+  assert.equal(phraseCouverture({ total: 36, traduits: 2 }), '2 textes traduits sur 36.');
+});
+
 test('traduction d’un texte : la cible, sinon le texte d’origine', () => {
   const paires = new Map([['Entrées', 'Starters']]);
   assert.equal(traduireTexte(' Entrées ', paires), 'Starters');
