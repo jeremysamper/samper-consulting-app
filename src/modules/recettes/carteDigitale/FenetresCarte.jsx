@@ -417,7 +417,7 @@ export function FenetreSuggestion({ etabId, suggestion, onFait, onClose }) {
     : description.length > 400 ? 'La description dépasse 400 caractères.'
       : prix.trim() && !(prixLu > 0 && chfValide(prixLu)) ? 'Le prix doit être un montant positif.'
         : jours < 0 ? 'La date de fin précède la date de début.'
-          : jours > 31 ? 'Une suggestion dure 31 jours au plus.' : null;
+          : jours > 30 ? 'Une suggestion dure 31 jours au plus, premier et dernier jour compris.' : null;
   const ecrire = async (fn, fait) => {
     if (enCours) return;
     setEnCours(true);
