@@ -1,5 +1,6 @@
 import { supabase } from './supabase.js';
 import { estGeste } from './tempsGagneBareme.js';
+import { toutesLesPages } from '../utils/lirePages.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Temps gagné (lot T) : inscription d'un geste fait par l'app, et lecture de la
@@ -30,15 +31,17 @@ export function inscrireGeste(etablissementId, geste, quantite = 1) {
 
 // Gestes d'un établissement depuis un instant (ISO UTC). Rend
 // { statut: 'pret', lignes } ou { statut: 'absent' } (migration pas appliquée)
-// ou { statut: 'erreur' }.
+// ou { statut: 'erreur' }. Tous les gestes, par pages : le serveur ne rend
+// jamais plus de 1000 lignes, et le total de la semaine serait trop court.
 export async function lireTempsGagne(etablissementId, depuisIso) {
-  const { data, error } = await supabase
+  const { data, error } = await toutesLesPages((de, a) => supabase
     .from('temps_gagne')
     .select('geste, quantite, created_at')
     .eq('etablissement_id', etablissementId)
     .gte('created_at', depuisIso)
     .order('created_at', { ascending: false })
-    .limit(2000);
+    .order('id', { ascending: true })
+    .range(de, a));
   if (error) {
     if (RELATION_ABSENTE.has(error.code)) return { statut: 'absent' };
     console.warn('[tempsGagne] lecture', error);
