@@ -92,8 +92,8 @@ export function lireVueVersions(db, maintenant) {
 
 function verifierVersion(ligne) {
   const titre = String(ligne.titre ?? '');
-  if (!titre.trim() || titre.length > 120) return refus('new row for relation "cartes_digitales" violates check constraint "cartes_digitales_titre_check"', '23514');
-  if (!validerContenu(ligne.contenu).ok) return refus('new row for relation "cartes_digitales" violates check constraint "cartes_digitales_contenu_check"', '23514');
+  if (!titre.trim() || titre.length > 120) return refus('new row for relation "cartes_digitales" violates check constraint "cartes_digitales_titre_forme"', '23514');
+  if (!validerContenu(ligne.contenu).ok) return refus('new row for relation "cartes_digitales" violates check constraint "cartes_digitales_contenu_forme"', '23514');
   return null;
 }
 
@@ -102,7 +102,7 @@ function heureLibre(db, etab, le, saufId) {
   const t = Date.parse(le);
   return !(db.cartes_digitales || []).some((v) => v.id !== saufId && v.etablissement_id === etab && v.mise_en_ligne_le && Date.parse(v.mise_en_ligne_le) === t);
 }
-const DOUBLON = () => refus('duplicate key value violates unique constraint "cartes_digitales_etab_mise_en_ligne_uniq"', '23505');
+const DOUBLON = () => refus('duplicate key value violates unique constraint "cartes_digitales_heure_unique"', '23505');
 
 function verifierSuggestion(s) {
   const titre = String(s.titre ?? '');
@@ -110,7 +110,7 @@ function verifierSuggestion(s) {
   if (!titre.trim() || titre.length > 120
     || (s.description != null && String(s.description).length > 400)
     || (s.prix_chf != null && !(Number(s.prix_chf) > 0))
-    || !s.du || !s.au || !(jours >= 0) || jours > 31) {
+    || !s.du || !s.au || !(jours >= 0) || jours > 30) {
     return refus('new row for relation "carte_digitale_suggestions" violates check constraint "carte_digitale_suggestions_check"', '23514');
   }
   return null;
@@ -127,13 +127,13 @@ export function refusCarteDigitale(type, table, nouvelle, ancienne, { db, uid, m
   if (table === 'carte_digitale_suggestions') return type === 'DELETE' ? null : verifierSuggestion(nouvelle);
 
   if (type === 'DELETE') {
-    if (ancienne.mise_en_ligne_le) return refus('carte_digitale: seul un brouillon se supprime', '42501');
+    if (ancienne.mise_en_ligne_le) return refus('carte_digitale_supprimer_brouillon: seul un brouillon se supprime', '55000');
     return null;
   }
   if (type === 'UPDATE' && posePasse(ancienne, maintenant)) {
     const change = ['titre', 'contenu', 'etablissement_id', 'mise_en_ligne_le', 'restauree_de']
       .some((k) => JSON.stringify(nouvelle[k] ?? null) !== JSON.stringify(ancienne[k] ?? null));
-    if (change) return refus('carte_digitale: une version en ligne ou archivee ne change plus', '42501');
+    if (change) return refus('carte_digitale_gelee: une version en ligne ou archivee ne change plus', '55000');
   }
   const r = verifierVersion(nouvelle);
   if (r) return r;
@@ -157,17 +157,17 @@ export function poserCarteDigitale(type, table, ligne, avant, { uid, maintenant 
 // Les fonctions du lot 2a. ctx : { db, uid, inserer, maj } (fauxSupabase).
 export function creerRpcCarteDigitale({ ErreurRpc, uuid, maintenant = () => new Date().toISOString() }) {
   const version = (ctx, id) => {
-    if (!ctx.uid) throw new ErreurRpc('carte_digitale: connexion requise', '42501');
+    if (!ctx.uid) throw new ErreurRpc('carte_digitale_refus: connexion requise', '42501');
     const v = (ctx.db.cartes_digitales || []).find((x) => x.id === id);
-    if (!v || !accede(profilDe(ctx.db, ctx.uid), v.etablissement_id)) throw new ErreurRpc('carte_digitale: version introuvable', 'P0002');
-    if (!gere(ctx.db, ctx.uid, v.etablissement_id)) throw new ErreurRpc('carte_digitale: droit de gerer la carte requis', '42501');
+    if (!v || !accede(profilDe(ctx.db, ctx.uid), v.etablissement_id)) throw new ErreurRpc('carte_digitale_introuvable: version introuvable', 'P0002');
+    if (!gere(ctx.db, ctx.uid, v.etablissement_id)) throw new ErreurRpc('carte_digitale_refus: droit de gerer la carte requis', '42501');
     return v;
   };
   const instantDe = (p, now) => {
     if (p == null) return now;
     const t = Date.parse(p);
-    if (Number.isNaN(t)) throw new ErreurRpc('carte_digitale: date invalide', '22007');
-    if (t < Date.parse(now)) throw new ErreurRpc('carte_digitale: date de mise en ligne passee', '22023');
+    if (Number.isNaN(t)) throw new ErreurRpc('carte_digitale_date_passee: date invalide', '22023');
+    if (t < Date.parse(now)) throw new ErreurRpc('carte_digitale_date_passee: date de mise en ligne passee', '22023');
     return new Date(t).toISOString();
   };
   const statutDe = (ctx, v) => lireVueVersions(ctx.db, maintenant()).find((x) => x.id === v.id)?.statut;
@@ -175,23 +175,24 @@ export function creerRpcCarteDigitale({ ErreurRpc, uuid, maintenant = () => new 
     carte_digitale_publier(ctx, a) {
       const v = version(ctx, a.p_version);
       const now = maintenant();
-      if (posePasse(v, now)) throw new ErreurRpc('carte_digitale: version deja en ligne', '22023');
+      if (posePasse(v, now)) throw new ErreurRpc('carte_digitale_deja_en_ligne: version deja en ligne ou archivee', '55000');
       const le = instantDe(a.p_le, now);
-      if (!heureLibre(ctx.db, v.etablissement_id, le, v.id)) throw new ErreurRpc('duplicate key value violates unique constraint "cartes_digitales_etab_mise_en_ligne_uniq"', '23505');
+      if (!heureLibre(ctx.db, v.etablissement_id, le, v.id)) throw new ErreurRpc('duplicate key value violates unique constraint "cartes_digitales_heure_unique"', '23505');
       ctx.maj('cartes_digitales', v, { mise_en_ligne_le: le, modifie_le: now, modifie_par: ctx.uid });
       return { id: v.id, mise_en_ligne_le: le, statut: statutDe(ctx, v) };
     },
     carte_digitale_deprogrammer(ctx, a) {
       const v = version(ctx, a.p_version);
       const now = maintenant();
-      if (!v.mise_en_ligne_le || posePasse(v, now)) throw new ErreurRpc('carte_digitale: seule une version programmee se deprogramme', '22023');
+      if (!v.mise_en_ligne_le || posePasse(v, now)) throw new ErreurRpc('carte_digitale_pas_programmee: seule une version programmee se deprogramme', '55000');
       ctx.maj('cartes_digitales', v, { mise_en_ligne_le: null, modifie_le: now, modifie_par: ctx.uid });
       return { id: v.id, mise_en_ligne_le: null, statut: 'brouillon' };
     },
     carte_digitale_dupliquer(ctx, a) {
       const v = version(ctx, a.p_version);
       const now = maintenant();
-      const titre = String(a.p_titre ?? '').trim() || `${v.titre} (copie)`.slice(0, 120);
+      const titre = a.p_titre == null ? v.titre : String(a.p_titre);
+      if (!titre.trim() || [...titre].length > 120) throw new ErreurRpc('new row for relation "cartes_digitales" violates check constraint "cartes_digitales_titre_forme"', '23514');
       const id = uuid();
       ctx.db.cartes_digitales.push({ id, etablissement_id: v.etablissement_id, titre: titre.slice(0, 120), contenu: copieContenu(v.contenu), mise_en_ligne_le: null, restauree_de: null, cree_le: now, cree_par: ctx.uid, modifie_le: now, modifie_par: ctx.uid });
       return id;
@@ -199,24 +200,37 @@ export function creerRpcCarteDigitale({ ErreurRpc, uuid, maintenant = () => new 
     carte_digitale_restaurer(ctx, a) {
       const v = version(ctx, a.p_version);
       const now = maintenant();
-      if (statutDe(ctx, v) !== 'archivee') throw new ErreurRpc('carte_digitale: seule une version archivee se restaure', '22023');
+      if (statutDe(ctx, v) !== 'archivee') throw new ErreurRpc('carte_digitale_pas_archivee: seule une version archivee se restaure', '55000');
       const le = instantDe(a.p_le, now);
-      if (!heureLibre(ctx.db, v.etablissement_id, le, null)) throw new ErreurRpc('duplicate key value violates unique constraint "cartes_digitales_etab_mise_en_ligne_uniq"', '23505');
+      if (!heureLibre(ctx.db, v.etablissement_id, le, null)) throw new ErreurRpc('duplicate key value violates unique constraint "cartes_digitales_heure_unique"', '23505');
       const id = uuid();
       ctx.db.cartes_digitales.push({ id, etablissement_id: v.etablissement_id, titre: v.titre, contenu: copieContenu(v.contenu), mise_en_ligne_le: le, restauree_de: v.id, cree_le: now, cree_par: ctx.uid, modifie_le: now, modifie_par: ctx.uid });
       return id;
     },
     carte_digitale_poser_etat(ctx, a) {
-      if (!ctx.uid) throw new ErreurRpc('carte_digitale: connexion requise', '42501');
+      if (!a.p_etablissement || !a.p_article) throw new ErreurRpc('carte_digitale_parametre: maison et article requis', '22023');
+      if (!ctx.uid) throw new ErreurRpc('carte_digitale_refus: connexion requise', '42501');
       const p = profilDe(ctx.db, ctx.uid);
-      if (!accede(p, a.p_etablissement) || !ROLES_ETAT.includes(p.role)) throw new ErreurRpc('carte_digitale: droit de poser l\'etat refuse', '42501');
+      if (!accede(p, a.p_etablissement) || !ROLES_ETAT.includes(p.role)) throw new ErreurRpc('carte_digitale_refus: droit de poser l\'etat refuse', '42501');
+      if (a.p_plat != null && !(ctx.db.plats || []).some((x) => x.id === a.p_plat && x.etablissement_id === a.p_etablissement)) {
+        throw new ErreurRpc('carte_digitale_plat_inconnu: plat inconnu dans cette maison', '22023');
+      }
       const now = maintenant();
-      const valeurs = { plat_id: a.p_plat ?? null, epuise_le: a.p_epuise ? jourZurichDe(now) : null, masque: a.p_masque === true, modifie_le: now, modifie_par: ctx.uid };
+      const jour = jourZurichDe(now);
       ctx.db.carte_digitale_etats ||= [];
       const e = ctx.db.carte_digitale_etats.find((x) => x.etablissement_id === a.p_etablissement && x.article_id === a.p_article);
+      // Nul = sans changement, pour l'épuisé comme pour le masque ; le plat
+      // lié écrase la valeur stockée.
+      const valeurs = {
+        plat_id: a.p_plat ?? null,
+        epuise_le: a.p_epuise == null ? (e?.epuise_le ?? null) : (a.p_epuise ? jour : null),
+        masque: a.p_masque == null ? (e?.masque ?? false) : a.p_masque === true,
+        modifie_le: now,
+        modifie_par: ctx.uid,
+      };
       if (e) ctx.maj('carte_digitale_etats', e, valeurs);
       else ctx.db.carte_digitale_etats.push({ etablissement_id: a.p_etablissement, article_id: a.p_article, ...valeurs });
-      return { article_id: a.p_article, epuise_le: valeurs.epuise_le, masque: valeurs.masque };
+      return { etablissement_id: a.p_etablissement, article_id: a.p_article, plat_id: valeurs.plat_id, epuise_le: valeurs.epuise_le, epuise: valeurs.epuise_le === jour, masque: valeurs.masque, jour };
     },
   };
 }

@@ -49,10 +49,10 @@ test('gel, suppression, contenu et heure en double', () => {
   const programmee = parStatut(db, 'programmee');
   const brouillon = parStatut(db, 'brouillon');
   const ctx = { db, uid: 'demo-chef', maintenant: m };
-  assert.equal(refusCarteDigitale('UPDATE', 'cartes_digitales', { ...enLigne, titre: 'Autre' }, enLigne, ctx)?.code, '42501');
-  assert.equal(refusCarteDigitale('UPDATE', 'cartes_digitales', { ...archivee, contenu: { volets: [] } }, archivee, ctx)?.code, '42501');
-  assert.equal(refusCarteDigitale('DELETE', 'cartes_digitales', null, enLigne, ctx)?.code, '42501');
-  assert.equal(refusCarteDigitale('DELETE', 'cartes_digitales', null, programmee, ctx)?.code, '42501', 'déprogrammer d\'abord');
+  assert.equal(refusCarteDigitale('UPDATE', 'cartes_digitales', { ...enLigne, titre: 'Autre' }, enLigne, ctx)?.code, '55000');
+  assert.equal(refusCarteDigitale('UPDATE', 'cartes_digitales', { ...archivee, contenu: { volets: [] } }, archivee, ctx)?.code, '55000');
+  assert.equal(refusCarteDigitale('DELETE', 'cartes_digitales', null, enLigne, ctx)?.code, '55000');
+  assert.equal(refusCarteDigitale('DELETE', 'cartes_digitales', null, programmee, ctx)?.code, '55000', 'déprogrammer d\'abord');
   assert.equal(refusCarteDigitale('DELETE', 'cartes_digitales', null, brouillon, ctx), null);
   assert.equal(refusCarteDigitale('UPDATE', 'cartes_digitales', { ...programmee, titre: 'Encore modifiable' }, programmee, ctx), null);
   const cout = JSON.parse(JSON.stringify(brouillon.contenu));
@@ -103,4 +103,15 @@ test('fonctions : publier, déprogrammer, dupliquer, restaurer, poser l\'état',
   const e = rpc.carte_digitale_poser_etat(contexte(db, 'demo-cuisinier'), { p_etablissement: ETAB, p_article: article.id, p_plat: article.plat_id, p_epuise: true, p_masque: false });
   assert.match(e.epuise_le, /^\d{4}-\d{2}-\d{2}$/);
   assert.equal(rpc.carte_digitale_poser_etat(contexte(db, 'demo-cuisinier'), { p_etablissement: ETAB, p_article: article.id, p_plat: article.plat_id, p_epuise: false, p_masque: true }).epuise_le, null);
+  // Nul = sans changement (contrat 2a) ; la réponse porte le jour et l'épuisé.
+  const cuisinier = contexte(db, 'demo-cuisinier');
+  const r2 = rpc.carte_digitale_poser_etat(cuisinier, { p_etablissement: ETAB, p_article: article.id, p_plat: article.plat_id, p_epuise: true, p_masque: null });
+  assert.equal(r2.masque, true);
+  assert.equal(r2.epuise, true);
+  assert.equal(r2.epuise_le, r2.jour);
+  assert.equal(rpc.carte_digitale_poser_etat(cuisinier, { p_etablissement: ETAB, p_article: article.id, p_plat: article.plat_id, p_epuise: null, p_masque: false }).epuise, true);
+  assert.throws(() => rpc.carte_digitale_poser_etat(cuisinier, { p_etablissement: ETAB, p_article: article.id, p_plat: 'plat-inconnu', p_epuise: true, p_masque: null }), /carte_digitale_plat_inconnu/);
+  assert.throws(() => rpc.carte_digitale_publier(chef, { p_version: restauree }), (x) => x.code === '55000' && /^carte_digitale_deja_en_ligne/.test(x.message));
+  const copieArchive = rpc.carte_digitale_dupliquer(chef, { p_version: archivee.id });
+  assert.equal(db.cartes_digitales.find((v) => v.id === copieArchive).titre, archivee.titre, 'titre repris si p_titre est nul');
 });

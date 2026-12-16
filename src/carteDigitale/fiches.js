@@ -17,9 +17,11 @@
 // Util pur, testé par fiches.test.mjs.
 // ─────────────────────────────────────────────────────────────────────────────
 import { grouperParCategorie } from '../utils/categoriesPlat.js';
-import { LIMITES, arrondiChf, chfValide, idNeuf, photoValide, articlesDe, copieContenu, LIBELLES_REGIMES } from './contenu.js';
+import { LIMITES, arrondiChf, chfValide, idNeuf, photoNormalisee, articlesDe, copieContenu, LIBELLES_REGIMES } from './contenu.js';
 
 const texte = (v) => String(v ?? '').trim();
+// Coupé en caractères, jamais au milieu d'une paire UTF-16 (char_length de la base).
+const coupe = (s, n) => [...s].slice(0, n).join('');
 const actif = (p) => p && p.actif !== false;
 const prixVenteDe = (p) => p?.prixVente ?? p?.prix_vente ?? null;
 const photoDe = (p) => p?.photoUrl ?? p?.photo_url ?? null;
@@ -30,7 +32,7 @@ export function prixDuPlat(plat, formats) {
   const siens = (formats || [])
     .filter((f) => f && f.plat_id === plat?.id)
     .sort((a, b) => (Number(a.ordre) || 0) - (Number(b.ordre) || 0) || texte(a.libelle).localeCompare(texte(b.libelle)))
-    .map((f) => ({ libelle: texte(f.libelle).slice(0, LIMITES.libelle), chf: arrondiChf(f.prix) }))
+    .map((f) => ({ libelle: coupe(texte(f.libelle), LIMITES.libelle), chf: arrondiChf(f.prix) }))
     .filter((p) => p.chf !== null && chfValide(p.chf))
     .slice(0, LIMITES.prix);
   if (siens.length) return siens;
@@ -40,13 +42,13 @@ export function prixDuPlat(plat, formats) {
 
 // Champs d'un article tirés d'une fiche de plat.
 export function champsDuPlat(plat, formats) {
-  const description = texte(plat?.description).slice(0, LIMITES.description);
+  const description = coupe(texte(plat?.description), LIMITES.description);
   const photo = photoDe(plat);
   return {
-    nom: texte(plat?.nom).slice(0, LIMITES.nom),
+    nom: coupe(texte(plat?.nom), LIMITES.nom),
     description: description || null,
     prix: prixDuPlat(plat, formats),
-    photo: photoValide(photo) ? photo : null,
+    photo: photoNormalisee(photo),
   };
 }
 
@@ -82,10 +84,10 @@ export function contenuDepuisCartes({ cartes, carteIds, plats, cartePlats, forma
     });
     const rubriques = grouperParCategorie(platsCarte).slice(0, LIMITES.rubriques).map(([categorie, ps]) => ({
       id: nouvelId(),
-      titre: texte(categorie).slice(0, LIMITES.titre),
+      titre: coupe(texte(categorie), LIMITES.titre),
       articles: ps.slice(0, LIMITES.articles).map((p) => articleDuPlat(p, formats, nouvelId)),
     }));
-    return { id: nouvelId(), titre: texte(carte.nom).slice(0, LIMITES.titre) || 'La carte', du: null, au: null, rubriques };
+    return { id: nouvelId(), titre: coupe(texte(carte.nom), LIMITES.titre) || 'La carte', du: null, au: null, rubriques };
   });
   return { volets };
 }

@@ -55,6 +55,9 @@ const CartePourClient = React.lazy(() => import('./CartePourClient.jsx'));
 // Carte interactive par QR (Gérer > Carte interactive) : l'éditeur des zones,
 // chargé à l'ouverture de son écran seulement (pdf.js arrive avec l'import).
 const EditeurCarteGraphique = React.lazy(() => import('./carteGraphique/EditeurCarteGraphique.jsx'));
+// Carte digitale (Gérer > Carte digitale, lot 2 du 16.12.2026) : versions,
+// épuisés du jour et suggestions, chargée à l'ouverture de son écran.
+const CarteDigitale = React.lazy(() => import('./carteDigitale/CarteDigitale.jsx'));
 // Chiffrage (droit d'action « chiffrage ») : chargé à l'ouverture de son
 // écran seulement, la brigade ne reçoit jamais ce code.
 const Chiffrage = React.lazy(() => import('./chiffrage/Chiffrage.jsx'));
@@ -2087,6 +2090,25 @@ const Recettes = ({ user, etablissement }) => {
     </>
   );
 
+  // Toute l'équipe qui ouvre la page y pose l'épuisé du jour ; préparer et
+  // publier une version reste au droit « Modifier » des cartes (C-8).
+  if (ecran === 'carte-digitale') return (
+    <div style={rs.root}>
+      {fenetres}
+      <React.Suspense fallback={<div style={{ padding: 24, color: 'var(--text2)', fontSize: 'var(--t2)' }}>Chargement…</div>}>
+        <CarteDigitale
+          key={etabId}
+          etabId={etabId}
+          user={user}
+          platsMaison={platsLus}
+          recettesActives={recettesActives}
+          peutGerer={canManageCartes}
+          onRetour={retourAccueil}
+        />
+      </React.Suspense>
+    </div>
+  );
+
   if (ecran === 'carte-qr' && canManageCartes && activeCarte) return (
     <div style={rs.root} ref={racineCarteQr}>
       {fenetres}
@@ -2209,6 +2231,7 @@ const Recettes = ({ user, etablissement }) => {
                       { titre: 'Exporter', detail: 'Exporter une carte entière, des plats ou des recettes dans un seul PDF', onClick: () => setShowExportModal(true) },
                       canManageCartes && activeCarte && { titre: 'Imprimer pour le client', detail: 'La carte pour la table ou le tableau des allergènes, en PDF', onClick: () => setShowCarteClient(true) },
                       canManageCartes && activeCarte && { titre: 'Carte interactive', detail: 'La vraie carte en ligne par QR code, chaque plat ouvre sa fiche', onClick: () => setEcran('carte-qr') },
+                      { titre: 'Carte digitale', detail: 'La carte des clients par QR code : versions, épuisés du jour, suggestions', onClick: () => setEcran('carte-digitale') },
                       canEtiqueter && { titre: 'Une étiquette', detail: "DLC d'une préparation", onClick: () => setEcran('etiquette') },
                     ] },
                     canManageCartes && { titre: 'Cartes', items: [
