@@ -162,3 +162,20 @@ export async function lirePassagesQr(etabId, debut, fin) {
   }
   return { lignes };
 }
+
+// L'apparence de la carte pour l'aperçu de l'éditeur (lot 3, D-8) : le nom de
+// la maison et son identité. Une lecture en échec rend { erreur } : l'aperçu
+// prend alors l'apparence par défaut.
+export async function lireApparenceMaison(etabId) {
+  if (!etabId) return { nom: '', identite: null };
+  try {
+    const [e, m] = await Promise.all([
+      supabase.from('espaces_publics').select('identite').eq('etablissement_id', etabId).maybeSingle(),
+      supabase.from('etablissements').select('nom').eq('id', etabId).maybeSingle(),
+    ]);
+    if (e.error || m.error) return { erreur: e.error || m.error };
+    return { nom: m.data?.nom || '', identite: e.data?.identite || null };
+  } catch (erreur) {
+    return { erreur };
+  }
+}

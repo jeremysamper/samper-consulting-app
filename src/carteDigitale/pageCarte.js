@@ -251,17 +251,29 @@ export function pageCarte(lecture, { langue = 'fr', langues = null } = {}) {
   if (!lecture || lecture.statut !== 'ok') throw new Error('lecture');
   const vue = vueDeLecture(lecture);
   if (!vue) throw new Error('vue');
+  return pageDeVue(vue, {
+    jour: lecture.jour, espace: lecture.espace, maison: lecture.maison, identite: lecture.identite,
+    traductions: lecture.traductions, langueLecture: lecture.langue, langue, langues,
+  });
+}
+
+// La page d'une vue du jour (vueDuJour). L'aperçu de l'éditeur passe par ici
+// avec les données de l'équipe, en français, sans lien de pied.
+export function pageDeVue(vue, {
+  jour, espace: espaceBrut = '', maison = {}, identite = null, traductions = {}, langueLecture = 'fr', langue = 'fr', langues = null,
+} = {}) {
+  if (!vue) throw new Error('vue');
   const demandee = LANGUES_CARTE.includes(langue) ? langue : 'fr';
-  const complete = demandee === 'fr' || (lecture.langue === demandee && couverture(textesDuJour(vue), lecture.traductions).complete);
+  const complete = demandee === 'fr' || (langueLecture === demandee && couverture(textesDuJour(vue), traductions).complete);
   const rendu = complete ? demandee : 'fr';
   const t = TEXTES[rendu];
   const ph = PHRASES[rendu];
-  const tr = (s) => (rendu === 'fr' ? s : traduireTexte(s, lecture.traductions));
+  const tr = (s) => (rendu === 'fr' ? s : traduireTexte(s, traductions));
   const ctx = { tr, langue: rendu, t, ph };
-  const id = identiteAppliquee(lecture.identite);
-  const espace = String(lecture.espace || '');
-  const nom = lecture.maison?.nom || '';
-  const logo = imageSure(lecture.maison?.logo);
+  const id = identiteAppliquee(identite);
+  const espace = String(espaceBrut || '');
+  const nom = maison?.nom || '';
+  const logo = imageSure(maison?.logo);
   const plusieurs = vue.volets.length > 1;
   const nR = plusieurs ? 3 : 2;
 
@@ -272,10 +284,11 @@ export function pageCarte(lecture, { langue = 'fr', langues = null } = {}) {
   if (sugg) ancres.push(['suggestions', ph.suggestionsCourt]);
   let n = 0;
   const volets = vue.volets.map((v, iv) => {
+    if (plusieurs) ancres.push([`v-${iv}`, tr(v.titre)]);
     const titreVolet = plusieurs ? `<h2 class="vt" id="v-${iv}">${echapper(tr(v.titre))}</h2>` : '';
     const rubriques = v.rubriques.map((r) => {
       n += 1;
-      ancres.push([`r-${n}`, tr(r.titre)]);
+      if (!plusieurs) ancres.push([`r-${n}`, tr(r.titre)]);
       return `<section id="r-${n}" aria-labelledby="t-r-${n}"><h${nR} class="rt" id="t-r-${n}">${echapper(tr(r.titre))}</h${nR}><ul>${r.articles.map((a) => article(a, ctx, nR + 1)).join('')}</ul></section>`;
     }).join('');
     return titreVolet + rubriques;
@@ -287,8 +300,8 @@ export function pageCarte(lecture, { langue = 'fr', langues = null } = {}) {
   const corps = sugg || volets ? sugg + volets : `<p class="vd">${echapper(ph.vide)}</p>`;
 
   const actions = [
-    lecture.maison?.reservation === true && espace ? `<a class="b" href="/q/${encodeURIComponent(espace)}/reservation?depuis=carte">${echapper(ph.reserver)}</a>` : '',
-    lecture.maison?.site ? `<a class="b" href="${echapper(lecture.maison.site)}" rel="noopener">${echapper(ph.site)}</a>` : '',
+    maison?.reservation === true && espace ? `<a class="b" href="/q/${encodeURIComponent(espace)}/reservation?depuis=carte">${echapper(ph.reserver)}</a>` : '',
+    maison?.site ? `<a class="b" href="${echapper(maison.site)}" rel="noopener">${echapper(ph.site)}</a>` : '',
   ].filter(Boolean).join('');
   const offertes = [...new Set(['fr', ...(Array.isArray(langues) ? langues : []), ...(complete ? [rendu] : [])])].filter((l) => LANGUES_CARTE.includes(l));
   const chemin = (l) => `/menu/${encodeURIComponent(espace)}${l === 'fr' ? '' : `/${l}`}`;
@@ -305,7 +318,7 @@ export function pageCarte(lecture, { langue = 'fr', langues = null } = {}) {
   return '<!DOCTYPE html>'
     + `<html lang="${rendu}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">`
     + `<title>${echapper(nom)}, ${echapper(ph.carte.toLowerCase())}</title>${prechargement}<style>${css(id)}</style></head><body>`
-    + `<header>${logo ? `<img src="${echapper(logo)}" alt="" height="64">` : ''}<p class="k">${echapper(kicker)}</p><h1>${echapper(nom)}</h1><p class="j">${echapper(jourEcrit(lecture.jour, ph.locale))}</p></header>`
+    + `<header>${logo ? `<img src="${echapper(logo)}" alt="" height="64">` : ''}<p class="k">${echapper(kicker)}</p><h1>${echapper(nom)}</h1><p class="j">${echapper(jourEcrit(jour, ph.locale))}</p></header>`
     + repli + nav
     + `<main>${corps}</main>`
     + `<footer>${actions ? `<div class="act">${actions}</div>` : ''}${choixLangues}<p class="nb">${echapper(t.prixChf)} ${echapper(t.allergiesCarte)}</p></footer>`

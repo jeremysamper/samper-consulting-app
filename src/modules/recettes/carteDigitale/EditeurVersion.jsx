@@ -410,7 +410,7 @@ export default function EditeurVersion({ versionId, etabId, platsMaison, recette
           onReprendre={(cles) => { setContenu((x) => reprendreEcarts(x, ecarts, cles)); fermer(); notify('Écarts repris. Enregistrez pour les garder.', 'success'); }} />
       )}
       {fenetre?.type === 'apercu' && (
-        <ApercuCarte version={{ titre, contenu }} etats={etats} disponibilites={disponibilites} suggestions={suggestions} allergenes={allergenesParPlat} onClose={fermer} />
+        <ApercuCarte etabId={etabId} version={{ titre, contenu }} etats={etats} disponibilites={disponibilites} suggestions={suggestions} allergenes={allergenesParPlat} onClose={fermer} />
       )}
       {fenetre?.type === 'publier' && (
         <FenetreDate id="carte-digitale-publier" titre={fenetre.mode === 'programmer' ? 'Programmer la mise en ligne' : 'Publier la carte'}

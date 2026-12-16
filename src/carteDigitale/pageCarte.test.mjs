@@ -158,3 +158,11 @@ test('route : la page passe par reponseMenu avec ses langues, une lecture vide r
   const panne = reponseMenu({ adresse: { espace: 'maison-a', langue: 'fr' }, lecture: { ...lecture(), version: null }, rendre: pageCarte });
   assert.equal(panne.statut, 503, 'un rendu qui échoue donne la page de panne');
 });
+
+test('plusieurs volets du jour : les ancres mènent aux volets, rubriques un cran plus bas', () => {
+  const l = lecture();
+  l.version.contenu.volets[1] = { id: 'v2', titre: 'Menu de midi', du: null, au: null, rubriques: [{ id: 'r3', titre: 'Entrées', articles: [article('a6', 'Salade')] }] };
+  const html = pageCarte(l);
+  assert.match(html, /<nav aria-label="Rubriques"><div class="in"><a href="#suggestions">Suggestions<\/a><a href="#v-0">La carte<\/a><a href="#v-1">Menu de midi<\/a><\/div><\/nav>/);
+  assert.match(html, /<h2 class="vt" id="v-1">Menu de midi<\/h2><section id="r-3" aria-labelledby="t-r-3"><h3 class="rt"/);
+});

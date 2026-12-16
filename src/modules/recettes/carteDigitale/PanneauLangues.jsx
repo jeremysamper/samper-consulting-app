@@ -54,7 +54,6 @@ export default function PanneauLangues({ etabId, version, suggestions }) {
     setErreur(false);
     setPaires(Object.fromEntries(LANGUES_TRADUITES.map((l, i) => [l, lus[i].paires])));
     // cleTextes résume textes : la lecture ne repart que si les textes changent.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [etabId, cleTextes]);
   React.useEffect(() => { lire(); }, [lire]);
 
