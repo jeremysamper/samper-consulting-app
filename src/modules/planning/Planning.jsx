@@ -1,14 +1,12 @@
 import React from 'react';
 import { getDemoData, getPermissionsForRole } from '../../data/demoData.js';
 import { alertLegacy, confirmLegacy, getBrowserWindow, notifyLegacy, readLegacyStorage } from '../../legacy/legacyApi.js';
-import { pdfUtils } from '../../services/pdf.js';
 import { LibellesHoraires, libellesHoraires } from './ShiftCell.jsx';
 import { useGrilleClavier } from './useGrilleClavier.js';
-import { ccnt, ccntCell, pls } from './Planning.styles.js';
+import { pls } from './Planning.styles.js';
 import { userDisplay } from '../../utils/userDisplay.js';
 import { dbService } from '../../services/dbService.js';
 import { useTeamPhones } from '../../hooks/useTeamPhones.js';
-import PhoneLink from '../../components/PhoneLink.jsx';
 import SegmentedTabs from '../../components/ui/SegmentedTabs.jsx';
 import { encadreStyle, encadreTitreStyle } from '../../components/ui/index.jsx';
 import { ouvrirCompte, ouvrirDossier } from '../../services/navigationService.js';
@@ -51,7 +49,7 @@ import { equipeParEtat, heuresDe, heuresPrevues, serviceDeHoraire, serviceDuJour
 import { envoyerHorsPlanning, horaireHorsPlanning, pointageDuJour } from './pointageDuJour.js';
 import { equipeDuPlanning, estDirectionPlanning, heuresContractuelles, peutEcrirePlanning } from './gardesPlanning.js';
 import MasquesModal from './MasquesModal.jsx';
-import { LIBELLE_CLOS_D_OFFICE, closDOffice, heuresPointees } from './pointageRegles.js';
+import { heuresPointees } from './pointageRegles.js';
 import { useReglagesMaison } from '../../hooks/useReglagesMaison.js';
 import { MESSAGE_BORNE, estRefusBorne } from './borne/borneLogique.js';
 import { maisonFermee, periodeDe } from '../../utils/reglagesMaison.js';
@@ -65,11 +63,14 @@ import { estDirection } from '../comptabilite/gardesCompta.js';
 import { readText, writeText } from '../../utils/storage.js';
 import { ecranOuvert } from '../statistiques/gardesStatistiques.js';
 import { isModuleActiveForEtab } from '../moduleConfig.js';
-import { BandeauRemplacer, CarteRemplacements, CLE_REMPLACEMENTS, FenetreRemplacer, peutRemplacer, useRemplacements } from '../remplacements/index.js';
+import { CarteRemplacements, CLE_REMPLACEMENTS, FenetreRemplacer, peutRemplacer, useRemplacements } from '../remplacements/index.js';
 import PlanningTelephone from './PlanningTelephone.jsx';
 import { DATE_ISO, shiftsOverlap } from './planningAides.jsx';
 import PointageJour from './PointageJour.jsx';
 import GrillePlanning from './GrillePlanning.jsx';
+import FenetreDetail from './FenetreDetail.jsx';
+import FenetreHoraire from './FenetreHoraire.jsx';
+import ReleveCcnt from './ReleveCcnt.jsx';
 
 // Coût du personnel (direction seulement) : chargé à la demande, la lecture de
 // la Comptabilité ne part que pour qui voit les salaires.
@@ -527,22 +528,6 @@ const Planning = ({ user, etablissement, initialTab }) => {
     return ref.toLocaleDateString('fr-CH', { month: 'long', year: 'numeric' });
   }, [selectedDate]);
 
-  const deleteShift = async (id) => {
-    if (!canWrite || !confirmLegacy('Supprimer cet horaire ?')) return;
-    if (legacySB) {
-      try {
-        await legacySB.db.deleteShift(id);
-        // Optimistic update local (realtime fera aussi le refresh)
-        setPlanning(prev => prev.filter(s => s.id !== id));
-      } catch (err) {
-        notifyLegacy('Suppression impossible. ' + messageErreur(err, 'planning'), 'error');
-        return;
-      }
-    } else {
-      setPlanning(prev => prev.filter(s => s.id !== id));
-    }
-    setShowDetailModal(false);
-  };
 
   // Toucher une case ouvre la saisie en un geste : on choisit un modèle, c'est
   // posé. Sans personne (ajout depuis la vue du jour), on la choisit d'abord.
@@ -567,46 +552,6 @@ const Planning = ({ user, etablissement, initialTab }) => {
     setShowEditModal(true);
   };
 
-  const saveShift = async () => {
-    if (!editForm.userId || !editForm.date || !editForm.debut || !editForm.fin) {
-      alertLegacy('Veuillez remplir employé, date, heure de début et heure de fin.');
-      return;
-    }
-    // Chevauchement : la règle de la saisie groupée (controleHoraire.js). La
-    // fenêtre reste ouverte et le dit sous les champs.
-    if (controleHoraire({ horaire: editForm, existants: planningEtab, absences: absencesVisibles }).conflit) {
-      notifyLegacy('Ce créneau chevauche un autre horaire de la même personne ce jour-là.', 'warning');
-      return;
-    }
-    // Revenir sans enregistrer : la fenêtre de saisie reste ouverte.
-    const conforme = confirmerCcnt({ ajouts: [{ ...editForm, etablissementId: editForm.etablissementId || etabId }] });
-    if (conforme !== true && !(await conforme)) return;
-    if (legacySB) {
-      try {
-        if (editForm.id) {
-          const updated = await legacySB.db.updateShift(editForm.id, editForm);
-          const mapped = legacySB.db.mapShiftFromDB(updated);
-          setPlanning(prev => prev.map(s => s.id === mapped.id ? mapped : s));
-        } else {
-          const created = await legacySB.db.createShift({ ...editForm, etablissementId: etabId });
-          const mapped = legacySB.db.mapShiftFromDB(created);
-          setPlanning(prev => [...prev, mapped]);
-        }
-      } catch (err) {
-        notifyLegacy('Enregistrement impossible. ' + messageErreur(err, 'planning'), 'error');
-        return;
-      }
-    } else {
-      // fallback local
-      if (editForm.id) {
-        setPlanning(prev => prev.map(s => s.id === editForm.id ? { ...editForm } : s));
-      } else {
-        setPlanning(prev => [...prev, { ...editForm, id: 's' + Date.now(), etablissementId: etabId }]);
-      }
-    }
-    setShowEditModal(false);
-    setEditForm(null);
-  };
 
   const nowTime = () => {
     const n = new Date();
@@ -710,61 +655,6 @@ const Planning = ({ user, etablissement, initialTab }) => {
     }
   };
 
-  // ─── Correction manuelle du pointage (manager seulement) ───
-  // Permet de saisir les heures à la main quand un employé a oublié de pointer.
-  // Contrairement au pointage RPC (heure générée côté serveur), c'est ici une action
-  // de manager qui écrit directement les champs pointage_debut / pointage_fin.
-  const openPointageEdit = (shift) => {
-    setPointageEditForm({
-      debut: shift.pointageDebut || '',
-      fin: shift.pointageFin || '',
-    });
-    setPointageEditMode(true);
-  };
-
-  const cancelPointageEdit = () => {
-    setPointageEditMode(false);
-    setPointageEditForm({ debut: '', fin: '' });
-  };
-
-  const savePointageEdit = async () => {
-    if (!selectedShift) return;
-    const newDebut = pointageEditForm.debut?.trim() || null;
-    const newFin = pointageEditForm.fin?.trim() || null;
-    // Validation : fin doit être après debut quand les deux sont renseignés
-    if (newDebut && newFin && newFin < newDebut) {
-      alertLegacy('Le pointage de départ doit être après l\'arrivée.');
-      return;
-    }
-    // Validation : pas de fin sans début
-    if (newFin && !newDebut) {
-      alertLegacy('Renseignez d\'abord l\'heure d\'arrivée.');
-      return;
-    }
-    setPointageEditSaving(true);
-    try {
-      if (legacySB) {
-        const row = await legacySB.db.updateShift(selectedShift.id, {
-          pointageDebut: newDebut,
-          pointageFin: newFin,
-          // Une correction confirme ou remplace un départ clos d'office.
-          ...(selectedShift.pointageFinAuto ? { pointageFinAuto: false } : {}),
-        });
-        const mapped = legacySB.db.mapShiftFromDB(row);
-        setPlanning(prev => prev.map(s => s.id === selectedShift.id ? mapped : s));
-        setSelectedShift(mapped);
-      } else {
-        setPlanning(prev => prev.map(s => s.id === selectedShift.id ? { ...s, pointageDebut: newDebut, pointageFin: newFin, pointageFinAuto: false } : s));
-        setSelectedShift(prev => prev ? { ...prev, pointageDebut: newDebut, pointageFin: newFin, pointageFinAuto: false } : prev);
-      }
-      setPointageEditMode(false);
-      notifyLegacy('Pointage corrigé manuellement', 'success');
-    } catch (err) {
-      notifyLegacy(messageErreur(err, 'planning'), 'error');
-    } finally {
-      setPointageEditSaving(false);
-    }
-  };
 
   // ═══════════════ DUPLICATION ═══════════════
 
@@ -1096,112 +986,6 @@ const Planning = ({ user, etablissement, initialTab }) => {
     setShowCCNTModal(true);
   };
 
-  // Paramètres CCNT (durée contractuelle hebdo selon type d'établissement)
-  const getHeuresContractuelles = () => heuresContractuelles(etablissement);
-
-  // Calcul du relevé CCNT pour un employé sur un mois donné
-  const buildCCNTData = () => {
-    if (!ccntEmployeeId) return null;
-    const emp = demoData.utilisateurs.find(u => u.id === ccntEmployeeId);
-    if (!emp) return null;
-
-    const heuresHebdo = getHeuresContractuelles();
-    const heuresParJour = heuresHebdo / 5; // 5 jours ouvrés (42h/5 = 8.4h)
-
-    // Toutes les dates du mois
-    const [y, m] = ccntMonth.split('-').map(Number);
-    const daysInMonth = new Date(y, m, 0).getDate();
-    const jours = [];
-    let totalMois = 0;
-    let totalPrev = 0;
-
-    for (let d = 1; d <= daysInMonth; d++) {
-      const dateStr = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-      const dateObj = new Date(dateStr + 'T12:00:00');
-      const dayName = dateObj.toLocaleDateString('fr-CH', { weekday: 'short' });
-      // Tous les horaires du jour : un service coupé (midi et soir) compte ses
-      // deux créneaux. Le premier reste la référence de l'affichage du relevé.
-      const shiftsJour = planning
-        .filter(s => s.userId === ccntEmployeeId && s.date === dateStr && (s.etablissementId || 'etab-1') === etabId)
-        .sort((a, b) => (a.debut || '').localeCompare(b.debut || ''));
-      const shift = shiftsJour[0] || null;
-
-      let heuresPrev = 0, heuresReel = 0;
-      shiftsJour.forEach(sh => {
-        heuresPrev += parseFloat(calcHeures(sh.debut, sh.fin, sh.pause)) || 0;
-        if (sh.pointageDebut && sh.pointageFin) {
-          heuresReel += parseFloat(calcHeures(sh.pointageDebut, sh.pointageFin, sh.pause)) || 0;
-        }
-      });
-
-      totalPrev += heuresPrev;
-      totalMois += heuresReel;
-
-      jours.push({
-        date: dateStr,
-        jour: d,
-        dayName: dayName.charAt(0).toUpperCase() + dayName.slice(1),
-        isWeekend: dateObj.getDay() === 0 || dateObj.getDay() === 6,
-        shift,
-        shifts: shiftsJour,
-        heuresPrev,
-        heuresReel,
-      });
-    }
-
-    // Calcul par semaine (pour voir dépassement 42h/sem)
-    const semaines = [];
-    let currentSemaine = { debut: null, fin: null, heures: 0, depassement: 0 };
-    jours.forEach(j => {
-      const d = new Date(j.date + 'T12:00:00');
-      const dayOfWeek = d.getDay() === 0 ? 7 : d.getDay();
-      if (dayOfWeek === 1 || !currentSemaine.debut) {
-        if (currentSemaine.debut) semaines.push(currentSemaine);
-        currentSemaine = { debut: j.date, fin: j.date, heures: 0, depassement: 0 };
-      }
-      currentSemaine.fin = j.date;
-      currentSemaine.heures += j.heuresReel;
-    });
-    if (currentSemaine.debut) semaines.push(currentSemaine);
-    semaines.forEach(s => {
-      s.depassement = Math.max(0, s.heures - heuresHebdo);
-    });
-
-    // Solde mensuel d'heures supplémentaires
-    const heuresAttendues = semaines.reduce((sum, s) => sum + Math.min(s.heures, heuresHebdo) + s.depassement, 0);
-    const soldeHeuresSupp = semaines.reduce((sum, s) => sum + s.depassement, 0);
-    const soldeCumule = parseFloat(ccntSoldePrec || 0) + soldeHeuresSupp;
-
-    return {
-      emp,
-      etab: etablissement,
-      mois: ccntMonth,
-      moisLabel: new Date(y, m - 1, 1).toLocaleDateString('fr-CH', { month: 'long', year: 'numeric' }),
-      heuresHebdo,
-      heuresParJour,
-      jours,
-      semaines,
-      totalPrev: totalPrev.toFixed(2),
-      totalMois: totalMois.toFixed(2),
-      soldeHeuresSupp: soldeHeuresSupp.toFixed(2),
-      soldePrec: parseFloat(ccntSoldePrec || 0).toFixed(2),
-      soldeCumule: soldeCumule.toFixed(2),
-      vacances: ccntVacances,
-      joursRepos: ccntJoursRepos,
-      joursFeries: ccntJoursFeries,
-    };
-  };
-
-  const exportCCNT = (action) => {
-    const data = buildCCNTData();
-    if (!data) { alertLegacy('Sélectionnez un employé.'); return; }
-    const filename = `releve-ccnt-${data.emp.nom}-${data.mois}.pdf`;
-    const title = `Relevé mensuel CCNT - ${data.emp.prenom} ${data.emp.nom} - ${data.moisLabel}`;
-    setTimeout(() => {
-      if (action === 'print') pdfUtils?.printElement('ccnt-print', title, { etablissement, orientation: 'portrait', noBrandHeader: true });
-      else pdfUtils?.exportElementToPdf('ccnt-print', filename, { etablissement, title, orientation: 'portrait', noBrandHeader: true, fitOnePage: true });
-    }, 100);
-  };
 
 
   // ─── Accueil du module : la personne, l'équipe du jour, la semaine ───
@@ -1552,73 +1336,17 @@ const Planning = ({ user, etablissement, initialTab }) => {
       {/* Fenêtres sur Fenetre : portail, rôle de dialogue, Échap, « × » nommé,
           geste retour ; ouvertes depuis un menu, elles restent ouvertes. */}
       {showDetailModal && selectedShift && (
-        <Fenetre id="planning-detail" titre="Détail de l'horaire" onClose={() => { setShowDetailModal(false); setPointageEditMode(false); }} largeur={460}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {(() => {
-                const emp = userDisplay(selectedShift.userId);
-                return (
-                  <>
-                    <div><strong>Employé :</strong> <span data-no-translate>{emp.name}</span></div>
-                    {phones[selectedShift.userId] && (
-                      <div><strong>Téléphone :</strong> <PhoneLink tel={phones[selectedShift.userId]} /></div>
-                    )}
-                  </>
-                );
-              })()}
-              <div><strong>Date :</strong> {selectedShift.date}</div>
-              <div><strong>Horaire :</strong> {selectedShift.debut} à {selectedShift.fin}</div>
-              <div><strong>Poste :</strong> {selectedShift.poste || '-'}</div>
-              <div><strong>Pause :</strong> {selectedShift.pause} min</div>
-              {!pointageEditMode ? (
-                <>
-                  <div><strong>Arrivée :</strong> {selectedShift.pointageDebut || '-'}</div>
-                  <div><strong>Départ :</strong> {selectedShift.pointageFin || '-'}</div>
-                  {closDOffice(selectedShift) && (
-                    <div style={{ color: 'var(--warning-text)' }}>{LIBELLE_CLOS_D_OFFICE}. Corrigez l'heure si besoin, ou confirmez-la par « Corriger manuellement ».</div>
-                  )}
-
-                  {canPointShift(selectedShift) && (
-                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
-                      {!selectedShift.pointageDebut && <button style={pls.pointBtn} onClick={() => pointerArrivee(selectedShift)}>Pointer arrivée</button>}
-                      {selectedShift.pointageDebut && !selectedShift.pointageFin && <button style={pls.pointBtn} onClick={() => pointerDepart(selectedShift)}>Pointer départ</button>}
-                      {(selectedShift.pointageDebut || selectedShift.pointageFin) && canWrite && <button style={pls.ghostBtn} onClick={() => resetPointage(selectedShift)}>Réinit.</button>}
-                      {canWrite && <button style={pls.ghostBtn} onClick={() => openPointageEdit(selectedShift)} title="Modifier manuellement les heures (oubli de pointage)">Corriger manuellement</button>}
-                    </div>
-                  )}
-                  {peutRemplacerShift(selectedShift) && (
-                    <BandeauRemplacer onClick={() => { setShowDetailModal(false); setRemplacerShiftId(selectedShift.id); }} />
-                  )}
-                </>
-              ) : (
-                <div style={{ ...encadreStyle('alerte'), marginTop: 8, display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  <div style={{ fontSize: 'var(--t1)', ...encadreTitreStyle('alerte') }}>
-                    Correction manuelle du pointage
-                  </div>
-                  <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                    <div style={{ flex: '1 1 120px' }}>
-                      <label style={pls.fieldLabel}>Arrivée (HH:MM)</label>
-                      <input type="time" style={pls.fieldInput} value={pointageEditForm.debut}
-                        onChange={e => setPointageEditForm(prev => ({ ...prev, debut: e.target.value }))} />
-                    </div>
-                    <div style={{ flex: '1 1 120px' }}>
-                      <label style={pls.fieldLabel}>Départ (HH:MM)</label>
-                      <input type="time" style={pls.fieldInput} value={pointageEditForm.fin}
-                        onChange={e => setPointageEditForm(prev => ({ ...prev, fin: e.target.value }))} />
-                    </div>
-                  </div>
-                  <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', fontStyle: 'italic', lineHeight: 1.4 }}>
-                    Pour la direction : utilisez ce mode quand un équipier a oublié de pointer. Laissez vide pour effacer une heure. Le pointage normal reste prioritaire.
-                  </div>
-                  <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-                    <button style={pls.exportBtn} onClick={cancelPointageEdit} disabled={pointageEditSaving}>Annuler</button>
-                    <button style={{ ...pls.addBtn, opacity: pointageEditSaving ? 0.5 : 1 }} onClick={savePointageEdit} disabled={pointageEditSaving}>
-                      {pointageEditSaving ? 'Enregistrement…' : 'Enregistrer la correction'}
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-        </Fenetre>
+        <FenetreDetail
+          canPointShift={canPointShift} canWrite={canWrite} legacySB={legacySB}
+          peutRemplacerShift={peutRemplacerShift} phones={phones}
+          pointageEditForm={pointageEditForm} pointageEditMode={pointageEditMode}
+          pointageEditSaving={pointageEditSaving} pointerArrivee={pointerArrivee}
+          pointerDepart={pointerDepart} resetPointage={resetPointage} selectedShift={selectedShift}
+          setPlanning={setPlanning} setPointageEditForm={setPointageEditForm}
+          setPointageEditMode={setPointageEditMode} setPointageEditSaving={setPointageEditSaving}
+          setRemplacerShiftId={setRemplacerShiftId} setSelectedShift={setSelectedShift}
+          setShowDetailModal={setShowDetailModal}
+        />
       )}
 
       {/* « À traiter » de la grille : les cartes de l'accueil du module
@@ -1641,87 +1369,16 @@ const Planning = ({ user, etablissement, initialTab }) => {
 
       {/* Modale ajout/édition */}
       {showEditModal && editForm && (
-        <Fenetre id="planning-horaire" titre={editForm.id ? 'Modifier l\'horaire' : 'Nouvel horaire'} onClose={() => setShowEditModal(false)} largeur={460}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              {/* Chaque champ est relié à son libellé (lot B de l'audit du planning). */}
-              <div>
-                <label htmlFor={`${idPl}h-employe`} style={pls.fieldLabel}>Employé</label>
-                <select id={`${idPl}h-employe`} style={pls.fieldInput} value={editForm.userId} onChange={e => setEditForm({ ...editForm, userId: e.target.value })}>
-                  <option value="">Sélectionner…</option>
-                  {employees.map(e => <option key={e.id} value={e.id} data-no-translate>{e.prenom} {e.nom}{demoData.roles[e.role]?.label ? ` (${demoData.roles[e.role].label})` : ''}</option>)}
-                </select>
-              </div>
-              <div>
-                <label id={`${idPl}h-type`} style={pls.fieldLabel}>Type de service</label>
-                {/* Le type règle aussi les heures, d'après le premier modèle de ce
-                    type de l'établissement ; elles restent modifiables dessous. */}
-                <div role="group" aria-labelledby={`${idPl}h-type`} style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  {Object.entries(TYPES_HORAIRE).map(([id, t]) => {
-                    const actif = (editForm.typeShift || 'simple') === id;
-                    return (
-                      <button key={id} type="button" aria-pressed={actif}
-                        onClick={() => {
-                          const seg = modeles.flatMap(m => m.segments).find(s => s.typeShift === id);
-                          setEditForm({ ...editForm, typeShift: id, ...(seg && !editForm.id ? { debut: seg.debut, fin: seg.fin, pause: seg.pause } : null) });
-                        }}
-                        style={{
-                          flex: '1 1 90px', padding: '10px 8px', minHeight: 44, borderRadius: 'var(--r)', fontSize: 'var(--t2)',
-                          background: actif ? 'var(--selection)' : 'var(--surface)',
-                          boxShadow: filetType(t),
-                          borderWidth: 1, borderStyle: 'solid',
-                          borderColor: actif ? 'var(--onglet)' : 'var(--border)',
-                          color: actif ? 'var(--text)' : 'var(--text2)',
-                          fontWeight: 'var(--g2)', cursor: 'pointer', fontFamily: 'var(--font)',
-                        }}>
-                        {t.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr 1fr', gap: 10 }}>
-                <div><label htmlFor={`${idPl}h-date`} style={pls.fieldLabel}>Date</label><input id={`${idPl}h-date`} type="date" style={pls.fieldInput} value={editForm.date} onChange={e => setEditForm({ ...editForm, date: e.target.value })} /></div>
-                <div><label htmlFor={`${idPl}h-debut`} style={pls.fieldLabel}>Début</label><input id={`${idPl}h-debut`} type="time" style={pls.fieldInput} value={editForm.debut} onChange={e => setEditForm({ ...editForm, debut: e.target.value })} /></div>
-                <div><label htmlFor={`${idPl}h-fin`} style={pls.fieldLabel}>Fin</label><input id={`${idPl}h-fin`} type="time" style={pls.fieldInput} value={editForm.fin} onChange={e => setEditForm({ ...editForm, fin: e.target.value })} /></div>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                <div><label htmlFor={`${idPl}h-pause`} style={pls.fieldLabel}>Pause (min)</label><input id={`${idPl}h-pause`} type="number" min="0" step="5" style={pls.fieldInput} value={editForm.pause} onChange={e => setEditForm({ ...editForm, pause: Number(e.target.value) })} /></div>
-                <div><label htmlFor={`${idPl}h-statut`} style={pls.fieldLabel}>Statut</label><select id={`${idPl}h-statut`} style={pls.fieldInput} value={editForm.statut} onChange={e => setEditForm({ ...editForm, statut: e.target.value })}>
-                  <option value="confirmé">Confirmé</option><option value="modifié">Modifié</option><option value="en attente">En attente</option>
-                </select></div>
-              </div>
-              <div><label htmlFor={`${idPl}h-poste`} style={pls.fieldLabel}>Poste / Tâche</label><input id={`${idPl}h-poste`} type="text" style={pls.fieldInput} value={editForm.poste} placeholder="Ex : Cuisine, Salle…" onChange={e => setEditForm({ ...editForm, poste: e.target.value })} /></div>
-              <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)' }}>Durée : <strong>{dureeLisible(calcHeures(editForm.debut, editForm.fin, editForm.pause))}</strong></div>
-              {/* Contrôle de la saisie (controleHoraire.js) : un chevauchement est
-                  refusé à l'enregistrement, une absence est dite avant. */}
-              {controleSaisie?.conflit && (
-                <div style={pls.saisieConflit} role="status" data-saisie-conflit="">
-                  <span>Ce créneau chevauche un autre horaire de la même personne ce jour-là.</span>{' '}
-                  <span data-no-translate>{controleSaisie.conflit.debut}-{controleSaisie.conflit.fin}</span>
-                </div>
-              )}
-              {controleSaisie?.absence && !controleSaisie.conflit && (
-                <div style={pls.saisieAbsence} role="status" data-saisie-absence="">
-                  <span>{metaMotif(controleSaisie.absence.motif).label}</span>{' '}
-                  <span>ce jour-là : l'horaire ira dans « À pourvoir ».</span>
-                </div>
-              )}
-              {editForm.id && peutRemplacerShift(editForm) && (
-                <BandeauRemplacer onClick={() => { setShowEditModal(false); setRemplacerShiftId(editForm.id); }} />
-              )}
-              <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', alignItems: 'center', marginTop: 4 }}>
-                {/* Suppression contextuelle de l'horaire en cours d'édition (pas un raccourci grille) */}
-                {editForm.id && canWrite && (
-                  <button
-                    style={{ ...pls.exportBtn, color: 'var(--danger-strong)', borderColor: 'var(--danger-bd)', marginRight: 'auto' }}
-                    onClick={() => { setShowEditModal(false); deleteShift(editForm.id); }}
-                  >Supprimer</button>
-                )}
-                <button style={pls.exportBtn} onClick={() => setShowEditModal(false)}>Annuler</button>
-                <button style={editionPrete ? pls.addBtn : { ...pls.addBtn, opacity: 0.5 }} onClick={saveShift} disabled={!editionPrete}>{controleSaisie?.absence && !controleSaisie.conflit ? 'Enregistrer quand même' : editForm.id ? 'Enregistrer' : 'Créer'}</button>
-              </div>
-            </div>
-        </Fenetre>
+        <FenetreHoraire
+          absencesVisibles={absencesVisibles} canWrite={canWrite} confirmerCcnt={confirmerCcnt}
+          controleSaisie={controleSaisie} demoData={demoData} dureeLisible={dureeLisible}
+          editForm={editForm} editionPrete={editionPrete} employees={employees} etabId={etabId}
+          idPl={idPl} isMobile={isMobile} legacySB={legacySB} modeles={modeles}
+          peutRemplacerShift={peutRemplacerShift} planningEtab={planningEtab}
+          setEditForm={setEditForm} setPlanning={setPlanning}
+          setRemplacerShiftId={setRemplacerShiftId} setShowDetailModal={setShowDetailModal}
+          setShowEditModal={setShowEditModal}
+        />
       )}
 
       {/* Remplacer un absent (lot RH-R1) */}
@@ -1730,197 +1387,16 @@ const Planning = ({ user, etablissement, initialTab }) => {
           onClose={() => setRemplacerShiftId(null)} onValide={() => horaires.relire()} />
       )}
 
-      {/* ═════════ MODALE RELEVÉ CCNT ═════════ */}
-      {showCCNTModal && (
-        <Fenetre id="planning-ccnt" titre="Générer un relevé CCNT" onClose={() => setShowCCNTModal(false)} largeur={560}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <div style={{ ...encadreStyle('alerte'), fontSize: 'var(--t1)', lineHeight: 1.5 }}>
-                Document conforme aux <strong>articles 15 &amp; 21 CCNT</strong> hôtellerie-restauration suisse. À signer <strong>chaque mois</strong> par le collaborateur et l'employeur, à conserver <strong>5 ans</strong>.
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
-                <div>
-                  <label style={pls.fieldLabel}>Collaborateur</label>
-                  <select style={pls.fieldInput} value={ccntEmployeeId || ''} onChange={e => setCcntEmployeeId(e.target.value)}>
-                    <option value="">Choisir…</option>
-                    {equipe.map(u => <option key={u.id} value={u.id} data-no-translate>{u.prenom} {u.nom}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label style={pls.fieldLabel}>Mois</label>
-                  <input type="month" style={pls.fieldInput} value={ccntMonth} onChange={e => setCcntMonth(e.target.value)} />
-                </div>
-              </div>
-              <div>
-                <label style={pls.fieldLabel}>Solde d'heures supp. reporté du mois précédent (h)</label>
-                <input type="number" step="0.25" style={pls.fieldInput} value={ccntSoldePrec} onChange={e => setCcntSoldePrec(parseFloat(e.target.value) || 0)} />
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                <div>
-                  <label style={pls.fieldLabel}>Vacances dues (jours)</label>
-                  <input type="number" step="0.5" style={pls.fieldInput} value={ccntVacances.solde} onChange={e => setCcntVacances({ ...ccntVacances, solde: parseFloat(e.target.value) || 0 })} />
-                </div>
-                <div>
-                  <label style={pls.fieldLabel}>Vacances prises ce mois (jours)</label>
-                  <input type="number" step="0.5" style={pls.fieldInput} value={ccntVacances.pris} onChange={e => setCcntVacances({ ...ccntVacances, pris: parseFloat(e.target.value) || 0 })} />
-                </div>
-                <div>
-                  <label style={pls.fieldLabel}>Jours de repos dus</label>
-                  <input type="number" step="0.5" style={pls.fieldInput} value={ccntJoursRepos.dus} onChange={e => setCcntJoursRepos({ ...ccntJoursRepos, dus: parseFloat(e.target.value) || 0 })} />
-                </div>
-                <div>
-                  <label style={pls.fieldLabel}>Jours de repos pris</label>
-                  <input type="number" step="0.5" style={pls.fieldInput} value={ccntJoursRepos.pris} onChange={e => setCcntJoursRepos({ ...ccntJoursRepos, pris: parseFloat(e.target.value) || 0 })} />
-                </div>
-                <div>
-                  <label style={pls.fieldLabel}>Jours fériés dus</label>
-                  <input type="number" step="0.5" style={pls.fieldInput} value={ccntJoursFeries.dus} onChange={e => setCcntJoursFeries({ ...ccntJoursFeries, dus: parseFloat(e.target.value) || 0 })} />
-                </div>
-                <div>
-                  <label style={pls.fieldLabel}>Jours fériés pris</label>
-                  <input type="number" step="0.5" style={pls.fieldInput} value={ccntJoursFeries.pris} onChange={e => setCcntJoursFeries({ ...ccntJoursFeries, pris: parseFloat(e.target.value) || 0 })} />
-                </div>
-              </div>
-              <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 6, flexWrap: 'wrap' }}>
-                <button style={pls.exportBtn} onClick={() => setShowCCNTModal(false)}>Annuler</button>
-                <button style={releveCcntPret ? pls.exportBtn : { ...pls.exportBtn, opacity: 0.5 }} onClick={() => exportCCNT('print')} disabled={!releveCcntPret}>Imprimer</button>
-                <button style={releveCcntPret ? pls.addBtn : { ...pls.addBtn, opacity: 0.5 }} onClick={() => exportCCNT('pdf')} disabled={!releveCcntPret}>Exporter en PDF</button>
-              </div>
-            </div>
-        </Fenetre>
-      )}
-
-      {/* ═════════ ZONE D'IMPRESSION CCNT (cachée, utilisée par PDFUtils) ═════════ */}
-      {(() => {
-        const data = buildCCNTData();
-        if (!data) return null;
-        return (
-          <div id="ccnt-print" style={ccnt.page}>
-            {/* Bloc 1 : identité */}
-            <div style={ccnt.bloc}>
-              <div style={ccnt.titreDoc}>Contrôle de la durée du travail</div>
-              <div style={ccnt.sousTitreDoc}>
-                Conformément aux articles 15 &amp; 21 CCNT hôtellerie-restauration suisse
-              </div>
-              <div style={ccnt.identiteGrille}>
-                <div><span style={ccnt.etiquette}>Établissement</span> {data.etab?.nom || '-'}</div>
-                <div><span style={ccnt.etiquette}>Adresse</span> {data.etab?.adresse || '-'}</div>
-                <div><span style={ccnt.etiquette}>Collaborateur</span> <span data-no-translate>{data.emp.prenom} {data.emp.nom}</span></div>
-                <div><span style={ccnt.etiquette}>Fonction</span> {data.emp.poste || demoData.roles[data.emp.role]?.label || '-'}</div>
-                <div><span style={ccnt.etiquette}>Mois</span> {data.moisLabel}</div>
-                <div><span style={ccnt.etiquette}>Durée hebdomadaire contractuelle</span> {data.heuresHebdo} h</div>
-              </div>
-            </div>
-
-            {/* Bloc 2 : tableau journalier */}
-            <table style={ccnt.table}>
-              <thead>
-                <tr>
-                  <th style={ccnt.th}>Date</th>
-                  <th style={ccnt.th}>Jour</th>
-                  <th style={ccnt.th}>Arrivée</th>
-                  <th style={ccnt.th}>Départ</th>
-                  <th style={ccnt.th}>Pause (min)</th>
-                  <th style={ccnt.th}>Heures prévues</th>
-                  <th style={ccnt.th}>Heures effectives</th>
-                  <th style={ccnt.th}>Observations</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.jours.map(j => (
-                  <tr key={j.date} style={j.isWeekend ? ccnt.ligneZebre : ccnt.ligneNormale}>
-                    <td style={ccntCell}>{String(j.jour).padStart(2, '0')}</td>
-                    <td style={ccntCell}>{j.dayName}</td>
-                    <td style={ccntCell}>{(j.shifts || []).map((sh, k) => <div key={k}>{sh.pointageDebut || sh.debut}</div>)}</td>
-                    <td style={ccntCell}>{(j.shifts || []).map((sh, k) => <div key={k}>{sh.pointageFin || sh.fin}</div>)}</td>
-                    <td style={ccntCell}>{j.shifts && j.shifts.length ? j.shifts.reduce((t, sh) => t + (sh.pause || 0), 0) : ''}</td>
-                    <td style={{ ...ccntCell, ...ccnt.valeur }}>{j.heuresPrev ? j.heuresPrev.toFixed(2) : ''}</td>
-                    <td style={{ ...ccntCell, ...ccnt.valeur }}>{j.heuresReel ? j.heuresReel.toFixed(2) : ''}</td>
-                    <td style={ccntCell}></td>
-                  </tr>
-                ))}
-                <tr style={ccnt.ligneTotal}>
-                  <td style={{ ...ccntCell, ...ccnt.etiquette }} colSpan={5}>Total du mois</td>
-                  <td style={{ ...ccntCell, ...ccnt.valeur }}>{data.totalPrev} h</td>
-                  <td style={{ ...ccntCell, ...ccnt.valeur }}>{data.totalMois} h</td>
-                  <td style={ccntCell}></td>
-                </tr>
-              </tbody>
-            </table>
-
-            {/* Bloc 3 : récapitulatif hebdomadaire (détection dépassement 42h/sem) */}
-            <div style={{ ...ccnt.bloc, fontSize: 11 }}>
-              <div style={ccnt.titreBloc}>Récapitulatif hebdomadaire</div>
-              <table style={ccnt.tableInterne}>
-                <thead>
-                  <tr>
-                    <th style={ccnt.th}>Semaine</th>
-                    <th style={ccnt.th}>Heures effectives</th>
-                    <th style={ccnt.th}>Dépassement {data.heuresHebdo}h</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.semaines.map((s, i) => (
-                    <tr key={i} style={i % 2 ? ccnt.ligneZebre : ccnt.ligneNormale}>
-                      <td style={ccntCell}>Du {s.debut} au {s.fin}</td>
-                      <td style={{ ...ccntCell, ...ccnt.valeur }}>{s.heures.toFixed(2)} h</td>
-                      <td style={{ ...ccntCell, ...(s.depassement > 0 ? ccnt.depassement : ccnt.valeur) }}>{s.depassement > 0 ? '+' + s.depassement.toFixed(2) + ' h' : '-'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Bloc 4 : soldes */}
-            <div style={{ ...ccnt.bloc, fontSize: 11 }}>
-              <div style={ccnt.titreBloc}>Communication mensuelle des soldes (art. 15 ch. 5 CCNT)</div>
-              <table style={ccnt.tableInterne}>
-                <tbody>
-                  <tr>
-                    <td style={{ ...ccntCell, width: '50%' }}>Solde d'heures supp. reporté du mois précédent</td>
-                    <td style={{ ...ccntCell, ...ccnt.valeur }}>{data.soldePrec} h</td>
-                  </tr>
-                  <tr style={ccnt.ligneZebre}>
-                    <td style={ccntCell}>Heures supplémentaires effectuées ce mois</td>
-                    <td style={{ ...ccntCell, ...ccnt.valeur }}>+{data.soldeHeuresSupp} h</td>
-                  </tr>
-                  <tr style={ccnt.ligneTotal}>
-                    <td style={{ ...ccntCell, ...ccnt.etiquette }}>Solde cumulé à fin {data.moisLabel}</td>
-                    <td style={{ ...ccntCell, ...ccnt.valeur }}>{data.soldeCumule} h</td>
-                  </tr>
-                  <tr><td style={ccntCell}>Vacances : solde dû</td><td style={{ ...ccntCell, ...ccnt.valeur }}>{data.vacances.solde} j</td></tr>
-                  <tr style={ccnt.ligneZebre}><td style={ccntCell}>Vacances : prises ce mois</td><td style={{ ...ccntCell, ...ccnt.valeur }}>{data.vacances.pris} j</td></tr>
-                  <tr><td style={ccntCell}>Jours de repos dus / pris</td><td style={{ ...ccntCell, ...ccnt.valeur }}>{data.joursRepos.dus} j / {data.joursRepos.pris} j</td></tr>
-                  <tr style={ccnt.ligneZebre}><td style={ccntCell}>Jours fériés dus / pris</td><td style={{ ...ccntCell, ...ccnt.valeur }}>{data.joursFeries.dus} j / {data.joursFeries.pris} j</td></tr>
-                </tbody>
-              </table>
-            </div>
-
-            {/* Bloc 5 : zone signatures */}
-            <div style={ccnt.bloc}>
-              <div style={ccnt.titreBloc}>Attestation et signatures</div>
-              <div style={{ marginBottom: 10, fontSize: 11, lineHeight: 1.5 }}>
-                Le/la soussigné(e) atteste avoir pris connaissance du présent décompte et confirme l'exactitude des heures enregistrées ci-dessus. Conformément à l'art. 21 ch. 4 CCNT, à défaut de signature mensuelle, les enregistrements personnels du collaborateur feront foi.
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, marginTop: 14 }}>
-                <div>
-                  <div style={ccnt.signatureLigne}></div>
-                  <div style={{ ...ccnt.etiquette, marginTop: 5 }}>Signature du collaborateur</div>
-                  <div style={{ fontSize: 11, marginTop: 8 }}>Date : _____________________</div>
-                </div>
-                <div>
-                  <div style={ccnt.signatureLigne}></div>
-                  <div style={{ ...ccnt.etiquette, marginTop: 5 }}>Signature et timbre de l'employeur</div>
-                  <div style={{ fontSize: 11, marginTop: 8 }}>Date : _____________________</div>
-                </div>
-              </div>
-            </div>
-
-            <div style={ccnt.mentionLegale}>
-              Document à conserver 5 ans minimum (art. 73 OLT 1, art. 21 CCNT)
-            </div>
-          </div>
-        );
-      })()}
+      <ReleveCcnt
+        ccntEmployeeId={ccntEmployeeId} ccntJoursFeries={ccntJoursFeries}
+        ccntJoursRepos={ccntJoursRepos} ccntMonth={ccntMonth} ccntSoldePrec={ccntSoldePrec}
+        ccntVacances={ccntVacances} demoData={demoData} equipe={equipe} etabId={etabId}
+        etablissement={etablissement} planning={planning} releveCcntPret={releveCcntPret}
+        setCcntEmployeeId={setCcntEmployeeId} setCcntJoursFeries={setCcntJoursFeries}
+        setCcntJoursRepos={setCcntJoursRepos} setCcntMonth={setCcntMonth}
+        setCcntSoldePrec={setCcntSoldePrec} setCcntVacances={setCcntVacances}
+        setShowCCNTModal={setShowCCNTModal} showCCNTModal={showCCNTModal}
+      />
 
       {/* ═══ « Dupliquer vers… » (depuis le mode sélection) ═══ */}
       {demultSources && (
