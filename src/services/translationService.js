@@ -15,6 +15,7 @@
 // ════════════════════════════════════════════════════════════════
 import { callAiProxy } from './aiProxy.js';
 import { supabase } from './supabase.js';
+import { toutesLesPages } from '../utils/lirePages.js';
 
 // Plafond de lignes rapatriées en une fois (aligné sur le cache local).
 const SHARED_LIMIT = 5000;
@@ -34,16 +35,19 @@ const SHARED_LIMIT = 5000;
 export async function fetchSharedTranslations(etablissementId, since, langue = 'en') {
   if (!etablissementId) return { pairs: [], latest: since || null };
 
-  let query = supabase
-    .from('traductions')
-    .select('source, cible, created_at')
-    .eq('etablissement_id', etablissementId)
-    .eq('langue', langue)
-    .order('created_at', { ascending: true })
-    .limit(SHARED_LIMIT);
-  if (since) query = query.gt('created_at', since);
-
-  const { data, error } = await query;
+  // Par pages : le serveur ne rend jamais plus de 1000 lignes par réponse.
+  // `gte` et non `gt` : les lignes d'un même envoi partagent leur heure, une
+  // coupure entre elles ne doit en perdre aucune. Une ligne déjà connue est
+  // sans effet, le cache garde sa première traduction.
+  const { data, error } = await toutesLesPages((de, a) => {
+    let query = supabase
+      .from('traductions')
+      .select('source, cible, created_at')
+      .eq('etablissement_id', etablissementId)
+      .eq('langue', langue);
+    if (since) query = query.gte('created_at', since);
+    return query.order('created_at', { ascending: true }).order('id', { ascending: true }).range(de, a);
+  }, { max: SHARED_LIMIT });
   if (error) throw new Error(error.message || 'Lecture du cache de traduction impossible.');
 
   const rows = data || [];

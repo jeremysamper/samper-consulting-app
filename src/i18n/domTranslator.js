@@ -57,10 +57,14 @@ export const TARGET_LANGS = ['en', 'es', 'de', 'it', 'pt'];
 // appareils déjà en English ne reperdent pas ce qu'ils ont traduit.
 const CACHE_KEY_PREFIX = 'sc_i18n_';
 const cacheKey = (lang) => `${CACHE_KEY_PREFIX}${lang}_v1`;
-// Repère de synchro du cache partagé : + id d'établissement pour l'anglais
-// (clé historique), + 'es_' + id pour l'espagnol, + 'de_' + id pour l'allemand,
-// + 'it_' + id pour l'italien, + 'pt_' + id pour le portugais.
+// Repère de synchro du cache partagé : SYNC_KEY + SYNC_VERSION, puis l'id
+// d'établissement pour l'anglais, 'es_' + id pour l'espagnol, 'de_' + id pour
+// l'allemand, 'it_' + id pour l'italien, 'pt_' + id pour le portugais.
+// v2 (16.12.2026) : la synchro d'avant s'arrêtait à 1000 lignes par ouverture
+// et perdait la fin d'un envoi coupé à la limite. Le repère neuf relit tout une
+// fois par appareil et par langue, ce qui rattrape les lignes perdues.
 const SYNC_KEY = 'sc_i18n_sync_';
+const SYNC_VERSION = 'v2_';
 const CACHE_MAX = 5000;      // entrées conservées en localStorage, par langue
 const BATCH_SIZE = 40;       // phrases par appel IA
 const MAX_BATCHES = 10;      // plafond par passe → 400 phrases max
@@ -158,7 +162,7 @@ async function ensureSharedCache(lang) {
   if (sharedLoaded.has(lang) || !etabId) return;
   sharedLoaded.add(lang);   // une seule tentative par langue, établissement et session
 
-  const key = SYNC_KEY + (lang === 'en' ? '' : `${lang}_`) + etabId;
+  const key = SYNC_KEY + SYNC_VERSION + (lang === 'en' ? '' : `${lang}_`) + etabId;
   const cache = memCaches[lang];
   try {
     const since = localStorage.getItem(key) || null;

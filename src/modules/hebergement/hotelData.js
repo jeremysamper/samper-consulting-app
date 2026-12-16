@@ -3,6 +3,7 @@ import { supabase } from '../../services/supabase.js';
 import { dbService } from '../../services/dbService.js';
 import { useReglageModifie } from '../../services/reglagesSignal.js';
 import { getDemoData } from '../../data/demoData.js';
+import { toutesLesPages } from '../../utils/lirePages.js';
 import { userDisplay } from '../../utils/userDisplay.js';
 import { zurichAjouterJours, zurichDateHeure, zurichMinuitIso } from '../../utils/zurichTime.js';
 import { ageAu, classeTaxe, statsPeriode } from './serieHotel.js';
@@ -327,10 +328,16 @@ export function useTableHotel(table, etabId, { map, filtres = [], cle = '', orde
 
     const reload = async () => {
       if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
-      let q = supabase.from(table).select('*').eq('etablissement_id', etabId);
-      for (const [col, op, val] of filtresRef.current) q = q[op](col, val);
-      for (const [col, asc] of orderRef.current) q = q.order(col, { ascending: asc !== false });
-      const { data, error } = await q.limit(limit);
+      // Par pages jusqu'à `limit` : le serveur ne rend jamais plus de 1000
+      // lignes par réponse, une limite plus haute était tronquée en silence.
+      // La clé de la ligne en dernier garde l'ordre stable d'une page à l'autre.
+      const { data, error } = await toutesLesPages((de, a) => {
+        let q = supabase.from(table).select('*').eq('etablissement_id', etabId);
+        for (const [col, op, val] of filtresRef.current) q = q[op](col, val);
+        for (const [col, asc] of orderRef.current) q = q.order(col, { ascending: asc !== false });
+        if (!orderRef.current.some(([col]) => col === colonneId)) q = q.order(colonneId);
+        return q.range(de, a);
+      }, { max: limit });
       if (!mounted) return;
       if (error) {
         if (RELATION_ABSENTE.has(error.code)) { setRows([]); setStatus('absent'); return; }
@@ -359,7 +366,7 @@ export function useTableHotel(table, etabId, { map, filtres = [], cle = '', orde
       if (retryTimer) clearTimeout(retryTimer);
       if (unsub) unsub();
     };
-  }, [table, etabId, cle, limit, actif]);
+  }, [table, etabId, cle, limit, actif, colonneId]);
 
   const reload = useCallback(() => reloadRef.current?.(), []);
   // Table réglée dans la page des réglages : un module resté monté la relit au
