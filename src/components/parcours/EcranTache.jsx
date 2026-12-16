@@ -28,7 +28,8 @@ export default function EcranTache({ titre, etat, onRetour, actions, children })
             </Btn>
           )}
           <div style={{ minWidth: 0 }}>
-            <div style={st.titre}>{titre}</div>
+            {/* Un titre pour le lecteur d'écran, sous le h1 de la coque (nom du module). */}
+            <h2 style={st.titre}>{titre}</h2>
             {etat && <div style={st.etat}>{etat}</div>}
           </div>
         </div>
@@ -45,6 +46,6 @@ const st = {
   // 44 px au toucher comme à la souris : c'est le bouton le plus pressé du module.
   retour: { minHeight: 44, flexShrink: 0 },
   // Titre d'écran : --t4, graisse --g2 (les titres de carte sont en --g3).
-  titre: { fontSize: 'var(--t4)', fontWeight: 'var(--g2)', fontFamily: 'var(--font)', color: 'var(--text)', lineHeight: 1.15, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  titre: { margin: 0, fontSize: 'var(--t4)', fontWeight: 'var(--g2)', fontFamily: 'var(--font)', color: 'var(--text)', lineHeight: 1.15, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
   etat: { fontSize: 12, color: 'var(--text2)', marginTop: 2, lineHeight: 1.4 },
 };

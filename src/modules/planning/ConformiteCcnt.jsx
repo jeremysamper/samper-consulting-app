@@ -108,7 +108,7 @@ export function PanneauCcnt({ constats, personnes, nomDe }) {
     <Panneau style={{ padding: 16, marginTop: 24 }}>
       <div data-ccnt-panneau="" data-ccnt-deplie={deplie ? '' : undefined} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '4px 16px' }}>
-          <div style={{ fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)' }}>Conformité CCNT</div>
+          <h3 style={{ margin: 0, fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)' }}>Conformité CCNT</h3>
           <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', flex: '1 1 auto', minWidth: 0 }}>
             <Compte n={infractions} un="infraction" plusieurs="infractions" niveau="infraction" />
             <Compte n={attentions} un="point d'attention" plusieurs="points d'attention" niveau="attention" />

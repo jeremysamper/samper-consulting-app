@@ -2,7 +2,8 @@ import React from 'react';
 import { getDemoData, canManageModule, getPermissionsForRole } from '../../data/demoData.js';
 import { alertLegacy, confirmLegacy, getBrowserWindow, notifyLegacy, readLegacyStorage } from '../../legacy/legacyApi.js';
 import { pdfUtils } from '../../services/pdf.js';
-import ShiftCell from './ShiftCell.jsx';
+import ShiftCell, { activable, LibellesHoraires, libellesHoraires } from './ShiftCell.jsx';
+import { useGrilleClavier } from './useGrilleClavier.js';
 import { ccnt, ccntCell, pls } from './Planning.styles.js';
 import { userDisplay } from '../../utils/userDisplay.js';
 import { dbService } from '../../services/dbService.js';
@@ -96,7 +97,9 @@ const pctJour = (p) => `${(Math.round(p * 1000) / 10).toLocaleString('fr-CH', { 
 // Un service « à pourvoir » (lot L5) : type, heures, et pourquoi il l'est.
 // Bouton quand qui gère le planning peut l'ouvrir pour le donner à
 // quelqu'un d'autre ; simple tuile sinon. Grille et vue du jour au téléphone.
-function ServiceAPourvoir({ shift, raison, qui, onOuvrir = null, style = null }) {
+// idJour (grille) : le bouton se nomme par son contenu puis par le jour de sa
+// colonne (aria-labelledby sur lui-même et sur l'en-tête du jour).
+function ServiceAPourvoir({ shift, raison, qui, onOuvrir = null, style = null, idJour = null }) {
   const contenu = (
     <>
       <span style={pls.aPourvoirType}>{typeHoraire(shift.typeShift).label}</span>
@@ -107,7 +110,7 @@ function ServiceAPourvoir({ shift, raison, qui, onOuvrir = null, style = null })
     </>
   );
   return onOuvrir ? (
-    <button type="button" style={{ ...pls.aPourvoirItem, cursor: 'pointer', ...style }} onClick={() => onOuvrir(shift)} data-service-a-pourvoir={raison}>
+    <button type="button" id={idJour ? `${idJour}-apv-${shift.id}` : undefined} aria-labelledby={idJour ? `${idJour}-apv-${shift.id} ${idJour}` : undefined} style={{ ...pls.aPourvoirItem, cursor: 'pointer', ...style }} onClick={() => onOuvrir(shift)} data-service-a-pourvoir={raison}>
       {contenu}
     </button>
   ) : (
@@ -908,6 +911,13 @@ const Planning = ({ user, etablissement, initialTab }) => {
   // par la carte du coût (onResume) ; null tant qu'il n'est pas calculé.
   const [resumeCout, setResumeCout] = React.useState(null);
 
+  // Grille lisible au clavier et au lecteur d'écran (lot B de l'audit du
+  // planning) : préfixe des ids de noms, libellés communs des cases, et un
+  // seul arrêt de tabulation pour qui peut agir sur la grille.
+  const idPl = React.useId();
+  const libelles = React.useMemo(() => libellesHoraires(`${idPl}lbl-`), [idPl]);
+  const clavier = useGrilleClavier(canWrite);
+
   // Loading guard APRÈS tous les hooks (sinon React error #310 : hooks appelés de manière conditionnelle)
   if (loading) return <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text2)' }}>Chargement…</div>;
 
@@ -1382,19 +1392,26 @@ const Planning = ({ user, etablissement, initialTab }) => {
                 const typeLabel = typeHoraire(shift.typeShift).label;
                 const clos = closDOffice(shift);
                 const statusLabel = enPoste ? 'En poste' : clos ? "Clos d'office" : shift.pointageFin ? 'Terminé' : shift.pointageDebut ? 'Arrivé' : null;
+                // Lot B de l'audit du planning : la carte s'ouvre aussi au clavier.
+                // Le geste est porté par l'heure et le nom (le lien du téléphone
+                // reste à part, hors du bouton) ; nom assemblé par aria-labelledby.
+                const ouvrable = !selectionMode && canWrite;
+                const idCarte = `${idPl}carte-${shift.id}`;
                 return (
-                  <div key={shift.id} style={{ ...pls.mobileCard, ...(fondMoment(shift.debut) ? { background: fondMoment(shift.debut), borderColor: 'transparent' } : null),...(selected ? pls.mobileCardSelected : {}) }} onClick={onCardClick}>
+                  <div key={shift.id} style={{ ...pls.mobileCard, ...(fondMoment(shift.debut) ? { background: fondMoment(shift.debut), borderColor: 'transparent' } : null),...(selected ? pls.mobileCardSelected : {}) }} onClick={selectionMode || canWrite ? onCardClick : undefined}>
                     {/* Bandeau de couleur à gauche, codé par rôle → scan des postes d'un coup d'œil */}
                     <div style={{ ...pls.mobileCardBand, background: roleColor }} />
                     <div style={pls.mobileCardBody}>
+                      <div style={pls.mobileCardGeste} {...(ouvrable ? { ...activable(onCardClick), 'aria-labelledby': `${libelles.modifier} ${idCarte}-nom ${idCarte}-heure${statusLabel ? ` ${idCarte}-etat` : ''}` } : null)}>
                       <div style={pls.mobileCardTop}>
                         {/* Heure = élément héros */}
-                        <span style={pls.mobileHour}>{shift.debut} à {shift.fin}</span>
+                        <span id={`${idCarte}-heure`} style={pls.mobileHour}>{shift.debut} à {shift.fin}</span>
                         {selectionMode
-                          ? <input type="checkbox" checked={!!selected} onChange={() => toggleShiftSelected(shift.id)} onClick={(e) => e.stopPropagation()} style={pls.mobileCheckbox} />
-                          : (statusLabel && <span style={{ ...pls.mobileStatus, background: enPoste ? 'var(--success-bg)' : shift.pointageFin && !clos ? 'var(--info-bg)' : 'var(--warning-bg)', color: enPoste ? 'var(--success-text)' : shift.pointageFin && !clos ? 'var(--info-text)' : 'var(--warning-text)' }}>{statusLabel}</span>)}
+                          ? <input type="checkbox" checked={!!selected} onChange={() => toggleShiftSelected(shift.id)} onClick={(e) => e.stopPropagation()} style={pls.mobileCheckbox} aria-labelledby={`${libelles.selection} ${idCarte}-nom ${idCarte}-heure`} />
+                          : (statusLabel && <span id={`${idCarte}-etat`} style={{ ...pls.mobileStatus, background: enPoste ? 'var(--success-bg)' : shift.pointageFin && !clos ? 'var(--info-bg)' : 'var(--warning-bg)', color: enPoste ? 'var(--success-text)' : shift.pointageFin && !clos ? 'var(--info-text)' : 'var(--warning-text)' }}>{statusLabel}</span>)}
                       </div>
-                      <div style={pls.mobileName} data-no-translate>{emp.name}</div>
+                      <div id={`${idCarte}-nom`} style={pls.mobileName} data-no-translate>{emp.name}</div>
+                      </div>
                       <PhoneLink tel={phones[shift.userId]} style={pls.mobilePhone} />
                       <div style={pls.mobileMeta}>
                         <span style={{ ...pls.mobileChip, color: 'var(--text2)', borderColor: roleColor }}>{typeLabel}{shift.poste ? `, ${shift.poste}` : ''}</span>
@@ -1608,6 +1625,10 @@ const Planning = ({ user, etablissement, initialTab }) => {
     origineId: glisse && glisse.phase === 'glisse' ? glisse.horaireId : null,
     souleveId: glisse && glisse.phase === 'arme' ? glisse.horaireId : null,
   } : null;
+  // Lignes de la grille de la semaine (lot B) : chacune sa grille CSS, aux
+  // mêmes colonnes ; des cases d'un tableau pour qui ne fait que lire.
+  const rangeeGrille = { ...pls.grid, gridTemplateColumns: `200px repeat(${DAYS.length}, minmax(90px,1fr))` };
+  const celluleGrille = canWrite ? 'gridcell' : 'cell';
 
   return (
     <div style={pls.root} className="pl-ecran">
@@ -1714,6 +1735,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
         // carte détaillée du coût et la conformité dessous. « À traiter » est
         // une pilule de la barre (fenêtre).
         <div className="pl-planning">
+        <LibellesHoraires libelles={libelles} />
         <div className="pl-planning-grille">
         <div className="pl-planning-principal">
         {isMobile ? renderMobilePlanning() : (
@@ -1729,7 +1751,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
               <div style={pls.semaineGrille}>
                 <div style={pls.weekNav}>
                   <button className="touch-target no-print" style={pls.navArrow} onClick={() => shiftWeek(-1)} title="Semaine précédente" aria-label="Semaine précédente">‹</button>
-                  <span style={pls.weekLabel}>Semaine du {weekRangeLabel}</span>
+                  <span id={`${idPl}semaine`} style={pls.weekLabel}>Semaine du {weekRangeLabel}</span>
                   <button className="touch-target no-print" style={pls.navArrow} onClick={() => shiftWeek(1)} title="Semaine suivante" aria-label="Semaine suivante">›</button>
                 </div>
                 <button className="no-print" style={pls.smallBtn} onClick={goToCurrentWeek}>Aujourd'hui</button>
@@ -1754,24 +1776,39 @@ const Planning = ({ user, etablissement, initialTab }) => {
                 doigt. Pas de data-no-edge-swipe : un horaire n'est jamais sous
                 la bande du bord (colonne des noms collée à gauche, 200 px), et
                 le retour par le bord doit rester possible sur la grille. */}
-            <div style={{ overflowX: 'auto' }} ref={glisser.zoneRef}>
-              <div style={{ ...pls.grid, gridTemplateColumns: `200px repeat(${DAYS.length}, minmax(90px,1fr))`, minWidth: 200 + DAYS.length * 90 }}>
-                <div style={pls.empColHeader} />
+            <div style={{ overflowX: 'auto', scrollPaddingLeft: 200 }} ref={glisser.zoneRef}>
+              {/* Lot B de l'audit du planning : une grille au sens du lecteur
+                  d'écran (un tableau en lecture seule), une ligne par personne,
+                  les en-têtes de jour et de personne. Chaque ligne est sa propre
+                  grille CSS aux mêmes colonnes : le dessin reste celui d'une
+                  seule grille. Un seul arrêt de tabulation, les flèches d'une
+                  case à l'autre (useGrilleClavier). */}
+              <div
+                role={canWrite ? 'grid' : 'table'}
+                aria-labelledby={`${idPl}semaine`}
+                ref={clavier.ref}
+                onKeyDown={clavier.onKeyDown}
+                onFocus={clavier.onFocus}
+                style={{ minWidth: 200 + DAYS.length * 90 }}
+              >
+                <div role="row" style={rangeeGrille}>
+                <div role="columnheader" style={pls.empColHeader}><span style={pls.horsEcran}>Équipe</span></div>
                 {DAYS.map(d => {
                   const ferme = libelleFermeture(d.date);
                   return (
-                    <div key={d.date} style={pls.dayHeader} data-jour-ferme={ferme ? '' : undefined}>
-                      <div style={{ fontSize: 'var(--t1)', fontWeight: 'var(--g3)' }}>{d.label}</div>
+                    <div key={d.date} role="columnheader" style={pls.dayHeader} data-jour-ferme={ferme ? '' : undefined}>
+                      <div id={`${idPl}jour-${d.date}`} style={{ fontSize: 'var(--t1)', fontWeight: 'var(--g3)' }}>{d.label}</div>
                       {ferme && <div style={{ fontSize: 'var(--t1)', fontWeight: 'var(--g1)', color: 'var(--text3)' }}>{ferme}</div>}
                     </div>
                   );
                 })}
+                </div>
                 {/* À pourvoir : services d'une personne absente ce jour-là, ou
                     proposés à l'échange et pas encore repris. Toucher un
                     service ouvre sa fiche pour le donner à quelqu'un d'autre. */}
                 {(canWrite || nbAPourvoir > 0) && (
-                  <>
-                    <div style={pls.empCol} data-a-pourvoir="">
+                  <div role="row" style={rangeeGrille}>
+                    <div role="rowheader" style={pls.empCol} data-a-pourvoir="">
                       <div style={pls.aPourvoirPicto} aria-hidden="true">+</div>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={pls.empName}>À pourvoir</div>
@@ -1783,7 +1820,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
                       </div>
                     </div>
                     {DAYS.map(d => (
-                      <div key={d.date} style={pls.aPourvoirCase} data-a-pourvoir-jour={d.date}>
+                      <div key={d.date} role={celluleGrille} style={pls.aPourvoirCase} data-a-pourvoir-jour={d.date}>
                         {(aPourvoir[d.date] || []).map(({ shift, raison }) => (
                           <ServiceAPourvoir
                             key={shift.id}
@@ -1791,15 +1828,20 @@ const Planning = ({ user, etablissement, initialTab }) => {
                             raison={raison}
                             qui={prenomDe(shift.userId)}
                             onOuvrir={canWrite && !selectionMode && !remplissage ? openEditShift : null}
+                            idJour={`${idPl}jour-${d.date}`}
                           />
                         ))}
                       </div>
                     ))}
-                  </>
+                  </div>
                 )}
                 {enSections(lignesGrille, e => e.id).map(sec => (
                   <React.Fragment key={sec.id || 'tous'}>
-                  {sec.nom && <div style={pls.groupeTitreGrille}>{sec.nom} <span style={pls.groupeCompte}>{sec.items.length}</span></div>}
+                  {sec.nom && (
+                    <div role="row" style={rangeeGrille}>
+                      <div role={celluleGrille} aria-colspan={DAYS.length + 1} style={pls.groupeTitreGrille}>{sec.nom} <span style={pls.groupeCompte}>{sec.items.length}</span></div>
+                    </div>
+                  )}
                   {sec.items.map(emp => {
                   const role = demoData.roles[emp.role];
                   const totalHours = weeklyHoursByUser[emp.id] || 0;
@@ -1810,11 +1852,11 @@ const Planning = ({ user, etablissement, initialTab }) => {
                   // au-delà (heures supplémentaires).
                   const dues = duesDe(emp.id);
                   return (
-                    <React.Fragment key={emp.id}>
-                      <div style={pls.empCol}>
+                    <div key={emp.id} role="row" style={rangeeGrille}>
+                      <div role="rowheader" style={pls.empCol}>
                         <div style={{ ...pls.empAvatar, background: 'var(--surface2)', color: 'var(--text2)' }}>{emp.avatar}</div>
                         <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={pls.empName} data-no-translate>{emp.prenom} {emp.nom}</div>
+                          <div id={`${idPl}nom-${emp.id}`} style={pls.empName} data-no-translate>{emp.prenom} {emp.nom}</div>
                           {role?.label && <div style={pls.ligneSous}>{role.label}</div>}
                           <div style={pls.ligneHeures} data-heures-contrat={dues?.base || ''}>
                             <span style={{ ...pls.heuresPrevues, color: teinteHeures(totalHours, dues?.heures) }} data-no-translate>{dureeLisible(totalHours)}</span>
@@ -1833,12 +1875,12 @@ const Planning = ({ user, etablissement, initialTab }) => {
                         const cle = cleCase(emp.id, d.date);
                         const vise = glisser.glisse && glisser.glisse.cle === cle ? glisser.glisse.etat : null;
                         return (
-                          <div key={d.date} data-planning-case={cle} data-etat-depot={vise || undefined} style={vise ? { ...pls.dayCell, ...pls.caseVisee[vise] } : pls.dayCell}>
-                            <ShiftCell key={`${emp.id}-${d.date}`} userId={emp.id} date={d.date} getShiftsDay={getShiftsDay} canWrite={canWrite} openAddPrefill={openAddPrefill} openEditShift={openEditShift} calcHeures={calcHeures} selectionMode={selectionMode} selectedIds={selectedIds} toggleShiftSelected={toggleShiftSelected} absence={absenceDe(absencesVisibles, emp.id, d.date)} onRemplir={remplissage && canWrite ? remplirCase : null} glisser={glisserCase} pied={<MarqueCcnt constats={constatsCcntCase.get(cleCaseCcnt(emp.id, d.date))} />}/>
+                          <div key={d.date} role={celluleGrille} data-planning-case={cle} data-etat-depot={vise || undefined} style={vise ? { ...pls.dayCell, ...pls.caseVisee[vise] } : pls.dayCell}>
+                            <ShiftCell key={`${emp.id}-${d.date}`} userId={emp.id} date={d.date} getShiftsDay={getShiftsDay} canWrite={canWrite} openAddPrefill={openAddPrefill} openEditShift={openEditShift} calcHeures={calcHeures} selectionMode={selectionMode} selectedIds={selectedIds} toggleShiftSelected={toggleShiftSelected} absence={absenceDe(absencesVisibles, emp.id, d.date)} onRemplir={remplissage && canWrite ? remplirCase : null} glisser={glisserCase} pied={<MarqueCcnt constats={constatsCcntCase.get(cleCaseCcnt(emp.id, d.date))} />} idNom={`${idPl}nom-${emp.id}`} idJour={`${idPl}jour-${d.date}`} libelles={libelles}/>
                           </div>
                         );
                       })}
-                    </React.Fragment>
+                    </div>
                   );
                 })}
                   </React.Fragment>
@@ -1846,13 +1888,14 @@ const Planning = ({ user, etablissement, initialTab }) => {
                 {/* Pied : total du jour. Les heures pour tous ; le coût et sa
                     part des ventes pour qui voit le coût du personnel, jamais
                     imprimés. */}
-                <div style={pls.piedCol} data-pied-grille="">
+                <div role="row" style={rangeeGrille}>
+                <div role="rowheader" style={pls.piedCol} data-pied-grille="">
                   <div style={pls.piedTitre}>Total du jour</div>
                 </div>
                 {DAYS.map(d => {
                   const c = voitCoutPersonnel && coutJours ? coutJours[d.date] : null;
                   return (
-                    <div key={d.date} style={pls.piedCase} data-pied-jour={d.date}>
+                    <div key={d.date} role={celluleGrille} style={pls.piedCase} data-pied-jour={d.date}>
                       {c && c.minutes > 0 && (
                         <div style={pls.piedCout} className="no-print" data-pied-cout="" data-no-translate>CHF {chfEntier(c.cout)}</div>
                       )}
@@ -1870,6 +1913,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
                     </div>
                   );
                 })}
+                </div>
               </div>
             </div>
             {/* Comment déplacer un horaire, sous la grille : la tête de la carte
@@ -2045,18 +2089,19 @@ const Planning = ({ user, etablissement, initialTab }) => {
       {showEditModal && editForm && (
         <Fenetre id="planning-horaire" titre={editForm.id ? 'Modifier l\'horaire' : 'Nouvel horaire'} onClose={() => setShowEditModal(false)} largeur={460}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {/* Chaque champ est relié à son libellé (lot B de l'audit du planning). */}
               <div>
-                <label style={pls.fieldLabel}>Employé</label>
-                <select style={pls.fieldInput} value={editForm.userId} onChange={e => setEditForm({ ...editForm, userId: e.target.value })}>
+                <label htmlFor={`${idPl}h-employe`} style={pls.fieldLabel}>Employé</label>
+                <select id={`${idPl}h-employe`} style={pls.fieldInput} value={editForm.userId} onChange={e => setEditForm({ ...editForm, userId: e.target.value })}>
                   <option value="">Sélectionner…</option>
                   {employees.map(e => <option key={e.id} value={e.id} data-no-translate>{e.prenom} {e.nom}{demoData.roles[e.role]?.label ? ` (${demoData.roles[e.role].label})` : ''}</option>)}
                 </select>
               </div>
               <div>
-                <label style={pls.fieldLabel}>Type de service</label>
+                <label id={`${idPl}h-type`} style={pls.fieldLabel}>Type de service</label>
                 {/* Le type règle aussi les heures, d'après le premier modèle de ce
                     type de l'établissement ; elles restent modifiables dessous. */}
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <div role="group" aria-labelledby={`${idPl}h-type`} style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                   {Object.entries(TYPES_HORAIRE).map(([id, t]) => {
                     const actif = (editForm.typeShift || 'simple') === id;
                     return (
@@ -2081,17 +2126,17 @@ const Planning = ({ user, etablissement, initialTab }) => {
                 </div>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr 1fr', gap: 10 }}>
-                <div><label style={pls.fieldLabel}>Date</label><input type="date" style={pls.fieldInput} value={editForm.date} onChange={e => setEditForm({ ...editForm, date: e.target.value })} /></div>
-                <div><label style={pls.fieldLabel}>Début</label><input type="time" style={pls.fieldInput} value={editForm.debut} onChange={e => setEditForm({ ...editForm, debut: e.target.value })} /></div>
-                <div><label style={pls.fieldLabel}>Fin</label><input type="time" style={pls.fieldInput} value={editForm.fin} onChange={e => setEditForm({ ...editForm, fin: e.target.value })} /></div>
+                <div><label htmlFor={`${idPl}h-date`} style={pls.fieldLabel}>Date</label><input id={`${idPl}h-date`} type="date" style={pls.fieldInput} value={editForm.date} onChange={e => setEditForm({ ...editForm, date: e.target.value })} /></div>
+                <div><label htmlFor={`${idPl}h-debut`} style={pls.fieldLabel}>Début</label><input id={`${idPl}h-debut`} type="time" style={pls.fieldInput} value={editForm.debut} onChange={e => setEditForm({ ...editForm, debut: e.target.value })} /></div>
+                <div><label htmlFor={`${idPl}h-fin`} style={pls.fieldLabel}>Fin</label><input id={`${idPl}h-fin`} type="time" style={pls.fieldInput} value={editForm.fin} onChange={e => setEditForm({ ...editForm, fin: e.target.value })} /></div>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                <div><label style={pls.fieldLabel}>Pause (min)</label><input type="number" min="0" step="5" style={pls.fieldInput} value={editForm.pause} onChange={e => setEditForm({ ...editForm, pause: Number(e.target.value) })} /></div>
-                <div><label style={pls.fieldLabel}>Statut</label><select style={pls.fieldInput} value={editForm.statut} onChange={e => setEditForm({ ...editForm, statut: e.target.value })}>
+                <div><label htmlFor={`${idPl}h-pause`} style={pls.fieldLabel}>Pause (min)</label><input id={`${idPl}h-pause`} type="number" min="0" step="5" style={pls.fieldInput} value={editForm.pause} onChange={e => setEditForm({ ...editForm, pause: Number(e.target.value) })} /></div>
+                <div><label htmlFor={`${idPl}h-statut`} style={pls.fieldLabel}>Statut</label><select id={`${idPl}h-statut`} style={pls.fieldInput} value={editForm.statut} onChange={e => setEditForm({ ...editForm, statut: e.target.value })}>
                   <option value="confirmé">Confirmé</option><option value="modifié">Modifié</option><option value="en attente">En attente</option>
                 </select></div>
               </div>
-              <div><label style={pls.fieldLabel}>Poste / Tâche</label><input type="text" style={pls.fieldInput} value={editForm.poste} placeholder="Ex : Cuisine, Salle…" onChange={e => setEditForm({ ...editForm, poste: e.target.value })} /></div>
+              <div><label htmlFor={`${idPl}h-poste`} style={pls.fieldLabel}>Poste / Tâche</label><input id={`${idPl}h-poste`} type="text" style={pls.fieldInput} value={editForm.poste} placeholder="Ex : Cuisine, Salle…" onChange={e => setEditForm({ ...editForm, poste: e.target.value })} /></div>
               <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)' }}>Durée : <strong>{dureeLisible(calcHeures(editForm.debut, editForm.fin, editForm.pause))}</strong></div>
               {/* Contrôle de la saisie (controleHoraire.js) : un chevauchement est
                   refusé à l'enregistrement, une absence est dite avant. */}

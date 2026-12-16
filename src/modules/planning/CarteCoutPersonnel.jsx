@@ -120,7 +120,7 @@ function CarteCoutPersonnel({ etablissement, debut, fin, shifts, aujourdhui, nom
 
   const titre = (
     <div style={st.entete}>
-      <div style={st.titre}>Coût du personnel</div>
+      <h3 style={st.titre}>Coût du personnel</h3>
       <div style={st.semaine}>
         {jours.length > 7
           ? <><span>Du</span> <Jour iso={debut} /> <span>au</span> <Jour iso={fin} /></>
@@ -255,7 +255,7 @@ export default function CarteCoutPersonnelGardee(props) {
 const st = {
   carte: { padding: 16, marginTop: 24, display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0, maxWidth: '100%' },
   entete: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: '4px 16px' },
-  titre: { fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)' },
+  titre: { margin: 0, fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)' },
   semaine: { fontSize: 'var(--t1)', color: 'var(--text2)' },
   chiffres: { display: 'flex', flexWrap: 'wrap', gap: '12px 32px' },
   chiffre: { display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 },
