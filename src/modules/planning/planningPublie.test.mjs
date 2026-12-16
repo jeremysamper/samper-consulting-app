@@ -117,7 +117,8 @@ test('messagePublication : textes, lien et étiquette', () => {
   assert.equal(p2.tag, 'planning-2-20270301');
   assert.equal(messagePublication({ etablissement_id: 'etab-2', semaine: '2027-03-01', numero: 1 }, null).corps,
     'Votre horaire de la semaine du 1er mars est en ligne.');
-  for (const m of [p1, p2]) assert.doesNotMatch(m.titre + m.corps, /[–—·]/);
+  const interdits = new RegExp(`[${String.fromCharCode(0x2013, 0x2014, 0xb7)}]`);
+  for (const m of [p1, p2]) assert.doesNotMatch(m.titre + m.corps, interdits);
 });
 
 // ── Déroulé de l'envoi, sur une base simulée ──────────────────────────────
