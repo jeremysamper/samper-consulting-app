@@ -7116,7 +7116,7 @@ export const UI_GLOSSARY_IT = {
   "Sans modèle": "Senza modello",
   "Lecture des ventes…": "Lettura delle vendite…",
   "Quantités tirées des ventes de la Caisse, sur les 14 derniers jours.": "Quantità tratte dalle vendite della Cassa, sugli ultimi 14 giorni.",
-  "Quantités tirées de Ventes POS, sur les 14 derniers jours.": "Quantità tratte da Vendite POS, sugli ultimi 14 giorni.",
+  "Quantités tirées de la caisse Lightspeed, sur les 14 derniers jours.": "Quantità tratte dalla cassa Lightspeed, sugli ultimi 14 giorni.",
   "Jours comparables trouvés :": "Giorni confrontabili trovati:",
   "Moins de deux jours comparables : la moyenne porte sur tous les jours vendus.": "Meno di due giorni confrontabili: la media riguarda tutti i giorni venduti.",
   "Articles vendus sans fiche reliée :": "Articoli venduti senza scheda collegata:",

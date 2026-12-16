@@ -44,7 +44,6 @@ const loadPlanning = () => import('./planning/Planning.jsx');
 const loadRecettes = () => import('./recettes/Recettes.jsx');
 const loadRoles = () => import('./roles/Roles.jsx');
 const loadPrevisions = () => import('./previsions/Previsions.jsx');
-const loadVentesPos = () => import('./pos/VentesPos.jsx');
 // Caisse v1 : prise de commande en salle, bons vers le KDS, ventes directes.
 const loadCaisse = () => import('./caisse/Caisse.jsx');
 // Carte des boissons (22.11.2026) : cartes de boissons, formats et prix.
@@ -93,7 +92,6 @@ const Planning = lazy(loadPlanning);
 const Recettes = lazy(loadRecettes);
 const Roles = lazy(loadRoles);
 const Previsions = lazy(loadPrevisions);
-const VentesPos = lazy(loadVentesPos);
 const Caisse = lazy(loadCaisse);
 const CarteBoissons = lazy(loadBoissons);
 const BonsCadeauxModule = lazy(loadBonsCadeaux);
@@ -447,12 +445,6 @@ export default function LegacyModuleHost({
       // consultant, patron, resp_cuisine, serveur et hote.
       return peutOuvrirPage('boissons', user, permissions)
         ? wrap('Carte des boissons', <CarteBoissons user={user} etablissement={etablissement} legacyVersion={legacyVersion} />)
-        : accessDenied;
-    }
-    case 'pos': {
-      const VentesPosComponent = VentesPos;
-      return peutOuvrirPage('pos', user, permissions)
-        ? wrap('Ventes POS', <VentesPosComponent user={user} etablissement={etablissement} />)
         : accessDenied;
     }
     case 'commande': {

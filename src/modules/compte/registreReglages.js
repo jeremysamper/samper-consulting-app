@@ -76,7 +76,6 @@ export const GROUPES = [
 export const MODULES = {
   caisse: 'Caisse',
   kds: 'KDS',
-  pos: 'Ventes POS',
   planning: 'Planning',
   previsions: 'Réservations',
   inventaire: 'Inventaire',

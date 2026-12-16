@@ -44,7 +44,6 @@ const AVANT = {
   parametres: consultant,
   roles: consultant,
   caisse: stricte('caisse'),
-  pos: ouverte('pos'),
   commande: ouverte('commande'),
   mep: ouverte('mep'),
   kds: (u, p) => ['consultant', 'resp_cuisine', 'cuisinier'].includes(u.role) && p.kds !== false,

@@ -135,7 +135,7 @@ export default function PreparerDemain({ etablissement, user, onClose, onCreee }
                 </>
               ) : ventes.source === 'pos' ? (
                 <>
-                  <span>Quantités tirées de Ventes POS, sur les 14 derniers jours.</span>
+                  <span>Quantités tirées de la caisse Lightspeed, sur les 14 derniers jours.</span>
                   {ventes.nonRelies > 0 && <>{' '}<span style={st.insecable}><span>Articles de la caisse sans fiche reliée :</span> <span data-no-translate="">{ventes.nonRelies}</span></span></>}
                 </>
               ) : <span>Il n'y a pas encore de ventes à comparer. Seules les lignes du modèle sont proposées.</span>}

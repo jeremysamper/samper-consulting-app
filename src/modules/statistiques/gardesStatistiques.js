@@ -37,8 +37,6 @@ export const GARDES_ECRANS = {
   // Comptabilité : la direction ou qui règle les factures.
   comptabilite: ({ role, permissions, etablissement }) => isModuleActiveForEtab(etablissement, 'comptabilite')
     && permissions?.comptabilite === true && (estDirection(role) || peutReglerFactures(role)),
-  // Meilleures ventes de Ventes POS : qui ouvre le module.
-  pos: (ctx) => ecranOuvert('pos', ctx),
   // Registre des bons cadeaux hors caisse : le module Bons cadeaux, la
   // direction (onglet « Registre du mois »), dans une maison sans Caisse
   // Jouanet (sinon la famille Caisse porte déjà les bons).
@@ -47,7 +45,7 @@ export const GARDES_ECRANS = {
 
 // Familles dont l'écran d'analyse est devenu un raccourci (S3), puis une
 // analyse du module (14.11.2026, la tuile « Rapports » de la caisse comprise).
-export const FAMILLES_A_RACCOURCI = ['achats', 'comptabilite', 'reservations', 'pos', 'caisse'];
+export const FAMILLES_A_RACCOURCI = ['achats', 'comptabilite', 'reservations', 'caisse'];
 
 // La page Statistiques : la clé, ou un écran d'analyse parti vers elle.
 export function peutOuvrirStatistiques(user, permissions, etablissement) {

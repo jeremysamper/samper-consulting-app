@@ -7382,7 +7382,7 @@ export const UI_GLOSSARY = {
   "Sans modèle": "No template",
   "Lecture des ventes…": "Reading sales…",
   "Quantités tirées des ventes de la Caisse, sur les 14 derniers jours.": "Quantities drawn from the Register sales, over the last 14 days.",
-  "Quantités tirées de Ventes POS, sur les 14 derniers jours.": "Quantities drawn from POS sales, over the last 14 days.",
+  "Quantités tirées de la caisse Lightspeed, sur les 14 derniers jours.": "Quantities drawn from the Lightspeed till, over the last 14 days.",
   "Jours comparables trouvés :": "Comparable days found:",
   "Moins de deux jours comparables : la moyenne porte sur tous les jours vendus.": "Fewer than two comparable days: the average covers every day with sales.",
   "Articles vendus sans fiche reliée :": "Items sold without a linked recipe card:",

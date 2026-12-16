@@ -1,7 +1,9 @@
 // ================================================================
 // LightspeedConnectWizard - Assistant de connexion Lightspeed
 //
-// Modal pas-à-pas ouvert depuis PosConnectionBar (module Ventes POS).
+// Modal pas-à-pas ouvert depuis Réglages, rubrique Connexions (BlocLightspeed
+// de SectionConnexions). Le module Ventes POS est retiré depuis le 16.12.2026 :
+// ce dossier ne garde que la liaison Lightspeed, lue par le KDS et les Réglages.
 // Trois étapes + écran de confirmation :
 //   1. Autoriser   : popup OAuth Lightspeed (résultat via postMessage)
 //   2. Restaurant  : choix de la location si le compte en a plusieurs
@@ -15,7 +17,7 @@
 //               récupérer la liste des restaurants puis étape 2
 //
 // Le wizard possède son propre listener postMessage pendant qu'il est
-// monté ; PosConnectionBar n'écoute plus le popup et recharge le statut
+// monté ; la rubrique Connexions n'écoute pas le popup et recharge le statut
 // à la fermeture (onClose({ imported })).
 // ================================================================
 import { Fragment, useState, useEffect } from 'react';

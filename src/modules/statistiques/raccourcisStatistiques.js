@@ -15,7 +15,7 @@ const DOUZE_MOIS = { periode: 'douze_mois', pas: 'mois' };
 
 // Ordre des pilules d'analyses, en tête du module (14.11.2026 : les tuiles et
 // onglets d'origine sont partis des modules, ces analyses s'ouvrent d'ici).
-export const ORDRE_ANALYSES = ['caisse', 'reservations', 'achats', 'comptabilite', 'marges', 'pos'];
+export const ORDRE_ANALYSES = ['caisse', 'reservations', 'achats', 'comptabilite', 'marges'];
 
 export const RACCOURCIS = {
   // Caisse, « Rapports » : les chiffres de la caisse sur le graphique (mêmes
@@ -126,24 +126,6 @@ export const RACCOURCIS = {
           { titre: 'Régimes', mesures: ['reservations.tags_regime', 'reservations.tags_regime_couverts'], ventilation: 'valeur' },
         ],
         graphiques: [{ mesures: ['reservations.clients_venus'] }] },
-    ],
-  },
-  // Ventes POS, « Meilleures et moins bonnes ventes » : tous les plats vendus,
-  // du plus vendu au moins vendu, sur les 7, 14 ou 30 jours finis hier, avec
-  // la période d'avant et l'écart, comme l'ancien classement de Ventes POS, parti en S3.
-  pos: {
-    famille: 'pos',
-    libelle: 'Ventes POS',
-    vues: [
-      { id: 'j7', libelle: '7 jours', periode: { id: 'libre', jours: 7 }, pas: 'jour', comparaison: 'precedente',
-        tableaux: [{ titre: 'Plats vendus', mesures: ['pos.qte'], ventilation: 'plat', tri: 'decroissant', comparaison: true }],
-        graphiques: [{ mesures: ['pos.qte'], ventilation: 'plat' }] },
-      { id: 'j14', libelle: '14 jours', periode: { id: 'libre', jours: 14 }, pas: 'jour', comparaison: 'precedente',
-        tableaux: [{ titre: 'Plats vendus', mesures: ['pos.qte'], ventilation: 'plat', tri: 'decroissant', comparaison: true }],
-        graphiques: [{ mesures: ['pos.qte'], ventilation: 'plat' }] },
-      { id: 'j30', libelle: '30 jours', periode: { id: 'libre', jours: 30 }, pas: 'jour', comparaison: 'precedente',
-        tableaux: [{ titre: 'Plats vendus', mesures: ['pos.qte'], ventilation: 'plat', tri: 'decroissant', comparaison: true }],
-        graphiques: [{ mesures: ['pos.qte'], ventilation: 'plat' }] },
     ],
   },
   // Factures & achats, « Analyses des dépenses » : quatre vues pour ses blocs

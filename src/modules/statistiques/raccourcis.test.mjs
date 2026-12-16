@@ -147,15 +147,13 @@ test('tableau dense : une même ventilation, ou des valeurs d\'aujourd\'hui aux 
   assert.equal(nettoyerVue({ ...base, tableau: { mesures: ['q'], ventilation: 'plat' } }, visibles, AUJ).tableaux.length, 1);
 });
 
-test('meilleures ventes de la caisse : N jours finis hier, comparés aux N jours précédents (ancien classement de Ventes POS)', async () => {
+test('période glissante : N jours finis hier, comparés aux N jours précédents', async () => {
   const { bornesDe, bornesDeComparaison, nettoyerVue } = await import('./vueStatistiques.js');
-  const { demandeRaccourci } = await import('./raccourcisStatistiques.js');
-  const p = demandeRaccourci('pos').periode;
-  assert.deepEqual(p, { id: 'libre', jours: 7 });
+  const p = { id: 'libre', jours: 7 };
   const b = bornesDe(p, '2026-11-13');
   assert.deepEqual(b, { debut: '2026-11-06', fin: '2026-11-12' });
   assert.deepEqual(bornesDeComparaison(b, 'precedente'), { debut: '2026-10-30', fin: '2026-11-05' });
-  assert.deepEqual(bornesDe(demandeRaccourci('pos', 'j30').periode, '2026-11-13'), { debut: '2026-10-14', fin: '2026-11-12' });
+  assert.deepEqual(bornesDe({ id: 'libre', jours: 30 }, '2026-11-13'), { debut: '2026-10-14', fin: '2026-11-12' });
   // Des dates choisies l'emportent sur la période glissante.
   assert.deepEqual(bornesDe({ id: 'libre', jours: 7, debut: '2026-11-01', fin: '2026-11-03' }, '2026-11-13'), { debut: '2026-11-01', fin: '2026-11-03' });
   // Une vue enregistrée garde la période glissante et la colonne d'avant.

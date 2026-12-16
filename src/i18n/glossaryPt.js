@@ -7122,7 +7122,7 @@ export const UI_GLOSSARY_PT = {
   "Sans modèle": "Sem modelo",
   "Lecture des ventes…": "A ler as vendas…",
   "Quantités tirées des ventes de la Caisse, sur les 14 derniers jours.": "Quantidades tiradas das vendas da Caixa, nos últimos 14 dias.",
-  "Quantités tirées de Ventes POS, sur les 14 derniers jours.": "Quantidades tiradas das Vendas POS, nos últimos 14 dias.",
+  "Quantités tirées de la caisse Lightspeed, sur les 14 derniers jours.": "Quantidades tiradas da caixa Lightspeed, nos últimos 14 dias.",
   "Jours comparables trouvés :": "Dias comparáveis encontrados:",
   "Moins de deux jours comparables : la moyenne porte sur tous les jours vendus.": "Menos de dois dias comparáveis: a média abrange todos os dias vendidos.",
   "Articles vendus sans fiche reliée :": "Artigos vendidos sem ficha associada:",

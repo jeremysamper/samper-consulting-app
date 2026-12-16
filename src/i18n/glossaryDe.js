@@ -7312,7 +7312,7 @@ export const UI_GLOSSARY_DE = {
   "Sans modèle": "Ohne Vorlage",
   "Lecture des ventes…": "Verkäufe werden gelesen…",
   "Quantités tirées des ventes de la Caisse, sur les 14 derniers jours.": "Mengen aus den Verkäufen der Kasse, über die letzten 14 Tage.",
-  "Quantités tirées de Ventes POS, sur les 14 derniers jours.": "Mengen aus POS-Verkäufen, über die letzten 14 Tage.",
+  "Quantités tirées de la caisse Lightspeed, sur les 14 derniers jours.": "Mengen aus der Lightspeed-Kasse, über die letzten 14 Tage.",
   "Jours comparables trouvés :": "Vergleichbare Tage gefunden:",
   "Moins de deux jours comparables : la moyenne porte sur tous les jours vendus.": "Weniger als zwei vergleichbare Tage: Der Durchschnitt umfasst alle Verkaufstage.",
   "Articles vendus sans fiche reliée :": "Verkaufte Artikel ohne verknüpfte Rezeptkarte:",

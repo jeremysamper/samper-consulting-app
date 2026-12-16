@@ -18,11 +18,11 @@
  */
 
 import { useState, useEffect, useCallback } from 'react';
-import { toutesLesPages } from '../../../utils/lirePages.js';
-import { dbService } from '../../../services/dbService.js';
-import { addDays, todayInTz, dowFromDateStr, formatDateLabel } from '../lib/date-utils.js';
-import { messageErreur } from '../../../utils/messageErreur.js';
-import { moyenneJourSemaine } from '../../mep/moyenneVentes.js';
+import { toutesLesPages } from '../../utils/lirePages.js';
+import { dbService } from '../../services/dbService.js';
+import { addDays, todayInTz, dowFromDateStr, formatDateLabel } from './date-utils.js';
+import { messageErreur } from '../../utils/messageErreur.js';
+import { moyenneJourSemaine } from './moyenneVentes.js';
 
 export function useMiseEnPlace(etablissement) {
   const [items, setItems]               = useState([]);

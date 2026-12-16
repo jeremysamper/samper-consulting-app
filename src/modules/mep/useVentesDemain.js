@@ -1,6 +1,6 @@
 import React from 'react';
 import { supabase } from '../../services/supabase.js';
-import { useMiseEnPlace } from '../pos/hooks/useMiseEnPlace.js';
+import { useMiseEnPlace } from './useMiseEnPlace.js';
 import { zurichAjouterJours, zurichToday } from '../../utils/zurichTime.js';
 import { messageErreur } from '../../utils/messageErreur.js';
 import { lireVentesCaisse } from './ventesCaisse.js';

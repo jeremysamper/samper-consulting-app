@@ -6,7 +6,7 @@ import {
 } from '../../services/caisseService.js';
 import { useReglageModifie } from '../../services/reglagesSignal.js';
 import { notify } from '../../components/toast/index.js';
-import { navigateToPage } from '../../services/navigationService.js';
+import { ouvrirCompte } from '../../services/navigationService.js';
 import { useReglagesModule } from '../../hooks/useReglagesModule.js';
 import BoutonRegler from '../../components/ui/BoutonRegler.jsx';
 import { useBackLayer } from '../../hooks/useBackLayer.js';
@@ -627,7 +627,9 @@ const Kds = ({ user, etablissement, isActive = true }) => {
     }, 'Réouverture non enregistrée', bon);
   };
 
-  const openPos = () => navigateToPage('pos');
+  // La caisse Lightspeed se relie dans Réglages, rubrique Connexions,
+  // ouverte au consultant et au patron comme CONNECT_ROLES.
+  const ouvrirConnexions = () => ouvrirCompte('connexions');
 
   // ── Onboarding : caisse pas encore connectée ──
   const renderOnboarding = (reconnect) => (
@@ -642,14 +644,14 @@ const Kds = ({ user, etablissement, isActive = true }) => {
         <div style={s.onboardStep}>
           <span style={s.onboardNum}>1</span>
           <div>
-            <div style={s.onboardText}>Ouvrir le module <strong>Ventes POS</strong></div>
-            <div style={s.onboardHint}>Bouton ci-dessous - la barre de connexion Lightspeed est en haut du module.</div>
+            <div style={s.onboardText}>Ouvrir <strong>Connexions</strong> dans les Réglages</div>
+            <div style={s.onboardHint}>{canConnect ? 'Bouton ci-dessous : la caisse Lightspeed se relie dans la rubrique Connexions.' : 'Réservé au patron ou au consultant : demandez-leur de faire ces étapes.'}</div>
           </div>
         </div>
         <div style={s.onboardStep}>
           <span style={s.onboardNum}>2</span>
           <div>
-            <div style={s.onboardText}>Cliquer « {reconnect ? 'Reconnecter' : 'Connecter'} Lightspeed » et valider l’accès</div>
+            <div style={s.onboardText}>Cliquer « {reconnect ? 'Reconnecter' : 'Relier'} » sur la carte Lightspeed et valider l’accès</div>
             <div style={s.onboardHint}>
               {canConnect
                 ? 'Une fenêtre Lightspeed s’ouvre : accepter les droits ventes + commandes.'
@@ -672,7 +674,7 @@ const Kds = ({ user, etablissement, isActive = true }) => {
           </div>
         </div>
       </div>
-      <button style={s.onboardCta} onClick={openPos}>Ouvrir Ventes POS</button>
+      {canConnect && <button style={s.onboardCta} onClick={ouvrirConnexions}>Ouvrir les connexions</button>}
       {conn.error ? <div style={s.onboardNote}>Détail technique : {conn.error}</div> : null}
     </div>
   );
@@ -985,7 +987,7 @@ const Kds = ({ user, etablissement, isActive = true }) => {
       {avecLightspeed && (conn.state === 'not_connected' || conn.state === 'needs_reconnect') && auPasse > 0 && (
         <div style={s.banner}>
           {conn.state === 'needs_reconnect' ? 'Reconnexion Lightspeed requise (droit commandes).' : 'Caisse Lightspeed non connectée.'}
-          <button style={s.bannerBtn} onClick={openPos}>Ouvrir Ventes POS</button>
+          {canConnect && <button style={s.bannerBtn} onClick={ouvrirConnexions}>Ouvrir les connexions</button>}
         </div>
       )}
 
