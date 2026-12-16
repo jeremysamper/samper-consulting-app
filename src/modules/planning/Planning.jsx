@@ -68,6 +68,8 @@ import { readText, writeText } from '../../utils/storage.js';
 import { ecranOuvert } from '../statistiques/gardesStatistiques.js';
 import { isModuleActiveForEtab } from '../moduleConfig.js';
 import { BandeauRemplacer, CarteRemplacements, CLE_REMPLACEMENTS, FenetreRemplacer, peutRemplacer, useRemplacements } from '../remplacements/index.js';
+import PlanningTelephone from './PlanningTelephone.jsx';
+import { DATE_ISO, ServiceAPourvoir, chfEntier, pctJour, shiftsOverlap } from './planningAides.jsx';
 
 // Coût du personnel (direction seulement) : chargé à la demande, la lecture de
 // la Comptabilité ne part que pour qui voit les salaires.
@@ -76,60 +78,6 @@ const CarteCoutPersonnel = React.lazy(() => import('./CarteCoutPersonnel.jsx'));
 // ─────────────────────────────────────────────────────
 // PLANNING & POINTAGE - Module unifié, par établissement, responsive
 // ─────────────────────────────────────────────────────
-
-// Famille de poste, pour le résumé de couverture de la vue mobile par jour.
-// La couleur visuelle d'un shift reste portée par le rôle de l'employé
-// (demoData.roles[role].couleur) - c'est la seule donnée couleur fiable en base.
-const roleFamily = (role) => {
-  if (role === 'serveur') return 'salle';
-  if (role === 'cuisinier' || role === 'resp_cuisine') return 'cuisine';
-  return 'autre';
-};
-
-// Détection de chevauchement horaire entre deux créneaux ('HH:MM').
-// Un service midi et un service soir ne se chevauchent pas → le service coupé
-// (double shift) reste possible ; seuls les créneaux qui se recouvrent réellement
-// sont traités comme un conflit. Bornes adjacentes (fin = début) = pas de conflit.
-const timeToMin = (t) => {
-  const [h, m] = (t || '').split(':').map(Number);
-  return (h || 0) * 60 + (m || 0);
-};
-// Pied de grille (lot L5) : coût du jour arrondi au franc et part des
-// ventes, écrits comme la carte du coût (chfEntier et pctTexte de comptaUi).
-const chfEntier = (v) => Math.round(Number(v) || 0).toLocaleString('fr-CH', { maximumFractionDigits: 0 });
-const pctJour = (p) => `${(Math.round(p * 1000) / 10).toLocaleString('fr-CH', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
-
-// Un service « à pourvoir » (lot L5) : type, heures, et pourquoi il l'est.
-// Bouton quand qui gère le planning peut l'ouvrir pour le donner à
-// quelqu'un d'autre ; simple tuile sinon. Grille et vue du jour au téléphone.
-// idJour (grille) : le bouton se nomme par son contenu puis par le jour de sa
-// colonne (aria-labelledby sur lui-même et sur l'en-tête du jour).
-function ServiceAPourvoir({ shift, raison, qui, onOuvrir = null, style = null, idJour = null }) {
-  const contenu = (
-    <>
-      <span style={pls.aPourvoirType}>{typeHoraire(shift.typeShift).label}</span>
-      <span style={pls.aPourvoirHeures} data-no-translate>{shift.debut}-{shift.fin}</span>
-      <span style={pls.aPourvoirRaison}>
-        <span>{raison === 'absence' ? 'Absence de' : 'Proposé par'}</span> <span data-no-translate>{qui}</span>
-      </span>
-    </>
-  );
-  return onOuvrir ? (
-    <button type="button" id={idJour ? `${idJour}-apv-${shift.id}` : undefined} aria-labelledby={idJour ? `${idJour}-apv-${shift.id} ${idJour}` : undefined} style={{ ...pls.aPourvoirItem, cursor: 'pointer', ...style }} onClick={() => onOuvrir(shift)} data-service-a-pourvoir={raison}>
-      {contenu}
-    </button>
-  ) : (
-    <div style={{ ...pls.aPourvoirItem, ...style }} data-service-a-pourvoir={raison}>{contenu}</div>
-  );
-}
-
-const DATE_ISO = /^\d{4}-\d{2}-\d{2}$/;
-
-const shiftsOverlap = (aDebut, aFin, bDebut, bFin) => {
-  const aS = timeToMin(aDebut), aE = timeToMin(aFin);
-  const bS = timeToMin(bDebut), bE = timeToMin(bFin);
-  return aS < bE && bS < aE;
-};
 
 const Planning = ({ user, etablissement, initialTab }) => {
   const browserWindow = getBrowserWindow();
@@ -925,12 +873,6 @@ const Planning = ({ user, etablissement, initialTab }) => {
   };
   const goToCurrentWeek = () => setSelectedDate(getMondayOfCurrentWeek());
   // Navigation jour (mobile) : avance/recule d'une journée, et retour à aujourd'hui.
-  const shiftMobileDay = (delta) => {
-    const d = new Date(mobileDate + 'T12:00:00');
-    d.setDate(d.getDate() + delta);
-    setMobileDate(d.toISOString().slice(0, 10));
-  };
-  const goToTodayMobile = () => setMobileDate(todayStr);
   // Libellé « Semaine du JJ mois » à partir du premier jour affiché
   const weekRangeLabel = new Date(selectedDate + 'T12:00:00').toLocaleDateString('fr-CH', { day: 'numeric', month: 'long' });
 
@@ -1277,172 +1219,6 @@ const Planning = ({ user, etablissement, initialTab }) => {
     .sort((a, b) => (a.debut || '').localeCompare(b.debut || ''));
   const sectionsPointage = enSections(allShifts, s => s.userId);
 
-  // ── VUE MOBILE : agenda par jour (refonte lisibilité)
-  // Une seule journée à la fois, navigation jour sticky, cartes « heure-héros »,
-  // bandeau couleur par rôle, résumé de couverture. La grille desktop est inchangée.
-  const renderMobilePlanning = () => {
-    const dayShifts = planningVisible
-      .filter(s => s.date === mobileDate && passeFiltre(s.userId))
-      .sort((a, b) => (a.debut || '').localeCompare(b.debut || ''));
-    const isToday = mobileDate === todayStr;
-    const dayLabel = new Date(mobileDate + 'T12:00:00').toLocaleDateString('fr-CH', { weekday: 'long', day: 'numeric', month: 'long' });
-    const dayLabelCap = dayLabel.charAt(0).toUpperCase() + dayLabel.slice(1);
-
-    // Résumé de couverture : nb de personnes + répartition par famille de rôle.
-    const uniqueEmpIds = [...new Set(dayShifts.map(s => s.userId))];
-    const famCount = { cuisine: 0, salle: 0, autre: 0 };
-    uniqueEmpIds.forEach(id => {
-      const e = demoData.utilisateurs.find(u => u.id === id);
-      famCount[roleFamily(e?.role)]++;
-    });
-    const coverageParts = [];
-    if (groupesActifs) {
-      // Répartition par groupe (Salle, Cuisine, groupes ajoutés).
-      enSections(uniqueEmpIds, id => id).forEach(sec => {
-        if (sec.nom) coverageParts.push(`${sec.items.length} ${sec.nom.toLowerCase()}`);
-      });
-    } else {
-      if (famCount.cuisine) coverageParts.push(`${famCount.cuisine} cuisine`);
-      if (famCount.salle) coverageParts.push(`${famCount.salle} salle`);
-      if (famCount.autre) coverageParts.push(`${famCount.autre} autre${famCount.autre > 1 ? 's' : ''}`);
-    }
-
-    return (
-      <div style={pls.mobilePlanWrap}>
-        {/* En-tête de jour sticky : ‹ jour › + retour à aujourd'hui */}
-        <div style={pls.mobileDayNav}>
-          <div style={pls.mobileDayNavRow}>
-            <button style={pls.mobileNavArrow} onClick={() => shiftMobileDay(-1)} aria-label="Jour précédent">‹</button>
-            <div style={pls.mobileDayNavCenter}>
-              <span style={{ ...pls.mobileDayName, color: isToday ? 'var(--onglet)' : 'var(--text)' }}>{dayLabelCap}</span>
-              {isToday && <span style={pls.mobileTodayChip}>Aujourd'hui</span>}
-              {libelleFermeture(mobileDate) && <span style={{ fontSize: 'var(--t1)', color: 'var(--text3)' }}>{libelleFermeture(mobileDate)}</span>}
-            </div>
-            <button style={pls.mobileNavArrow} onClick={() => shiftMobileDay(1)} aria-label="Jour suivant">›</button>
-          </div>
-          {/* « Aujourd'hui » et le choix d'un jour, sur une ligne gardée tous
-              les jours : la barre collée ne change pas de hauteur. */}
-          <div style={pls.mobileJourChoix}>
-            <button type="button" style={pls.mobileTodayBtn} onClick={goToTodayMobile} disabled={isToday}>Aujourd'hui</button>
-            <input type="date" aria-label="Choisir un jour" value={mobileDate} onChange={e => { if (e.target.value) setMobileDate(e.target.value); }} style={pls.mobileDateInput} />
-          </div>
-        </div>
-
-        <div style={pls.mobilePlanList} id="planning-print">
-          {/* Publication de la semaine du jour lu (lot C), pour qui gère le
-              planning : son état et son bouton, sur une rangée. */}
-          <BarrePublication barre={barrePub} onPublier={publicationsEtab.publier} />
-          {/* Résumé de couverture du jour : qui / combien / quels postes */}
-          {uniqueEmpIds.length > 0 && (
-            <div style={pls.mobileCoverage}>
-              {`${uniqueEmpIds.length} personne${uniqueEmpIds.length > 1 ? 's' : ''}${coverageParts.length ? ', dont ' + coverageParts.join(', ') : ''}`}
-            </div>
-          )}
-
-          {/* Absents du jour (congé, formation, absence) */}
-          {absencesDuJour(absencesVisibles, mobileDate).map(a => {
-            const m = metaMotif(a.motif);
-            return (
-              <div key={a.id} style={{ ...pls.mobileCoverage, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: '8px 12px', borderRadius: 'var(--r)', background: m.fond, color: m.texte }}>
-                <strong data-no-translate>{userDisplay(a.userId).name}</strong>
-                <span>{m.etat} {resteAbsence(a, mobileDate)}</span>
-              </div>
-            );
-          })}
-
-          {/* À pourvoir du jour (lot L5) : même règle que la ligne de la grille. */}
-          {(() => {
-            const liste = servicesAPourvoir({
-              shifts: planningVisible.filter(s => passeFiltre(s.userId)),
-              absences: absencesVisibles,
-              echanges: echanges.statut === 'pret' ? echanges.echanges : [],
-              dates: [mobileDate],
-            })[mobileDate];
-            if (!liste.length) return null;
-            return (
-              <div style={pls.aPourvoirMobile} data-a-pourvoir-mobile="">
-                <div style={pls.piedTitre}>À pourvoir</div>
-                {liste.map(({ shift, raison }) => (
-                  <ServiceAPourvoir
-                    key={shift.id}
-                    shift={shift}
-                    raison={raison}
-                    qui={prenomDe(shift.userId)}
-                    onOuvrir={canWrite && !selectionMode ? openEditShift : null}
-                    style={pls.aPourvoirItemMobile}
-                  />
-                ))}
-              </div>
-            );
-          })()}
-
-          {dayShifts.length === 0 ? (
-            <div style={pls.mobileEmptyDay}>
-              <span style={{ color: 'var(--text2)', fontSize: 'var(--t2)' }}>Repos, aucun horaire planifié.</span>
-              {canWrite && <button style={pls.mobileAddRow} onClick={() => openAddPrefill('', mobileDate)}>Ajouter un horaire</button>}
-            </div>
-          ) : (
-            <>
-              {enSections(dayShifts, s => s.userId).map(sec => (
-                <React.Fragment key={sec.id || 'tous'}>
-                {sec.nom && <div style={pls.groupeTitreMobile}>{sec.nom} <span style={pls.groupeCompte}>{new Set(sec.items.map(s => s.userId)).size}</span></div>}
-                {sec.items.map(shift => {
-                const emp = userDisplay(shift.userId);
-                const role = emp.role ? demoData.roles[emp.role] : null;
-                const roleColor = role?.couleur || 'var(--text3)';
-                const enPoste = shift.pointageDebut && !shift.pointageFin;
-                const selected = selectionMode && selectedIds.has(shift.id);
-                const onCardClick = selectionMode
-                  ? () => toggleShiftSelected(shift.id)
-                  : () => { if (canWrite) openEditShift(shift); };
-                const typeLabel = typeHoraire(shift.typeShift).label;
-                const clos = closDOffice(shift);
-                const statusLabel = enPoste ? 'En poste' : clos ? "Clos d'office" : shift.pointageFin ? 'Terminé' : shift.pointageDebut ? 'Arrivé' : null;
-                // Lot B de l'audit du planning : la carte s'ouvre aussi au clavier.
-                // Le geste est porté par l'heure et le nom (le lien du téléphone
-                // reste à part, hors du bouton) ; nom assemblé par aria-labelledby.
-                const ouvrable = !selectionMode && canWrite;
-                const idCarte = `${idPl}carte-${shift.id}`;
-                // Changé depuis la publication (lot C) : le point, et son
-                // libellé ajouté au nom de la carte.
-                const marque = marquesPub.get(shift.id) || null;
-                const nomMarque = marque ? ` ${libelles[marque]}` : '';
-                return (
-                  <div key={shift.id} style={{ ...pls.mobileCard, ...(fondMoment(shift.debut) ? { background: fondMoment(shift.debut), borderColor: 'transparent' } : null),...(selected ? pls.mobileCardSelected : {}) }} onClick={selectionMode || canWrite ? onCardClick : undefined}>
-                    {/* Bandeau de couleur à gauche, codé par rôle → scan des postes d'un coup d'œil */}
-                    <div style={{ ...pls.mobileCardBand, background: roleColor }} />
-                    <div style={pls.mobileCardBody}>
-                      <div style={pls.mobileCardGeste} {...(ouvrable ? { ...activable(onCardClick), 'aria-labelledby': `${libelles.modifier} ${idCarte}-nom ${idCarte}-heure${statusLabel ? ` ${idCarte}-etat` : ''}${nomMarque}` } : null)}>
-                      <div style={pls.mobileCardTop}>
-                        {/* Heure = élément héros */}
-                        <span id={`${idCarte}-heure`} style={pls.mobileHour}>{shift.debut} à {shift.fin}{marque && <PointChangement type={marque} style={{ marginLeft: 8, verticalAlign: 'middle' }} />}</span>
-                        {selectionMode
-                          ? <input type="checkbox" checked={!!selected} onChange={() => toggleShiftSelected(shift.id)} onClick={(e) => e.stopPropagation()} style={pls.mobileCheckbox} aria-labelledby={`${libelles.selection} ${idCarte}-nom ${idCarte}-heure${nomMarque}`} />
-                          : (statusLabel && <span id={`${idCarte}-etat`} style={{ ...pls.mobileStatus, background: enPoste ? 'var(--success-bg)' : shift.pointageFin && !clos ? 'var(--info-bg)' : 'var(--warning-bg)', color: enPoste ? 'var(--success-text)' : shift.pointageFin && !clos ? 'var(--info-text)' : 'var(--warning-text)' }}>{statusLabel}</span>)}
-                      </div>
-                      <div id={`${idCarte}-nom`} style={pls.mobileName} data-no-translate>{emp.name}</div>
-                      </div>
-                      <PhoneLink tel={phones[shift.userId]} style={pls.mobilePhone} />
-                      <div style={pls.mobileMeta}>
-                        <span style={{ ...pls.mobileChip, color: 'var(--text2)', borderColor: roleColor }}>{typeLabel}{shift.poste ? `, ${shift.poste}` : ''}</span>
-                        {shift.pause > 0 && <span style={pls.mobilePause}>Pause {shift.pause} min</span>}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-                </React.Fragment>
-              ))}
-              {canWrite && !selectionMode && (
-                <button style={pls.mobileAddRow} onClick={() => openAddPrefill('', mobileDate)}>Ajouter un horaire</button>
-              )}
-            </>
-          )}
-        </div>
-      </div>
-    );
-  };
-
   // ── VUE MOBILE POINTAGE
   const renderMobilePointage = () => {
     return (
@@ -1754,7 +1530,34 @@ const Planning = ({ user, etablissement, initialTab }) => {
         <LibellesHoraires libelles={libelles} />
         <div className="pl-planning-grille">
         <div className="pl-planning-principal">
-        {isMobile ? renderMobilePlanning() : (
+        {isMobile ? (
+          <PlanningTelephone
+            absencesVisibles={absencesVisibles}
+            barrePub={barrePub}
+            canWrite={canWrite}
+            demoData={demoData}
+            echanges={echanges}
+            enSections={enSections}
+            groupesActifs={groupesActifs}
+            idPl={idPl}
+            libelleFermeture={libelleFermeture}
+            libelles={libelles}
+            marquesPub={marquesPub}
+            mobileDate={mobileDate}
+            openAddPrefill={openAddPrefill}
+            openEditShift={openEditShift}
+            passeFiltre={passeFiltre}
+            phones={phones}
+            planningVisible={planningVisible}
+            prenomDe={prenomDe}
+            publicationsEtab={publicationsEtab}
+            selectedIds={selectedIds}
+            selectionMode={selectionMode}
+            setMobileDate={setMobileDate}
+            todayStr={todayStr}
+            toggleShiftSelected={toggleShiftSelected}
+          />
+        ) : (
           <Panneau style={pls.panneau}>
             {/* En-tête : les filtres collés à la grille, groupes à gauche,
                 semaine à droite. Le libellé de la semaine reste à l'impression. */}
