@@ -30,6 +30,7 @@ import FantomeHoraire from './FantomeHoraire.jsx';
 import BandeauAnnuler from './BandeauAnnuler.jsx';
 import BandeauNonActualise from '../previsions/BandeauNonActualise.jsx';
 import { useEcrituresHoraires } from './useEcrituresHoraires.js';
+import { indexerHoraires } from './indexHoraires.js';
 import { useGlisserHoraires } from './useGlisserHoraires.js';
 import { cleCase, lireCase, regleDepot } from './planningGlisser.js';
 import { accord, casesAbsentes } from './planningDuplication.js';
@@ -362,6 +363,11 @@ const Planning = ({ user, etablissement, initialTab }) => {
   // Ce qui s'affiche. planningEtab reste la base des écritures et des contrôles
   // de chevauchement : un horaire masqué existe toujours.
   const planningVisible = planningEtab.filter(s => !estMasque(s.userId));
+  // Index par personne et par jour (lot E) : une case, les heures de la
+  // semaine et du mois lisent leurs horaires sans parcourir toute la liste.
+  // Un horaire masqué l'est avec toute sa personne : la case d'une personne
+  // masquée reste vide, comme quand elle filtrait planningVisible.
+  const indexEtab = React.useMemo(() => indexerHoraires(planningEtab), [planningEtab]);
   // Réglages de la maison (18.11.2026) : jours fermés et règles du pointage
   // (retenues au passage pour heuresPointees). La conformité CCNT de la
   // grille vient de conformiteCcnt.js.
@@ -484,8 +490,8 @@ const Planning = ({ user, etablissement, initialTab }) => {
     return arr;
   }, [selectedDate, horizon, isMobile]);
 
-  const getShift = (userId, date) => planningVisible.find(s => s.userId === userId && s.date === date);
-  const getShiftsDay = (userId, date) => planningVisible.filter(s => s.userId === userId && s.date === date);
+  const getShift = (userId, date) => (estMasque(userId) ? undefined : indexEtab.duJour(userId, date)[0]);
+  const getShiftsDay = (userId, date) => (estMasque(userId) ? [] : indexEtab.duJour(userId, date).slice());
   const libelleFermeture = (date) => {
     if (!maisonFermee(maison.fermetures, date)) return null;
     return periodeDe(maison.fermetures, date)?.motif || 'Fermé';
@@ -507,8 +513,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
     employees.forEach(emp => {
       let total = 0;
       DAYS.forEach(d => {
-        const shifts = planningEtab.filter(s => s.userId === emp.id && s.date === d.date);
-        shifts.forEach(sh => {
+        indexEtab.duJour(emp.id, d.date).forEach(sh => {
           const h = parseFloat(calcHeures(sh.debut, sh.fin, sh.pause));
           if (!isNaN(h)) total += h;
         });
@@ -516,7 +521,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
       out[emp.id] = total;
     });
     return out;
-  }, [employees, DAYS, planningEtab]);
+  }, [employees, DAYS, indexEtab]);
 
   const monthlyHoursByUser = React.useMemo(() => {
     // Mois calendaire de selectedDate (premier jour de la semaine affichée)
@@ -526,8 +531,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
     const out = {};
     employees.forEach(emp => {
       let total = 0;
-      const userShifts = planningEtab.filter(s => s.userId === emp.id);
-      userShifts.forEach(sh => {
+      indexEtab.dePersonne(emp.id).forEach(sh => {
         const d = new Date(sh.date + 'T12:00:00');
         if (d.getFullYear() === year && d.getMonth() === month) {
           const h = parseFloat(calcHeures(sh.debut, sh.fin, sh.pause));
@@ -537,7 +541,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
       out[emp.id] = total;
     });
     return out;
-  }, [employees, planningEtab, selectedDate]);
+  }, [employees, indexEtab, selectedDate]);
 
   // ─── Grille, lot L5 (composition de l'écran 11) ───
   // Lignes affichées (masques et filtre de groupe), leurs horaires, la ligne
@@ -1097,7 +1101,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
             // chevauche pas le nouveau créneau (ex. midi déjà posé, on ajoute le soir)
             // est conservé → le service coupé reste possible. Un horaire déjà
             // pointé n'est jamais remplacé.
-            const overlapping = planningEtab.filter(s => s.userId === uid && s.date === date && shiftsOverlap(s.debut, s.fin, seg.debut, seg.fin));
+            const overlapping = indexEtab.duJour(uid, date).filter(s => shiftsOverlap(s.debut, s.fin, seg.debut, seg.fin));
             if (overlapping.length > 0) {
               if (batchConflictMode === 'skip' || overlapping.some(ex => ex.pointageDebut || ex.pointageFin)) { skipped += 1; continue; }
               // 'replace' : on ne supprime que les horaires qui se chevauchent
@@ -2578,7 +2582,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
           dates.forEach(date => {
             if (absents.has(cleCase(uid, date))) return;
             segs.forEach(seg => {
-              const chev = planningEtab.filter(s => s.userId === uid && s.date === date && shiftsOverlap(s.debut, s.fin, seg.debut, seg.fin));
+              const chev = indexEtab.duJour(uid, date).filter(s => shiftsOverlap(s.debut, s.fin, seg.debut, seg.fin));
               if (chev.length) {
                 conflictCount++;
                 if (chev.some(s => s.pointageDebut || s.pointageFin)) pointesBloquants++;
