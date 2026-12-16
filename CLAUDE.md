@@ -25,10 +25,10 @@ npm.cmd run dev
 # Production build
 npm.cmd run build
 
-# Lint (src/ only, no test suite): eslint, then the border-shorthand check,
-# the glossary parity check (EN/ES), the capture-colors check, the on-color check and
-# the /demo coverage check: every table, RPC and Edge Function the app calls is served
-# by src/demo/ (lint:borders, lint:glossary, lint:capture, lint:on-color, lint:demo)
+# Lint (src/ only): eslint, then the border-shorthand check, the glossary parity
+# check (EN/ES), the capture-colors check, the on-color check, the /demo coverage check
+# (every table, RPC and Edge Function the app calls is served by src/demo/) and the unit
+# tests (lint:borders, lint:glossary, lint:capture, lint:on-color, lint:demo, test:unit)
 npm.cmd run lint
 
 # Border check alone. Fails when a style object keeps the `border` shorthand
