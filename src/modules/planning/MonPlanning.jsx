@@ -5,6 +5,7 @@ import { formatSolde } from './soldesHeures.js';
 import { Btn, Panneau } from '../../components/ui/index.jsx';
 import { notify } from '../../components/toast/index.js';
 import MesConges from './MesConges.jsx';
+import { EtatPublicationEmploye, MarqueChangement } from './PublicationSemaine.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Mon planning : ce qu'un employé veut savoir en ouvrant le module. Quand est
@@ -13,6 +14,11 @@ import MesConges from './MesConges.jsx';
 //
 // conges (lot L5) : { lignes, demander, retirer } pour demander un congé et
 // suivre ses demandes (MesConges.jsx) ; null sans la table des absences.
+//
+// publication (lot C de l'audit) : (lundi) => etatEmploye, ou null sans la
+// table des publications. Rien tant que la maison n'a jamais publié ; ensuite
+// « Horaire provisoire » ou « Publié le … » sous la semaine, et la marque
+// d'un horaire changé depuis la publication.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const parHeure = (a, b) => (a.debut || '').localeCompare(b.debut || '');
@@ -23,7 +29,7 @@ const quand = (date, aujourdhui) => {
   return jourLong(date).toLowerCase();
 };
 
-export default function MonPlanning({ userId, shifts, absenceDe, semaineInitiale, aujourdhui, maintenant, solde, onExporter, echanges = null, nomDe = () => '', conges = null }) {
+export default function MonPlanning({ userId, shifts, absenceDe, semaineInitiale, aujourdhui, maintenant, solde, onExporter, echanges = null, nomDe = () => '', conges = null, publication = null }) {
   // Échanges de services (lot C2) : sans la migration, echanges.statut vaut
   // 'absent' et rien ne change à l'écran.
   const avecEchanges = echanges?.statut === 'pret';
@@ -45,6 +51,8 @@ export default function MonPlanning({ userId, shifts, absenceDe, semaineInitiale
   const totalSemaine = mesShifts
     .filter(s => s.date >= jours[0] && s.date <= jours[6])
     .reduce((t, s) => t + heuresSegment(s), 0);
+  const etatPublication = publication ? publication(semaine) : null;
+  const marques = etatPublication?.marques || null;
 
   // Prochain service : le premier qui n'est pas encore terminé.
   const prochain = mesShifts
@@ -96,6 +104,7 @@ export default function MonPlanning({ userId, shifts, absenceDe, semaineInitiale
         <div style={s.periode}>
           <h3 style={s.periodeTitre}>Semaine {libellePeriode(jours[0], jours[6])}</h3>
           <div style={s.total}>{totalSemaine ? `${formatDuree(totalSemaine)} prévues` : 'Aucun horaire'}</div>
+          <EtatPublicationEmploye etat={etatPublication} />
         </div>
         <button type="button" style={s.fleche} onClick={() => setSemaine(ajouterJours(semaine, 7))} aria-label="Semaine suivante">›</button>
       </div>
@@ -123,6 +132,7 @@ export default function MonPlanning({ userId, shifts, absenceDe, semaineInitiale
                       <span style={{ ...s.type, color: 'var(--text2)', boxShadow: filetType(t), paddingLeft: 8 }}>{t.label}</span>
                       <span style={s.heures}>{x.debut} à {x.fin}</span>
                       <span style={s.duree}>{formatDuree(heuresSegment(x))}</span>
+                      {marques?.get(x.id) && <span style={s.marque}><MarqueChangement type={marques.get(x.id)} /></span>}
                       {avecEchanges && x.date >= aujourdhui && (() => {
                         const e = parShift.get(x.id);
                         if (!e) return <Btn small disabled={enCours === x.id} onClick={() => agir(x.id, () => echanges.proposer(x.id), "Service proposé à l'équipe. Vous restez au planning tant que l'échange n'est pas validé.")}>Proposer l'échange</Btn>;
@@ -211,6 +221,8 @@ const s = {
   type: { fontSize: 'var(--t2)', fontWeight: 'var(--g3)', minWidth: 64 },
   heures: { fontSize: 'var(--t3)', fontFamily: 'var(--font-num)', color: 'var(--text)' },
   duree: { fontSize: 'var(--t1)', color: 'var(--text2)', marginLeft: 'auto' },
+  // Marque de publication : sous l'horaire, sur sa propre ligne de la rangée.
+  marque: { flexBasis: '100%' },
   repos: { fontSize: 'var(--t2)', color: 'var(--text3)' },
   absence: { fontSize: 'var(--t2)', fontWeight: 'var(--g2)', color: 'var(--warning-text)' },
   exporter: { alignSelf: 'flex-start', padding: '11px 16px', minHeight: 44, background: 'var(--btn-fond)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)', borderRadius: 'var(--r)', color: 'var(--btn-texte)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)', cursor: 'pointer', fontFamily: 'var(--font)' },

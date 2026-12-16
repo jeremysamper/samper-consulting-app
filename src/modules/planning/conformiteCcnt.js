@@ -30,8 +30,11 @@
 //
 // Règles écartées faute de texte vérifié ou de donnée : voir le rapport du
 // lot (journées qui débordent sur la nuit, demi-journées de repos, repos de
-// 35 heures de l'art. 21 al. 2 OLT 1, jeunes travailleurs, délai de deux
-// semaines de l'art. 21 ch. 1 CCNT).
+// 35 heures de l'art. 21 al. 2 OLT 1, jeunes travailleurs). Le délai de deux
+// semaines de l'art. 21 ch. 1 CCNT a sa donnée depuis le lot C de l'audit du
+// planning (date de publication) : il se calcule par semaine dans
+// publicationPlanning.js (constatsDelai), et il est rangé ici (REGLES,
+// TEXTES) pour que le panneau le dise comme les autres points.
 //
 // API pour les lots suivants (coût du personnel) : journeesDe donne, par jour,
 // le travail en minutes, les pauses et l'amplitude d'une personne ; elle sert
@@ -90,6 +93,10 @@ export const REGLES = {
   // établissement ; ch. 4 : les heures en plus se compensent ou se paient
   // (l-gav.ch). Une moyenne : une semaine plus longue n'est pas une infraction.
   dureeSemaine: { titre: 'Durée de la semaine', article: 'CCNT art. 15 ch. 1 et 4', source: 'l-gav.ch' },
+  // CCNT art. 21 ch. 1 : le planning se communique deux semaines à l'avance
+  // (l-gav.ch). Mesuré du jour de la première publication au lundi de la
+  // semaine ; un point d'attention, jamais un blocage.
+  delaiPublication: { titre: 'Planning publié deux semaines avant', article: 'CCNT art. 21 ch. 1', source: 'l-gav.ch' },
 };
 
 // Textes fixes : la valeur chiffrée vit à part (champ valeur), pour que la
@@ -110,6 +117,7 @@ const TEXTES = {
   trancheSansPause: 'Un service de plus de 5 h 30 sans pause. Une pause de 15 min au moins est demandée.',
   amplitude: 'La journée doit tenir dans 14 heures, pauses comprises.',
   dureeSemaine: 'Au-delà de la moyenne de la CCNT. Les heures en plus sont à compenser ou à payer.',
+  delaiPublication: 'Publiée moins de 14 jours avant le lundi. La CCNT demande de communiquer le planning deux semaines à l\'avance.',
 };
 export const TEXTES_CCNT = TEXTES;
 

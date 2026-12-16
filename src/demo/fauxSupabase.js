@@ -27,6 +27,7 @@ import { REFUS_VERSIONS, TABLE_VERSIONS, versionnerDevis } from './versionsDevis
 import {
   journalEcriture, poserControle, poserDemande, refusChambrePrete, refusControle, refusDemande, refusSop,
 } from './gardesControles.js';
+import { TABLE_PUBLICATIONS, poserPublication, refusPublication } from './gardesPlanning.js';
 
 export const DEMO_URL = 'https://demo.invalid';
 const DEMO_HOTE = new URL(DEMO_URL).hostname;
@@ -341,6 +342,13 @@ function gardeEcriture(type, table, nouvelle, ancienne) {
   // QR permanents (lot 1b) : politiques, gardes et contraintes du lot 1a.
   const qr = refusQr(type, table, nouvelle, ancienne, { db, uid: sessionUid });
   if (qr) throw qr;
+  // Planning, lot C : planning_publication_preparer, sa politique et sa
+  // contrainte, dans l'ordre de la base (gardesPlanning.js).
+  if (table === TABLE_PUBLICATIONS) {
+    const pub = refusPublication(type, nouvelle || ancienne, { db, uid: sessionUid, aujourdhui: aujourdhui() });
+    if (pub) throw pub;
+    return;
+  }
   // Refonte Hôtel, lot 5 : controles_garde et ses policies, sops_menage_garde,
   // demandes_avant_ecriture (H14), chambres_controle_bloquant.
   if (table === 'controles_journal') throw Object.assign(new Error('permission denied for table controles_journal'), { code: '42501' });
@@ -411,6 +419,8 @@ function avantEcriture(type, table, ligne, avant) {
   // Lot 5 Hôtel : valeurs que posent controles_garde et demandes_avant_ecriture.
   if (table === 'controles') poserControle(type, ligne, avant, { uid: sessionUid, maintenant, cle: uuid() });
   if (table === 'demandes') poserDemande(type, ligne, avant, { uid: sessionUid, maintenant });
+  // Planning, lot C : numéro, auteur, instantané, écarts et destinataires.
+  if (table === TABLE_PUBLICATIONS && type === 'INSERT') poserPublication(db, ligne, { uid: sessionUid, maintenant, cle: uuid() });
   // Lot 23 : déclencheur trg_chambres_statut_at. Une écriture directe qui
   // change le statut l'horodate ; personne ne pose cette heure à la main.
   if (table === 'chambres' && type === 'UPDATE') {
@@ -877,7 +887,7 @@ async function servir(url, input, init) {
       // PostgREST : reponse() enverrait sinon la chaîne brute, illisible.
       return reponse(200, r === undefined ? null : (typeof r === 'string' ? JSON.stringify(r) : r));
     } catch (e) {
-      return reponse(e.code === '42501' ? 403 : 400, { code: e.code || 'P0001', message: e.message, details: null, hint: null });
+      return reponse(e.code === '42501' ? 403 : 400, { code: e.code || 'P0001', message: e.message, details: null, hint: e.hint || null });
     }
   }
   if (chemin.startsWith('/rest/v1/')) {
@@ -891,7 +901,7 @@ async function servir(url, input, init) {
       // 409 pour une clé étrangère (catégorie de devis qui sert, lot 4a).
       if (!e?.code) throw e;
       const statut = e.code === '42501' ? 403 : (e.code === '23503' ? 409 : 400);
-      return reponse(statut, { code: e.code, message: e.message, details: null, hint: null });
+      return reponse(statut, { code: e.code, message: e.message, details: null, hint: e.hint || null });
     }
   }
   const e = erreurPg(404, 'Chemin inconnu de la démo : ' + chemin);

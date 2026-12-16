@@ -89,8 +89,9 @@ const Compte = ({ n, un, plusieurs, niveau }) => (n > 0 ? (
 // Panneau « Conformité CCNT » de la période affichée, par personne. Replié en
 // une ligne (lot A de l'audit du planning) : les comptes, en rouge dès une
 // infraction ; « Voir le détail » le déplie. Les marques restent sur les cases
-// de la grille (MarqueCcnt).
-export function PanneauCcnt({ constats, personnes, nomDe }) {
+// de la grille (MarqueCcnt). pointsMaison : constats de la semaine, sans
+// personne (délai de publication, publicationPlanning.js).
+export function PanneauCcnt({ constats, personnes, nomDe, pointsMaison = null }) {
   const [ouvert, setOuvert] = React.useState(false);
   // Les personnes affichées (filtre de groupe) : leurs constats seulement.
   const ids = new Set((personnes || []).map(p => p.id));
@@ -101,9 +102,13 @@ export function PanneauCcnt({ constats, personnes, nomDe }) {
     parPersonne.get(c.userId).push(c);
   }
   const lignes = (personnes || []).filter(p => parPersonne.has(p.id));
+  // Points de la maison (lot C : semaine publiée moins de deux semaines
+  // avant), sans personne : comptés et dits en tête du détail.
+  const maison = pointsMaison || [];
   const infractions = visibles.filter(c => c.niveau === 'infraction').length;
-  const attentions = visibles.length - infractions;
-  const deplie = ouvert && lignes.length > 0;
+  const attentions = visibles.length - infractions + maison.length;
+  const aDire = lignes.length > 0 || maison.length > 0;
+  const deplie = ouvert && aDire;
   return (
     <Panneau style={{ padding: 16, marginTop: 24 }}>
       <div data-ccnt-panneau="" data-ccnt-deplie={deplie ? '' : undefined} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -112,10 +117,10 @@ export function PanneauCcnt({ constats, personnes, nomDe }) {
           <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', flex: '1 1 auto', minWidth: 0 }}>
             <Compte n={infractions} un="infraction" plusieurs="infractions" niveau="infraction" />
             <Compte n={attentions} un="point d'attention" plusieurs="points d'attention" niveau="attention" />
-            {lignes.length > 0 && infractions === 0 && <span style={{ fontSize: 'var(--t2)', color: 'var(--text2)' }}>Aucune infraction</span>}
-            {lignes.length === 0 && <span style={{ fontSize: 'var(--t2)', color: 'var(--text2)' }}>Aucun point à signaler sur la période affichée.</span>}
+            {aDire && infractions === 0 && <span style={{ fontSize: 'var(--t2)', color: 'var(--text2)' }}>Aucune infraction</span>}
+            {!aDire && <span style={{ fontSize: 'var(--t2)', color: 'var(--text2)' }}>Aucun point à signaler sur la période affichée.</span>}
           </div>
-          {lignes.length > 0 && (
+          {aDire && (
             <button type="button" style={st.secondaire} aria-expanded={deplie} onClick={() => setOuvert(v => !v)}>
               {deplie ? 'Masquer le détail' : 'Voir le détail'}
             </button>
@@ -124,6 +129,11 @@ export function PanneauCcnt({ constats, personnes, nomDe }) {
         {deplie && (
           <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', lineHeight: 1.4 }}>
             Ces repères se calculent sur les horaires prévus de la période affichée : repos, jours de repos, jours d'affilée, pauses et durée de la journée.
+          </div>
+        )}
+        {deplie && maison.length > 0 && (
+          <div data-ccnt-maison="">
+            {maison.map((c, i) => <LigneConstat key={c.cle} c={c} derniere={i === maison.length - 1} />)}
           </div>
         )}
         {deplie && lignes.map(p => {

@@ -56,8 +56,11 @@ import { MESSAGE_BORNE, estRefusBorne } from './borne/borneLogique.js';
 import { maisonFermee, periodeDe } from '../../utils/reglagesMaison.js';
 import { useContrats } from './contratsService.js';
 import { calcHeures, periodeEnCours, soldePersonne } from './soldesHeures.js';
-import { analyserEquipe, cleCaseCcnt, constatsParCase, decaler as decalerCcnt, infractionsCreees, lundiDe as lundiCcnt } from './conformiteCcnt.js';
+import { TEXTES_CCNT, analyserEquipe, cleCaseCcnt, constatsParCase, decaler as decalerCcnt, infractionsCreees, lundiDe as lundiCcnt } from './conformiteCcnt.js';
 import { ConfirmationCcnt, MarqueCcnt, PanneauCcnt } from './ConformiteCcnt.jsx';
+import { constatsDelai, etatBarre, etatEmploye, etatSemaine, marquesChangement, semainesDes } from './publicationPlanning.js';
+import { usePublicationsPlanning } from './usePublicationsPlanning.js';
+import { BarrePublication, PointChangement } from './PublicationSemaine.jsx';
 import { estDirection } from '../comptabilite/gardesCompta.js';
 import { readText, writeText } from '../../utils/storage.js';
 import { ecranOuvert } from '../statistiques/gardesStatistiques.js';
@@ -236,6 +239,11 @@ const Planning = ({ user, etablissement, initialTab }) => {
   // Modèles d'horaires de l'établissement (Midi, Soir, Coupure, Longue…).
   const modelesEtab = usePlanningModeles(etabId);
   const modeles = modelesEtab.modeles;
+
+  // Publication de la semaine (lot C de l'audit) : sans la table, rien ne
+  // change à l'écran.
+  const publicationsEtab = usePublicationsPlanning(etabId);
+  const publicationPrete = publicationsEtab.status === 'ready';
 
   // Contrats de travail (taux, heures par semaine) : heures dues du solde du
   // mois. La RLS ne rend à chacun que le sien, à qui gère le planning tous.
@@ -582,6 +590,23 @@ const Planning = ({ user, etablissement, initialTab }) => {
     ...reglagesCcnt,
   }) : []), [canWrite, employees, planningEtab, absencesCcnt, periodeCcnt.debut, periodeCcnt.fin, reglagesCcnt.heuresSemaine, reglagesCcnt.saisonnier]);
   const constatsCcntCase = React.useMemo(() => constatsParCase(constatsCcnt), [constatsCcnt]);
+
+  // Publication (lot C de l'audit), pour qui écrit le planning : les semaines
+  // que touchent les jours affichés, ou au téléphone la semaine du jour lu.
+  // L'état et le bouton de la barre, la marque des horaires changés depuis la
+  // publication, le point CCNT du délai de deux semaines. Les écarts se
+  // comptent sur tous les horaires de la maison, comme l'instantané de la base.
+  const cleSemainesPub = (isMobile ? [lundiCcnt(mobileDate)] : semainesDes(joursGrille)).join(',');
+  const etatsPub = React.useMemo(() => (canWrite && publicationPrete && cleSemainesPub
+    ? cleSemainesPub.split(',').map(semaine => etatSemaine({ semaine, publications: publicationsEtab.publications, horaires: planningEtab, aujourdhui: todayStr }))
+    : []), [canWrite, publicationPrete, cleSemainesPub, publicationsEtab.publications, planningEtab, todayStr]);
+  const barrePub = etatBarre(etatsPub);
+  const marquesPub = React.useMemo(() => marquesChangement(etatsPub), [etatsPub]);
+  const pointsCcntPub = React.useMemo(() => constatsDelai(etatsPub, TEXTES_CCNT.delaiPublication), [etatsPub]);
+  // Côté employé (« Mes horaires ») : l'état d'une semaine qu'il parcourt.
+  const publicationEmploye = publicationPrete
+    ? (semaine) => etatEmploye({ semaine, publications: publicationsEtab.publications, aPublie: publicationsEtab.aPublie, horaires: planningEtab, aujourdhui: todayStr })
+    : null;
 
   // Mois courant en label fr (ex: "avril 2026")
   const currentMonthLabel = React.useMemo(() => {
@@ -1326,6 +1351,9 @@ const Planning = ({ user, etablissement, initialTab }) => {
         </div>
 
         <div style={pls.mobilePlanList} id="planning-print">
+          {/* Publication de la semaine du jour lu (lot C), pour qui gère le
+              planning : la semaine nommée, son état et son bouton. */}
+          <BarrePublication barre={barrePub} onPublier={publicationsEtab.publier} compact semaine={lundiCcnt(mobileDate)} />
           {/* Résumé de couverture du jour : qui / combien / quels postes */}
           {uniqueEmpIds.length > 0 && (
             <div style={pls.mobileCoverage}>
@@ -1397,17 +1425,21 @@ const Planning = ({ user, etablissement, initialTab }) => {
                 // reste à part, hors du bouton) ; nom assemblé par aria-labelledby.
                 const ouvrable = !selectionMode && canWrite;
                 const idCarte = `${idPl}carte-${shift.id}`;
+                // Changé depuis la publication (lot C) : le point, et son
+                // libellé ajouté au nom de la carte.
+                const marque = marquesPub.get(shift.id) || null;
+                const nomMarque = marque ? ` ${libelles[marque]}` : '';
                 return (
                   <div key={shift.id} style={{ ...pls.mobileCard, ...(fondMoment(shift.debut) ? { background: fondMoment(shift.debut), borderColor: 'transparent' } : null),...(selected ? pls.mobileCardSelected : {}) }} onClick={selectionMode || canWrite ? onCardClick : undefined}>
                     {/* Bandeau de couleur à gauche, codé par rôle → scan des postes d'un coup d'œil */}
                     <div style={{ ...pls.mobileCardBand, background: roleColor }} />
                     <div style={pls.mobileCardBody}>
-                      <div style={pls.mobileCardGeste} {...(ouvrable ? { ...activable(onCardClick), 'aria-labelledby': `${libelles.modifier} ${idCarte}-nom ${idCarte}-heure${statusLabel ? ` ${idCarte}-etat` : ''}` } : null)}>
+                      <div style={pls.mobileCardGeste} {...(ouvrable ? { ...activable(onCardClick), 'aria-labelledby': `${libelles.modifier} ${idCarte}-nom ${idCarte}-heure${statusLabel ? ` ${idCarte}-etat` : ''}${nomMarque}` } : null)}>
                       <div style={pls.mobileCardTop}>
                         {/* Heure = élément héros */}
-                        <span id={`${idCarte}-heure`} style={pls.mobileHour}>{shift.debut} à {shift.fin}</span>
+                        <span id={`${idCarte}-heure`} style={pls.mobileHour}>{shift.debut} à {shift.fin}{marque && <PointChangement type={marque} style={{ marginLeft: 8, verticalAlign: 'middle' }} />}</span>
                         {selectionMode
-                          ? <input type="checkbox" checked={!!selected} onChange={() => toggleShiftSelected(shift.id)} onClick={(e) => e.stopPropagation()} style={pls.mobileCheckbox} aria-labelledby={`${libelles.selection} ${idCarte}-nom ${idCarte}-heure`} />
+                          ? <input type="checkbox" checked={!!selected} onChange={() => toggleShiftSelected(shift.id)} onClick={(e) => e.stopPropagation()} style={pls.mobileCheckbox} aria-labelledby={`${libelles.selection} ${idCarte}-nom ${idCarte}-heure${nomMarque}`} />
                           : (statusLabel && <span id={`${idCarte}-etat`} style={{ ...pls.mobileStatus, background: enPoste ? 'var(--success-bg)' : shift.pointageFin && !clos ? 'var(--info-bg)' : 'var(--warning-bg)', color: enPoste ? 'var(--success-text)' : shift.pointageFin && !clos ? 'var(--info-text)' : 'var(--warning-text)' }}>{statusLabel}</span>)}
                       </div>
                       <div id={`${idCarte}-nom`} style={pls.mobileName} data-no-translate>{emp.name}</div>
@@ -1728,6 +1760,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
           echanges={echanges}
           nomDe={nomDe}
           conges={pointePourMoi && absencesEtab.status !== 'absent' ? { lignes: absencesEtab.lignes, demander: absencesEtab.demander, retirer: absencesEtab.supprimer } : null}
+          publication={publicationEmploye}
         />
       ) : activeTab === 'planning' ? (
         // Écran de la grille (lot L5, puis lot A de l'audit) : la grille et ses
@@ -1759,6 +1792,9 @@ const Planning = ({ user, etablissement, initialTab }) => {
                 <div className="no-print" style={pls.horizonGrille}>
                   {[1, 2, 3].map(n => <button key={n} style={{ ...pls.smallBtn, ...(horizon === n ? pls.smallBtnActive : {}) }} onClick={() => setHorizon(n)} aria-pressed={horizon === n}>{n} sem.</button>)}
                 </div>
+                {/* Publication des semaines affichées (lot C) : l'état et son
+                    bouton, dans la barre de la semaine. */}
+                <BarrePublication barre={barrePub} onPublier={publicationsEtab.publier} />
               </div>
             </div>
             {/* Coût de la période affichée, en une ligne (carte du coût, onResume) :
@@ -1876,7 +1912,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
                         const vise = glisser.glisse && glisser.glisse.cle === cle ? glisser.glisse.etat : null;
                         return (
                           <div key={d.date} role={celluleGrille} data-planning-case={cle} data-etat-depot={vise || undefined} style={vise ? { ...pls.dayCell, ...pls.caseVisee[vise] } : pls.dayCell}>
-                            <ShiftCell key={`${emp.id}-${d.date}`} userId={emp.id} date={d.date} getShiftsDay={getShiftsDay} canWrite={canWrite} openAddPrefill={openAddPrefill} openEditShift={openEditShift} calcHeures={calcHeures} selectionMode={selectionMode} selectedIds={selectedIds} toggleShiftSelected={toggleShiftSelected} absence={absenceDe(absencesVisibles, emp.id, d.date)} onRemplir={remplissage && canWrite ? remplirCase : null} glisser={glisserCase} pied={<MarqueCcnt constats={constatsCcntCase.get(cleCaseCcnt(emp.id, d.date))} />} idNom={`${idPl}nom-${emp.id}`} idJour={`${idPl}jour-${d.date}`} libelles={libelles}/>
+                            <ShiftCell key={`${emp.id}-${d.date}`} userId={emp.id} date={d.date} getShiftsDay={getShiftsDay} canWrite={canWrite} openAddPrefill={openAddPrefill} openEditShift={openEditShift} calcHeures={calcHeures} selectionMode={selectionMode} selectedIds={selectedIds} toggleShiftSelected={toggleShiftSelected} absence={absenceDe(absencesVisibles, emp.id, d.date)} onRemplir={remplissage && canWrite ? remplirCase : null} glisser={glisserCase} pied={<MarqueCcnt constats={constatsCcntCase.get(cleCaseCcnt(emp.id, d.date))} />} idNom={`${idPl}nom-${emp.id}`} idJour={`${idPl}jour-${d.date}`} libelles={libelles} marques={marquesPub}/>
                           </div>
                         );
                       })}
@@ -1946,7 +1982,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
         )}
         {canWrite && (
           <div className="no-print">
-            <PanneauCcnt constats={constatsCcnt} personnes={lignesGrille} nomDe={nomDe} />
+            <PanneauCcnt constats={constatsCcnt} personnes={lignesGrille} nomDe={nomDe} pointsMaison={pointsCcntPub} />
           </div>
         )}
         </div>

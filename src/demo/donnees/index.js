@@ -1,12 +1,13 @@
 // Assemble la base de démonstration : une table par clé, des lignes au format
 // de la base (snake_case), datées autour d'aujourd'hui.
-import { ETABLISSEMENT, EQUIPE, ETAB, aujourdhui, instant } from './base.js';
+import { ETABLISSEMENT, EQUIPE, ETAB, aujourdhui, instant, lundi } from './base.js';
 import { zurichAjouterJours } from '../../utils/zurichTime.js';
 import { FOURNISSEURS, PRODUITS, PRODUIT_FOURNISSEURS, PRODUIT_PRIX_HISTORIQUE } from './catalogue.js';
 import { RECETTES, PLATS, PLAT_RECETTES, CARTES, CARTE_PLATS, FICHES_SALLE, CARTE_FICHES_SALLE } from './cuisine.js';
 import { carteDemoGraphique, traductionsDemo } from '../../carte/demo.js';
 import { genererConsultationsCarte } from './carteConsultations.js';
 import { donneesQrDemo } from '../gardesQr.js';
+import { publicationsDemo } from '../gardesPlanning.js';
 import {
   SALLES, SALLE_TABLES, SALLE_ELEMENTS, RESA_CLIENTS, GROUPE_MENUS, RESERVATION_EN_LIGNE_PARAMETRES,
   genererReservations, genererGroupes, genererPrevisions,
@@ -189,6 +190,11 @@ function baseUneMaison() {
     planning_modeles: PLANNING_MODELES,
     pointage_postes: [],
     shifts,
+    // Planning, lot C : la semaine en cours publiée dix jours avant son lundi,
+    // deux changements depuis ; la suivante pas encore publiée.
+    planning_publications: publicationsDemo({
+      shifts, etab: ETAB, semaine: lundi(), publieAt: instant(zurichAjouterJours(lundi(), -10), '17:30'), auteur: 'demo-patron',
+    }),
     absences: ABSENCES,
     contrats_travail: CONTRATS_TRAVAIL,
     echanges_horaires: genererEchanges(shifts),

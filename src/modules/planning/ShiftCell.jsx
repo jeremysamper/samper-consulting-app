@@ -3,6 +3,7 @@ import { pls } from './Planning.styles.js';
 import { metaMotif } from '../../utils/absences.js';
 import { filetType, fondMoment, formatDuree, typeHoraire } from './planningModeles.js';
 import { closDOffice } from './pointageRegles.js';
+import { LIBELLES_CHANGEMENT, PointChangement } from './PublicationSemaine.jsx';
 
 // Absence (congé, formation, absence) posée en tête de case.
 const PuceAbsence = ({ absence }) => {
@@ -42,7 +43,11 @@ export const activable = (agir) => ({
 // le jour dans l'en-tête de colonne) et sur les libellés communs de
 // LibellesHoraires (libelles), rendus une fois par la grille. Aucune chaîne
 // neuve à traduire.
-const ShiftCell = ({ userId, date, getShiftsDay, canWrite, openAddPrefill, openEditShift, calcHeures, selectionMode = false, selectedIds, toggleShiftSelected, absence = null, onRemplir = null, glisser = null, pied = null, idNom, idJour, libelles }) => {
+//
+// marques (lot C, publication) : Map(id → 'ajoute' | 'modifie') des horaires
+// changés depuis la publication de leur semaine ; un point discret, et son
+// libellé ajouté au nom de l'horaire pour le lecteur d'écran.
+const ShiftCell = ({ userId, date, getShiftsDay, canWrite, openAddPrefill, openEditShift, calcHeures, selectionMode = false, selectedIds, toggleShiftSelected, absence = null, onRemplir = null, glisser = null, pied = null, idNom, idJour, libelles, marques = null }) => {
   const contexte = `${idNom} ${idJour}`;
   const shifts = getShiftsDay(userId, date);
   const remplir = (e) => { e.stopPropagation(); onRemplir(userId, date); };
@@ -89,6 +94,8 @@ const ShiftCell = ({ userId, date, getShiftsDay, canWrite, openAddPrefill, openE
         // modifie au clavier ; son nom, « Modifier l'horaire de Tom Durand,
         // mar 15.12., 16:00-21:00, Soir », est assemblé par aria-labelledby.
         const modifiable = !selectionMode && (canWrite || Boolean(onRemplir));
+        const marque = marques?.get(shift.id) || null;
+        const nomMarque = marque ? ` ${libelles[marque]}` : '';
         return (
           <div
             key={shift.id}
@@ -98,13 +105,13 @@ const ShiftCell = ({ userId, date, getShiftsDay, canWrite, openAddPrefill, openE
             }}
             onClick={onClick}
             {...(attrapable ? { 'data-planning-horaire': shift.id, onPointerDown: (e) => glisser.surPointerDown(e, shift), onContextMenu: (e) => e.preventDefault() } : null)}
-            {...(modifiable ? { ...activable(onClick), 'aria-labelledby': `${libelles.modifier} ${contexte} shift-h-${shift.id} shift-t-${shift.id}` } : null)}
+            {...(modifiable ? { ...activable(onClick), 'aria-labelledby': `${libelles.modifier} ${contexte} shift-h-${shift.id} shift-t-${shift.id}${nomMarque}` } : null)}
           >
             {selectionMode && (
-              <input type="checkbox" checked={!!selected} onChange={() => toggleShiftSelected?.(shift.id)} onClick={(e) => e.stopPropagation()} style={{ marginTop: 1 }} aria-labelledby={`${libelles.selection} ${contexte} shift-h-${shift.id}`} />
+              <input type="checkbox" checked={!!selected} onChange={() => toggleShiftSelected?.(shift.id)} onClick={(e) => e.stopPropagation()} style={{ marginTop: 1 }} aria-labelledby={`${libelles.selection} ${contexte} shift-h-${shift.id}${nomMarque}`} />
             )}
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div id={`shift-t-${shift.id}`} style={{ fontSize: 'var(--t1)', fontWeight: 'var(--g3)', color: 'var(--text2)' }}>{t.label}{etat ? `, ${etat}` : ''}</div>
+              <div id={`shift-t-${shift.id}`} style={{ fontSize: 'var(--t1)', fontWeight: 'var(--g3)', color: 'var(--text2)' }}>{t.label}{etat ? `, ${etat}` : ''}{marque && <PointChangement type={marque} style={{ marginLeft: 5, verticalAlign: 'middle' }} />}</div>
               <div id={`shift-h-${shift.id}`} style={{ fontSize: 'var(--t1)', fontWeight: 'var(--g3)', color: 'var(--text)', whiteSpace: 'nowrap' }}>{shift.debut}-{shift.fin}</div>
               {(shift.poste || heures) && (
                 <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)' }}>{[heures > 0 && formatDuree(heures), shift.poste].filter(Boolean).join(', ')}</div>
@@ -136,6 +143,8 @@ export const libellesHoraires = (prefixe) => ({
   ajouter: `${prefixe}ajouter`,
   second: `${prefixe}second`,
   selection: `${prefixe}selection`,
+  ajoute: `${prefixe}ajoute`,
+  modifie: `${prefixe}modifie`,
 });
 
 export function LibellesHoraires({ libelles }) {
@@ -145,6 +154,8 @@ export function LibellesHoraires({ libelles }) {
       <span id={libelles.ajouter}>Ajouter un horaire</span>
       <span id={libelles.second}>Ajouter un second horaire</span>
       <span id={libelles.selection}>Sélectionner cet horaire</span>
+      <span id={libelles.ajoute}>{LIBELLES_CHANGEMENT.ajoute}</span>
+      <span id={libelles.modifie}>{LIBELLES_CHANGEMENT.modifie}</span>
     </div>
   );
 }
