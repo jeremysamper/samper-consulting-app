@@ -2,7 +2,7 @@ import React from 'react';
 import { Fenetre, Options, st as fst } from '../components/ui/Fenetres.jsx';
 import { notify } from '../components/toast/index.js';
 import {
-  CHEMIN_POLICES, PAIRES, contraste, familleCarte, pileCarte, contrasteTexte, couleurNormalisee, identiteAppliquee, refusIdentite,
+  CHEMIN_POLICES, PAIRES, contraste, familleCarte, pileCarte, contrasteTexte, couleurNormalisee, identiteDeDepart, refusIdentite,
 } from '../carteDigitale/identite.js';
 import { messageRefus } from './liensQr.js';
 import { modifierIdentite } from './liensQrService.js';
@@ -63,8 +63,8 @@ function chargerPaire(police) {
   });
 }
 
-export default function FenetreIdentite({ etabId, espace, nomMaison, onFait, onClose }) {
-  const [valeur, setValeur] = React.useState(() => identiteAppliquee(espace?.identite));
+export default function FenetreIdentite({ etabId, espace, nomMaison, couleurMaison, onFait, onClose }) {
+  const [valeur, setValeur] = React.useState(() => identiteDeDepart(espace?.identite, couleurMaison));
   const [enCours, setEnCours] = React.useState(false);
   const [erreur, setErreur] = React.useState('');
   const ouvert = React.useRef(true);
@@ -105,8 +105,12 @@ export default function FenetreIdentite({ etabId, espace, nomMaison, onFait, onC
         </>
       )}>
       <form id="qr-identite-form" onSubmit={enregistrer} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <Options nom="Police" valeur={valeur.police} onChange={poser('police')}
-          options={Object.entries(PAIRES).map(([v, p]) => ({ v, label: <span data-no-translate="">{p.nom}</span> }))} />
+        {Object.keys(PAIRES).length > 1 ? (
+          <Options nom="Police" valeur={valeur.police} onChange={poser('police')}
+            options={Object.entries(PAIRES).map(([v, p]) => ({ v, label: <span data-no-translate="">{p.nom}</span> }))} />
+        ) : (
+          <div style={si.mesure}>Police : <span data-no-translate="">{PAIRES[valeur.police]?.nom}</span>.</div>
+        )}
         <div style={si.couleurs}>
           <ChampCouleur libelle="Papier" valeur={valeur.papier} onChange={poser('papier')} />
           <ChampCouleur libelle="Encre" valeur={valeur.encre} onChange={poser('encre')} />

@@ -24,7 +24,7 @@ test('appliquée : identité nulle ou fausse, défaut ; paire inconnue, paire pa
   assert.deepEqual(identiteAppliquee(null), IDENTITE_DEFAUT);
   assert.deepEqual(identiteAppliquee({ papier: '#000000' }), IDENTITE_DEFAUT);
   assert.equal(identiteAppliquee({ ...IDENTITE_DEFAUT, police: 'inconnue' }).police, PAIRE_DEFAUT);
-  assert.equal(identiteAppliquee({ ...IDENTITE_DEFAUT, police: 'plex-sans', encre: '#101010' }).encre, '#101010');
+  assert.equal(identiteAppliquee({ ...IDENTITE_DEFAUT, police: 'lora', encre: '#101010' }).encre, '#101010');
 });
 
 test('couleur saisie : courte, sans dièse, majuscules, ramenée à #rrggbb', () => {
@@ -55,6 +55,16 @@ test('catalogue : chaque fichier de police est servi par l’app', () => {
 
 test('pile de la page : famille auto-hébergée puis repli, paire inconnue ramenée à la paire par défaut', async () => {
   const { pileCarte, familleCarte, PAIRE_DEFAUT, PAIRES } = await import('./identite.js');
-  assert.equal(pileCarte('plex-sans'), `'carte-plex-sans',${PAIRES['plex-sans'].pile}`);
+  assert.equal(pileCarte('lora'), `'carte-lora',${PAIRES.lora.pile}`);
   assert.equal(pileCarte('inconnue'), `'${familleCarte(PAIRE_DEFAUT)}',${PAIRES[PAIRE_DEFAUT].pile}`);
+});
+
+test('départ de la fenêtre : identité posée, sinon défaut avec la couleur de la maison si elle se lit', async () => {
+  const { identiteDeDepart } = await import('./identite.js');
+  const posee = { police: 'lora', papier: '#ffffff', encre: '#000000', accent: '#003042' };
+  assert.deepEqual(identiteDeDepart(posee, '#ff0000'), posee);
+  assert.equal(identiteDeDepart(null, '#1E6B40').accent, '#1e6b40', 'Woodland retrouve son vert');
+  assert.equal(identiteDeDepart(null, '#ffd700').accent, IDENTITE_DEFAUT.accent, 'trop clair sur le papier : accent neutre');
+  assert.equal(identiteDeDepart(null, null).accent, IDENTITE_DEFAUT.accent);
+  assert.deepEqual(Object.keys(PAIRES), ['lora'], 'direction A : une seule paire');
 });

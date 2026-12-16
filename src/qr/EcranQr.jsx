@@ -453,7 +453,7 @@ export default function EcranQr({ user, etablissement }) {
       {fenetre?.type === 'nouveau' && <FenetreNouveauLien etabId={etabId} liens={liens} onFait={majLien} onClose={fermer} />}
       {fenetre?.type === 'identite' && (
         <React.Suspense fallback={null}>
-          <FenetreIdentite etabId={etabId} espace={espace} nomMaison={etablissement?.nom} onClose={fermer}
+          <FenetreIdentite etabId={etabId} espace={espace} nomMaison={etablissement?.nom} couleurMaison={etablissement?.couleur} onClose={fermer}
             onFait={(e) => setEtat((p) => ({ ...p, espace: e }))} />
         </React.Suspense>
       )}

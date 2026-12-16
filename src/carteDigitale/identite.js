@@ -30,13 +30,6 @@ export const PAIRES = {
       { fichier: 'Lora-latin-400-italique.woff2', graisse: 400, style: 'italic' },
     ],
   },
-  'plex-sans': {
-    nom: 'IBM Plex Sans, grotesque sobre',
-    pile: "system-ui,-apple-system,'Segoe UI',Roboto,sans-serif",
-    fichiers: [
-      { fichier: 'IBMPlexSans-latin-wght.woff2', graisse: '100 700', style: 'normal' },
-    ],
-  },
 };
 export const PAIRE_DEFAUT = 'lora';
 
@@ -51,9 +44,10 @@ export const pileCarte = (police) => {
   return `'${familleCarte(PAIRES[police] ? police : PAIRE_DEFAUT)}',${p.pile}`;
 };
 
-// Couleurs par défaut d'une maison qui n'a rien réglé : papier crème, encre
-// presque noire, accent vert sombre.
-export const IDENTITE_DEFAUT = { police: PAIRE_DEFAUT, papier: '#f6f1e6', encre: '#25291f', accent: '#1e6b40' };
+// Couleurs par défaut d'une maison qui n'a rien réglé (direction A, « carte de
+// papier », choisie le 16.12.2026) : papier crème, encre presque noire,
+// accent neutre, un brun gris lisible à 6,7 pour 1 sur le papier.
+export const IDENTITE_DEFAUT = { police: PAIRE_DEFAUT, papier: '#f6f1e6', encre: '#25291f', accent: '#5c5346' };
 
 export const couleurValide = (v) => typeof v === 'string' && COULEUR.test(v);
 
@@ -70,6 +64,16 @@ export function identiteValide(v) {
 export function identiteAppliquee(v) {
   const base = identiteValide(v) ? v : IDENTITE_DEFAUT;
   return { ...base, police: PAIRES[base.police] ? base.police : PAIRE_DEFAUT };
+}
+
+// Ce que la fenêtre propose à l'ouverture : l'identité posée, sinon celle par
+// défaut avec la couleur de la maison (etablissements.couleur) pour accent,
+// quand elle se lit sur le papier. Une maison retrouve sa couleur d'un geste.
+export function identiteDeDepart(identite, couleurMaison) {
+  if (identiteValide(identite)) return identiteAppliquee(identite);
+  const c = couleurNormalisee(couleurMaison);
+  const accent = c && contraste(c, IDENTITE_DEFAUT.papier) >= CONTRASTE_MIN ? c : IDENTITE_DEFAUT.accent;
+  return { ...IDENTITE_DEFAUT, accent };
 }
 
 // Saisie d'une couleur ramenée à « #rrggbb », ou null.

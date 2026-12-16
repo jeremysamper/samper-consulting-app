@@ -7,7 +7,6 @@
 //   manque. Le script l'ajoute au cmap sur le glyphe de U+2009 (espace fine)
 //   s'il existe, sinon sur celui de U+00A0, puis écrit un woff2 (compression
 //   brotli de Node, tables sans transformation : version 3 pour glyf et loca).
-// - IBM Plex Sans (public/fonts/ui/, déjà en woff2 latin avec U+202F) : copié.
 // - Licences OFL copiées à côté.
 // Aucun appel réseau, aucune dépendance. Le rendu se vérifie au navigateur
 // (identite.test.mjs vérifie la présence des fichiers et de U+202F).
@@ -210,8 +209,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     fs.writeFileSync(dest(vers), woff2);
     console.log(vers, woff2.length, 'octets');
   });
-  fs.copyFileSync(src('ui', 'IBMPlexSans-latin-wght.woff2'), dest('IBMPlexSans-latin-wght.woff2'));
   fs.copyFileSync(src('OFL-Lora.txt'), dest('OFL-Lora.txt'));
-  fs.copyFileSync(src('ui', 'OFL-IBMPlex.txt'), dest('OFL-IBMPlex.txt'));
-  console.log('IBMPlexSans-latin-wght.woff2 copié, licences copiées');
+  console.log('licence copiée');
 }
