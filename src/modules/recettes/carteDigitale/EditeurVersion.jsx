@@ -17,6 +17,7 @@ import {
 import * as service from './carteDigitaleService.js';
 import { FenetreAjoutPlats, FenetreDate, FenetreEcarts, FenetreTexte, FenetreVolet, FicheArticle } from './FenetresCarte.jsx';
 import ApercuCarte from './ApercuCarte.jsx';
+import PanneauLangues from './PanneauLangues.jsx';
 import { PastilleStatut, quandVersion } from './PastilleStatut.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -360,6 +361,8 @@ export default function EditeurVersion({ versionId, etabId, platsMaison, recette
           </section>
         </Panneau>
       ))}
+
+      {peutGerer && <PanneauLangues etabId={etabId} version={{ titre, contenu }} suggestions={suggestions} />}
 
       {fenetre?.type === 'article' && (() => {
         const plat = fenetre.article.plat_id ? platsParId.get(fenetre.article.plat_id) || null : null;
