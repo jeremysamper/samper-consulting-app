@@ -5,7 +5,7 @@ import { notify } from '../components/toast/index.js';
 import { zurichDateHeure } from '../utils/zurichTime.js';
 import { adressePermanente, matriceQr, svgQr } from './dessinQr.js';
 import {
-  domaineDe, lireDestination, messageRefus, motValide, peutCreerQr, peutModifierQr, resumeHistorique, versMot,
+  domaineDe, lireDestination, messageRefus, motValide, peutCreerQr, peutModifierQr, morceauxHistorique, versMot,
 } from './liensQr.js';
 import {
   creerEspaceQr, creerLienQr, lireHistoriqueQr, lireNomsAuteurs, lireQrMaison, modifierLienQr, modifierSiteOfficiel,
@@ -256,7 +256,11 @@ function Historique({ etabId, lien, noms }) {
     <div style={sq.historique}>
       {etat.lignes.map((l) => (
         <div key={l.id} style={sq.ligneHisto} data-qr-historique="">
-          <span style={sq.valeur}>{resumeHistorique(l)}</span>
+          <span style={sq.valeur}>{morceauxHistorique(l).map((change, i) => (
+            <React.Fragment key={i}>{i > 0 && ' ; '}{change.map((m, j) => (
+              <React.Fragment key={j}>{j > 0 && ' '}{m.d !== undefined ? <span data-no-translate="">{m.d}</span> : <span>{m.t}</span>}</React.Fragment>
+            ))}</React.Fragment>
+          ))}</span>
           <span style={sq.etiquette}><span data-no-translate="">{quand(l.created_at)}</span>, <span data-no-translate="">{auteur(l.par)}</span></span>
         </div>
       ))}

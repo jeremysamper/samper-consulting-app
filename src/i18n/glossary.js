@@ -8979,6 +8979,14 @@ export const UI_GLOSSARY = {
   "Le contraste est trop faible : le code ne serait pas lu par tous les téléphones. Choisissez une couleur plus foncée.": "The contrast is too low: not every phone would read the code. Choose a darker colour.",
   "Certains lecteurs anciens lisent mal un code clair sur fond sombre. Faites un essai avec plusieurs téléphones avant d’imprimer.": "Some older readers struggle with a light code on a dark background. Test with several phones before printing.",
   "Le contraste est juste suffisant. Faites un essai avec plusieurs téléphones avant d’imprimer.": "The contrast is just enough. Test with several phones before printing.",
+  "Lien créé vers": "Link created to",
+  "vers": "to",
+  "L'adresse doit commencer par https:// : une adresse en http:// n'est pas sûre.": "The address must start with https://: an http:// address is not secure.",
+  "L'adresse doit commencer par https://.": "The address must start with https://.",
+  "L'enregistrement n'a pas abouti. Vérifiez la connexion puis réessayez.": "The save did not go through. Check the connection, then try again.",
+  "La base a refusé cette valeur. Vérifiez l'adresse (https://, sans espace) ou le nom.": "The database refused this value. Check the address (https://, no spaces) or the name.",
+  "Ce mot est déjà pris. Choisissez-en un autre.": "This word is already taken. Choose another one.",
+  "3 000 px de large": "3,000 px wide",
 };
 
 // Chaînes à ne JAMAIS traduire : marques, sigles métier, unités.

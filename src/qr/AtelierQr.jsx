@@ -55,7 +55,7 @@ const sa = {
   formats: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 8 },
   tailles: { margin: 0, paddingLeft: 18, fontSize: 'var(--t1)', color: 'var(--text2)', lineHeight: 1.6 },
   nomFichier: { fontSize: 'var(--t1)', color: 'var(--text3)', overflowWrap: 'anywhere' },
-  curseur: { flex: '1 1 160px', minWidth: 0, accentColor: 'var(--accent)', height: 44 },
+  curseur: { width: '100%', minWidth: 0, accentColor: 'var(--accent)', height: 44, margin: 0 },
   case: { width: 20, height: 20, accentColor: 'var(--accent)', margin: 0 },
 };
 

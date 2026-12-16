@@ -73,15 +73,22 @@ export function messageRefus(erreur) {
 }
 
 // Résumé lisible d'une ligne d'historique.
-export function resumeHistorique(ligne) {
+// Une ligne de l'historique en morceaux : t = texte de l'interface (traduit),
+// d = donnée (domaine, nom) rendue hors traduction. Une entrée par changement.
+export function morceauxHistorique(ligne) {
   const avant = ligne?.avant || {};
   const apres = ligne?.apres || {};
-  if (ligne?.action === 'creation') return `Lien créé vers ${domaineDe(apres.cible_url)}`;
+  if (ligne?.action === 'creation') return [[{ t: 'Lien créé vers' }, { d: domaineDe(apres.cible_url) }]];
   const changes = [];
-  if (avant.cible_url !== apres.cible_url) changes.push(`Destination : ${domaineDe(avant.cible_url)} vers ${domaineDe(apres.cible_url)}`);
-  if (avant.nom !== apres.nom) changes.push(`Nom : ${avant.nom} vers ${apres.nom}`);
-  if (avant.actif !== apres.actif) changes.push(apres.actif ? 'Lien réactivé' : 'Lien désactivé');
-  return changes.join(' ; ') || 'Modification';
+  if (avant.cible_url !== apres.cible_url) changes.push([{ t: 'Destination :' }, { d: domaineDe(avant.cible_url) }, { t: 'vers' }, { d: domaineDe(apres.cible_url) }]);
+  if (avant.nom !== apres.nom) changes.push([{ t: 'Nom :' }, { d: avant.nom }, { t: 'vers' }, { d: apres.nom }]);
+  if (avant.actif !== apres.actif) changes.push([{ t: apres.actif ? 'Lien réactivé' : 'Lien désactivé' }]);
+  return changes.length ? changes : [[{ t: 'Modification' }]];
+}
+
+// La même ligne en texte suivi (tests, lecteur hors écran).
+export function resumeHistorique(ligne) {
+  return morceauxHistorique(ligne).map((c) => c.map((m) => m.t ?? m.d).join(' ')).join(' ; ');
 }
 
 // Passages par tranche et part de chaque lien, sur une période.

@@ -8702,4 +8702,12 @@ export const UI_GLOSSARY_PT = {
   "Le contraste est trop faible : le code ne serait pas lu par tous les téléphones. Choisissez une couleur plus foncée.": "O contraste é demasiado fraco: nem todos os telefones leriam o código. Escolha uma cor mais escura.",
   "Certains lecteurs anciens lisent mal un code clair sur fond sombre. Faites un essai avec plusieurs téléphones avant d’imprimer.": "Alguns leitores antigos leem mal um código claro sobre fundo escuro. Faça um teste com vários telefones antes de imprimir.",
   "Le contraste est juste suffisant. Faites un essai avec plusieurs téléphones avant d’imprimer.": "O contraste é apenas suficiente. Faça um teste com vários telefones antes de imprimir.",
+  "Lien créé vers": "Ligação criada para",
+  "vers": "para",
+  "L'adresse doit commencer par https:// : une adresse en http:// n'est pas sûre.": "O endereço deve começar por https://: um endereço http:// não é seguro.",
+  "L'adresse doit commencer par https://.": "O endereço deve começar por https://.",
+  "L'enregistrement n'a pas abouti. Vérifiez la connexion puis réessayez.": "Não foi possível guardar. Verifique a ligação e tente novamente.",
+  "La base a refusé cette valeur. Vérifiez l'adresse (https://, sans espace) ou le nom.": "A base de dados recusou este valor. Verifique o endereço (https://, sem espaços) ou o nome.",
+  "Ce mot est déjà pris. Choisissez-en un autre.": "Esta palavra já está a ser usada. Escolha outra.",
+  "3 000 px de large": "3 000 px de largura",
 };
