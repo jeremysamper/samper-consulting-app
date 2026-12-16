@@ -11,6 +11,7 @@ import { evaluerCandidats, trierCandidats } from '../modules/remplacements/regle
 import { creerRpcInventaire } from './rpcInventaire.js';
 import { creerRpcPin } from './pinDemo.js';
 import { resoudreQrDemo } from './gardesQr.js';
+import { creerRpcCarteDigitale } from './gardesCarteDigitale.js';
 
 const heureZurich = () => new Intl.DateTimeFormat('fr-CH', { timeZone: 'Europe/Zurich', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(new Date());
 const jourZurich = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Zurich', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -384,6 +385,8 @@ const CONTROLES = creerRpcControles({ uuid, maintenant, deriver: deriverMenageDe
 const INVENTAIRE = creerRpcInventaire({ ErreurRpc });
 // Mode PIN (10.12.2026) : tablettes partagées et codes d'invitation, pinDemo.js.
 const PIN = creerRpcPin({ ErreurRpc });
+// Carte digitale (lot 2) : publier, programmer, dupliquer, restaurer, état du jour.
+const CARTE_DIGITALE = creerRpcCarteDigitale({ ErreurRpc, uuid });
 
 const RPC = {
   // QR permanents (migration 20261216_qr_permanents) : la résolution d'une
@@ -588,6 +591,7 @@ const RPC = {
   // (statuts, refus sur un inventaire validé, date posée, unités) : rpcInventaire.js.
   ...INVENTAIRE,
   ...PIN,
+  ...CARTE_DIGITALE,
 
   // KDS : la démo n'est reliée à aucune caisse Lightspeed.
   kds_lightspeed_actif() { return false; },

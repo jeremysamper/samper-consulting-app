@@ -23,6 +23,7 @@ import { modePrix, refusDevisAncienBundle, refusDevisPrix, refusFacturePrix, tot
 import { ROLES_GERER_GROUPES, poserEtatGroupe, refusMajGroupe } from './gardesGroupes.js';
 import { TABLES_CATALOGUE, refusCatalogue } from './gardesCatalogue.js';
 import { journalQr, poserQr, refusQr } from './gardesQr.js';
+import { VUE_VERSIONS, lireVueVersions, poserCarteDigitale, refusCarteDigitale } from './gardesCarteDigitale.js';
 import { REFUS_VERSIONS, TABLE_VERSIONS, versionnerDevis } from './versionsDevis.js';
 import {
   journalEcriture, poserControle, poserDemande, refusChambrePrete, refusControle, refusDemande, refusSop,
@@ -159,7 +160,7 @@ export function oublierBase() {
 
 // Valeurs par défaut de la base, pour les insertions de l'app.
 const DEFAUTS = {
-  __sansId: ['apparence_compte', 'user_settings', 'permissions', 'permissions_utilisateurs', 'planning_groupe_membres', 'planning_groupe_roles', 'planning_masques', 'pointage_postes', 'demarrage_etapes', 'achats_hausses_vues', 'compta_reglages', 'caisse_reglages', 'reglages_maison', 'objectifs_maison', 'pointage_codes', 'consultant_messages', 'points_reglages', 'reservation_en_ligne_parametres', 'spa_parametres', 'profile_contacts', 'app_settings', 'donnees_exemple', 'factures_compteurs', 'caisse_compteurs', 'espaces_publics', 'qr_passages', 'hotel_reglages', 'caisse_commande_qr_parametres', 'demandes_qr_parametres', 'demandes_qr_chambres', 'reglages_modules', 'facturation_reglages', 'groupe_docs_compteurs'],
+  __sansId: ['apparence_compte', 'user_settings', 'permissions', 'permissions_utilisateurs', 'planning_groupe_membres', 'planning_groupe_roles', 'planning_masques', 'pointage_postes', 'demarrage_etapes', 'achats_hausses_vues', 'compta_reglages', 'caisse_reglages', 'reglages_maison', 'objectifs_maison', 'pointage_codes', 'consultant_messages', 'points_reglages', 'reservation_en_ligne_parametres', 'spa_parametres', 'profile_contacts', 'app_settings', 'donnees_exemple', 'factures_compteurs', 'caisse_compteurs', 'espaces_publics', 'qr_passages', 'carte_digitale_etats', 'cartes_digitales_versions', 'hotel_reglages', 'caisse_commande_qr_parametres', 'demandes_qr_parametres', 'demandes_qr_chambres', 'reglages_modules', 'facturation_reglages', 'groupe_docs_compteurs'],
   reservations: { statut: 'confirme', origine: 'equipe', est_groupe: false, passeport_gourmand: false, created_by: () => sessionUid },
   shifts: { pause: 0, type_shift: 'simple', statut: 'confirmé', pointage_debut: null, pointage_fin: null, pointage_fin_auto: false },
   recettes: { statut: 'brouillon', version: 1, portions: 4, prix_vente: 0, allergenes_ids: [], ingredients: [], etapes: [], masquee: false, created_by: () => sessionUid },
@@ -287,6 +288,7 @@ const CLES_PRIMAIRES = {
   compta_reglages: ['etablissement_id'],
   espaces_publics: ['etablissement_id'],
   qr_passages: ['lien_id', 'etablissement_id', 'jour', 'source'],
+  carte_digitale_etats: ['etablissement_id', 'article_id'],
   caisse_reglages: ['etablissement_id'],
   reglages_maison: ['etablissement_id'],
   pointage_codes: ['user_id', 'etablissement_id'],
@@ -341,6 +343,9 @@ function gardeEcriture(type, table, nouvelle, ancienne) {
   // QR permanents (lot 1b) : politiques, gardes et contraintes du lot 1a.
   const qr = refusQr(type, table, nouvelle, ancienne, { db, uid: sessionUid });
   if (qr) throw qr;
+  // Carte digitale (lot 2) : politiques, gel des versions en ligne, contraintes.
+  const cd = refusCarteDigitale(type, table, nouvelle, ancienne, { db, uid: sessionUid, maintenant: new Date().toISOString() });
+  if (cd) throw cd;
   // Refonte Hôtel, lot 5 : controles_garde et ses policies, sops_menage_garde,
   // demandes_avant_ecriture (H14), chambres_controle_bloquant.
   if (table === 'controles_journal') throw Object.assign(new Error('permission denied for table controles_journal'), { code: '42501' });
@@ -408,6 +413,7 @@ function avantEcriture(type, table, ligne, avant) {
   const maintenant = new Date().toISOString();
   // QR permanents : auteur et dates posés par qr_liens_garde et espaces_publics_garde.
   poserQr(type, table, ligne, avant, { uid: sessionUid, maintenant });
+  poserCarteDigitale(type, table, ligne, avant, { uid: sessionUid, maintenant });
   // Lot 5 Hôtel : valeurs que posent controles_garde et demandes_avant_ecriture.
   if (table === 'controles') poserControle(type, ligne, avant, { uid: sessionUid, maintenant, cle: uuid() });
   if (table === 'demandes') poserDemande(type, ligne, avant, { uid: sessionUid, maintenant });
@@ -480,6 +486,8 @@ function avantLecture(table, lignes) {
     return Object.entries(defaultPermissions).map(([role_key, perms]) => ({ role_key, perms, updated_at: '2026-11-01T08:00:00Z' }));
   }
   if (table === 'resa_clients_stats') return statsClients();
+  // Carte digitale : la vue des versions, statut lu sur la date.
+  if (table === VUE_VERSIONS) return lireVueVersions(db, new Date().toISOString());
   return lignes;
 }
 
