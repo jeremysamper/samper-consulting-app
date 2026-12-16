@@ -231,9 +231,11 @@ test('carte digitale (D-6) : adresse /menu/ bâtie sur l’hôte de la requête'
   assert.equal(lireResolution({ statut: 'ok', menu: 'woodland' }, { hote: apercu.hote }).cible, 'https://sc-app-git-x-samper-consulting.vercel.app/menu/woodland');
   // Forme refusée : lue comme une panne, jamais une adresse bâtie de travers.
   assert.equal(lireResolution({ statut: 'ok', menu: 'Woodland/../x' }, { hote: 'jouanet.com' }), null);
-  assert.equal(lireResolution({ statut: 'ok', menu: 'woodland' }, { hote: 'evil.com/x' }), null);
-  assert.equal(lireResolution({ statut: 'ok', menu: 'woodland' }), null);
-  assert.equal(lireResolution({ statut: 'ok', menu: 'woodland' }, { hote: 'a..b' }), null);
+  // Un hôte qui ne sert pas l'app ne bâtit jamais l'adresse : origine canonique.
+  for (const hote of ['evil.com', 'evil.com/x', 'a..b', 'jouanet.com.evil.com', 'sc-app-samper-consulting.vercel.app.evil.com', undefined]) {
+    assert.equal(lireResolution({ statut: 'ok', menu: 'woodland' }, { hote }).cible, 'https://jouanet.com/menu/woodland', String(hote));
+  }
+  assert.equal(lireResolution({ statut: 'ok', menu: 'woodland' }, { hote: 'www.jouanet.com' }).cible, 'https://www.jouanet.com/menu/woodland');
   // Une réponse d'avant le lot 3 garde sa lecture.
   assert.deepEqual(lireResolution({ statut: 'ok', cible: 'https://woodlandvillage.ch/' }, { hote: 'jouanet.com' }), { statut: 'ok', cible: 'https://woodlandvillage.ch/' });
 });
@@ -254,4 +256,6 @@ test('route : api/q.ts passe l’hôte à lireResolution et la source à corpsRe
   const route = readFileSync(new URL('../../api/q.ts', import.meta.url), 'utf8');
   assert.match(route, /lireResolution\(await r\.json\(\), \{ hote: prep\.hote \}\)/);
   assert.match(route, /source: string/);
+  // La mémoire de l'instance est tenue par hôte : un hôte n'en sert jamais un autre.
+  assert.match(route, /const cle = `\$\{prep\.hote\}\|/);
 });

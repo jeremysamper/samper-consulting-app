@@ -102,13 +102,19 @@ export function preparerQr({ methode, url, hote, agent } = {}) {
   return { lien, compter, tete, essai, source, hote: hoteDe(hote) };
 }
 
-// Hôte servable pour bâtir l'adresse de la carte : un nom d'hôte simple.
-const HOTE = /^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$/;
-export const hoteSur = (hote) => typeof hote === 'string' && HOTE.test(hote) && !hote.includes('..');
+// Hôtes qui servent l'app : jouanet.com et les aperçus Vercel du projet.
+// Un en-tête d'hôte hors de cette liste ne bâtit jamais une adresse : la
+// carte s'ouvre alors sur l'origine canonique.
+export const ORIGINE_CANONIQUE = 'jouanet.com';
+const APERCU = /^sc-app(?:-[a-z0-9-]+)?-samper-consulting\.vercel\.app$/;
+export const hoteSur = (hote) => typeof hote === 'string'
+  && (HOTES_COMPTES.includes(hote) || (hote.length <= 253 && APERCU.test(hote)));
 
-// Adresse de la carte digitale d'un espace, sur l'hôte de la requête.
+// Adresse de la carte digitale d'un espace, sur l'hôte de la requête s'il
+// sert l'app, sinon sur l'origine canonique.
 export function adresseMenu(hote, espace) {
-  return hoteSur(hote) && motValide(espace) ? `https://${hote}/menu/${espace}` : null;
+  if (!motValide(espace)) return null;
+  return `https://${hoteSur(hote) ? hote : ORIGINE_CANONIQUE}/menu/${espace}`;
 }
 
 // La réponse de qr_resoudre, lue avec méfiance : toute autre forme est une

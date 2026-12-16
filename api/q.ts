@@ -64,7 +64,7 @@ export default async function handler(request: Request): Promise<Response> {
   let resolution: ReturnType<typeof lireResolution> = { statut: 'introuvable' };
   let derniere: string | null = null;
   if (prep.lien) {
-    const cle = `${prep.lien.espace}/${prep.lien.code}`;
+    const cle = `${prep.hote}|${prep.lien.espace}/${prep.lien.code}`;
     resolution = await resoudre(prep);
     derniere = retenirDestination(memoire, cle, resolution);
   }
