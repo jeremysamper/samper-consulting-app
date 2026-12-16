@@ -39,7 +39,8 @@ const sq = {
   domaine: { fontWeight: 'var(--g3)' },
   statut: { display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 'var(--t2)', color: 'var(--text)' },
   point: (actif) => ({ width: 8, height: 8, borderRadius: '50%', background: actif ? 'var(--success-strong)' : 'var(--text3)', flexShrink: 0 }),
-  pastilleMaintenance: { alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 'var(--t2)', padding: '2px 10px', borderRadius: 'var(--r-full)', background: 'var(--warning-bg)', color: 'var(--warning-text)' },
+  // Pastille d'alerte dite en texte coloré, comme toute étiquette de statut (« Pastilles en texte » d'app.css).
+  pastilleMaintenance: { display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 'var(--t2)', fontWeight: 'var(--g2)', color: 'var(--warning-text)' },
   pointMaintenance: { width: 8, height: 8, borderRadius: '50%', background: 'var(--warning-strong)', flexShrink: 0 },
   bascule: { display: 'inline-flex', alignItems: 'center', gap: 2, minHeight: 44, paddingLeft: 14, borderRadius: 'var(--r-full)', background: 'var(--piste)', fontSize: 'var(--t2)', color: 'var(--text)', cursor: 'pointer' },
   actions: { display: 'flex', gap: 8, flexWrap: 'wrap' },
