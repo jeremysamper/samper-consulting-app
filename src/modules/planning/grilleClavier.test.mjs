@@ -1,7 +1,7 @@
 // node --test : déplacement au clavier dans la grille du planning (grilleClavier.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cibleVoisine } from './grilleClavier.js';
+import { arretDeTabulation, cibleVoisine } from './grilleClavier.js';
 
 // Grille de l'essai, dans l'ordre du document :
 // ligne 1 : téléphone (colonne 0), lundi vide (1), mardi deux horaires (2), mercredi vide (3)
@@ -67,4 +67,27 @@ test('touche sans effet ou départ inconnu : -1', () => {
   assert.equal(cibleVoisine(places, 2, 'PageDown'), -1);
   assert.equal(cibleVoisine(places, 42, 'ArrowRight'), -1);
   assert.equal(cibleVoisine([], 0, 'Home'), -1);
+});
+
+// Arrêt de tabulation : des objets tiennent lieu de commandes.
+const entete = { nom: 'téléphone' };
+const plus = { nom: '+ du lundi', enCase: true };
+const service = { nom: 'service à pourvoir', enCase: true };
+const enCase = (x) => !!x.enCase;
+
+test('arrêt : sans toucher, la première commande d\'une case, même arrivée après', () => {
+  assert.equal(arretDeTabulation([entete, plus], { enCase }), plus);
+  assert.equal(arretDeTabulation([entete, service, plus], { enCase }), service);
+});
+
+test('arrêt : le dernier élément touché, puis le focus, s\'ils sont encore là', () => {
+  assert.equal(arretDeTabulation([entete, service, plus], { touche: plus, enCase }), plus);
+  assert.equal(arretDeTabulation([entete, service, plus], { focus: entete, enCase }), entete);
+  assert.equal(arretDeTabulation([entete, service, plus], { touche: plus, focus: entete, enCase }), plus);
+  assert.equal(arretDeTabulation([entete, service], { touche: plus, enCase }), service);
+});
+
+test('arrêt : sans commande de case, la première ; sans commande, null', () => {
+  assert.equal(arretDeTabulation([entete], { enCase }), entete);
+  assert.equal(arretDeTabulation([], { enCase }), null);
 });

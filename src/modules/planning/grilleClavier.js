@@ -40,3 +40,17 @@ export function cibleVoisine(places, depuis, touche, ctrl = false) {
   if (touche === 'End') return derniere(ctrl ? liste : liste.filter((p) => p.l === ici.l));
   return -1;
 }
+
+// L'arrêt de tabulation, un seul pour toute la grille : le dernier élément
+// touché (focus ou flèches) s'il est encore là, sinon celui qui a le focus,
+// sinon la première commande d'une case de jour, sinon la première commande.
+// Sans mémoire : un arrêt posé au rendu ne vaut pas un toucher. Tant que
+// personne n'a touché la grille, une commande arrivée après coup plus haut
+// dans la grille (un service à pourvoir lu après les horaires) prend l'arrêt.
+// Rend l'élément choisi, ou null sans commande.
+export function arretDeTabulation(items, { touche = null, focus = null, enCase = () => false } = {}) {
+  if (!items.length) return null;
+  if (touche && items.includes(touche)) return touche;
+  if (focus && items.includes(focus)) return focus;
+  return items.find(enCase) || items[0];
+}
