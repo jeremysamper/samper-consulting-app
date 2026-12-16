@@ -17,6 +17,7 @@ import {
 import * as service from './carteDigitaleService.js';
 import { FenetreAjoutPlats, FenetreDate, FenetreEcarts, FenetreTexte, FenetreVolet, FicheArticle } from './FenetresCarte.jsx';
 import ApercuCarte from './ApercuCarte.jsx';
+import PanneauLangues from './PanneauLangues.jsx';
 import { PastilleStatut, quandVersion } from './PastilleStatut.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -361,6 +362,8 @@ export default function EditeurVersion({ versionId, etabId, platsMaison, recette
         </Panneau>
       ))}
 
+      {peutGerer && <PanneauLangues etabId={etabId} version={{ titre, contenu }} suggestions={suggestions} />}
+
       {fenetre?.type === 'article' && (() => {
         const plat = fenetre.article.plat_id ? platsParId.get(fenetre.article.plat_id) || null : null;
         return (
@@ -407,7 +410,7 @@ export default function EditeurVersion({ versionId, etabId, platsMaison, recette
           onReprendre={(cles) => { setContenu((x) => reprendreEcarts(x, ecarts, cles)); fermer(); notify('Écarts repris. Enregistrez pour les garder.', 'success'); }} />
       )}
       {fenetre?.type === 'apercu' && (
-        <ApercuCarte version={{ titre, contenu }} etats={etats} disponibilites={disponibilites} suggestions={suggestions} allergenes={allergenesParPlat} onClose={fermer} />
+        <ApercuCarte etabId={etabId} version={{ titre, contenu }} etats={etats} disponibilites={disponibilites} suggestions={suggestions} allergenes={allergenesParPlat} onClose={fermer} />
       )}
       {fenetre?.type === 'publier' && (
         <FenetreDate id="carte-digitale-publier" titre={fenetre.mode === 'programmer' ? 'Programmer la mise en ligne' : 'Publier la carte'}

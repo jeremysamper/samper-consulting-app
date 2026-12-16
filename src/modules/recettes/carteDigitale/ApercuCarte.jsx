@@ -2,12 +2,13 @@ import React from 'react';
 import { Fenetre, st as fst } from '../../../components/ui/Fenetres.jsx';
 import { vueDuJour } from '../../../carteDigitale/vueDuJour.js';
 import { zurichToday } from '../../../utils/zurichTime.js';
+import { pageDeVue } from '../../../carteDigitale/pageCarte.js';
+import { lireApparenceMaison } from '../../../qr/liensQrService.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Aperçu de la carte digitale (C-16) : ce qu'un client voit tel jour, rendu
-// depuis vueDuJour dans un cadre de téléphone de 375 px. Le dessin est neutre
-// et provisoire : le lot 3 rendra le même modèle côté serveur, au dessin
-// choisi. Les données des clients (noms des plats, descriptions) ne passent
+// Aperçu de la carte digitale (C-16) : ce qu'un client voit tel jour. Depuis
+// le lot 3 (D-8), la page publique elle-même (ApercuPage, pageDeVue) ;
+// ApercuTelephone garde le dessin neutre du lot 2, rendu depuis vueDuJour. Les données des clients (noms des plats, descriptions) ne passent
 // pas au traducteur de l'interface (data-no-translate) : le lot 3 aura ses
 // propres langues.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -70,9 +71,32 @@ export function ApercuTelephone({ vue }) {
   );
 }
 
+// La page publique rendue par pageDeVue dans un cadre isolé : sandbox sans
+// allow-scripts (la page n'a aucun script), même origine gardée pour que ses
+// polices se chargent. Ni réservation ni site au pied : un toucher dans
+// l'aperçu ne mène nulle part et ne compte aucun passage.
+export function ApercuPage({ vue, jour, apparence }) {
+  const html = React.useMemo(() => {
+    if (!vue) return null;
+    try {
+      return pageDeVue(vue, { jour, espace: '', maison: { nom: apparence?.nom || '' }, identite: apparence?.identite || null });
+    } catch {
+      return null;
+    }
+  }, [vue, jour, apparence]);
+  if (!html) return <div style={sa.vide}>Aucune carte à montrer ce jour-là.</div>;
+  return <iframe title="Aperçu de la page de la carte" srcDoc={html} sandbox="allow-same-origin" style={sa.cadre} data-apercu-carte="" data-no-translate="" />;
+}
+
 // Fenêtre d'aperçu : choix du jour (un volet daté n'apparaît qu'entre ses dates).
-export default function ApercuCarte({ version, etats, disponibilites, suggestions, allergenes, onClose }) {
+export default function ApercuCarte({ etabId, version, etats, disponibilites, suggestions, allergenes, onClose }) {
   const [jour, setJour] = React.useState(() => zurichToday());
+  const [apparence, setApparence] = React.useState(null);
+  React.useEffect(() => {
+    let vivant = true;
+    lireApparenceMaison(etabId).then((r) => { if (vivant && !r?.erreur) setApparence(r); });
+    return () => { vivant = false; };
+  }, [etabId]);
   const vue = React.useMemo(
     () => vueDuJour(version, etats, disponibilites, suggestions, allergenes, jour),
     [version, etats, disponibilites, suggestions, allergenes, jour],
@@ -83,13 +107,14 @@ export default function ApercuCarte({ version, etats, disponibilites, suggestion
         <span style={fst.label}>Jour de l'aperçu</span>
         <input type="date" value={jour} onChange={(e) => e.target.value && setJour(e.target.value)} style={fst.champ} />
       </label>
-      <ApercuTelephone vue={vue} />
+      <ApercuPage vue={vue} jour={jour} apparence={apparence} />
     </Fenetre>
   );
 }
 
 // Style neutre et provisoire, par les jetons de l'app.
 const sa = {
+  cadre: { display: 'block', width: 'min(375px, 100%)', height: 'min(640px, 70vh)', margin: '0 auto', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--rule-soft)', borderRadius: 'var(--r-lg)', background: 'var(--surface)' },
   telephone: { width: 'min(375px, 100%)', margin: '0 auto', boxSizing: 'border-box', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--rule-soft)', borderRadius: 'var(--r-lg)', background: 'var(--surface)', padding: '18px 16px', display: 'flex', flexDirection: 'column', gap: 18, fontFamily: 'var(--font)', color: 'var(--text)', minWidth: 0, overflowWrap: 'anywhere' },
   tete: { fontSize: 'var(--t4)', fontWeight: 'var(--g2)', textAlign: 'center' },
   vide: { fontSize: 'var(--t2)', color: 'var(--text2)', textAlign: 'center', padding: '12px 0' },

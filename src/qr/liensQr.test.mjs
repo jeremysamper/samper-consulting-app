@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  etatLien, lireDestination, messageRefus, motValide, peutCreerQr, peutModifierQr, resumeHistorique, resumePassages, versMot,
+  adresseMenuMaison, etatLien, lireDestination, messageRefus, motValide, peutCreerQr, peutModifierQr, resumeHistorique, resumePassages,
+  typeCible, versMot,
 } from './liensQr.js';
 import { tranchesCarte } from '../modules/statistiques/carteInteractive.js';
 
@@ -87,4 +88,16 @@ test('historique de la maintenance, lignes anciennes sans la clé', () => {
   assert.equal(resumeHistorique({ action: 'modification', avant: { ...base, maintenance: true }, apres: { ...base, maintenance: false } }), 'Fin de la maintenance');
   assert.equal(resumeHistorique({ action: 'modification', avant: { ...base }, apres: { ...base, cible_url: 'https://b.ch/' } }), 'Destination : a.ch vers b.ch');
   assert.equal(resumeHistorique({ action: 'modification', avant: { ...base }, apres: { ...base, maintenance: false } }), 'Modification');
+});
+
+test('lot 3 (D-6) : destination vers la carte digitale dans l’historique', () => {
+  const avant = { nom: 'Carte', type_cible: 'url', cible_url: 'https://woodlandvillage.ch/', actif: true };
+  const apres = { nom: 'Carte', type_cible: 'carte_digitale', cible_url: null, actif: true };
+  assert.equal(resumeHistorique({ action: 'modification', avant, apres }), 'Destination : woodlandvillage.ch vers la carte digitale');
+  assert.equal(resumeHistorique({ action: 'modification', avant: apres, apres: avant }), 'Destination : la carte digitale vers woodlandvillage.ch');
+  assert.equal(resumeHistorique({ action: 'creation', apres }), 'Lien créé vers la carte digitale');
+  // Une ligne d'avant le lot 3 n'a pas de type : elle vaut url.
+  assert.equal(typeCible({ cible_url: 'https://x.ch/' }), 'url');
+  assert.equal(resumeHistorique({ action: 'modification', avant: { ...avant, type_cible: undefined }, apres: avant }), 'Modification');
+  assert.equal(adresseMenuMaison('woodland'), 'https://jouanet.com/menu/woodland');
 });

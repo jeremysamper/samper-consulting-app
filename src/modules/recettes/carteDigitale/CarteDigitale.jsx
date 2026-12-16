@@ -139,7 +139,7 @@ export default function CarteDigitale({ etabId, user, platsMaison, recettesActiv
           onCree={(id) => { charger(); setOuverte(id); }} />
       )}
       {fenetre?.type === 'apercu' && enLigne.statut === 'pret' && (
-        <ApercuCarte version={enLigne.version} etats={donnees.etats} disponibilites={donnees.boutons} suggestions={donnees.suggestions} allergenes={allergenesParPlat} onClose={fermer} />
+        <ApercuCarte etabId={etabId} version={enLigne.version} etats={donnees.etats} disponibilites={donnees.boutons} suggestions={donnees.suggestions} allergenes={allergenesParPlat} onClose={fermer} />
       )}
       {fenetre?.type === 'etat' && (() => {
         const a = fenetre.article;
