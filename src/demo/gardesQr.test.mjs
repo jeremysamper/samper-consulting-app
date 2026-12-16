@@ -98,7 +98,7 @@ test('lot 3 (D-6) : lien vers la carte digitale, sans adresse, résolu en menu q
   const lien = db.qr_liens.find((l) => l.code === 'carte');
   const vers = { ...lien, type_cible: 'carte_digitale', cible_url: null };
   assert.equal(refusQr('UPDATE', 'qr_liens', vers, lien, { db, uid: 'patron' }), null);
-  assert.equal(refusQr('UPDATE', 'qr_liens', { ...vers, cible_url: 'https://jouanet.com/demo' }, lien, { db, uid: 'patron' })?.code, '23514');
+  assert.equal(refusQr('UPDATE', 'qr_liens', { ...vers, cible_url: 'https://jouanet.com/demo' }, lien, { db, uid: 'patron' }), null, 'amendement D-6 : adresse gardée');
   assert.equal(refusQr('UPDATE', 'qr_liens', { ...lien, type_cible: 'carte_imprimee' }, lien, { db, uid: 'patron' })?.code, '23514');
   Object.assign(lien, { type_cible: 'carte_digitale', cible_url: null });
   const maintenant = new Date('2026-12-16T12:00:00Z');
@@ -122,4 +122,11 @@ test('lot 3 (D-5) : identité de la carte, forme exacte comme la base, remise à
     assert.equal(refusQr('UPDATE', 'espaces_publics', { ...e, identite: mauvaise }, e, { db, uid: 'patron' }).code, '23514', JSON.stringify(mauvaise));
   }
   assert.equal(refusQr('UPDATE', 'espaces_publics', { ...e, identite: bonne }, e, { db, uid: 'serveur' }).code, '42501');
+});
+
+test('lot 3 (D-6, amendement) : la carte digitale garde l’adresse web, toujours valide', () => {
+  const db = base();
+  const lien = db.qr_liens[0];
+  assert.equal(refusQr('UPDATE', 'qr_liens', { ...lien, type_cible: 'carte_digitale' }, lien, { db, uid: 'patron' }), null);
+  assert.equal(refusQr('UPDATE', 'qr_liens', { ...lien, type_cible: 'carte_digitale', cible_url: 'http://exemple.ch/' }, lien, { db, uid: 'patron' }).code, '23514');
 });

@@ -97,7 +97,7 @@ export function refusQr(type, table, nouvelle, ancienne, { db, uid }) {
   if (!nom.trim() || nom.length > 80) return refus('qr_liens_nom_forme', '23514');
   const typeCible = nouvelle.type_cible ?? 'url';
   if (!['url', 'carte_digitale'].includes(typeCible)) return refus('qr_liens_type_cible', '23514');
-  if (typeCible === 'url' ? !urlQrValide(nouvelle.cible_url) : nouvelle.cible_url != null) return refus('qr_liens_cible_url', '23514');
+  if (typeCible === 'url' ? !urlQrValide(nouvelle.cible_url) : (nouvelle.cible_url != null && !urlQrValide(nouvelle.cible_url))) return refus('qr_liens_cible_url', '23514');
   if (type === 'INSERT' && (db.qr_liens || []).some((l) => l.etablissement_id === nouvelle.etablissement_id && l.code === nouvelle.code)) {
     return refus('duplicate key value violates unique constraint "qr_liens_code_unique"', '23505');
   }

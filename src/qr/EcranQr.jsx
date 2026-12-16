@@ -84,7 +84,9 @@ function FenetreDestination({ lien, etabId, onFait, onClose }) {
   const [actif, setActif] = React.useState(lien.actif !== false);
   const [erreur, setErreur] = React.useState('');
   const versCarte = type === 'carte_digitale';
-  const lue = versCarte ? { href: null } : lireDestination(saisie);
+  // Amendement D-6 : vers la carte digitale, l'adresse web reste gardée, pour revenir
+  // à « Une adresse web » d'un geste.
+  const lue = versCarte ? { href: lien.cible_url ?? null } : lireDestination(saisie);
 
   async function enregistrer(e) {
     e?.preventDefault();
