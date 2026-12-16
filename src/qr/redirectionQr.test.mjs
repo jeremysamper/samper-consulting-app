@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   CSP_QR, cibleSure, corpsResolution, echapper, estRobot, hoteDe, lireLien, lireResolution,
-  pageNeutre, pageSecours, preparerQr, reponseQr,
+  pageMaintenance, pageNeutre, pageSecours, preparerQr, reponseQr, retenirDestination,
 } from './redirectionQr.js';
 
 const PROD = 'https://jouanet.com/q/woodland/carte';
@@ -180,4 +180,46 @@ test('route : api/q.ts tourne en edge, région fra1', () => {
   assert.match(route, /runtime: 'edge'/);
   assert.match(route, /regions: \['fra1'\]/);
   assert.doesNotMatch(route, /service_role|SERVICE_ROLE/);
+});
+
+test('maintenance : statut lu, site gardé seulement s’il est sûr', () => {
+  assert.deepEqual(lireResolution({ statut: 'maintenance' }), { statut: 'maintenance' });
+  assert.deepEqual(lireResolution({ statut: 'maintenance', site: 'https://woodlandvillage.ch/' }), { statut: 'maintenance', site: 'https://woodlandvillage.ch/' });
+  assert.deepEqual(lireResolution({ statut: 'maintenance', site: 'javascript:alert(1)' }), { statut: 'maintenance' });
+});
+
+test('maintenance : page en 200, no-store, noindex, sans script, même CSP que la page neutre', () => {
+  const r = reponseQr({ resolution: { statut: 'maintenance', site: 'https://woodlandvillage.ch/' } });
+  assert.equal(r.statut, 200);
+  assert.equal(r.entetes['Cache-Control'], 'no-store');
+  assert.equal(r.entetes['X-Robots-Tag'], 'noindex');
+  assert.equal(r.entetes['Content-Security-Policy'], CSP_QR);
+  assert.equal(r.entetes['Content-Security-Policy'], reponseQr({ resolution: { statut: 'introuvable' } }).entetes['Content-Security-Policy']);
+  assert.equal(r.entetes.Location, undefined);
+  for (const mot of ['En cours de maintenance', 'Under maintenance', 'In Wartung', 'Revenez dans quelques instants.']) assert.ok(r.corps.includes(mot), mot);
+  assert.match(r.corps, /href="https:\/\/woodlandvillage\.ch\/"/);
+  assert.doesNotMatch(r.corps, /<script/i);
+  assert.doesNotMatch(pageMaintenance({}), /<a /);
+  assert.equal(reponseQr({ resolution: { statut: 'maintenance' }, tete: true }).corps, null);
+  // Une destination gardée en mémoire ne l'emporte jamais sur la maintenance.
+  assert.equal(reponseQr({ resolution: { statut: 'maintenance' }, derniere: 'https://x.ch/' }).statut, 200);
+});
+
+test('mémoire de l’instance : oubliée sur maintenance comme sur tout statut autre que ok', () => {
+  const memoire = new Map();
+  const cle = 'woodland/carte';
+  assert.equal(retenirDestination(memoire, cle, { statut: 'ok', cible: 'https://x.ch/' }), null);
+  assert.equal(retenirDestination(memoire, cle, null), 'https://x.ch/');
+  for (const statut of ['maintenance', 'inactif', 'introuvable']) {
+    retenirDestination(memoire, cle, { statut: 'ok', cible: 'https://x.ch/' });
+    assert.equal(retenirDestination(memoire, cle, { statut }), null);
+    assert.equal(memoire.has(cle), false, statut);
+    assert.equal(retenirDestination(memoire, cle, null), null, statut);
+  }
+});
+
+test('route : la mémoire passe par retenirDestination', () => {
+  const route = readFileSync(new URL('../../api/q.ts', import.meta.url), 'utf8');
+  assert.match(route, /retenirDestination\(memoire, cle, resolution\)/);
+  assert.doesNotMatch(route, /memoire\.set\(/);
 });

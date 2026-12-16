@@ -246,7 +246,7 @@ const DEFAUTS = {
   vigilances: { allergenes: [], services: [], consentement: false, statut: 'active', debut: null, fin: null, detail: null, motif_levee: null, leve_par: null, leve_at: null },
   vigilance_lectures: { lu_par: () => sessionUid, lu_at: () => new Date().toISOString() },
   // QR permanents (migration 20261216_qr_permanents) : défauts de la base.
-  qr_liens: { type_cible: 'url', actif: true },
+  qr_liens: { type_cible: 'url', actif: true, maintenance: false },
   equipements: { categorie: 'autre', actif: true },
   maintenance_plans: { categorie: 'autre', actif: true },
   ordres_travail: { categorie: 'autre', priorite: 'normale', statut: 'ouvert', created_by: () => sessionUid },

@@ -11,6 +11,8 @@
 //   - destination connue : 302, Cache-Control no-store ;
 //   - lien désactivé ou inconnu : page neutre en 200, avec le site officiel
 //     de la maison quand il est connu ;
+//   - lien en maintenance : page « En cours de maintenance » en 200, avec le
+//     site officiel quand il est connu ;
 //   - base injoignable ou trop lente : la dernière destination connue de
 //     l'instance (302), sinon une page de secours en 503 qui se recharge seule.
 // Toutes les réponses portent noindex et une CSP sans script.
@@ -99,7 +101,7 @@ export function lireResolution(corps) {
   if (corps.statut === 'ok') {
     return cibleSure(corps.cible) ? { statut: 'ok', cible: corps.cible } : null;
   }
-  if (corps.statut === 'inactif' || corps.statut === 'introuvable') {
+  if (corps.statut === 'inactif' || corps.statut === 'introuvable' || corps.statut === 'maintenance') {
     return site ? { statut: corps.statut, site } : { statut: corps.statut };
   }
   return null;
@@ -186,6 +188,18 @@ export function pageNeutre({ statut, site } = {}) {
   });
 }
 
+// Page de maintenance : lien actif mis en maintenance depuis les réglages.
+export function pageMaintenance({ site } = {}) {
+  return page({
+    titre: 'En cours de maintenance',
+    langues: [
+      { lang: 'fr', titre: 'En cours de maintenance', texte: 'Revenez dans quelques instants.', lien: lienSite(site, 'Aller sur') },
+      { lang: 'en', titre: 'Under maintenance', texte: 'Please come back in a few moments.', lien: lienSite(site, 'Go to') },
+      { lang: 'de', titre: 'In Wartung', texte: 'Bitte versuchen Sie es in wenigen Augenblicken erneut.', lien: lienSite(site, 'Weiter zu') },
+    ],
+  });
+}
+
 // Page de secours : base injoignable, aucune destination en mémoire.
 export function pageSecours() {
   return page({
@@ -221,7 +235,25 @@ export function reponseQr({ resolution, derniere = null, tete = false } = {}) {
   if (!resolution) {
     return { statut: 503, entetes: { ...html, 'Retry-After': String(RELANCE_SECONDES) }, corps: tete ? null : pageSecours() };
   }
-  return { statut: 200, entetes: html, corps: tete ? null : pageNeutre(resolution) };
+  const corps = resolution.statut === 'maintenance' ? pageMaintenance(resolution) : pageNeutre(resolution);
+  return { statut: 200, entetes: html, corps: tete ? null : corps };
+}
+
+// Mémoire de l'instance : la dernière destination connue de chaque lien, seule
+// réponse possible quand la base ne répond pas. Une destination n'y entre que
+// sur « ok » ; tout autre statut lu (désactivé, inconnu, maintenance) l'efface,
+// pour qu'une panne ne rouvre jamais un lien qu'on vient de fermer. Rend la
+// destination à suivre en cas de panne, sinon null.
+export function retenirDestination(memoire, cle, resolution) {
+  if (resolution?.statut === 'ok') {
+    memoire.set(cle, resolution.cible);
+    return null;
+  }
+  if (resolution) {
+    memoire.delete(cle);
+    return null;
+  }
+  return memoire.get(cle) || null;
 }
 
 // Corps de l'appel à qr_resoudre (POST obligatoire : un GET tourne en

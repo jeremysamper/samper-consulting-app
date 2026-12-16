@@ -76,3 +76,19 @@ test('qr_resoudre : statuts et comptage, comme la base', () => {
   assert.equal(resoudreQrDemo(db, { p_espace: ESPACE_DEMO, p_code: 'reservation' }, { jourZurich: 'x' }).statut, 'inactif');
   assert.throws(() => resoudreQrDemo(db, { p_espace: ESPACE_DEMO, p_code: 'carte', p_source: 'autre' }, { jourZurich: 'x' }), { code: '22023' });
 });
+
+test('maintenance : statut rendu sans comptage, désactivé l’emporte, historique avec la clé', () => {
+  const db = base();
+  const lien = db.qr_liens.find((l) => l.code === 'carte');
+  assert.equal(lien.maintenance, false);
+  lien.maintenance = true;
+  const avant = JSON.stringify(db.qr_passages);
+  assert.deepEqual(resoudreQrDemo(db, { p_espace: ESPACE_DEMO, p_code: 'carte' }, { jourZurich: '2027-01-01' }), { statut: 'maintenance', site: 'https://jeremysamper.ch/' });
+  assert.equal(JSON.stringify(db.qr_passages), avant);
+  lien.actif = false;
+  assert.equal(resoudreQrDemo(db, { p_espace: ESPACE_DEMO, p_code: 'carte' }, { jourZurich: 'x' }).statut, 'inactif');
+  const ancien = { ...lien, actif: true, maintenance: false };
+  const ligne = journalQr({ table: 'qr_liens', type: 'UPDATE', record: { ...ancien, maintenance: true }, old_record: ancien }, { uid: 'patron', maintenant: 't', cle: 'k' });
+  assert.equal(ligne.avant.maintenance, false);
+  assert.equal(ligne.apres.maintenance, true);
+});

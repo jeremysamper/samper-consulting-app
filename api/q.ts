@@ -13,7 +13,7 @@
 // base : runtime edge, région fra1.
 // ================================================================
 import {
-  DELAI_RESOLUTION_MS, corpsResolution, lireResolution, preparerQr, reponseQr,
+  DELAI_RESOLUTION_MS, corpsResolution, lireResolution, preparerQr, reponseQr, retenirDestination,
 } from '../src/qr/redirectionQr.js';
 
 export const config = {
@@ -66,9 +66,7 @@ export default async function handler(request: Request): Promise<Response> {
   if (prep.lien) {
     const cle = `${prep.lien.espace}/${prep.lien.code}`;
     resolution = await resoudre(prep);
-    if (resolution?.statut === 'ok') memoire.set(cle, resolution.cible as string);
-    else if (resolution) memoire.delete(cle);
-    else derniere = memoire.get(cle) || null;
+    derniere = retenirDestination(memoire, cle, resolution);
   }
   const r = reponseQr({ resolution, derniere, tete: prep.tete });
   return new Response(r.corps, { status: r.statut, headers: r.entetes });

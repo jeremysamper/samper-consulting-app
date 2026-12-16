@@ -63,6 +63,14 @@ export const domaineDe = (adresse) => {
   try { return new URL(adresse).hostname; } catch { return String(adresse || ''); }
 };
 
+// État d'un lien tel qu'un scan le voit : « Désactivé » l'emporte sur la
+// maintenance, comme dans qr_resoudre.
+export function etatLien(lien) {
+  if (lien?.actif === false) return 'desactive';
+  if (lien?.maintenance === true) return 'maintenance';
+  return 'actif';
+}
+
 // Message d'une écriture refusée, d'après le code de la base.
 export function messageRefus(erreur) {
   const code = erreur?.code;
@@ -83,6 +91,8 @@ export function morceauxHistorique(ligne) {
   if (avant.cible_url !== apres.cible_url) changes.push([{ t: 'Destination :' }, { d: domaineDe(avant.cible_url) }, { t: 'vers' }, { d: domaineDe(apres.cible_url) }]);
   if (avant.nom !== apres.nom) changes.push([{ t: 'Nom :' }, { d: avant.nom }, { t: 'vers' }, { d: apres.nom }]);
   if (avant.actif !== apres.actif) changes.push([{ t: apres.actif ? 'Lien réactivé' : 'Lien désactivé' }]);
+  // Les lignes écrites avant la maintenance n'ont pas la clé : absente vaut faux.
+  if (Boolean(avant.maintenance) !== Boolean(apres.maintenance)) changes.push([{ t: apres.maintenance ? 'Mise en maintenance' : 'Fin de la maintenance' }]);
   return changes.length ? changes : [[{ t: 'Modification' }]];
 }
 

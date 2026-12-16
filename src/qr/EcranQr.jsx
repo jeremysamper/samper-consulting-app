@@ -1,11 +1,12 @@
 import React from 'react';
 import { Btn, Panneau } from '../components/ui/index.jsx';
 import { Fenetre, Options, st as fst } from '../components/ui/Fenetres.jsx';
+import Interrupteur from '../modules/roles/Interrupteur.jsx';
 import { notify } from '../components/toast/index.js';
 import { zurichDateHeure } from '../utils/zurichTime.js';
 import { adressePermanente, matriceQr, svgQr } from './dessinQr.js';
 import {
-  domaineDe, lireDestination, messageRefus, motValide, peutCreerQr, peutModifierQr, morceauxHistorique, versMot,
+  domaineDe, etatLien, lireDestination, messageRefus, motValide, peutCreerQr, peutModifierQr, morceauxHistorique, versMot,
 } from './liensQr.js';
 import {
   creerEspaceQr, creerLienQr, lireHistoriqueQr, lireNomsAuteurs, lireQrMaison, modifierLienQr, modifierSiteOfficiel,
@@ -17,7 +18,8 @@ const AtelierQr = React.lazy(() => import('./AtelierQr.jsx'));
 // Réglages > QR codes et liens > Carte digitale et QR codes (lot 1b, Q-17).
 // Un QR imprimé code une adresse permanente, jouanet.com/q/<espace>/<code> ;
 // sa destination se change ici, sans réimprimer. Consultant et patron de la
-// maison changent la destination, le nom, désactivent et réactivent ; le
+// maison changent la destination, le nom, désactivent et réactivent, mettent
+// un lien en maintenance (page « En cours de maintenance » au scan) ; le
 // consultant crée l'espace de la maison et les liens. Personne ne supprime.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -37,6 +39,9 @@ const sq = {
   domaine: { fontWeight: 'var(--g3)' },
   statut: { display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 'var(--t2)', color: 'var(--text)' },
   point: (actif) => ({ width: 8, height: 8, borderRadius: '50%', background: actif ? 'var(--success-strong)' : 'var(--text3)', flexShrink: 0 }),
+  pastilleMaintenance: { alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 'var(--t2)', padding: '2px 10px', borderRadius: 'var(--r-full)', background: 'var(--warning-bg)', color: 'var(--warning-text)' },
+  pointMaintenance: { width: 8, height: 8, borderRadius: '50%', background: 'var(--warning-strong)', flexShrink: 0 },
+  bascule: { display: 'inline-flex', alignItems: 'center', gap: 2, minHeight: 44, paddingLeft: 14, borderRadius: 'var(--r-full)', background: 'var(--piste)', fontSize: 'var(--t2)', color: 'var(--text)', cursor: 'pointer' },
   actions: { display: 'flex', gap: 8, flexWrap: 'wrap' },
   bouton: { minHeight: 44 },
   historique: { display: 'flex', flexDirection: 'column', minWidth: 0 },
@@ -268,10 +273,23 @@ function Historique({ etabId, lien, noms }) {
   );
 }
 
-function CarteLien({ espace, lien, etabId, peutModifier, noms, onDestination, onTelecharger }) {
+function CarteLien({ espace, lien, etabId, peutModifier, noms, onDestination, onTelecharger, onMaj }) {
   const [histoOuvert, setHistoOuvert] = React.useState(false);
   const adresse = adressePermanente(espace.espace, lien.code);
-  const actif = lien.actif !== false;
+  const etat = etatLien(lien);
+  const [enCours, setEnCours] = React.useState(false);
+  async function basculerMaintenance() {
+    if (enCours) return;
+    const voulu = !lien.maintenance;
+    setEnCours(true);
+    const r = await modifierLienQr(lien.id, etabId, { maintenance: voulu });
+    setEnCours(false);
+    if (r.erreur) { notify(messageRefus(r.erreur), 'error'); return; }
+    onMaj(r.lien);
+    notify(voulu
+      ? `Le QR « ${lien.nom} » affiche maintenant « En cours de maintenance ».`
+      : `Le QR « ${lien.nom} » mène de nouveau à sa destination.`, 'success');
+  }
   async function copier() {
     try {
       await navigator.clipboard.writeText(adresse);
@@ -287,7 +305,9 @@ function CarteLien({ espace, lien, etabId, peutModifier, noms, onDestination, on
         <Vignette espace={espace.espace} code={lien.code} />
         <div style={sq.infos}>
           <h3 style={sq.nom}><span data-no-translate="">{lien.nom}</span></h3>
-          <span style={sq.statut}><span aria-hidden="true" style={sq.point(actif)} />{actif ? 'Actif' : 'Désactivé'}</span>
+          {etat === 'maintenance'
+            ? <span style={sq.pastilleMaintenance} data-qr-etat="maintenance"><span aria-hidden="true" style={sq.pointMaintenance} />En maintenance</span>
+            : <span style={sq.statut} data-qr-etat={etat}><span aria-hidden="true" style={sq.point(etat === 'actif')} />{etat === 'actif' ? 'Actif' : 'Désactivé'}</span>}
           <div style={sq.champ}>
             <span style={sq.etiquette}>Adresse imprimée</span>
             <span style={sq.valeur} data-no-translate="">{adresse}</span>
@@ -302,6 +322,12 @@ function CarteLien({ espace, lien, etabId, peutModifier, noms, onDestination, on
       </div>
       <div style={sq.actions}>
         {peutModifier && <Btn onClick={() => onDestination(lien)} style={sq.bouton}>Modifier la destination</Btn>}
+        {peutModifier && (
+          <label style={sq.bascule} data-qr-maintenance="">
+            <span>En maintenance</span>
+            <Interrupteur checked={lien.maintenance === true} disabled={enCours} onChange={basculerMaintenance} label="En maintenance" />
+          </label>
+        )}
         <Btn onClick={copier} style={sq.bouton}>Copier le lien</Btn>
         <Btn onClick={() => onTelecharger(lien)} style={sq.bouton}>Télécharger</Btn>
         <Btn onClick={() => window.open(`${adresse}?essai`, '_blank', 'noopener')} style={sq.bouton}>Tester</Btn>
@@ -375,7 +401,7 @@ export default function EcranQr({ user, etablissement }) {
           {liens.map((l) => (
             <CarteLien key={l.id} espace={espace} lien={l} etabId={etabId} peutModifier={peutModifier} noms={noms}
               onDestination={(lien) => setFenetre({ type: 'destination', lien })}
-              onTelecharger={(lien) => setFenetre({ type: 'atelier', lien })} />
+              onTelecharger={(lien) => setFenetre({ type: 'atelier', lien })} onMaj={majLien} />
           ))}
           <p style={sq.note}>
             Site de l'établissement : <span data-no-translate="">{espace.site_officiel ? domaineDe(espace.site_officiel) : 'aucun'}</span>

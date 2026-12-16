@@ -9,7 +9,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { supabase } from '../services/supabase.js';
 
-const COLONNES_LIEN = 'id, etablissement_id, code, nom, type_cible, cible_url, actif, created_at, created_by, updated_at, updated_by';
+const COLONNES_LIEN = 'id, etablissement_id, code, nom, type_cible, cible_url, actif, maintenance, created_at, created_by, updated_at, updated_by';
 
 export async function lireQrMaison(etabId) {
   if (!etabId) return { espace: null, liens: [] };
@@ -72,7 +72,7 @@ export async function lireNomsAuteurs(ids) {
 // { erreur: { code: '42501' } } quand aucune ligne n'a été touchée.
 export async function modifierLienQr(lienId, etabId, champs) {
   const permis = {};
-  ['nom', 'cible_url', 'actif'].forEach((c) => { if (c in champs) permis[c] = champs[c]; });
+  ['nom', 'cible_url', 'actif', 'maintenance'].forEach((c) => { if (c in champs) permis[c] = champs[c]; });
   try {
     const { data, error } = await supabase.from('qr_liens').update(permis)
       .eq('id', lienId).eq('etablissement_id', etabId)

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  lireDestination, messageRefus, motValide, peutCreerQr, peutModifierQr, resumeHistorique, resumePassages, versMot,
+  etatLien, lireDestination, messageRefus, motValide, peutCreerQr, peutModifierQr, resumeHistorique, resumePassages, versMot,
 } from './liensQr.js';
 import { tranchesCarte } from '../modules/statistiques/carteInteractive.js';
 
@@ -71,4 +71,20 @@ test('passages : tranches, total et part de chaque lien', () => {
   const vide = resumePassages([], liens, bornes, tranchesCarte(bornes));
   assert.equal(vide.total, 0);
   assert.equal(vide.liens[0].part, null);
+});
+
+test('état d’un lien : désactivé l’emporte sur la maintenance', () => {
+  assert.equal(etatLien({ actif: true, maintenance: false }), 'actif');
+  assert.equal(etatLien({ actif: true }), 'actif');
+  assert.equal(etatLien({ actif: true, maintenance: true }), 'maintenance');
+  assert.equal(etatLien({ actif: false, maintenance: true }), 'desactive');
+  assert.equal(etatLien({ actif: false }), 'desactive');
+});
+
+test('historique de la maintenance, lignes anciennes sans la clé', () => {
+  const base = { cible_url: 'https://a.ch/', nom: 'Carte', actif: true };
+  assert.equal(resumeHistorique({ action: 'modification', avant: { ...base, maintenance: false }, apres: { ...base, maintenance: true } }), 'Mise en maintenance');
+  assert.equal(resumeHistorique({ action: 'modification', avant: { ...base, maintenance: true }, apres: { ...base, maintenance: false } }), 'Fin de la maintenance');
+  assert.equal(resumeHistorique({ action: 'modification', avant: { ...base }, apres: { ...base, cible_url: 'https://b.ch/' } }), 'Destination : a.ch vers b.ch');
+  assert.equal(resumeHistorique({ action: 'modification', avant: { ...base }, apres: { ...base, maintenance: false } }), 'Modification');
 });

@@ -36,8 +36,8 @@ export function donneesQrDemo({ etab, jour, instant }) {
   const cree = instant(jour(-40), '09:12');
   const change = instant(jour(-6), '16:40');
   const liens = [
-    { id: 'qr-demo-carte', etablissement_id: etab, code: 'carte', nom: 'Carte', type_cible: 'url', cible_url: 'https://jouanet.com/demo', actif: true, created_at: cree, created_by: null, updated_at: change, updated_by: 'demo-patron' },
-    { id: 'qr-demo-reservation', etablissement_id: etab, code: 'reservation', nom: 'Réservation', type_cible: 'url', cible_url: 'https://jouanet.com/demo', actif: true, created_at: cree, created_by: null, updated_at: cree, updated_by: null },
+    { id: 'qr-demo-carte', etablissement_id: etab, code: 'carte', nom: 'Carte', type_cible: 'url', cible_url: 'https://jouanet.com/demo', actif: true, maintenance: false, created_at: cree, created_by: null, updated_at: change, updated_by: 'demo-patron' },
+    { id: 'qr-demo-reservation', etablissement_id: etab, code: 'reservation', nom: 'Réservation', type_cible: 'url', cible_url: 'https://jouanet.com/demo', actif: true, maintenance: false, created_at: cree, created_by: null, updated_at: cree, updated_by: null },
   ];
   const historique = [
     { id: 'qrh-demo-1', lien_id: 'qr-demo-carte', etablissement_id: etab, action: 'creation', avant: null, apres: { nom: 'Carte', type_cible: 'url', cible_url: 'https://jeremysamper.ch/', actif: true }, par: null, created_at: cree },
@@ -115,7 +115,7 @@ export function poserQr(type, table, ligne, avant, { uid, maintenant }) {
 // qr_liens_journal : la ligne d'historique d'une création ou d'un changement.
 export function journalQr(evt, { uid, maintenant, cle }) {
   if (evt.table !== 'qr_liens' || !['INSERT', 'UPDATE'].includes(evt.type) || !evt.record) return null;
-  const champs = (l) => ({ nom: l.nom, type_cible: l.type_cible, cible_url: l.cible_url, actif: l.actif });
+  const champs = (l) => ({ nom: l.nom, type_cible: l.type_cible, cible_url: l.cible_url, actif: l.actif, maintenance: l.maintenance === true });
   const apres = champs(evt.record);
   const avant = evt.type === 'UPDATE' && evt.old_record ? champs(evt.old_record) : null;
   if (avant && JSON.stringify(avant) === JSON.stringify(apres)) return null;
@@ -138,6 +138,8 @@ export function resoudreQrDemo(db, a, { jourZurich }) {
   const lien = (db.qr_liens || []).find((l) => l.etablissement_id === e.etablissement_id && l.code === code);
   if (!lien) return { statut: 'introuvable', ...site };
   if (!lien.actif || lien.type_cible !== 'url' || !lien.cible_url) return { statut: 'inactif', ...site };
+  // Maintenance : désactivé l'emporte (ci-dessus), aucun passage compté.
+  if (lien.maintenance === true) return { statut: 'maintenance', ...site };
   if (a.p_compter ?? true) {
     db.qr_passages ||= [];
     const source = a.p_source ?? 'qr';
