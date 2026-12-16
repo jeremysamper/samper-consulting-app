@@ -4,3 +4,4 @@ export * from './contenu.js';
 export * from './statuts.js';
 export * from './fiches.js';
 export * from './vueDuJour.js';
+export * from './edition.js';
