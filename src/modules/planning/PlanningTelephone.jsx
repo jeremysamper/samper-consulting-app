@@ -13,14 +13,15 @@ import { userDisplay } from '../../utils/userDisplay.js';
 // Écran du planning au téléphone (lot E : sorti de Planning.jsx) : agenda par jour.
 // Une seule journée à la fois, navigation jour sticky, cartes « heure-héros »,
 // bandeau couleur par rôle, résumé de couverture. La grille desktop est inchangée.
-export default function PlanningTelephone({ absencesVisibles, barrePub, canWrite, demoData, echanges, enSections, groupesActifs, idPl, libelleFermeture, libelles, marquesPub, mobileDate, openAddPrefill, openEditShift, passeFiltre, phones, planningVisible, prenomDe, publicationsEtab, selectedIds, selectionMode, setMobileDate, todayStr, toggleShiftSelected }) {
-  // Navigation d'un jour à l'autre (état du parent : le jour lu sert aussi
-  // à la fenêtre de lecture et à « Ajouter »).
-  const shiftMobileDay = (delta) => {
-    const d = new Date(mobileDate + 'T12:00:00');
+export default function PlanningTelephone({ absencesVisibles, barrePub, canWrite, demoData, echanges, enSections, groupesActifs, idPl, jourDemande, libelleFermeture, libelles, marquesPub, mobileDate, openAddPrefill, openEditShift, passeFiltre, phones, planningVisible, prenomDe, publicationsEtab, selectedIds, selectionMode, setMobileDate, todayStr, toggleShiftSelected }) {
+  // Navigation d'un jour à l'autre (état du parent : le jour demandé règle
+  // la fenêtre de lecture ; mobileDate est le jour montré, jourDemande celui
+  // du champ, qui le précède le temps d'une lecture).
+  const shiftMobileDay = (delta) => setMobileDate((j) => {
+    const d = new Date(j + 'T12:00:00');
     d.setDate(d.getDate() + delta);
-    setMobileDate(d.toISOString().slice(0, 10));
-  };
+    return d.toISOString().slice(0, 10);
+  });
   const goToTodayMobile = () => setMobileDate(todayStr);
     const dayShifts = planningVisible
       .filter(s => s.date === mobileDate && passeFiltre(s.userId))
@@ -65,7 +66,7 @@ export default function PlanningTelephone({ absencesVisibles, barrePub, canWrite
             les jours : la barre collée ne change pas de hauteur. */}
         <div style={pls.mobileJourChoix}>
           <button type="button" style={pls.mobileTodayBtn} onClick={goToTodayMobile} disabled={isToday}>Aujourd'hui</button>
-          <input type="date" aria-label="Choisir un jour" value={mobileDate} onChange={e => { if (e.target.value) setMobileDate(e.target.value); }} style={pls.mobileDateInput} />
+          <input type="date" aria-label="Choisir un jour" value={jourDemande} onChange={e => { if (e.target.value) setMobileDate(e.target.value); }} style={pls.mobileDateInput} />
         </div>
       </div>
 

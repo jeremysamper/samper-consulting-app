@@ -45,11 +45,15 @@ export default function MonPlanning({ userId, shifts, horairesCouvrent = null, a
     setEnCours(null);
     notify(err || succes, err ? 'error' : 'success');
   };
-  const [semaine, setSemaine] = React.useState(semaineInitiale);
-  // Lot E de l'audit : la semaine choisie est lue avant d'être montrée
-  // (lecture des horaires par fenêtre, useHorairesPlanning.js).
-  const pret = !horairesCouvrent || horairesCouvrent(semaine);
-  React.useEffect(() => { if (assurerHoraires) assurerHoraires(semaine); }, [semaine, assurerHoraires]);
+  // Lot E de l'audit : la semaine demandée est lue avant d'être montrée
+  // (lecture des horaires par fenêtre, useHorairesPlanning.js) ; la semaine
+  // d'avant reste à l'écran en attendant.
+  const [semaineDemandee, setSemaine] = React.useState(semaineInitiale);
+  React.useEffect(() => { if (assurerHoraires) assurerHoraires(semaineDemandee); }, [semaineDemandee, assurerHoraires]);
+  const lue = !horairesCouvrent || horairesCouvrent(semaineDemandee);
+  const [semaineVue, setSemaineVue] = React.useState(semaineDemandee);
+  if (lue && semaineVue !== semaineDemandee) setSemaineVue(semaineDemandee);
+  const semaine = lue ? semaineDemandee : semaineVue;
   const mesShifts = shifts.filter(s => s.userId === userId);
   const jours = Array.from({ length: 7 }, (_, i) => ajouterJours(semaine, i));
   const totalSemaine = mesShifts
@@ -104,19 +108,19 @@ export default function MonPlanning({ userId, shifts, horairesCouvrent = null, a
       )}
 
       <div style={s.navigation}>
-        <button type="button" style={s.fleche} onClick={() => setSemaine(ajouterJours(semaine, -7))} aria-label="Semaine précédente">‹</button>
+        <button type="button" style={s.fleche} onClick={() => setSemaine(x => ajouterJours(x, -7))} aria-label="Semaine précédente">‹</button>
         <div style={s.periode}>
           <h3 style={s.periodeTitre}>Semaine {libellePeriode(jours[0], jours[6])}</h3>
-          <div style={s.total}>{!pret ? 'Chargement…' : totalSemaine ? `${formatDuree(totalSemaine)} prévues` : 'Aucun horaire'}</div>
-          {pret && <EtatPublicationEmploye etat={etatPublication} />}
+          <div style={s.total}>{totalSemaine ? `${formatDuree(totalSemaine)} prévues` : 'Aucun horaire'}</div>
+          <EtatPublicationEmploye etat={etatPublication} />
         </div>
-        <button type="button" style={s.fleche} onClick={() => setSemaine(ajouterJours(semaine, 7))} aria-label="Semaine suivante">›</button>
+        <button type="button" style={s.fleche} onClick={() => setSemaine(x => ajouterJours(x, 7))} aria-label="Semaine suivante">›</button>
       </div>
       {semaine !== semaineInitiale && (
         <button type="button" style={s.retour} onClick={() => setSemaine(semaineInitiale)}>Revenir à cette semaine</button>
       )}
 
-      {pret && (<div>
+      <div>
         {jours.map(d => {
           const duJour = mesShifts.filter(x => x.date === d).sort(parHeure);
           const abs = absenceDe ? absenceDe(userId, d) : null;
@@ -156,7 +160,7 @@ export default function MonPlanning({ userId, shifts, horairesCouvrent = null, a
             </div>
           );
         })}
-      </div>)}
+      </div>
 
       {onExporter && (
         <button type="button" style={s.exporter} onClick={() => onExporter(semaine)}>Télécharger mon planning</button>

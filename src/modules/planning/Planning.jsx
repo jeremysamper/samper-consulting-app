@@ -91,9 +91,12 @@ const Planning = ({ user, etablissement, initialTab }) => {
   const getMondayOfCurrentWeek = () => zurichLundi();
   const todayStr = zurichToday();
 
-  const [selectedDate, setSelectedDate] = React.useState(getMondayOfCurrentWeek());
-  const [pointageDate, setPointageDate] = React.useState(todayStr);
-  const [mobileDate, setMobileDate] = React.useState(todayStr); // mobile : l'unité de lecture est le jour
+  // Semaine, jour du pointage et jour du téléphone demandés (lot E) : l'écran
+  // les montre dès que leurs horaires sont lus (selectedDate, pointageDate et
+  // mobileDate, plus bas) et garde la vue d'avant en attendant.
+  const [semaineDemandee, setSelectedDate] = React.useState(getMondayOfCurrentWeek());
+  const [jourPointageDemande, setPointageDate] = React.useState(todayStr);
+  const [jourMobileDemande, setMobileDate] = React.useState(todayStr); // mobile : l'unité de lecture est le jour
   const [horizon, setHorizon] = React.useState(1);
   const [showDetailModal, setShowDetailModal] = React.useState(false);
   const [showEditModal, setShowEditModal] = React.useState(false);
@@ -285,8 +288,8 @@ const Planning = ({ user, etablissement, initialTab }) => {
   // menu « Gérer », direction seule ; il a quitté la page des réglages.
   const [showMasques, setShowMasques] = React.useState(false);
   const { assurerDepuis: assurerAbsencesDepuis } = absencesEtab;
-  React.useEffect(() => { assurerAbsencesDepuis(selectedDate); }, [selectedDate, assurerAbsencesDepuis]);
-  React.useEffect(() => { assurerAbsencesDepuis(mobileDate); }, [mobileDate, assurerAbsencesDepuis]);
+  React.useEffect(() => { assurerAbsencesDepuis(semaineDemandee); }, [semaineDemandee, assurerAbsencesDepuis]);
+  React.useEffect(() => { assurerAbsencesDepuis(jourMobileDemande); }, [jourMobileDemande, assurerAbsencesDepuis]);
   // Mémorisés (comme planningEtab) : les plans de la fenêtre Dupliquer ne se
   // recalculent qu'à un vrai changement. estMasque ne lit que masques et user.id.
   const absencesVisibles = React.useMemo(
@@ -301,7 +304,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
   // échec : la grille le dit (BandeauNonActualise) au lieu de passer pour
   // vide, et la duplication attend une lecture réussie.
   const besoinHoraires = besoinPlanning({
-    semaine: selectedDate, jourMobile: mobileDate, jourPointage: pointageDate,
+    semaine: semaineDemandee, jourMobile: jourMobileDemande, jourPointage: jourPointageDemande,
     aujourdhui: todayStr, lundi: getMondayOfCurrentWeek(), debutSolde: periodeEnCours(todayStr).debut,
     ecrit: canWrite, demandes: absencesEtab.demandes,
   });
@@ -313,9 +316,16 @@ const Planning = ({ user, etablissement, initialTab }) => {
   // Ce qu'un écran ou une fenêtre lit est-il là ? Une lecture en échec garde
   // l'écran et son bandeau, comme avant le lot E.
   const horairesCouvrent = (date) => lectureEchec || horaires.couvre(date);
-  // Une fenêtre plus ancienne en cours de lecture : l'écran attend, comme à
-  // l'ouverture.
-  const horairesEnAttente = !horairesCouvrent(besoinHoraires);
+  // Une semaine ou un jour plus ancien en cours de lecture : l'écran garde la
+  // vue d'avant (ni « Chargement… » ni focus perdu) et passe à la demande dès
+  // que ses horaires sont là.
+  const demandeEcran = { semaine: semaineDemandee, jourMobile: jourMobileDemande, jourPointage: jourPointageDemande };
+  const demandeLue = horairesCouvrent(besoinHoraires);
+  const [vueEcran, setVueEcran] = React.useState(demandeEcran);
+  if (demandeLue && (vueEcran.semaine !== demandeEcran.semaine || vueEcran.jourMobile !== demandeEcran.jourMobile || vueEcran.jourPointage !== demandeEcran.jourPointage)) {
+    setVueEcran(demandeEcran);
+  }
+  const { semaine: selectedDate, jourMobile: mobileDate, jourPointage: pointageDate } = demandeLue ? demandeEcran : vueEcran;
   // Fenêtres ouvertes sur une autre date : leurs horaires (et le contexte
   // des règles CCNT) sont lus avant que leur action principale ne parte.
   const editionDate = showEditModal && DATE_ISO.test(editForm?.date || '') ? editForm.date : null;
@@ -867,11 +877,11 @@ const Planning = ({ user, etablissement, initialTab }) => {
   if (loading) return <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text2)' }}>Chargement…</div>;
 
   // ─── Navigation temporelle (semaine précédente / suivante / aujourd'hui) ───
-  const shiftWeek = (delta) => {
-    const d = new Date(selectedDate + 'T12:00:00');
+  const shiftWeek = (delta) => setSelectedDate((s) => {
+    const d = new Date(s + 'T12:00:00');
     d.setDate(d.getDate() + delta * 7);
-    setSelectedDate(d.toISOString().slice(0, 10));
-  };
+    return d.toISOString().slice(0, 10);
+  });
   const goToCurrentWeek = () => setSelectedDate(getMondayOfCurrentWeek());
   // Navigation jour (mobile) : avance/recule d'une journée, et retour à aujourd'hui.
   // Libellé « Semaine du JJ mois » à partir du premier jour affiché
@@ -1414,7 +1424,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
       {activeTab === 'pointage' && (
       <div style={pls.tabs} className="no-print">
         <div style={{ flex: 1 }} />
-        <input type="date" aria-label="Jour affiché" value={pointageDate} onChange={e => setPointageDate(e.target.value)} style={pls.datePicker} />
+        <input type="date" aria-label="Jour affiché" value={jourPointageDemande} onChange={e => setPointageDate(e.target.value)} style={pls.datePicker} />
       </div>
       )}
 
@@ -1449,11 +1459,8 @@ const Planning = ({ user, etablissement, initialTab }) => {
       {/* Lecture des horaires en échec : ce qui s'affiche n'est peut-être pas à jour. */}
       {lectureEchec && <div className="no-print"><BandeauNonActualise onRetry={() => horaires.relire()} /></div>}
 
-      {/* Contenu. Une fenêtre de lecture plus ancienne en cours (lot E) :
-          l'écran attend, comme à l'ouverture. Mes horaires attend seul. */}
-      {horairesEnAttente && activeTab !== 'moi' ? (
-        <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text2)' }}>Chargement…</div>
-      ) : activeTab === 'moi' ? (
+      {/* Contenu */}
+      {activeTab === 'moi' ? (
         <MonPlanning
           userId={user.id}
           shifts={planningEtab}
@@ -1492,6 +1499,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
             libelleFermeture={libelleFermeture}
             libelles={libelles}
             marquesPub={marquesPub}
+            jourDemande={jourMobileDemande}
             mobileDate={mobileDate}
             openAddPrefill={openAddPrefill}
             openEditShift={openEditShift}
@@ -1523,7 +1531,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
                   <button className="touch-target no-print" style={pls.navArrow} onClick={() => shiftWeek(1)} title="Semaine suivante" aria-label="Semaine suivante">›</button>
                 </div>
                 <button className="no-print" style={pls.smallBtn} onClick={goToCurrentWeek}>Aujourd'hui</button>
-                <input className="no-print" type="date" aria-label="Semaine affichée" value={selectedDate} onChange={e => setSelectedDate(e.target.value)} style={pls.datePicker} />
+                <input className="no-print" type="date" aria-label="Semaine affichée" value={semaineDemandee} onChange={e => setSelectedDate(e.target.value)} style={pls.datePicker} />
                 <div className="no-print" style={pls.horizonGrille}>
                   {[1, 2, 3].map(n => <button key={n} style={{ ...pls.smallBtn, ...(horizon === n ? pls.smallBtnActive : {}) }} onClick={() => setHorizon(n)} aria-pressed={horizon === n}>{n} sem.</button>)}
                 </div>
