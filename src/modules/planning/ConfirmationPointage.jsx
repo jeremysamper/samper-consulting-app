@@ -37,6 +37,10 @@ export function ConfirmationPointage({ type, heure, onRepondre }) {
       titre={t.titre}
       onClose={non}
       largeur={420}
+      // Au-dessus des messages (pile à 10000) : au téléphone, la feuille monte
+      // du bas, là où le message de l'arrivée qui vient d'être pointée
+      // cacherait ses deux boutons.
+      zIndex={10001}
       pied={(
         <>
           <button type="button" style={st.secondaire} onClick={non}>Annuler</button>
