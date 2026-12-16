@@ -94,10 +94,6 @@ const Planning = ({ user, etablissement, initialTab }) => {
   const [showCCNTModal, setShowCCNTModal] = React.useState(false);
   const [ccntEmployeeId, setCcntEmployeeId] = React.useState(null);
   const [ccntMonth, setCcntMonth] = React.useState(todayStr.slice(0, 7)); // YYYY-MM
-  const [ccntSoldePrec, setCcntSoldePrec] = React.useState(0); // solde d'heures supp reporté du mois précédent
-  const [ccntVacances, setCcntVacances] = React.useState({ solde: 0, pris: 0 });
-  const [ccntJoursRepos, setCcntJoursRepos] = React.useState({ dus: 0, pris: 0 });
-  const [ccntJoursFeries, setCcntJoursFeries] = React.useState({ dus: 0, pris: 0 });
 
   React.useEffect(() => {
     const h = () => setIsMobile(browserWindow?.innerWidth < 768);
@@ -476,10 +472,6 @@ const Planning = ({ user, etablissement, initialTab }) => {
     + (echanges.statut === 'pret' ? echanges.echanges.filter(e => e.statut === 'repris').length : 0);
   React.useEffect(() => { if (!resteATraiter) setATraiterOuvert(false); }, [resteATraiter]);
 
-  // Coût de la période affichée en une ligne au-dessus de la grille, rendu
-  // par la carte du coût (onResume) ; null tant qu'il n'est pas calculé.
-  const [resumeCout, setResumeCout] = React.useState(null);
-
   // Grille lisible au clavier et au lecteur d'écran (lot B de l'audit du
   // planning) : préfixe des ids de noms, libellés communs des cases, et un
   // seul arrêt de tabulation pour qui peut agir sur la grille.
@@ -628,12 +620,11 @@ const Planning = ({ user, etablissement, initialTab }) => {
       <ContenuPlanning
         absencesEtab={absencesEtab} absencesVisibles={absencesVisibles} activeTab={activeTab}
         assurerHoraires={assurerHoraires} barrePub={barrePub} canPointShift={canPointShift}
-        canWrite={canWrite} clavier={clavier}
-        constatsCcnt={constatsCcnt} constatsCcntCase={constatsCcntCase} contratsEtab={contratsEtab}
-        coutJours={coutJours} currentMonthLabel={currentMonthLabel} DAYS={DAYS}
-        debutGrille={debutGrille} demoData={demoData} dureeLisible={dureeLisible}
-        echanges={echanges} enSections={enSections} etablissement={etablissement}
-        filtreEffectif={filtreEffectif} finGrille={finGrille}
+        canWrite={canWrite} clavier={clavier} constatsCcnt={constatsCcnt}
+        constatsCcntCase={constatsCcntCase} contratsEtab={contratsEtab} coutJours={coutJours}
+        currentMonthLabel={currentMonthLabel} DAYS={DAYS} debutGrille={debutGrille}
+        demoData={demoData} dureeLisible={dureeLisible} echanges={echanges} enSections={enSections}
+        etablissement={etablissement} filtreEffectif={filtreEffectif} finGrille={finGrille}
         getMondayOfCurrentWeek={getMondayOfCurrentWeek} getShiftsDay={getShiftsDay} glisse={glisse}
         glisser={glisser} glisserActif={glisserActif} groupesActifs={groupesActifs}
         horairesCouvrent={horairesCouvrent} horizon={horizon} idPl={idPl} isMobile={isMobile}
@@ -647,11 +638,10 @@ const Planning = ({ user, etablissement, initialTab }) => {
         pointerDepart={pointerDepart} pointsCcntPub={pointsCcntPub} porteeCout={porteeCout}
         prenomDe={prenomDe} publicationEmploye={publicationEmploye}
         publicationsEtab={publicationsEtab} remplirCase={remplirCase} remplissage={remplissage}
-        resetPointage={resetPointage} resumeCout={resumeCout} selectedDate={selectedDate}
-        selectedIds={selectedIds} selectionMode={selectionMode} semaineDemandee={semaineDemandee}
-        setCoutJours={setCoutJours} setExportOuvert={setExportOuvert}
-        setGroupeFiltre={setGroupeFiltre} setHorizon={setHorizon} setMobileDate={setMobileDate}
-        setResumeCout={setResumeCout} setSelectedDate={setSelectedDate}
+        resetPointage={resetPointage} selectedDate={selectedDate} selectedIds={selectedIds}
+        selectionMode={selectionMode} semaineDemandee={semaineDemandee} setCoutJours={setCoutJours}
+        setExportOuvert={setExportOuvert} setGroupeFiltre={setGroupeFiltre} setHorizon={setHorizon}
+        setMobileDate={setMobileDate} setSelectedDate={setSelectedDate}
         setSelectedShift={setSelectedShift} setShowDetailModal={setShowDetailModal}
         shiftsGrille={shiftsGrille} todayStr={todayStr} toggleShiftSelected={toggleShiftSelected}
         user={user} voitCoutPersonnel={voitCoutPersonnel} weeklyHoursByUser={weeklyHoursByUser}
@@ -667,9 +657,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
         batchSaving={batchSaving} batchStart={batchStart} batchTypeShift={batchTypeShift}
         batchUserIds={batchUserIds} batchWeekdays={batchWeekdays} bulkDeleting={bulkDeleting}
         canExport={canExport} canPointShift={canPointShift} canWrite={canWrite}
-        ccntEmployeeId={ccntEmployeeId} ccntJoursFeries={ccntJoursFeries}
-        ccntJoursRepos={ccntJoursRepos} ccntMonth={ccntMonth} ccntSoldePrec={ccntSoldePrec}
-        ccntVacances={ccntVacances} confirmationCcnt={confirmationCcnt}
+        ccntEmployeeId={ccntEmployeeId} ccntMonth={ccntMonth} confirmationCcnt={confirmationCcnt}
         confirmerCcnt={confirmerCcnt} contratsEtab={contratsEtab} controleSaisie={controleSaisie}
         DAYS={DAYS} demoData={demoData} demultSources={demultSources} doBulkDelete={doBulkDelete}
         dureeLisible={dureeLisible} echanges={echanges} ecritures={ecritures} editForm={editForm}
@@ -696,10 +684,8 @@ const Planning = ({ user, etablissement, initialTab }) => {
         setBatchSaving={setBatchSaving} setBatchStart={setBatchStart}
         setBatchTypeShift={setBatchTypeShift} setBatchUserIds={setBatchUserIds}
         setBatchWeekdays={setBatchWeekdays} setCcntEmployeeId={setCcntEmployeeId}
-        setCcntJoursFeries={setCcntJoursFeries} setCcntJoursRepos={setCcntJoursRepos}
-        setCcntMonth={setCcntMonth} setCcntSoldePrec={setCcntSoldePrec}
-        setCcntVacances={setCcntVacances} setDemultSources={setDemultSources}
-        setEditForm={setEditForm} setExportOuvert={setExportOuvert} setPlanning={setPlanning}
+        setCcntMonth={setCcntMonth} setDemultSources={setDemultSources} setEditForm={setEditForm}
+        setExportOuvert={setExportOuvert} setPlanning={setPlanning}
         setPointageEditForm={setPointageEditForm} setPointageEditMode={setPointageEditMode}
         setPointageEditSaving={setPointageEditSaving} setRemplacerShiftId={setRemplacerShiftId}
         setSaisieRapide={setSaisieRapide} setSelectedIds={setSelectedIds}

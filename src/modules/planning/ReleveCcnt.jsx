@@ -12,11 +12,16 @@ import { pdfUtils } from '../../services/pdf.js';
 // Les choix du relevé restent au parent : la zone les relit tant qu'une
 // personne est choisie.
 export default function ReleveCcnt({
-  ccntEmployeeId, ccntJoursFeries, ccntJoursRepos, ccntMonth, ccntSoldePrec, ccntVacances, demoData,
-  equipe, etabId, etablissement, planning, releveCcntPret, setCcntEmployeeId, setCcntJoursFeries,
-  setCcntJoursRepos, setCcntMonth, setCcntSoldePrec, setCcntVacances, setShowCCNTModal,
-  showCCNTModal
+  ccntEmployeeId, ccntMonth, demoData, equipe, etabId, etablissement, planning, releveCcntPret,
+  setCcntEmployeeId, setCcntMonth, setShowCCNTModal, showCCNTModal
 }) {
+  // Report du mois précédent et compteurs saisis à la main : lus par le seul
+  // relevé, toujours monté (lot E : descendus de Planning.jsx, même durée de vie).
+  const [ccntSoldePrec, setCcntSoldePrec] = React.useState(0); // solde d'heures supp reporté du mois précédent
+  const [ccntVacances, setCcntVacances] = React.useState({ solde: 0, pris: 0 });
+  const [ccntJoursRepos, setCcntJoursRepos] = React.useState({ dus: 0, pris: 0 });
+  const [ccntJoursFeries, setCcntJoursFeries] = React.useState({ dus: 0, pris: 0 });
+
   // Paramètres CCNT (durée contractuelle hebdo selon type d'établissement)
   const getHeuresContractuelles = () => heuresContractuelles(etablissement);
 

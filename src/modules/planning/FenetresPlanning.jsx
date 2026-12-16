@@ -25,26 +25,25 @@ export default function FenetresPlanning({
   absencesEtab, absencesVisibles, activeTab, allVisibleSelected, apresDuplication, assurerHoraires,
   aTraiterOuvert, aTraiterVisible, batchConflictMode, batchDebut, batchEnd, batchFin, batchModele,
   batchOuvertureRef, batchPause, batchPoste, batchSaving, batchStart, batchTypeShift, batchUserIds,
-  batchWeekdays, bulkDeleting, canExport, canPointShift, canWrite, ccntEmployeeId, ccntJoursFeries,
-  ccntJoursRepos, ccntMonth, ccntSoldePrec, ccntVacances, confirmationCcnt, confirmerCcnt,
-  contratsEtab, controleSaisie, DAYS, demoData, demultSources, doBulkDelete, dureeLisible, echanges,
-  ecritures, editForm, editionPrete, employees, equipe, estAbsent, etabId, etablissement,
-  exportOuvert, getMondayOfCurrentWeek, glisse, glisser, groupeDeId, groupeePrete, groupesActifs,
-  groupesEtab, horaires, horairesCouvrent, horizon, idPl, indexEtab, isMobile, lectureEchec,
-  legacySB, lundiDe, masquesEtab, mobileDate, modeles, nomDe, openCCNTModal, openDuplicateSelection,
-  openNouvelHoraire, peutRemplacerShift, phones, planning, planningEtab, planningVisible,
-  pointageEditForm, pointageEditMode, pointageEditSaving, pointerArrivee, pointerDepart,
-  releveCcntPret, remplacements, remplacerShiftId, repondreCcnt, resetPointage, saisieRapide,
-  selectedDate, selectedIds, selectedShift, selectionMode, setATraiterOuvert, setBatchConflictMode,
-  setBatchDebut, setBatchEnd, setBatchFin, setBatchModele, setBatchPause, setBatchPoste,
-  setBatchSaving, setBatchStart, setBatchTypeShift, setBatchUserIds, setBatchWeekdays,
-  setCcntEmployeeId, setCcntJoursFeries, setCcntJoursRepos, setCcntMonth, setCcntSoldePrec,
-  setCcntVacances, setDemultSources, setEditForm, setExportOuvert, setPlanning, setPointageEditForm,
-  setPointageEditMode, setPointageEditSaving, setRemplacerShiftId, setSaisieRapide, setSelectedIds,
-  setSelectedShift, setSelectionMode, setShowAbsences, setShowBatchModal, setShowBulkDeleteConfirm,
-  setShowCCNTModal, setShowDetailModal, setShowDupliquer, setShowEditModal, setShowMasques,
-  showAbsences, showBatchModal, showBulkDeleteConfirm, showCCNTModal, showDetailModal,
-  showDupliquer, showEditModal, showMasques, toggleSelectAllVisible, toggleSelectionMode, user
+  batchWeekdays, bulkDeleting, canExport, canPointShift, canWrite, ccntEmployeeId, ccntMonth,
+  confirmationCcnt, confirmerCcnt, contratsEtab, controleSaisie, DAYS, demoData, demultSources,
+  doBulkDelete, dureeLisible, echanges, ecritures, editForm, editionPrete, employees, equipe,
+  estAbsent, etabId, etablissement, exportOuvert, getMondayOfCurrentWeek, glisse, glisser,
+  groupeDeId, groupeePrete, groupesActifs, groupesEtab, horaires, horairesCouvrent, horizon, idPl,
+  indexEtab, isMobile, lectureEchec, legacySB, lundiDe, masquesEtab, mobileDate, modeles, nomDe,
+  openCCNTModal, openDuplicateSelection, openNouvelHoraire, peutRemplacerShift, phones, planning,
+  planningEtab, planningVisible, pointageEditForm, pointageEditMode, pointageEditSaving,
+  pointerArrivee, pointerDepart, releveCcntPret, remplacements, remplacerShiftId, repondreCcnt,
+  resetPointage, saisieRapide, selectedDate, selectedIds, selectedShift, selectionMode,
+  setATraiterOuvert, setBatchConflictMode, setBatchDebut, setBatchEnd, setBatchFin, setBatchModele,
+  setBatchPause, setBatchPoste, setBatchSaving, setBatchStart, setBatchTypeShift, setBatchUserIds,
+  setBatchWeekdays, setCcntEmployeeId, setCcntMonth, setDemultSources, setEditForm, setExportOuvert,
+  setPlanning, setPointageEditForm, setPointageEditMode, setPointageEditSaving, setRemplacerShiftId,
+  setSaisieRapide, setSelectedIds, setSelectedShift, setSelectionMode, setShowAbsences,
+  setShowBatchModal, setShowBulkDeleteConfirm, setShowCCNTModal, setShowDetailModal,
+  setShowDupliquer, setShowEditModal, setShowMasques, showAbsences, showBatchModal,
+  showBulkDeleteConfirm, showCCNTModal, showDetailModal, showDupliquer, showEditModal, showMasques,
+  toggleSelectAllVisible, toggleSelectionMode, user
 }) {
   return (
     <>
@@ -104,14 +103,11 @@ export default function FenetresPlanning({
       )}
 
       <ReleveCcnt
-        ccntEmployeeId={ccntEmployeeId} ccntJoursFeries={ccntJoursFeries}
-        ccntJoursRepos={ccntJoursRepos} ccntMonth={ccntMonth} ccntSoldePrec={ccntSoldePrec}
-        ccntVacances={ccntVacances} demoData={demoData} equipe={equipe} etabId={etabId}
-        etablissement={etablissement} planning={planning} releveCcntPret={releveCcntPret}
-        setCcntEmployeeId={setCcntEmployeeId} setCcntJoursFeries={setCcntJoursFeries}
-        setCcntJoursRepos={setCcntJoursRepos} setCcntMonth={setCcntMonth}
-        setCcntSoldePrec={setCcntSoldePrec} setCcntVacances={setCcntVacances}
-        setShowCCNTModal={setShowCCNTModal} showCCNTModal={showCCNTModal}
+        ccntEmployeeId={ccntEmployeeId} ccntMonth={ccntMonth} demoData={demoData} equipe={equipe}
+        etabId={etabId} etablissement={etablissement} planning={planning}
+        releveCcntPret={releveCcntPret} setCcntEmployeeId={setCcntEmployeeId}
+        setCcntMonth={setCcntMonth} setShowCCNTModal={setShowCCNTModal}
+        showCCNTModal={showCCNTModal}
       />
 
       {/* ═══ « Dupliquer vers… » (depuis le mode sélection) ═══ */}

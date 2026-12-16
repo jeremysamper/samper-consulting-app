@@ -18,19 +18,23 @@ const CarteCoutPersonnel = React.lazy(() => import('./CarteCoutPersonnel.jsx'));
 // le pointage du jour, le jour au téléphone ou la grille de la semaine.
 export default function ContenuPlanning({
   absencesEtab, absencesVisibles, activeTab, assurerHoraires, barrePub, canPointShift, canWrite,
-  clavier, constatsCcnt, constatsCcntCase, contratsEtab, coutJours,
-  currentMonthLabel, DAYS, debutGrille, demoData, dureeLisible, echanges, enSections, etablissement,
-  filtreEffectif, finGrille, getMondayOfCurrentWeek, getShiftsDay, glisse, glisser, glisserActif,
-  groupesActifs, horairesCouvrent, horizon, idPl, isMobile, jourMobileDemande, joursGrille,
-  libelleFermeture, libelles, lignesGrille, marquesPub, mobileDate, monSolde, monthlyHoursByUser,
-  nomDe, ongletsGroupes, openAddPrefill, openEditShift, passeFiltre, phones, planningEtab,
-  planningVisible, pointageDate, pointePourMoi, pointerArrivee, pointerDepart, pointsCcntPub,
-  porteeCout, prenomDe, publicationEmploye, publicationsEtab, remplirCase, remplissage,
-  resetPointage, resumeCout, selectedDate, selectedIds, selectionMode, semaineDemandee,
-  setCoutJours, setExportOuvert, setGroupeFiltre, setHorizon, setMobileDate, setResumeCout,
-  setSelectedDate, setSelectedShift, setShowDetailModal, shiftsGrille, todayStr,
-  toggleShiftSelected, user, voitCoutPersonnel, weeklyHoursByUser
+  clavier, constatsCcnt, constatsCcntCase, contratsEtab, coutJours, currentMonthLabel, DAYS,
+  debutGrille, demoData, dureeLisible, echanges, enSections, etablissement, filtreEffectif,
+  finGrille, getMondayOfCurrentWeek, getShiftsDay, glisse, glisser, glisserActif, groupesActifs,
+  horairesCouvrent, horizon, idPl, isMobile, jourMobileDemande, joursGrille, libelleFermeture,
+  libelles, lignesGrille, marquesPub, mobileDate, monSolde, monthlyHoursByUser, nomDe,
+  ongletsGroupes, openAddPrefill, openEditShift, passeFiltre, phones, planningEtab, planningVisible,
+  pointageDate, pointePourMoi, pointerArrivee, pointerDepart, pointsCcntPub, porteeCout, prenomDe,
+  publicationEmploye, publicationsEtab, remplirCase, remplissage, resetPointage, selectedDate,
+  selectedIds, selectionMode, semaineDemandee, setCoutJours, setExportOuvert, setGroupeFiltre,
+  setHorizon, setMobileDate, setSelectedDate, setSelectedShift, setShowDetailModal, shiftsGrille,
+  todayStr, toggleShiftSelected, user, voitCoutPersonnel, weeklyHoursByUser
 }) {
+  // Coût de la période affichée en une ligne au-dessus de la grille, rendu
+  // par la carte du coût (onResume) ; null tant qu'il n'est pas calculé.
+  // Lot E : descendu de Planning.jsx ; le contenu reste monté une fois lu.
+  const [resumeCout, setResumeCout] = React.useState(null);
+
   return (
     <>
       {activeTab === 'moi' ? (
