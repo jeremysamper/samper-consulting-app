@@ -22,6 +22,7 @@ import { ROLES_POURBOIRES, REFUS_POURBOIRES, changementPourboiresRefuse } from '
 import { modePrix, refusDevisAncienBundle, refusDevisPrix, refusFacturePrix, totalLignesDemo } from './gardesDevis.js';
 import { ROLES_GERER_GROUPES, poserEtatGroupe, refusMajGroupe } from './gardesGroupes.js';
 import { TABLES_CATALOGUE, refusCatalogue } from './gardesCatalogue.js';
+import { journalQr, poserQr, refusQr } from './gardesQr.js';
 import { REFUS_VERSIONS, TABLE_VERSIONS, versionnerDevis } from './versionsDevis.js';
 import {
   journalEcriture, poserControle, poserDemande, refusChambrePrete, refusControle, refusDemande, refusSop,
@@ -158,7 +159,7 @@ export function oublierBase() {
 
 // Valeurs par défaut de la base, pour les insertions de l'app.
 const DEFAUTS = {
-  __sansId: ['apparence_compte', 'user_settings', 'permissions', 'permissions_utilisateurs', 'planning_groupe_membres', 'planning_groupe_roles', 'planning_masques', 'pointage_postes', 'demarrage_etapes', 'achats_hausses_vues', 'compta_reglages', 'caisse_reglages', 'reglages_maison', 'objectifs_maison', 'pointage_codes', 'consultant_messages', 'points_reglages', 'reservation_en_ligne_parametres', 'spa_parametres', 'profile_contacts', 'app_settings', 'donnees_exemple', 'factures_compteurs', 'caisse_compteurs', 'hotel_reglages', 'caisse_commande_qr_parametres', 'demandes_qr_parametres', 'demandes_qr_chambres', 'reglages_modules', 'facturation_reglages', 'groupe_docs_compteurs'],
+  __sansId: ['apparence_compte', 'user_settings', 'permissions', 'permissions_utilisateurs', 'planning_groupe_membres', 'planning_groupe_roles', 'planning_masques', 'pointage_postes', 'demarrage_etapes', 'achats_hausses_vues', 'compta_reglages', 'caisse_reglages', 'reglages_maison', 'objectifs_maison', 'pointage_codes', 'consultant_messages', 'points_reglages', 'reservation_en_ligne_parametres', 'spa_parametres', 'profile_contacts', 'app_settings', 'donnees_exemple', 'factures_compteurs', 'caisse_compteurs', 'espaces_publics', 'qr_passages', 'hotel_reglages', 'caisse_commande_qr_parametres', 'demandes_qr_parametres', 'demandes_qr_chambres', 'reglages_modules', 'facturation_reglages', 'groupe_docs_compteurs'],
   reservations: { statut: 'confirme', origine: 'equipe', est_groupe: false, passeport_gourmand: false, created_by: () => sessionUid },
   shifts: { pause: 0, type_shift: 'simple', statut: 'confirmé', pointage_debut: null, pointage_fin: null, pointage_fin_auto: false },
   recettes: { statut: 'brouillon', version: 1, portions: 4, prix_vente: 0, allergenes_ids: [], ingredients: [], etapes: [], masquee: false, created_by: () => sessionUid },
@@ -244,6 +245,8 @@ const DEFAUTS = {
   // reproduit dans avantEcriture.
   vigilances: { allergenes: [], services: [], consentement: false, statut: 'active', debut: null, fin: null, detail: null, motif_levee: null, leve_par: null, leve_at: null },
   vigilance_lectures: { lu_par: () => sessionUid, lu_at: () => new Date().toISOString() },
+  // QR permanents (migration 20261216_qr_permanents) : défauts de la base.
+  qr_liens: { type_cible: 'url', actif: true },
   equipements: { categorie: 'autre', actif: true },
   maintenance_plans: { categorie: 'autre', actif: true },
   ordres_travail: { categorie: 'autre', priorite: 'normale', statut: 'ouvert', created_by: () => sessionUid },
@@ -282,6 +285,8 @@ const CLES_PRIMAIRES = {
   demarrage_etapes: ['etablissement_id', 'etape'],
   achats_hausses_vues: ['etablissement_id', 'cle', 'vu_par'],
   compta_reglages: ['etablissement_id'],
+  espaces_publics: ['etablissement_id'],
+  qr_passages: ['lien_id', 'etablissement_id', 'jour', 'source'],
   caisse_reglages: ['etablissement_id'],
   reglages_maison: ['etablissement_id'],
   pointage_codes: ['user_id', 'etablissement_id'],
@@ -333,6 +338,9 @@ function gardeEcriture(type, table, nouvelle, ancienne) {
   // Lot 5a des devis : groupe_devis_versions n'est écrite que par le
   // déclencheur des devis ; l'API n'a que la lecture, même message que la base.
   if (table === TABLE_VERSIONS) throw Object.assign(new Error(REFUS_VERSIONS), { code: '42501' });
+  // QR permanents (lot 1b) : politiques, gardes et contraintes du lot 1a.
+  const qr = refusQr(type, table, nouvelle, ancienne, { db, uid: sessionUid });
+  if (qr) throw qr;
   // Refonte Hôtel, lot 5 : controles_garde et ses policies, sops_menage_garde,
   // demandes_avant_ecriture (H14), chambres_controle_bloquant.
   if (table === 'controles_journal') throw Object.assign(new Error('permission denied for table controles_journal'), { code: '42501' });
@@ -398,6 +406,8 @@ function gardeEcriture(type, table, nouvelle, ancienne) {
 
 function avantEcriture(type, table, ligne, avant) {
   const maintenant = new Date().toISOString();
+  // QR permanents : auteur et dates posés par qr_liens_garde et espaces_publics_garde.
+  poserQr(type, table, ligne, avant, { uid: sessionUid, maintenant });
   // Lot 5 Hôtel : valeurs que posent controles_garde et demandes_avant_ecriture.
   if (table === 'controles') poserControle(type, ligne, avant, { uid: sessionUid, maintenant, cle: uuid() });
   if (table === 'demandes') poserDemande(type, ligne, avant, { uid: sessionUid, maintenant });
@@ -569,6 +579,9 @@ function apresEcriture(evt) {
   if (evt.type === 'DELETE' && evt.table === 'groupe_devis' && evt.old_record && db[TABLE_VERSIONS]) {
     db[TABLE_VERSIONS] = db[TABLE_VERSIONS].filter((v) => v.devis_id !== evt.old_record.id);
   }
+  // QR permanents : qr_liens_journal, une ligne par création et par changement.
+  const histo = journalQr(evt, { uid: sessionUid, maintenant: new Date().toISOString(), cle: uuid() });
+  if (histo) (db.qr_liens_historique ||= []).push(histo);
   journaliser(evt);
   diffuser(evt);
 }

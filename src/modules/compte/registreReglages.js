@@ -17,6 +17,7 @@ import { estDirectionModules } from '../../utils/reglagesModules.js';
 import { peutGererPoints } from '../points/bareme.js';
 import { canManageModule } from '../../data/demoData.js';
 import { estDirectionMaison } from './gardesMaison.js';
+import { peutModifierQr } from '../../qr/liensQr.js';
 import { NON_REPRISES, REPRENABLES, idsSources } from './reprise/repriseReglages.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -210,6 +211,15 @@ export const SECTIONS = [
     garde: (ctx) => Boolean(ctx.etablissement?.id) && estDirectionMaison(ctx.user?.role),
     charger: () => import('./sections/SectionsMaison.jsx').then((m) => ({ default: m.SectionObjectifs })),
     signaux: ['reglages_maison'],
+  },
+  // QR permanents (lot 1b, 16.12.2026) : adresses imprimées jouanet.com/q/…
+  // dont la destination se change ici. Consultant et patron de la maison,
+  // comme la RLS de qr_liens ; le consultant seul crée l'espace et les liens.
+  {
+    id: 'qr_permanents', libelle: 'Carte digitale et QR codes', detail: 'Les QR imprimés de la maison et leur destination, à changer sans réimprimer',
+    motsCles: 'qr permanent lien imprimé destination carte digitale réservation scan passages', groupe: 'maison', portee: 'maison',
+    garde: (ctx) => Boolean(ctx.etablissement?.id) && peutModifierQr(ctx.user?.role),
+    charger: () => import('../../qr/EcranQr.jsx'),
   },
   {
     id: 'logo', libelle: "Logo de l'établissement", detail: "Dans la barre latérale, sur la page d'accueil et sur les factures",

@@ -36,6 +36,7 @@ import { ORDRE_ANALYSES, RACCOURCIS, demandeRaccourci } from './raccourcisStatis
 import { QUESTIONS, demandeQuestion } from './questionsStatistiques.js';
 import { useReglagesModule } from '../../hooks/useReglagesModule.js';
 import { carteInteractiveActive } from './carteInteractiveLecture.js';
+import { maisonALiensQr } from '../../qr/liensQrService.js';
 
 // Le rapport complet de la caisse, chargé à sa première ouverture.
 const RapportCaisse = lazy(() => import('./RapportCaisse.jsx'));
@@ -43,6 +44,10 @@ const RapportCaisse = lazy(() => import('./RapportCaisse.jsx'));
 // des mesures (compteurs anonymes de la carte en ligne), chargée à son ouverture.
 const CarteInteractive = lazy(() => import('./CarteInteractive.jsx'));
 const ANALYSE_CARTE = 'carte_interactive';
+// QR permanents (lot 1b) : la vue « QR codes », passages par les QR de la
+// maison, chargée à son ouverture.
+const VuePassagesQr = lazy(() => import('../../qr/VuePassagesQr.jsx'));
+const ANALYSE_QR = 'qr_codes';
 
 // ═════════════════════════════════════════════════════════════════════
 // Statistiques : tous les chiffres que la personne voit ailleurs dans l'app,
@@ -378,6 +383,13 @@ export default function Statistiques({ user, etablissement }) {
   useEffect(() => {
     let vivant = true;
     carteInteractiveActive(etabId).then((oui) => { if (vivant) setCarteActive(oui); });
+    return () => { vivant = false; };
+  }, [etabId]);
+  // La pilule « QR codes » : seulement pour une maison qui a un lien permanent.
+  const [qrActif, setQrActif] = useState(false);
+  useEffect(() => {
+    let vivant = true;
+    maisonALiensQr(etabId).then((oui) => { if (vivant) setQrActif(oui); });
     return () => { vivant = false; };
   }, [etabId]);
   const reglages = useUserSettings([CLE_VUE, CLE_VUES]);
@@ -745,11 +757,12 @@ export default function Statistiques({ user, etablissement }) {
     const liste = ORDRE_ANALYSES
       .filter((id) => RACCOURCIS[id] && ouvertes.includes(RACCOURCIS[id].famille) && RACCOURCIS[id].vues.some((v) => vueVisible(id, v)))
       .map((id) => ({ id, label: RACCOURCIS[id].libelle }));
-    return carteActive ? [...liste, { id: ANALYSE_CARTE, label: 'Carte interactive' }] : liste;
-  }, [signatureFamilles, vueVisible, carteActive]);
+    const avecCarte = carteActive ? [...liste, { id: ANALYSE_CARTE, label: 'Carte interactive' }] : liste;
+    return qrActif ? [...avecCarte, { id: ANALYSE_QR, label: 'QR codes' }] : avecCarte;
+  }, [signatureFamilles, vueVisible, carteActive, qrActif]);
   const choisirAnalyse = (id) => {
-    if (id === ANALYSE_CARTE) {
-      setRaccourci({ id: ANALYSE_CARTE, vue: ANALYSE_CARTE });
+    if (id === ANALYSE_CARTE || id === ANALYSE_QR) {
+      setRaccourci({ id, vue: id });
       return;
     }
     if (id === 'libre') {
@@ -828,7 +841,7 @@ export default function Statistiques({ user, etablissement }) {
         <>
           {analyses.length ? (
             <div data-stat-analyses="" style={{ minWidth: 0 }}>
-              <SegmentedTabs tabs={[{ id: 'libre', label: 'Ma vue' }, ...analyses]} active={raccourci && (RACCOURCIS[raccourci.id] || raccourci.id === ANALYSE_CARTE) ? raccourci.id : (raccourci ? '' : 'libre')} onChange={choisirAnalyse} retourLigne />
+              <SegmentedTabs tabs={[{ id: 'libre', label: 'Ma vue' }, ...analyses]} active={raccourci && (RACCOURCIS[raccourci.id] || raccourci.id === ANALYSE_CARTE || raccourci.id === ANALYSE_QR) ? raccourci.id : (raccourci ? '' : 'libre')} onChange={choisirAnalyse} retourLigne />
             </div>
           ) : null}
           {questions.length ? (
@@ -859,6 +872,10 @@ export default function Statistiques({ user, etablissement }) {
           ) : raccourci?.id === ANALYSE_CARTE ? (
             <Suspense fallback={<div style={st.etat}>Lecture en cours</div>}>
               <CarteInteractive etablissement={etablissement} etroit={etroit} />
+            </Suspense>
+          ) : raccourci?.id === ANALYSE_QR ? (
+            <Suspense fallback={<div style={st.etat}>Lecture en cours</div>}>
+              <VuePassagesQr etablissement={etablissement} etroit={etroit} />
             </Suspense>
           ) : (
           <>

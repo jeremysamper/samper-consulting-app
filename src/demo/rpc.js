@@ -10,6 +10,7 @@ import { creerRpcControles, refusChambrePrete } from './gardesControles.js';
 import { evaluerCandidats, trierCandidats } from '../modules/remplacements/regles.js';
 import { creerRpcInventaire } from './rpcInventaire.js';
 import { creerRpcPin } from './pinDemo.js';
+import { resoudreQrDemo } from './gardesQr.js';
 
 const heureZurich = () => new Intl.DateTimeFormat('fr-CH', { timeZone: 'Europe/Zurich', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(new Date());
 const jourZurich = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Zurich', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -385,6 +386,10 @@ const INVENTAIRE = creerRpcInventaire({ ErreurRpc });
 const PIN = creerRpcPin({ ErreurRpc });
 
 const RPC = {
+  // QR permanents (migration 20261216_qr_permanents) : la résolution d'une
+  // adresse permanente, comme la base. La route api/q.ts l'appelle, jamais le
+  // front ; elle sert ici aux essais de la démo.
+  qr_resoudre: (ctx, a) => resoudreQrDemo(ctx.db, a, { jourZurich: new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Zurich' }).format(new Date()) }),
   // Catégories de l'équipe (migration 20261211_categories_equipe_schema) :
   // supprime une catégorie et, avec une catégorie d'accueil, y fait passer
   // les personnes affectées, les rôles d'office et (consultant, patron) les

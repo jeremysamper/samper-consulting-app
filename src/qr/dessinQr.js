@@ -227,7 +227,7 @@ function bloc(type, donnees) {
 
 // Compression zlib par le flux standard du navigateur et de Node.
 export async function deflate(octets) {
-  const flux = new Blob([octets]).stream().pipeThrough(new CompressionStream('deflate'));
+  const flux = new Blob([octets]).stream().pipeThrough(new globalThis.CompressionStream('deflate'));
   return new Uint8Array(await new Response(flux).arrayBuffer());
 }
 

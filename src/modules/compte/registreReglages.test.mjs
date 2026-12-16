@@ -68,6 +68,9 @@ const AVANT = {
   // 10.12.2026, mode PIN : verrouiller cette tablette et créer les codes, à la
   // direction de la maison (gardes des fonctions poste_* et pin_inviter).
   tablette_partagee: DIRECTION,
+  // 16.12.2026, QR permanents : consultant et patron de la maison (RLS de
+  // qr_liens ; le consultant seul crée l'espace et les liens).
+  qr_permanents: DIRECTION,
   // Lot R3 : réglages sortis de leur écran de travail.
   spa_emails: DIRECTION,
   factures_textes: ['consultant'],

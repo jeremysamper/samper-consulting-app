@@ -102,10 +102,10 @@ test('les exemples ne nomment que des destinations visibles', () => {
   }
 });
 
-test('QR codes et liens : six usages pour le consultant, du plus courant au plus rare', () => {
+test('QR codes et liens : sept usages pour le consultant, les QR permanents en tête', () => {
   const nav = navigationVisible(ctxDe('consultant'));
   const qr = nav.sujets.find((s) => s.id === 'qr');
-  assert.deepEqual(qr.groupes[0].items.map((d) => d.id), ['qr_carte', 'qr_chevalet', 'qr_commande', 'qr_resa_table', 'qr_resa_spa', 'qr_chambre']);
+  assert.deepEqual(qr.groupes[0].items.map((d) => d.id), ['qr_imprimes', 'qr_carte', 'qr_chevalet', 'qr_commande', 'qr_resa_table', 'qr_resa_spa', 'qr_chambre']);
   for (const d of qr.groupes[0].items) {
     assert.ok(d.scan, `${d.id} dit ce que le client obtient`);
     assert.ok(d.action, `${d.id} porte son libellé d'action`);
@@ -162,9 +162,10 @@ test('recherche : requêtes du brief', () => {
   const nav = navigationVisible(ctxDe('consultant'));
   const tete = (q) => chercher(nav.index, q)[0];
   for (const q of ['QR', 'code QR', 'QR code', 'qrcode', 'QR-code', 'qr codes']) {
-    // Le sujet d'abord (sa ligne ouvre la liste entière), puis les six usages.
+    // Le sujet d'abord (sa ligne ouvre la liste entière), puis les sept usages,
+    // les QR permanents en tête (16.12.2026).
     assert.equal(tete(q).id, 'qr', q);
-    assert.deepEqual(tete(q).items.slice(0, 7).map((d) => d.id), ['qr', 'qr_carte', 'qr_chevalet', 'qr_commande', 'qr_resa_table', 'qr_resa_spa', 'qr_chambre'], q);
+    assert.deepEqual(tete(q).items.slice(0, 8).map((d) => d.id), ['qr', 'qr_imprimes', 'qr_carte', 'qr_chevalet', 'qr_commande', 'qr_resa_table', 'qr_resa_spa', 'qr_chambre'], q);
   }
   // Ambiguïté dite : « QR table » propose le chevalet et la réservation.
   assert.deepEqual(premiers(nav, 'QR table', 2).sort(), ['qr_chevalet', 'qr_resa_table']);
@@ -172,6 +173,8 @@ test('recherche : requêtes du brief', () => {
   assert.deepEqual(premiers(nav, 'QR réservation table', 1), ['qr_resa_table']);
   assert.deepEqual(premiers(nav, 'QR spa', 1), ['qr_resa_spa']);
   assert.deepEqual(premiers(nav, 'QR chambre', 1), ['qr_chambre']);
+  assert.deepEqual(premiers(nav, 'carte digitale', 1), ['qr_imprimes']);
+  assert.deepEqual(premiers(nav, 'QR permanent', 1), ['qr_imprimes']);
   for (const q of ['Pourboire', 'pourboires', 'POURBOIRES']) assert.deepEqual(premiers(nav, q, 1), ['caisse_pourboires'], q);
   for (const q of ['no show', 'no-show', 'noshow', 'client absent']) assert.deepEqual(premiers(nav, q, 1), ['caisse_no_show'], q);
   assert.deepEqual(premiers(nav, 'mode sombre', 1), ['apparence_theme']);

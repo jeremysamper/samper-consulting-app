@@ -6,6 +6,7 @@ import { FOURNISSEURS, PRODUITS, PRODUIT_FOURNISSEURS, PRODUIT_PRIX_HISTORIQUE }
 import { RECETTES, PLATS, PLAT_RECETTES, CARTES, CARTE_PLATS, FICHES_SALLE, CARTE_FICHES_SALLE } from './cuisine.js';
 import { carteDemoGraphique, traductionsDemo } from '../../carte/demo.js';
 import { genererConsultationsCarte } from './carteConsultations.js';
+import { donneesQrDemo } from '../gardesQr.js';
 import {
   SALLES, SALLE_TABLES, SALLE_ELEMENTS, RESA_CLIENTS, GROUPE_MENUS, RESERVATION_EN_LIGNE_PARAMETRES,
   genererReservations, genererGroupes, genererPrevisions,
@@ -243,6 +244,9 @@ function baseUneMaison() {
     // (version demo-en de la carte interactive) et les consultations anonymes.
     carte_traductions: traductionsDemo(),
     carte_consultations: genererConsultationsCarte(),
+    // QR permanents (lot 1b) : un espace, deux liens, leur historique et
+    // 90 jours de passages.
+    ...donneesQrDemo({ etab: ETAB, jour: (n) => zurichAjouterJours(aujourdhui(), n), instant }),
     temps_gagne: [],
     reglages_maison: [],
     reglages_modules: REGLAGES_MODULES,

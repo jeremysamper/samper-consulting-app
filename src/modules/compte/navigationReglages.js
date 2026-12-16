@@ -54,6 +54,7 @@ const PRESENTATION = {
   menu_perso: { titre: 'Ma navigation', alias: ['menu', 'mon menu', 'ma navigation', 'ranger mes modules'] },
   menu_maison: { titre: "Navigation de l'équipe", alias: ['menu', "menu de l'etablissement", 'navigation commune', "navigation de l'equipe"] },
   logo: { alias: ['logo', 'logo de la maison', 'image de la maison'] },
+  qr_permanents: { alias: ['qr permanent', 'qr permanents', 'carte digitale', 'qr imprime', 'destination du qr', 'changer la destination', 'passages qr'] },
   notifications: { titre: 'Notifications sur cet appareil', alias: ['notification', 'notifications', 'push'] },
   parametres: {
     titre: "Modules de l'établissement", detail: "Établissements, modules activés et noms des modules, pour toute l'équipe",
@@ -117,6 +118,13 @@ const ENTREES = {
 // le client obtient en scannant ; `action` est le libellé de la ligne.
 const PRECISES = {
   // ── QR codes et liens : ce que le client ouvre en scannant ──
+  // QR permanents (lot 1b, 16.12.2026) : l'adresse imprimée ne change
+  // jamais, sa destination se règle dans la section qr_permanents.
+  qr_imprimes: {
+    section: 'qr_permanents',
+    titre: 'Carte digitale et QR codes', resultat: "Changer la destination d'un QR imprimé", scan: 'Ouvre la destination que vous choisissez. Le QR imprimé ne change jamais.', action: 'Gérer les QR',
+    alias: ['qr', 'qr permanent', 'qr permanents', 'carte digitale', 'qr imprime', 'destination du qr', 'changer la destination', 'telecharger le qr'],
+  },
   qr_carte: {
     carte: ['publication'], garde: gardeCartes,
     titre: 'Carte du restaurant', resultat: 'Partager la carte du restaurant', scan: 'Ouvre la carte publiée à partager.', action: 'Choisir la carte',
@@ -253,9 +261,9 @@ export const SUJETS = [
   {
     id: 'qr', libelle: 'QR codes et liens',
     alias: ['qr', 'qr codes et liens', 'liens', 'supports clients', 'support client', 'imprimer un qr'],
-    exemples: [['Carte', ['qr_carte']], ['chevalets', ['qr_chevalet']], ['commande', ['qr_commande']], ['réservation', ['qr_resa_table', 'qr_resa_spa']], ['chambres', ['qr_chambre']], ['factures', ['qr_facture_groupes', 'qr_facture_consultant']]],
+    exemples: [['Carte', ['qr_imprimes', 'qr_carte']], ['chevalets', ['qr_chevalet']], ['commande', ['qr_commande']], ['réservation', ['qr_resa_table', 'qr_resa_spa']], ['chambres', ['qr_chambre']], ['factures', ['qr_facture_groupes', 'qr_facture_consultant']]],
     groupes: [
-      { id: 'clients', libelle: null, items: ['qr_carte', 'qr_chevalet', 'qr_commande', 'qr_resa_table', 'qr_resa_spa', 'qr_chambre'] },
+      { id: 'clients', libelle: null, items: ['qr_imprimes', 'qr_carte', 'qr_chevalet', 'qr_commande', 'qr_resa_table', 'qr_resa_spa', 'qr_chambre'] },
       { id: 'autres', libelle: 'Autres usages du QR', items: ['qr_facture_groupes', 'qr_facture_consultant', 'qr_connexion'] },
     ],
   },
@@ -275,7 +283,7 @@ export const SUJETS = [
     alias: ['etablissement', 'equipe', 'etablissement et equipe', 'maison'],
     exemples: [['Horaires', ['horaires_fermetures', 'planning_modeles']], ['modules', ['parametres']], ['rôles', ['roles']], ['code PIN', ['tablette_partagee']], ['planning', ['planning_modeles', 'planning_groupes', 'planning_contrats', 'planning_pointage']], ['points', ['points']], ['reprise', ['reprendre_reglages']]],
     groupes: [
-      { id: 'maison', libelle: 'Établissement', items: ['parametres', 'horaires_fermetures', 'reprendre_reglages'] },
+      { id: 'maison', libelle: 'Établissement', items: ['parametres', 'horaires_fermetures', 'qr_permanents', 'reprendre_reglages'] },
       { id: 'acces', libelle: 'Équipe et accès', items: ['roles', 'tablette_partagee'] },
       { id: 'planning', libelle: 'Planning', items: ['planning_modeles', 'planning_groupes', 'planning_contrats', 'planning_pointage', 'renvoi_planning_masques'] },
       { id: 'points', libelle: 'Points', items: ['points'] },

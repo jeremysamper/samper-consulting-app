@@ -1,0 +1,398 @@
+import React from 'react';
+import { Btn, Panneau } from '../components/ui/index.jsx';
+import { Fenetre, Options, st as fst } from '../components/ui/Fenetres.jsx';
+import { notify } from '../components/toast/index.js';
+import { zurichDateHeure } from '../utils/zurichTime.js';
+import { adressePermanente, matriceQr, svgQr } from './dessinQr.js';
+import {
+  domaineDe, lireDestination, messageRefus, motValide, peutCreerQr, peutModifierQr, resumeHistorique, versMot,
+} from './liensQr.js';
+import {
+  creerEspaceQr, creerLienQr, lireHistoriqueQr, lireNomsAuteurs, lireQrMaison, modifierLienQr, modifierSiteOfficiel,
+} from './liensQrService.js';
+
+const AtelierQr = React.lazy(() => import('./AtelierQr.jsx'));
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Réglages > QR codes et liens > Carte digitale et QR codes (lot 1b, Q-17).
+// Un QR imprimé code une adresse permanente, jouanet.com/q/<espace>/<code> ;
+// sa destination se change ici, sans réimprimer. Consultant et patron de la
+// maison changent la destination, le nom, désactivent et réactivent ; le
+// consultant crée l'espace de la maison et les liens. Personne ne supprime.
+// ─────────────────────────────────────────────────────────────────────────────
+
+const sq = {
+  page: { display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 },
+  entete: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' },
+  texte: { fontSize: 'var(--t2)', color: 'var(--text2)', lineHeight: 1.5, margin: 0 },
+  note: { fontSize: 'var(--t1)', color: 'var(--text3)', lineHeight: 1.5, margin: 0 },
+  carte: { padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 },
+  haut: { display: 'flex', gap: 16, alignItems: 'flex-start', minWidth: 0, flexWrap: 'wrap' },
+  vignette: { width: 96, height: 96, flexShrink: 0, borderRadius: 'var(--r-sm)', boxSizing: 'border-box', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--rule-soft)' },
+  infos: { flex: '1 1 220px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 },
+  nom: { fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)', margin: 0, overflowWrap: 'anywhere' },
+  champ: { display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 },
+  etiquette: { fontSize: 'var(--t1)', color: 'var(--text3)' },
+  valeur: { fontSize: 'var(--t2)', color: 'var(--text)', overflowWrap: 'anywhere' },
+  domaine: { fontWeight: 'var(--g3)' },
+  statut: { display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 'var(--t2)', color: 'var(--text)' },
+  point: (actif) => ({ width: 8, height: 8, borderRadius: '50%', background: actif ? 'var(--success-strong)' : 'var(--text3)', flexShrink: 0 }),
+  actions: { display: 'flex', gap: 8, flexWrap: 'wrap' },
+  bouton: { minHeight: 44 },
+  historique: { display: 'flex', flexDirection: 'column', minWidth: 0 },
+  ligneHisto: { display: 'flex', flexDirection: 'column', gap: 2, padding: '10px 0', borderBottom: '1px solid var(--rule-soft)' },
+  domaineAvant: { fontSize: 'var(--t2)', color: 'var(--text)', padding: '10px 12px', borderRadius: 'var(--r)', background: 'var(--piste)', overflowWrap: 'anywhere' },
+  erreur: { fontSize: 'var(--t1)', color: 'var(--danger-text)', lineHeight: 1.5 },
+};
+
+const quand = (iso) => {
+  if (!iso) return '';
+  const z = zurichDateHeure(iso);
+  return `${z.date} à ${z.heure}`;
+};
+
+function Vignette({ espace, code }) {
+  const src = React.useMemo(() => {
+    const svg = svgQr(matriceQr(adressePermanente(espace, code)), { marge: 2 });
+    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  }, [espace, code]);
+  return <img src={src} alt={`QR code ${code}`} style={sq.vignette} />;
+}
+
+// Fenêtre d'écriture : la fermeture n'est jamais bloquée pendant
+// l'enregistrement ; une écriture finie après fermeture le dit par un message.
+function useEcriture(onClose) {
+  const [enCours, setEnCours] = React.useState(false);
+  const ouvert = React.useRef(true);
+  React.useEffect(() => () => { ouvert.current = false; }, []);
+  const fermer = React.useCallback(() => { ouvert.current = false; onClose(); }, [onClose]);
+  return { enCours, setEnCours, ouvert, fermer };
+}
+
+function FenetreDestination({ lien, etabId, onFait, onClose }) {
+  const { enCours, setEnCours, ouvert, fermer } = useEcriture(onClose);
+  const [saisie, setSaisie] = React.useState(lien.cible_url || '');
+  const [actif, setActif] = React.useState(lien.actif !== false);
+  const [erreur, setErreur] = React.useState('');
+  const lue = lireDestination(saisie);
+
+  async function enregistrer(e) {
+    e?.preventDefault();
+    if (lue.erreur) { setErreur(lue.erreur); return; }
+    setErreur('');
+    setEnCours(true);
+    const r = await modifierLienQr(lien.id, etabId, { cible_url: lue.href, actif });
+    setEnCours(false);
+    if (r.erreur) {
+      if (ouvert.current) setErreur(messageRefus(r.erreur));
+      else notify(messageRefus(r.erreur), 'error');
+      return;
+    }
+    notify(`Le QR « ${lien.nom} » mène maintenant à ${domaineDe(r.lien.cible_url)}.`, 'success');
+    onFait(r.lien);
+    if (ouvert.current) fermer();
+  }
+
+  return (
+    <Fenetre id="qr-destination" titre="Modifier la destination" sousTitre={lien.nom} onClose={fermer}
+      pied={(
+        <>
+          <button type="button" style={fst.secondaire} onClick={fermer}>{enCours ? 'Fermer' : 'Annuler'}</button>
+          <button type="submit" form="qr-destination-form" style={{ ...fst.primaire, opacity: enCours || lue.erreur ? 0.65 : 1 }} disabled={enCours || Boolean(lue.erreur)}>
+            {enCours ? 'Enregistrement…' : 'Enregistrer'}
+          </button>
+        </>
+      )}>
+      <form id="qr-destination-form" onSubmit={enregistrer} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <label style={fst.section}>
+          <span style={fst.label}>Adresse de destination</span>
+          <input type="url" inputMode="url" autoComplete="off" spellCheck={false} value={saisie}
+            onChange={(e) => { setSaisie(e.target.value); setErreur(''); }} style={fst.champ} placeholder="https://" />
+        </label>
+        {lue.domaine
+          ? <div style={sq.domaineAvant}>Le QR mènera à <span style={sq.domaine} data-no-translate="">{lue.domaine}</span></div>
+          : saisie.trim() ? <div style={sq.erreur}>{lue.erreur}</div> : null}
+        <Options nom="Statut du lien" valeur={actif ? 'actif' : 'inactif'} onChange={(v) => setActif(v === 'actif')} options={[
+          { v: 'actif', label: 'Actif', detail: 'Le QR mène à cette adresse.' },
+          { v: 'inactif', label: 'Désactivé', detail: "Le QR mène à une page neutre, avec le lien du site de l'établissement." },
+        ]} />
+        <div style={fst.remarque}>Le changement vaut dès le prochain scan. Le QR imprimé ne change pas. L'historique garde l'ancienne destination.</div>
+        {erreur && <div style={sq.erreur} role="alert">{erreur}</div>}
+      </form>
+    </Fenetre>
+  );
+}
+
+function FenetreEspace({ etabId, etablissement, espace, onFait, onClose }) {
+  const { enCours, setEnCours, ouvert, fermer } = useEcriture(onClose);
+  const creation = !espace;
+  const [mot, setMot] = React.useState(espace?.espace || versMot(etablissement?.nom));
+  const [site, setSite] = React.useState(espace?.site_officiel || '');
+  const [erreur, setErreur] = React.useState('');
+  const siteLu = site.trim() ? lireDestination(site) : { href: null };
+  const motOk = !creation || motValide(mot);
+
+  async function enregistrer(e) {
+    e?.preventDefault();
+    if (!motOk) { setErreur('Le mot doit faire 3 à 40 caractères : minuscules, chiffres et tirets, sans tiret au début ni à la fin.'); return; }
+    if (siteLu.erreur) { setErreur(siteLu.erreur); return; }
+    setErreur('');
+    setEnCours(true);
+    const r = creation ? await creerEspaceQr(etabId, mot, siteLu.href) : await modifierSiteOfficiel(etabId, siteLu.href);
+    setEnCours(false);
+    if (r.erreur) {
+      if (ouvert.current) setErreur(messageRefus(r.erreur)); else notify(messageRefus(r.erreur), 'error');
+      return;
+    }
+    notify(creation ? "L'espace de l'établissement est créé." : "Le site de l'établissement est enregistré.", 'success');
+    onFait(r.espace);
+    if (ouvert.current) fermer();
+  }
+
+  return (
+    <Fenetre id="qr-espace" titre={creation ? "Créer l'espace de l'établissement" : "Site de l'établissement"} onClose={fermer}
+      pied={(
+        <>
+          <button type="button" style={fst.secondaire} onClick={fermer}>{enCours ? 'Fermer' : 'Annuler'}</button>
+          <button type="submit" form="qr-espace-form" style={{ ...fst.primaire, opacity: enCours ? 0.65 : 1 }} disabled={enCours}>{enCours ? 'Enregistrement…' : 'Enregistrer'}</button>
+        </>
+      )}>
+      <form id="qr-espace-form" onSubmit={enregistrer} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        {creation && (
+          <label style={fst.section}>
+            <span style={fst.label}>Mot de l'établissement dans les adresses</span>
+            <input value={mot} onChange={(e) => { setMot(e.target.value.toLowerCase()); setErreur(''); }} style={fst.champ} autoComplete="off" spellCheck={false} />
+            <span style={fst.remarque}>Les QR mèneront à <span data-no-translate="">{adressePermanente(mot || '…', 'carte')}</span>. Ce mot ne pourra plus changer.</span>
+          </label>
+        )}
+        <label style={fst.section}>
+          <span style={fst.label}>Site de l'établissement (facultatif)</span>
+          <input type="url" inputMode="url" value={site} onChange={(e) => { setSite(e.target.value); setErreur(''); }} style={fst.champ} placeholder="https://" autoComplete="off" spellCheck={false} />
+          <span style={fst.remarque}>Proposé sur la page qui s'affiche quand un lien est désactivé.</span>
+        </label>
+        {erreur && <div style={sq.erreur} role="alert">{erreur}</div>}
+      </form>
+    </Fenetre>
+  );
+}
+
+function FenetreNouveauLien({ etabId, liens, onFait, onClose }) {
+  const { enCours, setEnCours, ouvert, fermer } = useEcriture(onClose);
+  const [nom, setNom] = React.useState('');
+  const [code, setCode] = React.useState('');
+  const [codeTouche, setCodeTouche] = React.useState(false);
+  const [saisie, setSaisie] = React.useState('');
+  const [erreur, setErreur] = React.useState('');
+  const codeFinal = codeTouche ? code : versMot(nom);
+  const lue = lireDestination(saisie);
+
+  async function enregistrer(e) {
+    e?.preventDefault();
+    if (!nom.trim()) { setErreur('Donnez un nom au lien.'); return; }
+    if (!motValide(codeFinal)) { setErreur('Le code doit faire 3 à 40 caractères : minuscules, chiffres et tirets.'); return; }
+    if (liens.some((l) => l.code === codeFinal)) { setErreur('Ce code est déjà pris. Choisissez-en un autre.'); return; }
+    if (lue.erreur) { setErreur(lue.erreur); return; }
+    setErreur('');
+    setEnCours(true);
+    const r = await creerLienQr(etabId, { code: codeFinal, nom: nom.trim(), cible_url: lue.href });
+    setEnCours(false);
+    if (r.erreur) {
+      if (ouvert.current) setErreur(messageRefus(r.erreur)); else notify(messageRefus(r.erreur), 'error');
+      return;
+    }
+    notify(`Le lien « ${nom.trim()} » est créé.`, 'success');
+    onFait(r.lien);
+    if (ouvert.current) fermer();
+  }
+
+  return (
+    <Fenetre id="qr-nouveau" titre="Créer un lien" onClose={fermer}
+      pied={(
+        <>
+          <button type="button" style={fst.secondaire} onClick={fermer}>{enCours ? 'Fermer' : 'Annuler'}</button>
+          <button type="submit" form="qr-nouveau-form" style={{ ...fst.primaire, opacity: enCours ? 0.65 : 1 }} disabled={enCours}>{enCours ? 'Enregistrement…' : 'Créer'}</button>
+        </>
+      )}>
+      <form id="qr-nouveau-form" onSubmit={enregistrer} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <label style={fst.section}>
+          <span style={fst.label}>Nom</span>
+          <input value={nom} maxLength={80} onChange={(e) => { setNom(e.target.value); setErreur(''); }} style={fst.champ} />
+        </label>
+        <label style={fst.section}>
+          <span style={fst.label}>Code dans l'adresse</span>
+          <input value={codeFinal} onChange={(e) => { setCode(e.target.value.toLowerCase()); setCodeTouche(true); setErreur(''); }} style={fst.champ} autoComplete="off" spellCheck={false} />
+          <span style={fst.remarque}>Ce code ne pourra plus changer.</span>
+        </label>
+        <label style={fst.section}>
+          <span style={fst.label}>Adresse de destination</span>
+          <input type="url" inputMode="url" value={saisie} onChange={(e) => { setSaisie(e.target.value); setErreur(''); }} style={fst.champ} placeholder="https://" autoComplete="off" spellCheck={false} />
+        </label>
+        {lue.domaine && <div style={sq.domaineAvant}>Le QR mènera à <span style={sq.domaine} data-no-translate="">{lue.domaine}</span></div>}
+        {erreur && <div style={sq.erreur} role="alert">{erreur}</div>}
+      </form>
+    </Fenetre>
+  );
+}
+
+function Historique({ etabId, lien, noms }) {
+  const [etat, setEtat] = React.useState({ statut: 'lecture' });
+  React.useEffect(() => {
+    let vivant = true;
+    (async () => {
+      const r = await lireHistoriqueQr(etabId, lien.id);
+      if (!vivant) return;
+      if (r.erreur) { setEtat({ statut: 'erreur' }); return; }
+      const manquants = r.lignes.map((l) => l.par).filter((id) => id && !noms.has(id));
+      const autres = manquants.length ? await lireNomsAuteurs(manquants) : new Map();
+      if (vivant) setEtat({ statut: 'pret', lignes: r.lignes, autres });
+    })();
+    return () => { vivant = false; };
+  }, [etabId, lien.id, lien.updated_at, noms]);
+  if (etat.statut === 'lecture') return <p style={sq.note}>Lecture en cours</p>;
+  if (etat.statut === 'erreur') return <p style={sq.note}>L'historique n'a pas pu être lu.</p>;
+  if (!etat.lignes.length) return <p style={sq.note}>Aucun changement enregistré.</p>;
+  const auteur = (id) => (id ? noms.get(id) || etat.autres.get(id) || "Un membre de l'équipe" : 'Mise en place');
+  return (
+    <div style={sq.historique}>
+      {etat.lignes.map((l) => (
+        <div key={l.id} style={sq.ligneHisto} data-qr-historique="">
+          <span style={sq.valeur}>{resumeHistorique(l)}</span>
+          <span style={sq.etiquette}><span data-no-translate="">{quand(l.created_at)}</span>, <span data-no-translate="">{auteur(l.par)}</span></span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function CarteLien({ espace, lien, etabId, peutModifier, noms, onDestination, onTelecharger }) {
+  const [histoOuvert, setHistoOuvert] = React.useState(false);
+  const adresse = adressePermanente(espace.espace, lien.code);
+  const actif = lien.actif !== false;
+  async function copier() {
+    try {
+      await navigator.clipboard.writeText(adresse);
+      notify('Le lien est copié.', 'success');
+    } catch {
+      notify("Le lien n'a pas pu être copié. Sélectionnez-le à la main.", 'warning');
+    }
+  }
+  const auteur = lien.updated_by ? noms.get(lien.updated_by) || "Un membre de l'équipe" : 'Mise en place';
+  return (
+    <Panneau style={sq.carte}>
+      <div style={sq.haut} data-qr-lien={lien.code}>
+        <Vignette espace={espace.espace} code={lien.code} />
+        <div style={sq.infos}>
+          <h3 style={sq.nom}><span data-no-translate="">{lien.nom}</span></h3>
+          <span style={sq.statut}><span aria-hidden="true" style={sq.point(actif)} />{actif ? 'Actif' : 'Désactivé'}</span>
+          <div style={sq.champ}>
+            <span style={sq.etiquette}>Adresse imprimée</span>
+            <span style={sq.valeur} data-no-translate="">{adresse}</span>
+          </div>
+          <div style={sq.champ}>
+            <span style={sq.etiquette}>Destination</span>
+            <span style={sq.valeur}><span style={sq.domaine} data-no-translate="">{domaineDe(lien.cible_url)}</span></span>
+            <span style={{ ...sq.note, overflowWrap: 'anywhere' }} data-no-translate="">{lien.cible_url}</span>
+          </div>
+          <span style={sq.etiquette}>Modifié le <span data-no-translate="">{quand(lien.updated_at)}</span> par <span data-no-translate="">{auteur}</span></span>
+        </div>
+      </div>
+      <div style={sq.actions}>
+        {peutModifier && <Btn onClick={() => onDestination(lien)} style={sq.bouton}>Modifier la destination</Btn>}
+        <Btn onClick={copier} style={sq.bouton}>Copier le lien</Btn>
+        <Btn onClick={() => onTelecharger(lien)} style={sq.bouton}>Télécharger</Btn>
+        <Btn onClick={() => window.open(`${adresse}?essai`, '_blank', 'noopener')} style={sq.bouton}>Tester</Btn>
+        <Btn variant="tab" onClick={() => setHistoOuvert((v) => !v)} style={sq.bouton} ariaLabel={histoOuvert ? "Masquer l'historique" : "Afficher l'historique"}>
+          {histoOuvert ? "Masquer l'historique" : 'Historique'}
+        </Btn>
+      </div>
+      {histoOuvert && <Historique etabId={etabId} lien={lien} noms={noms} />}
+    </Panneau>
+  );
+}
+
+export default function EcranQr({ user, etablissement }) {
+  const etabId = etablissement?.id || null;
+  const role = user?.role;
+  const peutModifier = peutModifierQr(role);
+  const peutCreer = peutCreerQr(role);
+  const [etat, setEtat] = React.useState({ statut: 'lecture' });
+  const [noms, setNoms] = React.useState(() => new Map());
+  const [fenetre, setFenetre] = React.useState(null);
+
+  const lire = React.useCallback(async () => {
+    if (!etabId) return;
+    setEtat({ statut: 'lecture' });
+    const r = await lireQrMaison(etabId);
+    if (r.erreur) { setEtat({ statut: 'erreur' }); return; }
+    setEtat({ statut: 'pret', espace: r.espace, liens: r.liens });
+    setNoms(await lireNomsAuteurs(r.liens.map((l) => l.updated_by)));
+  }, [etabId]);
+  React.useEffect(() => { lire(); }, [lire]);
+
+  const majLien = (lien) => {
+    setEtat((p) => ({ ...p, liens: p.liens.some((l) => l.id === lien.id) ? p.liens.map((l) => (l.id === lien.id ? lien : l)) : [...p.liens, lien] }));
+    if (lien.updated_by && !noms.has(lien.updated_by)) lireNomsAuteurs([lien.updated_by]).then((n) => setNoms((p) => new Map([...p, ...n])));
+  };
+  const fermer = React.useCallback(() => setFenetre(null), []);
+
+  if (!etabId) return <p style={sq.texte}>Choisissez un établissement.</p>;
+  if (etat.statut === 'lecture') return <p style={sq.texte}>Lecture en cours</p>;
+  if (etat.statut === 'erreur') {
+    return (
+      <Panneau style={sq.carte}>
+        <p style={sq.texte}>Les QR codes n'ont pas pu être lus. Vérifiez la connexion puis réessayez.</p>
+        <div><Btn onClick={lire} style={sq.bouton}>Réessayer</Btn></div>
+      </Panneau>
+    );
+  }
+
+  const { espace, liens } = etat;
+  return (
+    <div style={sq.page} data-ecran-qr="">
+      <div style={sq.entete}>
+        <p style={sq.texte}>
+          Chaque QR imprimé mène à une adresse qui ne change jamais. Vous choisissez ici où elle conduit, sans réimprimer.
+        </p>
+        {peutCreer && espace && <Btn variant="primary" onClick={() => setFenetre({ type: 'nouveau' })} style={sq.bouton}>Créer un lien</Btn>}
+      </div>
+
+      {!espace ? (
+        <Panneau style={sq.carte}>
+          <p style={sq.texte}>Aucun QR permanent pour cet établissement.</p>
+          {peutCreer
+            ? <div><Btn variant="primary" onClick={() => setFenetre({ type: 'espace' })} style={sq.bouton}>Créer l'espace de l'établissement</Btn></div>
+            : <p style={sq.note}>Le consultant les met en place.</p>}
+        </Panneau>
+      ) : (
+        <>
+          {liens.length === 0 && (
+            <Panneau style={sq.carte}><p style={sq.texte}>Aucun lien pour le moment.</p></Panneau>
+          )}
+          {liens.map((l) => (
+            <CarteLien key={l.id} espace={espace} lien={l} etabId={etabId} peutModifier={peutModifier} noms={noms}
+              onDestination={(lien) => setFenetre({ type: 'destination', lien })}
+              onTelecharger={(lien) => setFenetre({ type: 'atelier', lien })} />
+          ))}
+          <p style={sq.note}>
+            Site de l'établissement : <span data-no-translate="">{espace.site_officiel ? domaineDe(espace.site_officiel) : 'aucun'}</span>
+          </p>
+          {peutModifier && (
+            <div><Btn onClick={() => setFenetre({ type: 'espace' })} style={sq.bouton}>Modifier le site de l'établissement</Btn></div>
+          )}
+        </>
+      )}
+
+      {fenetre?.type === 'destination' && <FenetreDestination lien={fenetre.lien} etabId={etabId} onFait={majLien} onClose={fermer} />}
+      {fenetre?.type === 'espace' && (
+        <FenetreEspace etabId={etabId} etablissement={etablissement} espace={espace} onClose={fermer}
+          onFait={(e) => setEtat((p) => ({ ...p, espace: e }))} />
+      )}
+      {fenetre?.type === 'nouveau' && <FenetreNouveauLien etabId={etabId} liens={liens} onFait={majLien} onClose={fermer} />}
+      {fenetre?.type === 'atelier' && (
+        <React.Suspense fallback={null}>
+          <AtelierQr espace={espace.espace} lien={fenetre.lien} onClose={fermer} />
+        </React.Suspense>
+      )}
+    </div>
+  );
+}
