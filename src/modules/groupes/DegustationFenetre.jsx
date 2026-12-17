@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Fenetre, Options, st } from '../../components/ui/Fenetres.jsx';
+import { encadreStyle, encadreTitreStyle } from '../../components/ui/index.jsx';
 import { notify } from '../../components/toast/index.js';
 import { useReservationTags } from '../../hooks/useReservationTags.js';
 import { useReservations } from '../../hooks/useReservations.js';
 import { zurichToday } from '../../utils/zurichTime.js';
 import {
   FORMULES, HEURE_SERVICE, MARIES, TAG_DEGUSTATION, calculDegustation, degustationsAVenir,
-  phrasePaiement, problemesDegustation, reservationDegustation,
+  mailPrecisionMenu, phrasePaiement, problemesDegustation, reservationDegustation,
 } from './degustation.js';
+import { lienGmail } from './facturation/documents.js';
 import { dateComplete } from './pdfGroupe.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -19,12 +21,18 @@ import { dateComplete } from './pdfGroupe.js';
 // Réservations) : l'appelant n'ouvre la fenêtre qu'à ceux-là. Une dégustation
 // déjà posée pour ce client est rappelée, sans empêcher d'en poser une autre.
 // La fenêtre se ferme toujours, même pendant l'enregistrement.
+//
+// Menu à préciser (groupe dont le client n'a pas tout choisi) : la fenêtre le
+// dit, et « Réserver la table » ouvre d'abord le brouillon Gmail qui demande
+// au client ses choix (dans le geste, avant toute attente, sinon le
+// navigateur bloque l'onglet). `onCocherChoix` : cocher ses choix tout de
+// suite, dans la fiche.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const minuscule = (s) => s.replace(/^./, (c) => c.toLowerCase());
 const SERVICES = [{ v: 'midi', label: 'Midi' }, { v: 'soir', label: 'Soir' }];
 
-export default function DegustationFenetre({ etablissement, source, voirPrix = true, onClose }) {
+export default function DegustationFenetre({ etablissement, source, voirPrix = true, onClose, onCocherChoix = null }) {
   const aujourdhui = zurichToday();
   const reservations = useReservations(etablissement?.id);
   const tags = useReservationTags();
@@ -37,6 +45,8 @@ export default function DegustationFenetre({ etablissement, source, voirPrix = t
   const [remarque, setRemarque] = useState('');
   const toutes = useMemo(() => (source?.sections || []).flatMap((s) => s.plats.map((p) => p.id)), [source]);
   const [retenus, setRetenus] = useState(() => new Set(toutes));
+  const aPreciser = source?.aPreciser || [];
+  const [envoyerDemande, setEnvoyerDemande] = useState(() => Boolean(source?.email));
   const [deja, setDeja] = useState([]);
   const [enCours, setEnCours] = useState(false);
   // Remis à vrai à chaque montage : un effet rejoué (double montage du mode
@@ -75,9 +85,20 @@ export default function DegustationFenetre({ etablissement, source, voirPrix = t
     if (enCours) return;
     const problemes = problemesDegustation({ source, date, formule, couverts, aujourdhui });
     if (problemes.length) { notify(problemes[0], 'warning'); return; }
+    // Demande de précision : ouverte dans le geste, avant la première attente.
+    let demandePreparee = false;
+    if (aPreciser.length && envoyerDemande && source?.email) {
+      const mail = mailPrecisionMenu({ source, date, service, etablissementNom: etablissement?.nom });
+      const w = window.open(lienGmail(mail), '_blank');
+      if (w) { w.opener = null; demandePreparee = true; } else {
+        notify("Le navigateur a bloqué l'ouverture de Gmail : autorisez les fenêtres pour cette page. La réservation note la demande à faire.", 'warning');
+      }
+    }
     setEnCours(true);
     try {
-      const ligne = reservationDegustation({ source, date, service, heure, formule, couverts, prix, retenus, remarque });
+      const ligne = reservationDegustation({
+        source, date, service, heure, formule, couverts, prix, retenus, remarque, demandePreparee, aujourdhui,
+      });
       const { data: resa, error } = await reservations.create(ligne);
       if (error || !resa) { notify(error || "La dégustation n'a pas été réservée. Réessayez.", 'error'); return; }
       const { error: eTag } = await tags.bulkCreate(resa.id, [TAG_DEGUSTATION]);
@@ -165,12 +186,38 @@ export default function DegustationFenetre({ etablissement, source, voirPrix = t
 
       <div style={st.section}>
         <div style={st.sectionTitre}>Le menu à goûter</div>
+        {aPreciser.length > 0 && (
+          <div style={{ ...encadreStyle('alerte'), display: 'flex', flexDirection: 'column', gap: 6 }} data-degustation-a-preciser="">
+            <div style={encadreTitreStyle('alerte')}>Menu à préciser</div>
+            <div style={st.remarque}>
+              Le client n&apos;a pas encore choisi : {aPreciser.map((r) => minuscule(r.label)).join(', ')}.
+              {' '}La cuisine ne sait pas encore quoi préparer pour ces plats.
+            </div>
+            {source?.email ? (
+              <label style={{ ...st.option, padding: '4px 2px', minHeight: 40, alignItems: 'center' }}>
+                <input type="checkbox" checked={envoyerDemande} onChange={(e) => setEnvoyerDemande(e.target.checked)} style={st.radio} />
+                <span style={{ ...st.optionTitre, fontWeight: 'var(--g1)' }}>
+                  Préparer le mail qui lui demande ses choix, à <span data-no-translate>{source.email}</span>
+                </span>
+              </label>
+            ) : (
+              <div style={st.remarque}>
+                Pas d&apos;e-mail dans son contact : demandez-lui ses choix par téléphone. La réservation note la demande à faire.
+              </div>
+            )}
+            {onCocherChoix && (
+              <span><button type="button" style={st.secondaire} onClick={onCocherChoix}>Cocher ses choix maintenant</button></span>
+            )}
+          </div>
+        )}
         {(source?.sections || []).length === 0 ? (
-          <div style={st.remarque}>Ce menu n&apos;a pas encore de plats. Précisez ce qui se goûte dans la remarque.</div>
+          <div style={st.remarque}>
+            {aPreciser.length ? 'Aucun plat choisi pour le moment.' : "Ce menu n'a pas encore de plats. Précisez ce qui se goûte dans la remarque."}
+          </div>
         ) : (
           <>
             <div style={st.remarque}>
-              Le menu du mariage, à sa saison. Décochez ce qui ne se goûte pas : la cuisine lit la liste dans la réservation.
+              {aPreciser.length ? 'Déjà connu, servi à tous ou choisi. ' : ''}Décochez ce qui ne se goûte pas : la cuisine lit la liste dans la réservation.
             </div>
             {source.sections.map((s) => (
               <div key={s.label} style={{ display: 'flex', flexDirection: 'column' }}>

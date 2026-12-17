@@ -1,4 +1,4 @@
-import { ligneServieLe } from './choixMenu.js';
+import { ligneServieLe, phraseRegle } from './choixMenu.js';
 import { dateComplete } from './pdfGroupe.js';
 import { labelSection, libelleGroupe, lignesParSection, plurielSection } from './typesGroupe.js';
 
@@ -12,6 +12,11 @@ import { labelSection, libelleGroupe, lignesParSection, plurielSection } from '.
 // lue par la salle et la cuisine ; une étiquette d'occasion « dégustation »
 // la signale dans la liste. Aucune colonne neuve : la réservation n'est pas
 // reliée au groupe (groupe_evenement_id reste réservé au groupe lui-même).
+//
+// Menu d'un groupe : les plats servis à tous et ceux que le client a cochés.
+// Une rubrique encore à choisir (entrées, plats…) n'est jamais remplacée par
+// tout le menu de la saison : la fenêtre la signale « à préciser », prépare le
+// mail qui demande au client de choisir, et la note de la réservation le dit.
 //
 // Trois formules :
 //   offerte         les deux mariés, rien à payer ;
@@ -90,6 +95,53 @@ export function sectionsDepuisPostes(postes) {
   return [...map.entries()].map(([label, plats]) => ({ label, plats }));
 }
 
+// Rubriques que le client n'a pas encore choisies (`aChoisir` de
+// postesProduction, par libellé), avec la règle et les plats proposés.
+// `rubriques` : rubriquesDuChoix du menu du groupe.
+export function rubriquesAPreciser(rubriques, aChoisir) {
+  const noms = new Set(Array.isArray(aChoisir) ? aChoisir : []);
+  return (Array.isArray(rubriques) ? rubriques : [])
+    .filter((r) => r && noms.has(r.label) && r.regle?.mode !== 'servi')
+    .map((r) => ({
+      label: r.label,
+      phrase: phraseRegle(r.regle || {}),
+      options: [...new Set([...(r.lignes || []), ...(r.puisees || [])]
+        .map((l) => String(l?.libelle || '').trim()).filter(Boolean))],
+    }));
+}
+
+const dateCourte = (iso) => {
+  const [a, m, j] = String(iso || '').split('-');
+  return a && m && j ? `${j}.${m}.${a}` : '';
+};
+const quandDegustation = (date, service) => (date
+  ? `${dateComplete(date).replace(/^./, (c) => c.toLowerCase())} ${service === 'midi' ? 'à midi' : 'au soir'}`
+  : '');
+
+// Mail au client qui demande de préciser son menu avant la dégustation :
+// chaque rubrique à choisir, sa règle et ses plats. Rend { a, sujet, corps }.
+export function mailPrecisionMenu({ source, date = '', service = 'soir', etablissementNom = '' }) {
+  const quand = quandDegustation(date, service);
+  const mariage = source?.dateMariage ? ` du ${dateComplete(source.dateMariage).replace(/^./, (c) => c.toLowerCase())}` : '';
+  const menu = source?.titreMenu ? ` (${source.titreMenu})` : '';
+  const rubriques = (source?.aPreciser || []).map((r) => [
+    `${r.label} : ${r.phrase.replace(/^./, (c) => c.toLowerCase())}.`,
+    ...r.options.map((o) => `- ${o}`),
+  ].join('\n'));
+  const corps = [
+    'Bonjour,',
+    `Pour préparer votre dégustation${quand ? ` du ${quand}` : ''}, nous avons besoin de vos choix pour le menu de votre mariage${mariage}${menu}.`,
+    ...rubriques,
+    'Merci de nous indiquer vos choix avant la dégustation : nous préparerons exactement ces plats.',
+    `Avec nos meilleures salutations,\n\n${String(etablissementNom || '').trim()}`.trim(),
+  ].join('\n\n');
+  return {
+    a: source?.email || '',
+    sujet: 'Votre menu de mariage : vos choix avant la dégustation',
+    corps,
+  };
+}
+
 // Contact libre d'un groupe : l'e-mail, et le premier numéro d'au moins six
 // chiffres.
 export function contactDe(texte) {
@@ -100,9 +152,9 @@ export function contactDe(texte) {
   return { email, telephone: numero ? numero.trim() : null };
 }
 
-// Ce que la fenêtre reçoit d'un groupe. `sections` : choisies par l'appelant
-// (les choix du client s'ils sont cochés, sinon le menu de la saison).
-export function sourceDepuisGroupe(groupe, { menu = null, sections = [], prixModele = null } = {}) {
+// Ce que la fenêtre reçoit d'un groupe. `sections` : les plats servis et
+// choisis (sectionsDepuisPostes) ; `aPreciser` : rubriquesAPreciser.
+export function sourceDepuisGroupe(groupe, { menu = null, sections = [], aPreciser = [], prixModele = null } = {}) {
   const { email, telephone } = contactDe(groupe?.contact);
   return {
     nom: String(groupe?.nom || '').trim(),
@@ -112,6 +164,7 @@ export function sourceDepuisGroupe(groupe, { menu = null, sections = [], prixMod
     reference: '',
     titreMenu: [libelleGroupe(groupe?.typeGroupe, groupe?.menuNumero), String(menu?.nom || '').trim()].filter(Boolean).join(', '),
     sections,
+    aPreciser,
     prixParPersonne: prixValide(prixModele),
   };
 }
@@ -145,8 +198,9 @@ export function sourceDepuisDevis(devis, blocs, menuDe = () => null) {
 
 // ── La réservation ─────────────────────────────────────────────────────────
 // Note de la réservation : d'où vient la dégustation, le menu (plats cochés
-// seulement), ce qui se paie, puis la remarque saisie.
-export function noteDegustation({ source, retenus, formule, couverts, prix, remarque = '' }) {
+// seulement), ce qui reste à préciser par le client, ce qui se paie, puis la
+// remarque saisie. `demandePreparee` : le mail au client a été ouvert.
+export function noteDegustation({ source, retenus, formule, couverts, prix, remarque = '', demandePreparee = false, aujourdhui = '' }) {
   const garde = retenus instanceof Set ? retenus : new Set(retenus || []);
   const lignes = [];
   const quand = source?.dateMariage ? ` du ${dateComplete(source.dateMariage).replace(/^./, (c) => c.toLowerCase())}` : '';
@@ -157,6 +211,13 @@ export function noteDegustation({ source, retenus, formule, couverts, prix, rema
     const plats = s.plats.filter((p) => garde.has(p.id)).map((p) => p.libelle);
     if (plats.length) lignes.push(`${s.label} : ${plats.join(' ; ')}.`);
   });
+  const aPreciser = (source?.aPreciser || []).map((r) => r.label);
+  if (aPreciser.length) {
+    const le = dateCourte(aujourdhui);
+    lignes.push(`Menu à préciser par le client : ${aPreciser.join(', ')}. ${demandePreparee
+      ? `Demande de précision préparée par e-mail${le ? ` le ${le}` : ''}.`
+      : 'Demande au client à faire.'}`);
+  }
   lignes.push(phrasePaiement({ formule, couverts, prix }));
   const r = String(remarque || '').trim();
   if (r) lignes.push(r);
@@ -164,7 +225,7 @@ export function noteDegustation({ source, retenus, formule, couverts, prix, rema
 }
 
 // Ligne à écrire dans reservations (le hook ajoute l'établissement).
-export function reservationDegustation({ source, date, service, heure, formule, couverts, prix, retenus, remarque }) {
+export function reservationDegustation({ source, date, service, heure, formule, couverts, prix, retenus, remarque, demandePreparee = false, aujourdhui = '' }) {
   const c = calculDegustation({ formule, couverts, prix });
   return {
     date_service: date,
@@ -175,7 +236,7 @@ export function reservationDegustation({ source, date, service, heure, formule, 
     telephone: source?.telephone || null,
     email: source?.email ? String(source.email).toLowerCase() : null,
     est_groupe: false,
-    notes_libres: noteDegustation({ source, retenus, formule, couverts, prix, remarque }),
+    notes_libres: noteDegustation({ source, retenus, formule, couverts, prix, remarque, demandePreparee, aujourdhui }),
     origine: 'equipe',
     statut: 'confirme',
   };

@@ -2,8 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  calculDegustation, contactDe, degustationsAVenir, noteDegustation, phrasePaiement,
-  problemesDegustation, reservationDegustation, sectionsDepuisLignes, sectionsDepuisPostes,
+  calculDegustation, contactDe, degustationsAVenir, mailPrecisionMenu, noteDegustation, phrasePaiement,
+  problemesDegustation, reservationDegustation, rubriquesAPreciser, sectionsDepuisLignes, sectionsDepuisPostes,
   sourceDepuisDevis, sourceDepuisGroupe,
 } from './degustation.js';
 
@@ -120,6 +120,44 @@ test('note et ligne de réservation', () => {
   assert.equal(r.origine, 'equipe');
   assert.equal(r.notes_libres.includes('Offerte aux mariés'), true);
   assert.equal('groupe_evenement_id' in r, false);
+});
+
+const rubriques = [
+  { label: 'Entrées', regle: { mode: 'carte', retenir: 3, dontVege: 1 }, lignes: [{ libelle: 'Tartare' }, { libelle: 'Velouté' }], puisees: [{ libelle: 'Tartare' }] },
+  { label: 'Plats', regle: { mode: 'table', nombre: 1 }, lignes: [{ libelle: 'Bœuf' }, { libelle: 'Omble' }] },
+  { label: 'Desserts', regle: { mode: 'servi' }, lignes: [{ libelle: 'Tarte' }] },
+  { label: 'Fromages', regle: { mode: 'table', nombre: 1 }, lignes: [{ libelle: 'Plateau' }] },
+];
+
+test('rubriques à préciser : seulement celles à choisir, plats sans doublon', () => {
+  const r = rubriquesAPreciser(rubriques, ['Entrées', 'Plats', 'Desserts']);
+  assert.deepEqual(r.map((x) => x.label), ['Entrées', 'Plats']);
+  assert.deepEqual(r[0].options, ['Tartare', 'Velouté']);
+  assert.equal(r[1].phrase, 'Un choix pour toute la table');
+  assert.deepEqual(rubriquesAPreciser(rubriques, []), []);
+});
+
+test('demande de précision : mail au client et note de la réservation', () => {
+  const source = {
+    nom: 'Mariage Bernard', email: 'bernard@exemple.ch', dateMariage: '2027-06-12', titreMenu: 'Mariage n°1, Prestige',
+    sections: [{ label: 'Dessert', plats: [{ id: 't', libelle: 'Tarte' }] }],
+    aPreciser: rubriquesAPreciser(rubriques, ['Entrées', 'Plats']),
+  };
+  const m = mailPrecisionMenu({ source, date: '2027-03-05', service: 'midi', etablissementNom: 'Brasserie Démo' });
+  assert.equal(m.a, 'bernard@exemple.ch');
+  assert.equal(m.corps.includes('dégustation du vendredi 5 mars 2027 à midi'), true);
+  assert.equal(m.corps.includes('mariage du samedi 12 juin 2027 (Mariage n°1, Prestige)'), true);
+  assert.equal(m.corps.includes('Entrées : les organisateurs en retiennent 3, dont 1 végétarienne, chaque convive choisit la sienne.\n- Tartare\n- Velouté'), true);
+  assert.equal(m.corps.endsWith('Avec nos meilleures salutations,\n\nBrasserie Démo'), true);
+  // Sans date choisie : la phrase tient sans elle.
+  assert.equal(mailPrecisionMenu({ source }).corps.includes('Pour préparer votre dégustation, nous'), true);
+
+  const avec = noteDegustation({ source, retenus: ['t'], formule: 'offerte', demandePreparee: true, aujourdhui: '2026-12-17' });
+  assert.equal(avec.includes('Dessert : Tarte.\nMenu à préciser par le client : Entrées, Plats. Demande de précision préparée par e-mail le 17.12.2026.'), true);
+  const sans = noteDegustation({ source, retenus: ['t'], formule: 'offerte' });
+  assert.equal(sans.includes('Menu à préciser par le client : Entrées, Plats. Demande au client à faire.'), true);
+  // Rien à préciser : aucune ligne.
+  assert.equal(noteDegustation({ source: { ...source, aPreciser: [] }, retenus: ['t'], formule: 'offerte' }).includes('à préciser'), false);
 });
 
 test('dégustations à venir et problèmes', () => {

@@ -7,8 +7,8 @@ import { labelAllergene, sortAllergenes } from '../../utils/allergenes.js';
 import { userDisplayName } from '../../utils/userDisplay.js';
 import ChoixGroupe from './ChoixGroupe.jsx';
 import DegustationFenetre from './DegustationFenetre.jsx';
-import { choixEstVide, ligneServieLe, mentionPoste } from './choixMenu.js';
-import { sectionsDepuisLignes, sectionsDepuisPostes, sourceDepuisGroupe } from './degustation.js';
+import { choixEstVide, ligneServieLe, mentionPoste, rubriquesDuChoix } from './choixMenu.js';
+import { rubriquesAPreciser, sectionsDepuisPostes, sourceDepuisGroupe } from './degustation.js';
 import { menuEffectif, productionEffective } from './devis/menuPersonnalise.js';
 import {
   allergenesEnConflit, computeListeCourses, formatQuantiteCourses, payloadCoursesPdf,
@@ -130,17 +130,24 @@ export default function GroupeFiche({
   }), [production, cuisine.plats, cuisine.recettes, cuisine.catalogue]);
   const estimation = production.postes.some((p) => p.estimation);
 
-  // Dégustation : les plats choisis par le client s'ils sont cochés, sinon
-  // le menu de la saison du mariage. Calculée à l'ouverture de la fenêtre.
+  // Dégustation : les plats servis à tous et ceux que le client a cochés.
+  // Une rubrique pas encore choisie part « à préciser » (mail au client),
+  // jamais remplacée par tout le menu. Calculée à l'ouverture de la fenêtre.
   const [degustation, setDegustation] = useState(false);
   const sourceDegustation = useMemo(() => {
     if (!degustation) return null;
-    const sectionsMenu = avecChoix
-      ? sectionsDepuisPostes(production.postes)
-      : sectionsDepuisLignes(menuVu?.lignes, groupe.dateEvenement);
+    const rubriques = rubriquesDuChoix({
+      menu: effectif.principal, complements: effectif.complements,
+      typeGroupe: groupe.typeGroupe, dateISO: groupe.dateEvenement,
+    });
     const prixModele = groupe.menuNumero ? lireMenu(groupe.typeGroupe, groupe.menuNumero)?.prixPax : null;
-    return sourceDepuisGroupe(groupe, { menu: menuVu, sections: sectionsMenu, prixModele });
-  }, [degustation, avecChoix, production, menuVu, groupe, lireMenu]);
+    return sourceDepuisGroupe(groupe, {
+      menu: menuVu,
+      sections: sectionsDepuisPostes(production.postes),
+      aPreciser: rubriquesAPreciser(rubriques, production.aChoisir),
+      prixModele,
+    });
+  }, [degustation, effectif, production, menuVu, groupe, lireMenu]);
   const voirDegustation = peutReserverDegustation && groupe.typeGroupe === 'mariage' && !groupe.annule;
 
   async function choisirStatut(statut) {
@@ -574,6 +581,7 @@ export default function GroupeFiche({
           <DegustationFenetre
             etablissement={etablissement} source={sourceDegustation} voirPrix={voirPrix}
             onClose={() => setDegustation(false)}
+            onCocherChoix={canEdit && !horsLigne ? () => { setDegustation(false); setOnglet('choix'); } : null}
           />
         )}
       </div>
