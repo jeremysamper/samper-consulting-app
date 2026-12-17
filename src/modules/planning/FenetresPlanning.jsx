@@ -88,9 +88,10 @@ export default function FenetresPlanning({
         </Fenetre>
       )}
 
-      {/* Modale ajout/édition */}
+      {/* Modale ajout/édition. Une clé par horaire : la fenêtre garde l'état
+          de son ouverture, celui d'un autre horaire ne passe jamais. */}
       {showEditModal && editForm && (
-        <FenetreHoraire
+        <FenetreHoraire key={editForm.id || 'nouvel-horaire'}
           absencesVisibles={absencesVisibles} canPointShift={canPointShift} canWrite={canWrite} confirmerCcnt={confirmerCcnt}
           controleSaisie={controleSaisie} demoData={demoData} dureeLisible={dureeLisible}
           editForm={editForm} editionPrete={editionPrete} employees={employees} etabId={etabId}

@@ -9116,4 +9116,6 @@ export const UI_GLOSSARY_ES = {
   "Pointer l'arrivée": "Fichar la entrada",
   // Pointage à vérifier, écrans du Planning (lot D)
   "Corriger manuellement": "Corregir manualmente",
+  // Correction du pointage : départ après minuit
+  "Le départ est compté le lendemain, après minuit.": "La salida se cuenta al día siguiente, después de medianoche.",
 };

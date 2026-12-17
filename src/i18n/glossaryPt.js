@@ -8859,4 +8859,6 @@ export const UI_GLOSSARY_PT = {
   "Pointer l'arrivée": "Registar a entrada",
   // Pointage à vérifier, écrans du Planning (lot D)
   "Corriger manuellement": "Corrigir manualmente",
+  // Correction du pointage : départ après minuit
+  "Le départ est compté le lendemain, après minuit.": "A saída é contada no dia seguinte, depois da meia-noite.",
 };

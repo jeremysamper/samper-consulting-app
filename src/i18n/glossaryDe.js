@@ -9065,4 +9065,6 @@ export const UI_GLOSSARY_DE = {
   "Pointer l'arrivée": "Ankunft stempeln",
   // Pointage à vérifier, écrans du Planning (lot D)
   "Corriger manuellement": "Manuell korrigieren",
+  // Correction du pointage : départ après minuit
+  "Le départ est compté le lendemain, après minuit.": "Der Weggang zählt am nächsten Tag, nach Mitternacht.",
 };

@@ -8864,4 +8864,6 @@ export const UI_GLOSSARY_IT = {
   "Pointer l'arrivée": "Timbra l'arrivo",
   // Pointage à vérifier, écrans du Planning (lot D)
   "Corriger manuellement": "Correggi manualmente",
+  // Correction du pointage : départ après minuit
+  "Le départ est compté le lendemain, après minuit.": "L'uscita viene contata il giorno seguente, dopo mezzanotte.",
 };

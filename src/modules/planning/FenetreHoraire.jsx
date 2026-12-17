@@ -8,6 +8,7 @@ import { BandeauRemplacer } from '../remplacements/index.js';
 import { alertLegacy, confirmLegacy, notifyLegacy } from '../../legacy/legacyApi.js';
 import { messageErreur } from '../../utils/messageErreur.js';
 import { controleHoraire } from './controleHoraire.js';
+import { champsModifies } from './saisieHoraire.js';
 import { aVerifier } from './pointageRegles.js';
 import { DetailAVerifier, GarderPointage } from './PointageAVerifier.jsx';
 
@@ -23,6 +24,9 @@ export default function FenetreHoraire({
   planningEtab, setEditForm, setPlanning, setRemplacerShiftId, setShowDetailModal, setShowEditModal, surGarde
 }) {
   const enregistre = editForm.id ? planningEtab.find(s => s.id === editForm.id) || null : null;
+  // L'horaire tel qu'à l'ouverture de la fenêtre : « Enregistrer » n'écrit que
+  // ce qui a changé depuis, jamais les heures pointées (saisieHoraire.js).
+  const [ouverture] = React.useState(editForm);
   const deleteShift = async (id) => {
     if (!canWrite || !confirmLegacy('Supprimer cet horaire ?')) return;
     if (legacySB) {
@@ -44,6 +48,15 @@ export default function FenetreHoraire({
       alertLegacy('Veuillez remplir employé, date, heure de début et heure de fin.');
       return;
     }
+    // Un horaire existant : seuls les champs changés partent. Un pointage fait
+    // pendant que la fenêtre est ouverte n'est donc jamais réécrit. Rien de
+    // changé : la fenêtre se ferme sans écrire.
+    const changes = editForm.id ? champsModifies(ouverture, editForm) : null;
+    if (changes && Object.keys(changes).length === 0) {
+      setShowEditModal(false);
+      setEditForm(null);
+      return;
+    }
     // Chevauchement : la règle de la saisie groupée (controleHoraire.js). La
     // fenêtre reste ouverte et le dit sous les champs.
     if (controleHoraire({ horaire: editForm, existants: planningEtab, absences: absencesVisibles }).conflit) {
@@ -56,7 +69,7 @@ export default function FenetreHoraire({
     if (legacySB) {
       try {
         if (editForm.id) {
-          const updated = await legacySB.db.updateShift(editForm.id, editForm);
+          const updated = await legacySB.db.updateShift(editForm.id, changes);
           const mapped = legacySB.db.mapShiftFromDB(updated);
           setPlanning(prev => prev.map(s => s.id === mapped.id ? mapped : s));
         } else {
@@ -71,7 +84,7 @@ export default function FenetreHoraire({
     } else {
       // fallback local
       if (editForm.id) {
-        setPlanning(prev => prev.map(s => s.id === editForm.id ? { ...editForm } : s));
+        setPlanning(prev => prev.map(s => s.id === editForm.id ? { ...s, ...changes } : s));
       } else {
         setPlanning(prev => [...prev, { ...editForm, id: 's' + Date.now(), etablissementId: etabId }]);
       }

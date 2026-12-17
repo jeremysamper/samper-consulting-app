@@ -1,6 +1,7 @@
 import React from 'react';
 import { Fenetre } from './planningUi.jsx';
 import { closDOffice, LIBELLE_CLOS_D_OFFICE } from './pointageRegles.js';
+import { departLendemain, refusCorrection } from './saisieHoraire.js';
 import { DetailAVerifier, GarderPointage } from './PointageAVerifier.jsx';
 import { pls } from './Planning.styles.js';
 import { BandeauRemplacer } from '../remplacements/index.js';
@@ -42,14 +43,11 @@ export default function FenetreDetail({
     if (!selectedShift) return;
     const newDebut = pointageEditForm.debut?.trim() || null;
     const newFin = pointageEditForm.fin?.trim() || null;
-    // Validation : fin doit être après debut quand les deux sont renseignés
-    if (newDebut && newFin && newFin < newDebut) {
-      alertLegacy('Le pointage de départ doit être après l\'arrivée.');
-      return;
-    }
-    // Validation : pas de fin sans début
-    if (newFin && !newDebut) {
-      alertLegacy('Renseignez d\'abord l\'heure d\'arrivée.');
+    // Un départ avant l'arrivée tombe le lendemain (service fini après
+    // minuit) ; seul un départ sans arrivée est refusé (saisieHoraire.js).
+    const refus = refusCorrection(newDebut, newFin);
+    if (refus) {
+      alertLegacy(refus);
       return;
     }
     setPointageEditSaving(true);
@@ -133,6 +131,11 @@ export default function FenetreDetail({
                     onChange={e => setPointageEditForm(prev => ({ ...prev, fin: e.target.value }))} />
                 </div>
               </div>
+              {departLendemain(pointageEditForm.debut, pointageEditForm.fin) && (
+                <div style={{ fontSize: 'var(--t1)', color: 'var(--text)' }} role="status" data-depart-lendemain="">
+                  Le départ est compté le lendemain, après minuit.
+                </div>
+              )}
               <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', fontStyle: 'italic', lineHeight: 1.4 }}>
                 Pour la direction : utilisez ce mode quand un équipier a oublié de pointer. Laissez vide pour effacer une heure. Le pointage normal reste prioritaire.
               </div>

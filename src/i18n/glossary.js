@@ -9136,6 +9136,8 @@ export const UI_GLOSSARY = {
   "Pointer l'arrivée": "Clock in",
   // Pointage à vérifier, écrans du Planning (lot D)
   "Corriger manuellement": "Correct manually",
+  // Correction du pointage : départ après minuit
+  "Le départ est compté le lendemain, après minuit.": "The clock-out is counted on the next day, after midnight.",
 };
 
 // Chaînes à ne JAMAIS traduire : marques, sigles métier, unités.
