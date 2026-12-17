@@ -16,6 +16,8 @@ import {
 import { objetDocument } from '../facturation/documents.js';
 import { ouvrirBrouillon, pdfDevis } from '../facturation/actions.js';
 import { Champ, Pastille, TON_DEVIS, TON_FACTURE, sf } from '../facturation/ui.jsx';
+import DegustationFenetre from '../DegustationFenetre.jsx';
+import { sourceDepuisDevis } from '../degustation.js';
 import AcceptationDevis from './AcceptationDevis.jsx';
 import AjoutDevis from './AjoutDevis.jsx';
 import DevisBlocs from './DevisBlocs.jsx';
@@ -199,6 +201,12 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
   const vid = V.varianteAffichee(contenuVu, vidChoisie);
   const nomVariante = variantesVues.find((v) => v.id === vid)?.nom || '';
   const vue = useMemo(() => V.vueDeVariante(contenuVu, vid), [contenuVu, vid]);
+  // Dégustation d'un mariage : le menu de la variante affichée, à goûter à
+  // une table posée dans Réservations (DegustationFenetre).
+  const [degustation, setDegustation] = useState(false);
+  const sourceDegustation = useMemo(() => (degustation
+    ? sourceDepuisDevis({ ...(fige ? enBase : form), numero: enBase?.numero || '' }, vue.blocs, ctx.menuDe)
+    : null), [degustation, fige, enBase, form, vue, ctx.menuDe]);
   // Le calcul de la variante affichée ; ses totaux par variante suivent.
   const calcul = useMemo(() => (statutTaux === 'pret'
     ? G.calculer(plusieurs ? { ...contenuVu, varianteRetenue: vid } : contenuVu, contexteTaux)
@@ -662,6 +670,9 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
   const titreFenetres = existant ? `Devis ${enBase?.numero || ''}` : 'Nouveau devis';
   const itemModele = { titre: 'Enregistrer comme modèle', detail: 'Blocs et prix de la variante affichée, sans client, sans dates ni notes', onClick: ouvrirEnregistrerModele };
   const itemVersions = existant ? { titre: 'Versions', detail: 'Les versions envoyées et acceptées', onClick: ouvrirVersions } : null;
+  const itemDegustation = existant && mariage && ctx.peutReserverDegustation
+    ? { titre: 'Réserver la dégustation', detail: 'Une table dans Réservations pour faire goûter le menu de ce devis', onClick: () => setDegustation(true) }
+    : null;
   // PDF : avec deux variantes ou plus, celle affichée ou le comparatif.
   const plusieursPdf = plusieurs && (versionVue ? versionVue.contenu?.v === 2 : enBase?.contenu?.v === 2);
   const lancerPdf = versionVue ? pdfVersion : pdf;
@@ -701,6 +712,7 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
           sections={[{ items: [
             groupeRelie ? { titre: 'Ouvrir le groupe', detail: libelleGroupe(groupeRelie.typeGroupe, groupeRelie.menuNumero), onClick: () => ctx.ouvrirGroupe(groupeRelie) } : null,
             !groupeRelie ? { titre: 'Relier à un groupe', detail: 'Créer le groupe au calendrier ou le relier à un groupe existant', onClick: ouvrirAcceptation } : null,
+            itemDegustation,
             !suivi?.factures.length ? { titre: 'Rouvrir le devis', detail: 'Il repasse en envoyé et redevient modifiable', onClick: () => statutVers('envoye') } : null,
             itemVersions,
             itemModele,
@@ -722,6 +734,7 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
               enBase.statut === 'envoye' && enPreparation ? { titre: 'Marquer comme renvoyé', detail: 'La version en préparation est figée comme envoyée', onClick: marquerEnvoye } : null,
               enBase.statut !== 'refuse' ? { titre: 'Refusé par le client', onClick: () => statutVers('refuse') } : null,
               { titre: 'Envoyer par e-mail', detail: plusieurs ? 'Brouillon Gmail préécrit, et le PDF comparatif à joindre' : 'Brouillon Gmail préécrit, et le PDF à joindre', onClick: envoyer },
+              itemDegustation,
             ] },
             sectionVariantes,
             { items: [itemVersions, itemModele] },
@@ -1182,6 +1195,12 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
             Vos changements restent dans le brouillon de cet appareil : le devis vous proposera de les reprendre.
           </p>
         </Fenetre>
+      )}
+      {degustation && sourceDegustation && (
+        <DegustationFenetre
+          etablissement={ctx.etablissement} source={sourceDegustation}
+          onClose={() => setDegustation(false)}
+        />
       )}
     </EcranTache>
   );

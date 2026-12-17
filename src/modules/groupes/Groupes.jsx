@@ -169,6 +169,9 @@ export default function Groupes({ user, etablissement }) {
   // Devis, factures et paiements : droit d'action factures_groupes (Rôles &
   // accès, consultant et patron par défaut), vérifié en base par la RLS.
   const voirFacturation = canManageModule(user?.role, 'factures_groupes');
+  // Dégustation d'un mariage : une table posée dans Réservations, donc le
+  // droit Modifier de Réservations (reservations_insert en base).
+  const peutReserverDegustation = canManageModule(user?.role, 'previsions');
 
   const aujourdhui = zurichToday();
   const [onglet, setOnglet] = useState('calendrier');
@@ -309,11 +312,12 @@ export default function Groupes({ user, etablissement }) {
     // Plats et fiches de la cuisine : remplacer ou ajouter un plat au devis.
     cuisine: { plats: cuisine.plats, recettes: cuisine.recettes },
     canEditGroupes: canEdit,
+    peutReserverDegustation,
     creerGroupe: creer,
     // Devis accepté : le groupe relié reçoit le menu ajusté et les convives.
     appliquerDevisAuGroupe: appliquerDevis,
     ouvrirGroupe: (g) => { fermerFenetreFacturation(); ouvrirFiche(g); },
-  }), [facturation, etablissement, user, aujourdhui, groupes, menus, menuDe, menusDuType, cuisine.plats, cuisine.recettes, canEdit, creer, appliquerDevis, fermerFenetreFacturation, ouvrirFiche]);
+  }), [facturation, etablissement, user, aujourdhui, groupes, menus, menuDe, menusDuType, cuisine.plats, cuisine.recettes, canEdit, peutReserverDegustation, creer, appliquerDevis, fermerFenetreFacturation, ouvrirFiche]);
 
   function tapJour(iso, duJour) {
     if (duJour.length === 1) { setFicheId(duJour[0].id); return; }
@@ -610,6 +614,7 @@ export default function Groupes({ user, etablissement }) {
           etablissement={etablissement}
           canEdit={canEdit}
           voirPrix={voirPrix}
+          peutReserverDegustation={peutReserverDegustation}
           onRevenirModele={revenirModele}
           onStatut={changerStatut}
           onEnregistrerChoix={enregistrerChoix}
