@@ -2,6 +2,9 @@ import React from 'react';
 import { getBrowserWindow, notifyLegacy } from '../../legacy/legacyApi.js';
 import { pdfUtils } from '../../services/pdf.js';
 import { agentDisponible, attendreImpression, envoyerLot } from '../../services/printQueue.js';
+import {
+  estAppareilAndroid, lancerImpressionPage, preparerImpressionPage, regrouperIdentiques,
+} from '../../services/impressionPage.js';
 import { hs } from './HACCP.styles.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -10,7 +13,8 @@ import { hs } from './HACCP.styles.js';
 // Le circuit d'impression du poste d'étiquetage, sorti du composant pour servir
 // aussi au raccourci « Étiquette » de Cartes & Recettes. Les deux écrans
 // impriment donc exactement de la même façon : agent local si joignable, sinon
-// feuille de partage, sinon PDF ouvert dans un onglet.
+// dialogue d'impression du système sur Android, feuille de partage ailleurs,
+// sinon PDF ouvert dans un onglet.
 //
 // L'appelant passe ses setters d'état : le circuit ne tient aucun état propre.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -63,6 +67,35 @@ export async function imprimerLot({
   const nb = etiquettes.length;
   const pluriel = nb > 1 ? 's' : '';
   const garder = (url) => { if (url) urls.push(url); };
+
+  // ─── Android : le dialogue d'impression du système, directement ───
+  // Ni la feuille de partage ni un onglet de PDF n'y mènent à l'imprimante
+  // (cf. services/impressionPage.js). Aucune contrainte de geste ici :
+  // window.print() reste permis après un await.
+  if (!agent && estAppareilAndroid()) {
+    setBusy(true);
+    const suivi = nb > 50 && setProgress;
+    try {
+      const { uniques, ordre } = regrouperIdentiques(etiquettes, e => e.lignes);
+      const lot = await pdfUtils.exportEtiquettesDlcPdf(uniques, { destination: 'page', filename: nomFichier });
+      if (!lot?.blob) return;
+      garder(lot.url);
+      if (suivi) setProgress({ done: 0, total: uniques.length });
+      const { jeton } = await preparerImpressionPage(lot.blob, {
+        ordre,
+        onProgress: suivi ? (done, total) => setProgress({ done, total }) : undefined,
+      });
+      setDernierLot({ url: lot.url, nb, viaPage: true, jeton });
+      lancerImpressionPage(jeton);
+    } catch (err) {
+      console.error('[Etiquettes impression Android]', err);
+      notifyLegacy('Les étiquettes n\'ont pas pu partir à l\'impression. Réessayez.', 'error');
+    } finally {
+      setBusy(false);
+      if (suivi) setProgress(null);
+    }
+    return;
+  }
 
   // ─── Chemin le plus court : la feuille de partage, sans écran d'aperçu ───
   // Tout est synchrone jusqu'à l'appel de partage, sans quoi iOS le refuse.
@@ -185,10 +218,11 @@ export const DernierLot = ({ lot }) => {
     }}>
       <span style={{ flex: 1, minWidth: 0 }}>
         {lot.nb} étiquette{lot.nb > 1 ? 's' : ''}
-        {!lot.viaAgent && lot.viaPartage && (lot.ouvert
+        {lot.viaPage && <> prête{lot.nb > 1 ? 's' : ''} pour l'imprimante.</>}
+        {!lot.viaAgent && !lot.viaPage && lot.viaPartage && (lot.ouvert
           ? <> parti{lot.nb > 1 ? 'es' : 'e'} à l'impression.</>
           : <> prête{lot.nb > 1 ? 's' : ''}, mais la feuille d'impression a été refermée :</>)}
-        {!lot.viaAgent && !lot.viaPartage && (lot.ouvert
+        {!lot.viaAgent && !lot.viaPage && !lot.viaPartage && (lot.ouvert
           ? <> prête{lot.nb > 1 ? 's' : ''} dans le PDF : Partager › Imprimer.</>
           : <> prête{lot.nb > 1 ? 's' : ''}, mais le PDF ne s'est pas ouvert tout seul :</>)}
         {lot.viaAgent && lot.etat === 'envoye' && ' envoyée(s) à l\'imprimante, impression en cours…'}
@@ -198,7 +232,20 @@ export const DernierLot = ({ lot }) => {
       </span>
       {/* Chemin de secours uniquement : ouverture bloquée par le navigateur,
           ou lot refusé/en attente côté agent. Sinon, aucun lien affiché. */}
-      {((!lot.viaAgent && !lot.ouvert) || lot.etat === 'erreur' || lot.etat === 'attente') && (
+      {/* Dialogue refermé sans imprimer, étiquette mal sortie : on relance le
+          même lot, sans le refaire. */}
+      {lot.viaPage && (
+        <button
+          type="button"
+          style={{ ...hs.exportBtn, flexShrink: 0 }}
+          onClick={() => {
+            if (!lancerImpressionPage(lot.jeton)) {
+              notifyLegacy('Ce lot a été remplacé par un autre. Relancez l\'impression.', 'warning');
+            }
+          }}
+        >Imprimer à nouveau</button>
+      )}
+      {((!lot.viaAgent && !lot.viaPage && !lot.ouvert) || lot.etat === 'erreur' || lot.etat === 'attente') && (
         <a
           href={lot.url}
           target="_blank"

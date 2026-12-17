@@ -1335,6 +1335,12 @@ export const pdfUtils = {
         return { doc, url, ouvert: false, base64 };
       }
 
+      // Impression par la page (Android) : l'appelant dessine le lot dans
+      // l'app et ouvre lui-même le dialogue du système, rien à ouvrir ici.
+      if (options.destination === 'page') {
+        return { doc, url: doc.output('bloburl'), blob: doc.output('blob'), ouvert: false };
+      }
+
       // Demande d'impression à l'ouverture, honorée par les visualiseurs de
       // bureau, ignorée sur iPad. AVANT output() : l'action est écrite dans le
       // fichier, l'ajouter après ne toucherait plus le blob déjà sérialisé.
@@ -1376,18 +1382,18 @@ export const pdfUtils = {
   // rien à rendre au navigateur entre deux pages.
   //
   // Géométrie de page : deux transports, deux contraintes.
-  // Agent local : CUPS reçoit la dimension exacte de l'étiquette, une page =
-  // une étiquette, le massicot suit les prédécoupes.
+  // Agent local et impression par la page (Android) : la dimension exacte de
+  // l'étiquette, une page = une étiquette, le massicot suit les prédécoupes.
   // AirPrint : iOS met la page à l'échelle du format de papier de SA liste. Sur
   // un prédécoupé ce format existe et correspond ; sur une bande continue il
   // n'en existe aucun, d'où le pavage d'une feuille par plusieurs étiquettes
   // dès que pageHeightMm est renseigné (cf. ETIQUETTE_MEDIA).
   _dessinerLotEtiquettes(jsPDF, list, options = {}) {
     const cfg = { ...ETIQUETTE_MEDIA, ...(options.format || {}) };
-    const versAgent = options.destination === 'agent';
-    const pageW = versAgent ? cfg.widthMm : (cfg.pageWidthMm ?? cfg.widthMm);
-    const pageH = versAgent ? cfg.heightMm : (cfg.pageHeightMm ?? cfg.heightMm);
-    const margeY = versAgent ? 0 : (cfg.pageMarginYMm ?? 0);
+    const pageExacte = options.destination === 'agent' || options.destination === 'page';
+    const pageW = pageExacte ? cfg.widthMm : (cfg.pageWidthMm ?? cfg.widthMm);
+    const pageH = pageExacte ? cfg.heightMm : (cfg.pageHeightMm ?? cfg.heightMm);
+    const margeY = pageExacte ? 0 : (cfg.pageMarginYMm ?? 0);
     const parPage = Math.max(1, Math.floor((pageH - 2 * margeY) / cfg.heightMm));
     // jsPDF intervertit les côtés si l'orientation ne correspond pas : on la
     // déduit du format plutôt que de l'écrire en dur, sinon une feuille plus
