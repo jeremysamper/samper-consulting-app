@@ -6,7 +6,9 @@ import { libelleDerniereLecture } from '../../services/offline/lecturesHorsLigne
 import { labelAllergene, sortAllergenes } from '../../utils/allergenes.js';
 import { userDisplayName } from '../../utils/userDisplay.js';
 import ChoixGroupe from './ChoixGroupe.jsx';
-import { choixEstVide, ligneServieLe, mentionPoste } from './choixMenu.js';
+import DegustationFenetre from './DegustationFenetre.jsx';
+import { choixEstVide, ligneServieLe, mentionPoste, rubriquesDuChoix } from './choixMenu.js';
+import { rubriquesAPreciser, sectionsDepuisPostes, sourceDepuisGroupe } from './degustation.js';
 import { menuEffectif, productionEffective } from './devis/menuPersonnalise.js';
 import {
   allergenesEnConflit, computeListeCourses, formatQuantiteCourses, payloadCoursesPdf,
@@ -56,6 +58,9 @@ export default function GroupeFiche({
   // Hors ligne : lecture seule, heure de la dernière lecture faite avec le
   // réseau, et fiche jamais ouverte avec le réseau sur cet appareil (D2).
   horsLigne = false, jamaisOuverte = false, derniereLecture = null,
+  // Mariage : « Réserver la dégustation » pose une table dans Réservations
+  // (droit Modifier de Réservations, comme reservations_insert en base).
+  peutReserverDegustation = false,
 }) {
   const [onglet, setOnglet] = useState(ongletInitial);
   const lu = libelleDerniereLecture(derniereLecture);
@@ -124,6 +129,26 @@ export default function GroupeFiche({
     catalogue: cuisine.catalogue,
   }), [production, cuisine.plats, cuisine.recettes, cuisine.catalogue]);
   const estimation = production.postes.some((p) => p.estimation);
+
+  // Dégustation : les plats servis à tous et ceux que le client a cochés.
+  // Une rubrique pas encore choisie part « à préciser » (mail au client),
+  // jamais remplacée par tout le menu. Calculée à l'ouverture de la fenêtre.
+  const [degustation, setDegustation] = useState(false);
+  const sourceDegustation = useMemo(() => {
+    if (!degustation) return null;
+    const rubriques = rubriquesDuChoix({
+      menu: effectif.principal, complements: effectif.complements,
+      typeGroupe: groupe.typeGroupe, dateISO: groupe.dateEvenement,
+    });
+    const prixModele = groupe.menuNumero ? lireMenu(groupe.typeGroupe, groupe.menuNumero)?.prixPax : null;
+    return sourceDepuisGroupe(groupe, {
+      menu: menuVu,
+      sections: sectionsDepuisPostes(production.postes),
+      aPreciser: rubriquesAPreciser(rubriques, production.aChoisir),
+      prixModele,
+    });
+  }, [degustation, effectif, production, menuVu, groupe, lireMenu]);
+  const voirDegustation = peutReserverDegustation && groupe.typeGroupe === 'mariage' && !groupe.annule;
 
   async function choisirStatut(statut) {
     if (statut === groupe.statut || statutEnCours) return;
@@ -508,6 +533,14 @@ export default function GroupeFiche({
         <div style={st.pied}>
           <button type="button" onClick={exporterFiche} style={st.bouton}>Menu PDF</button>
           <button type="button" onClick={exporterCourses} style={st.bouton}>Courses PDF</button>
+          {voirDegustation && (
+            <button
+              type="button" onClick={() => setDegustation(true)} {...eteint} data-groupe-degustation=""
+              style={{ ...st.bouton, ...(horsLigne ? st.eteint : null) }}
+            >
+              Réserver la dégustation
+            </button>
+          )}
           {canEdit && !groupe.annule && (
             <button
               type="button" onClick={() => onEdit(groupe)} {...eteint}
@@ -541,6 +574,15 @@ export default function GroupeFiche({
             <div id="groupe-fiche-reseau" style={st.noteReseau}>Disponible avec le réseau.</div>
           )}
         </div>
+        )}
+        {/* Dans la carte de la fiche : les clics de la fenêtre (rendue en
+            portail) s'arrêtent ici et ne referment pas la fiche. */}
+        {degustation && sourceDegustation && (
+          <DegustationFenetre
+            etablissement={etablissement} source={sourceDegustation} voirPrix={voirPrix}
+            onClose={() => setDegustation(false)}
+            onCocherChoix={canEdit && !horsLigne ? () => { setDegustation(false); setOnglet('choix'); } : null}
+          />
         )}
       </div>
     </div>
