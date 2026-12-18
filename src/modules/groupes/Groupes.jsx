@@ -21,6 +21,8 @@ import CalendrierMois from './CalendrierMois.jsx';
 import GroupeFiche from './GroupeFiche.jsx';
 import GroupeForm from './GroupeForm.jsx';
 import ReperesGroupes from './ReperesGroupes.jsx';
+import SyntheseGroupes from './SyntheseGroupes.jsx';
+import { periodeParDefaut } from './calculSynthese.js';
 import { reperesGroupes } from './accueilGroupes.js';
 import MenusGroupe from './MenusGroupe.jsx';
 import { dateComplete } from './pdfGroupe.js';
@@ -43,6 +45,8 @@ import DevisEcran from './devis/DevisEcran.jsx';
 //
 // Un écran, deux onglets : le calendrier du mois (ce que tout le monde regarde)
 // et les menus prédéfinis (ce que le patron et le chef composent une fois).
+// Un troisième onglet, la synthèse des plats (SyntheseGroupes.jsx), additionne
+// sur une période ce que les groupes réservés font produire, plat par plat.
 //
 // Le calendrier ne porte qu'une information en couleur : l'état de préparation
 // de chaque groupe. Rouge pas encore lu, orange lu, vert prêt. Au-dessus, le
@@ -184,10 +188,13 @@ export default function Groupes({ user, etablissement }) {
   const [formulaire, setFormulaire] = useState(null); // { groupe?, date? }
   const [jourOuvert, setJourOuvert] = useState(null); // ISO d'un jour à plusieurs groupes
   const [voirAnnules, setVoirAnnules] = useState(false);
+  // Période de la synthèse des plats : gardée ici, elle survit aux changements
+  // d'onglet. À l'ouverture, le mois en cours.
+  const [periodeSynthese, setPeriodeSynthese] = useState(() => periodeParDefaut(aujourdhui));
 
   const {
     groupes, status, reload, assurerDepuis, creer, modifier, changerStatut, annuler, supprimer, enregistrerChoix,
-    appliquerDevis, revenirAuModele, luHorsLigne, derniereLecture: luGroupesA,
+    appliquerDevis, revenirAuModele, luHorsLigne, luDepuis, derniereLecture: luGroupesA,
   } = useGroupes(etabId);
   const {
     menus, status: menusStatus, reload: reloadMenus, menuDe, menusDuType,
@@ -215,6 +222,11 @@ export default function Groupes({ user, etablissement }) {
   useEffect(() => {
     assurerDepuis(isoDate(new Date(vue.annee, vue.mois, 1)));
   }, [vue.annee, vue.mois, assurerDepuis]);
+
+  // La synthèse additionne sur sa période : la fenêtre chargée doit la couvrir.
+  useEffect(() => {
+    if (onglet === 'synthese') assurerDepuis(periodeSynthese.debut);
+  }, [onglet, periodeSynthese.debut, assurerDepuis]);
 
   const actifs = useMemo(() => groupes.filter((g) => !g.annule), [groupes]);
   const aAnticiper = useMemo(() => groupesAAnticiper(groupes, aujourdhui), [groupes, aujourdhui, reglagesGroupes.delai_alerte_jours]);
@@ -267,6 +279,22 @@ export default function Groupes({ user, etablissement }) {
     const [a, m] = g.dateEvenement.split('-').map(Number);
     setVue({ annee: a, mois: m - 1 });
   }, []);
+
+  // Synthèse des plats. Aucun total tant que la liste lue ne remonte pas
+  // jusqu'au début de la période (luDepuis) : une liste partielle donnerait des
+  // totaux faux. Une période déjà couverte garde ses totaux pendant qu'une
+  // lecture plus large est en route ou a échoué (le bandeau du module le dit).
+  const periodeCouverte = Boolean(luDepuis) && luDepuis <= periodeSynthese.debut;
+  const etatSynthese = periodeCouverte && menusStatus === 'ready' ? 'pret'
+    : (status === 'error' || menusStatus === 'error' ? 'indisponible' : 'chargement');
+  const lecturesSynthese = [luGroupesA, luMenusA].filter(Boolean);
+  // Une ligne de la synthèse ouvre la fiche du groupe, sur « Choix du client »
+  // quand ce sont ses choix qui manquent et qu'on peut les saisir. Le mois du
+  // calendrier ne bouge pas : on revient à la synthèse comme on l'a laissée.
+  const ouvrirDepuisSynthese = useCallback((id, ongletVoulu = 'fiche') => {
+    setOngletFiche(ongletVoulu === 'choix' && canEdit ? 'choix' : 'fiche');
+    setFicheId(id);
+  }, [canEdit]);
 
   // « Modifier dans Groupes » d'une réservation de groupe (Réservations) : clé
   // ponctuelle lue à l'arrivée, événement si le module est déjà monté. La fiche
@@ -418,6 +446,9 @@ export default function Groupes({ user, etablissement }) {
             tabs={[
               { id: 'calendrier', label: 'Calendrier' },
               { id: 'menus', label: 'Menus' },
+              // Libellé court : avec « Synthèse des plats », « Régler » passait seul à
+              // la ligne à la tablette en portrait.
+              { id: 'synthese', label: 'Synthèse' },
               ...(voirFacturation ? [{ id: 'facturation', label: 'Devis et factures' }] : []),
             ]}
             active={onglet}
@@ -565,6 +596,21 @@ export default function Groupes({ user, etablissement }) {
           etablissement={etablissement}
           canEditMenus={canEditMenus}
           voirPrix={voirPrix}
+        />
+      )}
+
+      {onglet === 'synthese' && status !== 'absent' && menusStatus !== 'absent' && (
+        <SyntheseGroupes
+          groupes={groupes}
+          menus={menus}
+          menuDe={menuDe}
+          periode={periodeSynthese}
+          onPeriode={setPeriodeSynthese}
+          aujourdhui={aujourdhui}
+          etat={etatSynthese}
+          horsLigne={horsLigne}
+          derniereLecture={lecturesSynthese.length ? Math.min(...lecturesSynthese) : null}
+          onOuvrir={ouvrirDepuisSynthese}
         />
       )}
 

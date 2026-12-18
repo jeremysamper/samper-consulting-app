@@ -203,12 +203,27 @@ export const GROUPE_MENUS = [
   },
 ];
 
+// Choix du client d'un groupe de démo : le plat du menu dans chaque rubrique
+// citée, comme l'écran « Choix du client » l'écrit. Une rubrique absente reste
+// à choisir.
+function choixDuGroupe(menuNumero, rubriques) {
+  const menu = GROUPE_MENUS.find((m) => m.numero === menuNumero);
+  const sections = {};
+  rubriques.forEach((section) => {
+    const ligne = menu?.lignes.find((l) => l.section === section);
+    if (ligne) sections[section] = { items: [{ id: ligne.id, libelle: ligne.libelle, quantite: null }], vege: null };
+  });
+  return { formules: {}, sections, emprunts: [] };
+}
+
 export function genererGroupes() {
+  // `choisi` : les rubriques dont le client a déjà retenu le plat. L'anniversaire
+  // n'a pas encore son dessert : la synthèse des plats le range « À compléter ».
   const evenements = [
-    { d: 2, h: '19:00', nom: 'Association des amis du vin', contact: 'Mme Bernard, 079 000 11 22', pax: 18, menu: 1, statut: 'lu', all: ['fruits_coque'], vege: 2 },
-    { d: 6, h: '12:00', nom: 'Repas d\'entreprise, Atelier Nord', contact: 'M. Simon, 079 000 33 44', pax: 24, menu: 2, statut: 'a_lire', all: [], vege: 3 },
-    { d: 13, h: '19:30', nom: 'Anniversaire 50 ans, famille Roux', contact: 'Mme Roux, 079 000 55 66', pax: 32, menu: 1, statut: 'a_lire', all: ['lactose'], vege: 0 },
-    { d: -5, h: '12:00', nom: 'Club de randonnée', contact: 'M. Girard, 079 000 77 88', pax: 14, menu: 2, statut: 'pret', all: [], vege: 1 },
+    { d: 2, h: '19:00', nom: 'Association des amis du vin', contact: 'Mme Bernard, 079 000 11 22', pax: 18, menu: 1, statut: 'lu', all: ['fruits_coque'], vege: 2, choisi: ['entree', 'plat', 'dessert'] },
+    { d: 6, h: '12:00', nom: 'Repas d\'entreprise, Atelier Nord', contact: 'M. Simon, 079 000 33 44', pax: 24, menu: 2, statut: 'a_lire', all: [], vege: 3, choisi: ['entree', 'plat', 'dessert'] },
+    { d: 13, h: '19:30', nom: 'Anniversaire 50 ans, famille Roux', contact: 'Mme Roux, 079 000 55 66', pax: 32, menu: 1, statut: 'a_lire', all: ['lactose'], vege: 0, choisi: ['entree', 'plat'] },
+    { d: -5, h: '12:00', nom: 'Club de randonnée', contact: 'M. Girard, 079 000 77 88', pax: 14, menu: 2, statut: 'pret', all: [], vege: 1, choisi: ['entree', 'plat', 'dessert'] },
   ];
   return evenements.map((e, i) => ({
     id: `ge-${i + 1}`,
@@ -234,7 +249,7 @@ export function genererGroupes() {
     created_by: 'demo-patron',
     created_at: instant(jour(e.d - 20), '14:00'),
     updated_at: instant(jour(e.d - 20), '14:00'),
-    choix: {},
+    choix: choixDuGroupe(e.menu, e.choisi),
     nb_vegetariens: e.vege,
     nb_enfants: 0,
     // Lot 3a des devis : nul = le menu modèle (aucun groupe de démo n'a de menu ajusté).

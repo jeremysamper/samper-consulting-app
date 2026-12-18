@@ -45,3 +45,114 @@
   .grp-reperes { gap: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 24px; }
   .grp-carte { padding: 20px; margin-bottom: 24px; }
 }
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   Synthèse des plats (SyntheseGroupes.jsx). L'onglet est sa propre enveloppe
+   .grp-page : les requêtes de conteneur ci-dessous lisent sa largeur.
+   ───────────────────────────────────────────────────────────────────────────── */
+/* Barre de période : le type, les flèches autour de la période, puis le
+   retour à aujourd'hui. Sur une ligne dès 620 px ; plus étroit, le type prend
+   sa ligne et le reste tient sur la suivante. Aucun des trois ne se retrouve
+   seul à la ligne. */
+.grp-periode {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+  margin-bottom: 16px;
+}
+.grp-periode-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 220px;
+  max-width: 440px;
+}
+.grp-periode-libelle { font-size: var(--t2); }
+.grp-periode-retour { flex: 0 0 auto; }
+@container grp (max-width: 619.98px) {
+  .grp-periode-types { flex-basis: 100%; }
+  .grp-periode-nav { flex-basis: 0; max-width: none; }
+}
+/* Dès 760 px le libellé a la place d'être plus grand sans passer à la ligne. */
+@container grp (min-width: 760px) {
+  .grp-periode-libelle { font-size: var(--t3); }
+}
+.grp-periode-dates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+/* Dates choisies : deux dates lisibles en entier entre les flèches demandent
+   388 px. À défaut la période passe à la ligne ; au téléphone les flèches
+   s'effacent et les deux champs se partagent la largeur. */
+.grp-periode[data-synthese-periode="libre"] .grp-periode-nav { flex-basis: 388px; }
+@container grp (max-width: 399.98px) {
+  .grp-periode[data-synthese-periode="libre"] .grp-periode-nav > button { display: none; }
+}
+
+/* Les cartes (à compléter, puis une par rubrique) : une colonne, puis deux ou
+   trois dès que chacune garde 440 px. Chaque carte garde sa hauteur. */
+.grp-synthese-cartes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr));
+  align-items: start;
+  gap: 16px;
+  min-width: 0;
+  margin-bottom: 16px;
+}
+
+/* Listes dans leur carte blanche : une ligne en bouton est transparente, sans
+   rayon, pleine largeur. Un filet doux sépare un élément du suivant, le
+   dernier n'en porte pas. Le filet d'un plat est sous son bloc entier : sa
+   ligne, puis son détail quand il est déplié. */
+.grp-synthese-liste { margin-top: 8px; min-width: 0; }
+.grp-synthese-ligne {
+  appearance: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.grp-synthese-ligne:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.grp-synthese-liste > *,
+.grp-synthese-detail > * { border-bottom: 1px solid var(--rule-soft); }
+.grp-synthese-liste > :last-child,
+.grp-synthese-detail > :last-child { border-bottom: 0; }
+
+/* Détail d'un plat, groupe par groupe : une tuile intérieure sous sa ligne. */
+.grp-synthese-detail {
+  margin: 0 0 12px;
+  padding: 2px 12px;
+  border-radius: var(--r);
+  background: var(--piste);
+  min-width: 0;
+}
+
+/* Groupe à compléter : ce qui lui manque, à droite de la ligne. */
+.grp-synthese-raison { flex: 0 1 46%; min-width: 0; text-align: right; }
+
+/* Total d'une ligne : le nombre puis ses mots, sur une ligne. */
+.grp-synthese-mesure {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 5px;
+  min-width: 0;
+  max-width: 60%;
+  text-align: right;
+}
+
+/* Téléphone : les mots du total sous son nombre, ce qui manque à un groupe
+   sous son nom, et le troisième repère sur toute la largeur. */
+@container grp (max-width: 559.98px) {
+  .grp-synthese-mesure { flex-direction: column; align-items: flex-end; gap: 0; }
+  .grp-synthese-ligne-groupe { flex-wrap: wrap; row-gap: 2px; }
+  .grp-synthese-ligne-groupe > .grp-synthese-raison { flex: 1 1 100%; text-align: left; }
+  .grp-synthese-reperes > [data-repere="a-completer"] { grid-column: 1 / -1; }
+}
