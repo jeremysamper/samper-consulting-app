@@ -8,6 +8,7 @@ import { lienSms, texteSms } from './codeBon.js';
 import {
   ETIQUETTE_BON_MEDIA, construireEtiquetteBonSync, etiquetteBonPrete, nomFichierEtiquette, prechargerEtiquetteBon,
 } from './etiquetteBon.js';
+import { estAppareilAndroid, lancerImpressionPage, preparerImpressionPage } from '../../../services/impressionPage.js';
 
 // La fenêtre s'ouvre avant le calcul : un bloqueur de fenêtres la refuserait
 // après un await.
@@ -32,13 +33,41 @@ export async function imprimerBon(bon, maison) {
 // aucun await avant elle, l'étiquette est construite sur place (préchargée à
 // l'ouverture de la fiche). Ailleurs, ou si rien n'est prêt, le PDF s'ouvre
 // dans un onglet ouvert avant le calcul, avec la demande d'impression.
+// Sur Android, ni la feuille de partage ni l'onglet ne mènent à l'imprimante
+// (cf. services/impressionPage.js) : le dialogue d'impression du système
+// s'ouvre directement sur l'étiquette, au format du rouleau.
 export const DETAIL_ETIQUETTE = `QR seul, rouleau ${ETIQUETTE_BON_MEDIA.ref}, format ${ETIQUETTE_BON_MEDIA.formatAirPrint}`;
 
 const auDoigt = () => {
   try { return !!window.matchMedia?.('(pointer: coarse)').matches; } catch { return false; }
 };
 
+// Vrai le temps de préparer l'étiquette sur Android : un second toucher
+// pendant ce temps ouvrirait un second dialogue d'impression.
+let etiquetteEnPreparation = false;
+
 export function imprimerEtiquetteBon(bon) {
+  // Aucune contrainte de geste sur Android : window.print() reste permis
+  // après un await.
+  if (estAppareilAndroid()) {
+    if (etiquetteEnPreparation) return;
+    etiquetteEnPreparation = true;
+    (async () => {
+      try {
+        if (!etiquetteBonPrete(bon.code)) await prechargerEtiquetteBon(bon.code);
+        const doc = construireEtiquetteBonSync({ bon });
+        if (!doc) throw new Error('étiquette non construite');
+        const { jeton } = await preparerImpressionPage(doc.output('blob'));
+        lancerImpressionPage(jeton);
+      } catch (e) {
+        console.error('[bons cadeaux] étiquette, impression Android', e);
+        notify("L'étiquette n'a pas pu être produite. Réessayez.", 'error');
+      } finally {
+        etiquetteEnPreparation = false;
+      }
+    })();
+    return;
+  }
   if (auDoigt() && typeof navigator.share === 'function') {
     const doc = construireEtiquetteBonSync({ bon });
     if (doc) {
