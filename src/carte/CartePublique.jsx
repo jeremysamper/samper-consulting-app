@@ -2,7 +2,7 @@ import React from 'react';
 import { BellRing, Minus, Plus, ShoppingBag } from 'lucide-react';
 import { appelerTable, compterConsultations, lireCartePublique } from './api.js';
 import {
-  adresseDepuisChemin, articlesDuPlat, cartesAffichees, ficheClient, gestesPermis, jetonDepuisRecherche,
+  adresseDepuisChemin, articlesDuPlat, cadreVueZoomee, cartesAffichees, ficheClient, gestesPermis, jetonDepuisRecherche,
   langueAppareil, langueDepuisRecherche, libelleTableLangue, lienCommande, modeDepuisRecherche, platsEnOrdre,
   produitsParPlat, reponseAppel, versionVoulue, versionsDuGroupe,
 } from './regles.js';
@@ -158,8 +158,10 @@ const s = {
     borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--filet)', background: 'var(--surface)', color: 'var(--texte)',
     fontSize: 16, fontWeight: 500, cursor: 'pointer',
   },
+  // Bords écrits un à un, pas en raccourci inset : le cadre d'un écran zoomé
+  // (cadreVueZoomee) les remplace sans mêler raccourci et propriétés longues.
   voile: {
-    position: 'fixed', inset: 0, zIndex: 20, background: 'rgba(15, 18, 23, 0.5)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
+    position: 'fixed', top: 0, right: 0, bottom: 0, left: 0, zIndex: 20, background: 'rgba(15, 18, 23, 0.5)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
   },
   feuille: {
     position: 'relative', width: '100%', maxWidth: 560, maxHeight: '88vh', overflowY: 'auto', background: 'var(--surface)',
@@ -216,10 +218,17 @@ const s = {
   rang: { display: 'flex', gap: 10, flexWrap: 'wrap' },
 };
 
+function lireVueVisible() {
+  try { return window.visualViewport || null; } catch { return null; }
+}
+
 // Une feuille qui monte du bas : fiche d'un plat, commande, service.
 // Échap et le voile la ferment ; le défilement de la page est tenu.
+// Ouverte sur une carte zoomée, elle se pose sur la zone visible à
+// l'échelle 1 (cadreVueZoomee), comme sur l'écran de base.
 function Feuille({ titreId, onFermer, libelleFermer, children }) {
   const bouton = React.useRef(null);
+  const [cadre] = React.useState(() => cadreVueZoomee(lireVueVisible()));
   React.useEffect(() => {
     bouton.current?.focus();
     const touche = (e) => { if (e.key === 'Escape') onFermer(); };
@@ -230,7 +239,7 @@ function Feuille({ titreId, onFermer, libelleFermer, children }) {
   }, [onFermer]);
 
   return (
-    <div className="carte-voile" style={s.voile} onClick={onFermer}>
+    <div className="carte-voile" style={cadre ? { ...s.voile, ...cadre } : s.voile} onClick={onFermer}>
       <div
         className="carte-feuille"
         style={s.feuille}

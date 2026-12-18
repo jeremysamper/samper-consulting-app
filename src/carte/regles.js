@@ -224,3 +224,28 @@ export function cartesAffichees(cartes, langue = 'fr') {
   });
   return rendu;
 }
+
+// Le zoom du téléphone (pincement) agrandit aussi ce qui est fixé à l'écran :
+// une fiche ouverte sur une carte zoomée s'afficherait agrandie, en partie
+// hors de l'écran. Ce cadre pose le voile sur la zone visible (visualViewport)
+// et le ramène à l'échelle 1 : la fiche se lit comme sans zoom, et la carte
+// garde le sien. Sans zoom (ou sans visualViewport), rien ne change.
+// Le cadre est pris à l'ouverture : un pincement sur la fiche ouverte
+// l'agrandit comme le reste de la page.
+export function cadreVueZoomee(vue) {
+  const echelle = Number(vue?.scale);
+  const largeur = Number(vue?.width);
+  const hauteur = Number(vue?.height);
+  if (!Number.isFinite(echelle) || echelle <= 1.01) return null;
+  if (!(largeur > 0) || !(hauteur > 0)) return null;
+  return {
+    left: Number(vue.offsetLeft) || 0,
+    top: Number(vue.offsetTop) || 0,
+    right: 'auto',
+    bottom: 'auto',
+    width: largeur * echelle,
+    height: hauteur * echelle,
+    transform: `scale(${1 / echelle})`,
+    transformOrigin: '0 0',
+  };
+}

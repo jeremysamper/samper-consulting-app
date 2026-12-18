@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   adresseDepuisChemin, estAdresseDemo, ficheClient, platsEnOrdre, AUCUN_ALLERGENE,
-  jetonDepuisRecherche, modeDepuisRecherche, lienCommande,
+  jetonDepuisRecherche, modeDepuisRecherche, lienCommande, cadreVueZoomee,
 } from './regles.js';
 import { carteDemoPublique } from './demo.js';
 import { jetonDemoTable } from '../demo/donnees/salle.js';
@@ -320,4 +320,21 @@ test('lot 4 : la démo a sa carte anglaise, du même groupe, plats traduits', ()
   assert.equal(boeufEn.prix, boeufFr.prix);
   assert.deepEqual(en.pages[0].zones.map((z) => z.plat), fr.pages[0].zones.map((z) => z.plat));
   assert.equal(carteDemoPublique('', 'demo-en', h(12)).servir, 'demo-midi');
+});
+
+test('fiche sur une carte zoomée : le voile couvre la zone visible, à l\'échelle 1', () => {
+  assert.equal(cadreVueZoomee(null), null);
+  assert.equal(cadreVueZoomee({ scale: 1, width: 390, height: 700, offsetLeft: 0, offsetTop: 0 }), null);
+  assert.equal(cadreVueZoomee({ scale: 1.005, width: 388, height: 697 }), null);
+  assert.equal(cadreVueZoomee({ scale: 2, width: 0, height: 350 }), null);
+  const c = cadreVueZoomee({ scale: 2.5, width: 156, height: 280, offsetLeft: 120, offsetTop: 340 });
+  assert.equal(c.left, 120);
+  assert.equal(c.top, 340);
+  assert.equal(c.right, 'auto');
+  assert.equal(c.bottom, 'auto');
+  // Largeur et hauteur de l'écran sans zoom, ramenées à la zone visible par l'échelle inverse.
+  assert.equal(c.width, 390);
+  assert.equal(c.height, 700);
+  assert.equal(c.transform, 'scale(0.4)');
+  assert.equal(c.transformOrigin, '0 0');
 });
