@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   cleTraduction, versionsEnOrdre, languesAjoutables, versionFrancaise, adresseVersion, textesDesPlats, lotsATraduire,
+  estCopie, planCopie,
 } from './versionsCarte.js';
 
 test('clé d\'une traduction : les quatre blancs de bord de btrim, rien d\'autre', () => {
@@ -55,4 +56,65 @@ test('textes des plats : nom et description, chacun une fois, plats retirés exc
 test('lots de 40 textes au plus, sans doublon', () => {
   const sources = Array.from({ length: 95 }, (_, i) => `t${i}`);
   assert.deepEqual(lotsATraduire([...sources, 't1', '']).map((l) => l.length), [40, 40, 15]);
+});
+
+test('copie : une version sans image à son nom suit la référence', () => {
+  const ref = 'https://x.supabase.co/storage/v1/object/public/recette-photos/e1/carte-aaa-1-1-2.webp';
+  const sienne = 'https://x.supabase.co/storage/v1/object/public/recette-photos/e1/carte-bbb-1-1-2.webp';
+  assert.equal(estCopie('bbb', []), true);
+  assert.equal(estCopie('bbb', [{ image_url: ref }]), true);
+  assert.equal(estCopie('bbb', [{ image_url: ref }, { image_url: sienne }]), false);
+  assert.equal(estCopie('', [{ image_url: ref }]), false);
+});
+
+test('plan d\'une copie neuve : chaque page et chaque zone de la référence, sur des identifiants neufs', () => {
+  let n = 0;
+  const id = () => `n${++n}`;
+  const reference = {
+    pages: [{ id: 'p2', ordre: 1, image_url: 'B', largeur: 800, hauteur: 1200 }, { id: 'p1', ordre: 0, image_url: 'A', largeur: 800, hauteur: 1100 }],
+    zones: [
+      { id: 'z1', page_id: 'p1', x: 0.1, y: 0.2, largeur: 0.3, hauteur: 0.05, plat_id: 'pl1', fiche_salle_id: null },
+      { id: 'z2', page_id: 'p2', x: 0.5, y: 0.5, largeur: 0.2, hauteur: 0.1, plat_id: 'pl2', fiche_salle_id: 'f2' },
+    ],
+  };
+  const plan = planCopie(reference, { pages: [], zones: [] }, id);
+  assert.deepEqual(plan.pagesAjout, [
+    { id: 'n1', ordre: 0, image_url: 'A', largeur: 800, hauteur: 1100 },
+    { id: 'n3', ordre: 1, image_url: 'B', largeur: 800, hauteur: 1200 },
+  ]);
+  assert.deepEqual(plan.zonesAjout, [
+    { id: 'n2', page_id: 'n1', x: 0.1, y: 0.2, largeur: 0.3, hauteur: 0.05, plat_id: 'pl1', fiche_salle_id: null },
+    { id: 'n4', page_id: 'n3', x: 0.5, y: 0.5, largeur: 0.2, hauteur: 0.1, plat_id: 'pl2', fiche_salle_id: 'f2' },
+  ]);
+  assert.deepEqual([plan.pagesMaj, plan.pagesRetrait, plan.zonesRetrait], [[], [], []]);
+});
+
+test('plan d\'une copie à jour : ce qui est juste reste, le reste suit la référence', () => {
+  let n = 0;
+  const id = () => `n${++n}`;
+  const reference = {
+    pages: [{ id: 'p1', ordre: 0, image_url: 'A2', largeur: 800, hauteur: 1100 }, { id: 'p2', ordre: 1, image_url: 'B', largeur: 800, hauteur: 1200 }],
+    zones: [
+      { id: 'z1', page_id: 'p1', x: 0.1, y: 0.2, largeur: 0.3, hauteur: 0.05, plat_id: 'pl1' },
+      { id: 'z2', page_id: 'p2', x: 0.5, y: 0.5, largeur: 0.2, hauteur: 0.1, plat_id: 'pl2' },
+      { id: 'z3', page_id: 'p2', x: 0.5, y: 0.7, largeur: 0.2, hauteur: 0.1, plat_id: 'pl3' },
+    ],
+  };
+  const copie = {
+    pages: [{ id: 'c1', ordre: 0, image_url: 'A', largeur: 800, hauteur: 1100 }, { id: 'c2', ordre: 0, image_url: 'B', largeur: 800, hauteur: 1200 }],
+    zones: [
+      { id: 'cz1', page_id: 'c1', x: 0.1, y: 0.2, largeur: 0.3, hauteur: 0.05, plat_id: 'pl1' },
+      { id: 'cz2', page_id: 'c2', x: '0.50001', y: 0.5, largeur: 0.2, hauteur: 0.1, plat_id: 'pl2', fiche_salle_id: null },
+      { id: 'cz9', page_id: 'c2', x: 0.1, y: 0.1, largeur: 0.2, hauteur: 0.1, plat_id: 'pl9' },
+    ],
+  };
+  const plan = planCopie(reference, copie, id);
+  // L'image de la page 1 a été remplacée : la page neuve arrive, l'ancienne part.
+  assert.deepEqual(plan.pagesAjout, [{ id: 'n1', ordre: 0, image_url: 'A2', largeur: 800, hauteur: 1100 }]);
+  assert.deepEqual(plan.pagesRetrait, ['c1']);
+  // La page 2 est la même image : elle reprend son rang.
+  assert.deepEqual(plan.pagesMaj, [{ id: 'c2', ordre: 1, largeur: 800, hauteur: 1200 }]);
+  // cz2 tombe juste au dix-millième : elle reste ; pl3 arrive, pl9 part.
+  assert.deepEqual(plan.zonesAjout.map((z) => [z.page_id, z.plat_id]), [['n1', 'pl1'], ['c2', 'pl3']]);
+  assert.deepEqual(plan.zonesRetrait, ['cz9']);
 });

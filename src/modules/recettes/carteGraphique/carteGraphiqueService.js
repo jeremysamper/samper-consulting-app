@@ -48,7 +48,8 @@ export async function lireCarteGraphique(etabId, carteId, versionId = null) {
   return r.erreur ? r : { ...r, versions };
 }
 
-async function lirePagesEtZones(carte) {
+// Les pages et les zones d'une version (aussi la copie à mettre à jour).
+export async function lirePagesEtZones(carte) {
   if (!carte) return { carte: null, pages: [], zones: [] };
 
   const { data: pages, error: e2 } = await supabase.from('cartes_graphiques_pages')
@@ -166,6 +167,38 @@ export async function renommerVersion(carteGraphiqueId, nom) {
 // Les pages, les zones et les compteurs de la version partent avec elle.
 export async function supprimerVersion(carteGraphiqueId) {
   return supabase.from('cartes_graphiques').delete().eq('id', carteGraphiqueId);
+}
+
+// Met une copie à jour d'après planCopie : les ajouts d'abord, les retraits
+// ensuite, pour qu'une copie en ligne ne passe jamais par une page vide. Les
+// identifiants viennent du plan : les zones visent les pages neuves.
+const PAQUET_RETRAIT = 50;
+export async function appliquerPlanCopie(etabId, versionId, plan) {
+  const deLaMaison = (r) => ({ ...r, etablissement_id: etabId });
+  if (plan.pagesAjout.length) {
+    const { error } = await supabase.from('cartes_graphiques_pages')
+      .insert(plan.pagesAjout.map((p) => deLaMaison({ ...p, carte_graphique_id: versionId })));
+    if (error) return { error };
+  }
+  for (const p of plan.pagesMaj) {
+    const { error } = await supabase.from('cartes_graphiques_pages')
+      .update({ ordre: p.ordre, largeur: p.largeur, hauteur: p.hauteur })
+      .eq('id', p.id);
+    if (error) return { error };
+  }
+  if (plan.zonesAjout.length) {
+    const { error } = await supabase.from('cartes_graphiques_zones').insert(plan.zonesAjout.map(deLaMaison));
+    if (error) return { error };
+  }
+  for (let i = 0; i < plan.zonesRetrait.length; i += PAQUET_RETRAIT) {
+    const { error } = await supabase.from('cartes_graphiques_zones').delete().in('id', plan.zonesRetrait.slice(i, i + PAQUET_RETRAIT));
+    if (error) return { error };
+  }
+  for (let i = 0; i < plan.pagesRetrait.length; i += PAQUET_RETRAIT) {
+    const { error } = await supabase.from('cartes_graphiques_pages').delete().in('id', plan.pagesRetrait.slice(i, i + PAQUET_RETRAIT));
+    if (error) return { error };
+  }
+  return { error: null };
 }
 
 // Traductions des plats : la table carte_traductions de l'établissement, que
