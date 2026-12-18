@@ -23,6 +23,7 @@ import { modePrix, refusDevisAncienBundle, refusDevisPrix, refusFacturePrix, tot
 import { ROLES_GERER_GROUPES, poserEtatGroupe, refusMajGroupe } from './gardesGroupes.js';
 import { TABLES_CATALOGUE, refusCatalogue } from './gardesCatalogue.js';
 import { journalQr, poserQr, refusQr } from './gardesQr.js';
+import { poserNoteFrais } from './gardesNotesFrais.js';
 import { VUE_VERSIONS, lireVueVersions, poserCarteDigitale, refusCarteDigitale } from './gardesCarteDigitale.js';
 import { REFUS_VERSIONS, TABLE_VERSIONS, versionnerDevis } from './versionsDevis.js';
 import {
@@ -425,6 +426,8 @@ function avantEcriture(type, table, ligne, avant) {
   // Lot 5 Hôtel : valeurs que posent controles_garde et demandes_avant_ecriture.
   if (table === 'controles') poserControle(type, ligne, avant, { uid: sessionUid, maintenant, cle: uuid() });
   if (table === 'demandes') poserDemande(type, ligne, avant, { uid: sessionUid, maintenant });
+  // Notes de frais : déclencheur notes_frais_avant_ecriture.
+  if (table === 'notes_frais') poserNoteFrais(type, ligne, avant, { uid: sessionUid, maintenant });
   // Planning, lot C : numéro, auteur, instantané, écarts et destinataires.
   if (table === TABLE_PUBLICATIONS && type === 'INSERT') poserPublication(db, ligne, { uid: sessionUid, maintenant, cle: uuid() });
   // Planning, lot D : colonnes de garde du pointage, écrites par

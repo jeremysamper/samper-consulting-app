@@ -57,6 +57,9 @@ const AVANT = {
   // Bons cadeaux hors caisse (06.12.2026, page neuve) : clé stricte comme la
   // caisse (PAGES_CLE_STRICTE), même règle en base (bons_cadeaux_peut_utiliser).
   bons_cadeaux: stricte('bons_cadeaux'),
+  // Notes de frais (18.12.2026, page neuve) : clé stricte comme la
+  // Comptabilité, même règle en base (user_peut_ouvrir('notes_frais')).
+  notes_frais: stricte('notes_frais'),
 };
 
 const ROLES = Object.keys(roles);
