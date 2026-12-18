@@ -1,6 +1,6 @@
 import {
   BedDouble, BookOpen, Briefcase, ChefHat, ClipboardList, Hotel, UtensilsCrossed, Gift, BrushCleaning, ChartLine, Croissant, NotebookPen, Ticket, CalendarCheck, CalendarClock, CircleQuestionMark, ConciergeBell, CookingPot, Flower2, FolderOpen,
-  Gauge, LayoutGrid, ListChecks, MessageSquare, Monitor, Package, Receipt, ReceiptSwissFranc, ScrollText,
+  Gauge, LayoutGrid, ListChecks, MessageSquare, Monitor, Package, Receipt, ReceiptSwissFranc, ReceiptText, ScrollText,
   ShieldCheck, ShoppingCart, Tags, Trash2, Users, Utensils, Wallet, Wine, Wrench,
   Coffee, Star, Sparkles, Folder, CalendarDays, Calculator, TicketPercent,
 } from 'lucide-react';
@@ -16,6 +16,7 @@ const ICONES = {
   messages: MessageSquare,
   journal: ScrollText,
   comptabilite: Wallet,
+  notes_frais: ReceiptText,
   statistiques: ChartLine,
   cartes: BookOpen,
   inventaire: Package,

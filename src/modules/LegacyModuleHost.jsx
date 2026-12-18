@@ -32,6 +32,8 @@ const loadJournal = () => import('./journal/Journal.jsx');
 const loadComptabilite = () => import('./comptabilite/Comptabilite.jsx');
 // Statistiques : module de la direction, pas de préchargement idle non plus.
 const loadStatistiques = () => import('./statistiques/Statistiques.jsx');
+// Notes de frais (18.12.2026) : photo du ticket et son total, pas de préchargement.
+const loadNotesFrais = () => import('./notesFrais/NotesFrais.jsx');
 const loadKds = () => import('./kds/Kds.jsx');
 // Points & boutique (lot P1) : pas de préchargement, ouvert à peu de monde
 // tant que le système n'est pas allumé.
@@ -82,6 +84,7 @@ const FacturesAchats = lazy(loadFacturesAchats);
 const Journal = lazy(loadJournal);
 const Comptabilite = lazy(loadComptabilite);
 const Statistiques = lazy(loadStatistiques);
+const NotesFrais = lazy(loadNotesFrais);
 const Kds = lazy(loadKds);
 const Points = lazy(loadPoints);
 const Mep = lazy(loadMep);
@@ -253,6 +256,13 @@ export default function LegacyModuleHost({
       // direction par défaut, un écart personnel possible (Rôles & accès).
       return peutOuvrirPage('comptabilite', user, permissions)
         ? wrap('Comptabilité', <Comptabilite user={user} etablissement={etablissement} setPage={setPage} />)
+        : accessDenied;
+    }
+    case 'notes_frais': {
+      // Clé stricte comme la Comptabilité : consultant, patron et resp_cuisine
+      // par défaut, réglable par personne ; même règle en base.
+      return peutOuvrirPage('notes_frais', user, permissions)
+        ? wrap('Notes de frais', <NotesFrais user={user} etablissement={etablissement} />)
         : accessDenied;
     }
     case 'statistiques': {
