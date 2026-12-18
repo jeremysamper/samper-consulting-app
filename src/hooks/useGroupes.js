@@ -181,7 +181,8 @@ export function useGroupes(etablissementId) {
   const [groupes, setGroupes] = useState([]);
   const [status, setStatus] = useState(etablissementId ? 'loading' : 'ready');
   const [depuis, setDepuis] = useState(plancherParDefaut);
-  const [lecture, setLecture] = useState({ horsLigne: false, a: null });
+  // `depuis` : le plancher avec lequel la liste affichée a été lue (luDepuis).
+  const [lecture, setLecture] = useState({ horsLigne: false, a: null, depuis: null });
   const reloadRef = useRef(null);
   // Dernière liste connue, lue de façon synchrone par l'affichage optimiste.
   const groupesRef = useRef(groupes);
@@ -224,7 +225,7 @@ export function useGroupes(etablissementId) {
       retryDelay = RETRY_MIN_MS;
       const enLigne = enLigneMaintenant();
       if (enLigne) noterLecture(etablissementId, TABLE);
-      setLecture({ horsLigne: !enLigne, a: enLigne ? Date.now() : lireDerniereLecture(etablissementId, TABLE) });
+      setLecture({ horsLigne: !enLigne, a: enLigne ? Date.now() : lireDerniereLecture(etablissementId, TABLE), depuis });
       setGroupes((data || []).map(mapGroupeFromDB));
       setStatus('ready');
     };
@@ -419,7 +420,12 @@ export function useGroupes(etablissementId) {
     return { creer, modifier, changerStatut, annuler, supprimer, enregistrerChoix, appliquerDevis, revenirAuModele };
   }, [etablissementId]);
 
+  // luDepuis : premier jour que la liste couvre vraiment. Un écran qui
+  // additionne sur une période (synthèse des plats) attend qu'il atteigne le
+  // début de sa période : entre l'appel d'assurerDepuis et la relecture,
+  // `groupes` porte encore l'ancienne fenêtre.
   return {
-    groupes, status, reload, assurerDepuis, luHorsLigne: lecture.horsLigne, derniereLecture: lecture.a, ...actions,
+    groupes, status, reload, assurerDepuis, luDepuis: lecture.depuis,
+    luHorsLigne: lecture.horsLigne, derniereLecture: lecture.a, ...actions,
   };
 }
