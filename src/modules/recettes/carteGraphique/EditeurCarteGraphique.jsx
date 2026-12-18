@@ -848,11 +848,13 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
 
   // ─── Les autres langues suivent la carte de référence ───
   // Chaque langue de la page publique reçoit sa version : les pages et les
-  // zones de la carte (copie), le nom et les textes des plats traduits, et
-  // elle part en ligne avec elle. Une version qui a importé sa propre carte
-  // imprimée garde ses pages et ses zones : elle reçoit les textes et part en
-  // ligne aussi. Une langue qui échoue n'arrête pas les autres. Rend les
-  // langues restées en français et celles qui n'ont pas suivi.
+  // zones de la carte (copie), le nom et les textes des plats traduits. Elle
+  // part en ligne avec la carte de référence ; tant que celle-ci n'est pas en
+  // ligne, elle attend en brouillon, prête à relire. Une version qui a importé
+  // sa propre carte imprimée garde ses pages et ses zones : elle reçoit les
+  // textes et suit la publication aussi. Une langue qui échoue n'arrête pas
+  // les autres. Rend les langues restées en français et celles qui n'ont pas
+  // suivi.
   const synchroniserLangues = async (ref) => {
     const langueRef = ref.langue || 'fr';
     const cibles = LANGUES.filter((l) => l !== langueRef);
@@ -892,7 +894,7 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
             if (r.error) throw r.error;
           }
         }
-        if (v.statut !== 'publiee' && (copie || actuelle.pages.length > 0)) {
+        if (ref.statut === 'publiee' && v.statut !== 'publiee' && (copie || actuelle.pages.length > 0)) {
           const r = await publier(v.id, v.adresse || adresseVersion(ref.adresse, langue));
           if (r.error) throw r.error;
         }
@@ -916,14 +918,16 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
     }
   };
 
-  // « Mettre à jour les langues » : après un changement de pages ou de zones
-  // sur la carte de référence en ligne.
+  // « Préparer les langues » avant la publication, pour les relire, puis
+  // « Mettre à jour les langues » après un changement de pages ou de zones.
   const mettreAJourLangues = async () => {
-    if (!cg || publication || !publiee || reference?.id !== cg.id) return;
+    if (!cg || publication || !pages.length || reference?.id !== cg.id) return;
     setPublication(true);
     const bilan = await synchroniserLangues(cg);
     setPublication(false);
-    notifierLangues('Les autres langues sont à jour.', bilan);
+    notifierLangues(publiee
+      ? 'Les autres langues sont à jour.'
+      : 'Les autres langues sont prêtes. Relisez-les : elles partiront en ligne avec cette carte.', bilan);
     relireVersions(cg.id);
   };
 
@@ -1283,11 +1287,6 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
               ? 'La carte est en ligne. Le QR code reste le même quand vous modifiez les zones ou remplacez une page.'
               : 'La carte n\'est pas encore en ligne. Choisissez son adresse, puis publiez-la.'}
           </p>
-          {estReference && !publiee && (
-            <p style={es.texte}>
-              Elle part aussi en ligne en anglais, allemand, italien, espagnol et portugais. Les noms et les descriptions des plats sont traduits pour vous.
-            </p>
-          )}
           <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <span style={es.libelle}>Adresse de la carte</span>
             <Input
@@ -1307,14 +1306,18 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
             )}
             {publiee && <Btn disabled={publication} onClick={arreterPublication}>Retirer la carte</Btn>}
           </div>
-          {estReference && publiee && (
+          {estReference && (
             <>
               <p style={es.texte}>
-                Les autres langues reprennent les pages et les zones de cette carte. Après un changement, mettez-les à jour.
+                {publiee
+                  ? 'Les autres langues reprennent les pages et les zones de cette carte. Après un changement, mettez-les à jour.'
+                  : 'Elle part aussi en ligne en anglais, allemand, italien, espagnol et portugais, avec les noms et les descriptions des plats traduits. Préparez ces langues avant pour les relire.'}
               </p>
               <div style={es.barre}>
                 <Btn small disabled={publication} onClick={mettreAJourLangues}>
-                  {synchro ? <>Mise à jour : <span data-no-translate="">{synchro}</span>…</> : 'Mettre à jour les langues'}
+                  {synchro
+                    ? <>Mise à jour : <span data-no-translate="">{synchro}</span>…</>
+                    : (publiee || versions.length > 1 ? 'Mettre à jour les langues' : 'Préparer les langues')}
                 </Btn>
               </div>
             </>
