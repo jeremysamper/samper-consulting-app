@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   cleTraduction, versionsEnOrdre, languesAjoutables, versionFrancaise, adresseVersion, textesDesPlats, lotsATraduire,
-  estCopie, planCopie,
+  estCopie, planCopie, planZonesParRang,
 } from './versionsCarte.js';
 
 test('clé d\'une traduction : les quatre blancs de bord de btrim, rien d\'autre', () => {
@@ -117,4 +117,42 @@ test('plan d\'une copie à jour : ce qui est juste reste, le reste suit la réf�
   // cz2 tombe juste au dix-millième : elle reste ; pl3 arrive, pl9 part.
   assert.deepEqual(plan.zonesAjout.map((z) => [z.page_id, z.plat_id]), [['n1', 'pl1'], ['c2', 'pl3']]);
   assert.deepEqual(plan.zonesRetrait, ['cz9']);
+});
+
+test('zones par rang : la carte imprimée de la langue garde ses pages et reçoit les zones de la page de même rang', () => {
+  let n = 0;
+  const id = () => `n${++n}`;
+  const reference = {
+    pages: [{ id: 'p2', ordre: 1 }, { id: 'p1', ordre: 0 }, { id: 'p3', ordre: 2 }],
+    zones: [
+      { id: 'z1', page_id: 'p1', x: 0.1, y: 0.2, largeur: 0.3, hauteur: 0.05, plat_id: 'pl1' },
+      { id: 'z2', page_id: 'p2', x: 0.5, y: 0.5, largeur: 0.2, hauteur: 0.1, plat_id: 'pl2', fiche_salle_id: 'f2' },
+      { id: 'z3', page_id: 'p3', x: 0.5, y: 0.7, largeur: 0.2, hauteur: 0.1, plat_id: 'pl3' },
+    ],
+  };
+  const version = {
+    pages: [{ id: 'e2', ordre: 1 }, { id: 'e1', ordre: 0 }],
+    zones: [
+      { id: 'ez1', page_id: 'e1', x: 0.1, y: 0.2, largeur: 0.3, hauteur: 0.05, plat_id: 'pl1' },
+      { id: 'ez9', page_id: 'e2', x: 0.1, y: 0.1, largeur: 0.2, hauteur: 0.1, plat_id: 'pl9' },
+    ],
+  };
+  const plan = planZonesParRang(reference, version, id);
+  assert.deepEqual(plan.zonesAjout, [
+    { id: 'n1', page_id: 'e2', x: 0.5, y: 0.5, largeur: 0.2, hauteur: 0.1, plat_id: 'pl2', fiche_salle_id: 'f2' },
+  ]);
+  assert.deepEqual(plan.zonesRetrait, ['ez9']);
+  assert.equal(plan.sansPage, 1);
+  assert.deepEqual([plan.pagesAjout, plan.pagesMaj, plan.pagesRetrait], [[], [], []]);
+});
+
+test('zones par rang : une version sans zone reçoit toutes celles de la référence', () => {
+  let n = 0;
+  const plan = planZonesParRang(
+    { pages: [{ id: 'p1', ordre: 0 }], zones: [{ id: 'z1', page_id: 'p1', x: 0, y: 0, largeur: 1, hauteur: 0.1, plat_id: 'a' }, { id: 'z2', page_id: 'p1', x: 0, y: 0.5, largeur: 1, hauteur: 0.1 }] },
+    { pages: [{ id: 'e1', ordre: 0 }], zones: [] },
+    () => `n${++n}`,
+  );
+  assert.deepEqual(plan.zonesAjout.map((z) => [z.page_id, z.plat_id]), [['e1', 'a'], ['e1', null]]);
+  assert.deepEqual([plan.zonesRetrait, plan.sansPage], [[], 0]);
 });

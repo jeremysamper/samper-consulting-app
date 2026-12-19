@@ -82,21 +82,34 @@ const signatureZone = (z) => [
   z.plat_id || '', z.fiche_salle_id || '',
   auDixMillieme(z.x), auDixMillieme(z.y), auDixMillieme(z.largeur), auDixMillieme(z.hauteur),
 ].join('|');
+const parRang = (pages) => [...(pages || [])].sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0));
+const planVide = () => ({ pagesAjout: [], pagesMaj: [], pagesRetrait: [], zonesAjout: [], zonesRetrait: [] });
+
+// Les zones d'une page de référence posées sur une page de la version : ce
+// qui est déjà juste reste, ce qui manque arrive, le reste de la page part.
+function alignerZones(siennes, restantes, pageId, plan, nouvelId) {
+  const libres = [...restantes];
+  siennes.forEach((z) => {
+    const k = libres.findIndex((c) => signatureZone(c) === signatureZone(z));
+    if (k >= 0) { libres.splice(k, 1); return; }
+    plan.zonesAjout.push({
+      id: nouvelId(), page_id: pageId, x: z.x, y: z.y, largeur: z.largeur, hauteur: z.hauteur,
+      plat_id: z.plat_id ?? null, fiche_salle_id: z.fiche_salle_id ?? null,
+    });
+  });
+  libres.forEach((z) => plan.zonesRetrait.push(z.id));
+}
 
 // Ce qu'il faut écrire pour qu'une copie suive la référence. Les pages se
 // reconnaissent à leur image, les zones à leur plat, leur fiche et leur place :
 // ce qui est déjà juste ne bouge pas. Une page de la copie dont l'image a
 // quitté la référence part, avec ses zones.
 export function planCopie(reference, copie, nouvelId) {
-  const pagesRef = [...(reference?.pages || [])].sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0));
+  const pagesRef = parRang(reference?.pages);
   const zonesRef = reference?.zones || [];
   const zonesCopie = copie?.zones || [];
   const libres = [...(copie?.pages || [])];
-  const plan = { pagesAjout: [], pagesMaj: [], pagesRetrait: [], zonesAjout: [], zonesRetrait: [] };
-  const zoneSur = (pageId, z) => ({
-    id: nouvelId(), page_id: pageId, x: z.x, y: z.y, largeur: z.largeur, hauteur: z.hauteur,
-    plat_id: z.plat_id ?? null, fiche_salle_id: z.fiche_salle_id ?? null,
-  });
+  const plan = planVide();
   pagesRef.forEach((rp, i) => {
     const ordre = Number.isFinite(rp.ordre) ? rp.ordre : i;
     const siennes = zonesRef.filter((z) => z.page_id === rp.id);
@@ -104,21 +117,34 @@ export function planCopie(reference, copie, nouvelId) {
     if (j < 0) {
       const id = nouvelId();
       plan.pagesAjout.push({ id, ordre, image_url: rp.image_url, largeur: rp.largeur, hauteur: rp.hauteur });
-      siennes.forEach((z) => plan.zonesAjout.push(zoneSur(id, z)));
+      alignerZones(siennes, [], id, plan, nouvelId);
       return;
     }
     const cp = libres.splice(j, 1)[0];
     if (cp.ordre !== ordre || cp.largeur !== rp.largeur || cp.hauteur !== rp.hauteur) {
       plan.pagesMaj.push({ id: cp.id, ordre, largeur: rp.largeur, hauteur: rp.hauteur });
     }
-    const restantes = zonesCopie.filter((z) => z.page_id === cp.id);
-    siennes.forEach((z) => {
-      const k = restantes.findIndex((c) => signatureZone(c) === signatureZone(z));
-      if (k >= 0) restantes.splice(k, 1);
-      else plan.zonesAjout.push(zoneSur(cp.id, z));
-    });
-    restantes.forEach((z) => plan.zonesRetrait.push(z.id));
+    alignerZones(siennes, zonesCopie.filter((z) => z.page_id === cp.id), cp.id, plan, nouvelId);
   });
   libres.forEach((p) => plan.pagesRetrait.push(p.id));
+  return plan;
+}
+
+// Les zones de la référence sur une version qui a sa propre carte imprimée :
+// chaque page reçoit les zones de la page de même rang, à la même place (en
+// fractions de la page, comme au remplacement d'une image). Les pages de la
+// version ne changent pas. Une page de la référence sans page de même rang
+// est comptée dans sansPage, ses zones restent sans copie.
+export function planZonesParRang(reference, version, nouvelId) {
+  const pagesV = parRang(version?.pages);
+  const zonesRef = reference?.zones || [];
+  const zonesV = version?.zones || [];
+  const plan = { ...planVide(), sansPage: 0 };
+  parRang(reference?.pages).forEach((rp, i) => {
+    const siennes = zonesRef.filter((z) => z.page_id === rp.id);
+    const vp = pagesV[i];
+    if (!vp) { if (siennes.length) plan.sansPage += 1; return; }
+    alignerZones(siennes, zonesV.filter((z) => z.page_id === vp.id), vp.id, plan, nouvelId);
+  });
   return plan;
 }

@@ -23,7 +23,7 @@ import {
 } from './carteGraphiqueService.js';
 import {
   adresseVersion, languesAjoutables, lotsATraduire, textesDesPlats, versionFrancaise, versionsEnOrdre,
-  estCopie, planCopie,
+  estCopie, planCopie, planZonesParRang,
 } from './versionsCarte.js';
 import { PLAGES_MAX, libellePlage, plageValide } from '../../../commande/regles.js';
 import { LANGUES, NOMS_LANGUES } from '../../../carte/langues.js';
@@ -931,6 +931,47 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
     relireVersions(cg.id);
   };
 
+  // « Copier les zones sur les autres langues » : les zones de cette carte
+  // sur chaque autre version. Une copie reçoit aussi les pages (planCopie).
+  // Une version qui a sa propre carte imprimée garde ses pages : chacune
+  // reçoit les zones de la page de même rang, à la même place. Les zones déjà
+  // tracées sur ces versions sont remplacées, après confirmation.
+  const copierZones = async () => {
+    if (!cg || publication || reference?.id !== cg.id || !zones.length) return;
+    const autres = versions.filter((v) => v.id !== cg.id);
+    if (!autres.length) return;
+    setPublication(true);
+    try {
+      const plans = [];
+      for (const v of autres) {
+        const actuelle = await lirePagesEtZones(v);
+        if (actuelle.erreur) throw actuelle.erreur;
+        const plan = estCopie(v.id, actuelle.pages)
+          ? planCopie({ pages, zones }, actuelle, nouvelId)
+          : planZonesParRang({ pages, zones }, actuelle, nouvelId);
+        plans.push({ v, plan });
+      }
+      const remplacees = plans.some(({ plan }) => plan.zonesRetrait.length > 0);
+      if (remplacees && !window.confirm('Copier les zones de la carte française sur les autres langues ? Les zones déjà tracées sur ces langues seront remplacées.')) return;
+      let echecs = 0;
+      let sansPage = 0;
+      for (const { v, plan } of plans) {
+        setSynchro(NOMS_LANGUES[v.langue || 'fr']);
+        const { error } = await appliquerPlanCopie(etabId, v.id, plan);
+        if (error) echecs += 1;
+        sansPage += plan.sansPage || 0;
+      }
+      if (echecs) notify('Les zones n\'ont pas été copiées sur toutes les langues. Réessayez.', 'warning');
+      else if (sansPage) notify('Zones copiées. Une langue a moins de pages que la carte française : les zones des pages qui lui manquent ne sont pas copiées.', 'warning');
+      else notify('Zones copiées sur les autres langues. Vérifiez sur chaque langue qu\'elles tombent bien sur les plats.', 'success');
+    } catch (e) {
+      notify(messageErreur(e, 'Les zones n\'ont pas été copiées. Réessayez.'), 'error');
+    } finally {
+      setSynchro('');
+      setPublication(false);
+    }
+  };
+
   const corrigerTraduction = async (source) => {
     if (!(traductions instanceof Map) || !(source in brouillons)) return;
     const cible = String(brouillons[source] || '').trim();
@@ -1319,6 +1360,9 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
                     ? <>Mise à jour : <span data-no-translate="">{synchro}</span>…</>
                     : (publiee || versions.length > 1 ? 'Mettre à jour les langues' : 'Préparer les langues')}
                 </Btn>
+                {versions.length > 1 && zones.length > 0 && (
+                  <Btn small disabled={publication} onClick={copierZones}>Copier les zones sur les autres langues</Btn>
+                )}
               </div>
             </>
           )}

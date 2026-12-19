@@ -128,7 +128,11 @@ function miseEnPage(carte = CARTES_DEMO[0]) {
     });
     y += 104;
   }
+  // Le commentaire porte le nom de la version, comme l'adresse d'une image
+  // envoyée en production (« carte-<id>- ») : l'éditeur reconnaît ainsi la
+  // carte imprimée de chaque langue et ne la prend pas pour une copie.
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${L}" height="${H}" viewBox="0 0 ${L} ${H}" font-family="Georgia, 'Times New Roman', serif">`
+    + `<!--carte-${carte.id}-1-->`
     + `<rect width="${L}" height="${H}" fill="#f7f1e6"/>`
     + `<rect x="40" y="40" width="${L - 80}" height="${H - 80}" fill="none" stroke="#c9b48f" stroke-width="2"/>`
     + `<text x="600" y="160" text-anchor="middle" font-size="64" fill="#2b2118">${echapper(ETABLISSEMENT.nom)}</text>`
