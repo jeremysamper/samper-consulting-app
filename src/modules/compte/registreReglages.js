@@ -216,7 +216,7 @@ export const SECTIONS = [
   // comme la RLS de qr_liens ; le consultant seul crée l'espace et les liens.
   {
     id: 'qr_permanents', libelle: 'Carte digitale et QR codes', detail: 'Les QR imprimés de la maison et leur destination, à changer sans réimprimer',
-    motsCles: 'qr permanent lien imprimé destination carte digitale réservation scan passages', groupe: 'maison', portee: 'maison',
+    motsCles: 'qr permanent lien imprimé destination carte digitale carte interactive réservation scan passages', groupe: 'maison', portee: 'maison',
     garde: (ctx) => Boolean(ctx.etablissement?.id) && peutModifierQr(ctx.user?.role),
     charger: () => import('../../qr/EcranQr.jsx'),
   },

@@ -28,6 +28,19 @@ export async function lireQrMaison(etabId) {
   }
 }
 
+// Les cartes interactives de la maison, pour en choisir une comme destination.
+export async function lireCartesInteractives(etabId) {
+  if (!etabId) return { cartes: [] };
+  try {
+    const { data, error } = await supabase.from('cartes_graphiques')
+      .select('id, nom, adresse, statut, langue, groupe').eq('etablissement_id', etabId);
+    if (error) return { erreur: error };
+    return { cartes: data || [] };
+  } catch (erreur) {
+    return { erreur };
+  }
+}
+
 // La pilule « QR codes » des Statistiques : une maison qui a au moins un lien.
 export async function maisonALiensQr(etabId) {
   if (!etabId) return false;

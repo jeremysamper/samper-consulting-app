@@ -9,6 +9,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { LANGUES } from '../../../carte/langues.js';
 import { ORIGINE_PUBLIQUE } from './zones.js';
+import { adresseCarteDeCible } from '../../../qr/liensQr.js';
 
 export const cleTraduction = (texte) => String(texte ?? '').replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, '');
 
@@ -154,20 +155,8 @@ export function planZonesParRang(reference, version, nouvelId) {
 // Un QR permanent (/q/<espace>/<code>, Réglages, Carte digitale et QR codes)
 // dont la destination est l'adresse d'une version de cette carte : c'est lui
 // qui est imprimé sur la carte papier. L'éditeur le montre à la place d'un QR
-// neuf. Seules les adresses de l'app comptent (jouanet.com et l'ancien
-// domaine, qui y mène).
-const DOMAINES_APP = /^(www\.)?(jouanet\.com|samperconsulting-app\.com)$/i;
-
-export function adresseDeCible(cible) {
-  try {
-    const u = new URL(String(cible || ''));
-    if (u.protocol !== 'https:' || !DOMAINES_APP.test(u.hostname)) return null;
-    const m = u.pathname.match(/^\/carte\/([a-z0-9-]+)\/?$/i);
-    return m ? m[1].toLowerCase() : null;
-  } catch {
-    return null;
-  }
-}
+// neuf. La règle d'adresse est celle de l'écran des QR (liensQr.js).
+export const adresseDeCible = adresseCarteDeCible;
 
 export function qrImprime(liens, espace, adresses) {
   if (!espace || !Array.isArray(liens)) return null;

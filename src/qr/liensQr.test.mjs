@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
   adresseMenuMaison, etatLien, lireDestination, messageRefus, motValide, peutCreerQr, peutModifierQr, resumeHistorique, resumePassages,
   typeCible, versMot,
+  adresseCarteDeCible, cartesInteractives, carteDuLien, urlCarteInteractive,
 } from './liensQr.js';
 import { tranchesCarte } from '../modules/statistiques/carteInteractive.js';
 
@@ -100,4 +101,29 @@ test('lot 3 (D-6) : destination vers la carte digitale dans l’historique', () 
   assert.equal(typeCible({ cible_url: 'https://x.ch/' }), 'url');
   assert.equal(resumeHistorique({ action: 'modification', avant: { ...avant, type_cible: undefined }, apres: avant }), 'Modification');
   assert.equal(adresseMenuMaison('woodland'), 'https://jouanet.com/menu/woodland');
+});
+
+test('carte interactive : une carte par groupe, la version française en tête', () => {
+  const cartes = cartesInteractives([
+    { id: '1', nom: 'Winter Menu 2026', adresse: 'hiver-en', statut: 'brouillon', langue: 'en', groupe: 'g' },
+    { id: '2', nom: 'Carte hivernale 2026', adresse: 'hiver', statut: 'publiee', langue: 'fr', groupe: 'g' },
+    { id: '3', nom: 'Menu de midi', adresse: 'midi', statut: 'brouillon', langue: null, groupe: null },
+    { id: '4', nom: 'Sans adresse', adresse: null, statut: 'brouillon', langue: 'fr', groupe: null },
+  ]);
+  assert.deepEqual(cartes, [
+    { adresse: 'hiver', nom: 'Carte hivernale 2026', enLigne: true, langues: 2, adresses: ['hiver-en', 'hiver'] },
+    { adresse: 'midi', nom: 'Menu de midi', enLigne: false, langues: 1, adresses: ['midi'] },
+  ]);
+  assert.equal(urlCarteInteractive('hiver'), 'https://jouanet.com/carte/hiver');
+  assert.equal(adresseCarteDeCible('https://jouanet.com/carte/hiver'), 'hiver');
+  assert.equal(adresseCarteDeCible('https://woodlandvillage.ch/carte/hiver'), null);
+  assert.equal(carteDuLien({ type_cible: 'url', cible_url: 'https://jouanet.com/carte/hiver-en' }, cartes)?.nom, 'Carte hivernale 2026');
+  assert.equal(carteDuLien({ type_cible: 'carte_digitale', cible_url: 'https://jouanet.com/carte/hiver' }, cartes), null);
+  assert.equal(carteDuLien({ type_cible: 'url', cible_url: 'https://jouanet.com/carte/inconnue' }, cartes), null);
+});
+
+test('historique : une carte interactive se dit par son adresse', () => {
+  const base = { nom: 'Carte', type_cible: 'url', actif: true };
+  assert.equal(resumeHistorique({ action: 'modification', avant: { ...base, cible_url: 'https://woodlandvillage.ch/' }, apres: { ...base, cible_url: 'https://jouanet.com/carte/hiver' } }),
+    'Destination : woodlandvillage.ch vers la carte interactive hiver');
 });

@@ -29,6 +29,7 @@ import { PLAGES_MAX, libellePlage, plageValide } from '../../../commande/regles.
 import { LANGUES, NOMS_LANGUES } from '../../../carte/langues.js';
 import { translateTexts } from '../../../services/translationService.js';
 import { lireQrMaison } from '../../../qr/liensQrService.js';
+import { ouvrirCompte } from '../../../services/navigationService.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Carte interactive : l'éditeur, dans Cartes & Recettes (lots 0 et 1).
@@ -337,7 +338,7 @@ function PageEditable({
 }
 
 // ─── L'éditeur ───────────────────────────────────────────────────────────────
-export default function EditeurCarteGraphique({ etablissement, carte, platsCarte, platsMaison, peutChangerQr = false }) {
+export default function EditeurCarteGraphique({ etablissement, carte, platsCarte, platsMaison, peutChangerQr = false, peutLierQr = false }) {
   const etabId = etablissement?.id;
   const [lecture, setLecture] = React.useState('lecture');
   const [cg, setCg] = React.useState(null);
@@ -1347,6 +1348,14 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
           </p>
           {imprime && !publiee && (
             <p style={es.texte}>Le QR « {imprime.nom} » imprimé sur vos cartes mènera à cette carte dès sa publication.</p>
+          )}
+          {qrMaison?.espace && !imprime && (
+            <p style={es.texte}>Aucun QR imprimé ne mène à cette carte. Choisissez-la comme destination d'un QR dans QR codes et liens.</p>
+          )}
+          {qrMaison?.espace && peutLierQr && (
+            <div style={es.barre}>
+              <Btn small onClick={() => ouvrirCompte('qr_permanents')}>Ouvrir QR codes et liens</Btn>
+            </div>
           )}
           <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <span style={es.libelle}>Adresse de la carte</span>

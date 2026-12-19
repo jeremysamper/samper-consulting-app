@@ -86,7 +86,63 @@ export function messageRefus(erreur) {
 export const TYPES_CIBLE = ['url', 'carte_digitale'];
 export const typeCible = (lien) => (lien?.type_cible === 'carte_digitale' ? 'carte_digitale' : 'url');
 export const LIBELLE_CARTE_DIGITALE = 'la carte digitale';
-const morceauDestination = (lien) => (typeCible(lien) === 'carte_digitale' ? { t: LIBELLE_CARTE_DIGITALE } : { d: domaineDe(lien?.cible_url) });
+
+// Carte interactive (19.12.2026) : un QR peut mener à une carte interactive
+// de la maison. En base, c'est une adresse web (type « url ») vers
+// jouanet.com/carte/<adresse> : qr_resoudre et la route /q/ la servent sans
+// rien apprendre. L'écran la reconnaît et la montre par son nom. Seules les
+// adresses de l'app comptent (jouanet.com et l'ancien domaine, qui y mène).
+const DOMAINES_APP = /^(www\.)?(jouanet\.com|samperconsulting-app\.com)$/i;
+export const urlCarteInteractive = (adresse) => `https://jouanet.com/carte/${adresse}`;
+
+export function adresseCarteDeCible(cible) {
+  try {
+    const u = new URL(String(cible || ''));
+    if (u.protocol !== 'https:' || !DOMAINES_APP.test(u.hostname)) return null;
+    const m = u.pathname.match(/^\/carte\/([a-z0-9-]+)\/?$/i);
+    return m ? m[1].toLowerCase() : null;
+  } catch {
+    return null;
+  }
+}
+
+// Les cartes interactives de la maison (lignes de cartes_graphiques), une par
+// carte et non une par langue : la version française, sinon la première. Le
+// téléphone du client choisit ensuite sa langue.
+export function cartesInteractives(lignes) {
+  const groupes = new Map();
+  for (const l of lignes || []) {
+    if (!l?.adresse) continue;
+    const cle = l.groupe || l.id;
+    if (!groupes.has(cle)) groupes.set(cle, []);
+    groupes.get(cle).push(l);
+  }
+  return [...groupes.values()]
+    .map((g) => {
+      const ref = g.find((v) => (v.langue || 'fr') === 'fr') || g[0];
+      return {
+        adresse: String(ref.adresse).toLowerCase(),
+        nom: ref.nom || ref.adresse,
+        enLigne: ref.statut === 'publiee',
+        langues: g.length,
+        adresses: g.map((v) => String(v.adresse).toLowerCase()),
+      };
+    })
+    .sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+}
+
+// La carte interactive où mène un lien, ou null.
+export function carteDuLien(lien, cartes) {
+  if (typeCible(lien) !== 'url') return null;
+  const a = adresseCarteDeCible(lien?.cible_url);
+  return a ? (cartes || []).find((c) => c.adresses.includes(a)) || null : null;
+}
+
+const morceauDestination = (lien) => {
+  if (typeCible(lien) === 'carte_digitale') return [{ t: LIBELLE_CARTE_DIGITALE }];
+  const carte = adresseCarteDeCible(lien?.cible_url);
+  return carte ? [{ t: 'la carte interactive' }, { d: carte }] : [{ d: domaineDe(lien?.cible_url) }];
+};
 
 // Adresse de la carte digitale d'un espace (jamais imprimée : le QR passe par /q/).
 export const adresseMenuMaison = (espace) => `https://jouanet.com/menu/${espace}`;
@@ -96,10 +152,10 @@ export const adresseMenuMaison = (espace) => `https://jouanet.com/menu/${espace}
 export function morceauxHistorique(ligne) {
   const avant = ligne?.avant || {};
   const apres = ligne?.apres || {};
-  if (ligne?.action === 'creation') return [[{ t: 'Lien créé vers' }, morceauDestination(apres)]];
+  if (ligne?.action === 'creation') return [[{ t: 'Lien créé vers' }, ...morceauDestination(apres)]];
   const changes = [];
   if (avant.cible_url !== apres.cible_url || typeCible(avant) !== typeCible(apres)) {
-    changes.push([{ t: 'Destination :' }, morceauDestination(avant), { t: 'vers' }, morceauDestination(apres)]);
+    changes.push([{ t: 'Destination :' }, ...morceauDestination(avant), { t: 'vers' }, ...morceauDestination(apres)]);
   }
   if (avant.nom !== apres.nom) changes.push([{ t: 'Nom :' }, { d: avant.nom }, { t: 'vers' }, { d: apres.nom }]);
   if (avant.actif !== apres.actif) changes.push([{ t: apres.actif ? 'Lien réactivé' : 'Lien désactivé' }]);

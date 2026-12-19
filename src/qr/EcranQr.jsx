@@ -6,11 +6,11 @@ import { notify } from '../components/toast/index.js';
 import { zurichDateHeure } from '../utils/zurichTime.js';
 import { adressePermanente, matriceQr, svgQr } from './dessinQr.js';
 import {
-  adresseMenuMaison, domaineDe, etatLien, lireDestination, messageRefus, motValide, peutCreerQr, peutModifierQr, morceauxHistorique,
-  typeCible, versMot,
+  adresseMenuMaison, carteDuLien, cartesInteractives, domaineDe, etatLien, lireDestination, messageRefus, motValide, peutCreerQr,
+  peutModifierQr, morceauxHistorique, typeCible, urlCarteInteractive, versMot,
 } from './liensQr.js';
 import {
-  creerEspaceQr, creerLienQr, lireHistoriqueQr, lireNomsAuteurs, lireQrMaison, modifierLienQr, modifierSiteOfficiel,
+  creerEspaceQr, creerLienQr, lireCartesInteractives, lireHistoriqueQr, lireNomsAuteurs, lireQrMaison, modifierLienQr, modifierSiteOfficiel,
 } from './liensQrService.js';
 
 const AtelierQr = React.lazy(() => import('./AtelierQr.jsx'));
@@ -23,6 +23,8 @@ const FenetreIdentite = React.lazy(() => import('./FenetreIdentite.jsx'));
 // maison changent la destination, le nom, désactivent et réactivent, mettent
 // un lien en maintenance (page « En cours de maintenance » au scan) ; le
 // consultant crée l'espace de la maison et les liens. Personne ne supprime.
+// Une destination peut être une carte interactive de la maison (19.12.2026) :
+// choisie par son nom, gardée en base comme adresse web (liensQr.js).
 // ─────────────────────────────────────────────────────────────────────────────
 
 const sq = {
@@ -77,32 +79,42 @@ function useEcriture(onClose) {
   return { enCours, setEnCours, ouvert, fermer };
 }
 
-function FenetreDestination({ lien, etabId, onFait, onClose }) {
+// cartes : les cartes interactives de la maison, null quand la lecture a échoué.
+function FenetreDestination({ lien, etabId, cartes, onFait, onClose }) {
   const { enCours, setEnCours, ouvert, fermer } = useEcriture(onClose);
-  const [type, setType] = React.useState(typeCible(lien));
+  const courante = carteDuLien(lien, cartes);
+  const [type, setType] = React.useState(courante ? 'carte_interactive' : typeCible(lien));
+  const [choix, setChoix] = React.useState(courante?.adresse || (cartes?.length === 1 ? cartes[0].adresse : ''));
   const [saisie, setSaisie] = React.useState(lien.cible_url || '');
   const [actif, setActif] = React.useState(lien.actif !== false);
   const [erreur, setErreur] = React.useState('');
   const versCarte = type === 'carte_digitale';
+  const versInteractive = type === 'carte_interactive';
+  const carteChoisie = versInteractive ? (cartes || []).find((c) => c.adresse === choix) || null : null;
   // Amendement D-6 : vers la carte digitale, l'adresse web reste gardée, pour revenir
   // à « Une adresse web » d'un geste.
-  const lue = versCarte ? { href: lien.cible_url ?? null } : lireDestination(saisie);
+  const lue = versCarte ? { href: lien.cible_url ?? null }
+    : versInteractive ? (carteChoisie ? { href: urlCarteInteractive(carteChoisie.adresse), domaine: 'jouanet.com' } : { erreur: 'Choisissez une carte.' })
+      : lireDestination(saisie);
 
   async function enregistrer(e) {
     e?.preventDefault();
     if (lue.erreur) { setErreur(lue.erreur); return; }
     setErreur('');
     setEnCours(true);
-    const r = await modifierLienQr(lien.id, etabId, { type_cible: type, cible_url: lue.href, actif });
+    const r = await modifierLienQr(lien.id, etabId, { type_cible: versInteractive ? 'url' : type, cible_url: lue.href, actif });
     setEnCours(false);
     if (r.erreur) {
       if (ouvert.current) setErreur(messageRefus(r.erreur));
       else notify(messageRefus(r.erreur), 'error');
       return;
     }
+    const carteLiee = carteDuLien(r.lien, cartes);
     notify(typeCible(r.lien) === 'carte_digitale'
       ? `Le QR « ${lien.nom} » mène maintenant à la carte digitale.`
-      : `Le QR « ${lien.nom} » mène maintenant à ${domaineDe(r.lien.cible_url)}.`, 'success');
+      : carteLiee
+        ? `Le QR « ${lien.nom} » mène maintenant à la carte « ${carteLiee.nom} ».`
+        : `Le QR « ${lien.nom} » mène maintenant à ${domaineDe(r.lien.cible_url)}.`, 'success');
     onFait(r.lien);
     if (ouvert.current) fermer();
   }
@@ -120,9 +132,27 @@ function FenetreDestination({ lien, etabId, onFait, onClose }) {
       <form id="qr-destination-form" onSubmit={enregistrer} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <Options nom="Destination" valeur={type} onChange={(v) => { setType(v); setErreur(''); }} options={[
           { v: 'url', label: 'Une adresse web', detail: 'Le site du restaurant, une page de réservation ou toute autre adresse.' },
+          { v: 'carte_interactive', label: 'Une carte interactive', detail: 'La vraie carte de la maison, en images : chaque plat ouvre sa fiche. Le téléphone choisit la langue.' },
           { v: 'carte_digitale', label: 'La carte digitale (la version en ligne)', detail: 'La carte publiée dans Cartes & Recettes, à jour de ses épuisés et de ses suggestions.' },
         ]} />
-        {versCarte ? (
+        {versInteractive ? (
+          cartes === null ? (
+            <div style={sq.erreur}>Les cartes interactives n'ont pas pu être lues. Vérifiez la connexion, puis rouvrez cet écran.</div>
+          ) : cartes.length === 0 ? (
+            <div style={sq.domaineAvant}>Aucune carte interactive pour le moment. Créez-la dans Cartes & Recettes, menu Gérer, Carte interactive.</div>
+          ) : (
+            <div style={fst.section}>
+              <span style={fst.label}>Carte</span>
+              <Options nom="Carte" valeur={choix} onChange={(v) => { setChoix(v); setErreur(''); }} options={cartes.map((c) => ({
+                v: c.adresse,
+                label: <span data-no-translate="">{c.nom}</span>,
+                detail: c.enLigne
+                  ? (c.langues > 1 ? `En ligne, en ${c.langues} langues.` : 'En ligne.')
+                  : 'Pas encore en ligne. Le QR l\'ouvrira dès sa publication.',
+              }))} />
+            </div>
+          )
+        ) : versCarte ? (
           <div style={sq.domaineAvant} data-qr-vers-carte="">
             Le QR mènera à la carte digitale. Sans version en ligne, il mène à la page neutre, avec le lien du site de l'établissement.
           </div>
@@ -294,8 +324,9 @@ function Historique({ etabId, lien, noms }) {
   );
 }
 
-function CarteLien({ espace, lien, etabId, peutModifier, noms, onDestination, onTelecharger, onMaj }) {
+function CarteLien({ espace, lien, etabId, cartes, peutModifier, noms, onDestination, onTelecharger, onMaj }) {
   const [histoOuvert, setHistoOuvert] = React.useState(false);
+  const carteLiee = carteDuLien(lien, cartes);
   const adresse = adressePermanente(espace.espace, lien.code);
   const etat = etatLien(lien);
   const [enCours, setEnCours] = React.useState(false);
@@ -340,6 +371,12 @@ function CarteLien({ espace, lien, etabId, peutModifier, noms, onDestination, on
                 <span style={sq.valeur}><span style={sq.domaine}>La carte digitale</span></span>
                 <span style={{ ...sq.note, overflowWrap: 'anywhere' }} data-no-translate="">{adresseMenuMaison(espace.espace)}</span>
               </>
+            ) : carteLiee ? (
+              <>
+                <span style={sq.valeur}><span style={sq.domaine}>Carte interactive :</span> <span data-no-translate="">{carteLiee.nom}</span></span>
+                {!carteLiee.enLigne && <span style={sq.note}>Pas encore en ligne : le QR l'ouvrira dès sa publication.</span>}
+                <span style={{ ...sq.note, overflowWrap: 'anywhere' }} data-no-translate="">{lien.cible_url}</span>
+              </>
             ) : (
               <>
                 <span style={sq.valeur}><span style={sq.domaine} data-no-translate="">{domaineDe(lien.cible_url)}</span></span>
@@ -378,11 +415,14 @@ export default function EcranQr({ user, etablissement }) {
   const [etat, setEtat] = React.useState({ statut: 'lecture' });
   const [noms, setNoms] = React.useState(() => new Map());
   const [fenetre, setFenetre] = React.useState(null);
+  // Cartes interactives de la maison : null tant qu'elles ne sont pas lues.
+  const [cartes, setCartes] = React.useState(null);
 
   const lire = React.useCallback(async () => {
     if (!etabId) return;
     setEtat({ statut: 'lecture' });
-    const r = await lireQrMaison(etabId);
+    const [r, c] = await Promise.all([lireQrMaison(etabId), lireCartesInteractives(etabId)]);
+    setCartes(c.erreur ? null : cartesInteractives(c.cartes));
     if (r.erreur) { setEtat({ statut: 'erreur' }); return; }
     setEtat({ statut: 'pret', espace: r.espace, liens: r.liens });
     setNoms(await lireNomsAuteurs(r.liens.map((l) => l.updated_by)));
@@ -429,7 +469,7 @@ export default function EcranQr({ user, etablissement }) {
             <Panneau style={sq.carte}><p style={sq.texte}>Aucun lien pour le moment.</p></Panneau>
           )}
           {liens.map((l) => (
-            <CarteLien key={l.id} espace={espace} lien={l} etabId={etabId} peutModifier={peutModifier} noms={noms}
+            <CarteLien key={l.id} espace={espace} lien={l} etabId={etabId} cartes={cartes} peutModifier={peutModifier} noms={noms}
               onDestination={(lien) => setFenetre({ type: 'destination', lien })}
               onTelecharger={(lien) => setFenetre({ type: 'atelier', lien })} onMaj={majLien} />
           ))}
@@ -445,7 +485,7 @@ export default function EcranQr({ user, etablissement }) {
         </>
       )}
 
-      {fenetre?.type === 'destination' && <FenetreDestination lien={fenetre.lien} etabId={etabId} onFait={majLien} onClose={fermer} />}
+      {fenetre?.type === 'destination' && <FenetreDestination lien={fenetre.lien} etabId={etabId} cartes={cartes} onFait={majLien} onClose={fermer} />}
       {fenetre?.type === 'espace' && (
         <FenetreEspace etabId={etabId} etablissement={etablissement} espace={espace} onClose={fermer}
           onFait={(e) => setEtat((p) => ({ ...p, espace: e }))} />

@@ -46,6 +46,7 @@ import { allergenesProbablesNonDeclares } from '../../utils/allergenes.js';
 import { photoDeRecette } from '../../components/fiches/rangementFiches.js';
 import VitrineCarte, { clePlat } from './VitrineCarte.jsx';
 import VitrineFiches, { fichesTrouvees } from './VitrineFiches.jsx';
+import { peutModifierQr } from '../../qr/liensQr.js';
 import './recettes.css';
 
 // Import de fiches (Gérer > Importer des fiches) : chargé à l'ouverture
@@ -2123,6 +2124,9 @@ const Recettes = ({ user, etablissement }) => {
           // Changer le QR d'une table : droit Modifier des Réservations, comme
           // la policy salle_tables_update (peutGererReservations).
           peutChangerQr={canManageModule(user.role, 'previsions')}
+          // Choisir la destination d'un QR imprimé : consultant et patron,
+          // comme la policy qr_liens_update et l'écran QR codes et liens.
+          peutLierQr={peutModifierQr(user.role)}
         />
       </React.Suspense>
     </div>
