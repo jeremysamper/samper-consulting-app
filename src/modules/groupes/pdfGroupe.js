@@ -1,7 +1,7 @@
 import { parseLocalDate } from '../../utils/dateHelpers.js';
 import { labelAllergene, sortAllergenes } from '../../utils/allergenes.js';
 import {
-  labelRegime, libelleFenetre, ligneDeSaison, ligneServieLe, mentionPoste, metaSaison, saisonDeDate,
+  labelRegime, libelleFenetre, ligneDeSaison, ligneServieLe, lignesLibresRemplies, mentionPoste, metaSaison, saisonDeDate,
 } from './choixMenu.js';
 import { NUMERO_COMPLEMENTS, libelleGroupe, lignesParSection, metaType } from './typesGroupe.js';
 
@@ -118,6 +118,10 @@ export function payloadFicheGroupe({ groupe, menu, production, ajuste = null, se
   }
   if (groupe.modifications) {
     blocs.push({ label: 'Modifications du menu', texte: groupe.modifications });
+  }
+  const demandes = lignesLibresRemplies(groupe.choix).map((l) => l.libelle.trim()).filter(Boolean);
+  if (demandes.length) {
+    blocs.push({ label: 'Demandes spéciales', texte: demandes.join('\n') });
   }
   if (groupe.commentaires) {
     blocs.push({ label: 'Commentaires', texte: groupe.commentaires });

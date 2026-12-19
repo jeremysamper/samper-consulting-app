@@ -36,6 +36,12 @@ import { NUMERO_COMPLEMENTS, plurielSection, rangSection } from './typesGroupe.j
 // supplément par personne saisi à la main. Il compte comme une option choisie
 // de sa rubrique. Le libellé est recopié dans le choix : si le menu change
 // plus tard, ce qui a été vendu au client reste lisible.
+//
+//   lignesLibres: [{ id, libelle, prix, parPersonne }]
+// Une ligne libre est une demande spéciale du client, tapée à la main avec son
+// prix : par personne (s'ajoute au prix du menu) ou au total (un montant pour
+// tout le groupe). Elle ne vient d'aucun menu et ne part pas dans la liste de
+// courses ; la fiche et le PDF de la cuisine la montrent en texte.
 // ═══════════════════════════════════════════════════════════════════════════
 
 // ── Saisons ────────────────────────────────────────────────────────────────
@@ -215,7 +221,15 @@ const nombreOuNull = (v) => {
 };
 
 export function choixVide() {
-  return { formules: {}, sections: {}, emprunts: [] };
+  return { formules: {}, sections: {}, emprunts: [], lignesLibres: [] };
+}
+
+// Prix tapé d'une ligne libre : « 12,50 » comme « 12.50 » ; null si vide.
+// Un prix négatif est permis (geste commercial, remise sur le menu).
+export function prixLibre(v) {
+  if (v === '' || v == null) return null;
+  const n = Number(String(v).replace(/\s/g, '').replace(',', '.'));
+  return Number.isFinite(n) ? Math.round(n * 100) / 100 : null;
 }
 
 export function normaliserChoix(brut) {
@@ -248,9 +262,24 @@ export function normaliserChoix(brut) {
   Object.entries(o.formules && typeof o.formules === 'object' ? o.formules : {}).forEach(([sid, f]) => {
     if (typeof f === 'string' && f) formules[sid] = f;
   });
-  return { formules, sections, emprunts };
+  const lignesLibres = (Array.isArray(o.lignesLibres) ? o.lignesLibres : [])
+    .filter((l) => l && l.id)
+    .map((l) => ({
+      id: String(l.id),
+      libelle: String(l.libelle || ''),
+      prix: prixLibre(l.prix),
+      parPersonne: l.parPersonne !== false,
+    }));
+  return { formules, sections, emprunts, lignesLibres };
 }
 
+// Lignes libres qui portent quelque chose (un texte ou un prix) : une ligne
+// ajoutée puis laissée vide ne compte nulle part.
+export const lignesLibresRemplies = (choix) => normaliserChoix(choix).lignesLibres
+  .filter((l) => l.libelle.trim() || l.prix);
+
+// Aucun plat ni formule retenu. Les lignes libres n'y comptent pas : une
+// demande spéciale ne coche rien du menu, les plats restent « à cocher ».
 export function choixEstVide(choix) {
   const c = normaliserChoix(choix);
   return !Object.keys(c.sections).length && !c.emprunts.length && !Object.keys(c.formules).length;
@@ -525,7 +554,8 @@ const prixUnitaire = (texte) => {
 };
 
 // Prix par personne : menu, suppléments des plats empruntés, formules (apéritif,
-// gâteau maison) ; et à part le montant des stations, vendues à l'unité.
+// gâteau maison), lignes libres par personne ; et à part le montant des
+// stations, vendues à l'unité, et les lignes libres au total (`forfaits`).
 export function tarif({ menu, rubriques, choix, menus }) {
   const c = normaliserChoix(choix);
   const lignes = [];
@@ -539,6 +569,12 @@ export function tarif({ menu, rubriques, choix, menus }) {
     const f = formuleChoisie(rub, c);
     if (f && Number(f.prix) > 0) lignes.push({ label: `${rub.label}, ${f.label.toLowerCase()}`, prix: Number(f.prix) });
   });
+  const forfaits = [];
+  lignesLibresRemplies(c).forEach((l) => {
+    const ligne = { label: l.libelle.trim() || 'Demande spéciale', prix: l.prix || 0, libre: true };
+    if (l.parPersonne) lignes.push(ligne);
+    else forfaits.push(ligne);
+  });
   let stations = 0;
   (rubriques || []).filter((rub) => rub.regle.mode === 'quantites').forEach((rub) => {
     selectionRubrique(rub, c, menus).forEach((s) => {
@@ -548,7 +584,7 @@ export function tarif({ menu, rubriques, choix, menus }) {
     });
   });
   const parPersonne = lignes.reduce((s, l) => s + l.prix, 0);
-  return { lignes, parPersonne, stations };
+  return { lignes, parPersonne, stations, forfaits };
 }
 
 export const formatChf = (n) => {

@@ -3,7 +3,7 @@ import { notify } from '../../components/toast/index.js';
 import EmpruntPlat from './EmpruntPlat.jsx';
 import {
   convives, estVege, etatRubrique, exigeVersionVege, formatChf, formuleChoisie, labelRegime, libelleFenetre,
-  metaSaison, normaliserChoix, phraseRegle, rubriquesDuChoix, saisonDeDate,
+  lignesLibresRemplies, metaSaison, normaliserChoix, phraseRegle, rubriquesDuChoix, saisonDeDate,
   selectionRubrique, tarif, versionVege,
 } from './choixMenu.js';
 
@@ -19,6 +19,9 @@ import {
 //
 // À titre exceptionnel, un plat peut être pris dans un autre menu, avec un
 // supplément par personne saisi à la main (voir EmpruntPlat).
+//
+// Demandes spéciales : des lignes libres, texte et prix tapés à la main, par
+// personne ou au total. Elles s'ajoutent au tarif et passent dans le devis.
 //
 // Écriture : bouton « Enregistrer les choix », désactivé pendant l'envoi ; la
 // fiche, elle, se ferme toujours. Si elle a été fermée entre-temps, l'issue
@@ -175,6 +178,22 @@ export default function ChoixGroupe({
     appliquer({ ...choix, emprunts: choix.emprunts.map((e) => (e.id === id ? { ...e, supplement: Number.isFinite(n) ? n : 0 } : e)) });
   };
 
+  // ── Demandes spéciales (lignes libres) ───────────────────────────────────
+  // Le prix reste le texte tapé pendant la saisie (« 12, » en cours de
+  // frappe) ; il est lu par prixLibre au tarif et à l'enregistrement.
+  const nouvelleLigneRef = useRef(null);
+  function ajouterLigneLibre() {
+    const id = `libre-${Date.now()}`;
+    nouvelleLigneRef.current = id;
+    appliquer({ ...choix, lignesLibres: [...(choix.lignesLibres || []), { id, libelle: '', prix: '', parPersonne: true }] });
+  }
+  const changerLigneLibre = (id, patch) => appliquer({
+    ...choix, lignesLibres: (choix.lignesLibres || []).map((l) => (l.id === id ? { ...l, ...patch } : l)),
+  });
+  const retirerLigneLibre = (id) => appliquer({
+    ...choix, lignesLibres: (choix.lignesLibres || []).filter((l) => l.id !== id),
+  });
+
   function changerConvives(cle, valeur) {
     setBrouillon((b) => ({ ...b, [cle]: valeur.replace(/[^0-9]/g, '').slice(0, 4) }));
     setModifie(true);
@@ -194,8 +213,10 @@ export default function ChoixGroupe({
     }
     setEnCours(true);
     const nom = groupe.nom;
+    // Prix des lignes libres lus en nombre, lignes laissées vides écartées.
+    const aEnvoyer = { ...normaliserChoix(choix), lignesLibres: lignesLibresRemplies(choix) };
     try {
-      const { error } = await onSave(groupe.id, { choix, nbVegetariens: v, nbEnfants: e });
+      const { error } = await onSave(groupe.id, { choix: aEnvoyer, nbVegetariens: v, nbEnfants: e });
       if (!ouvertRef.current) {
         notify(error ? `Choix de « ${nom} » non enregistrés : ${error}` : `Choix de « ${nom} » enregistrés.`, error ? 'error' : 'success');
         return;
@@ -281,6 +302,63 @@ export default function ChoixGroupe({
         />
       ))}
 
+      {/* ── Demandes spéciales ── */}
+      {(canEdit || (choix.lignesLibres || []).length > 0) && (
+        <section>
+          <div style={st.rubriqueTitre}>Demandes spéciales</div>
+          <div style={st.regle}>
+            Ce que le client demande en dehors du menu, avec son prix tapé à la main.
+          </div>
+          <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {(choix.lignesLibres || []).map((l) => (
+              <div key={l.id} style={st.ligneLibre} data-ligne-libre="">
+                <input
+                  type="text" value={l.libelle} disabled={!canEdit}
+                  autoFocus={nouvelleLigneRef.current === l.id}
+                  onChange={(e) => changerLigneLibre(l.id, { libelle: e.target.value })}
+                  placeholder="Ex. gâteau d'anniversaire, bouteille de champagne"
+                  aria-label="Demande spéciale"
+                  style={{ ...st.champ, minHeight: 44, flex: '1 1 220px', minWidth: 0 }}
+                />
+                {voirPrix && (
+                  <span style={st.prixLibre}>
+                    <input
+                      type="text" inputMode="decimal" value={l.prix ?? ''} disabled={!canEdit}
+                      onChange={(e) => changerLigneLibre(l.id, { prix: e.target.value.replace(/[^0-9.,-]/g, '').slice(0, 10) })}
+                      placeholder="0" aria-label="Prix en CHF"
+                      style={{ ...st.champ, width: 84, minHeight: 44, textAlign: 'right', fontFamily: 'var(--font-num)' }}
+                    />
+                    <span>CHF</span>
+                    <select
+                      value={l.parPersonne === false ? 'total' : 'personne'} disabled={!canEdit}
+                      onChange={(e) => changerLigneLibre(l.id, { parPersonne: e.target.value === 'personne' })}
+                      aria-label="Le prix compte"
+                      style={{ ...st.champ, width: 'auto', minHeight: 44 }}
+                    >
+                      <option value="personne">par personne</option>
+                      <option value="total">au total</option>
+                    </select>
+                  </span>
+                )}
+                {canEdit && (
+                  <button
+                    type="button" onClick={() => retirerLigneLibre(l.id)} style={st.retirer}
+                    aria-label={l.libelle ? `Retirer ${l.libelle}` : 'Retirer la ligne'}
+                  >
+                    Retirer
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+          {canEdit && (
+            <button type="button" onClick={ajouterLigneLibre} style={st.lien}>
+              Ajouter une ligne
+            </button>
+          )}
+        </section>
+      )}
+
       {/* ── Tarif ── */}
       {voirPrix && ajuste && (
         <div>
@@ -310,7 +388,24 @@ export default function ChoixGroupe({
                 <span style={st.montant}>{formatChf(prix.stations)}</span>
               </div>
             )}
+            {prix.forfaits.map((f, i) => (
+              <div key={`f${i}`} style={st.ligneTarif}>
+                <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{f.label}, au total</span>
+                <span style={st.montant}>{formatChf(f.prix)}</span>
+              </div>
+            ))}
           </div>
+        </div>
+      )}
+      {prix && !prix.lignes.length && prix.forfaits.length > 0 && (
+        <div>
+          <div style={st.rubriqueTitre}>Demandes spéciales au total</div>
+          {prix.forfaits.map((f, i) => (
+            <div key={`f${i}`} style={st.ligneTarif}>
+              <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{f.label}</span>
+              <span style={st.montant}>{formatChf(f.prix)}</span>
+            </div>
+          ))}
         </div>
       )}
 
@@ -648,6 +743,11 @@ const st = {
     background: 'var(--bg)', color: 'var(--text)', fontFamily: 'var(--font)', fontSize: 14,
   },
   supplement: { display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--text2)' },
+  ligneLibre: {
+    display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8,
+    paddingBottom: 6, borderBottom: '1px solid var(--border)',
+  },
+  prixLibre: { display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--text2)', flexShrink: 0 },
   retirer: {
     minHeight: 44, padding: '0 12px', borderRadius: 8, cursor: 'pointer', flexShrink: 0,
     fontSize: 13, fontWeight: 500, fontFamily: 'var(--font)',

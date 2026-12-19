@@ -370,6 +370,10 @@ export function lignesDepuisGroupe({ groupe, menu, complements, menus }) {
   if (!t.lignes.length) lignes.push(nouvelleLigne({ libelle: titreMenu, quantite: parPersonne || 1, quantiteLien: lien }));
   if (ctx.enfants > 0) lignes.push(nouvelleLigne({ libelle: 'Menu enfant', quantite: ctx.enfants, quantiteLien: 'enfants', prixUnitaire: 0 }));
   if (t.stations > 0) lignes.push(nouvelleLigne({ libelle: 'Stations et animations', quantite: 1, prixUnitaire: normaliserPrix(t.stations) }));
+  // Lignes libres au total (demandes spéciales) : une ligne chacune, au montant.
+  (t.forfaits || []).forEach((f) => {
+    lignes.push(nouvelleLigne({ libelle: f.label, quantite: 1, prixUnitaire: normaliserPrix(f.prix) }));
+  });
   return lignes;
 }
 

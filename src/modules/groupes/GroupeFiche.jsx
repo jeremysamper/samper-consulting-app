@@ -7,7 +7,7 @@ import { labelAllergene, sortAllergenes } from '../../utils/allergenes.js';
 import { userDisplayName } from '../../utils/userDisplay.js';
 import ChoixGroupe from './ChoixGroupe.jsx';
 import DegustationFenetre from './DegustationFenetre.jsx';
-import { choixEstVide, ligneServieLe, mentionPoste, rubriquesDuChoix } from './choixMenu.js';
+import { choixEstVide, ligneServieLe, lignesLibresRemplies, mentionPoste, rubriquesDuChoix } from './choixMenu.js';
 import { rubriquesAPreciser, sectionsDepuisPostes, sourceDepuisGroupe } from './degustation.js';
 import { menuEffectif, productionEffective } from './devis/menuPersonnalise.js';
 import {
@@ -105,6 +105,11 @@ export default function GroupeFiche({
   // montre la production. Sinon, le menu de la saison en attendant.
   const avecChoix = !choixEstVide(groupe.choix)
     || (production.postes.length > 0 && production.aChoisir.length === 0);
+  // Lignes libres du choix du client : la brigade en lit le texte, sans prix.
+  const demandesSpeciales = useMemo(
+    () => lignesLibresRemplies(groupe.choix).filter((l) => l.libelle.trim()),
+    [groupe.choix]
+  );
   const parSection = useMemo(() => {
     const map = new Map();
     production.postes.forEach((p) => {
@@ -406,6 +411,15 @@ export default function GroupeFiche({
                 <div style={{ ...st.encart, ...st.encartAttention }}>
                   <div style={{ ...st.rubrique, ...encadreTitreStyle('alerte') }}>Modifications du menu</div>
                   <div style={st.texte}>{groupe.modifications}</div>
+                </div>
+              )}
+
+              {demandesSpeciales.length > 0 && (
+                <div data-demandes-speciales="">
+                  <div style={st.rubrique}>Demandes spéciales</div>
+                  {demandesSpeciales.map((l) => (
+                    <div key={l.id} style={st.texte}>{l.libelle}</div>
+                  ))}
                 </div>
               )}
 
