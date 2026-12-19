@@ -21,8 +21,9 @@ import {
 // posées sur les plats ouvrent la fiche du plat (feuille qui monte du bas) :
 // photo, prix, description, allergènes calculés depuis les recettes, accords.
 // Les zones sont en pourcentage de leur page : le zoom du téléphone les garde
-// sur les plats. Une version texte liste les mêmes plats, pour les lecteurs
-// d'écran et pour qui préfère une liste.
+// sur les plats. Seule la carte envoyée par la maison s'affiche, avec son
+// vrai design : pas de version texte. Chaque zone porte le nom de son plat,
+// que les lecteurs d'écran annoncent.
 //
 // Lot 2 : le QR d'une table porte son jeton (?t=). La carte nomme alors la
 // table dans l'en-tête, et « Commander » (commande par QR allumée et ouverte)
@@ -103,10 +104,6 @@ const s = {
     border: 'none', background: 'var(--surface)', color: 'var(--texte)', fontSize: 16, fontWeight: 500,
     boxShadow: 'var(--ombre)', whiteSpace: 'nowrap', cursor: 'pointer', pointerEvents: 'auto', flexShrink: 0,
   },
-  bascule: {
-    minHeight: 44, padding: '0 16px', borderRadius: 999, border: 'none', background: 'var(--fond)', color: 'var(--texte)',
-    fontSize: 15, fontWeight: 500, cursor: 'pointer', flexShrink: 0,
-  },
   corps: { width: '100%', maxWidth: 920, margin: '0 auto', padding: '16px 12px 32px', display: 'flex', flexDirection: 'column', gap: 16 },
   page: { position: 'relative', width: '100%', borderRadius: 12, overflow: 'hidden', background: 'var(--surface)', boxShadow: 'var(--ombre)' },
   image: { display: 'block', width: '100%', height: 'auto' },
@@ -136,13 +133,6 @@ const s = {
     padding: '10px 18px', borderRadius: 999, background: 'var(--fonce)', color: 'var(--sur-fonce)', fontSize: 15,
     boxShadow: 'var(--ombre)', pointerEvents: 'none', whiteSpace: 'nowrap',
   },
-  liste: { display: 'flex', flexDirection: 'column', background: 'var(--surface)', borderRadius: 'var(--r)', boxShadow: 'var(--ombre)', overflow: 'hidden' },
-  ligne: {
-    display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, width: '100%', minHeight: 56, padding: '14px 16px',
-    borderWidth: '0 0 1px 0', borderStyle: 'solid', borderColor: 'var(--filet)', background: 'transparent', color: 'var(--texte)', textAlign: 'left', cursor: 'pointer',
-  },
-  ligneNom: { fontSize: 16, fontWeight: 500, lineHeight: 1.35, minWidth: 0, overflowWrap: 'anywhere' },
-  lignePrix: { fontSize: 15, color: 'var(--texte2)', fontVariantNumeric: 'tabular-nums', flexShrink: 0 },
   pied: { fontSize: 13, color: 'var(--texte2)', lineHeight: 1.5, textAlign: 'center', margin: '4px 8px 0' },
   message: { maxWidth: 480, margin: '18vh auto 0', padding: '0 24px', textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 16, alignItems: 'center' },
   messageTitre: { fontSize: 20, fontWeight: 600, lineHeight: 1.3 },
@@ -536,7 +526,6 @@ export default function CartePublique() {
   const [bascule, setBascule] = React.useState(false);
   const [ouverte, setOuverte] = React.useState(null);
   const [feuille, setFeuille] = React.useState(null); // null | 'commande' | 'service'
-  const [texte, setTexte] = React.useState(false);
   const [indice, setIndice] = React.useState(true);
   const [commande, setCommande] = React.useState(null); // { slug, produits }
   const [panier, setPanier] = React.useState({});
@@ -687,7 +676,6 @@ export default function CartePublique() {
   async function choisirCarte(adr) {
     if (bascule || adr === donnees?.adresse) return;
     setBascule(true);
-    setTexte(false);
     await charger(adr, { suivre: false });
     setBascule(false);
     window.scrollTo({ top: 0 });
@@ -795,11 +783,6 @@ export default function CartePublique() {
             {sousTitre && <span style={s.nomCarte}>{sousTitre}</span>}
           </div>
           <div style={s.actions}>
-            {ordre.length > 0 && (
-              <button type="button" style={s.bascule} onClick={() => setTexte((v) => !v)} aria-pressed={texte}>
-                {texte ? t.voirCarte : t.versionTexte}
-              </button>
-            )}
             {mode === 'modal' && (
               <button type="button" style={s.fermerCarte} onClick={fermerFenetre} aria-label={t.fermerCarte}>×</button>
             )}
@@ -853,7 +836,7 @@ export default function CartePublique() {
       </header>
 
       <main style={barre ? { ...s.corps, paddingBottom: 104 } : s.corps} aria-busy={bascule}>
-        {!texte && donnees.pages.map((page, i) => (
+        {donnees.pages.map((page, i) => (
           <div key={page.id} style={s.page}>
             <img
               src={page.image}
@@ -885,25 +868,10 @@ export default function CartePublique() {
           </div>
         ))}
 
-        {texte && (
-          <div style={s.liste}>
-            {ordre.map(({ plat, fiche }) => {
-              const f = ficheClient(plat, donnees.recettes, donnees.accords, fiche, langue);
-              const n = f.rupture ? 0 : quantitePlat(plat.id);
-              return (
-                <button key={plat.id} type="button" style={s.ligne} onClick={(e) => ouvrir(plat.id, fiche, e.currentTarget)}>
-                  <span style={s.ligneNom}>{f.nom}{f.rupture ? ` ${t.epuiseCourt}` : ''}{n ? ` ${t.dansCommandeN(n)}` : ''}</span>
-                  {f.prix && <span style={s.lignePrix}>{f.prix}</span>}
-                </button>
-              );
-            })}
-          </div>
-        )}
-
         <p style={s.pied}>{t.prixChf} {t.allergiesCarte}</p>
       </main>
 
-      {indice && !texte && ordre.length > 0 && (
+      {indice && ordre.length > 0 && (
         <div
           className="carte-indice"
           style={barre ? { ...s.indice, bottom: `calc(${BAS} + 64px)` } : s.indice}

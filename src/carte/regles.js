@@ -82,8 +82,7 @@ export function ficheClient(plat, recettes, accordsParFiche, ficheId, langue = '
 }
 
 // Plats dans l'ordre de lecture de la carte (page par page, zone par zone),
-// chacun une fois : la version texte de la carte, pour les lecteurs d'écran
-// et pour qui préfère une liste.
+// chacun une fois. Sans plat posé sur la carte, pas d'indice « Touchez un plat ».
 export function platsEnOrdre(donnees) {
   const parId = new Map((donnees?.plats || []).map((p) => [p.id, p]));
   const vus = new Set();
