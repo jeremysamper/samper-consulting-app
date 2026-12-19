@@ -1,12 +1,12 @@
 import React from 'react';
 import { Fenetre, st } from './planningUi.jsx';
-import { MODELES_DEFAUT, TYPES_HORAIRE, formatDuree, heuresModele } from './planningModeles.js';
+import { MODELES_DEFAUT, TYPES_HORAIRE, formatDuree, heuresModele, refusModele } from './planningModeles.js';
 import { notifyLegacy } from '../../legacy/legacyApi.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Modèles d'horaires de l'établissement : nom, heures, pause, et un second
 // créneau pour une coupure. Ce sont les choix proposés quand on touche une case
-// du planning.
+// du planning. Un créneau peut finir après minuit (22:00 à 02:00) : refusModele.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const segmentVide = (typeShift = 'midi') => ({ typeShift, debut: '10:00', fin: '15:00', pause: 0 });
@@ -23,8 +23,8 @@ export default function ModelesModal({ modeles, personnalises, onEnregistrer, on
 
   const enregistrer = async (valeur) => {
     if (enCours) return;
-    const invalide = valeur.find(m => m.segments.some(s => !s.debut || !s.fin || s.fin <= s.debut));
-    if (invalide) { notifyLegacy(`« ${invalide.nom || 'Sans nom'} » : la fin doit suivre le début.`, 'warning'); return; }
+    const refus = valeur.map(refusModele).find(Boolean);
+    if (refus) { notifyLegacy(refus, 'warning'); return; }
     setEnCours(true);
     const { error } = await onEnregistrer(valeur);
     setEnCours(false);

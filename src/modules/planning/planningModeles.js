@@ -95,6 +95,21 @@ export const libelleModele = (m) => {
   return pause ? `${heures}, pause ${pause} min` : heures;
 };
 
+// Refus d'un modèle à l'enregistrement (ModelesModal.jsx), ou null quand il
+// peut partir. Une fin avant le début tombe le lendemain : 22:00 à 02:00 est
+// un service de nuit, comme dans dureeHoraire.js et chevauche ; la fonction
+// de base planning_modeles_remplacer l'accepte depuis la migration
+// 20261219_planning_modeles_nuit. Restent refusées une heure vide et une fin
+// égale au début : le créneau ne durerait rien.
+export const refusModele = (m) => {
+  const nom = String(m?.nom || '').trim();
+  const pour = nom ? `Pour « ${nom} »` : 'Pour un modèle sans nom';
+  const segments = m?.segments || [];
+  if (segments.some(s => !s?.debut || !s?.fin)) return `${pour}, indiquez l'heure de début et l'heure de fin.`;
+  if (segments.some(s => dureeMinutes(s.debut, s.fin) === 0)) return `${pour}, le début et la fin sont à la même heure. Changez l'une des deux.`;
+  return null;
+};
+
 // Fin d'un créneau en minutes depuis le début de son jour : son début plus sa
 // durée, pause non déduite, selon la règle de dureeHoraire.js. Une fin avant
 // le début tombe le lendemain (22:00 à 02:00 finit à 26:00, 18:00 à 00:00 à

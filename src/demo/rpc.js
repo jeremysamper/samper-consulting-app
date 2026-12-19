@@ -589,8 +589,21 @@ const RPC = {
     return db.pointage_codes.length < avant;
   },
 
+  // Mêmes refus que la fonction de base (migrations 20261010 et 20261219),
+  // avant tout effacement : heures HH:MM, fin différente du début (une fin
+  // avant le début est un service de nuit), type connu, pause entière, un ou
+  // deux créneaux, vingt modèles au plus. Le droit n'est pas rejoué ici.
   planning_modeles_remplacer(ctx, a) {
     const etab = a.p_etablissement_id || a.p_etab;
+    const heure = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
+    const creneauValide = (s) => heure.test(s?.debut ?? '') && heure.test(s?.fin ?? '') && s.fin !== s.debut
+      && ['midi', 'soir', 'longue', 'simple'].includes(s?.typeShift) && /^[0-9]{1,3}$/.test(String(s?.pause ?? '0'));
+    if (!Array.isArray(a.p_modeles)) throw new ErreurRpc('Liste de modèles invalide', '22023');
+    if (a.p_modeles.length > 20) throw new ErreurRpc('Vingt modèles au plus', '22023');
+    a.p_modeles.forEach((m) => {
+      if (!Array.isArray(m?.segments) || m.segments.length < 1 || m.segments.length > 2) throw new ErreurRpc('Un modèle a un ou deux créneaux', '22023');
+      if (!m.segments.every(creneauValide)) throw new ErreurRpc(`Créneau invalide dans « ${m.nom ?? ''} »`, '22023');
+    });
     ctx.db.planning_modeles = ctx.db.planning_modeles.filter((m) => m.etablissement_id !== etab);
     (a.p_modeles || []).forEach((m, i) => ctx.inserer('planning_modeles', { ...m, etablissement_id: etab, ordre: i }));
     return ctx.db.planning_modeles.filter((m) => m.etablissement_id === etab);
