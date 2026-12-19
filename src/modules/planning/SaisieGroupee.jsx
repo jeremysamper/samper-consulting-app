@@ -2,11 +2,10 @@ import React from 'react';
 import { accord, casesAbsentes } from './planningDuplication.js';
 import { alertLegacy, notifyLegacy } from '../../legacy/legacyApi.js';
 import { cleCase } from './planningGlisser.js';
-import { shiftsOverlap } from './planningAides.jsx';
 import { messageErreur } from '../../utils/messageErreur.js';
 import { Fenetre } from './planningUi.jsx';
 import { pls } from './Planning.styles.js';
-import { filetType, libelleModele, TYPES_HORAIRE } from './planningModeles.js';
+import { chevauche, filetType, libelleModele, TYPES_HORAIRE } from './planningModeles.js';
 import { encadreStyle, encadreTitreStyle } from '../../components/ui/index.jsx';
 import { calcHeures } from './soldesHeures.js';
 
@@ -82,11 +81,13 @@ export default function SaisieGroupee({
         for (const date of dates) {
           if (absents.has(cleCase(uid, date))) continue;
           for (const seg of segments) {
-            // Conflit = chevauchement horaire uniquement. Un horaire existant qui ne
-            // chevauche pas le nouveau créneau (ex. midi déjà posé, on ajoute le soir)
-            // est conservé → le service coupé reste possible. Un horaire déjà
+            // Conflit = chevauchement horaire uniquement (chevauche, la règle de
+            // la pose d'un modèle et du glisser : une fin après minuit compte
+            // jusqu'au lendemain). Un horaire existant qui ne chevauche pas le
+            // nouveau créneau (ex. midi déjà posé, on ajoute le soir) est
+            // conservé : le service coupé reste possible. Un horaire déjà
             // pointé n'est jamais remplacé.
-            const overlapping = indexEtab.duJour(uid, date).filter(s => shiftsOverlap(s.debut, s.fin, seg.debut, seg.fin));
+            const overlapping = indexEtab.duJour(uid, date).filter(s => chevauche(s.debut, s.fin, seg.debut, seg.fin));
             if (overlapping.length > 0) {
               if (batchConflictMode === 'skip' || overlapping.some(ex => ex.pointageDebut || ex.pointageFin)) { skipped += 1; continue; }
               // 'replace' : on ne supprime que les horaires qui se chevauchent
@@ -158,7 +159,7 @@ export default function SaisieGroupee({
     dates.forEach(date => {
       if (absents.has(cleCase(uid, date))) return;
       segs.forEach(seg => {
-        const chev = indexEtab.duJour(uid, date).filter(s => shiftsOverlap(s.debut, s.fin, seg.debut, seg.fin));
+        const chev = indexEtab.duJour(uid, date).filter(s => chevauche(s.debut, s.fin, seg.debut, seg.fin));
         if (chev.length) {
           conflictCount++;
           if (chev.some(s => s.pointageDebut || s.pointageFin)) pointesBloquants++;

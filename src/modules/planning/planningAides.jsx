@@ -13,14 +13,6 @@ export const roleFamily = (role) => {
   return 'autre';
 };
 
-// Détection de chevauchement horaire entre deux créneaux ('HH:MM').
-// Un service midi et un service soir ne se chevauchent pas → le service coupé
-// (double shift) reste possible ; seuls les créneaux qui se recouvrent réellement
-// sont traités comme un conflit. Bornes adjacentes (fin = début) = pas de conflit.
-export const timeToMin = (t) => {
-  const [h, m] = (t || '').split(':').map(Number);
-  return (h || 0) * 60 + (m || 0);
-};
 // Pied de grille (lot L5) : coût du jour arrondi au franc et part des
 // ventes, écrits comme la carte du coût (chfEntier et pctTexte de comptaUi).
 export const chfEntier = (v) => Math.round(Number(v) || 0).toLocaleString('fr-CH', { maximumFractionDigits: 0 });
@@ -51,9 +43,3 @@ export function ServiceAPourvoir({ shift, raison, qui, onOuvrir = null, style = 
 }
 
 export const DATE_ISO = /^\d{4}-\d{2}-\d{2}$/;
-
-export const shiftsOverlap = (aDebut, aFin, bDebut, bFin) => {
-  const aS = timeToMin(aDebut), aE = timeToMin(aFin);
-  const bS = timeToMin(bDebut), bE = timeToMin(bFin);
-  return aS < bE && bS < aE;
-};
