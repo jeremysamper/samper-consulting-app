@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   cleTraduction, versionsEnOrdre, languesAjoutables, versionFrancaise, adresseVersion, textesDesPlats, lotsATraduire,
-  estCopie, planCopie, planZonesParRang,
+  estCopie, planCopie, planZonesParRang, adresseDeCible, qrImprime,
 } from './versionsCarte.js';
 
 test('clé d\'une traduction : les quatre blancs de bord de btrim, rien d\'autre', () => {
@@ -155,4 +155,28 @@ test('zones par rang : une version sans zone reçoit toutes celles de la référ
   );
   assert.deepEqual(plan.zonesAjout.map((z) => [z.page_id, z.plat_id]), [['e1', 'a'], ['e1', null]]);
   assert.deepEqual([plan.zonesRetrait, plan.sansPage], [[], 0]);
+});
+
+test('adresseDeCible : seule une adresse /carte/ de l\'app compte', () => {
+  assert.equal(adresseDeCible('https://jouanet.com/carte/woodland-hiver'), 'woodland-hiver');
+  assert.equal(adresseDeCible('https://www.jouanet.com/carte/Woodland-Hiver/'), 'woodland-hiver');
+  assert.equal(adresseDeCible('https://samperconsulting-app.com/carte/woodland-hiver?t=x'), 'woodland-hiver');
+  assert.equal(adresseDeCible('https://woodlandvillage.ch/carte/woodland-hiver'), null);
+  assert.equal(adresseDeCible('http://jouanet.com/carte/woodland-hiver'), null);
+  assert.equal(adresseDeCible('https://jouanet.com/menu/woodland'), null);
+  assert.equal(adresseDeCible(null), null);
+});
+
+test('qrImprime : le QR permanent qui mène à une version de la carte', () => {
+  const liens = [
+    { code: 'reservation', nom: 'Réservation', type_cible: 'url', cible_url: 'https://woodlandvillage.ch/', actif: true },
+    { code: 'carte', nom: 'Carte', type_cible: 'url', cible_url: 'https://jouanet.com/carte/hiver', actif: true, maintenance: true },
+  ];
+  assert.deepEqual(qrImprime(liens, 'woodland', ['hiver', 'hiver-en']), {
+    url: 'https://jouanet.com/q/woodland/carte', nom: 'Carte', fichier: 'woodland-carte', adresse: 'hiver', maintenance: true,
+  });
+  assert.equal(qrImprime(liens, 'woodland', ['hiver-en'])?.url, undefined);
+  assert.equal(qrImprime(liens, null, ['hiver']), null);
+  assert.equal(qrImprime([{ ...liens[1], actif: false }], 'woodland', ['hiver']), null);
+  assert.equal(qrImprime([{ ...liens[1], type_cible: 'carte_digitale' }], 'woodland', ['hiver']), null);
 });

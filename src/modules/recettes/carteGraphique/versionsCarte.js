@@ -8,6 +8,7 @@
 // espaces insécables et ne trouverait plus la ligne.
 // ─────────────────────────────────────────────────────────────────────────────
 import { LANGUES } from '../../../carte/langues.js';
+import { ORIGINE_PUBLIQUE } from './zones.js';
 
 export const cleTraduction = (texte) => String(texte ?? '').replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, '');
 
@@ -147,4 +148,37 @@ export function planZonesParRang(reference, version, nouvelId) {
     alignerZones(siennes, zonesV.filter((z) => z.page_id === vp.id), vp.id, plan, nouvelId);
   });
   return plan;
+}
+
+// ─── QR imprimé (QR permanent de la maison) ───
+// Un QR permanent (/q/<espace>/<code>, Réglages, Carte digitale et QR codes)
+// dont la destination est l'adresse d'une version de cette carte : c'est lui
+// qui est imprimé sur la carte papier. L'éditeur le montre à la place d'un QR
+// neuf. Seules les adresses de l'app comptent (jouanet.com et l'ancien
+// domaine, qui y mène).
+const DOMAINES_APP = /^(www\.)?(jouanet\.com|samperconsulting-app\.com)$/i;
+
+export function adresseDeCible(cible) {
+  try {
+    const u = new URL(String(cible || ''));
+    if (u.protocol !== 'https:' || !DOMAINES_APP.test(u.hostname)) return null;
+    const m = u.pathname.match(/^\/carte\/([a-z0-9-]+)\/?$/i);
+    return m ? m[1].toLowerCase() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function qrImprime(liens, espace, adresses) {
+  if (!espace || !Array.isArray(liens)) return null;
+  const voulues = new Set((adresses || []).filter(Boolean).map((a) => String(a).toLowerCase()));
+  const lien = liens.find((l) => l?.type_cible === 'url' && l.actif !== false && voulues.has(adresseDeCible(l.cible_url)));
+  if (!lien) return null;
+  return {
+    url: `${ORIGINE_PUBLIQUE}/q/${espace}/${lien.code}`,
+    nom: lien.nom || lien.code,
+    fichier: `${espace}-${lien.code}`,
+    adresse: adresseDeCible(lien.cible_url),
+    maintenance: lien.maintenance === true,
+  };
 }

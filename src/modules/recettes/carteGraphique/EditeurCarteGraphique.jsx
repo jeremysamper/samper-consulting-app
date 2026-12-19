@@ -23,11 +23,12 @@ import {
 } from './carteGraphiqueService.js';
 import {
   adresseVersion, languesAjoutables, lotsATraduire, textesDesPlats, versionFrancaise, versionsEnOrdre,
-  estCopie, planCopie, planZonesParRang,
+  estCopie, planCopie, planZonesParRang, qrImprime,
 } from './versionsCarte.js';
 import { PLAGES_MAX, libellePlage, plageValide } from '../../../commande/regles.js';
 import { LANGUES, NOMS_LANGUES } from '../../../carte/langues.js';
 import { translateTexts } from '../../../services/translationService.js';
+import { lireQrMaison } from '../../../qr/liensQrService.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Carte interactive : l'éditeur, dans Cartes & Recettes (lots 0 et 1).
@@ -363,6 +364,8 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
   const [nomVersion, setNomVersion] = React.useState('');
   // La langue que les autres versions sont en train de recevoir.
   const [synchro, setSynchro] = React.useState('');
+  // Les QR permanents de la maison : celui qui mène ici est le QR imprimé.
+  const [qrMaison, setQrMaison] = React.useState(null);
   const fichierAjout = React.useRef(null);
   const fichierRemplacement = React.useRef(null);
   const fichierRelecture = React.useRef(null);
@@ -390,6 +393,14 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
   }, [etabId, carte?.id, carte?.nom, etablissement?.nom]);
 
   React.useEffect(() => { charger(); }, [charger]);
+
+  // Lecture en échec : l'éditeur montre le QR de l'adresse, comme avant.
+  React.useEffect(() => {
+    let vivant = true;
+    if (!etabId) return undefined;
+    lireQrMaison(etabId).then((r) => { if (vivant && !r.erreur) setQrMaison(r); }).catch(() => {});
+    return () => { vivant = false; };
+  }, [etabId]);
 
   const langueVersion = cg?.langue || 'fr';
   const cgId = cg?.id || null;
@@ -426,6 +437,12 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
   }, [recherche, platsCarte, platsMaison]);
   const url = cg?.adresse ? urlCarte(cg.adresse, window.location.origin) : '';
   const publiee = cg?.statut === 'publiee';
+  const imprime = React.useMemo(
+    () => qrImprime(qrMaison?.liens, qrMaison?.espace?.espace, (versions.length ? versions : [cg]).map((v) => v?.adresse)),
+    [qrMaison, versions, cg],
+  );
+  // Le QR à montrer, à télécharger et à copier : l'imprimé s'il mène ici.
+  const lienQr = imprime?.url || url;
 
   // Propositions encore ouvertes : un plat qui a reçu une zone depuis le
   // relevé, ou une page supprimée, retire la sienne.
@@ -739,7 +756,7 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
   };
 
   const copierLien = async () => {
-    try { await navigator.clipboard.writeText(url); notify('Lien copié.', 'success'); } catch { notify('Le lien n\'a pas pu être copié.', 'error'); }
+    try { await navigator.clipboard.writeText(lienQr); notify('Lien copié.', 'success'); } catch { notify('Le lien n\'a pas pu être copié.', 'error'); }
   };
 
   // ─── Langues (lot 4) ───
@@ -1328,6 +1345,9 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
               ? 'La carte est en ligne. Le QR code reste le même quand vous modifiez les zones ou remplacez une page.'
               : 'La carte n\'est pas encore en ligne. Choisissez son adresse, puis publiez-la.'}
           </p>
+          {imprime && !publiee && (
+            <p style={es.texte}>Le QR « {imprime.nom} » imprimé sur vos cartes mènera à cette carte dès sa publication.</p>
+          )}
           <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <span style={es.libelle}>Adresse de la carte</span>
             <Input
@@ -1339,6 +1359,11 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
             />
           </label>
           {!adresseValide(adresse) && adresse && <p style={es.alerte}>3 à 40 signes, sans trait d'union au début ni à la fin.</p>}
+          {imprime && imprime.adresse === cg?.adresse && adresse !== cg?.adresse && (
+            <p style={es.alerte}>
+              Le QR « {imprime.nom} » imprimé sur vos cartes mène à l'adresse actuelle. Si vous la changez, changez aussi sa destination dans Réglages, Carte digitale et QR codes.
+            </p>
+          )}
           <div style={es.barre}>
             {(!publiee || adresse !== cg?.adresse) && (
               <Btn variant="primary" disabled={publication || !adresseValide(adresse)} onClick={lancerPublication}>
@@ -1393,10 +1418,20 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
           )}
           {publiee && url && (
             <>
-              <div style={es.qr}><QrLien texte={url} taille={176} label={`QR code de la carte ${cg.nom}`} /></div>
-              <a href={url} target="_blank" rel="noopener noreferrer" style={es.lien} data-no-translate="">{url}</a>
+              <div style={es.qr}><QrLien texte={lienQr} taille={176} label={`QR code de la carte ${cg.nom}`} /></div>
+              {imprime && (
+                <p style={es.texte}>
+                  C'est le QR « {imprime.nom} » imprimé sur vos cartes.{versions.length > 1 ? ' Il ouvre cette carte dans la langue du téléphone.' : ' Il ouvre cette carte.'}
+                </p>
+              )}
+              {imprime?.maintenance && (
+                <p style={es.alerte}>
+                  Ce QR est en maintenance : les clients voient « En cours de maintenance ». Coupez la maintenance dans Réglages, Carte digitale et QR codes.
+                </p>
+              )}
+              <a href={lienQr} target="_blank" rel="noopener noreferrer" style={es.lien} data-no-translate="">{lienQr}</a>
               <div style={es.barre}>
-                <Btn small onClick={() => telechargerQr(url, cg.adresse).catch(() => notify('Le QR code n\'a pas pu être créé.', 'error'))}>Télécharger le QR code</Btn>
+                <Btn small onClick={() => telechargerQr(lienQr, imprime?.fichier || cg.adresse).catch(() => notify('Le QR code n\'a pas pu être créé.', 'error'))}>Télécharger le QR code</Btn>
                 <Btn small onClick={copierLien}>Copier le lien</Btn>
               </div>
               <DiffusionCarte etablissement={etablissement} adresse={cg.adresse} peutChangerQr={peutChangerQr} />
