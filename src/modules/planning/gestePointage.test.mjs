@@ -2,7 +2,7 @@
 // planning) : bascule de la carte et deux confirmations.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { confirmationAvant, confirmationDepart, confirmationHorsPlanning, gesteDuJour, heureBascule } from './gestePointage.js';
+import { confirmationAvant, confirmationDepart, confirmationHorsPlanning, gesteDuJour, heureBascule, textesConfirmation } from './gestePointage.js';
 
 const min = (t) => { const [a, b] = t.split(':').map(Number); return a * 60 + b; };
 const h = (id, debut, fin, pointageDebut = null, pointageFin = null, extra = {}) => ({ id, debut, fin, pointageDebut, pointageFin, ...extra });
@@ -80,4 +80,24 @@ test('confirmationAvant : rien pour une arrivée prévue', () => {
   assert.equal(confirmationAvant({ action: 'arrivee', shift: h('t', '18:00', '22:00') }, jour, min('17:22')), null);
   assert.deepEqual(confirmationAvant({ action: 'horsPlanning' }, jour, min('17:22')), { type: 'horsPlanning', heure: '17:21' });
   assert.deepEqual(confirmationAvant({ action: 'depart', shift: h('t', '18:00', '22:00', '17:58') }, jour, min('18:00')), { type: 'depart', heure: '17:58' });
+});
+
+test('textesConfirmation : chaque pointage, pour soi ou pour quelqu\'un d\'autre', () => {
+  const arrivee = textesConfirmation({ type: 'arrivee' });
+  assert.equal(arrivee.oui, 'Pointer mon arrivée');
+  assert.equal(arrivee.titre, 'Pointer votre arrivée ?');
+  assert.equal(arrivee.rappel, null);
+  assert.equal(textesConfirmation({ type: 'depart' }).oui, 'Pointer mon départ');
+  assert.equal(textesConfirmation({ type: 'horsPlanning' }).oui, 'Pointer mon arrivée');
+  assert.match(textesConfirmation({ type: 'horsPlanning' }).phrase, /hors planning/);
+  assert.equal(textesConfirmation({ type: 'arrivee', pourMoi: false }).oui, 'Pointer son arrivée');
+  assert.equal(textesConfirmation({ type: 'depart', pourMoi: false }).titre, 'Pointer le départ de cette personne ?');
+  // Les rappels du lot D restent dans la même fenêtre.
+  assert.equal(textesConfirmation({ type: 'depart', rappel: { type: 'depart', heure: '17:58' } }).rappel, 'Vous avez pointé votre arrivée à');
+  assert.equal(textesConfirmation({ type: 'horsPlanning', rappel: { type: 'horsPlanning', heure: '17:21' } }).rappel, 'Vous avez pointé votre départ à');
+  assert.equal(textesConfirmation({ type: 'inconnu' }), null);
+  // Aucune heure de l'appareil n'est présentée comme l'heure enregistrée.
+  for (const t of ['arrivee', 'depart', 'horsPlanning']) {
+    assert.doesNotMatch(Object.values(textesConfirmation({ type: t })).filter(Boolean).join(' '), /\d{1,2}:\d{2}/);
+  }
 });

@@ -9063,6 +9063,18 @@ export const UI_GLOSSARY_DE = {
   "Vous avez pointé votre départ à": "Sie haben Ihren Weggang gestempelt um",
   "Voulez-vous pointer une nouvelle arrivée, hors planning ?": "Möchten Sie eine neue Ankunft stempeln, ausserhalb des Dienstplans?",
   "Pointer l'arrivée": "Ankunft stempeln",
+  // Bestätigung jedes Stempelns (19.12.2026)
+  "Pointer votre arrivée ?": "Ankunft stempeln?",
+  "Pointer l'arrivée de cette personne ?": "Ankunft dieser Person stempeln?",
+  "Pointer le départ de cette personne ?": "Weggang dieser Person stempeln?",
+  "Pointer son arrivée": "Ankunft der Person stempeln",
+  "Pointer son départ": "Weggang der Person stempeln",
+  "Vous allez pointer votre arrivée.": "Sie stempeln jetzt Ihre Ankunft.",
+  "Vous allez pointer votre départ.": "Sie stempeln jetzt Ihren Weggang.",
+  "Vous allez pointer une arrivée hors planning. Elle sera ajoutée au planning du jour.": "Sie stempeln eine Ankunft ausserhalb des Dienstplans. Sie wird dem Dienstplan des Tages hinzugefügt.",
+  "Vous allez pointer l'arrivée de cette personne.": "Sie stempeln jetzt die Ankunft dieser Person.",
+  "Vous allez pointer le départ de cette personne.": "Sie stempeln jetzt den Weggang dieser Person.",
+  "L'heure enregistrée sera celle de votre confirmation.": "Gespeichert wird die Uhrzeit Ihrer Bestätigung.",
   // Pointage à vérifier, écrans du Planning (lot D)
   "Corriger manuellement": "Manuell korrigieren",
   // Correction du pointage : départ après minuit

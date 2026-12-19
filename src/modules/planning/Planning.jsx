@@ -390,7 +390,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
   const {
     pointerArrivee, pointerDepart, pointerHorsPlanning, resetPointage
   } = actionsPointage({
-    demander: confirmationPointage.demander, etabId, horsPlanningEnCoursRef, legacySB, maison,
+    demander: confirmationPointage.demander, etabId, horsPlanningEnCoursRef, legacySB, maison, nomDe,
     planningEtab, punchEnCoursRef, setPlanning, setSelectedShift, user
   });
 

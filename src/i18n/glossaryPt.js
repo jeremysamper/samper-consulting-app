@@ -8857,6 +8857,18 @@ export const UI_GLOSSARY_PT = {
   "Vous avez pointé votre départ à": "Registou a sua saída às",
   "Voulez-vous pointer une nouvelle arrivée, hors planning ?": "Quer registar uma nova entrada, fora da escala?",
   "Pointer l'arrivée": "Registar a entrada",
+  // Confirmação de cada registo de ponto (19.12.2026)
+  "Pointer votre arrivée ?": "Registar a sua entrada?",
+  "Pointer l'arrivée de cette personne ?": "Registar a entrada desta pessoa?",
+  "Pointer le départ de cette personne ?": "Registar a saída desta pessoa?",
+  "Pointer son arrivée": "Registar a entrada dela",
+  "Pointer son départ": "Registar a saída dela",
+  "Vous allez pointer votre arrivée.": "Vai registar a sua entrada.",
+  "Vous allez pointer votre départ.": "Vai registar a sua saída.",
+  "Vous allez pointer une arrivée hors planning. Elle sera ajoutée au planning du jour.": "Vai registar uma entrada fora da escala. Será adicionada à escala do dia.",
+  "Vous allez pointer l'arrivée de cette personne.": "Vai registar a entrada desta pessoa.",
+  "Vous allez pointer le départ de cette personne.": "Vai registar a saída desta pessoa.",
+  "L'heure enregistrée sera celle de votre confirmation.": "A hora registada será a da sua confirmação.",
   // Pointage à vérifier, écrans du Planning (lot D)
   "Corriger manuellement": "Corrigir manualmente",
   // Correction du pointage : départ après minuit

@@ -9134,6 +9134,18 @@ export const UI_GLOSSARY = {
   "Vous avez pointé votre départ à": "You clocked out at",
   "Voulez-vous pointer une nouvelle arrivée, hors planning ?": "Do you want to clock in again, off schedule?",
   "Pointer l'arrivée": "Clock in",
+  // Confirmation de chaque pointage (19.12.2026)
+  "Pointer votre arrivée ?": "Clock in?",
+  "Pointer l'arrivée de cette personne ?": "Clock this person in?",
+  "Pointer le départ de cette personne ?": "Clock this person out?",
+  "Pointer son arrivée": "Clock them in",
+  "Pointer son départ": "Clock them out",
+  "Vous allez pointer votre arrivée.": "You are about to clock in.",
+  "Vous allez pointer votre départ.": "You are about to clock out.",
+  "Vous allez pointer une arrivée hors planning. Elle sera ajoutée au planning du jour.": "You are about to clock in off schedule. It will be added to today's schedule.",
+  "Vous allez pointer l'arrivée de cette personne.": "You are about to clock this person in.",
+  "Vous allez pointer le départ de cette personne.": "You are about to clock this person out.",
+  "L'heure enregistrée sera celle de votre confirmation.": "The time recorded will be the time you confirm.",
   // Pointage à vérifier, écrans du Planning (lot D)
   "Corriger manuellement": "Correct manually",
   // Correction du pointage : départ après minuit

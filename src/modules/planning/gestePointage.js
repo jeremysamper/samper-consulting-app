@@ -17,7 +17,8 @@
 //     tombe sous la règle du pointage à vérifier (pointageRegles.js) ;
 //   - sinon l'arrivée du premier horaire sans arrivée ;
 //   - sinon aucun : l'arrivée hors planning, offerte par l'écran.
-// Une confirmation, seulement dans deux cas :
+// Chaque pointage demande une confirmation (19.12.2026, textesConfirmation).
+// Elle porte un rappel dans deux cas :
 //   - un départ moins de 10 minutes après l'arrivée du même horaire ;
 //   - une arrivée hors planning moins de 10 minutes après le dernier départ
 //     pointé du jour (un départ clos d'office n'a pas été pointé).
@@ -100,4 +101,34 @@ export function confirmationAvant(geste, shifts, maintenant) {
   if (geste?.action === 'depart') return confirmationDepart(geste.shift, maintenant);
   if (geste?.action === 'horsPlanning') return confirmationHorsPlanning(shifts, maintenant);
   return null;
+}
+
+// Textes de la fenêtre qui précède chaque pointage (ConfirmationPointage.jsx),
+// ou null pour un type inconnu :
+//   type : 'arrivee', 'depart' ou 'horsPlanning' ;
+//   pourMoi : la personne pointe pour elle-même (sinon la direction pointe
+//     pour quelqu'un d'autre, dont la fenêtre affiche le nom) ;
+//   rappel : ce que rend confirmationDepart ou confirmationHorsPlanning.
+// L'heure enregistrée n'y figure pas : la base la pose à l'envoi.
+export function textesConfirmation({ type, pourMoi = true, rappel = null } = {}) {
+  const depart = type === 'depart';
+  if (!depart && type !== 'arrivee' && type !== 'horsPlanning') return null;
+  let phrase;
+  if (!pourMoi) phrase = depart ? 'Vous allez pointer le départ de cette personne.' : "Vous allez pointer l'arrivée de cette personne.";
+  else if (type === 'horsPlanning') phrase = 'Vous allez pointer une arrivée hors planning. Elle sera ajoutée au planning du jour.';
+  else phrase = depart ? 'Vous allez pointer votre départ.' : 'Vous allez pointer votre arrivée.';
+  let texteRappel = null;
+  if (rappel?.heure && rappel.type === 'depart') texteRappel = 'Vous avez pointé votre arrivée à';
+  if (rappel?.heure && rappel.type === 'horsPlanning') texteRappel = 'Vous avez pointé votre départ à';
+  return {
+    titre: pourMoi
+      ? (depart ? 'Pointer votre départ ?' : 'Pointer votre arrivée ?')
+      : (depart ? 'Pointer le départ de cette personne ?' : "Pointer l'arrivée de cette personne ?"),
+    phrase,
+    rappel: texteRappel,
+    heure: "L'heure enregistrée sera celle de votre confirmation.",
+    oui: pourMoi
+      ? (depart ? 'Pointer mon départ' : 'Pointer mon arrivée')
+      : (depart ? 'Pointer son départ' : 'Pointer son arrivée'),
+  };
 }

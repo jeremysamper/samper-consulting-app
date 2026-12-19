@@ -9114,6 +9114,18 @@ export const UI_GLOSSARY_ES = {
   "Vous avez pointé votre départ à": "Ha fichado su salida a las",
   "Voulez-vous pointer une nouvelle arrivée, hors planning ?": "¿Quiere fichar una nueva entrada, fuera de la planificación?",
   "Pointer l'arrivée": "Fichar la entrada",
+  // Confirmación de cada fichaje (19.12.2026)
+  "Pointer votre arrivée ?": "¿Fichar su entrada?",
+  "Pointer l'arrivée de cette personne ?": "¿Fichar la entrada de esta persona?",
+  "Pointer le départ de cette personne ?": "¿Fichar la salida de esta persona?",
+  "Pointer son arrivée": "Fichar su entrada",
+  "Pointer son départ": "Fichar su salida",
+  "Vous allez pointer votre arrivée.": "Va a fichar su entrada.",
+  "Vous allez pointer votre départ.": "Va a fichar su salida.",
+  "Vous allez pointer une arrivée hors planning. Elle sera ajoutée au planning du jour.": "Va a fichar una entrada fuera de la planificación. Se añadirá a la planificación del día.",
+  "Vous allez pointer l'arrivée de cette personne.": "Va a fichar la entrada de esta persona.",
+  "Vous allez pointer le départ de cette personne.": "Va a fichar la salida de esta persona.",
+  "L'heure enregistrée sera celle de votre confirmation.": "La hora registrada será la de su confirmación.",
   // Pointage à vérifier, écrans du Planning (lot D)
   "Corriger manuellement": "Corregir manualmente",
   // Correction du pointage : départ après minuit

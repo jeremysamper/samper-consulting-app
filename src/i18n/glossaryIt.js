@@ -8862,6 +8862,18 @@ export const UI_GLOSSARY_IT = {
   "Vous avez pointé votre départ à": "Ha timbrato la sua uscita alle",
   "Voulez-vous pointer une nouvelle arrivée, hors planning ?": "Vuole timbrare un nuovo arrivo, fuori piano?",
   "Pointer l'arrivée": "Timbra l'arrivo",
+  // Conferma di ogni timbratura (19.12.2026)
+  "Pointer votre arrivée ?": "Timbrare il suo arrivo?",
+  "Pointer l'arrivée de cette personne ?": "Timbrare l'arrivo di questa persona?",
+  "Pointer le départ de cette personne ?": "Timbrare l'uscita di questa persona?",
+  "Pointer son arrivée": "Timbra il suo arrivo",
+  "Pointer son départ": "Timbra la sua uscita",
+  "Vous allez pointer votre arrivée.": "Sta per timbrare il suo arrivo.",
+  "Vous allez pointer votre départ.": "Sta per timbrare la sua uscita.",
+  "Vous allez pointer une arrivée hors planning. Elle sera ajoutée au planning du jour.": "Sta per timbrare un arrivo fuori piano. Sarà aggiunto al piano del giorno.",
+  "Vous allez pointer l'arrivée de cette personne.": "Sta per timbrare l'arrivo di questa persona.",
+  "Vous allez pointer le départ de cette personne.": "Sta per timbrare l'uscita di questa persona.",
+  "L'heure enregistrée sera celle de votre confirmation.": "L'ora registrata sarà quella della sua conferma.",
   // Pointage à vérifier, écrans du Planning (lot D)
   "Corriger manuellement": "Correggi manualmente",
   // Correction du pointage : départ après minuit

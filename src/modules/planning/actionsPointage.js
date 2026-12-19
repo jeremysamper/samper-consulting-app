@@ -9,17 +9,20 @@ import { zurichNowMinutes, zurichToday } from '../../utils/zurichTime.js';
 // Gestes du pointage (lot E : sortis de Planning.jsx) : arrivée, départ,
 // arrivée hors planning et remise à zéro, refaits à chaque rendu comme avant.
 //
-// Confirmations (lot D, gestePointage.js), sur ce qu'on pointe pour soi
-// (« votre arrivée ») : un départ moins de 10 minutes après l'arrivée du même
-// horaire, une arrivée hors planning moins de 10 minutes après le dernier
-// départ pointé du jour. demander (useConfirmationPointage) rend true pour
-// pointer. Rien ne part avant la réponse, ni appel ni affichage optimiste, et
-// le verrou du geste reste pris pendant la question. Pointer pour quelqu'un
-// d'autre (direction, compte partagé) garde le geste d'avant.
+// Confirmation de chaque pointage (ConfirmationPointage.jsx) : la fenêtre
+// nomme la personne, pour soi (« Pointer mon arrivée ») ou pour quelqu'un
+// d'autre (direction, compte partagé : « Pointer son arrivée »). Sur ce
+// qu'on pointe pour soi, elle porte le rappel du lot D (gestePointage.js) :
+// un départ moins de 10 minutes après l'arrivée du même horaire, une arrivée
+// hors planning moins de 10 minutes après le dernier départ pointé du jour.
+// demander (useConfirmationPointage) rend true pour pointer. Rien ne part
+// avant la réponse, ni appel ni affichage optimiste, et le verrou du geste
+// reste pris pendant la question.
 export function actionsPointage({
-  demander = null, etabId, horsPlanningEnCoursRef, legacySB, maison, planningEtab = [], punchEnCoursRef,
+  demander = null, etabId, horsPlanningEnCoursRef, legacySB, maison, nomDe = null, planningEtab = [], punchEnCoursRef,
   setPlanning, setSelectedShift, user
 }) {
+  const nomPour = (userId) => (nomDe ? nomDe(userId) : '') || '';
   const nowTime = () => {
     const n = new Date();
     return `${String(n.getHours()).padStart(2,'0')}:${String(n.getMinutes()).padStart(2,'0')}`;
@@ -46,9 +49,10 @@ export function actionsPointage({
     if (punchEnCoursRef.current.has(cle)) return;
     punchEnCoursRef.current.add(cle);
     try {
-      if (type === 'depart' && demander && shift.userId === user?.id) {
-        const conf = confirmationDepart(shift, zurichNowMinutes());
-        if (conf && !(await demander(conf))) return;
+      if (demander) {
+        const pourMoi = shift.userId === user?.id;
+        const rappel = type === 'depart' && pourMoi ? confirmationDepart(shift, zurichNowMinutes()) : null;
+        if (!(await demander({ type, nom: nomPour(shift.userId), pourMoi, rappel }))) return;
       }
       if (!legacySB) {
         // Mode démo sans bridge : comportement historique conservé.
@@ -95,8 +99,8 @@ export function actionsPointage({
       if (demander) {
         const jour = zurichToday();
         const miens = planningEtab.filter(s => s.userId === user.id && s.date === jour);
-        const conf = confirmationHorsPlanning(miens, zurichNowMinutes());
-        if (conf && !(await demander(conf))) return;
+        const rappel = confirmationHorsPlanning(miens, zurichNowMinutes());
+        if (!(await demander({ type: 'horsPlanning', nom: nomPour(user.id), rappel }))) return;
       }
       const provisoire = horaireHorsPlanning({ etablissementId: etabId, userId: user.id, date: zurichToday() });
       setPlanning(prev => [...prev, provisoire]);
