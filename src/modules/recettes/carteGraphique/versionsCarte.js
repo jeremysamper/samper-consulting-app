@@ -103,11 +103,25 @@ export function planFichesSalle(zones, platsParId, proposer) {
   return { maj, sansFiche: [...sans].filter(Boolean).sort((a, b) => a.localeCompare(b, 'fr')) };
 }
 
-// Les lots envoyés au traducteur : 40 textes au plus par appel.
-export function lotsATraduire(sources, taille = 40) {
+// Les lots envoyés au traducteur : 40 textes au plus par appel, et 3000
+// caractères au plus (20.12.2026) : les descriptions des fiches salle sont
+// longues, et une réponse coupée perdrait tout le lot. Un texte plus long
+// part seul.
+export function lotsATraduire(sources, taille = 40, maxCaracteres = 3000) {
   const liste = [...new Set((sources || []).filter(Boolean))];
   const lots = [];
-  for (let i = 0; i < liste.length; i += taille) lots.push(liste.slice(i, i + taille));
+  let lot = [];
+  let caracteres = 0;
+  liste.forEach((texte) => {
+    if (lot.length && (lot.length >= taille || caracteres + texte.length > maxCaracteres)) {
+      lots.push(lot);
+      lot = [];
+      caracteres = 0;
+    }
+    lot.push(texte);
+    caracteres += texte.length;
+  });
+  if (lot.length) lots.push(lot);
   return lots;
 }
 

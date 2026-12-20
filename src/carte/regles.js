@@ -75,7 +75,6 @@ export function ficheClient(plat, recettes, accordsParFiche, ficheId, langue = '
     nom: String(plat.nom || '').trim(),
     description: String((ficheId && fichesParId?.[ficheId]?.description) || plat.description || '').trim(),
     prix: prixCarte(plat.prix),
-    photo: plat.photo || null,
     rupture: plat.rupture === true,
     allergenes,
     sansFiche: a.sansFiche,

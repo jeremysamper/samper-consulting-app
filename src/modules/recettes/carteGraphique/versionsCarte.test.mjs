@@ -58,6 +58,12 @@ test('lots de 40 textes au plus, sans doublon', () => {
   assert.deepEqual(lotsATraduire([...sources, 't1', '']).map((l) => l.length), [40, 40, 15]);
 });
 
+test('lots bornés en caractères : une longue description ne coupe pas la réponse', () => {
+  const longues = Array.from({ length: 10 }, (_, i) => `${i}`.padEnd(1000, 'x'));
+  assert.deepEqual(lotsATraduire(longues).map((l) => l.length), [3, 3, 3, 1]);
+  assert.deepEqual(lotsATraduire(['a'.repeat(5000), 'b']).map((l) => l.length), [1, 1]);
+});
+
 test('copie : une version sans image à son nom suit la référence', () => {
   const ref = 'https://x.supabase.co/storage/v1/object/public/recette-photos/e1/carte-aaa-1-1-2.webp';
   const sienne = 'https://x.supabase.co/storage/v1/object/public/recette-photos/e1/carte-bbb-1-1-2.webp';

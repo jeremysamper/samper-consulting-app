@@ -19,7 +19,8 @@ import {
 //
 // La vraie carte de la maison, page par page, en images. Des zones invisibles
 // posées sur les plats ouvrent la fiche du plat (feuille qui monte du bas) :
-// photo, prix, description, allergènes calculés depuis les recettes, accords.
+// prix, description, allergènes calculés depuis les recettes, accords. Pas de
+// photo du plat (décision de Jérémy du 20.12.2026) : la carte est l'image.
 // Les zones sont en pourcentage de leur page : le zoom du téléphone les garde
 // sur les plats. Seule la carte envoyée par la maison s'affiche, avec son
 // vrai design : pas de version texte. Chaque zone porte le nom de son plat,
@@ -157,7 +158,6 @@ const s = {
     position: 'relative', width: '100%', maxWidth: 560, maxHeight: '88vh', overflowY: 'auto', background: 'var(--surface)',
     borderRadius: '24px 24px 0 0', paddingBottom: BAS, boxShadow: '0 -8px 32px rgba(15,18,23,0.18)',
   },
-  photo: { display: 'block', width: '100%', aspectRatio: '16 / 10', objectFit: 'cover', background: 'var(--fond)' },
   ficheCorps: { padding: '18px 20px 4px', display: 'flex', flexDirection: 'column', gap: 14 },
   ficheTete: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, paddingRight: 44 },
   ficheNom: { fontSize: 22, fontWeight: 600, lineHeight: 1.25, margin: 0, overflowWrap: 'anywhere' },
@@ -270,7 +270,6 @@ function FicheClient({ t, fiche, articles, panier, onPlus, onMoins, onFermer }) 
   const dans = articles.reduce((n, a) => n + quantiteDe(panier, a.id), 0);
   return (
     <Feuille titreId="fiche-nom" onFermer={onFermer} libelleFermer={t.fermerFiche}>
-      {fiche.photo && <img src={fiche.photo} alt="" style={s.photo} />}
       <div style={s.ficheCorps}>
         <div style={s.ficheTete}>
           <h2 id="fiche-nom" style={s.ficheNom}>{fiche.nom}</h2>

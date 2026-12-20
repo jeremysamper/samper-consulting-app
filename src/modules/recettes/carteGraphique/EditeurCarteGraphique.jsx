@@ -345,6 +345,7 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
   const [pages, setPages] = React.useState([]);
   const [zones, setZones] = React.useState([]);
   const [fiches, setFiches] = React.useState([]);
+  const [fichesLues, setFichesLues] = React.useState(false);
   const [pageIdx, setPageIdx] = React.useState(0);
   const [selection, setSelection] = React.useState(null);
   const [trace, setTrace] = React.useState(false);
@@ -427,7 +428,10 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
     let vivant = true;
     const db = dbService.getDb();
     if (!db?.listFichesSalle || !etabId) return undefined;
-    Promise.resolve(db.listFichesSalle(etabId)).then((l) => { if (vivant) setFiches(Array.isArray(l) ? l : []); }).catch(() => {});
+    Promise.resolve(db.listFichesSalle(etabId))
+      .then((l) => { if (vivant) setFiches(Array.isArray(l) ? l : []); })
+      .catch(() => {})
+      .finally(() => { if (vivant) setFichesLues(true); });
     return () => { vivant = false; };
   }, [etabId]);
 
@@ -864,15 +868,70 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
     }
     const manquants = sources.filter((src) => !lues.get(src));
     const resultats = new Map();
+    // Un lot refusé par le traducteur n'emporte pas les autres : ses textes
+    // restent en français et comptent dans « restent ». Rien de traduit du
+    // tout : l'erreur du traducteur remonte.
+    let refus = null;
     for (const lot of lotsATraduire(nomFr ? [...manquants, nomFr] : manquants)) {
-      const sortie = await translateTexts(lot, langue);
-      lot.forEach((src, i) => { if (sortie[i]) resultats.set(src, sortie[i]); });
+      try {
+        const sortie = await translateTexts(lot, langue);
+        lot.forEach((src, i) => { if (sortie[i]) resultats.set(src, sortie[i]); });
+      } catch (e) {
+        refus = e;
+      }
     }
+    if (refus && !resultats.size) throw refus;
     const paires = manquants.filter((src) => resultats.has(src)).map((src) => [src, resultats.get(src)]);
     const { error } = await ecrireTraductions(etabId, langue, paires);
     if (error) throw error;
-    return { restent: manquants.length - paires.length, nom: nomFr ? resultats.get(nomFr) || '' : '' };
+    return { restent: manquants.length - paires.length, traduits: paires.length, nom: nomFr ? resultats.get(nomFr) || '' : '' };
   };
+
+  // Traduction automatique (20.12.2026, demande de Jérémy) : à l'ouverture
+  // de l'éditeur et après chaque changement des textes de la carte (plats,
+  // fiches salle reliées, leurs descriptions et leurs accords), ce qui
+  // manque est traduit dans chaque autre langue de la carte, sans clic. Une
+  // langue complète ne coûte qu'une lecture. Une traduction corrigée à la
+  // main n'est jamais remplacée. Rien ne part pendant une publication.
+  const autoTraduction = React.useRef({ faite: '', enCours: false });
+  const [relanceTraduction, setRelanceTraduction] = React.useState(0);
+  const languesAutres = React.useMemo(
+    () => [...new Set(versions.map((v) => v.langue || 'fr'))].filter((l) => l !== 'fr').sort().join(','),
+    [versions],
+  );
+  const cleTextes = React.useMemo(() => textesPlats.map((x) => x.source).join('\n'), [textesPlats]);
+  React.useEffect(() => {
+    if (!etabId || !fichesLues || !languesAutres || !cleTextes || publication) return undefined;
+    const cle = `${languesAutres}|${cleTextes}`;
+    if (autoTraduction.current.faite === cle || autoTraduction.current.enCours) return undefined;
+    const minuteur = setTimeout(async () => {
+      autoTraduction.current = { faite: cle, enCours: true };
+      let traduits = 0;
+      let restent = 0;
+      for (const langue of languesAutres.split(',')) {
+        try {
+          const r = await traduireTextes(langue);
+          traduits += r.traduits;
+          restent += r.restent;
+        } catch {
+          restent += 1;
+        }
+      }
+      autoTraduction.current.enCours = false;
+      // Un message seulement quand un texte a été traduit : un traducteur
+      // absent (démo, panne) ne gêne personne à chaque ouverture ; le compte
+      // « Textes traduits » de chaque langue montre ce qui reste.
+      if (traduits) {
+        notify(restent
+          ? 'Une partie des nouveaux textes est traduite dans les autres langues. Le reste sera relancé à la prochaine ouverture.'
+          : 'Les nouveaux textes de la carte sont traduits dans les autres langues.', restent ? 'warning' : 'success');
+        lireLesTraductions();
+      }
+      // Les textes ont changé pendant la traduction : un nouveau passage.
+      setRelanceTraduction((n) => n + 1);
+    }, 1500);
+    return () => clearTimeout(minuteur);
+  }, [etabId, fichesLues, languesAutres, cleTextes, publication, relanceTraduction]);
 
   // « Préparer les traductions » d'une version, à la main.
   const preparerTraductions = async () => {
