@@ -49,8 +49,10 @@ export function lienCommande(slug, jeton) {
 }
 
 // Fiche du plat pour le client, depuis la réponse de carte_publique.
-// langue : celle de la carte ; le nom et la description arrivent déjà traduits.
-export function ficheClient(plat, recettes, accordsParFiche, ficheId, langue = 'fr') {
+// langue : celle de la carte ; le nom et les descriptions arrivent déjà traduits.
+// fichesParId (20.12.2026) : la description de la fiche salle posée sur la
+// zone passe avant celle du plat ; sans elle, celle du plat reste.
+export function ficheClient(plat, recettes, accordsParFiche, ficheId, langue = 'fr', fichesParId = null) {
   if (!plat) return null;
   const t = textes(langue);
   const a = allergenesDuPlat(
@@ -71,7 +73,7 @@ export function ficheClient(plat, recettes, accordsParFiche, ficheId, langue = '
   return {
     id: plat.id,
     nom: String(plat.nom || '').trim(),
-    description: String(plat.description || '').trim(),
+    description: String((ficheId && fichesParId?.[ficheId]?.description) || plat.description || '').trim(),
     prix: prixCarte(plat.prix),
     photo: plat.photo || null,
     rupture: plat.rupture === true,

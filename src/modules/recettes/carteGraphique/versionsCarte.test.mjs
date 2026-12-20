@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   cleTraduction, versionsEnOrdre, languesAjoutables, versionFrancaise, adresseVersion, textesDesPlats, lotsATraduire,
-  estCopie, planCopie, planZonesParRang, adresseDeCible, qrImprime,
+  estCopie, planCopie, planZonesParRang, adresseDeCible, qrImprime, textesDesFiches, textesATraduire, planFichesSalle,
 } from './versionsCarte.js';
 
 test('clé d\'une traduction : les quatre blancs de bord de btrim, rien d\'autre', () => {
@@ -179,4 +179,33 @@ test('qrImprime : le QR permanent qui mène à une version de la carte', () => {
   assert.equal(qrImprime(liens, null, ['hiver']), null);
   assert.equal(qrImprime([{ ...liens[1], actif: false }], 'woodland', ['hiver']), null);
   assert.equal(qrImprime([{ ...liens[1], type_cible: 'carte_digitale' }], 'woodland', ['hiver']), null);
+});
+
+test('textesDesFiches : description de service et nom des accords, une fois chacun', () => {
+  const fiches = [
+    { id: 'f1', descriptionService: ' Filet rassis. ', accords: [{ nom: 'Chasselas' }, { nom: ' ' }, { nom: 'Infusion de verveine' }] },
+    { id: 'f2', descriptionService: '', accords: [{ nom: 'Chasselas' }] },
+  ];
+  assert.deepEqual(textesDesFiches(fiches), [
+    { ficheId: 'f1', champ: 'fiche', source: 'Filet rassis.' },
+    { ficheId: 'f1', champ: 'accord', source: 'Chasselas' },
+    { ficheId: 'f1', champ: 'accord', source: 'Infusion de verveine' },
+  ]);
+  const tous = textesATraduire([{ id: 'p', nom: 'Filet', description: 'Filet rassis.' }], fiches);
+  assert.deepEqual(tous.map((x) => x.source), ['Filet', 'Filet rassis.', 'Chasselas', 'Infusion de verveine']);
+});
+
+test('planFichesSalle : pose la fiche du même nom, ne remplace jamais un choix', () => {
+  const platsParId = new Map([['p1', { id: 'p1', nom: 'Burger' }], ['p2', { id: 'p2', nom: 'Homard' }], ['p3', { id: 'p3', nom: 'Fondue' }]]);
+  const fiches = { Burger: { id: 'fs-burger' }, Fondue: { id: 'fs-fondue' } };
+  const zones = [
+    { id: 'z1', plat_id: 'p1', fiche_salle_id: null },
+    { id: 'z2', plat_id: 'p2', fiche_salle_id: null },
+    { id: 'z3', plat_id: 'p3', fiche_salle_id: 'fs-choisie' },
+    { id: 'z4', plat_id: null, fiche_salle_id: null },
+  ];
+  assert.deepEqual(planFichesSalle(zones, platsParId, (p) => fiches[p.nom] || null), {
+    maj: [{ id: 'z1', fiche_salle_id: 'fs-burger' }],
+    sansFiche: ['Homard'],
+  });
 });

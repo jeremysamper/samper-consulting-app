@@ -111,11 +111,13 @@ export function dupliquee(z) {
 const nomCompare = (s) => normalizeSearch(s).replace(/\s+/g, ' ').trim();
 
 // Fiche salle proposée pour un plat : celle qui porte exactement son nom
-// (accents, casse et espaces mis à part). Aucune devinette au-delà.
-export function ficheProposee(plat, fiches) {
+// (accents, casse et espaces mis à part). Aucune devinette au-delà. Entre
+// fiches du même nom : celle de la carte (carteId), puis une fiche active.
+export function ficheProposee(plat, fiches, carteId = null) {
   const nom = nomCompare(plat?.nom);
   if (!nom) return null;
-  return (fiches || []).find((f) => nomCompare(f?.nom) === nom) || null;
+  const rang = (f) => (carteId && (f.carteIds || []).includes(carteId) ? 0 : 2) + (f.statut === 'active' ? 0 : 1);
+  return (fiches || []).filter((f) => nomCompare(f?.nom) === nom).sort((a, b) => rang(a) - rang(b))[0] || null;
 }
 
 // Bilan affiché dans l'éditeur : zones sans plat, plats de la carte sans zone.

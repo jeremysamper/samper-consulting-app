@@ -19,11 +19,11 @@ import {
   lireCarteGraphique, creerCarteGraphique, ajouterPage, remplacerImagePage, supprimerPage,
   enregistrerZone, supprimerZone, publier, retirerPublication, messageErreur, enregistrerPlages,
   ajouterVersion, poserGroupe, renommerVersion, supprimerVersion, lireTraductions, ecrireTraductions,
-  lirePagesEtZones, appliquerPlanCopie,
+  lirePagesEtZones, appliquerPlanCopie, poserFichesZones,
 } from './carteGraphiqueService.js';
 import {
-  adresseVersion, languesAjoutables, lotsATraduire, textesDesPlats, versionFrancaise, versionsEnOrdre,
-  estCopie, planCopie, planZonesParRang, qrImprime,
+  adresseVersion, languesAjoutables, lotsATraduire, textesATraduire, versionFrancaise, versionsEnOrdre,
+  estCopie, planCopie, planZonesParRang, qrImprime, planFichesSalle,
 } from './versionsCarte.js';
 import { PLAGES_MAX, libellePlage, plageValide } from '../../../commande/regles.js';
 import { LANGUES, NOMS_LANGUES } from '../../../carte/langues.js';
@@ -405,7 +405,17 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
 
   const langueVersion = cg?.langue || 'fr';
   const cgId = cg?.id || null;
-  const textesPlats = React.useMemo(() => textesDesPlats(platsCarte), [platsCarte]);
+  // Textes à traduire : ceux des plats, puis ceux des fiches salle posées sur
+  // les zones (description et accords, 20.12.2026). La clé des fiches ne
+  // change qu'avec la liste des fiches, pas à chaque déplacement de zone.
+  const clesFiches = React.useMemo(
+    () => [...new Set(zones.map((z) => z.fiche_salle_id).filter(Boolean))].sort().join(','),
+    [zones],
+  );
+  const textesPlats = React.useMemo(() => {
+    const ids = new Set(clesFiches.split(',').filter(Boolean));
+    return textesATraduire(platsCarte, (fiches || []).filter((x) => ids.has(x.id)));
+  }, [platsCarte, clesFiches, fiches]);
   const lireLesTraductions = React.useCallback(async () => {
     if (!cgId || langueVersion === 'fr') { setTraductions(null); return; }
     const r = await lireTraductions(etabId, langueVersion, textesPlats.map((x) => x.source));
@@ -520,7 +530,7 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
       return false;
     }
     const plat = platsParId.get(p.platId);
-    const fiche = plat ? ficheProposee(plat, fiches) : null;
+    const fiche = plat ? ficheProposee(plat, fiches, carte?.id) : null;
     const nouvelle = {
       id: nouvelId(), page_id: p.pageId, etablissement_id: etabId,
       x: p.x, y: p.y, largeur: p.largeur, hauteur: p.hauteur,
@@ -664,9 +674,43 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
     ecrireZone(z, avant);
   };
 
+  // Fiches salle (20.12.2026) : chaque plat reçoit la fiche du même nom. La
+  // carte en ligne en montre la description et les accords.
+  const fichesAPoser = React.useMemo(
+    () => planFichesSalle(zones, platsParId, (plat) => ficheProposee(plat, fiches, carte?.id)),
+    [zones, platsParId, fiches, carte?.id],
+  );
+  const relierFiches = async () => {
+    if (publication || !cg) return;
+    setPublication(true);
+    try {
+      const proposer = (plat) => ficheProposee(plat, fiches, carte?.id);
+      let posees = 0;
+      let echecs = 0;
+      for (const v of (versions.length ? versions : [cg])) {
+        const lu = v.id === cg.id ? { zones } : await lirePagesEtZones(v);
+        if (lu.erreur) { echecs += 1; continue; }
+        const plan = planFichesSalle(lu.zones, platsParId, proposer);
+        if (!plan.maj.length) continue;
+        const { error } = await poserFichesZones(etabId, plan.maj);
+        if (error) { echecs += 1; continue; }
+        posees += plan.maj.length;
+      }
+      await charger(cg.id);
+      if (echecs) notify('Une partie des fiches n\'a pas pu être reliée. Vérifiez la connexion, puis réessayez.', 'error');
+      else if (posees) {
+        notify(versions.length > 1
+          ? 'Fiches salle reliées dans toutes les langues. La carte en ligne montre leur description et leurs accords.'
+          : 'Fiches salle reliées. La carte en ligne montre leur description et leurs accords.', 'success');
+      } else notify('Aucune fiche salle à relier.', 'info');
+    } finally {
+      setPublication(false);
+    }
+  };
+
   const choisirPlat = (plat) => {
     if (!zone) return;
-    const fiche = ficheProposee(plat, fiches);
+    const fiche = ficheProposee(plat, fiches, carte?.id);
     modifierZone({ ...zone, plat_id: plat.id, fiche_salle_id: fiche ? fiche.id : null });
     setRecherche('');
   };
@@ -1189,7 +1233,7 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
                       onChange={(e) => setBrouillons((b) => ({ ...b, [x.source]: e.target.value }))}
                       onBlur={() => corrigerTraduction(x.source)}
                       placeholder="Pas encore traduit"
-                      aria-label={x.champ === 'nom' ? 'Traduction du nom' : 'Traduction de la description'}
+                      aria-label={x.champ === 'nom' ? 'Traduction du nom' : x.champ === 'accord' ? 'Traduction de l\'accord' : 'Traduction de la description'}
                     />
                   </label>
                 );
@@ -1295,6 +1339,25 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
                   {bilan.platsSansZone.length > 8 ? ` et ${bilan.platsSansZone.length - 8} autres.` : '.'}
                 </p>
               )}
+              {fichesAPoser.maj.length > 0 && (
+                <>
+                  <p style={es.texte}>
+                    {fichesAPoser.maj.length > 1
+                      ? `${fichesAPoser.maj.length} plats ont une fiche salle du même nom, pas encore reliée.`
+                      : 'Un plat a une fiche salle du même nom, pas encore reliée.'}
+                    {' '}La carte en ligne montre la description et les accords de la fiche.
+                  </p>
+                  <div style={es.barre}>
+                    <Btn small disabled={publication} onClick={relierFiches}>Relier les fiches salle</Btn>
+                  </div>
+                </>
+              )}
+              {fichesAPoser.sansFiche.length > 0 && (
+                <p style={es.texte}>
+                  Plats sans fiche salle : <span data-no-translate="">{fichesAPoser.sansFiche.slice(0, 8).join(', ')}</span>
+                  {fichesAPoser.sansFiche.length > 8 ? ` et ${fichesAPoser.sansFiche.length - 8} autres.` : '.'}
+                </p>
+              )}
             </>
           )}
           {zone && (
@@ -1316,7 +1379,7 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
               </div>
               {zone.plat_id && (
                 <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  <span style={es.libelle}>Fiche salle pour les accords</span>
+                  <span style={es.libelle}>Fiche salle (description et accords)</span>
                   <select
                     style={es.select}
                     value={zone.fiche_salle_id || ''}

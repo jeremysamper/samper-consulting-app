@@ -102,6 +102,24 @@ export async function enregistrerZone(zone) {
   return supabase.from('cartes_graphiques_zones').upsert(ligne).select().single();
 }
 
+// Fiches salle posées sur des zones (20.12.2026) : une écriture par fiche.
+// maj : [{ id, fiche_salle_id }] de planFichesSalle. Rend { error } au premier refus.
+export async function poserFichesZones(etabId, maj) {
+  const parFiche = new Map();
+  (maj || []).forEach((m) => {
+    if (!parFiche.has(m.fiche_salle_id)) parFiche.set(m.fiche_salle_id, []);
+    parFiche.get(m.fiche_salle_id).push(m.id);
+  });
+  for (const [ficheId, ids] of parFiche) {
+    const { error } = await supabase.from('cartes_graphiques_zones')
+      .update({ fiche_salle_id: ficheId })
+      .eq('etablissement_id', etabId)
+      .in('id', ids);
+    if (error) return { error };
+  }
+  return { error: null };
+}
+
 export async function supprimerZone(id) {
   return supabase.from('cartes_graphiques_zones').delete().eq('id', id);
 }

@@ -219,6 +219,11 @@ export function carteDemoPublique(jeton = '', adresse = 'demo', minutes = zurich
     accords: Object.fromEntries(FICHES_SALLE
       .filter((f) => idsFiches.has(f.id))
       .map((f) => [f.id, (f.accords || []).map((a) => ({ type: a.type, nom: a.nom, region: a.region || null }))])),
+    // Comme la base : la description de service de chaque fiche des zones.
+    // Celles de la démo reprennent la description du plat, en français.
+    fiches: Object.fromEntries(FICHES_SALLE
+      .filter((f) => idsFiches.has(f.id))
+      .map((f) => [f.id, { description: carte.langue === 'fr' ? (f.description_service || null) : null }])),
   };
 }
 

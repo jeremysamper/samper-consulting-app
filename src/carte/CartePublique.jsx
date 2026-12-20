@@ -651,7 +651,7 @@ export default function CartePublique() {
     if (!plat) return;
     retourFocus.current = declencheur || null;
     setIndice(false);
-    setOuverte(ficheClient(plat, donnees.recettes, donnees.accords, ficheId, langue));
+    setOuverte(ficheClient(plat, donnees.recettes, donnees.accords, ficheId, langue, donnees.fiches));
     if (compteur.current.fiche(donnees.adresse, platId) && !minuteur.current) {
       minuteur.current = setTimeout(() => envoyerComptes(), ATTENTE_ENVOI);
     }

@@ -59,6 +59,50 @@ export function textesDesPlats(plats) {
   return textes;
 }
 
+// Textes des fiches salle posées sur la carte (20.12.2026) : la description
+// de service et le nom de chaque accord, que carte_publique traduit par la
+// même clé que les plats. fiches : la forme de listFichesSalle.
+export function textesDesFiches(fiches) {
+  const vus = new Set();
+  const textes = [];
+  (Array.isArray(fiches) ? fiches : []).forEach((f) => {
+    if (!f) return;
+    const ajouter = (texte, champ) => {
+      const source = cleTraduction(texte);
+      if (!source || vus.has(source)) return;
+      vus.add(source);
+      textes.push({ ficheId: f.id, champ, source });
+    };
+    ajouter(f.descriptionService, 'fiche');
+    (Array.isArray(f.accords) ? f.accords : []).forEach((a) => ajouter(a?.nom, 'accord'));
+  });
+  return textes;
+}
+
+// Plats puis fiches, chaque texte une fois.
+export function textesATraduire(plats, fiches) {
+  const vus = new Set();
+  return [...textesDesPlats(plats), ...textesDesFiches(fiches)].filter((x) => !vus.has(x.source) && vus.add(x.source));
+}
+
+// Fiches salle à poser (20.12.2026) : chaque zone qui a un plat et pas de
+// fiche reçoit la fiche que proposer(plat) rend (ficheProposee). Une fiche
+// déjà choisie n'est jamais remplacée. sansFiche : les plats sans fiche du
+// même nom, pour le dire dans l'éditeur.
+export function planFichesSalle(zones, platsParId, proposer) {
+  const maj = [];
+  const sans = new Set();
+  (zones || []).forEach((z) => {
+    if (!z?.plat_id || z.fiche_salle_id) return;
+    const plat = platsParId.get(z.plat_id);
+    if (!plat) return;
+    const fiche = proposer(plat);
+    if (fiche) maj.push({ id: z.id, fiche_salle_id: fiche.id });
+    else sans.add(String(plat.nom || '').trim());
+  });
+  return { maj, sansFiche: [...sans].filter(Boolean).sort((a, b) => a.localeCompare(b, 'fr')) };
+}
+
 // Les lots envoyés au traducteur : 40 textes au plus par appel.
 export function lotsATraduire(sources, taille = 40) {
   const liste = [...new Set((sources || []).filter(Boolean))];

@@ -55,6 +55,14 @@ test('fiche : accords de la fiche salle liée seulement', () => {
   const f = ficheClient({ id: 'p', nom: 'Filet', recettes: [] }, [], accords, 'fs1');
   assert.deepEqual(f.accords, [{ type: 'Vin', nom: 'Fendant', region: 'Valais' }]);
   assert.deepEqual(ficheClient({ id: 'p', nom: 'Filet', recettes: [] }, [], accords, null).accords, []);
+  // La description de la fiche salle passe avant celle du plat ; sans fiche
+  // posée sur la zone, ou sans description, celle du plat reste.
+  const plat = { id: 'p', nom: 'Filet', description: 'Sauce au poivre', recettes: [] };
+  const fiches = { fs1: { description: ' Filet rassis trois semaines, sauce au poivre de Madagascar. ' }, fs2: { description: null } };
+  assert.equal(ficheClient(plat, [], accords, 'fs1', 'fr', fiches).description, 'Filet rassis trois semaines, sauce au poivre de Madagascar.');
+  assert.equal(ficheClient(plat, [], accords, 'fs2', 'fr', fiches).description, 'Sauce au poivre');
+  assert.equal(ficheClient(plat, [], accords, null, 'fr', fiches).description, 'Sauce au poivre');
+  assert.equal(ficheClient(plat, [], accords, 'fs1').description, 'Sauce au poivre');
 });
 
 test('ordre de lecture : page par page, chaque plat une fois, plats absents écartés', () => {
