@@ -43,6 +43,9 @@ export default function PanneauLangues({ etabId, version, suggestions }) {
   );
   const cleTextes = textes.join('\u0000');
   const [paires, setPaires] = React.useState(null);
+  // Traductions de la machine écrites avec l'ancienne consigne : refaites avec
+  // les manquantes (traductionPerimee), jamais une correction à la main.
+  const [perimees, setPerimees] = React.useState({});
   const [erreur, setErreur] = React.useState(false);
   const [enCours, setEnCours] = React.useState(null);
   const [correction, setCorrection] = React.useState(null);
@@ -53,23 +56,25 @@ export default function PanneauLangues({ etabId, version, suggestions }) {
     if (lus.some((r) => r.erreur)) { setErreur(true); return; }
     setErreur(false);
     setPaires(Object.fromEntries(LANGUES_TRADUITES.map((l, i) => [l, lus[i].paires])));
+    setPerimees(Object.fromEntries(LANGUES_TRADUITES.map((l, i) => [l, lus[i].perimees || new Set()])));
     // cleTextes résume textes : la lecture ne repart que si les textes changent.
   }, [etabId, cleTextes]);
   React.useEffect(() => { lire(); }, [lire]);
 
   async function traduireManquants(langue) {
     if (enCours || !paires) return;
-    const { manquants } = couverture(textes, paires[langue]);
+    const aRefaire = perimees[langue] || new Set();
+    const manquants = [...couverture(textes, paires[langue]).manquants, ...textes.filter((t) => aRefaire.has(t))];
     if (!manquants.length) { notify('Tous les textes sont déjà traduits.', 'info'); return; }
     setEnCours(langue);
     try {
       const resultats = new Map();
       for (const lot of lotsATraduire(manquants)) {
-        const sortie = await translateTexts(lot, langue);
+        const sortie = await translateTexts(lot, langue, { contexte: 'carte' });
         lot.forEach((src, i) => { if (sortie[i]) resultats.set(src, sortie[i]); });
       }
       const nouvelles = manquants.filter((s) => resultats.has(s)).map((s) => [s, resultats.get(s)]);
-      const { error } = await ecrireTraductions(etabId, langue, nouvelles);
+      const { error } = await ecrireTraductions(etabId, langue, nouvelles, { machine: true });
       if (error) { notify(messageErreur(error, 'Les traductions n\'ont pas été enregistrées. Réessayez.'), 'error'); return; }
       notify(nouvelles.length < manquants.length
         ? 'Une partie des textes reste à traduire : corrigez-la à la main ou réessayez.'
@@ -106,7 +111,7 @@ export default function PanneauLangues({ etabId, version, suggestions }) {
                   <span style={sl.etat}><span aria-hidden="true" style={sl.point(c.complete)} />{phraseCouverture(c)}</span>
                 </div>
                 <div style={sl.actions}>
-                  {c.manquants.length > 0 && (
+                  {(c.manquants.length > 0 || (perimees[langue]?.size || 0) > 0) && (
                     <Btn onClick={() => traduireManquants(langue)} disabled={Boolean(enCours)}>
                       {enCours === langue ? 'Traduction en cours…' : 'Traduire ce qui manque'}
                     </Btn>

@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import {
   cleTraduction, versionsEnOrdre, languesAjoutables, versionFrancaise, adresseVersion, textesDesPlats, lotsATraduire,
   estCopie, planCopie, planZonesParRang, adresseDeCible, qrImprime, textesDesFiches, textesATraduire, planFichesSalle,
+  traductionPerimee,
 } from './versionsCarte.js';
 
 test('clé d\'une traduction : les quatre blancs de bord de btrim, rien d\'autre', () => {
@@ -215,4 +216,19 @@ test('planFichesSalle : pose la fiche du même nom, ne remplace jamais un choix'
     maj: [{ id: 'z1', fiche_salle_id: 'fs-burger' }],
     sansFiche: ['Homard'],
   });
+});
+
+test('traductionPerimee : machine avant la consigne refaite, correction à la main jamais', () => {
+  const depuis = '2026-12-20T21:00:00Z';
+  // Écrite par la machine le 20.12 à 19 h 42 (created_at de la base, updated_at du poste).
+  assert.equal(traductionPerimee({ created_at: '2026-12-20T19:42:01.471Z', updated_at: '2026-12-20T19:42:00.900Z' }, depuis), true);
+  // Corrigée à la main le lendemain.
+  assert.equal(traductionPerimee({ created_at: '2026-12-20T19:42:01Z', updated_at: '2026-12-21T08:00:00Z' }, depuis), false);
+  // Écrite par la machine avec la nouvelle consigne, avant ou après la date.
+  assert.equal(traductionPerimee({ created_at: '2026-12-20T20:35:00.120Z', updated_at: '2026-12-20T20:35:00.120Z' }, depuis), false);
+  assert.equal(traductionPerimee({ created_at: '2026-12-20T21:05:00Z', updated_at: '2026-12-20T21:05:00Z' }, depuis), false);
+  // Écrite par un poste resté sur l'ancien bundle, avant la date : refaite.
+  assert.equal(traductionPerimee({ created_at: '2026-12-20T20:50:00.400Z', updated_at: '2026-12-20T20:50:00.380Z' }, depuis), true);
+  // Dates absentes (démo) : jamais refaite.
+  assert.equal(traductionPerimee({ source: 'x' }, depuis), false);
 });

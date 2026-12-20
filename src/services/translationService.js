@@ -79,12 +79,15 @@ export async function pushSharedTranslations(etablissementId, entries, langue = 
 /**
  * @param {string[]} texts chaînes françaises
  * @param {'en'|'es'|'de'|'it'|'pt'} [target='en'] langue cible
+ * @param {{ contexte?: 'carte' }} [options] contexte 'carte' (20.12.2026) : textes
+ *   d'une carte lus par les clients, qu'ai-proxy traduit entièrement (consigne
+ *   de carte, pas celle de l'interface)
  */
-export async function translateTexts(texts, target = 'en') {
+export async function translateTexts(texts, target = 'en', { contexte } = {}) {
   const list = (texts || []).map((s) => String(s || '')).filter(Boolean);
   if (!list.length) return [];
 
-  const data = await callAiProxy('translate', { texts: list, target });
+  const data = await callAiProxy('translate', { texts: list, target, ...(contexte ? { contexte } : {}) });
   // La fonction confirme la langue traitée. Une version antérieure d'ai-proxy
   // ignorait `target` et répondait en anglais : sans ce contrôle, de l'anglais
   // serait rangé dans le cache espagnol, allemand, italien ou portugais, local ET partagé avec la brigade.

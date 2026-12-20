@@ -430,6 +430,37 @@ Réponds UNIQUEMENT avec un objet JSON, sans texte autour :
 {"valeur": -18.5, "unite": "°C", "confiance": "haute"}
 valeur : nombre décimal avec un point, ou null ; unite : "°C" ou "°F" ; confiance : "haute", "moyenne" ou "basse".`;
 
+// Textes d'une carte de restaurant lus par les clients (payload.contexte =
+// 'carte', 20.12.2026) : carte interactive et carte digitale. La consigne de
+// l'interface (ton de logiciel, plats signature gardés tels quels) laissait
+// des mots français au milieu des phrases (« Käsefondue moitié-moitié »,
+// « Demi-Hummer », « Risotto à la minute »). Ici tout est traduit, sauf les
+// appellations, les vins et les noms propres. Même contrat de réponse.
+const CARTE_LANGUES: Record<string, string> = {
+  en: "l'anglais, tel qu'on l'écrit sur la carte d'un bon restaurant",
+  de: "l'allemand de Suisse, tel qu'on l'écrit sur la carte d'un bon restaurant ; JAMAIS de \"ß\", toujours \"ss\" ; un nom commun garde sa majuscule",
+  es: "l'espagnol (castillan), tel qu'on l'écrit sur la carte d'un bon restaurant",
+  it: "l'italien, tel qu'on l'écrit sur la carte d'un bon restaurant",
+  pt: "le portugais européen (pt-PT), tel qu'on l'écrit sur la carte d'un bon restaurant",
+};
+
+function translateCarteSystem(target: string): string {
+  return `Tu traduis du français vers ${CARTE_LANGUES[target]} les textes de la carte d'un restaurant que lisent ses clients : noms de plats, descriptions de plats et noms de boissons.
+Réponds UNIQUEMENT avec un objet JSON valide, sans texte autour, au format exact :
+{"t":["…","…"]}
+Règles :
+- "t" contient EXACTEMENT autant d'éléments que la liste fournie, dans le MÊME ordre. C'est impératif : un décalage casse l'affichage.
+- traduis chaque entrée indépendamment ; n'en fusionne, n'en ajoute et n'en supprime aucune
+- traduis TOUT le texte : aucun mot français ne reste, hors de la règle suivante. Un terme de cuisine français a presque toujours un équivalent courant dans la langue cible : emploie-le ("moitié-moitié", "demi", "à la minute", "brioche perdue", "mi-cuit", "en nacres", "crème montée", "grenailles", "tranché", "maison" se traduisent)
+- garde TEL QUEL seulement : les appellations protégées avec leur mention (Gruyère AOP, Vacherin fribourgeois AOP, jambon cru du Valais IGP), les noms de vins, de cépages et d'appellations viticoles (Fendant, Cornalin, Chasselas, Châteauneuf-du-Pape, Meursault, Sauternes), les noms de lieux, de personnes, de producteurs et de la maison, les marques, les nombres, unités, températures et prix
+- style d'une carte : phrases naturelles et appétissantes, fidèles au sens, sans rien ajouter ni retirer ; un nom de plat reste court
+- conserve la ponctuation finale
+- si une entrée est déjà dans la langue cible, renvoie-la à l'identique
+- ne commente jamais, ne pose jamais de question : traduis.`;
+}
+
+const estCarte = (payload: Record<string, unknown>) => payload.contexte === 'carte';
+
 function translateTarget(payload: Record<string, unknown>): string {
   const raw = payload.target;
   const target = raw === undefined || raw === null || raw === '' ? 'en' : String(raw);
@@ -724,7 +755,7 @@ function buildParts(task: string, payload: Record<string, unknown>): Part[] {
     if (!list.length) throw new Error('Rien à traduire.');
     return [{
       kind: 'text',
-      text: `Traduis en ${nom} ces ${list.length} entrées, dans le même ordre :\n`
+      text: `Traduis en ${nom} ces ${list.length} ${estCarte(payload) ? 'textes de la carte' : 'entrées'}, dans le même ordre :\n`
         + list.map((t, i) => `${i + 1}. ${t}`).join('\n'),
     }];
   }
@@ -839,7 +870,7 @@ async function traiter(req: Request): Promise<Response> {
     // La langue cible choisit le prompt système (validée par buildParts).
     if (task === 'translate') {
       target = translateTarget(payload);
-      system = TRANSLATE_TARGETS[target].system;
+      system = estCarte(payload) ? translateCarteSystem(target) : TRANSLATE_TARGETS[target].system;
     }
   } catch (e) {
     return json({ error: (e as Error).message }, 400);

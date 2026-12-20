@@ -10,6 +10,7 @@
 // rend { erreur } quand une des trois lectures échoue, jamais une carte vide.
 // ─────────────────────────────────────────────────────────────────────────────
 import { supabase } from '../../../services/supabase.js';
+import { traductionPerimee } from './versionsCarte.js';
 
 const MESSAGES = {
   '23505': 'Cette adresse est déjà prise par une autre carte. Changez-la.',
@@ -226,25 +227,36 @@ export async function appliquerPlanCopie(etabId, versionId, plan) {
 // français sans ses blancs de bord. Lecture par paquets : la liste part dans
 // l'adresse.
 const PAQUET_LECTURE = 20;
+// perimees : les textes dont la traduction, écrite par la machine avec une
+// ancienne consigne, est à refaire (traductionPerimee).
 export async function lireTraductions(etabId, langue, sources) {
   const liste = [...new Set((sources || []).filter(Boolean))];
   const paires = new Map();
+  const perimees = new Set();
   for (let i = 0; i < liste.length; i += PAQUET_LECTURE) {
     const { data, error } = await supabase.from('carte_traductions')
-      .select('source, cible')
+      .select('source, cible, created_at, updated_at')
       .eq('etablissement_id', etabId)
       .eq('langue', langue)
       .in('source', liste.slice(i, i + PAQUET_LECTURE));
     if (error) return { erreur: error };
-    (data || []).forEach((r) => paires.set(r.source, r.cible));
+    (data || []).forEach((r) => {
+      paires.set(r.source, r.cible);
+      if (traductionPerimee(r)) perimees.add(r.source);
+    });
   }
-  return { paires };
+  return { paires, perimees };
 }
 
 // Écrit ou corrige des traductions : une correction remplace la cible.
-export async function ecrireTraductions(etabId, langue, paires) {
+// machine : traductions du traducteur, created_at et updated_at au même
+// instant ; une correction à la main ne pose que updated_at.
+export async function ecrireTraductions(etabId, langue, paires, { machine = false } = {}) {
+  const quand = new Date().toISOString();
   const rows = (paires || []).filter(([source, cible]) => source && cible)
-    .map(([source, cible]) => ({ etablissement_id: etabId, langue, source, cible, updated_at: new Date().toISOString() }));
+    .map(([source, cible]) => ({
+      etablissement_id: etabId, langue, source, cible, updated_at: quand, ...(machine ? { created_at: quand } : {}),
+    }));
   if (!rows.length) return { error: null };
   return supabase.from('carte_traductions').upsert(rows, { onConflict: 'etablissement_id,langue,source_hash' });
 }

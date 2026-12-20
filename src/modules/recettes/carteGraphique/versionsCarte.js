@@ -103,6 +103,29 @@ export function planFichesSalle(zones, platsParId, proposer) {
   return { maj, sansFiche: [...sans].filter(Boolean).sort((a, b) => a.localeCompare(b, 'fr')) };
 }
 
+// Consigne de traduction des cartes (20.12.2026) : ai-proxy traduit les
+// textes d'une carte avec une consigne pour clients (contexte 'carte'). Une
+// traduction écrite par la machine avant cette date, avec la consigne de
+// l'interface qui laissait des mots français, est refaite une fois. Une
+// traduction corrigée à la main n'est jamais refaite. Changer la consigne
+// d'ai-proxy : avancer cette date, et les cartes se retraduisent seules.
+// La date laisse aux tablettes restées sur l'ancien bundle le temps de passer
+// au nouveau : ce qu'elles écrivent d'ici là est aussi refait.
+export const CONSIGNE_CARTE_DU = '2026-12-21T12:00:00Z';
+
+// Depuis le 20.12.2026, la machine écrit created_at et updated_at au même
+// instant (ecrireTraductions, machine) : une telle ligne a la consigne de
+// carte et n'est jamais refaite. Une correction à la main ne change que
+// updated_at. Avant, created_at venait de la base et updated_at du poste :
+// quelques secondes d'écart, deux minutes au plus.
+export function traductionPerimee(ligne, depuis = CONSIGNE_CARTE_DU) {
+  const cree = Date.parse(ligne?.created_at);
+  const maj = Date.parse(ligne?.updated_at);
+  const borne = Date.parse(depuis);
+  if (!Number.isFinite(cree) || !Number.isFinite(maj) || !Number.isFinite(borne)) return false;
+  return cree < borne && maj !== cree && Math.abs(maj - cree) <= 120000;
+}
+
 // Les lots envoyés au traducteur : 40 textes au plus par appel, et 3000
 // caractères au plus (20.12.2026) : les descriptions des fiches salle sont
 // longues, et une réponse coupée perdrait tout le lot. Un texte plus long

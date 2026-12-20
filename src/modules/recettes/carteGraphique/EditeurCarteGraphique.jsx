@@ -858,15 +858,19 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
   // lots de 40, et le nom de la carte quand nomFr est donné. Une traduction
   // déjà là (corrigée à la main) n'est jamais remplacée. Lève l'erreur d'une
   // lecture ou d'une écriture (avec son code) ou celle du traducteur.
+  // Une traduction de la machine écrite avec une ancienne consigne
+  // (perimees, traductionPerimee) est refaite comme une manquante.
   const traduireTextes = async (langue, nomFr = '', dejaLues = null) => {
     const sources = textesPlats.map((x) => x.source);
     let lues = dejaLues;
+    let perimees = new Set();
     if (!(lues instanceof Map)) {
       const r = await lireTraductions(etabId, langue, sources);
       if (r.erreur) throw r.erreur;
       lues = r.paires;
+      perimees = r.perimees || perimees;
     }
-    const manquants = sources.filter((src) => !lues.get(src));
+    const manquants = sources.filter((src) => !lues.get(src) || perimees.has(src));
     const resultats = new Map();
     // Un lot refusé par le traducteur n'emporte pas les autres : ses textes
     // restent en français et comptent dans « restent ». Rien de traduit du
@@ -874,7 +878,7 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
     let refus = null;
     for (const lot of lotsATraduire(nomFr ? [...manquants, nomFr] : manquants)) {
       try {
-        const sortie = await translateTexts(lot, langue);
+        const sortie = await translateTexts(lot, langue, { contexte: 'carte' });
         lot.forEach((src, i) => { if (sortie[i]) resultats.set(src, sortie[i]); });
       } catch (e) {
         refus = e;
@@ -882,7 +886,7 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
     }
     if (refus && !resultats.size) throw refus;
     const paires = manquants.filter((src) => resultats.has(src)).map((src) => [src, resultats.get(src)]);
-    const { error } = await ecrireTraductions(etabId, langue, paires);
+    const { error } = await ecrireTraductions(etabId, langue, paires, { machine: true });
     if (error) throw error;
     return { restent: manquants.length - paires.length, traduits: paires.length, nom: nomFr ? resultats.get(nomFr) || '' : '' };
   };
