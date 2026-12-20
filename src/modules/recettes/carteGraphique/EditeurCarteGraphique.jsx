@@ -1387,7 +1387,7 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
                   >
                     <option value="">Aucune</option>
                     {zone.fiche_salle_id && !fichesParId.has(zone.fiche_salle_id) && <option value={zone.fiche_salle_id}>Fiche actuelle</option>}
-                    {fiches.map((f) => <option key={f.id} value={f.id}>{f.nom}</option>)}
+                    {fiches.map((f) => <option key={f.id} value={f.id}>{f.statut === 'brouillon' ? `${f.nom} (brouillon, hors carte en ligne)` : f.nom}</option>)}
                   </select>
                 </label>
               )}

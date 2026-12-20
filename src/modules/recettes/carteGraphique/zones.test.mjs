@@ -58,6 +58,16 @@ test('fiche proposée : même nom seulement', () => {
   const fiches = [{ id: 'f1', nom: 'Tarte au citron' }, { id: 'f2', nom: 'Risotto aux cèpes' }];
   assert.equal(ficheProposee({ nom: 'tarte au  CITRON' }, fiches).id, 'f1');
   assert.equal(ficheProposee({ nom: 'Risotto aux cepes' }, fiches).id, 'f2');
+  // Jamais un brouillon ; entre fiches du même nom, celle de la carte.
+  const doubles = [
+    { id: 'b', nom: 'Burger', statut: 'brouillon', carteIds: ['c1'] },
+    { id: 'a1', nom: 'Burger', statut: 'active', carteIds: [] },
+    { id: 'a2', nom: 'Burger', statut: 'active', carteIds: ['c1'] },
+    { id: 'seul', nom: 'Fromages', statut: 'brouillon' },
+  ];
+  assert.equal(ficheProposee({ nom: 'Burger' }, doubles, 'c1').id, 'a2');
+  assert.equal(ficheProposee({ nom: 'Burger' }, doubles).id, 'a1');
+  assert.equal(ficheProposee({ nom: 'Fromages' }, doubles), null);
   assert.equal(ficheProposee({ nom: 'Tarte' }, fiches), null);
   assert.equal(ficheProposee({ nom: '' }, fiches), null);
 });

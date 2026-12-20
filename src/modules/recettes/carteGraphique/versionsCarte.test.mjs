@@ -185,6 +185,7 @@ test('textesDesFiches : description de service et nom des accords, une fois chac
   const fiches = [
     { id: 'f1', descriptionService: ' Filet rassis. ', accords: [{ nom: 'Chasselas' }, { nom: ' ' }, { nom: 'Infusion de verveine' }] },
     { id: 'f2', descriptionService: '', accords: [{ nom: 'Chasselas' }] },
+    { id: 'f3', statut: 'brouillon', descriptionService: 'Texte en cours.', accords: [{ nom: 'Brouillon' }] },
   ];
   assert.deepEqual(textesDesFiches(fiches), [
     { ficheId: 'f1', champ: 'fiche', source: 'Filet rassis.' },

@@ -66,7 +66,7 @@ export function textesDesFiches(fiches) {
   const vus = new Set();
   const textes = [];
   (Array.isArray(fiches) ? fiches : []).forEach((f) => {
-    if (!f) return;
+    if (!f || f.statut === 'brouillon') return;
     const ajouter = (texte, champ) => {
       const source = cleTraduction(texte);
       if (!source || vus.has(source)) return;

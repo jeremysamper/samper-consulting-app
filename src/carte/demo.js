@@ -189,7 +189,8 @@ export function carteDemoPublique(jeton = '', adresse = 'demo', minutes = zurich
   const plats = PLATS.filter((p) => idsPlats.has(p.id));
   const liens = PLAT_RECETTES.filter((l) => idsPlats.has(l.plat_id));
   const idsRecettes = new Set(liens.map((l) => l.recette_id));
-  const idsFiches = new Set(zones.map((z) => z.fiche).filter(Boolean));
+  // Comme la base : une fiche en brouillon ne sort pas.
+  const idsFiches = new Set(zones.map((z) => z.fiche).filter((id) => id && FICHES_SALLE.some((f) => f.id === id && f.statut !== 'brouillon')));
   const table = tableDemoDuJeton(jeton);
   return {
     etablissement: ETABLISSEMENT.nom,
