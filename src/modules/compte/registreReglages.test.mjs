@@ -84,6 +84,8 @@ const AVANT = {
   // 18.11.2026 : réglages neufs de la maison, à la direction (RLS de
   // reglages_maison : consultant et patron).
   horaires_fermetures: DIRECTION,
+  premiere_configuration: DIRECTION,
+  taxes_maison: DIRECTION,
   objectifs: DIRECTION,
   // 01.12.2026 : comptes reliés par la maison (Brevo, Lightspeed, terminal),
   // consultant et patron comme la fonction connexions_acces.

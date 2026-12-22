@@ -22,6 +22,9 @@ import { MOD_LABEL } from '../shortcuts/KeyboardShortcuts.jsx';
 // Apparence : espaces.css, jetons --barre-* d'app.css.
 // ─────────────────────────────────────────────────────────────────────────────
 
+// Sur le fond de la barre, l'ambre des cartes ne se lit pas.
+const PASTILLE = { background: 'var(--barre-actif-texte)', color: 'var(--barre-fond)', boxShadow: 'none' };
+
 function Ligne({ Icone, libelle, actif, repliee, badge = null, ...reste }) {
   return (
     <button type="button" className="sc-barre-ligne" title={repliee ? libelle : undefined} {...reste} aria-current={actif ? 'page' : undefined}>
@@ -214,7 +217,7 @@ export default function BarreEspaces({
                 repliee={rail}
                 actif={entreeOuverte(item, page)}
                 data-module-id={item.id}
-                badge={<NavBadge itemId={item.id} badges={badges} style={rail ? { position: 'absolute', top: 2, right: 8 } : undefined} />}
+                badge={<NavBadge itemId={item.id} badges={badges} style={{ ...(item.id === 'groupes' ? PASTILLE : null), ...(rail ? { position: 'absolute', top: 2, right: 8 } : null) }} />}
                 onClick={aller(item.id)}
               />
             ))}

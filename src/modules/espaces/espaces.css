@@ -40,3 +40,5 @@
 @container (min-width: 560px) { .esp-tuiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @container (min-width: 760px) { .esp-grille { gap: 24px; } .esp-tuiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @container (min-width: 1240px) { .esp-tuiles { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+/* La mise en route garde sa carte hors du tableau de bord. */
+.esp-page .tdb-panneau { padding: 16px; border-radius: var(--r-lg); background: var(--zone); box-shadow: 0 0 0 1px var(--rule-soft), var(--sh); }

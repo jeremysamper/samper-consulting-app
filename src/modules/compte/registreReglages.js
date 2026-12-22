@@ -194,6 +194,19 @@ export const SECTIONS = [
     motsCles: 'équipe personnes droits permissions', groupe: 'maison', portee: 'maison', garde: administre,
     charger: () => import('./sections/SectionRoles.jsx'),
   },
+  // Première configuration (22.12.2026) : consultant et patron, comme la page.
+  {
+    id: 'premiere_configuration', libelle: 'Mise en route', detail: "Configurer l'établissement, reprendre là où vous vous êtes arrêté",
+    motsCles: 'première configuration commencer démarrer installation priorités type établissement', groupe: 'maison', portee: 'maison',
+    garde: (ctx) => Boolean(ctx.etablissement?.id) && estDirectionMaison(ctx.user?.role),
+    charger: () => import('./sections/SectionConfiguration.jsx'),
+  },
+  {
+    id: 'taxes_maison', libelle: 'TVA et taxes', detail: 'Statut, taux datés par prestation, taxes locales',
+    motsCles: 'tva taxe séjour hébergement taux assujetti commune impôt', groupe: 'maison', portee: 'maison',
+    garde: (ctx) => Boolean(ctx.etablissement?.id) && estDirectionMaison(ctx.user?.role),
+    charger: () => import('./sections/SectionTaxes.jsx'),
+  },
   // Réglages de la maison (18.11.2026, table reglages_maison) : direction,
   // comme la RLS de la table. Lus par l'évaluateur d'alertes, le planning, le
   // tableau de bord et Statistiques.

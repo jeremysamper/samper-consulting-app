@@ -62,6 +62,8 @@ const PRESENTATION = {
   },
   roles: { alias: ['roles', 'acces', 'droits', 'permissions'] },
   tablette_partagee: { titre: 'Tablette partagée et codes PIN', alias: ['tablette partagee', 'code pin', 'codes pin', 'pin', 'poste partage', 'verrouiller la tablette'] },
+  premiere_configuration: { alias: ['mise en route', 'premiere configuration', 'configurer', 'configuration'] },
+  taxes_maison: { alias: ['tva', 'taxes', 'taux de tva', 'taxe'] },
   horaires_fermetures: { alias: ['horaires', 'fermetures', 'vacances', 'jours de fermeture'] },
   reprendre_reglages: { alias: ['copier les reglages', 'reprendre', 'autre etablissement'] },
   planning_groupes: { titre: "Catégories de l'équipe", alias: ['categories', 'categorie', "categories de l'equipe", 'salle', 'cuisine', 'groupes du planning', "roles d'office"] },
@@ -283,7 +285,7 @@ export const SUJETS = [
     alias: ['etablissement', 'equipe', 'etablissement et equipe', 'maison'],
     exemples: [['Horaires', ['horaires_fermetures', 'planning_modeles']], ['modules', ['parametres']], ['rôles', ['roles']], ['code PIN', ['tablette_partagee']], ['planning', ['planning_modeles', 'planning_groupes', 'planning_contrats', 'planning_pointage']], ['points', ['points']], ['reprise', ['reprendre_reglages']]],
     groupes: [
-      { id: 'maison', libelle: 'Établissement', items: ['parametres', 'horaires_fermetures', 'qr_permanents', 'reprendre_reglages'] },
+      { id: 'maison', libelle: 'Établissement', items: ['premiere_configuration', 'parametres', 'horaires_fermetures', 'qr_permanents', 'reprendre_reglages'] },
       { id: 'acces', libelle: 'Équipe et accès', items: ['roles', 'tablette_partagee'] },
       { id: 'planning', libelle: 'Planning', items: ['planning_modeles', 'planning_groupes', 'planning_contrats', 'planning_pointage', 'renvoi_planning_masques'] },
       { id: 'points', libelle: 'Points', items: ['points'] },
@@ -326,7 +328,7 @@ export const SUJETS = [
     exemples: [['Achats', ['achats_hausses', 'achats_paiement', 'achats_categories']], ['factures', ['groupes_facturation', 'factures_textes']], ['objectifs', ['objectifs']], ['statistiques', ['statistiques']], ['comptabilité', ['comptabilite']], ['journal', ['journal']]],
     groupes: [
       { id: 'achats', libelle: "Factures d'achat", items: ['achats_hausses', 'achats_paiement', 'achats_categories', 'comptabilite'] },
-      { id: 'facturation', libelle: 'Facturation', items: ['groupes_facturation', 'factures_textes', 'factures_email'] },
+      { id: 'facturation', libelle: 'Facturation', items: ['groupes_facturation', 'factures_textes', 'factures_email', 'taxes_maison'] },
       { id: 'pilotage', libelle: 'Pilotage', items: ['objectifs', 'statistiques', 'journal'] },
     ],
   },

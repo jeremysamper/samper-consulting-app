@@ -1,0 +1,84 @@
+/* Première configuration et fiche TVA et taxes. La mise en page suit la largeur
+   du conteneur, jamais celle de la fenêtre. */
+.pc-page { container-type: inline-size; width: 100%; max-width: 960px; margin: 0 auto; min-width: 0; }
+.pc-grille { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.pc-tete { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.pc-tete > div { flex: 1 1 280px; min-width: 0; }
+.pc-titre { margin: 0 0 4px; color: var(--text); font-size: var(--t6); font-weight: var(--g2); line-height: 1.2; scroll-margin-top: 90px; outline: none; }
+.pc-sous-titre { margin: 0; color: var(--text); font-size: var(--t3); font-weight: var(--g3); }
+.pc-aide { display: block; margin: 0; color: var(--text2); font-size: var(--t2); font-weight: var(--g1); line-height: 1.5; overflow-wrap: anywhere; }
+
+.pc-etapes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.pc-etape {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; min-height: 60px; padding: 8px 4px;
+  border: 1px solid transparent; border-radius: var(--r); background: var(--piste); color: var(--text2);
+  font-family: var(--font); font-size: var(--t1); font-weight: var(--g2); line-height: 1.2; cursor: pointer;
+}
+.pc-etape:disabled { cursor: default; opacity: 0.75; }
+.pc-etape[aria-current='step'] { background: var(--zone); border-color: var(--champ-bord); color: var(--text); opacity: 1; }
+.pc-etape-rang { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: var(--surface); color: var(--text); font-family: var(--font-num); }
+.pc-etape[aria-current='step'] .pc-etape-rang { background: var(--accent); color: var(--on-accent); }
+
+.pc-champs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.pc-champs--courts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pc-champ { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.pc-puces { display: flex; flex-wrap: wrap; gap: 8px; }
+.pc-puce {
+  min-height: 44px; padding: 8px 14px; border: 1px solid var(--btn-bord); border-radius: var(--r-full); background: var(--btn-fond); color: var(--btn-texte);
+  font-family: var(--font); font-size: var(--t2); font-weight: var(--g2); cursor: pointer;
+}
+.pc-puce--petite { min-height: 44px; padding: 8px 12px; font-size: var(--t1); }
+.pc-puce[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+
+.pc-priorites { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.pc-priorite {
+  display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 14px; border: 1px solid var(--btn-bord); border-radius: var(--r);
+  background: var(--surface); color: var(--text); font-family: var(--font); text-align: left; cursor: pointer;
+}
+.pc-priorite[aria-pressed='true'] { background: var(--selection); border-color: var(--champ-bord); }
+.pc-case { display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; flex-shrink: 0; border: 1px solid var(--champ-bord); border-radius: 6px; background: var(--surface); color: transparent; }
+.pc-priorite[aria-pressed='true'] .pc-case { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+
+.pc-barre, .pc-actions, .pc-pied { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.pc-barre { justify-content: space-between; }
+.pc-pied { justify-content: flex-end; position: sticky; bottom: calc(-1 * var(--marge)); z-index: 2; margin-bottom: calc(-1 * var(--marge)); padding: 12px 0 calc(12px + var(--marge)); background: var(--bg); }
+
+.pc-lignes { margin: 0; padding: 0; list-style: none; }
+.pc-ligne { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 8px 0; border-bottom: 1px solid var(--rule-soft); color: var(--text); font-size: var(--t2); }
+.pc-lignes > :last-child { border-bottom: none; }
+.pc-ligne--haut { align-items: flex-start; flex-direction: column; gap: 2px; }
+.pc-ligne--total { font-weight: var(--g3); }
+.pc-ligne-texte { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.pc-ligne-titre { color: var(--text); font-size: var(--t2); font-weight: var(--g3); }
+.pc-bloc { display: block; }
+.pc-module { flex-wrap: wrap; }
+.pc-module-tete { display: flex; align-items: center; gap: 12px; flex: 1 1 260px; min-width: 0; min-height: 44px; cursor: pointer; }
+.pc-module-tete svg { flex-shrink: 0; color: var(--icone); }
+.pc-coche { width: 22px; height: 22px; flex-shrink: 0; accent-color: var(--accent); }
+.pc-besoin { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; width: 100%; color: var(--text2); font-size: var(--t2); }
+.pc-depli { min-height: 44px; padding: 0; border: none; background: transparent; color: var(--lien); font-family: var(--font); font-size: var(--t2); font-weight: var(--g3); text-align: left; cursor: pointer; }
+
+.pc-taux-saisie { display: flex; align-items: center; gap: 8px; width: 120px; flex-shrink: 0; }
+.pc-taxes { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.pc-taxe { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 14px; border: 1px solid var(--rule-soft); border-radius: var(--r); min-width: 0; }
+.pc-apercu { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: var(--r); background: var(--piste); }
+.pc-rubrique { display: flex; flex-direction: column; gap: 8px; padding-bottom: 16px; border-bottom: 1px solid var(--rule-soft); }
+.pc-rubrique:last-child { padding-bottom: 0; border-bottom: none; }
+.pc-rubrique-tete { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.pc-alerte { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 12px 16px; border-radius: var(--r); background: var(--danger-bg-soft); color: var(--danger-text); font-size: var(--t2); line-height: 1.5; }
+.pc-puce:focus-visible, .pc-priorite:focus-visible, .pc-etape:focus-visible, .pc-depli:focus-visible, .pc-coche:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+@container (min-width: 560px) {
+  .pc-champs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pc-champ--large { grid-column: 1 / -1; }
+  .pc-champs--courts { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .pc-priorites { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pc-etape { flex-direction: row; justify-content: center; gap: 10px; font-size: var(--t2); }
+  .pc-ligne--haut { flex-direction: row; gap: 16px; }
+  .pc-ligne--haut > .pc-ligne-titre { flex: 0 0 170px; }
+  .pc-valeur { flex: 1; min-width: 0; }
+}
+@container (min-width: 760px) {
+  .pc-grille { gap: 24px; }
+  .pc-priorites { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
