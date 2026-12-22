@@ -209,7 +209,7 @@ function Passe({ service, vue, faire }) {
                   <span className="esp-ligne-titre"><Nombre>{p.quantite}</Nombre> <span>{p.nom}</span></span>
                   {p.precisions.map((x) => <span key={x} className="blanc-precision">{x}</span>)}
                 </span>
-                <Btn variant={p.pret ? 'ghost' : 'primary'} onClick={() => faire(service.cocher(p.ligneId, !p.pret), p.pret ? 'Le plat est revenu en cuisine.' : 'Le plat est prêt, la salle est prévenue.')}>{p.pret ? 'Rappeler' : 'Prêt'}</Btn>
+                <Btn variant={p.pret ? 'ghost' : 'primary'} onClick={() => faire(service.cocher(p.ligneId, !p.pret), p.pret ? 'Le plat est revenu en cuisine.' : 'Le plat est prêt, la salle est prévenue.')}>{p.pret ? 'Rouvrir' : 'Prêt'}</Btn>
               </li>
             ))}
           </Liste>
