@@ -240,7 +240,9 @@ export function construireEspaces(autorises, config, { tous = false } = {}) {
   if (!tous) {
     const ou = new Map(modules.map((i) => [i.id, IDS_ESPACES.filter((e) => places.get(e).includes(i.id))]));
     ou.forEach((espaces) => { if (espaces.length === 1) utiles.add(espaces[0]); });
-    modules.forEach((i) => {
+    // Le module le moins partagé choisit d'abord : le Spa ouvre Chambres, et le
+    // planning, présent partout, n'ouvre pas un espace de plus pour lui seul.
+    [...modules].sort((a, b) => ou.get(a.id).length - ou.get(b.id).length).forEach((i) => {
       const espaces = ou.get(i.id);
       if (!espaces.length || espaces.some((e) => utiles.has(e))) return;
       utiles.add(espacesDuModule(i).find((e) => espaces.includes(e)) || espaces[0]);

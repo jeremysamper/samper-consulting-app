@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Btn } from '../../components/ui/index.jsx';
 import EcranTache from '../../components/parcours/EcranTache.jsx';
 import { ECRAN_ACCUEIL, useEcranModule } from '../../components/parcours/useEcranModule.js';
@@ -13,6 +13,9 @@ import DemandesEnLigne from './DemandesEnLigne.jsx';
 import { peutGererReservations } from './gardeEnLigne.js';
 import ClientsResa from './ClientsResa.jsx';
 import { useReservationsJour } from './useReservationsJour.js';
+import { useReservations } from '../../hooks/useReservations.js';
+import { notify } from '../../components/toast/index.js';
+import { useDemandeEcran } from '../../services/demandeEcran.js';
 import { removeStorageKeys } from '../../utils/storage.js';
 import { zurichToday } from '../../utils/zurichTime.js';
 // Le champ de recherche reprend celui de Cartes & Recettes (.rc-recherche).
@@ -127,6 +130,19 @@ export default function Previsions({ user, etablissement }) {
     setRecherche('');
     setSelectedDate(date);
   }
+
+  // Réservation demandée par une autre page (accueil de l'espace Salle) : son
+  // jour s'ouvre dans le planning, sa fiche par-dessus, relue en entier.
+  const { findById } = useReservations(etablissement?.id);
+  const servirDemande = useCallback(async (d) => {
+    if (!d?.resaId) return;
+    const { data, error } = await findById(d.resaId);
+    if (error) { notify(error, 'error'); return; }
+    setRecherche('');
+    setSelectedDate(data.date_service);
+    setResaTrouvee(data);
+  }, [findById]);
+  useDemandeEcran('previsions', servirDemande);
 
   const etatEcran = {
     clients: <>le fichier, rempli par les réservations</>,

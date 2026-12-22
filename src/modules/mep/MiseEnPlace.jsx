@@ -1,6 +1,7 @@
 import React from 'react';
 import { CalendarClock, ClipboardCheck, ClipboardList, ListChecks, ListPlus } from 'lucide-react';
 import { dbService } from '../../services/dbService.js';
+import { useDemandeEcran } from '../../services/demandeEcran.js';
 import { canManageModule } from '../../data/demoData.js';
 import { getBrowserWindow, notifyLegacy } from '../../legacy/legacyApi.js';
 import SearchToggle from '../../components/ui/SearchToggle.jsx';
@@ -108,6 +109,10 @@ const MiseEnPlace = ({ user, etablissement }) => {
   }, [ecran]);
 
   const openDetail = (id) => { setActiveId(id); setEcran('detail'); };
+  const servirDemande = React.useCallback((d) => {
+    if (d?.listeId) { setActiveId(d.listeId); setEcran('detail'); }
+  }, [setEcran]);
+  useDemandeEcran('mep', servirDemande);
   const openNew = () => { setEditing(null); setEcran('editeur'); };
   const openEdit = (liste) => { setEditing(liste); setEcran('editeur'); };
   const backToList = retourAccueil;

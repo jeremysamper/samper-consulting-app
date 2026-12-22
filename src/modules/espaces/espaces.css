@@ -42,3 +42,70 @@
 @container (min-width: 1240px) { .esp-tuiles { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 /* La mise en route garde sa carte hors du tableau de bord. */
 .esp-page .tdb-panneau { padding: 16px; border-radius: var(--r-lg); background: var(--zone); box-shadow: 0 0 0 1px var(--rule-soft), var(--sh); }
+
+/* ── Contenu d'un accueil : barre, repères, colonnes, cartes ── */
+.esp-barre { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 2px; }
+.esp-barre-gestes { display: flex; flex-wrap: wrap; gap: 10px; margin-left: auto; }
+.esp-large { display: none; }
+.esp-muet { margin: 0; color: var(--text3); font-size: var(--t2); line-height: 1.45; }
+.esp-reperes { display: none; }
+.esp-colonnes, .esp-colonne { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; min-width: 0; }
+.esp-carte { min-width: 0; }
+.esp-carte-tete { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-bottom: 6px; }
+.esp-carte-titre { display: flex; align-items: baseline; gap: 8px; flex: 1; min-width: 0; margin: 0; color: var(--text); font-size: var(--t3); font-weight: var(--g3); line-height: 1.3; }
+.esp-compte { color: var(--text3); font-family: var(--font-num); font-size: var(--t2); font-weight: var(--g1); }
+.esp-echec { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.esp-liste { margin: 0; padding: 0; list-style: none; }
+.esp-rang { border-bottom: 1px solid var(--rule-soft); }
+.esp-liste > :last-child { border-bottom: 0; }
+.esp-ligne { display: flex; align-items: center; gap: 12px; width: 100%; min-height: var(--ligne-aeree); padding: 6px 0; color: var(--text); font-family: var(--font); font-size: var(--t2); line-height: 1.35; text-align: left; }
+button.esp-ligne--bouton { border: 0; border-radius: 0; background: transparent; cursor: pointer; }
+.esp-ligne-repere { flex: 0 0 auto; min-width: 46px; font-family: var(--font-num); color: var(--text2); overflow-wrap: anywhere; }
+.esp-ligne-corps { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.esp-ligne-titre { font-weight: var(--g2); }
+.esp-ligne-detail { color: var(--text3); font-size: var(--t1); font-weight: var(--g1); overflow-wrap: anywhere; }
+.esp-ligne-droite { flex: 0 1 auto; max-width: 48%; color: var(--text2); text-align: right; }
+.esp-nombre { font-family: var(--font-num); }
+.esp-etat { display: inline-flex; align-items: center; gap: 6px; color: var(--text2); font-size: var(--t1); font-weight: var(--g2); }
+.esp-point { width: 8px; height: 8px; flex-shrink: 0; border-radius: 50%; background: var(--text3); }
+.esp-etat[data-ton='succes'] .esp-point { background: var(--success-strong); }
+.esp-etat[data-ton='alerte'] .esp-point { background: var(--warning-strong); }
+.esp-etat[data-ton='danger'] .esp-point { background: var(--danger-strong); }
+.esp-etat[data-ton='info'] .esp-point { background: var(--info-strong); }
+.esp-depli { min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--lien); font-family: var(--font); font-size: var(--t2); font-weight: var(--g2); cursor: pointer; }
+
+/* Tables de la salle et chambres : une tuile chacune, ses états en mots. */
+.esp-tables { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
+.esp-table { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 64px; min-width: 0; padding: 10px 12px; border: 0; border-radius: var(--r); background: var(--piste); color: var(--text); font-family: var(--font); text-align: left; cursor: pointer; }
+.esp-table:disabled { cursor: default; opacity: 1; }
+.esp-table-nom { font-family: var(--font-num); font-size: var(--t3); }
+
+/* Couverts : trois tuiles dans la carte nuit. */
+.esp-tuiles-nuit { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 10px; margin-top: 12px; }
+
+/* Mise en place : un poste, ses listes, leurs préparations. */
+.esp-poste { margin-top: 14px; }
+.esp-poste-tete { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.esp-poste-nom { margin: 0; color: var(--text); font-size: var(--t2); font-weight: var(--g3); }
+.esp-liste-nom { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--lien); font-family: var(--font); font-size: var(--t2); font-weight: var(--g2); text-align: left; cursor: pointer; }
+.esp-preparation { display: flex; align-items: center; gap: 8px; min-height: var(--ligne-aeree); }
+.esp-preparation-case { display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; min-height: 44px; color: var(--text); font-size: var(--t2); overflow-wrap: anywhere; cursor: pointer; }
+.esp-preparation-case input { width: 20px; height: 20px; flex-shrink: 0; accent-color: var(--accent); }
+.esp-preparation[data-fait='oui'] .esp-preparation-case { color: var(--text3); text-decoration: line-through; }
+.esp-quantite { width: 72px; min-height: var(--controle); padding: 0 10px; border: 1px solid var(--champ-bord); border-radius: var(--r); background: var(--surface); color: var(--text); font-family: var(--font-num); font-size: var(--t2); text-align: right; }
+.esp-unite { width: 64px; color: var(--text3); font-size: var(--t1); overflow-wrap: anywhere; }
+
+@media (hover: hover) {
+  .esp-ligne--bouton:hover, .esp-table:not(:disabled):hover { background: var(--selection); }
+}
+.esp-page :is(.esp-ligne--bouton, .esp-table, .esp-depli, .esp-liste-nom, .esp-quantite, input[type='checkbox']):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+@container (min-width: 560px) {
+  .esp-large { display: inline; }
+  .esp-barre { gap: 10px; }
+  .esp-reperes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+}
+@container (min-width: 760px) {
+  .esp-reperes { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  .esp-colonnes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
+  .esp-colonne { gap: 24px; }
+}

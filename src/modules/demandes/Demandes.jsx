@@ -12,6 +12,7 @@ import { delaiLisible, echeanceDepuis, trierCourantes } from './demandesCourante
 import { makeSearchMatcher } from '../../utils/searchText.js';
 import { zurichToday } from '../../utils/zurichTime.js';
 import { dbService } from '../../services/dbService.js';
+import { useDemandeEcran } from '../../services/demandeEcran.js';
 import { messageErreur as messageErreurApp } from '../../utils/messageErreur.js';
 import PhotoUploader from '../consultant-tools/PhotoUploader.jsx';
 import { Puce } from '../dashboard/tableauUi.jsx';
@@ -77,6 +78,8 @@ export default function Demandes({ user, etablissement }) {
   const [recherche, setRecherche] = React.useState('');
   const [form, setForm] = React.useState(null); // { demande: null | demande }
   const [ficheId, setFicheId] = React.useState(null);
+  const servirDemande = React.useCallback((d) => { if (d?.demandeId) setFicheId(d.demandeId); }, []);
+  useDemandeEcran('demandes', servirDemande);
 
   const chambreDe = (id) => chambres.rows.find((c) => c.id === id) || null;
   const hoteDe = (id) => sejours.rows.find((s) => s.id === id)?.nomHote || '';

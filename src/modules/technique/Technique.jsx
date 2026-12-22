@@ -13,6 +13,7 @@ import { canManageModule } from '../../data/demoData.js';
 import EnTeteSection from '../../components/parcours/EnTeteSection.jsx';
 import { quandRetoursArrives } from '../../services/historyNav.js';
 import { ouvrirCompte } from '../../services/navigationService.js';
+import { useDemandeEcran } from '../../services/demandeEcran.js';
 import { peutGererTechnique } from './gardesTechnique.js';
 import { makeSearchMatcher } from '../../utils/searchText.js';
 import { zurichToday } from '../../utils/zurichTime.js';
@@ -407,6 +408,8 @@ export default function Technique({ user, etablissement, ecranReglage = null, re
   const [recherche, setRecherche] = React.useState('');
   const [form, setForm] = React.useState(null); // { ordre, prerempli }
   const [ficheId, setFicheId] = React.useState(null);
+  const servirDemande = React.useCallback((d) => { if (d?.ordreId) setFicheId(d.ordreId); }, []);
+  useDemandeEcran('technique', servirDemande, !enReglage);
   const [planForm, setPlanForm] = React.useState(null); // { plan, retour } ; retour = venu de l'écran Préventif
   const [equipForm, setEquipForm] = React.useState(null);
 

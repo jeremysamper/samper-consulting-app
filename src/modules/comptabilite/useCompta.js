@@ -66,7 +66,7 @@ function moisDe(intervalles) {
 
 // Ventes de la caisse : connexions de l'établissement, leurs plats (archivés
 // compris : une vente passée reste une vente), puis les ventes de la fenêtre.
-async function lireCaisse(etabId, debut, fin) {
+export async function lireCaisse(etabId, debut, fin) {
   const { data: conns, error } = await supabase.from('pos_connections').select('id').eq('etablissement_id', etabId);
   if (error) throw error;
   if (!conns?.length) return { connexions: 0, lignes: [] };

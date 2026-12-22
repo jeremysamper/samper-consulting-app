@@ -23,6 +23,7 @@ import { pourLeService, vigilancesDeLaChambre } from '../../components/vigilance
 import { GESTES_AVEC_MOTIF, LIBELLES_GESTES, TYPES_INTERVENTION, compteursCases, couleurCase, filtrerCases, gestesPossibles, interventionsDeLaChambre } from './interventions.js';
 import { nePasDeranger } from '../hebergement/cockpit.js';
 import { changerStatutOuGarder, getPendingGesteCount, listPendingGestes, subscribePendingGestes } from '../../services/offline/etagesSync.js';
+import { useDemandeEcran } from '../../services/demandeEcran.js';
 import { PHRASE_GARDE, PHRASE_IGNORE, appliquerEnAttente } from './statutsHorsLigne.js';
 import { Champ, Liste, Vide, h } from '../hebergement/hotelUi.jsx';
 
@@ -119,6 +120,8 @@ export default function Etages({ user, etablissement }) {
   const [attribuerPour, setAttribuerPour] = React.useState(null);
   const [objetForm, setObjetForm] = React.useState(null); // { objet: null | objet }
   const [controlePour, setControlePour] = React.useState(null); // id du contrôle ouvert
+  const servirDemande = React.useCallback((d) => { if (d?.controleId) setControlePour(d.controleId); }, []);
+  useDemandeEcran('etages', servirDemande);
   const [nouveauControlePour, setNouveauControlePour] = React.useState(null); // chambre
   const [enCours, setEnCours] = React.useState('');
   // Lot 6b : temps de ménage et linge par type de chambre (Réglages, Étages).

@@ -233,6 +233,8 @@ test('espace utile : un module partagé ne suffit pas à ouvrir un espace de plu
   assert.ok(pour(hotel, 'gouvernante').includes('chambres'));
   assert.ok(!pour(hotel, 'gouvernante').includes('cuisine'));
   assert.ok(!pour(restaurant, 'serveur').includes('cuisine'));
+  assert.deepEqual(construireEspaces(items('planning', 'demandes', 'passations', 'spa'), null).espaces.map((e) => e.id), ['chambres']);
+  assert.deepEqual(construireEspaces(items('planning'), null).espaces.map((e) => e.id), ['administratif']);
 });
 
 test('au-delà de neuf modules, sept restent en vue et le module ouvert se montre', () => {

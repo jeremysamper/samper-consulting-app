@@ -10,6 +10,7 @@ import { canManageModule, getPermissionsForRole } from '../../data/demoData.js';
 import { isModuleActiveForEtab, isPageActiveForEtab, peutOuvrirPage } from '../moduleConfig.js';
 import { zurichToday } from '../../utils/zurichTime.js';
 import { navigateToPage } from '../../services/navigationService.js';
+import { useDemandeEcran } from '../../services/demandeEcran.js';
 import {
   aVenir, arriveesDu, couvertsPetitDejeuner, departsDu, enMaison, libelleGroupe, libelleReservation, totauxNote, trierChambres,
   useChambres, useDemandes, useForfaits, useGroupesLegers, useHotes, useLignesSejour, useOccupants, useReglagesHotel, useResaClients, useReservationsLegeres,
@@ -178,6 +179,12 @@ export default function Hebergement({ user, etablissement }) {
   const { ecran, setEcran, retourAccueil } = useEcranModule('hebergement', { repris: ecransRepris });
   const [form, setForm] = React.useState(null); // { sejour: null | sejour, plusieurs?: true, initial?: { chambreId, arrivee, depart } }
   const [ficheId, setFicheId] = React.useState(null);
+  // Fiche demandée par une autre page (accueil de l'espace Chambres).
+  const servirDemande = React.useCallback((d) => {
+    if (d?.sejourId) setFicheId(d.sejourId);
+    else if (d?.chambreId) setFicheChambre({ id: d.chambreId, onglet: 'synthese' });
+  }, []);
+  useDemandeEcran('hebergement', servirDemande);
   const [hoteForm, setHoteForm] = React.useState(null); // { nomInitial, sejour }
   const [noteId, setNoteId] = React.useState(null);
   const [occupantsId, setOccupantsId] = React.useState(null);
