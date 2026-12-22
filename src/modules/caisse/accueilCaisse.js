@@ -77,6 +77,19 @@ export function etatTicket(ticket, maintenant = Date.now(), { boissons = null, r
   };
 }
 
+// Rappel avant règlement : les plats que la cuisine n'a pas reçus et ceux
+// qu'elle prépare encore, en unités. Une boisson n'y entre pas (le bar ne la
+// coche pas toujours). Un rappel ne bloque rien, et un plat prêt n'y figure
+// pas : prêt ne veut pas dire servi, mais il n'attend plus la cuisine.
+export function rappelAvantReglement(ticket, { boissons = null } = {}) {
+  const plats = (ticket?.lignes || []).filter((l) => !boissons?.has(l.plat_id));
+  const unites = (liste) => liste.reduce((s, l) => s + (Number(l.quantite) || 0), 0);
+  return {
+    nonPartis: unites(plats.filter((l) => l.statut === 'en_attente')),
+    enCuisine: unites(plats.filter((l) => l.statut === 'envoye' && l.envoye_at && !l.pret_at)),
+  };
+}
+
 // État d'une tablée qui porte un ticket. `e` : etatTicket du ticket.
 export function etatOccupee(e) {
   if (!e) return 'commander';

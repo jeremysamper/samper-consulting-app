@@ -1,5 +1,5 @@
 import React from 'react';
-import { Check, FileWarning, Minus, Plus, ShoppingBag, WifiOff } from 'lucide-react';
+import { ChefHat, Check, FileWarning, Minus, Plus, ShoppingBag, WifiOff } from 'lucide-react';
 import { Btn, Input, SegmentedTabs } from '../../components/ui/index.jsx';
 import { notify } from '../../components/toast/index.js';
 import { useBackLayer } from '../../hooks/useBackLayer.js';
@@ -12,6 +12,7 @@ import { SEUIL_NOM_CLIENT, arrondiCinqCentimes, centimes, detailTvaPrevu, numero
 import { PARTS_MAX, PARTS_MIN, POURBOIRES_POURCENT, partParPlat, partsEgales, pourboireDe } from './partage.js';
 import FeuilleBonCadeau from './bonsCadeaux/FeuilleBonCadeau.jsx';
 import { manquesLegauxCaisse } from './reglages.js';
+import { rappelAvantReglement } from './accueilCaisse.js';
 import ListeManques from './ListeManques.jsx';
 import ChoixSejour from '../hebergement/ChoixSejour.jsx';
 import { LIBELLE_CHAMBRE, boutonChambreVisible } from './noteChambre.js';
@@ -115,6 +116,10 @@ export default function Encaissement({
 }) {
   const lignes = React.useMemo(() => ticket?.lignes || [], [ticket]);
   const total = totalLignes(lignes);
+  const rappel = React.useMemo(
+    () => rappelAvantReglement(ticket, { boissons: new Set(articles.filter((a) => a.boisson).map((a) => a.id)) }),
+    [ticket, articles],
+  );
   const enLigne = useEnLigne();
   // Un vrai ticket ne s'encaisse pas sans les coordonnées légales de la
   // maison : sa quittance doit les porter (LTVA art. 26). Le ticket de test
@@ -555,6 +560,15 @@ export default function Encaissement({
               <span>Encaissement impossible : la quittance doit porter les coordonnées de la maison.</span>
               {' '}<span>Il manque :</span> <ListeManques manques={manquesLegal} />.
               {' '}<span>Un responsable les saisit dans les réglages de la caisse, rubrique TVA et clôture. Le ticket reste ouvert.</span>
+            </span>
+          </div>
+        )}
+        {(rappel.nonPartis > 0 || rappel.enCuisine > 0) && (
+          <div style={st.horsLigne} data-cadre="" role="status" data-caisse-rappel="">
+            <ChefHat size={20} strokeWidth={1.75} aria-hidden="true" style={{ flexShrink: 0 }} />
+            <span style={st.alerteTexte}>
+              {rappel.nonPartis > 0 && <><span>Plats pas encore envoyés en cuisine :</span>{' '}<span data-no-translate>{rappel.nonPartis}</span>. </>}
+              {rappel.enCuisine > 0 && <><span>Plats encore en préparation :</span>{' '}<span data-no-translate>{rappel.enCuisine}</span>.</>}
             </span>
           </div>
         )}

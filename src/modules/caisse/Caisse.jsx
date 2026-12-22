@@ -9,6 +9,7 @@ import { BoutonActions } from '../../components/ui/Fenetres.jsx';
 import { notify } from '../../components/toast/index.js';
 import { dbService } from '../../services/dbService.js';
 import { useReglageModifie } from '../../services/reglagesSignal.js';
+import { useDemandeEcran } from '../../services/demandeEcran.js';
 import { usePlanSalle } from '../../hooks/usePlanSalle.js';
 import { zurichAjouterJours, zurichDateHeure, zurichNowMinutes, zurichToday } from '../../utils/zurichTime.js';
 import * as caisse from '../../services/caisseService.js';
@@ -538,6 +539,18 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
   React.useEffect(() => {
     if (ecran === 'ticket' && ticketId && !ticket) retourAccueil();
   }, [ecran, ticketId, ticket, retourAccueil]);
+
+  // Ticket demandé par une autre page (accueil de l'espace Salle) : il s'ouvre
+  // dès que la liste le contient. Clos entre-temps, la caisse reste sur le plan.
+  const [ticketDemande, setTicketDemande] = React.useState(null);
+  const servirDemande = React.useCallback((d) => { if (d?.ticketId) setTicketDemande(d.ticketId); }, []);
+  useDemandeEcran('caisse', servirDemande);
+  React.useEffect(() => {
+    if (!ticketDemande || !tickets.some((t) => t.id === ticketDemande)) return;
+    setTicketDemande(null);
+    setTicketId(ticketDemande);
+    setEcran('ticket');
+  }, [ticketDemande, tickets, setEcran]);
 
   // Un ticket couvre sa tablée et les tables de sa réservation.
   const ticketsParTable = ticketsSurPlan(tickets, tablees, reservations);
