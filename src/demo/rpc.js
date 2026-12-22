@@ -120,6 +120,26 @@ function itemDeLigne(ctx, ligne) {
   return (ctx.db.kds_order_items || []).find((i) => i.ls_line_key === 'caisse:' + ligne.id) || null;
 }
 
+// Même règle que caisse_modifiers_kds : une précision par option, puis la note.
+export function precisionsDuPlat(options, note) {
+  const choix = (Array.isArray(options) ? options : []).filter((o) => String(o?.valeur ?? '').trim()).map((o) => {
+    if (o.type === 'sans') return `sans ${o.valeur}`;
+    return o.type === 'message' && o.cible === 'bar' ? `bar : ${o.valeur}` : String(o.valeur);
+  });
+  return [...choix, ...(String(note ?? '').trim() ? [note] : [])].map((name) => ({ name, quantity: 1 }));
+}
+
+// Migration 20261222 (trg_caisse_ticket_transfert_kds) : les bons encore
+// ouverts d'un ticket déplacé prennent le numéro de sa nouvelle table.
+export function suivreTransfert(ctx, ticket) {
+  if (ticket.statut !== 'ouvert') return;
+  const table = ctx.db.salle_tables?.find((x) => x.id === ticket.table_id);
+  const libelle = (ticket.test ? 'TEST ' : '') + (table?.nom || 'Direct');
+  (ctx.db.kds_orders || []).filter((o) => String(o.ls_check_uuid || '').startsWith(`caisse:${ticket.id}:`)
+    && o.status === 'open' && !o.completed_at && o.table_no !== libelle)
+    .forEach((o) => ctx.maj('kds_orders', o, { table_no: libelle }));
+}
+
 function bonDemo(ctx, ticketId, suite) {
   const t = ctx.db.caisse_tickets.find((x) => x.id === ticketId);
   if (!t || t.statut !== 'ouvert') throw new ErreurRpc('caisse: ticket deja encaisse ou introuvable');
@@ -142,7 +162,7 @@ function bonDemo(ctx, ticketId, suite) {
         table_no: (t.test ? 'TEST ' : '') + (table?.nom || 'Direct'), couverts: t.couverts ?? null, opened_at: quand, status: 'open',
       });
     }
-    const plat = (l, tenu) => ({ kds_order_id: bon.id, ls_line_key: 'caisse:' + l.id, nom: l.libelle, qty: l.quantite, modifiers: [], fired_at: quand, a_suivre: tenu, active: true, bump_status: 'pending', bumped_at: null, bumped_by: null });
+    const plat = (l, tenu) => ({ kds_order_id: bon.id, ls_line_key: 'caisse:' + l.id, nom: l.libelle, qty: l.quantite, modifiers: precisionsDuPlat(l.options, l.note), fired_at: quand, a_suivre: tenu, active: true, bump_status: 'pending', bumped_at: null, bumped_by: null });
     aEnvoyer.forEach((l) => {
       const i = itemDeLigne(ctx, l);
       if (!i) ctx.inserer('kds_order_items', plat(l, false));

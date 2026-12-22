@@ -1,9 +1,12 @@
 // Bandeau de la démo : rappelle que les données sont fictives, change de rôle
 // (la page se recharge sur la personne de ce rôle) et remet la démo à zéro.
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { ROLES_DEMO } from './donnees/base.js';
 import { choisirRole, roleCourant, oublierBase } from './fauxSupabase.js';
 import { effacerStockageDemo, effacerBasesLocales } from './isolation.js';
+
+// Chargé au premier appel seulement.
+const ServiceABlanc = lazy(() => import('./ServiceABlanc.jsx'));
 
 // Changer de rôle déverrouille aussi la tablette de démo (mode PIN).
 const CLES_PAR_ROLE = ['samper-auth', 'sc_profile_snapshot', 'sc_page', 'sc_permissions_perso', 'sc_poste_partage', 'sc_session_pin'];
@@ -101,17 +104,19 @@ export default function BandeauDemo() {
   // Tablette verrouillée (mode PIN) : le code de chaque personne de la démo.
   const [tablette] = useState(() => Boolean(window.localStorage.getItem('sc_poste_partage')));
   const [replie, setReplie] = useState(false);
+  const [service, setService] = useState(() => new URLSearchParams(window.location.search).get('service') === 'blanc');
+  const fermerService = useCallback(() => setService(false), []);
   const largeurMenu = useLargeurMenu();
   const etroit = useEtroit();
-  const style = { ...styles.bandeau, left: `calc(${largeurMenu} + 12px)`, ...(etroit ? { gap: 6, padding: '4px 4px 4px 12px' } : null) };
+  const style = { ...styles.bandeau, left: `calc(${largeurMenu} + 12px)`, ...(etroit ? { gap: 6, padding: '4px 4px 4px 12px', flexWrap: 'wrap', borderRadius: 'var(--r-lg)' } : null) };
   // Le bandeau déplié s'étend loin vers la droite (au téléphone, sur toute la
   // largeur) : ce qui flotte en bas à droite (commandes QR de la caisse)
   // remonte de --demo-bas tant qu'il est déplié.
   useEffect(() => {
     const racine = document.documentElement;
-    racine.style.setProperty('--demo-bas', replie ? '0px' : '60px');
+    racine.style.setProperty('--demo-bas', replie ? '0px' : (etroit ? '100px' : '60px'));
     return () => racine.style.removeProperty('--demo-bas');
-  }, [replie]);
+  }, [replie, etroit]);
 
   const changer = (suivant) => {
     setRole(suivant);
@@ -137,15 +142,21 @@ export default function BandeauDemo() {
     );
   }
 
+  // Le bandeau reste monté sous le service à blanc : à la fermeture, le focus
+  // revient au bouton qui l'a ouvert.
   return (
+    <>
     <div style={style} role="region" aria-label="Démo" data-bandeau-demo="">
       <span style={styles.libelle}>{etroit ? 'Démo' : 'Démo, données fictives'}</span>
       {tablette && <span style={styles.libelle}>Code de démo : <span data-no-translate>1357</span></span>}
       <select style={{ ...styles.choix, ...(etroit ? { maxWidth: 150, fontSize: 'var(--t1)' } : null) }} value={role} onChange={(e) => changer(e.target.value)} aria-label="Voir l'application en tant que">
         {ROLES_DEMO.map((r) => <option key={r.role} value={r.role}>{r.libelle}</option>)}
       </select>
+      <button type="button" style={styles.bouton} onClick={() => setService(true)}>Service à blanc</button>
       <button type="button" style={styles.bouton} onClick={reinitialiser} title="Remettre les données de démonstration à zéro">{etroit ? 'Remettre' : 'Réinitialiser'}</button>
       <button type="button" style={styles.replier} onClick={() => setReplie(true)} aria-label="Réduire le bandeau de la démo" title="Réduire">×</button>
     </div>
+    {service && <Suspense fallback={null}><ServiceABlanc onFermer={fermerService} /></Suspense>}
+    </>
   );
 }

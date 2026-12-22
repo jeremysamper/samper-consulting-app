@@ -11,7 +11,7 @@
 //   changements faits dans la démo.
 // - IA : jamais d'appel à ai-proxy.
 import { executer, erreurPg, uuid } from './postgrest.js';
-import { decompterPortions, executerRpc, jetonTableDemo, portionsDeLigne } from './rpc.js';
+import { decompterPortions, executerRpc, jetonTableDemo, portionsDeLigne, suivreTransfert } from './rpc.js';
 import { consommerJetonPin, fonctionConnexionPin, sessionPinCoupee } from './pinDemo.js';
 import { creerBase } from './donnees/index.js';
 import EMPREINTE_JEU from 'virtual:demo-empreinte';
@@ -598,6 +598,10 @@ function apresEcriture(evt) {
   if (evt.type === 'DELETE' && evt.table === 'caisse_lignes' && evt.old_record) {
     const o = evt.old_record;
     decompterPortions(db, [{ plat_id: o.plat_id, ticket_id: o.ticket_id, delta: -portionsDeLigne(o.quantite), created_at: o.created_at }], majBouton);
+  }
+  // Un ticket déplacé emmène ses bons encore ouverts au passe.
+  if (evt.type === 'UPDATE' && evt.table === 'caisse_tickets' && evt.record.table_id !== evt.old_record?.table_id) {
+    suivreTransfert(contexte(), db.caisse_tickets.find((t) => t.id === evt.record.id) || evt.record);
   }
   // Lot 5a : les versions d'un devis supprimé partent avec lui (on delete cascade).
   if (evt.type === 'DELETE' && evt.table === 'groupe_devis' && evt.old_record && db[TABLE_VERSIONS]) {
