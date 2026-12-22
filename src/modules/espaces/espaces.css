@@ -108,4 +108,7 @@ button.esp-ligne--bouton { border: 0; border-radius: 0; background: transparent;
   .esp-reperes { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
   .esp-colonnes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
   .esp-colonne { gap: 24px; }
+  /* Une colonne sans carte pour ce rôle : l'autre se range sur les deux. */
+  .esp-colonnes > .esp-colonne:empty { display: none; }
+  .esp-colonnes:has(> .esp-colonne:empty) > .esp-colonne:not(:empty) { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
