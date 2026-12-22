@@ -1,0 +1,236 @@
+// node --test : les quatre espaces (Cuisine, Salle, Chambres, Administratif).
+// Un module peut vivre dans plusieurs espaces : l'unicité est par couple
+// (espace, module), jamais globale, et l'identité du module reste une.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  ESPACES, IDS_ESPACES, MODULES_GLOBAUX, REPARTITION, basculeEspaces, configEspacesDepuisEdition, construireEspaces, destinations,
+  dernierAccesRetire, emplacements, espaceDeDepart, espaceDePage, espacesParDefaut, idPageEspace, ecrireEspaces, groupesEspaces,
+  lireEspaces, pageDeRepli, permutationsEspaces, resoudreEspaces, visibleDepuisEspaces,
+} from './espaces.js';
+import { navItems, roles, defaultPermissions, isModuleActiveForEtab } from '../modules/moduleConfig.js';
+
+const parId = new Map(navItems.map((i) => [i.id, i]));
+const items = (...ids) => ids.map((id) => parId.get(id));
+const parEspace = (menu) => Object.fromEntries(menu.espaces.map((e) => [e.id, e.pages.map((i) => i.id)]));
+
+// Cas du brief : quatre espaces, des modules partagés, Planning répété en Cuisine.
+const LISTES = {
+  cuisine: ['mep', 'planning', 'repas', 'inventaire', 'planning'],
+  salle: ['caisse', 'planning', 'previsions'],
+  chambres: ['hebergement', 'repas', 'planning'],
+  administratif: ['comptabilite', 'inventaire', 'planning'],
+};
+
+test('24 ordres : 13 emplacements, 8 destinations, 4 Planning', () => {
+  const ordres = permutationsEspaces();
+  assert.equal(ordres.length, 24);
+  const droitsComplets = items('mep', 'planning', 'repas', 'inventaire', 'caisse', 'previsions', 'hebergement', 'comptabilite');
+  let reference = null;
+  ordres.forEach((ordre) => {
+    const config = { v: 3, liste: ordre.map((id) => ({ id, modules: LISTES[id] })) };
+    [droitsComplets, [...droitsComplets].reverse(), navItems].forEach((autorises, i) => {
+      const menu = construireEspaces(autorises, config);
+      assert.deepEqual(menu.espaces.map((e) => e.id), ['cuisine', 'salle', 'chambres', 'administratif'], 'ordre fixe du bandeau');
+      const nommes = new Set(Object.values(LISTES).flat());
+      const poses = emplacements(menu).filter((e) => nommes.has(e.module));
+      assert.equal(poses.length, 13, ordre.join(' '));
+      assert.equal(new Set(poses.map((e) => e.module)).size, 8);
+      assert.equal(poses.filter((e) => e.module === 'planning').length, 4);
+      assert.equal(new Set(poses.map((e) => `${e.espace}/${e.module}`)).size, 13, 'aucun doublon par (espace, module)');
+      if (i > 0) return;
+      const lu = parEspace(menu);
+      assert.deepEqual(lu.cuisine, ['mep', 'planning', 'repas', 'inventaire']);
+      reference ||= lu;
+      assert.deepEqual(lu, reference, "l'ordre d'écriture ne change rien");
+      // Identité métier unique : le même objet module derrière chaque emplacement.
+      assert.deepEqual(destinations(menu).map((d) => d.id).sort(), droitsComplets.map((d) => d.id).sort());
+    });
+  });
+});
+
+test('répartition du brief : chaque module, ses espaces, le premier prioritaire', () => {
+  const lettres = { K: 'cuisine', S: 'salle', H: 'chambres', A: 'administratif' };
+  const attendu = {
+    K: 'mep kds', KS: 'haccp', KSA: 'cartes commande catalogue inventaire pertes', S: 'caisse', SK: 'boissons fiches_salle',
+    SKH: 'previsions', SKHA: 'groupes', SHA: 'bons_cadeaux', H: 'hebergement etages', HS: 'demandes activites spa',
+    HKS: 'passations repas', HA: 'technique', A: 'comptabilite notes_frais journal points', AK: 'achats',
+    AKSH: 'planning documents sop statistiques',
+  };
+  Object.entries(attendu).forEach(([cle, modules]) => modules.split(' ').forEach((m) => {
+    assert.deepEqual(REPARTITION[m], [...cle].map((l) => lettres[l]), m);
+  }));
+  assert.deepEqual(MODULES_GLOBAUX, ['dashboard', 'messages', 'consultant_tools']);
+  // Tout module du menu a sa place : réparti, ou global.
+  navItems.forEach((i) => assert.ok(REPARTITION[i.id] || MODULES_GLOBAUX.includes(i.id), i.id));
+  // La liste par défaut de chaque espace et la répartition disent la même chose.
+  const defaut = espacesParDefaut();
+  Object.entries(REPARTITION).forEach(([m, esp]) => {
+    assert.deepEqual(defaut.liste.filter((e) => e.modules.includes(m)).map((e) => e.id).sort(), [...esp].sort(), m);
+  });
+  assert.deepEqual(ESPACES.map((e) => e.label), ['Cuisine', 'Salle', 'Chambres', 'Administratif']);
+});
+
+test('espaces vides masqués, repli sans aucun accès', () => {
+  const cuisine = construireEspaces(items('mep', 'kds'), null);
+  assert.deepEqual(cuisine.espaces.map((e) => e.id), ['cuisine']);
+  const rien = construireEspaces([], null);
+  assert.deepEqual(rien.espaces, []);
+  assert.equal(pageDeRepli(rien), 'compte');
+  assert.equal(pageDeRepli(construireEspaces(items('messages'), null)), 'messages');
+  assert.equal(pageDeRepli(construireEspaces(items('dashboard', 'messages'), null)), 'dashboard');
+  assert.equal(pageDeRepli(cuisine), idPageEspace('cuisine'));
+});
+
+test('hôtel : entrées regroupées dans chaque espace, après le filtre', () => {
+  const menu = construireEspaces(items('hebergement', 'repas', 'activites', 'passations', 'etages', 'mep'), null);
+  const de = (id) => menu.espaces.find((e) => e.id === id);
+  assert.deepEqual(de('chambres').items.map((i) => i.id), ['hebergement', 'etages']);
+  assert.deepEqual(de('chambres').items[0].pages, ['hebergement', 'repas', 'activites', 'passations']);
+  // En cuisine, Hébergement n'est pas proposé : l'entrée est Repas hôtel.
+  assert.deepEqual(de('cuisine').items.map((i) => i.id), ['mep', 'repas']);
+  assert.deepEqual(de('cuisine').items[1].pages, ['repas', 'passations']);
+  // Sans Hébergement (cuisinier), rien ne mène à lui.
+  const cuisinier = construireEspaces(items('mep', 'repas'), null);
+  assert.ok(!destinations(cuisinier).some((d) => d.id === 'hebergement'));
+});
+
+test('chaque destination autorisée reste atteignable, quel que soit le rôle', () => {
+  const hotel = { type: 'Hôtel-Restaurant', modulesActifs: navItems.map((i) => i.permKey) };
+  Object.keys(roles).forEach((role) => {
+    const perms = defaultPermissions[role] || {};
+    const autorises = navItems.filter((i) => isModuleActiveForEtab(hotel, i.permKey) && perms[i.permKey] !== false);
+    [null, { v: 3, liste: [] }, { v: 3, liste: [{ id: 'salle', modules: ['caisse'] }] }].forEach((config) => {
+      const menu = construireEspaces(autorises, config);
+      assert.deepEqual(destinations(menu).map((d) => d.id).sort(), autorises.map((d) => d.id).sort(), role);
+      assert.deepEqual(visibleDepuisEspaces(menu).map((d) => d.id).sort(), autorises.map((d) => d.id).sort(), role);
+    });
+  });
+});
+
+test("espace d'origine d'un module partagé, revalidé", () => {
+  const menu = construireEspaces(items('mep', 'planning', 'caisse', 'comptabilite', 'inventaire', 'dashboard'), null);
+  assert.equal(espaceDePage(menu, 'planning', 'cuisine'), 'cuisine');
+  assert.equal(espaceDePage(menu, 'planning', 'salle'), 'salle');
+  assert.equal(espaceDePage(menu, 'pointage', 'salle'), 'salle', 'le pointage est une page du planning');
+  assert.equal(espaceDePage(menu, 'planning', null), 'administratif', 'première lettre prioritaire');
+  assert.equal(espaceDePage(menu, 'inventaire', null), 'cuisine');
+  assert.equal(espaceDePage(menu, 'inventaire', 'chambres'), 'cuisine', "origine où le module n'est pas : premier emplacement autorisé");
+  // Page globale ou hors menu : l'espace courant ne bouge pas.
+  assert.equal(espaceDePage(menu, 'dashboard', 'salle'), 'salle');
+  assert.equal(espaceDePage(menu, 'compte', 'salle'), 'salle');
+  // Accueil d'un espace : lui-même, ou le départ s'il n'est plus permis.
+  assert.equal(espaceDePage(menu, idPageEspace('salle'), 'cuisine'), 'salle');
+  // Droits retirés : l'origine qui n'existe plus ne vaut rien.
+  const apres = construireEspaces(items('planning', 'comptabilite'), { v: 3, liste: [{ id: 'administratif', modules: ['planning', 'comptabilite'] }] });
+  assert.equal(espaceDePage(apres, 'planning', 'cuisine'), 'administratif');
+  assert.equal(espaceDePage(apres, 'dashboard', 'cuisine'), 'administratif');
+});
+
+test('ancien menu v2 : Hôtel devient Chambres, le rangement est gardé', () => {
+  const v2 = { v: 2, categories: [
+    { id: 'cuisine', label: 'Cuisine', modules: ['pertes', 'haccp', 'cartes', 'mep'] },
+    { id: 'hotel', label: 'Hôtel', modules: ['etages', 'hebergement', 'mep'] },
+    { id: 'c-bar', label: 'Bar', modules: ['boissons', 'caisse'] },
+    { id: 'salle', label: 'Salle', modules: ['comptabilite'] },
+  ] };
+  const r = resoudreEspaces({ maison: v2, perso: null });
+  const de = (id) => r.config.liste.find((e) => e.id === id).modules;
+  const rang = (liste, ...ids) => ids.map((id) => liste.indexOf(id));
+  const [a, b, c] = rang(de('cuisine'), 'pertes', 'haccp', 'cartes');
+  assert.ok(a >= 0 && a < b && b < c, "l'ordre d'avant est repris dans l'espace");
+  const [e1, h1] = rang(de('chambres'), 'etages', 'hebergement');
+  assert.ok(e1 < h1);
+  assert.ok(de('salle').includes('comptabilite'), 'un module déplacé à la main garde ce déplacement');
+  assert.ok(de('administratif').includes('comptabilite'), 'et reste où le brief le met');
+  assert.ok(de('salle').includes('caisse') && de('salle').includes('boissons'), 'catégorie sur mesure : espaces par défaut');
+  assert.equal(r.source, 'maison');
+});
+
+test('priorité : personne, puis maison, puis défaut', () => {
+  const maison = { v: 2, categories: [], espaces: { v: 3, actif: true, liste: [{ id: 'cuisine', modules: ['haccp', 'mep'] }] } };
+  const perso = { v: 3, liste: [{ id: 'cuisine', modules: ['mep', 'haccp', 'kds'] }] };
+  const cuisine = (r) => construireEspaces(items('mep', 'haccp', 'kds'), r.config).espaces[0].items.map((i) => i.id);
+  assert.deepEqual(cuisine(resoudreEspaces({ maison, perso })), ['mep', 'haccp', 'kds']);
+  assert.deepEqual(cuisine(resoudreEspaces({ maison, perso: null })), ['haccp', 'mep', 'kds']);
+  assert.equal(resoudreEspaces({ maison: null, perso: null }).source, 'defaut');
+  // Rangement personnel d'avant les espaces : son ordre par-dessus la maison.
+  const persoV2 = { v: 2, categories: [{ id: 'cuisine', label: 'Cuisine', modules: ['mep', 'haccp'] }] };
+  assert.deepEqual(cuisine(resoudreEspaces({ maison, perso: null, persoV2 })).slice(0, 2), ['mep', 'haccp']);
+});
+
+test('bascule par établissement : éteinte sans réglage, réversible, rien n est perdu', () => {
+  assert.equal(basculeEspaces(null), false);
+  assert.equal(basculeEspaces({}), false);
+  assert.equal(basculeEspaces({ v: 2, categories: [] }), false);
+  const v2 = { v: 2, categories: [{ id: 'cuisine', label: 'Cuisine', modules: ['mep'] }], inconnu: { a: 1 } };
+  const allume = ecrireEspaces(v2, { actif: true, liste: [{ id: 'cuisine', modules: ['mep', 'module_du_futur'], teinte: 'x' }] });
+  assert.equal(basculeEspaces(allume), true);
+  assert.deepEqual(allume.categories, v2.categories, "l'ancien menu n'est pas touché");
+  assert.deepEqual(allume.inconnu, { a: 1 }, 'clé inconnue gardée');
+  assert.ok(lireEspaces(allume).liste[0].modules.includes('module_du_futur'), 'module inconnu gardé');
+  const eteint = ecrireEspaces(allume, { actif: false });
+  assert.equal(basculeEspaces(eteint), false);
+  assert.deepEqual(eteint.categories, v2.categories);
+  assert.deepEqual(lireEspaces(eteint).liste, lireEspaces(allume).liste, 'le rangement par espaces attend la prochaine bascule');
+  assert.equal(allume.espaces.v, 3);
+  assert.equal(eteint.espaces.v, 3);
+});
+
+test('lecture prudente : illisible, espace inconnu, doublons', () => {
+  assert.equal(lireEspaces(null), null);
+  assert.equal(lireEspaces('pas du json'), null);
+  assert.equal(lireEspaces({ v: 2, categories: [] }), null);
+  const lue = lireEspaces(JSON.stringify({ v: 3, liste: [
+    { id: 'cuisine', modules: ['mep', 'mep', 3, 'planning'] }, { id: 'cuisine', modules: ['kds'] }, { id: 'lune', modules: ['mep'] },
+    { id: 'salle', modules: ['planning'] },
+  ] }));
+  assert.deepEqual(lue.liste.map((e) => [e.id, e.modules]), [['cuisine', ['mep', 'planning']], ['salle', ['planning']]]);
+});
+
+test('édition : un module caché à qui range garde sa place, le dernier accès retiré se signale', () => {
+  const tout = construireEspaces(navItems, null);
+  const visible = navItems.filter((i) => i.id !== 'kds' && i.id !== 'journal');
+  const groupes = groupesEspaces(construireEspaces(visible, null));
+  // Retiré d'un espace, encore présent ailleurs : rien à signaler.
+  const sansPlanning = groupes.map((g) => (g.id === 'cuisine' ? { ...g, ids: g.ids.filter((id) => id !== 'planning') } : g));
+  assert.deepEqual(dernierAccesRetire(groupes, sansPlanning), []);
+  const config = configEspacesDepuisEdition(sansPlanning, { menuAvant: tout, montres: new Set(visible.map((i) => i.id)) });
+  const menu = construireEspaces(navItems, config);
+  assert.ok(!parEspace(menu).cuisine.includes('planning'));
+  assert.ok(parEspace(menu).salle.includes('planning'));
+  assert.ok(parEspace(menu).cuisine.includes('kds'), 'le KDS, invisible pour qui range, reste en cuisine');
+  assert.ok(parEspace(menu).administratif.includes('journal'));
+  // Dernier accès : signalé, sorti du menu, encore ouvert par la recherche.
+  const sansMep = groupes.map((g) => ({ ...g, ids: g.ids.filter((id) => id !== 'mep') }));
+  assert.deepEqual(dernierAccesRetire(groupes, sansMep), ['mep']);
+  const horsMenu = construireEspaces(navItems, configEspacesDepuisEdition(sansMep, { menuAvant: tout, montres: new Set(visible.map((i) => i.id)) }));
+  assert.ok(!parEspace(horsMenu).cuisine.includes('mep'));
+  assert.deepEqual(horsMenu.horsMenu.map((i) => i.id), ['mep']);
+  assert.ok(destinations(horsMenu).some((d) => d.id === 'mep'), 'atteignable');
+});
+
+test("espace de départ : la personne, la maison, le métier, puis le premier permis", () => {
+  const menu = construireEspaces(items('mep', 'caisse', 'comptabilite', 'planning'), null);
+  assert.equal(espaceDeDepart(menu, { perso: 'salle', maison: 'cuisine', role: 'patron' }), 'salle');
+  assert.equal(espaceDeDepart(menu, { maison: 'cuisine', role: 'patron' }), 'cuisine');
+  assert.equal(espaceDeDepart(menu, { role: 'patron' }), 'administratif');
+  assert.equal(espaceDeDepart(menu, { role: 'serveur' }), 'salle');
+  assert.equal(espaceDeDepart(menu, { perso: 'chambres', role: 'inconnu' }), 'cuisine', 'espace non montré : le premier permis');
+  assert.equal(espaceDeDepart(construireEspaces([], null), { role: 'patron' }), null);
+  assert.deepEqual(IDS_ESPACES, ['cuisine', 'salle', 'chambres', 'administratif']);
+});
+
+test('espace utile : un module partagé ne suffit pas à ouvrir un espace de plus', () => {
+  const restaurant = { type: 'Restaurant', modulesActifs: null };
+  const hotel = { type: 'Hôtel-Restaurant', modulesActifs: navItems.map((i) => i.permKey) };
+  const pour = (etab, role) => construireEspaces(
+    navItems.filter((i) => isModuleActiveForEtab(etab, i.permKey) && defaultPermissions[role][i.permKey] !== false), null,
+  ).espaces.map((e) => e.id);
+  assert.deepEqual(pour(restaurant, 'cuisinier'), ['cuisine', 'administratif']);
+  assert.deepEqual(pour(restaurant, 'patron'), ['cuisine', 'salle', 'administratif'], 'pas de Chambres dans un restaurant');
+  assert.deepEqual(pour(hotel, 'patron'), ['cuisine', 'salle', 'chambres', 'administratif']);
+  assert.ok(pour(hotel, 'gouvernante').includes('chambres'));
+  assert.ok(!pour(hotel, 'gouvernante').includes('cuisine'));
+  assert.ok(!pour(restaurant, 'serveur').includes('cuisine'));
+});
