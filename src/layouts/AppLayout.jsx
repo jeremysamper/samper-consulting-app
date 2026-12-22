@@ -35,6 +35,9 @@ import { peutChangerLogo, regleLaCoque } from '../components/nav/gardesCoque.js'
 import MessagerieBarre from '../components/nav/MessagerieBarre.jsx';
 import CarteAlertes from '../components/CarteAlertes.jsx';
 import { ShellProvider } from './ShellContext.js';
+import CoqueEspaces from './CoqueEspaces.jsx';
+import { getModuleIcon } from '../modules/moduleIcons.js';
+import { espaceDeLaPage, idPageEspace, libelleEspace } from '../utils/espaces.js';
 import { navigateToPage, ouvrirCompte as ouvrirSection, ouvrirFilEquipe } from '../services/navigationService.js';
 import { Btn } from '../components/ui/index.jsx';
 import { confirmLegacy, notifyLegacy, readLegacyStorage, writeLegacyStorage } from '../legacy/legacyApi.js';
@@ -102,6 +105,8 @@ export default function AppLayout({
   user,
   currentPage,
   setPage,
+  // Remplace la page sans entrée d'historique (redirections des espaces).
+  remplacerPage,
   onLogout,
   children,
   etablissements = [],
@@ -245,7 +250,14 @@ export default function AppLayout({
   // Modules visibles, rangés par catégorie, avec leurs badges : useVisibleNav
   // (filtres de rôle et d'établissement, menu rangé par la maison ou par la
   // personne). La page d'accueil tactile lit la même liste par ShellContext.
-  const { visibleNav, menu, badges, points } = useVisibleNav({ user, etablissement, perms, telephone: shellMode === 'telephone' });
+  // espaces : les quatre espaces de travail, quand l'établissement les a
+  // allumés (CoqueEspaces) ; sinon rien ne change.
+  const { visibleNav, menu, espaces, badges, points } = useVisibleNav({ user, etablissement, perms, telephone: shellMode === 'telephone', page: currentPage, pret: donneesPretes });
+  React.useEffect(() => {
+    if (!espaces.repli) return;
+    remplacerPage?.(espaces.repli === 'ancien' ? pageAccueil(etablissement, perms, shellMode) : espaces.repli);
+  }, [espaces.repli]);
+  const [tiroirOuvert, setTiroirOuvert] = React.useState(false);
   // Catégorie dépliée du menu, une à la fois, partagée par les trois menus et
   // l'accueil tactile (ShellContext).
   const { ouverte: categorieOuverte, basculer: basculerCategorie } = useCategorieOuverte(currentPage, menu);
@@ -315,9 +327,13 @@ export default function AppLayout({
   const carteAlertes = (
     <CarteAlertes user={user} etablissement={etablissement} voitReservations={voitReservations} bas={shellMode === 'telephone' ? 0 : 16} />
   );
-  const surAccueilOrdinateur = pageAffichee === 'accueil' || pageAffichee === pageAccueil(etablissement, perms, 'ordinateur');
+  const surAccueilOrdinateur = espaces.actif
+    ? pageAffichee === 'dashboard' || Boolean(espaceDeLaPage(pageAffichee))
+    : pageAffichee === 'accueil' || pageAffichee === pageAccueil(etablissement, perms, 'ordinateur');
 
-  const handleSetPage = (p) => setPage(p);
+  // Avec les espaces, « accueil » est celui de l'espace ouvert (la caisse y
+  // revient par ce nom).
+  const handleSetPage = (p) => setPage(p === 'accueil' && espaces.actif && espaces.courant ? idPageEspace(espaces.courant) : p);
   // Bouton Accueil et glissé depuis le bord (coque tactile) : retour à
   // l'entrée « accueil » déjà dans l'historique, sinon nouvelle entrée.
   const goHome = () => goHomeHistory('accueil', () => handleSetPage('accueil'));
@@ -331,7 +347,7 @@ export default function AppLayout({
   // compte) ont leur propre nom, sinon elles s'affichaient « Tableau de bord ».
   const titrePage = currentItem
     ? getLabelForModule(currentItem.id, currentItem.label)
-    : (PAGES_HORS_MENU[currentPage] || 'Tableau de bord');
+    : (PAGES_HORS_MENU[currentPage] || libelleEspace(espaceDeLaPage(currentPage)) || 'Tableau de bord');
 
   // ── Organiser le menu ─────────────────────────────────────────────
   // Le rangement vit dans la page des réglages (sections « Mon menu » et
@@ -399,6 +415,7 @@ export default function AppLayout({
     openCompte: ouvrirCompte, compteActif: currentPage === 'compte',
     carteAlertes: shellMode === 'telephone' ? carteAlertes : null,
     pleinEcran, setPleinEcran: setPleinEcranPage,
+    espaces: espaces.actif ? espaces : null,
   };
 
   // ── Raccourcis clavier, palette Ctrl/⌘+K, Échap ───────────────
@@ -407,6 +424,11 @@ export default function AppLayout({
     writeText('sc_menu_deplie', suivant ? '1' : '0');
     setSidebarOpen(suivant);
   }, []);
+  // Coque des espaces : Ctrl ou Cmd + B replie la barre fixe, ou ouvre le tiroir.
+  const basculerBarre = () => {
+    if (window.matchMedia('(max-width: 1000px)').matches) setTiroirOuvert((o) => !o);
+    else toggleSidebar();
+  };
   const togglePalette = React.useCallback((forceOpen) => {
     setHelpOpen(false);
     setPaletteOpen((o) => (forceOpen === true ? true : !o));
@@ -417,7 +439,7 @@ export default function AppLayout({
     onNavigate: handleSetPage,
     onTogglePalette: togglePalette,
     onOpenHelp: openHelp,
-    onToggleSidebar: tactile ? null : toggleSidebar,
+    onToggleSidebar: espaces.actif ? basculerBarre : tactile ? null : toggleSidebar,
   });
 
   // Échap referme ce que la coque a ouvert (alertes, messagerie).
@@ -500,9 +522,11 @@ export default function AppLayout({
   // module (elle n'est pas dans visibleNav : pas un module, pas de permission).
   // L'espace Compte aussi, en fin de liste, pour qui peut l'ouvrir.
   const paletteNav = React.useMemo(() => {
-    const liste = tactile ? [{ id: 'accueil', label: 'Accueil' }, ...visibleNav] : visibleNav;
+    const liste = espaces.actif
+      ? [...visibleNav, ...espaces.menu.espaces.map((e) => ({ id: idPageEspace(e.id), label: e.label, rattacheA: 'dashboard' }))]
+      : tactile ? [{ id: 'accueil', label: 'Accueil' }, ...visibleNav] : visibleNav;
     return compteOuvrable ? [...liste, ENTREE_COMPTE] : liste;
-  }, [tactile, visibleNav, compteOuvrable]);
+  }, [tactile, visibleNav, compteOuvrable, espaces.actif, espaces.menu]);
   const paletteEntries = React.useMemo(() => (paletteOpen ? buildPaletteEntries({
     navItems: paletteNav,
     getLabel: getLabelForModule,
@@ -513,7 +537,7 @@ export default function AppLayout({
     onSelectEtab: setEtablissement,
     isDark,
     onToggleTheme: toggleTheme,
-    onToggleSidebar: tactile ? null : toggleSidebar,
+    onToggleSidebar: tactile || espaces.actif ? null : toggleSidebar,
     sidebarOpen,
     onOpenHelp: openHelp,
     onBack: goBack,
@@ -525,7 +549,7 @@ export default function AppLayout({
     <>
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} entries={paletteEntries} />
       <ShortcutsHelp open={helpOpen} onClose={() => setHelpOpen(false)} touch={isEdgeSwipeEnabled()} />
-      <EdgeSwipeBack onRootSwipe={() => (tactile ? goHome() : setSidebarOpen(true))} />
+      <EdgeSwipeBack onRootSwipe={() => (espaces.actif ? setTiroirOuvert(true) : tactile ? goHome() : setSidebarOpen(true))} />
     </>
   );
 
@@ -746,6 +770,109 @@ export default function AppLayout({
       </div>
     );
   };
+
+  // ════════════════════════════════
+  // COQUE DES QUATRE ESPACES (établissement qui l'a allumée)
+  // ════════════════════════════════
+  // Mêmes outils que les deux coques d'avant ; le compte et les réglages sont
+  // au pied de la barre latérale, l'établissement en haut. Le tableau de bord
+  // et les outils du consultant ne sont dans aucun espace : boutons de la barre
+  // du haut, rangés dans le menu « Plus d'options » au téléphone.
+  if (espaces.actif) {
+    const telephone = shellMode === 'telephone';
+    const bouton = tactile ? mls : ls;
+    const taille = tactile ? 20 : 18;
+    const globaux = espaces.menu.globaux.filter((i) => i.id !== 'messages');
+    const recherche = { id: 'recherche', label: 'Aller à un module', Icone: Search, onClick: () => togglePalette(true) };
+    const outils = (
+      <>
+        {showPosBanner && tactile ? <PosTokenAlertBanner unhealthy={posUnhealthy} onReconnect={handleReconnect} variant="pill" /> : null}
+        {telephone ? null : (
+          <>
+            <button type="button" className="app-bar-btn" style={bouton.iconBtn} onClick={(e) => { e.stopPropagation(); togglePalette(true); }} aria-label="Aller à un module" aria-keyshortcuts={MOD_LABEL === '⌘' ? 'Meta+K' : 'Control+K'} title={`Aller à… (${MOD_LABEL} K)`}>
+              <Search size={taille} strokeWidth={2} aria-hidden="true" />
+            </button>
+            {globaux.map((item) => {
+              const Icone = getModuleIcon(item.id);
+              const nom = getLabelForModule(item.id, item.label);
+              return (
+                <button key={item.id} type="button" className="app-bar-btn" data-module-id={item.id} style={bouton.iconBtn} onClick={(e) => { e.stopPropagation(); handleSetPage(item.id); }} aria-label={nom} title={nom} aria-current={currentPage === item.id ? 'page' : undefined}>
+                  <Icone size={taille} strokeWidth={2} aria-hidden="true" />
+                </button>
+              );
+            })}
+            <LanguageToggle compact etablissementId={etablissement?.id || null} />
+            <button type="button" className="app-bar-btn" style={bouton.iconBtn} onClick={(e) => { e.stopPropagation(); toggleTheme(); }} aria-label={isDark ? 'Mode clair' : 'Mode sombre'} title={isDark ? 'Mode clair' : 'Mode sombre'}>
+              {isDark ? <Sun size={taille} strokeWidth={2} aria-hidden="true" /> : <Moon size={taille} strokeWidth={2} aria-hidden="true" />}
+            </button>
+          </>
+        )}
+        {renderMessagerie(bouton.iconBtn, bouton.notifDot, taille)}
+        <button type="button" className="app-bar-btn" style={bouton.iconBtn} onClick={(e) => { e.stopPropagation(); toggleNotif(); }} aria-label={unreadCount > 0 ? `Alertes (${unreadCount} non lues)` : 'Alertes'} aria-expanded={notifOpen} title="Alertes">
+          <Bell size={taille} strokeWidth={2} aria-hidden="true" />
+          {unreadCount > 0 && <div style={bouton.notifDot}>{unreadCount}</div>}
+        </button>
+        {notifOpen && renderAlertPanel(mls.notifPanel, mls.notifHeader, mls.notifItem)}
+        {telephone ? (
+          <MenuAffichage
+            etablissementId={etablissement?.id || null}
+            isDark={isDark}
+            onToggleTheme={toggleTheme}
+            style={bouton.iconBtn}
+            entrees={[recherche, ...globaux.map((item) => ({ id: item.id, label: getLabelForModule(item.id, item.label), Icone: getModuleIcon(item.id), onClick: () => handleSetPage(item.id) }))]}
+          />
+        ) : null}
+        <ChangerDePersonne compact={telephone} style={{ marginLeft: 6 }} />
+      </>
+    );
+    return (
+      <ShellProvider value={shellValue}>
+      <IndicateursPointsProvider etabId={etablissement?.id} userId={user?.id} actif={points.actif && points.participant}>
+      <CoqueEspaces
+        espaces={espaces}
+        deplie={sidebarOpen}
+        onDeplier={toggleSidebar}
+        repliForce={shellMode === 'tablette' && PAGES_PLEINE_LARGEUR.has(pageAffichee)}
+        tiroirOuvert={tiroirOuvert}
+        onTiroir={setTiroirOuvert}
+        page={currentPage}
+        onPage={handleSetPage}
+        titre={titrePage}
+        beta={currentPage === 'caisse'}
+        surtitre={<EtabSwitcher variant="mobile" title={titrePage} beta={currentPage === 'caisse'} etabs={etabs} current={etablissement} onSelect={setEtablissement} />}
+        tactile={tactile}
+        pleinEcran={pleinEcran}
+        outils={outils}
+        barre={{
+          getLabel: getLabelForModule, badges, etabs, etablissement, onEtablissement: setEtablissement,
+          personne: accountUser, role: roleDuCompte, onCompte: ouvrirMonCompte,
+        }}
+        bandeaux={(
+          <>
+            {showPosBanner && !tactile ? <PosTokenAlertBanner unhealthy={posUnhealthy} onReconnect={handleReconnect} /> : null}
+            <OfflineBanner />
+            <HomeScreenIconBanner />
+            <DemenagementJouanet />
+            {rappelTotp}
+          </>
+        )}
+        racine={{ 'data-jouanet-verre': fond.mode, style: fond.style }}
+        onFond={tactile ? undefined : fermerPanneaux}
+        mainRef={mainRef}
+        mainProps={tactile
+          ? { style: mls.content, className: 'mobile-module-content', 'data-marge': PAGES_MARGE_SERREE.has(pageAffichee) ? 'serree' : undefined, onClick: fermerPanneaux }
+          : { style: PAGES_PLEINE_LARGEUR.has(pageAffichee) ? ls.content : ls.contentCentre }}
+        apres={<>{passwordModal}{shortcutsLayer}</>}
+      >
+        <div hidden={!surAccueilOrdinateur}>{carteAlertes}</div>
+        {children}
+      </CoqueEspaces>
+      <PopupPoints actif={points.actif && points.participant} />
+      <Nouveautes user={user} etablissement={etablissement} donneesPretes={donneesPretes} page={currentPage} modules={visibleNav} points={points} pointsAttendus={perms.points !== false} />
+      </IndicateursPointsProvider>
+      </ShellProvider>
+    );
+  }
 
   // ════════════════════════════════
   // COQUE TACTILE (tablette et téléphone)

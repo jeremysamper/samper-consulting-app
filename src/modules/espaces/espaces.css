@@ -1,0 +1,42 @@
+/* Accueils des quatre espaces. La mise en page suit la largeur du conteneur
+   (.esp-page), jamais celle de la fenêtre. */
+.esp-page { container-type: inline-size; width: 100%; min-width: 0; }
+.esp-grille { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.esp-titre { margin: 0; color: var(--text); font-size: var(--t6); font-weight: var(--g2); line-height: 1.2; }
+.esp-sous-titre { margin: 0 0 10px; color: var(--text); font-size: var(--t3); font-weight: var(--g3); }
+.esp-tuiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.esp-tuile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 60px;
+  padding: 10px 12px;
+  border: 1px solid var(--rule-soft);
+  border-radius: var(--r-lg);
+  background: var(--zone);
+  box-shadow: var(--sh);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: var(--t2);
+  font-weight: var(--g2);
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+}
+.esp-tuile > span:nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.esp-tuile-picto {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--piste);
+  color: var(--icone);
+}
+@media (hover: hover) { .esp-tuile:hover { background: var(--selection); } }
+.esp-tuile:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+@container (min-width: 560px) { .esp-tuiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container (min-width: 760px) { .esp-grille { gap: 24px; } .esp-tuiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@container (min-width: 1240px) { .esp-tuiles { grid-template-columns: repeat(5, minmax(0, 1fr)); } }

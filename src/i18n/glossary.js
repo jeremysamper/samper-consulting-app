@@ -9219,6 +9219,16 @@ export const UI_GLOSSARY = {
   "groupes annulés ne sont pas comptés.": "cancelled groups are not counted.",
   "Cette période n'a pas pu être lue.": "This period could not be read.",
   "version végétarienne": "vegetarian version",
+  "Feuille de service": "Service sheet",
+  "Service en salle": "Dining room service",
+  "Journée des chambres": "Rooms today",
+  "Espaces de travail": "Workspaces",
+  "Fermer le menu": "Close menu",
+  "Ouvrir le menu": "Open menu",
+  "Déplier le menu": "Expand menu",
+  "Replier le menu": "Collapse menu",
+  "Moins de modules": "Fewer modules",
+  "Plus d'options": "More options",
 };
 
 // Chaînes à ne JAMAIS traduire : marques, sigles métier, unités.

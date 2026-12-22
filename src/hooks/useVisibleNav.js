@@ -1,10 +1,12 @@
 import React from 'react';
-import { navItems as NAV_ITEMS, isModuleActiveForEtab, regrouperEntreesHotel } from '../modules/moduleConfig.js';
+import { navItems as NAV_ITEMS, isModuleActiveForEtab, isPageActiveForEtab, peutOuvrirPage, regrouperEntreesHotel } from '../modules/moduleConfig.js';
 import { voitUneAnalyse } from '../modules/statistiques/gardesStatistiques.js';
 import { getDemoData } from '../data/demoData.js';
 import { applyNavOrder, useNavOrder } from './useNavOrder.js';
 import { useMenuConfig } from './useMenuConfig.js';
 import { aplatirMenu, construireMenu } from '../utils/menuConfig.js';
+import { visibleDepuisEspaces } from '../utils/espaces.js';
+import { useEspaces } from './useEspaces.js';
 import { useUnreadPrivateMessages } from './useUnreadPrivateMessages.js';
 import { useGroupesAlerte } from './useGroupesAlerte.js';
 import { canManageModule } from '../data/demoData.js';
@@ -25,11 +27,15 @@ import { entreeMenuVisible } from '../modules/points/bareme.js';
 // moduleConfig (CATEGORIES_MENU) dans l'ancien ordre global
 // (app_settings.nav_order). visibleNav suit l'ordre affiché (raccourcis Alt +
 // chiffre, palette) ; menu = { tete, categories } pour les coques.
+// Quatre espaces (22.12.2026, utils/espaces.js), établissement par
+// établissement : les mêmes modules, déjà filtrés ici, rangés par espace
+// (`espaces`). visibleNav suit alors l'espace affiché, chaque module une fois :
+// un badge, un abonnement et une page par module, où qu'il se montre.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const AUCUN_DEFAUT = {};
 
-export function useVisibleNav({ user, etablissement, perms, telephone = false }) {
+export function useVisibleNav({ user, etablissement, perms, telephone = false, page = null, pret = true }) {
   const DEMO_DATA = getDemoData();
   const { order: navOrder } = useNavOrder();
   const menuConfig = useMenuConfig({ etabId: etablissement?.id, userId: user?.id });
@@ -82,12 +88,15 @@ export function useVisibleNav({ user, etablissement, perms, telephone = false })
   // chiffre Alt.
   const { entrees, rattachees } = React.useMemo(() => regrouperEntreesHotel(modulesVisibles), [modulesVisibles]);
   const menu = React.useMemo(() => construireMenu(entrees, configMenu, { telephone }), [entrees, configMenu, telephone]);
+  const ouvrable = (p) => modulesVisibles.some((item) => item.id === p) || (peutOuvrirPage(p, user, perms) && isPageActiveForEtab(etablissement, p));
+  const espaces = useEspaces({ modules: modulesVisibles, menuConfig, navOrder, user, etabId: etablissement?.id, page, pret, ouvrable });
   const visibleNav = React.useMemo(() => {
+    if (espaces.actif) return visibleDepuisEspaces(espaces.menu, espaces.courant);
     const liste = aplatirMenu(menu);
     if (rattachees.length === 0) return liste;
     const at = liste.findIndex((item) => item.id === rattachees[0].rattacheA);
     return at < 0 ? [...liste, ...rattachees] : [...liste.slice(0, at + 1), ...rattachees, ...liste.slice(at + 1)];
-  }, [menu, rattachees]);
+  }, [menu, rattachees, espaces.actif, espaces.menu, espaces.courant]);
 
   // Badge messages privés non lus (reçus, tous expéditeurs).
   const unreadMessages = useUnreadPrivateMessages(user?.id);
@@ -99,5 +108,5 @@ export function useVisibleNav({ user, etablissement, perms, telephone = false })
   });
   const badges = React.useMemo(() => ({ messages: unreadMessages, groupes: groupesAPreparer }), [unreadMessages, groupesAPreparer]);
 
-  return { visibleNav, menu, navOrder, menuConfig, badges, points };
+  return { visibleNav, menu, espaces, navOrder, menuConfig, badges, points };
 }

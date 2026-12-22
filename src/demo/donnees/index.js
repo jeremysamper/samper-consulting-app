@@ -261,7 +261,11 @@ function baseUneMaison() {
     // programmée, un brouillon, deux états du jour et une suggestion.
     ...donneesCarteDigitaleDemo({ etab: ETAB, jour: (n) => zurichAjouterJours(aujourdhui(), n), instant, cartes: CARTES, plats: PLATS, cartePlats: CARTE_PLATS }),
     temps_gagne: [],
-    reglages_maison: [],
+    // Les quatre espaces de travail sont allumés dans la démo (utils/espaces.js).
+    reglages_maison: [{
+      etablissement_id: ETAB, fermetures: {}, pointage: {}, updated_at: '2026-12-01T08:00:00Z',
+      menu: { v: 2, categories: [], espaces: { v: 3, actif: true } },
+    }],
     reglages_modules: REGLAGES_MODULES,
     bornes_pointage: [],
     bornes_pointage_essais: [],

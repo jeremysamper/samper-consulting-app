@@ -33,6 +33,7 @@ export function reglagesSecondeMaison() {
       },
       // La borne seulement là-bas : elle ne doit jamais passer à la Brasserie.
       pointage: { arrondi_min: 5, avance: 'prevue', cloture_auto_h: 12, borne_seulement: true },
+      menu: { v: 2, categories: [], espaces: { v: 3, actif: true } },
       updated_at: LE,
     }],
     objectifs_maison: [{

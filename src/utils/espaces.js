@@ -34,6 +34,10 @@ export const ESPACES = [
   { id: 'administratif', label: 'Administratif' },
 ];
 export const IDS_ESPACES = ESPACES.map((e) => e.id);
+// Nom de l'accueil de chaque espace, première ligne de son menu.
+export const ACCUEIL_ESPACE = {
+  cuisine: 'Feuille de service', salle: 'Service en salle', chambres: 'Journée des chambres', administratif: 'À traiter',
+};
 export const libelleEspace = (id) => ESPACES.find((e) => e.id === id)?.label || '';
 
 // Hors des espaces : visibles de partout, dans aucun menu d'espace.
@@ -284,6 +288,21 @@ export function espaceDeLaPage(page) {
 export const PAGES_ESPACES = IDS_ESPACES.map(idPageEspace);
 
 const PAGES_DU_MODULE = { pointage: 'planning' };
+
+// L'entrée du menu qui porte la page ouverte (le pointage est une page du
+// planning, une entrée de l'hôtel porte plusieurs pages).
+export const entreeOuverte = (item, page) => item.id === (PAGES_DU_MODULE[page] || page) || Boolean(item.pages?.includes(page));
+
+// Menu d'un espace : au-delà de neuf modules, les sept premiers restent en vue
+// et la suite se déplie. Repliée, elle montre quand même le module ouvert.
+export const MENU_ENTIER = 9;
+export const MENU_EN_VUE = 7;
+export function decouperEntrees(items, { page = null, deplie = false } = {}) {
+  if (items.length <= MENU_ENTIER) return { enVue: items, reste: 0 };
+  if (deplie) return { enVue: items, reste: 0 };
+  const enVue = items.filter((item, i) => i < MENU_EN_VUE || entreeOuverte(item, page));
+  return { enVue, reste: items.length - enVue.length };
+}
 
 // Les espaces où un module se montre, le prioritaire en premier.
 export function espacesOuvrant(menu, page) {

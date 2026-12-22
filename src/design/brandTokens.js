@@ -216,6 +216,14 @@ export const THEME_VAR_OVERRIDES = `
     --toast-danger: ${BRAND.color.white};
     --toast-alerte: ${BRAND.color.white};
     --logo-fond: ${BRAND.color.primary};
+    --barre-fond: ${BRAND.color.primary};
+    --barre-texte: ${BRAND.color.white};
+    --barre-icone: ${BRAND.color.white};
+    --barre-survol: ${BRAND.color.primary};
+    --barre-actif: ${BRAND.color.accent};
+    --barre-actif-texte: ${BRAND.color.white};
+    --barre-actif-icone: ${BRAND.color.white};
+    --barre-filet: ${BRAND.color.accent};
     /* Direction Galet : le fond d'un groupe de pilules sort en fond zébré ;
        les cartes de mise en avant sortent en document de marque (aplat
        pétrole et texte blanc pour la sombre, teinte de marque et encre pour

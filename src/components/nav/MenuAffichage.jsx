@@ -11,7 +11,10 @@ import { MODES_LANGUE, useLangueCoque } from '../LanguageToggle.jsx';
 // et rend le focus au bouton ; Tab ferme. Un toucher hors du menu le ferme.
 // Une pastille au coin du bouton dit la langue quand l'app est traduite.
 
-export default function MenuAffichage({ etablissementId = null, isDark, onToggleTheme, style }) {
+// `entrees` : gestes de la coque rangés en tête du même menu, [{ id, label,
+// Icone, onClick }] ; il s'appelle alors « Plus d'options ».
+export default function MenuAffichage({ etablissementId = null, isDark, onToggleTheme, style, entrees: gestes = [] }) {
+  const nom = gestes.length ? "Plus d'options" : 'Langue et thème';
   const { lang, current, translated, translating, degraded, setLang, titleFor } = useLangueCoque(etablissementId);
   const [ouvert, setOuvert] = React.useState(false);
   const racineRef = React.useRef(null);
@@ -60,8 +63,8 @@ export default function MenuAffichage({ etablissementId = null, isDark, onToggle
         onClick={(e) => { e.stopPropagation(); setOuvert((v) => !v); }}
         aria-haspopup="menu"
         aria-expanded={ouvert}
-        aria-label="Langue et thème"
-        title="Langue et thème"
+        aria-label={nom}
+        title={nom}
       >
         <MoreHorizontal size={20} strokeWidth={2} aria-hidden="true" />
         {translated ? (
@@ -72,7 +75,14 @@ export default function MenuAffichage({ etablissementId = null, isDark, onToggle
         {translating ? <span style={s.point} aria-hidden="true" /> : null}
       </button>
       {ouvert ? (
-        <div ref={menuRef} role="menu" aria-label="Langue et thème" style={s.menu} onKeyDown={auClavier}>
+        <div ref={menuRef} role="menu" aria-label={nom} style={s.menu} onKeyDown={auClavier}>
+          {gestes.map(({ id, label, Icone, onClick }) => (
+            <button key={id} type="button" role="menuitem" tabIndex={-1} className="menu-affichage-entree" style={s.entree} onClick={(e) => { e.stopPropagation(); setOuvert(false); onClick(); }}>
+              <span style={s.picto} aria-hidden="true"><Icone size={18} strokeWidth={2} /></span>
+              <span style={s.libelle}>{label}</span>
+            </button>
+          ))}
+          {gestes.length ? <div role="separator" style={s.filet} /> : null}
           <div role="group" aria-label="Langue d'affichage" data-no-translate="">
             {MODES_LANGUE.map((mode) => {
               const actif = mode.id === lang;

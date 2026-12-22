@@ -1,0 +1,270 @@
+/* Coque des quatre espaces (22.12.2026) : barre latérale (BarreEspaces) et
+   bandeau (BandeauEspaces). Couleurs : jetons --barre-* d'app.css, réservés à
+   la barre. La barre est opaque et sans ombre ; elle ne suit ni le fond
+   personnel ni la couleur des actions. */
+
+.sc-barre-espaces {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 60;
+  width: 242px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--barre-fond);
+  color: var(--barre-texte);
+  font-family: var(--font);
+  font-size: var(--t2);
+  transition: width var(--mvt-menu) var(--courbe);
+}
+.sc-barre-espaces[hidden] { display: none; }
+@media (max-width: 1260px) { .sc-barre-espaces { width: 223px; } }
+.sc-barre-espaces[data-repliee] { width: 78px; }
+
+/* Tiroir : il entre de la gauche ; fermé, il sort aussi du parcours clavier. */
+.sc-barre-espaces[data-tiroir] {
+  z-index: 950;
+  width: min(310px, 86vw);
+  padding-left: env(safe-area-inset-left);
+  translate: -100% 0;
+  visibility: hidden;
+  transition: translate var(--mvt-2) var(--courbe-depart), visibility 0s linear var(--mvt-2);
+}
+.sc-barre-espaces[data-tiroir][data-ouverte] {
+  translate: none;
+  visibility: visible;
+  transition: translate var(--mvt-3) var(--courbe), visibility 0s;
+}
+.sc-barre-voile {
+  position: fixed;
+  inset: 0;
+  z-index: 949;
+  background: rgba(0, 0, 0, 0.45);
+  border: 0;
+  padding: 0;
+}
+
+.sc-barre-haut { flex-shrink: 0; padding: 12px 12px 8px; }
+.sc-barre-tete { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.sc-barre-logo, .sc-barre-repli {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--barre-icone);
+  font-family: var(--font);
+  cursor: pointer;
+}
+.sc-barre-logo { padding: 0 8px 0 5px; color: var(--barre-actif-texte); }
+.sc-barre-repli { justify-content: center; padding: 0; }
+.sc-barre-marque { font-size: var(--t3); font-weight: var(--g2); }
+
+.sc-barre-centre {
+  flex: 1;
+  min-height: 0;
+  padding: 8px 12px 12px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--barre-filet) transparent;
+}
+.sc-barre-espace {
+  padding: 8px 10px 6px;
+  color: var(--barre-icone);
+  font-size: var(--t1);
+  font-weight: var(--g2);
+}
+.sc-barre-pied { flex-shrink: 0; padding: 8px 12px 12px; border-top: 1px solid var(--barre-filet); }
+
+.sc-barre-espaces .sc-barre-ligne {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  width: 100%;
+  min-height: 42px;
+  box-sizing: border-box;
+  margin: 0 0 2px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--barre-texte);
+  font-family: var(--font);
+  font-size: var(--t2);
+  font-weight: var(--g1);
+  line-height: 1.25;
+  text-align: left;
+}
+.sc-barre-espaces button.sc-barre-ligne {
+  cursor: pointer;
+  transition: background-color var(--mvt-1) var(--courbe), color var(--mvt-1) var(--courbe), scale var(--mvt-1) var(--courbe-ressort);
+}
+@media (pointer: coarse), (any-pointer: coarse), (max-width: 767.98px) {
+  .sc-barre-espaces .sc-barre-ligne { min-height: 45px; }
+}
+.sc-barre-icone { flex-shrink: 0; color: var(--barre-icone); }
+.sc-barre-texte { flex: 1; min-width: 0; }
+.sc-barre-chevron { opacity: 0.85; }
+@media (hover: hover) {
+  .sc-barre-espaces button:not([aria-current="page"], .sc-barre-choix):hover { background: var(--barre-survol); }
+}
+.sc-barre-espaces .sc-barre-ligne[aria-current="page"] {
+  background: var(--barre-actif);
+  color: var(--barre-actif-texte);
+  font-weight: var(--g2);
+}
+.sc-barre-espaces .sc-barre-ligne[aria-current="page"] .sc-barre-icone { color: var(--barre-actif-icone); }
+.sc-barre-espaces button:focus-visible { outline: 2px solid var(--barre-actif-texte); outline-offset: -2px; }
+
+.sc-barre-etab-cadre { position: relative; }
+.sc-barre-espaces .sc-barre-etab { min-height: 48px; background: var(--barre-survol); }
+.sc-barre-etab-logo { width: 26px; height: 26px; flex-shrink: 0; margin: 0 -4px; border-radius: 4px; object-fit: cover; }
+.sc-barre-etab-noms { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.sc-barre-etab-nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--g2); }
+.sc-barre-etab-type { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--barre-icone); font-size: var(--t1); }
+.sc-barre-liste {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 2;
+  width: 100%;
+  min-width: 218px;
+  max-height: 60vh;
+  box-sizing: border-box;
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--rule-soft);
+  border-radius: var(--r);
+  background: var(--surface);
+  box-shadow: var(--sh-lg);
+}
+.sc-barre-espaces[data-repliee] .sc-barre-liste { top: 0; left: calc(100% + 10px); }
+.sc-barre-espaces .sc-barre-choix {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font);
+  font-size: var(--t2);
+  text-align: left;
+  cursor: pointer;
+}
+.sc-barre-espaces .sc-barre-choix[aria-checked="true"] { background: var(--selection); }
+.sc-barre-espaces .sc-barre-choix:focus-visible { outline-color: var(--focus-ring); }
+.sc-barre-choix-type { color: var(--text2); font-size: var(--t1); }
+.sc-barre-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  margin: 0 -7px;
+  border-radius: 50%;
+  background: var(--barre-actif);
+  color: var(--barre-actif-texte);
+  font-size: var(--t1);
+  font-weight: var(--g2);
+}
+.sc-barre-espaces .sc-barre-personne { min-height: 48px; }
+
+/* Repliée : les pictos au centre, les textes gardés pour le lecteur d'écran. */
+.sc-barre-espaces[data-repliee] .sc-barre-texte {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.sc-barre-espaces[data-repliee] .sc-barre-tete { flex-direction: column; gap: 4px; }
+.sc-barre-espaces[data-repliee] .sc-barre-logo { justify-content: center; padding: 0; }
+.sc-barre-espaces[data-repliee] .sc-barre-ligne { justify-content: center; padding-inline: 4px; }
+.sc-barre-espaces[data-repliee] .sc-barre-chevron { display: none; }
+.sc-barre-espaces[data-repliee] .sc-barre-espace { height: 0; padding: 4px 0; }
+
+/* Bandeau des espaces : une rangée de pilules, dans la barre du haut ou sur sa
+   propre ligne dessous. */
+.sc-espaces {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  gap: 2px;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 3px;
+  border-radius: var(--r-full);
+  background: var(--surface);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.sc-espaces::-webkit-scrollbar { display: none; }
+.sc-espaces[data-dessous] { width: 100%; }
+.sc-espace {
+  position: relative;
+  flex: 0 0 auto;
+  min-height: 38px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--r-full);
+  background: transparent;
+  color: var(--text2);
+  font-family: var(--font);
+  font-size: var(--t2);
+  font-weight: var(--g2);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--mvt-1) var(--courbe), color var(--mvt-2) var(--courbe), scale var(--mvt-1) var(--courbe-ressort);
+}
+.sc-espaces[data-dessous] .sc-espace { flex: 1 0 auto; padding: 0 8px; }
+.sc-espace[aria-current] { background: var(--accent); color: var(--on-accent); }
+.sc-espaces[data-pilule] .sc-espace[aria-current] { background: transparent; }
+@media (hover: hover) {
+  .sc-espace:not([aria-current]):hover { background: var(--selection); color: var(--text); }
+}
+.sc-espace:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -4px; }
+.sc-espace[aria-current]:focus-visible { outline-color: var(--on-accent); }
+
+/* Barre du haut de cette coque : le titre cède sa place le premier. */
+.sc-tete-espaces {
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: 50;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  column-gap: 12px;
+  box-sizing: border-box;
+  height: var(--app-header-h);
+  padding: 0 16px 0 24px;
+}
+.sc-tete-espaces[hidden] { display: none; }
+.sc-tete-espaces[data-dessous] { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 58px 46px; }
+.sc-tete-espaces[data-dessous] > .sc-espaces { grid-column: 1 / -1; grid-row: 2; }
+.sc-tete-espaces[data-tiroir] { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 4px; padding: 0 8px; }
+.sc-tete-titre {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+  font-size: var(--t4);
+  font-weight: var(--g2);
+}
+.sc-tete-outils { position: relative; display: flex; align-items: center; gap: 2px; }

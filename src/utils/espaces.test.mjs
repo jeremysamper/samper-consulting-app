@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import {
   ESPACES, IDS_ESPACES, MODULES_GLOBAUX, REPARTITION, basculeEspaces, configEspacesDepuisEdition, construireEspaces, destinations,
   dernierAccesRetire, emplacements, espaceDeDepart, espaceDePage, espacesParDefaut, idPageEspace, ecrireEspaces, groupesEspaces,
-  lireEspaces, pageDeRepli, permutationsEspaces, resoudreEspaces, visibleDepuisEspaces,
+  decouperEntrees, entreeOuverte, lireEspaces, pageDeRepli, permutationsEspaces, resoudreEspaces, visibleDepuisEspaces,
 } from './espaces.js';
 import { navItems, roles, defaultPermissions, isModuleActiveForEtab } from '../modules/moduleConfig.js';
 
@@ -233,4 +233,17 @@ test('espace utile : un module partagé ne suffit pas à ouvrir un espace de plu
   assert.ok(pour(hotel, 'gouvernante').includes('chambres'));
   assert.ok(!pour(hotel, 'gouvernante').includes('cuisine'));
   assert.ok(!pour(restaurant, 'serveur').includes('cuisine'));
+});
+
+test('au-delà de neuf modules, sept restent en vue et le module ouvert se montre', () => {
+  const items = (n) => Array.from({ length: n }, (_, i) => ({ id: `m${i + 1}` }));
+  assert.equal(decouperEntrees(items(9)).enVue.length, 9);
+  assert.equal(decouperEntrees(items(9)).reste, 0);
+  const replie = decouperEntrees(items(12));
+  assert.deepEqual([replie.enVue.length, replie.reste], [7, 5]);
+  const ouvert = decouperEntrees(items(12), { page: 'm10' });
+  assert.deepEqual([ouvert.enVue.at(-1).id, ouvert.reste], ['m10', 4]);
+  assert.equal(decouperEntrees(items(12), { deplie: true }).enVue.length, 12);
+  assert.ok(entreeOuverte({ id: 'hebergement', pages: ['hebergement', 'repas'] }, 'repas'));
+  assert.ok(entreeOuverte({ id: 'planning' }, 'pointage'));
 });

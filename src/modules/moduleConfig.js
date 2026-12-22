@@ -604,7 +604,9 @@ const CLES_DE_PAGE = { pointage: 'planning', cartes: 'recettes', achats: 'invent
 export function peutOuvrirPage(page, user, permissions = {}) {
   const role = user?.role;
   const droits = permissions || {};
-  if (page === 'dashboard' || page === 'accueil') return true;
+  // Accueil d'un espace (utils/espaces.js) : la page ne porte aucun droit, elle
+  // ne montre que des modules que la personne ouvre déjà.
+  if (page === 'dashboard' || page === 'accueil' || String(page).startsWith('espace_')) return true;
   if (page === 'compte') return peutOuvrirCompte(user);
   if (page === 'demarrage') return peutOuvrirDemarrage(user);
   if (page === 'faq') return role === 'consultant';

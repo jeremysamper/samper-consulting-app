@@ -197,6 +197,15 @@
   --toast-danger: #fb8f8f;
   --toast-alerte: #f5a524;
   --logo-fond: #032a3a;
+  /* Barre des quatre espaces (nav/espaces.css), et elle seule. */
+  --barre-fond: #003042;
+  --barre-texte: #dfebee;
+  --barre-icone: #a7c8d0;
+  --barre-survol: #ffffff10;
+  --barre-actif: #ffffff1d;
+  --barre-actif-texte: #fff6e5;
+  --barre-actif-icone: #f3ab76;
+  --barre-filet: #ffffff24;
   --carte-nuit: #06222d;
   --carte-nuit-texte: #ffffff;
   --carte-nuit-doux: #a9c0c9;
@@ -431,6 +440,7 @@
     --toast-danger: #a11616;
     --toast-alerte: #8a4a08;
     --logo-fond: #04222f;
+    --barre-fond: #09222b;
     --carte-nuit: #17404f;
     --carte-nuit-texte: #e9f1f4;
     --carte-nuit-doux: #a9c0c9;
@@ -584,6 +594,7 @@ html[data-theme="dark"] {
   --toast-danger: #a11616;
   --toast-alerte: #8a4a08;
   --logo-fond: #04222f;
+  --barre-fond: #09222b;
   --carte-nuit: #17404f;
   --carte-nuit-texte: #e9f1f4;
   --carte-nuit-doux: #a9c0c9;
