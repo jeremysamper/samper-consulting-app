@@ -124,7 +124,7 @@ export const SECTIONS = [
     // 02.12.2026 : le menu de la personne dans l'établissement ouvert
     // (user_settings), pour tout compte. Il l'emporte sur celui de la maison.
     id: 'menu_perso', libelle: 'Mon menu', detail: "L'ordre des modules et vos catégories, pour vous seul",
-    motsCles: 'organiser ranger ordre catégories rubriques barre latérale', groupe: 'moi', portee: 'personne',
+    motsCles: 'organiser ranger ordre catégories rubriques barre latérale espaces cuisine salle chambres administratif démarrage', groupe: 'moi', portee: 'personne',
     garde: (ctx) => Boolean(ctx.etablissement?.id),
     charger: () => import('./sections/SectionMenu.jsx').then((m) => ({ default: m.SectionMenuPerso })),
   },
@@ -230,7 +230,7 @@ export const SECTIONS = [
     // 02.12.2026 : le menu de l'établissement (reglages_maison.menu, écrit par
     // consultant et patron : RLS de la table), sur tous les appareils.
     id: 'menu_maison', libelle: "Menu de l'établissement", detail: "L'ordre des modules et les catégories, pour toute l'équipe",
-    motsCles: 'organiser ranger ordre catégories rubriques barre latérale', groupe: 'maison', portee: 'maison',
+    motsCles: 'organiser ranger ordre catégories rubriques barre latérale quatre espaces cuisine salle chambres administratif démarrage', groupe: 'maison', portee: 'maison',
     garde: (ctx) => Boolean(ctx.etablissement?.id) && estDirectionMaison(ctx.user?.role),
     charger: () => import('./sections/SectionMenu.jsx').then((m) => ({ default: m.SectionMenuMaison })),
   },

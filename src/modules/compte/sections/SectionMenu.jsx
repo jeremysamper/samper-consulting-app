@@ -5,6 +5,8 @@ import { useShell } from '../../../layouts/ShellContext.js';
 import { useMenuConfig } from '../../../hooks/useMenuConfig.js';
 import { applyNavOrder, useNavOrder } from '../../../hooks/useNavOrder.js';
 import { isModuleActiveForEtab, navItems, regrouperEntreesHotel } from '../../moduleConfig.js';
+import { basculeEspaces } from '../../../utils/espaces.js';
+import { BasculeEspaces, MenuEspacesMaison, MenuEspacesPerso } from './SectionMenuEspaces.jsx';
 import { aplatirMenu, configDepuisEdition, construireMenu, groupesDepuisMenu } from '../../../utils/menuConfig.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -29,7 +31,25 @@ function useLibelles() {
   return shell?.getLabelForModule || ((id, label) => label);
 }
 
-export function SectionMenuPerso({ user, etablissement }) {
+// Les quatre espaces allumés ici : leur éditeur, sinon celui des catégories.
+export function SectionMenuPerso(props) {
+  const shell = useShell();
+  if (props.etablissement?.id && shell?.espaces) return <MenuEspacesPerso {...props} />;
+  return <MenuCategoriesPerso {...props} />;
+}
+
+export function SectionMenuMaison(props) {
+  const { maisonBrut } = useMenuConfig({ etabId: props.etablissement?.id, userId: props.user?.id });
+  if (!props.etablissement?.id) return null;
+  return (
+    <>
+      <BasculeEspaces {...props} />
+      {basculeEspaces(maisonBrut) ? <MenuEspacesMaison {...props} /> : <MenuCategoriesMaison {...props} />}
+    </>
+  );
+}
+
+function MenuCategoriesPerso({ user, etablissement }) {
   const shell = useShell();
   const getLabel = useLibelles();
   const { perso, enregistrerPerso } = useMenuConfig({ etabId: etablissement?.id, userId: user?.id });
@@ -73,7 +93,7 @@ export function SectionMenuPerso({ user, etablissement }) {
   );
 }
 
-export function SectionMenuMaison({ user, etablissement }) {
+function MenuCategoriesMaison({ user, etablissement }) {
   const getLabel = useLibelles();
   const { maison, perso, enregistrerMaison } = useMenuConfig({ etabId: etablissement?.id, userId: user?.id });
   const { order: navOrder } = useNavOrder();

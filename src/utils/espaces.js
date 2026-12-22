@@ -195,7 +195,8 @@ export function resoudreEspaces({ maison = null, perso = null, persoV2 = null, o
     config = appliquerMenuV2(appliquerOrdreGlobal(espacesParDefaut(), ordreGlobal), maison);
     if (lireConfig(maison)) source = 'maison';
   }
-  if (lireConfig(persoV2)) {
+  // `suivre` : la personne est revenue au menu de l'établissement.
+  if (!luePerso?.suivre && lireConfig(persoV2)) {
     config = appliquerMenuV2(config, persoV2);
     source = 'perso';
   }
@@ -331,11 +332,13 @@ const DEPART_DU_ROLE = {
   receptionniste: 'chambres', gouvernante: 'chambres', femme_de_chambre: 'chambres', technicien: 'chambres', praticien_spa: 'chambres',
 };
 
-// L'espace ouvert au démarrage : le choix de la personne, celui de
-// l'établissement pour la direction qui l'a réglé, le métier, puis le premier.
+// L'espace ouvert au démarrage : le choix de la personne, puis celui de
+// l'établissement pour la direction. L'équipe arrive à son poste.
 export function espaceDeDepart(menu, { perso = null, maison = null, role = null } = {}) {
   const montre = (id) => id && menu.espaces.some((e) => e.id === id);
-  return [perso, maison, DEPART_DU_ROLE[role]].find(montre) || menu.espaces[0]?.id || null;
+  const metier = DEPART_DU_ROLE[role];
+  const direction = metier === 'administratif' || !metier;
+  return [perso, ...(direction ? [maison, metier] : [metier, maison])].find(montre) || menu.espaces[0]?.id || null;
 }
 
 // La page à ouvrir quand il n'y a rien de mieux : l'accueil de l'espace, le
@@ -350,6 +353,19 @@ export function pageDeRepli(menu, departs = {}) {
 // ── Édition ─────────────────────────────────────────────────────────────────
 
 export const groupesEspaces = (menu) => menu.espaces.map((e) => ({ id: e.id, label: e.label, ids: e.pages.map((i) => i.id) }));
+
+// Déplace un module d'un espace à l'autre, ou dans le sien. `index` se compte
+// sans la ligne tenue. L'espace d'arrivée qui l'a déjà le garde une fois, à la
+// nouvelle place.
+export function deplacerDansEspaces(groupes, { espace, id }, vers) {
+  return groupes.map((g) => {
+    if (g.id !== espace && g.id !== vers.espace) return g;
+    const ids = g.ids.filter((x) => x !== id);
+    if (g.id !== vers.espace) return { ...g, ids };
+    const at = Math.max(0, Math.min(vers.index, ids.length));
+    return { ...g, ids: [...ids.slice(0, at), id, ...ids.slice(at)] };
+  });
+}
 
 // Modules qui perdent leur dernier emplacement entre deux états de l'éditeur.
 export function dernierAccesRetire(avant, apres) {

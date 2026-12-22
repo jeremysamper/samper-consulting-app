@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import {
   ESPACES, IDS_ESPACES, MODULES_GLOBAUX, REPARTITION, basculeEspaces, configEspacesDepuisEdition, construireEspaces, destinations,
   dernierAccesRetire, emplacements, espaceDeDepart, espaceDePage, espacesParDefaut, idPageEspace, ecrireEspaces, groupesEspaces,
-  decouperEntrees, entreeOuverte, lireEspaces, pageDeRepli, permutationsEspaces, resoudreEspaces, visibleDepuisEspaces,
+  decouperEntrees, deplacerDansEspaces, entreeOuverte, lireEspaces, pageDeRepli, permutationsEspaces, resoudreEspaces, visibleDepuisEspaces,
 } from './espaces.js';
 import { navItems, roles, defaultPermissions, isModuleActiveForEtab } from '../modules/moduleConfig.js';
 
@@ -246,4 +246,20 @@ test('au-delà de neuf modules, sept restent en vue et le module ouvert se montr
   assert.equal(decouperEntrees(items(12), { deplie: true }).enVue.length, 12);
   assert.ok(entreeOuverte({ id: 'hebergement', pages: ['hebergement', 'repas'] }, 'repas'));
   assert.ok(entreeOuverte({ id: 'planning' }, 'pointage'));
+});
+
+test('éditeur : un module se déplace entre espaces sans doublon, et revenir suit la maison', () => {
+  const g = [{ id: 'cuisine', ids: ['mep', 'planning'] }, { id: 'salle', ids: ['caisse', 'planning'] }];
+  assert.deepEqual(deplacerDansEspaces(g, { espace: 'cuisine', id: 'planning' }, { espace: 'salle', index: 0 }).map((x) => x.ids), [['mep'], ['planning', 'caisse']]);
+  assert.deepEqual(deplacerDansEspaces(g, { espace: 'cuisine', id: 'mep' }, { espace: 'cuisine', index: 1 })[0].ids, ['planning', 'mep']);
+  const persoV2 = { v: 2, categories: [{ id: 'cuisine', label: 'Cuisine', modules: ['commande', 'mep'] }] };
+  assert.equal(resoudreEspaces({ persoV2 }).source, 'perso');
+  assert.equal(resoudreEspaces({ persoV2, perso: { v: 3, liste: [], suivre: true } }).source, 'defaut');
+});
+
+test("démarrage : l'espace de la maison vaut pour la direction, l'équipe arrive à son poste", () => {
+  const menu = { espaces: IDS_ESPACES.map((id) => ({ id })) };
+  assert.equal(espaceDeDepart(menu, { maison: 'salle', role: 'patron' }), 'salle');
+  assert.equal(espaceDeDepart(menu, { maison: 'administratif', role: 'cuisinier' }), 'cuisine');
+  assert.equal(espaceDeDepart(menu, { perso: 'salle', maison: 'administratif', role: 'cuisinier' }), 'salle');
 });

@@ -3,6 +3,7 @@ import { ChevronDown, ChevronUp, GripVertical, Pencil, X } from 'lucide-react';
 import { getCategorieIcon, ICONES_CATEGORIE_AU_CHOIX } from '../../modules/moduleIcons.js';
 import { MAX_CATEGORIES, MAX_NOM_CATEGORIE, nettoyerNom, nouvelIdCategorie } from '../../utils/menuConfig.js';
 import useGlissement from '../../hooks/useGlissement.js';
+import useGlisserListe from '../../hooks/useGlisserListe.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Éditeur du menu (02.12.2026), monté par la page des réglages : « Mon menu »
@@ -18,9 +19,7 @@ import useGlissement from '../../hooks/useGlissement.js';
 // Rien n'est écrit avant « Enregistrer ». Une catégorie restée vide n'est pas
 // gardée.
 //
-// Glisser en Pointer Events (pas d'API HTML5, morte au doigt) : les écouteurs
-// sont posés dans le pointerdown, la place de dépôt est portée par le geste.
-// Les lignes sont toutes enfants directs de la liste : useGlissement les fait
+// Glisser : useGlisserListe, partagé avec l'éditeur des quatre espaces. Les lignes sont toutes enfants directs de la liste : useGlissement les fait
 // glisser à leur nouvelle place, d'une catégorie à l'autre aussi.
 // Noms accessibles composés par aria-labelledby (le geste, puis le nom), pour
 // que chaque morceau passe seul au traducteur.
@@ -36,22 +35,11 @@ function deplacer(groupes, id, versGroupe, versIndex) {
   return suite;
 }
 
-// Premier ancêtre qui défile (la page des réglages, ou la page elle-même).
-function ancetreDefilant(el) {
-  for (let n = el?.parentElement; n; n = n.parentElement) {
-    const oy = getComputedStyle(n).overflowY;
-    if ((oy === 'auto' || oy === 'scroll') && n.scrollHeight > n.clientHeight) return n;
-  }
-  return document.scrollingElement || document.documentElement;
-}
-
 export default function NavOrganizer({ depart, items, getLabel, onEnregistrer, onRevenir = null, libelleRevenir = '', intro = null }) {
   const cleDepart = React.useMemo(() => JSON.stringify(depart), [depart]);
   const [groupes, setGroupes] = React.useState(depart);
   const [edition, setEdition] = React.useState(null); // { id, brouillon, erreur }
   const [pictos, setPictos] = React.useState(null); // id de la catégorie au sélecteur ouvert
-  const [dragId, setDragId] = React.useState(null);
-  const [slot, setSlot] = React.useState(null); // { g, i } place de dépôt
   const [enCours, setEnCours] = React.useState(false);
   const fusionsRef = React.useRef({});
   const listeRef = React.useRef(null);
@@ -79,6 +67,9 @@ export default function NavOrganizer({ depart, items, getLabel, onEnregistrer, o
     fusionsRef.current = {};
   }, [cleDepart]);
 
+  const { dragId, slot, onPoigneeDown } = useGlisserListe({
+    listeRef, nbGroupes: groupes.length, onDeposer: (id, { g, i }) => setGroupes((p) => deplacer(p, id, g, i)),
+  });
   useGlissement(listeRef, groupes.map((g) => `${g.id}:${g.ids.join(',')}`).join('|'));
 
   const nomDe = (id) => {
@@ -171,70 +162,6 @@ export default function NavOrganizer({ depart, items, getLabel, onEnregistrer, o
   const choisirPicto = (id, cle) => {
     setGroupes((p) => p.map((g) => (g.id === id ? { ...g, icone: cle } : g)));
     setPictos(null);
-  };
-
-  // ── Glisser ─────────────────────────────────────────────────────────
-  // Places de dépôt : avant chaque module et en fin de catégorie.
-  const calculerSlot = (clientY, idTenu) => {
-    const racine = listeRef.current;
-    if (!racine) return null;
-    let mieux = null;
-    groupes.forEach((_, g) => {
-      const lignes = [...racine.querySelectorAll(`[data-group-index="${g}"][data-item-id]`)].filter((r) => r.dataset.itemId !== idTenu);
-      const tete = racine.querySelector(`[data-group-index="${g}"][data-group-header]`);
-      if (!tete) return;
-      const ys = lignes.map((r) => r.getBoundingClientRect().top);
-      ys.push(lignes.length ? lignes[lignes.length - 1].getBoundingClientRect().bottom : tete.getBoundingClientRect().bottom);
-      ys.forEach((y, i) => {
-        const d = Math.abs(y - clientY);
-        if (!mieux || d < mieux.d) mieux = { g, i, d };
-      });
-    });
-    return mieux && { g: mieux.g, i: mieux.i };
-  };
-
-  const onPoigneeDown = (e, id) => {
-    if (e.button !== undefined && e.button !== 0) return;
-    e.preventDefault();
-    const pointerId = e.pointerId;
-    const defilant = ancetreDefilant(listeRef.current);
-    let courant = null;
-    let dernierY = e.clientY;
-    let raf = null;
-    setDragId(id);
-
-    const defiler = () => {
-      const r = defilant === document.scrollingElement || defilant === document.documentElement
-        ? { top: 0, bottom: window.innerHeight }
-        : defilant.getBoundingClientRect();
-      if (dernierY < r.top + 48) defilant.scrollTop -= 10;
-      else if (dernierY > r.bottom - 48) defilant.scrollTop += 10;
-      raf = requestAnimationFrame(defiler);
-    };
-    raf = requestAnimationFrame(defiler);
-
-    const bouge = (ev) => {
-      if (ev.pointerId !== pointerId) return;
-      dernierY = ev.clientY;
-      courant = calculerSlot(ev.clientY, id);
-      setSlot(courant);
-    };
-    const lache = (ev) => {
-      if (ev.pointerId !== pointerId) return;
-      window.removeEventListener('pointermove', bouge);
-      window.removeEventListener('pointerup', lache);
-      window.removeEventListener('pointercancel', lache);
-      if (raf) cancelAnimationFrame(raf);
-      if (courant && ev.type === 'pointerup') {
-        const cible = courant;
-        setGroupes((p) => deplacer(p, id, cible.g, cible.i));
-      }
-      setDragId(null);
-      setSlot(null);
-    };
-    window.addEventListener('pointermove', bouge);
-    window.addEventListener('pointerup', lache);
-    window.addEventListener('pointercancel', lache);
   };
 
   // ── Actions ─────────────────────────────────────────────────────────

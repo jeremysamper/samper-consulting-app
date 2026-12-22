@@ -9229,6 +9229,21 @@ export const UI_GLOSSARY = {
   "Replier le menu": "Collapse menu",
   "Moins de modules": "Fewer modules",
   "Plus d'options": "More options",
+  "Retirer de cet espace": "Remove from this workspace",
+  "Ajouter un module": "Add a module",
+  "Ces modules ne sont plus dans aucun espace. La recherche les ouvre encore, et leurs droits ne changent pas.": "These modules are no longer in any workspace. Search still opens them, and their permissions do not change.",
+  "Espace vide : il ne se montre pas dans l'app.": "Empty workspace: it does not show in the app.",
+  "Selon le métier": "By job role",
+  "Espace ouvert au démarrage": "Workspace opened at start",
+  "Pour vous, dans cet établissement.": "For you, in this property.",
+  "Pour la direction. Le reste de l'équipe arrive dans l'espace de son métier, et chacun peut choisir le sien.": "For management. The rest of the team lands in the workspace of their job, and everyone can choose their own.",
+  "Les quatre espaces sont allumés.": "The four workspaces are on.",
+  "Le menu par catégories est de retour.": "The menu by category is back.",
+  "Présentation de l'app": "App layout",
+  "Quatre espaces de travail : Cuisine, Salle, Chambres, Administratif. Vous pouvez revenir au menu par catégories à tout moment, rien n'est effacé.": "Four workspaces: Kitchen, Front of house, Rooms, Administration. You can go back to the menu by category at any time, nothing is deleted.",
+  "Quatre espaces": "Four workspaces",
+  "Menu par catégories": "Menu by category",
+  "Revenir au menu par défaut pour toute l'équipe ? Le rangement des espaces sera effacé.": "Go back to the default menu for the whole team? The workspace layout will be deleted.",
 };
 
 // Chaînes à ne JAMAIS traduire : marques, sigles métier, unités.
