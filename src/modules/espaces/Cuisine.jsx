@@ -23,6 +23,10 @@ import { Carte, Compte, Etat, Ligne, Liste, Nombre, allerA, etatDesLectures, ouv
 // ici, dans les mêmes lignes que le module Mise en place.
 
 const REPAS = { midi: 'dejeuner', soir: 'diner' };
+// Sans le droit Groupes, seulement de quoi compter les couverts ; avec lui, ce
+// que la cuisine lit en plus. Le contact du client n'est jamais demandé ici.
+const COLONNES_COMPTE = 'id, date_evenement, heure, nb_pax, annule';
+const COLONNES_GROUPE = `${COLONNES_COMPTE}, nom, allergenes_ids, allergies_note`;
 const SERVICES = [{ id: 'midi', label: 'Midi' }, { id: 'soir', label: 'Soir' }];
 const JOURS = [{ id: 'aujourdhui', label: "Aujourd'hui" }, { id: 'demain', label: 'Demain' }];
 const ECHEANCES = {
@@ -41,12 +45,13 @@ export default function Cuisine({ user, etablissement, peut, active }) {
   // ── Couverts : seulement des nombres, aucun nom de client en cuisine ──
   const avecResas = active('previsions');
   const avecGroupes = active('groupes');
+  const voitGroupes = peut('groupes');
   const avecPensions = active('hebergement');
   const resas = useLecture(`accueil-couverts|${etabId}|${jour}`, () => lireToutesLesPages((de, a) => supabase.from('reservations')
     .select('id, date_service, service, nb_couverts, statut, groupe_evenement_id')
     .eq('etablissement_id', etabId).eq('date_service', jour).order('id').range(de, a)), { actif: avecResas || avecGroupes, tables: ['reservations'] });
-  const groupes = useLecture(`accueil-groupes|${etabId}|${jour}`, async () => (await lireToutesLesPages((de, a) => supabase.from('groupe_evenements')
-    .select('*').eq('etablissement_id', etabId).eq('date_evenement', jour).order('id').range(de, a))).map(mapGroupeFromDB), { actif: avecGroupes, tables: ['groupe_evenements'] });
+  const groupes = useLecture(`accueil-groupes|${etabId}|${jour}|${voitGroupes}`, async () => (await lireToutesLesPages((de, a) => supabase.from('groupe_evenements')
+    .select(voitGroupes ? COLONNES_GROUPE : COLONNES_COMPTE).eq('etablissement_id', etabId).eq('date_evenement', jour).order('id').range(de, a))).map(mapGroupeFromDB), { actif: avecGroupes, tables: ['groupe_evenements'] });
   const recap = useCuisineRecap(etabId, jour, { actif: avecPensions });
   const liensGroupes = useLecture(`accueil-liens|${etabId}`, () => lireToutesLesPages((de, a) => supabase.from('sejour_liens')
     .select('id, sejour_id, type, cible_id').eq('etablissement_id', etabId).eq('type', 'groupe').order('id').range(de, a)), { actif: avecPensions && avecGroupes, tables: ['sejour_liens'] });
@@ -159,9 +164,9 @@ export default function Cuisine({ user, etablissement, peut, active }) {
               )}
             </CarteAvant>
           )}
-          {avecGroupes && (
+          {voitGroupes && (
             <Carte titre="Groupes du service" compte={couverts.nbGroupes || null} etat={etatDesLectures(groupes.status)} onReessayer={groupes.reload}
-              vide={couverts.listeGroupes.length ? null : 'Aucun groupe à ce service.'} onOuvrir={ouvrirSi(peut('groupes'), () => allerA('groupes'))} libelleOuvrir="Ouvrir les groupes">
+              vide={couverts.listeGroupes.length ? null : 'Aucun groupe à ce service.'} onOuvrir={() => allerA('groupes')} libelleOuvrir="Ouvrir les groupes">
               <Liste>
                 {couverts.listeGroupes.map((g) => (
                   <Ligne key={g.id} repere={g.heure || '-'} titre={<span data-no-translate="">{g.nom}</span>}
@@ -169,7 +174,7 @@ export default function Cuisine({ user, etablissement, peut, active }) {
                       <><span>Allergies :</span> {g.allergenesIds.map(labelAllergene).join(', ')}{g.allergenesIds.length && g.allergiesNote ? '. ' : ''}{g.allergiesNote}</>
                     ) : null}
                     droite={<Compte n={g.nbPax} un="couvert" des="couverts" />}
-                    onClick={ouvrirSi(peut('groupes'), () => ouvrirGroupe(g.id, g.dateEvenement))} />
+                    onClick={() => ouvrirGroupe(g.id, g.dateEvenement)} />
                 ))}
               </Liste>
             </Carte>
