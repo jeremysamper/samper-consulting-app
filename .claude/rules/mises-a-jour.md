@@ -31,7 +31,7 @@ Décision de Jérémy (23.12.2026) : plus aucune fenêtre ni bandeau à chaque v
 - Un travail gardé en mémoire que son champ ne montre plus (relevé commencé puis quitté, message d'un panneau refermé) ou fait au doigt sans rien écrire (carte modifiée, widgets déplacés) porte `data-brouillon` sur un élément affiché, tant qu'il n'est pas enregistré. Une fenêtre où l'on a écrit, coché ou choisi un fichier retient seule jusqu'à sa fermeture : elle ne porte rien.
 - Un nouvel envoi hors ligne s'ajoute à `envoisEnAttente()` de `majAuto.js`.
 - Un écran ne charge jamais `majAuto.js` ni `saisieEnCours.js` : il passe par `registerPwa.js`. Ces deux fichiers sont logés avec le démarrage de l'app ; une autre page (la démo) qui les chargerait lancerait l'app une seconde fois, et cela ne se voit qu'une fois l'app construite. La construction s'arrête d'elle-même dans ce cas (`samper-entrees-separees`, `vite.config.js`).
-- L'app se recharge la nuit : un écran qui doit sonner ou parler (KDS) prépare le son au premier toucher, un écran qui reste ouvert retrouve seul où il en était.
+- L'app se recharge la nuit, sans personne devant l'écran. Ce que le navigateur n'accorde qu'après un geste (le son, l'écran qui ne s'éteint pas) se redemande au premier toucher : `auGeste` de `Kds.jsx`. Au doigt, le geste compte quand il se lève (`touchend`), jamais au `pointerdown`. Un écran qui reste ouvert retrouve seul où il en était.
 
 ## Prouver un changement
 Deux vraies constructions qui ne diffèrent que d'une lettre, un vrai service worker et une horloge que l'essai avance : `__harness__/maj/` (hors git, `vite.maj.mjs` et `essai-maj.mjs`). Les essais du calendrier ne prouvent pas le passage d'une version à l'autre.
