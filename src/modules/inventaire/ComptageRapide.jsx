@@ -172,6 +172,7 @@ export default function ComptageRapide({
               enterKeyHint={recente ? 'done' : 'next'}
               aria-labelledby={`comptage-libelle-quantite ${idCarte}-nom ${idCarte}-unite`}
               data-quantite=""
+              data-saisie-libre=""
               ref={el => { if (el) stockRefs.current[cle] = el; else delete stockRefs.current[cle]; }}
               value={brouillon ?? (valeur != null ? String(valeur) : '')}
               onChange={e => setStockDraft(d => ({ ...d, [cle]: e.target.value }))}

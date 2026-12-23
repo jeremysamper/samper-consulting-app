@@ -64,6 +64,7 @@ export function ListeReservations({ reservations, tableId, disabled, onChoisir, 
     <div style={st.colonne}>
       {reservations.length > 6 && (
         <Input
+          data-saisie-libre=""
           value={recherche}
           onChange={(e) => setRecherche(e.target.value)}
           placeholder="Chercher un nom"
@@ -247,6 +248,7 @@ export default function QuiEstLa({ table, tableIds = null, etablissementId, rese
           <div style={st.colonne}>
             <div style={st.rangTitre}>Chercher dans le fichier clients</div>
             <Input
+              data-saisie-libre=""
               value={rechercheClient}
               onChange={(e) => setRechercheClient(e.target.value)}
               placeholder="Nom ou prénom"

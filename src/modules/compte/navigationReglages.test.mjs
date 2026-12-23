@@ -182,6 +182,7 @@ test('recherche : requêtes du brief', () => {
   assert.deepEqual(premiers(nav, 'agrandir le texte', 1), ['apparence_texte']);
   assert.deepEqual(premiers(nav, 'logo', 1), ['logo']);
   assert.equal(tete('Visuel').id, 'apparence');
+  for (const q of ['mise à jour', 'version', "Version de l'app", 'forcer la mise à jour', 'écran blanc']) assert.deepEqual(premiers(nav, q, 1), ['mise_a_jour'], q);
   assert.deepEqual(premiers(nav, 'paramètres', 1), ['parametres']);
   assert.deepEqual(chercher(nav.index, 'xyz'), []);
   assert.deepEqual(chercher(nav.index, '   '), []);

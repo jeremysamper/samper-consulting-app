@@ -728,7 +728,7 @@ function EcranRapport({ etablissement, reglages, periode, setPeriode, jourCouran
               <ChevronLeft size={20} strokeWidth={1.75} aria-hidden="true" />
             </button>
             {periode.type === 'libre' ? (
-              <span style={st.dates}>
+              <span style={st.dates} data-saisie-libre="">
                 <input type="date" aria-label="Premier jour" value={periode.debut} max={jourCourant} onChange={(e) => changerDate('debut', e.target.value)} style={st.date} />
                 <input type="date" aria-label="Dernier jour" value={periode.fin} max={jourCourant} onChange={(e) => changerDate('fin', e.target.value)} style={st.date} />
               </span>

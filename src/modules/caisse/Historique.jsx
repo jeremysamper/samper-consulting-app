@@ -69,7 +69,7 @@ export default function Historique({ etablissementId, reglages, peutAnnuler = fa
 
   return (
     <div style={st.racine} data-caisse-historique="">
-      <div style={st.barre}>
+      <div style={st.barre} data-saisie-libre="">
         <Btn variant="ghost" onClick={() => { setNumero(''); setJour(zurichAjouterJours(jour, -1)); }} style={st.btn44}>Jour précédent</Btn>
         <label style={st.champLabel}>
           <span style={st.petit}>Jour d'exploitation</span>

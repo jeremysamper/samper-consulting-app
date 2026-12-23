@@ -62,6 +62,8 @@ const AVANT = {
   langue: ROLES,
   demarrage: ROLES,
   menu_gestes: ROLES,
+  // 23.12.2026 : chercher une version, l'installer sans attendre la nuit.
+  mise_a_jour: ROLES,
   // 22.11.2026 (plan 15, lot 2) : l'avis d'un nouveau message s'y règle
   // aussi, pour qui ouvre les Messages (toute l'équipe par défaut).
   notifications: ROLES,
@@ -231,7 +233,7 @@ test('hiérarchie : une entrée par module, ses sections en pilules nommées', (
   assert.equal(new Set(modules.map((e) => e.id)).size, modules.length);
   // Hors modules, une entrée par section.
   const appareil = groupes.find((g) => g.id === 'appareil').entrees;
-  assert.deepEqual(appareil.map((e) => e.id), ['apparence', 'langue', 'demarrage', 'menu_gestes', 'notifications', 'tablette_partagee']);
+  assert.deepEqual(appareil.map((e) => e.id), ['apparence', 'langue', 'demarrage', 'menu_gestes', 'mise_a_jour', 'notifications', 'tablette_partagee']);
   assert.equal(idEntree(SECTIONS.find((s) => s.id === 'spa_emails')), 'module:spa');
   assert.equal(idEntree(SECTIONS.find((s) => s.id === 'roles')), 'roles');
 });

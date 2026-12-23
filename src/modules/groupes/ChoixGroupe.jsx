@@ -240,7 +240,7 @@ export default function ChoixGroupe({
   const rubEmprunt = emprunt ? rubriques.find((r) => r.id === emprunt) : null;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }} data-brouillon={modifie ? '' : undefined}>
       {/* ── Saison et convives ── */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {saison && (

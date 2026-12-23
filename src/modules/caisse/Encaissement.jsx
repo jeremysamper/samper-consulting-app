@@ -519,8 +519,11 @@ export default function Encaissement({
     );
   }
 
+  // Un encaissement commencé retient la mise à jour de l'app.
+  const commence = poses.length > 0 || Boolean(paiementEnRoute || feuille);
+
   return (
-    <div className="modal-sheet-overlay" data-fenetre="" style={st.overlay} onClick={onClose}>
+    <div className="modal-sheet-overlay" data-fenetre="" data-brouillon={commence ? '' : undefined} style={st.overlay} onClick={onClose}>
       <div className="modal-sheet" role="region" aria-label="Encaissement" style={st.feuille} onClick={(e) => e.stopPropagation()} data-caisse-encaissement="">
         <div style={st.enTete}>
           <div style={st.titre}>Encaisser</div>

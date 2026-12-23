@@ -124,7 +124,7 @@ function DelaiFournisseur({ valeur, desactive, onValider, placeholder }) {
   return (
     <span style={stm.nombre}>
       <input
-        type="text" inputMode="numeric" value={texte} placeholder={placeholder} disabled={desactive} aria-label="Délai de paiement en jours"
+        type="text" inputMode="numeric" data-saisie-libre="" value={texte} placeholder={placeholder} disabled={desactive} aria-label="Délai de paiement en jours"
         onChange={(e) => setTexte(e.target.value)} onBlur={valider}
         onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
         style={{ ...stm.champ, width: 90, flex: '0 0 auto', textAlign: 'right', fontFamily: 'var(--font-num)' }}

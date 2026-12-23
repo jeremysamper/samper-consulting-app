@@ -560,6 +560,7 @@ function ChampDate({ valeur, onValider, style, ariaLabel, disabled }) {
   return (
     <input
       type="date"
+      data-saisie-libre=""
       value={brouillon}
       min="2000-01-01"
       max="2099-12-31"
@@ -671,6 +672,7 @@ function LigneFacture({
                 <input
                   type="text"
                   inputMode="decimal"
+                  data-saisie-libre=""
                   value={montant}
                   onChange={e => setMontant(e.target.value)}
                   onBlur={enregistrerMontant}

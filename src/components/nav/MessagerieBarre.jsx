@@ -212,8 +212,11 @@ export default function MessagerieBarre({ user, open, onOpenChange, unread = 0, 
     </div>
   );
 
+  // Un message commencé, panneau refermé, retient la mise à jour de l'app.
+  const messageCommence = Object.values(brouillons).some((t) => String(t || '').trim());
+
   return (
-    <div style={{ position: 'relative' }}>
+    <div style={{ position: 'relative' }} data-brouillon={messageCommence ? '' : undefined}>
       <button
         type="button"
         className="app-bar-btn"

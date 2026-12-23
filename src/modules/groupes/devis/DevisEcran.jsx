@@ -790,7 +790,7 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
 
   return (
     <EcranTache titre={titre} etat={etat} onRetour={demanderFermeture} actions={actions}>
-      <div ref={setPage} className="dv-page" style={{ '--dv-retrait': `${RETRAIT_SECTION}px` }}>
+      <div ref={setPage} className="dv-page" data-brouillon={change && !fige ? '' : undefined} style={{ '--dv-retrait': `${RETRAIT_SECTION}px` }}>
         {brouillon && (
           <div className="dv-bandeau" style={sf.encart('info')}>
             <span style={{ flex: '1 1 240px' }}>Des changements de ce devis n&apos;ont pas été enregistrés sur cet appareil.</span>

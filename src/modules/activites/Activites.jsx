@@ -421,7 +421,7 @@ export default function Activites({ user, etablissement }) {
           <div className="module-actions">
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--text2)' }}>
               <span>Jour</span>
-              <input type="date" style={{ ...h.saisie, width: 'auto' }} value={jour} onChange={(ev) => ev.target.value && setJour(ev.target.value)} />
+              <input type="date" data-saisie-libre="" style={{ ...h.saisie, width: 'auto' }} value={jour} onChange={(ev) => ev.target.value && setJour(ev.target.value)} />
             </label>
             <Btn onClick={() => setJour(aujourdhui)}>Aujourd'hui</Btn>
             <SearchToggle value={recherche} onChange={setRecherche} placeholder="Titre, lieu…" />

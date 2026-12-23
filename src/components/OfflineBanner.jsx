@@ -6,8 +6,7 @@ import { getPendingReleveCount, subscribePendingReleves } from '../services/offl
 import { getPendingGesteCount, subscribePendingGestes } from '../services/offline/etagesSync.js';
 import { libelleBandeau } from '../modules/etages/statutsHorsLigne.js';
 import { getPendingEncaissementCount, subscribePendingEncaissements } from '../services/offline/caisseSync.js';
-import { applyPwaUpdate, isPwaUpdateReady, subscribePwaUpdate } from '../pwa/registerPwa.js';
-import UpdatePrompt from './UpdatePrompt.jsx';
+import { installerVersion, lireVersion, suivreVersion } from '../pwa/registerPwa.js';
 
 /**
  * OfflineBanner
@@ -19,10 +18,13 @@ import UpdatePrompt from './UpdatePrompt.jsx';
  *   1. hors-ligne          -> tokens warning + nombre de punches en attente
  *   2. punches en attente  -> tokens info (réseau revenu, sync en cours) ;
  *                             disparaît seul une fois la file vidée
- *   3. mise à jour dispo   -> bouton « Mettre à jour » (skipWaiting maîtrisé)
- *                             + grande fenêtre UpdatePrompt (le bandeau seul
- *                             passait inaperçu) ; pas affichée hors-ligne ni
- *                             tant qu'une saisie attend d'être synchronisée
+ *   3. correction demandée -> le consultant demande cette version à tous les
+ *      par le consultant       appareils (Réglages > Mise à jour) : l'écran la
+ *                             prend seul dès qu'il se repose, le bouton la
+ *                             prend tout de suite
+ *
+ * Une version ordinaire ne s'annonce plus (23.12.2026) : elle s'installe à 4 h
+ * du matin, src/pwa/majAuto.js.
  *
  * Aucun bouton « Ignorer » : c'est un état, pas une notification.
  */
@@ -33,7 +35,7 @@ export default function OfflineBanner() {
   const relevesHaccp = useSyncExternalStore(subscribePendingReleves, getPendingReleveCount, () => 0);
   const gestesEtages = useSyncExternalStore(subscribePendingGestes, getPendingGesteCount, () => 0);
   const ventes = useSyncExternalStore(subscribePendingEncaissements, getPendingEncaissementCount, () => 0);
-  const updateReady = useSyncExternalStore(subscribePwaUpdate, isPwaUpdateReady, () => false);
+  const version = useSyncExternalStore(suivreVersion, lireVersion, lireVersion);
 
   const punchLabel = `${pending} pointage${pending > 1 ? 's' : ''} en attente de synchronisation`;
   const saisieLabel = `${saisies} quantité${saisies > 1 ? 's' : ''} d'inventaire en attente de synchronisation`;
@@ -62,16 +64,13 @@ export default function OfflineBanner() {
   if (enAttente) {
     return <Band kind="info" text={`${enAttente}...`} />;
   }
-  if (updateReady) {
+  if (version.urgence && version.prete) {
     return (
-      <>
-        <Band
-          kind="info"
-          text="Nouvelle version de l'app disponible"
-          action={{ label: 'Mettre à jour', onClick: applyPwaUpdate }}
-        />
-        <UpdatePrompt />
-      </>
+      <Band
+        kind="info"
+        text="Correction importante prête. Elle s'installe dès que l'écran est inutilisé."
+        action={{ label: 'Installer maintenant', onClick: installerVersion }}
+      />
     );
   }
   return null;

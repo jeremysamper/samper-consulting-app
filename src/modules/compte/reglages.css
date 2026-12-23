@@ -55,6 +55,11 @@ input[data-reglages-recherche]:focus { box-shadow: none; }
    où l'on est arrivé, y compris pour un focus posé par le code. */
 [data-reglage-ancre]:focus { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: var(--r); }
 
+/* Mise à jour de l'app : la phrase d'état et son geste, sur une ligne ou deux. */
+.regl-maj { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; min-width: 0; min-height: 44px; padding: 0 4px; color: var(--text2); font-size: var(--t2); line-height: 1.4; }
+.regl-maj-geste { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
+.regl-maj-alerte { max-width: 44ch; color: var(--warning-text); font-size: var(--t2); line-height: 1.4; }
+
 /* Liste étroite (téléphone de 320 à 440 px de contenu) : le libellé d'action
    passe sous le texte de la ligne, qui garde toute la largeur ; le chevron
    reste sur la première ligne, le picto aussi. !important : la ligne pose sa mise en page en

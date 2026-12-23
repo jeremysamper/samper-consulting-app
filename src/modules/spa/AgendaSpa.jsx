@@ -89,6 +89,7 @@ export default function AgendaSpa({
             <span style={{ whiteSpace: 'nowrap' }}>{capitaliser(jourComplet(date))}</span>
             <input
               type="date"
+              data-saisie-libre=""
               aria-label="Choisir une date"
               value={date}
               onChange={(e) => e.target.value && setDate(e.target.value)}

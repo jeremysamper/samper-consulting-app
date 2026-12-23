@@ -323,7 +323,7 @@ export default function FicheControle({ controle: c, chambre, etabId, user, gere
           <div style={h.grille}>
             <Champ label="Note" large>
               <textarea
-                style={{ ...h.saisie, minHeight: 64 }} value={note} maxLength={1000} disabled={!remplir && !decisions.length}
+                data-saisie-libre="" style={{ ...h.saisie, minHeight: 64 }} value={note} maxLength={1000} disabled={!remplir && !decisions.length}
                 onChange={(ev) => setNote(ev.target.value)} onBlur={() => enregistrerTexte('commentaire', note, c.commentaire)}
                 placeholder="Ce qui a été vu, ce qui n'est pas conforme"
               />
@@ -331,7 +331,7 @@ export default function FicheControle({ controle: c, chambre, etabId, user, gere
             {(remplir || c.actionCorrective) && (
               <Champ label="Action corrective" large>
                 <textarea
-                  style={{ ...h.saisie, minHeight: 48 }} value={actionCorrective} maxLength={1000} disabled={!remplir}
+                  data-saisie-libre="" style={{ ...h.saisie, minHeight: 48 }} value={actionCorrective} maxLength={1000} disabled={!remplir}
                   onChange={(ev) => setActionCorrective(ev.target.value)} onBlur={() => enregistrerTexte('action_corrective', actionCorrective, c.actionCorrective)}
                   placeholder="Ce qui a été fait ou reste à faire"
                 />

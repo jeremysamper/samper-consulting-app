@@ -191,7 +191,7 @@ const MepEditor = ({ liste, user, etablissement, onClose }) => {
     .slice(0, 60);
 
   return (
-    <div style={s.root}>
+    <div style={s.root} data-brouillon={items.length > 0 || removedIds.length > 0 ? '' : undefined}>
       <EcranTache titre={isEdit ? 'Modifier la liste' : 'Nouvelle liste de mise en place'} onRetour={onClose} />
 
       {/* Meta */}

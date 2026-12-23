@@ -1,5 +1,6 @@
 import React from 'react';
 import { Btn } from '../components/ui/index.jsx';
+import { rechargerApp } from '../pwa/registerPwa.js';
 
 class ModuleErrorBoundary extends React.Component {
   constructor(props) {
@@ -23,7 +24,7 @@ class ModuleErrorBoundary extends React.Component {
         <section className="module-placeholder">
           <p>Ce module n'a pas pu s'afficher. Rechargez la page ; si cela se reproduit, prévenez votre consultant.</p>
           <div>
-            <Btn variant="primary" onClick={() => window.location.reload()}>Recharger la page</Btn>
+            <Btn variant="primary" onClick={rechargerApp}>Recharger la page</Btn>
           </div>
         </section>
       );

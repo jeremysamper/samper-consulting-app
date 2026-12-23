@@ -197,7 +197,7 @@ function ModePersonnaliser({ t, poste, ctx, vu, disposition, listeDepart, enregi
 
   return (
     <>
-      <div className="tdb-mode-barre" role="toolbar" aria-label="Personnaliser le tableau de bord">
+      <div className="tdb-mode-barre" role="toolbar" aria-label="Personnaliser le tableau de bord" data-brouillon={change ? '' : undefined}>
         <p className="tdb-mode-aide">Glissez un widget par sa poignée, ou utilisez les flèches. Rien n&apos;est enregistré avant « Terminé ».</p>
         <div className="tdb-mode-actions">
           <Btn variant="primary" onClick={() => setGalerie(true)}><Plus size={16} strokeWidth={2} aria-hidden="true" />Ajouter un widget</Btn>

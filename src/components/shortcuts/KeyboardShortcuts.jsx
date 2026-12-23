@@ -189,7 +189,7 @@ export function CommandPalette({ open, onClose, entries }) {
         data-shortcuts-layer
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <div className="cmdk-search">
+        <div className="cmdk-search" data-saisie-libre="">
           <Search size={18} aria-hidden="true" />
           <input
             ref={inputRef}

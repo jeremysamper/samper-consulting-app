@@ -51,7 +51,7 @@ function ChampDate({ label, valeur, onValeur }) {
   const [brouillon, setBrouillon] = useState(null);
   return (
     <input
-      type="date" aria-label={label} style={st.date}
+      type="date" data-saisie-libre="" aria-label={label} style={st.date}
       value={brouillon ?? valeur}
       onChange={(e) => {
         const v = e.target.value;

@@ -355,7 +355,7 @@ const CatalogueAiImporter = ({ etabId, existingProduits = [], fournisseurs = [],
   const fournisseurNom = (fournisseurs.find(f => f.id === fournisseurId) || {}).nom || '';
 
   return (
-    <div style={st.overlay} onClick={step === 'preview' || step === 'pick' ? onClose : undefined}>
+    <div style={st.overlay} data-brouillon={step === 'pick' ? undefined : ''} onClick={step === 'preview' || step === 'pick' ? onClose : undefined}>
       <div style={st.modal} onClick={e => e.stopPropagation()}>
         <div style={st.head}>
           <div>

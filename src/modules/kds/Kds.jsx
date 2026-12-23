@@ -104,12 +104,18 @@ function niveauAge(depuis, seuils = null) {
 // par le navigateur. Le premier peut se taire tant que personne n'a touché
 // l'écran (règle des navigateurs). Jamais bloquant.
 let contexteSon = null;
+// Appelée aussi au premier toucher : l'app se recharge la nuit (mise à jour),
+// l'écran doit pouvoir sonner dès le premier bon du matin.
+function reveillerSon() {
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return false;
+  contexteSon = contexteSon || new Ctx();
+  if (contexteSon.state === 'suspended') contexteSon.resume().catch(() => {});
+  return true;
+}
 function bip() {
   try {
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx) return;
-    contexteSon = contexteSon || new Ctx();
-    if (contexteSon.state === 'suspended') contexteSon.resume().catch(() => {});
+    if (!reveillerSon()) return;
     const t = contexteSon.currentTime;
     const osc = contexteSon.createOscillator();
     const gain = contexteSon.createGain();
@@ -432,6 +438,12 @@ const Kds = ({ user, etablissement, isActive = true }) => {
     if (bonsConnus.current && reglagesKds.son && isActive && cles.some((c) => !bonsConnus.current.has(c))) bip();
     bonsConnus.current = new Set([...(bonsConnus.current || []), ...cles]);
   }, [clesFile, reglagesKds.son, isActive]);
+  React.useEffect(() => {
+    if (!reglagesKds.son || !isActive) return undefined;
+    const toucher = () => { try { if (reveillerSon() && contexteSon.state === 'running') document.removeEventListener('pointerdown', toucher); } catch { /* son impossible : rien */ } };
+    document.addEventListener('pointerdown', toucher, { passive: true });
+    return () => document.removeEventListener('pointerdown', toucher);
+  }, [reglagesKds.son, isActive]);
   const recap = recapitulatif(bonsVus);
   const aFaireAuPoste = (id) => rangerBons(filtrerParPoste(bons, id), { figes, maintenant })
     .file.filter((b) => !b.sortant).length;

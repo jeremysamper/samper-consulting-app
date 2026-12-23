@@ -28,6 +28,7 @@ export default function ChoixEtiquette({ recettes, chargement, onChoisir }) {
         type="text"
         inputMode="search"
         enterKeyHint="search"
+        data-saisie-libre=""
         autoFocus
         value={frappe}
         onChange={e => setFrappe(e.target.value)}

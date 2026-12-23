@@ -118,6 +118,39 @@ function demoEmpreintePlugin() {
   };
 }
 
+// Chaque page HTML a son entrée, qui lance son application en se chargeant. Un
+// fichier chargé à la demande qui importe l'entrée d'une autre page la lance donc
+// une seconde fois dans la même page (23.12.2026 : la démo tombait en ouvrant les
+// réglages). Le serveur de développement ne le montre pas : la construction
+// s'arrête et dit par quel chemin.
+function entreesSepareesPlugin() {
+  return {
+    name: 'samper-entrees-separees',
+    apply: 'build',
+    generateBundle(_options, bundle) {
+      const entrees = Object.values(bundle).filter((m) => m.type === 'chunk' && m.isEntry);
+      for (const entree of entrees) {
+        const parent = new Map([[entree.fileName, null]]);
+        const file = [entree.fileName];
+        while (file.length) {
+          const nom = file.shift();
+          for (const suite of [...(bundle[nom]?.imports || []), ...(bundle[nom]?.dynamicImports || [])]) {
+            if (parent.has(suite)) continue;
+            parent.set(suite, nom);
+            file.push(suite);
+          }
+        }
+        for (const autre of entrees) {
+          if (autre === entree || !parent.has(autre.fileName)) continue;
+          const chemin = [];
+          for (let nom = autre.fileName; nom; nom = parent.get(nom)) chemin.unshift(nom);
+          this.error(`${path.basename(entree.facadeModuleId || entree.fileName)} lance aussi ${path.basename(autre.facadeModuleId || autre.fileName)} : ${chemin.join(', puis ')}. Un module partagé vit dans l'entrée : le sortir du graphe de l'entrée.`);
+        }
+      }
+    }
+  };
+}
+
 function productionIndexPlugin() {
   return {
     name: 'samper-production-index',
@@ -141,11 +174,12 @@ export default defineConfig({
     demoEmpreintePlugin(),
     react(),
     VitePWA({
-      // 'prompt' : le nouveau SW reste en attente, l'UI (bandeau) propose
-      // « Mettre à jour » qui l'active puis recharge. Pas de skipWaiting en
-      // pleine session : les chunks lazy du bundle courant restent servis
-      // jusqu'au rechargement choisi (pas de vieux bundle cassé après release).
-      // Sans action, la mise à jour s'applique au prochain démarrage de l'app.
+      // 'prompt' : le nouveau SW reste en attente. Pas de skipWaiting en pleine
+      // session : les chunks lazy du bundle courant restent servis jusqu'au
+      // rechargement (pas de vieux bundle cassé après release). C'est
+      // src/pwa/majAuto.js qui l'active, à 4 h du matin sur un écran au repos,
+      // ou Réglages > Mise à jour, sur un geste. Ne pas passer à 'autoUpdate' :
+      // l'app se rechargerait sous les doigts de la brigade.
       registerType: 'prompt',
       // On fournit notre propre manifest.json dans public/ : pas de génération auto
       manifest: false,
@@ -300,6 +334,7 @@ export default defineConfig({
         enabled: false,
       },
     }),
+    entreesSepareesPlugin(),
     productionIndexPlugin(),
   ],
   build: {
