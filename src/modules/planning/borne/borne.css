@@ -101,6 +101,8 @@
 
 /* La liste défile seule quand l'équipe est nombreuse : l'heure reste en vue. */
 .borne-pave[data-etape="liste"] {
+  /* Largeur tenue au volet : en automatique, la colonne prendrait celle de tous les noms côte à côte. */
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   max-height: 100dvh;
   box-sizing: border-box;

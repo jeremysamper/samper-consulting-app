@@ -61,7 +61,7 @@ export default function CodePinPersonnel({ sessionPin = false }) {
         {!etat?.illisible && (
           <div style={st.etat}>
             {etat === null ? 'Chargement…' : etat.defini
-              ? <><span>Code choisi le</span> <span data-no-translate="">{zurichDateHeure(etat.maj_le).date}</span></>
+              ? (etat.maj_le ? <><span>Code choisi le</span> <span data-no-translate="">{zurichDateHeure(etat.maj_le).date}</span></> : 'Code actif')
               : 'Vous n’avez pas encore de code.'}
           </div>
         )}

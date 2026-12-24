@@ -97,7 +97,7 @@ const PICTOS = {
   connexions: Plug,
   // Mon compte.
   mon_compte: CircleUser,
-  mon_compte_code: Timer,
+  mon_compte_code: KeyRound,
 };
 
 const MODULE_DE = new Map(SECTIONS.map((s) => [s.id, s.module || null]));
