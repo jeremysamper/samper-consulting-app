@@ -2,7 +2,7 @@ import React from 'react';
 import { useApparenceCompte } from '../components/apparence/ContexteApparence.jsx';
 import { apparenceCoque } from '../components/apparence/fond.mjs';
 import '../components/apparence/apparence.css';
-import { navItems as NAV_ITEMS, ENTREE_COMPTE, peutOuvrirCompte } from '../modules/moduleConfig.js';
+import { navItems as NAV_ITEMS, ENTREE_COMPTE, ENTREE_SIGNALEMENTS, peutOuvrirCompte } from '../modules/moduleConfig.js';
 import { getDemoData } from '../data/demoData.js';
 import { useTheme } from '../hooks/useTheme.js';
 import { useModuleLabels } from '../hooks/useModuleLabels.js';
@@ -72,7 +72,7 @@ const PAGES_BORD_A_BORD = new Set(['dashboard', 'cartes', 'fiches_salle']);
 // Pages hors navItems : réservées au consultant (ouvertes depuis le compte),
 // la mise en route (widget du tableau de bord) et « accueil », le temps que la
 // coque la remplace par l'accueil d'un espace.
-const PAGES_HORS_MENU = { factures: 'Factures', parametres: 'Paramètres', roles: 'Rôles et accès', compte: 'Réglages', accueil: 'Accueil', demarrage: 'Mise en route', briefing: 'Briefing du service', pointage: 'Planning & Pointage', faq: 'Aide' };
+const PAGES_HORS_MENU = { factures: 'Factures', parametres: 'Paramètres', roles: 'Rôles et accès', compte: 'Réglages', [ENTREE_SIGNALEMENTS.id]: ENTREE_SIGNALEMENTS.label, accueil: 'Accueil', demarrage: 'Mise en route', briefing: 'Briefing du service', pointage: 'Planning & Pointage', faq: 'Aide' };
 
 /** Temps relatif lisible depuis une date ISO (ex: "il y a 3 min") */
 function formatRelativeTime(isoString) {
@@ -334,10 +334,14 @@ export default function AppLayout({
   // rangée que les autres bandeaux, « Activer » ouvre Mon compte.
   const rappelTotp = <TotpRappel user={user} onActiver={ouvrirMonCompte} compteOuvert={currentPage === 'compte'} />;
 
+  // L'écran d'où vient un signalement : la page quittée pour « Bugs et idées ».
+  const pageAvant = React.useRef(null);
+  if (currentPage !== ENTREE_SIGNALEMENTS.id) pageAvant.current = currentPage;
+
   // Ce que les modules lisent de la coque (ShellContext).
   const shellValue = {
     mode: shellMode, visibleNav, badges, getLabelForModule,
-    setPage: handleSetPage, etablissement, accountUser,
+    setPage: handleSetPage, etablissement, accountUser, pageAvant: pageAvant.current,
     pleinEcran, setPleinEcran: setPleinEcranPage,
     espaces,
     setTeteModule, hotePied,
@@ -427,7 +431,7 @@ export default function AppLayout({
   // réglages en fin de liste pour qui peut l'ouvrir.
   const paletteNav = React.useMemo(() => {
     const liste = [...visibleNav, ...espaces.menu.espaces.map((e) => ({ id: idPageEspace(e.id), label: e.label, rattacheA: 'dashboard' }))];
-    return compteOuvrable ? [...liste, ENTREE_COMPTE] : liste;
+    return compteOuvrable ? [...liste, ENTREE_SIGNALEMENTS, ENTREE_COMPTE] : liste;
   }, [visibleNav, compteOuvrable, espaces.menu]);
   const paletteEntries = React.useMemo(() => (paletteOpen ? buildPaletteEntries({
     navItems: paletteNav,
@@ -635,7 +639,7 @@ export default function AppLayout({
           style={bouton.iconBtn}
           page={pageAffichee}
           lireGestes={() => [gestesModule.gestes, gestesModule.regler].flatMap((d) => d?.lire() || [])}
-          entrees={[recherche, ...globaux.map((item) => ({ id: item.id, label: getLabelForModule(item.id, item.label), Icone: getModuleIcon(item.id), onClick: () => handleSetPage(item.id) })), ...(isConsultant ? [{ id: 'vue-role', label: "Voir l'app en tant que", Icone: Eye, onClick: ouvrirVueRole }] : [])]}
+          entrees={[recherche, ...globaux.map((item) => ({ id: item.id, label: getLabelForModule(item.id, item.label), Icone: getModuleIcon(item.id), onClick: () => handleSetPage(item.id) })), ...(isConsultant ? [{ id: 'vue-role', label: "Voir l'app en tant que", Icone: Eye, onClick: ouvrirVueRole }] : []), { id: ENTREE_SIGNALEMENTS.id, label: ENTREE_SIGNALEMENTS.label, Icone: getModuleIcon(ENTREE_SIGNALEMENTS.id), onClick: () => handleSetPage(ENTREE_SIGNALEMENTS.id) }]}
         />
       ) : null}
       <ChangerDePersonne compact={telephone} style={{ marginLeft: 6 }} />
