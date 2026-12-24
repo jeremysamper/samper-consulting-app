@@ -24,7 +24,9 @@
 -- (user_peut_gerer('groupes', ...), mêmes rôles que groupe_evenements_insert)
 -- lisent et écrivent les demandes. Les autres n'en voient aucune : elles
 -- portent le nom et le numéro de personnes qui ne sont pas encore clientes.
--- Suppression : consultant et patron, ou l'auteur d'une saisie commencée.
+-- Suppression : consultant et patron, ou l'auteur d'une saisie qui n'a jamais
+-- dépassé « en_cours » (saisie_finie_le, posée par le serveur) : une demande
+-- confirmée puis rouverte ne se supprime plus par son auteur.
 --
 -- Purge, chaque nuit : sans suite après 90 jours ; les autres après douze mois
 -- sans modification, une fois leur date passée.
@@ -57,6 +59,7 @@ create table if not exists public.groupe_demandes (
   created_by        text        references public.profiles(id) on delete set null,
   created_at        timestamptz not null default now(),
   updated_at        timestamptz not null default now(),
+  saisie_finie_le   timestamptz, -- la première fois que le statut a quitté « en_cours »
   constraint groupe_demandes_dates_ordre check (date_debut is null or date_fin is null or date_fin >= date_debut)
 );
 
@@ -76,6 +79,8 @@ alter table public.groupe_demandes enable row level security;
 
 -- L'auteur et les heures viennent du serveur. L'auteur et l'établissement ne
 -- changent pas quand un collègue reprend la demande (upsert de la ligne entière).
+-- La fin de la saisie ne s'efface pas : rouvrir une demande ne rend pas à son
+-- auteur le droit de la supprimer.
 create or replace function public.groupe_demandes_avant_ecriture()
 returns trigger
 language plpgsql
@@ -86,12 +91,14 @@ begin
   if tg_op = 'INSERT' then
     new.created_by := coalesce((select auth.uid())::text, new.created_by);
     new.created_at := now();
+    new.saisie_finie_le := case when new.statut = 'en_cours' then null else now() end;
   else
     new.id := old.id;
     new.etablissement_id := old.etablissement_id;
     -- Un profil supprimé vide l'auteur (clé étrangère) : rien d'autre ne le change.
     new.created_by := case when new.created_by is null then null else old.created_by end;
     new.created_at := old.created_at;
+    new.saisie_finie_le := coalesce(old.saisie_finie_le, case when new.statut = 'en_cours' then null else now() end);
   end if;
   new.updated_at := now();
   return new;
@@ -150,7 +157,7 @@ create policy groupe_demandes_delete on public.groupe_demandes
     and (select public.user_peut_gerer('groupes', array['consultant','patron','resp_cuisine','hote','cuisinier','receptionniste']))
     and (
       (select public.current_user_role()) = any (array['consultant','patron'])
-      or (statut = 'en_cours' and created_by = (select auth.uid())::text)
+      or (statut = 'en_cours' and saisie_finie_le is null and created_by = (select auth.uid())::text)
     )
   );
 

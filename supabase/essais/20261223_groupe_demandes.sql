@@ -15,6 +15,8 @@ set client_min_messages = warning;
 \set ailleurs 'a0000000-0000-4000-a000-000000000004'
 \set d1 'b0000000-0000-4000-a000-000000000001'
 \set d2 'b0000000-0000-4000-a000-000000000002'
+\set d3 'b0000000-0000-4000-a000-000000000003'
+\set d4 'b0000000-0000-4000-a000-000000000004'
 
 create schema essai;
 grant usage on schema essai to public;
@@ -125,6 +127,24 @@ select essai.comme(:'patron') \g /dev/null
 insert into vu select 'patron efface', essai.jouer(format('delete from public.groupe_demandes where id = %L', :'d1'));
 reset role;
 insert into essai.resultats (nom, ok) select 'l''auteur efface sa saisie, le patron une demande', bool_and(valeur = '1') and count(*) = 2 from vu;
+
+-- Remettre une demande « en_cours » ne rend pas à son auteur le droit de la supprimer.
+truncate vu;
+select essai.comme(:'hote') \g /dev/null
+insert into vu select 'ecrit', essai.ecrire(:'d3', 'en_cours', 'Mme Retour');
+insert into vu select 'ecrit', essai.ecrire(:'d3', 'confirmee', 'Mme Retour');
+insert into vu select 'ecrit', essai.ecrire(:'d3', 'en_cours', 'Mme Retour');
+insert into vu select 'ecrit', essai.jouer(format('update public.groupe_demandes set saisie_finie_le = null where id = %L', :'d3'));
+insert into vu select 'ecrit', essai.jouer(format('insert into public.groupe_demandes (id, etablissement_id, statut, saisie_finie_le) values (%L, ''etab-essai'', ''option'', null)', :'d4'));
+insert into vu select 'ecrit', essai.ecrire(:'d4', 'en_cours', 'Mme Directe');
+insert into vu select 'refuse', essai.jouer(format('delete from public.groupe_demandes where id in (%L, %L)', :'d3', :'d4'));
+reset role;
+insert into essai.resultats (nom, ok) select 'une demande rouverte ne se supprime plus par son auteur', bool_and(valeur = case nom when 'refuse' then '0' else '1' end) and count(*) = 7 from vu;
+truncate vu;
+select essai.comme(:'patron') \g /dev/null
+insert into vu select 'patron efface', essai.jouer(format('delete from public.groupe_demandes where id in (%L, %L)', :'d3', :'d4'));
+reset role;
+insert into essai.resultats (nom, ok) select 'le patron la supprime encore', valeur = '2' from vu;
 
 -- La purge.
 alter table public.groupe_demandes disable trigger groupe_demandes_avant_ecriture;
