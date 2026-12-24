@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ORIGINES, RE_CODE, RE_ID, RE_JETON, RE_PIN, chargeJwt, egalTempsConstant, hex, interrupteurActif, jetonPorteur,
-  jetonPosteNeuf, methodesJwt, normaliserCode, originesAdmises, pinEvident, poivreValable,
+  jetonPosteNeuf, methodesJwt, normaliserCode, originesAdmises, pinEvident, poivreValable, reseauDe,
 } from './logique.js';
 
 test('pinEvident : chiffres répétés, suites, ABAB, AABB, pavé, années', () => {
@@ -24,6 +24,18 @@ test('pinEvident : environ 3 % des PIN refusés', () => {
   let refuses = 0;
   for (let n = 0; n < 10000; n += 1) if (pinEvident(String(n).padStart(4, '0'))) refuses += 1;
   assert.ok(refuses > 200 && refuses < 400, `${refuses} refusés`);
+});
+
+test('reseauDe : une IPv6 compte par réseau de 64 bits, une IPv4 par adresse', () => {
+  for (const [brut, attendu] of [
+    ['203.0.113.7', '203.0.113.7'], [' 203.0.113.7 ', '203.0.113.7'],
+    ['2001:db8:1:2::1', '2001:db8:1:2::/64'], ['2001:0DB8:0001:0002:ffff:1:2:3', '2001:db8:1:2::/64'],
+    ['2001:db8:1:3::1', '2001:db8:1:3::/64'], ['2001:db8::', '2001:db8:0:0::/64'], ['::1', '0:0:0:0::/64'],
+    ['1:2:3:4:5:6:7::', '1:2:3:4::/64'], ['::2:3:4:5:6:7:8', '0:2:3:4::/64'],
+    ['::ffff:203.0.113.7', '203.0.113.7'], ['::ffff:cb00:7107', '203.0.113.7'], ['64:ff9b::203.0.113.7', '64:ff9b:0:0::/64'],
+  ]) assert.equal(reseauDe(brut), attendu, brut);
+  for (const brut of ['', null, undefined, 'abc', '203.0.113', '203.0.113.256', '1:2:3', '1::2::3', '1:2:3:4:5:6:7:8:9',
+    '1:2:3:4:5:6:7:8::', '12345::', '::ffff:203.0.113.999', ':1:2:3:4:5:6:7', 'x'.repeat(80)]) assert.equal(reseauDe(brut), null, String(brut));
 });
 
 test('normaliserCode : minuscules, espaces et tirets', () => {

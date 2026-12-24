@@ -40,7 +40,7 @@
 import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2';
 import {
   RE_ID, RE_JETON, RE_PIN, chargeJwt, egalTempsConstant, hex, interrupteurActif, jetonPorteur,
-  jetonPosteNeuf, methodesJwt, normaliserCode, originesAdmises, pinEvident, poivreValable,
+  jetonPosteNeuf, methodesJwt, normaliserCode, originesAdmises, pinEvident, poivreValable, reseauDe,
 } from './logique.js';
 
 type Corps = Record<string, unknown>;
@@ -137,12 +137,12 @@ async function sessionAppelante(req: Request) {
   return { userId, sessionId, methodes: methodesJwt(charge) };
 }
 
-// Adresse du visiteur, posée par la passerelle (comme spa-mailer). La base
-// n'en reçoit que l'empreinte, pour compter les refus. Sans elle, le plafond
-// par identifiant reste.
+// Réseau du visiteur, d'après l'adresse posée par la passerelle (comme
+// spa-mailer). La base n'en reçoit que l'empreinte, pour compter les refus.
+// Sans elle, le plafond par identifiant reste.
 async function empreinteAdresse(req: Request, poivre: string): Promise<string | null> {
-  const ip = (req.headers.get('cf-connecting-ip') ?? '').trim();
-  return ip && ip.length <= 64 ? sha256(`${ip}:${poivre}`) : null;
+  const reseau = reseauDe(req.headers.get('cf-connecting-ip'));
+  return reseau ? sha256(`${reseau}:${poivre}`) : null;
 }
 
 // Compte de l'établissement : la base vérifie l'identifiant et le mot de passe

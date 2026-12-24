@@ -147,7 +147,8 @@ begin
   -- Le 10e refus le plus récent de l'identifiant depuis cette adresse, le 100e
   -- de l'identifiant, le 40e de l'adresse : la fin du blocage est l'instant où
   -- il sort de sa fenêtre. Sans adresse connue, les refus sans adresse
-  -- comptent ensemble.
+  -- comptent ensemble. Un blocage n'empêche que d'ouvrir un appareil neuf :
+  -- les appareils déjà connectés et les comptes personnels continuent.
   select greatest(
     (select e.le + interval '15 minutes' from public.etablissement_acces_echecs e
       where e.identifiant = v_identifiant and e.ip_empreinte is not distinct from v_ip

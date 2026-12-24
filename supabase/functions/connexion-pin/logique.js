@@ -31,6 +31,36 @@ export function jetonPosteNeuf() {
   return hex(crypto.getRandomValues(new Uint8Array(32)));
 }
 
+// Réseau d'un visiteur, pour compter ses refus. Une adresse IPv6 change à
+// volonté dans son réseau : seuls ses 64 premiers bits comptent. Une IPv4
+// écrite en IPv6 redevient une IPv4. Rend null si ce n'est pas une adresse.
+export function reseauDe(brut) {
+  const ip = String(brut ?? '').trim().toLowerCase();
+  if (ip.length > 45) return null;
+  if (!ip.includes(':')) return octetsIPv4(ip)?.join('.') ?? null;
+  const fin = ip.slice(ip.lastIndexOf(':') + 1);
+  const octets = fin.includes('.') ? octetsIPv4(fin) : null;
+  if (fin.includes('.') && !octets) return null;
+  const pleine = octets
+    ? ip.slice(0, -fin.length) + [octets[0] * 256 + octets[1], octets[2] * 256 + octets[3]].map((n) => n.toString(16)).join(':')
+    : ip;
+  const moities = pleine.split('::').map((m) => (m === '' ? [] : m.split(':')));
+  const ecrits = moities.flat();
+  if (moities.length > 2 || !ecrits.every((g) => /^[0-9a-f]{1,4}$/.test(g))) return null;
+  if (moities.length === 1 ? ecrits.length !== 8 : ecrits.length > 7) return null;
+  const zeros = Array(8 - ecrits.length).fill('0');
+  const groupes = [...moities[0], ...zeros, ...(moities[1] ?? [])].map((g) => parseInt(g, 16));
+  if (groupes.slice(0, 5).every((g) => g === 0) && groupes[5] === 0xffff) {
+    return groupes.slice(6).flatMap((g) => [g >> 8, g & 255]).join('.');
+  }
+  return groupes.slice(0, 4).map((g) => g.toString(16)).join(':') + '::/64';
+}
+
+function octetsIPv4(texte) {
+  const octets = texte.split('.');
+  return octets.length === 4 && octets.every((o) => /^\d{1,3}$/.test(o) && Number(o) <= 255) ? octets.map(Number) : null;
+}
+
 // Interrupteur général (secret PIN_ACTIF).
 export function interrupteurActif(valeur) {
   return ['1', 'true', 'oui', 'on'].includes(String(valeur ?? '').trim().toLowerCase());

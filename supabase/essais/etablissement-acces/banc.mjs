@@ -115,10 +115,13 @@ try {
   ok((await appeler({ action: 'ouvrir', identifiant: 'alpha', mot_de_passe: MOT_DE_PASSE }, { 'cf-connecting-ip': '203.0.113.8' })).json.ok, "l'établissement ouvre encore depuis une autre adresse");
   // Un identifiant différent à chaque essai : seul le plafond de l'adresse joue.
   await Promise.all(Array.from({ length: 60 }, (_, i) => appeler({ action: 'ouvrir', identifiant: `essai-${i}`, mot_de_passe: 'faux-faux-faux' }, { 'cf-connecting-ip': '203.0.113.9' })));
+  // Une adresse IPv6 neuve à chaque essai, toujours dans le même réseau.
+  await Promise.all(Array.from({ length: 25 }, (_, i) => appeler({ action: 'ouvrir', identifiant: 'reseau-v6', mot_de_passe: 'faux-faux-faux' }, { 'cf-connecting-ip': `2001:db8:1:2::${(i + 1).toString(16)}` })));
   // Lectures de la base en dernier : elles figent Node et couperaient les connexions gardées.
   ok(sql(`select count(*) from public.etablissement_acces_echecs where identifiant = 'alpha'`) === '10', '25 essais lancés ensemble : 10 comptés, le reste bloqué');
   ok(sql(`select count(*) from public.etablissement_acces_echecs where identifiant like 'essai-%'`) === '40', '60 essais lancés ensemble depuis une adresse : 40 comptés, le reste bloqué');
-  ok(sql(`select count(*) from public.etablissement_acces_echecs where ip_empreinte like '%203%' or char_length(ip_empreinte) <> 64`) === '0', "l'adresse réseau n'est gardée qu'en empreinte");
+  ok(sql(`select count(*) from public.etablissement_acces_echecs where identifiant = 'reseau-v6'`) === '10', '25 adresses IPv6 du même réseau : comptées comme une seule');
+  ok(sql(`select count(*) from public.etablissement_acces_echecs where ip_empreinte is not null and ip_empreinte !~ '^[0-9a-f]{64}$'`) === '0', "l'adresse réseau n'est gardée qu'en empreinte");
   console.log(`\n${n} contrôles passés`);
 } finally {
   await servie?.fermer?.();
