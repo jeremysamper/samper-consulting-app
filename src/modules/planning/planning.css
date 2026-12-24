@@ -101,14 +101,15 @@
 .pg-contrat > small { display: inline-block; min-width: 42px; font-size: var(--t1); }
 .pg-tete > .pg-nom, .pg-pied > .pg-nom { justify-content: center; }
 .pg-case { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(2, minmax(56px, auto)) 1fr; grid-template-rows: subgrid; row-gap: 4px; padding: 12px 3px 12px; background: var(--a); box-shadow: 1px 1px var(--a); }
-.pg-case[data-aujourdhui] { --a: var(--bg2); }
+/* Le jour même : une nuance à peine posée sur la colonne, la date porte le repère. */
+.pg-case[data-aujourdhui] { --a: color-mix(in srgb, var(--zone), var(--zone-demi)); }
 .pg-ligne { container-type: inline-size; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 /* Entre deux personnes, le filet des listes. */
 .pg-lignes + .pg-lignes > :is(.pg-nom, .pg-case) { background-image: linear-gradient(var(--filet) 0 0); background-size: 100% 1px; background-repeat: no-repeat; }
 .pg-lignes + .pg-lignes > .pg-nom { background-position: max(12px, var(--debord, 12px)) 0; }
 .pg-jour { padding: 6px 9px 8px; color: var(--text2); font-size: var(--t2); font-weight: var(--g2); line-height: 1.3; }
 .pg-jour > small { display: block; font-size: var(--t1); font-weight: var(--g1); }
-.pg-jour[data-aujourdhui] > span { padding-bottom: 3px; box-shadow: inset 0 -3px 0 var(--accent-encre); color: var(--text); font-weight: var(--g3); }
+.pg-jour[data-aujourdhui] > span { padding-bottom: 2px; box-shadow: inset 0 -2px 0 var(--accent-encre); color: var(--text); font-weight: var(--g3); }
 .pg-tete > .pg-nom, .pg-pied > .pg-nom { background: var(--bg); }
 .pg-groupe { display: block; }
 .pg-groupe > div { position: sticky; left: 0; width: max-content; padding: 22px 12px 8px max(12px, var(--debord, 12px)); color: var(--text); font-size: var(--t3); font-weight: var(--g3); }
@@ -232,7 +233,7 @@
 .mh-jour { background: var(--zone); box-shadow: 0 1px var(--zone); }
 .mh-jour + .mh-jour { background: linear-gradient(var(--filet) 0 0) max(14px, var(--debord, 14px)) 0 / calc(100% - 2 * max(14px, var(--debord, 14px))) 1px no-repeat, var(--zone); }
 .mh-jour > .mh-nom { color: var(--text); font-weight: var(--g2); }
-.mh-jour[data-aujourdhui] > .mh-nom > span { padding-bottom: 3px; box-shadow: inset 0 -3px 0 var(--accent-encre); font-weight: var(--g3); }
+.mh-jour[data-aujourdhui] > .mh-nom > span { padding-bottom: 2px; box-shadow: inset 0 -2px 0 var(--accent-encre); font-weight: var(--g3); }
 .mh-horaire { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; min-height: 40px; }
 .mh-horaire + .mh-horaire { margin-top: 10px; }
 .mh-prevu { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; }
