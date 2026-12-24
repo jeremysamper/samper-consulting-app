@@ -2262,6 +2262,7 @@ export const UI_GLOSSARY = {
   "Plus de détails : date, catégorie, commentaire": "More details: date, category, comment",
   // Relevé HACCP par photo (lot C5).
   "Lire l'afficheur en photo": "Read the display from a photo",
+  "Température négative": "Negative temperature",
   "Lecture de la photo en cours": "Reading the photo",
   "L'afficheur n'a pas pu être lu. Tapez la valeur.": "The display could not be read. Type the value.",
   "Valeur lue. Vérifiez-la, puis enregistrez.": "Value read. Check it, then save.",
