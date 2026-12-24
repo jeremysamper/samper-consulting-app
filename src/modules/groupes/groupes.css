@@ -17,15 +17,18 @@
   .grp-reperes > [data-repere="a-preparer"] { display: none !important; }
 }
 
-/* À anticiper : une phrase, puis une case par groupe. */
-.grp-anticiper { padding-block: 26px 28px; }
+/* À anticiper : un seul bandeau pétrole (.ton-nuit), le titre puis les groupes,
+   sur trois colonnes au plus. */
 .grp-anticiper-tete { display: flex; align-items: flex-start; gap: 12px; width: 100%; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--text2); font: inherit; font-size: var(--t2); line-height: 1.4; text-align: left; cursor: pointer; }
 .grp-anticiper-tete > :first-child { flex: 1 1 auto; min-width: 0; }
 .grp-anticiper-tete strong { display: block; color: var(--text); font-size: var(--t4); font-weight: var(--g2); line-height: 1.25; }
 .grp-anticiper-tete > svg { flex: none; margin-top: 2px; transition: rotate var(--mvt-2) var(--courbe); }
 .grp-anticiper-tete[aria-expanded="true"] > svg { rotate: 180deg; }
 .grp-anticiper-tete:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-.grp-anticiper .grille { margin-top: 14px; }
+.grp-anticiper-liste { display: grid; gap: 4px 48px; margin-top: 10px; }
+.grp-anticiper-liste > .grp-fiche { min-width: 0; padding: 8px 0; border: 0; background: transparent; }
+@container grp (min-width: 620px) { .grp-anticiper-liste { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container grp (min-width: 960px) { .grp-anticiper-liste { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
 /* Une fiche de groupe : la date, le nom, le détail, puis l'état. */
 .grp-fiche { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; width: 100%; color: var(--text2); font: inherit; font-size: var(--t2); line-height: 1.4; text-align: left; }
@@ -43,6 +46,8 @@ button.grp-fiche { cursor: pointer; }
 
 /* Le mois : une semaine par rangée, sur un seul fond. */
 .grp-mois { padding-bottom: 4px; }
+/* Sous le bandeau pétrole, le nom du mois respire. */
+.grp-anticiper + .grp-mois { padding-top: 14px; }
 .cal { min-width: 0; margin-inline: calc(-1 * var(--debord, 0px)); }
 .cal-tete, .cal-jours { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .cal-jours { grid-auto-rows: minmax(104px, auto); }
