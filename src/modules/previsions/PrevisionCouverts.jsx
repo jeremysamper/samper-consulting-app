@@ -400,7 +400,7 @@ export default function PrevisionCouverts({ etablissement, refreshKey }) {
 
   return (
       <section aria-label="Prévision des couverts" className="prev-couverts">
-        <div className="bandeau ton-soleil prev-tete">
+        <div className="bandeau ton-nuit prev-tete">
           <h2>Prévision des couverts</h2>
           <span>Les 7 prochains jours, service par service</span>
         </div>
