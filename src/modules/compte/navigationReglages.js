@@ -46,7 +46,7 @@ const gardeCartes = (ctx) => ouvreLeModule('cartes')(ctx) && peutGererCartes(ctx
 // libellé), titre du résultat quand il nomme une action, alias exacts,
 // entrée commune (pilules) et onglet dans cette entrée.
 const PRESENTATION = {
-  mon_compte: { alias: ['mon compte', 'compte', 'profil', 'mot de passe', 'mon code de pointage', 'code personnel'] },
+  mon_compte: { alias: ['mon compte', 'compte', 'profil', 'mot de passe', 'mon code pin', 'mon code de pointage', 'code personnel'] },
   apparence: { titre: 'Thème et confort visuel', alias: ['apparence', 'confort visuel', 'affichage'] },
   langue: { titre: "Langue d'affichage", alias: ['langue', 'traduction', 'anglais', 'english', 'espanol', 'deutsch', 'italiano', 'portugues'] },
   demarrage: { entree: 'demarrage_gestes', onglet: 'Démarrage', alias: ['page de demarrage', 'page au demarrage', 'accueil'] },
@@ -242,13 +242,13 @@ const PRECISES = {
   // La seconde pilule de Comptes, trouvée par ce qu'elle règle.
   compte_etablissement: {
     section: 'parametres', recherche: true,
-    titre: "Compte de l'établissement", detail: "Informations, identifiant de connexion, appareils connectés et modules",
-    alias: ['etablissement', 'etablissements', 'parametres', 'modules', "modules de l'etablissement", 'activer un module', 'nom des modules', "connexion de l'etablissement", "compte de l'etablissement", 'identifiant', 'tablette partagee', 'poste partage', 'appareils connectes'],
+    titre: "Compte de l'établissement", detail: "Informations, identifiant de connexion, comptes affichés, appareils connectés et modules",
+    alias: ['etablissement', 'etablissements', 'parametres', 'modules', "modules de l'etablissement", 'activer un module', 'nom des modules', "connexion de l'etablissement", "compte de l'etablissement", 'identifiant', 'tablette partagee', 'poste partage', 'appareils connectes', 'comptes affiches', 'comptes masques'],
   },
   mon_compte_code: {
-    section: 'mon_compte', cible: 'code-pointage', recherche: true,
-    titre: 'Mon code de pointage', resultat: 'Changer mon code de pointage', detail: 'Le code personnel tapé à la borne',
-    alias: ['code de pointage', 'mon code', 'code personnel', 'code borne'],
+    section: 'mon_compte', cible: 'code-pin', recherche: true,
+    titre: 'Mon code PIN', resultat: 'Changer mon code PIN', detail: "Le même pour entrer sur les appareils de l'établissement et pour pointer",
+    alias: ['mon code pin', 'code de pointage', 'mon code', 'code personnel', 'code borne'],
   },
 };
 

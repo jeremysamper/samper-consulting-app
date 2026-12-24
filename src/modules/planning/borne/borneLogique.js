@@ -1,11 +1,13 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // Badgeuse sur une borne déclarée (lot L6, 22.11.2026) : la partie pure.
-// Sans React ni base : l'écran de la borne (Borne.jsx), les réglages, le
-// compte et les tests (borneLogique.test.mjs) l'importent.
+// Sans React ni base : l'écran de la borne (Borne.jsx), le tableau de bord et
+// les tests (borneLogique.test.mjs) l'importent.
 //
-// La base décide de tout (fonction pointer_borne) : arrivée ou départ, heure
-// du serveur, code, attente après 5 codes faux. Ici, on traduit seulement sa
-// réponse en phrases, on tient le pavé et la file hors ligne de la borne.
+// Depuis le 24.12.2026, la personne touche son nom puis tape son code PIN, le
+// même que pour entrer dans l'app. La base décide de tout (action pointer de la
+// fonction connexion-pin) : arrivée ou départ, heure du serveur, code, attente
+// après 5 codes faux. Ici, on traduit seulement sa réponse en phrases, on tient
+// le pavé et la file hors ligne de la borne.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const LONGUEUR_CODE = 4;
@@ -34,7 +36,17 @@ export function ajouterChiffre(code, chiffre) {
 export const retirerChiffre = (code) => String(code || '').slice(0, -1);
 export const codeComplet = (code) => /^[0-9]{4}$/.test(String(code || ''));
 
-// ── Réponse de pointer_borne ─────────────────────────────────────────────────
+// ── Personnes ────────────────────────────────────────────────────────────────
+
+// « Lina F. » : le prénom et l'initiale, tout ce que la borne connaît.
+export const nomBorne = (p) => [p?.prenom, p?.initiale ? `${String(p.initiale).replace(/\.$/, '')}.` : ''].filter(Boolean).join(' ');
+
+// La liste gardée sur la borne : lecture prudente (valeur illisible : vide).
+export const normaliserPersonnes = (brut) => (Array.isArray(brut) ? brut : [])
+  .filter((p) => p && typeof p.id === 'string' && p.id)
+  .map((p) => ({ id: p.id, prenom: String(p.prenom || ''), initiale: String(p.initiale || ''), a_un_pin: p.a_un_pin !== false }));
+
+// ── Réponse au pointage ──────────────────────────────────────────────────────
 
 const nomComplet = (r) => [r?.prenom, r?.nom].map((s) => String(s || '').trim()).filter(Boolean).join(' ');
 
@@ -71,9 +83,17 @@ export function lireReponse(r) {
     case 'code_faux': {
       const n = Number(r.restants);
       return Number.isFinite(n) && n > 0
-        ? { ton: 'erreur', titre: 'Code inconnu', detail: 'Essais restants avant une pause :', valeur: String(n) }
-        : { ton: 'erreur', titre: 'Code inconnu', detail: 'La borne attend maintenant quelques minutes.' };
+        ? { ton: 'erreur', titre: 'Code incorrect', detail: 'Essais restants avant une pause :', valeur: String(n) }
+        : { ton: 'erreur', titre: 'Code incorrect', detail: 'La borne attend maintenant quelques minutes.' };
     }
+    case 'bloque':
+      return Number(r.secondes) > 0
+        ? { ton: 'erreur', titre: "Trop d'essais avec votre code", detail: 'Réessayez dans', valeur: `${minutes(r.secondes)} min` }
+        : { ton: 'erreur', titre: "Trop d'essais avec votre code", detail: 'Choisissez un nouveau code dans Mon compte, ou demandez un code d\'invitation à votre responsable.' };
+    case 'sans_code':
+      return { ton: 'info', titre: 'Pas encore de code PIN', detail: "Choisissez-le dans l'app, dans Mon compte, ou demandez un code d'invitation à votre responsable." };
+    case 'personne_refusee':
+      return { ton: 'erreur', titre: 'Pointage non enregistré', detail: "Ce compte n'est plus affiché sur cette borne. Prévenez la direction." };
     case 'attente':
       return { ton: 'erreur', titre: "Trop d'essais", detail: 'Réessayez dans', valeur: `${minutes(r.secondes)} min`, attenteSecondes: Number(r.secondes) || 300 };
     case 'revoquee':
@@ -90,9 +110,9 @@ export function lireReponse(r) {
 }
 
 // ── File hors ligne de la borne ──────────────────────────────────────────────
-// Une entrée par code tapé sans réseau : { clientUuid, code, eventAt }. La base
-// la rejoue par pointer_borne avec l'heure du geste (fenêtre de 48 h) et
-// client_uuid (idempotence) : un rejeu déjà passé rend la même réponse.
+// Une entrée par code tapé sans réseau : { clientUuid, userId, code, eventAt }.
+// La base la rejoue avec l'heure du geste (24 heures au plus) et client_uuid
+// (idempotence) : un rejeu déjà passé rend la même réponse.
 
 // Ce que fait la file d'une réponse de la base pour une entrée rejouée.
 //   'retirer'  traitée (pointée, refusée, doublon) : on la sort de la file ;
@@ -113,27 +133,7 @@ export const FILE_DUREE_MS = 24 * 60 * 60 * 1000;
 export function normaliserFile(brut, maintenant = Date.now()) {
   const liste = Array.isArray(brut) ? brut : [];
   return liste
-    .filter((e) => e && typeof e.clientUuid === 'string' && codeComplet(e.code) && !Number.isNaN(Date.parse(e.eventAt)))
+    .filter((e) => e && typeof e.clientUuid === 'string' && typeof e.userId === 'string' && e.userId && codeComplet(e.code) && !Number.isNaN(Date.parse(e.eventAt)))
     .filter((e) => maintenant - Date.parse(e.eventAt) < FILE_DUREE_MS)
     .sort((a, b) => Date.parse(a.eventAt) - Date.parse(b.eventAt));
-}
-
-// ── Réglages : choix du code personnel ───────────────────────────────────────
-
-export function messageChoixCode(r) {
-  if (r?.ok) return { ok: true, texte: 'Votre code est enregistré.' };
-  switch (r?.raison) {
-    case 'format': return { ok: false, texte: 'Le code compte 4 chiffres.' };
-    case 'trop_simple': return { ok: false, texte: 'Ce code est trop facile à deviner. Choisissez-en un autre.' };
-    case 'indisponible': return { ok: false, texte: 'Ce code ne peut pas être retenu. Choisissez-en un autre.' };
-    case 'attente': return { ok: false, texte: "Trop d'essais. Réessayez dans une heure." };
-    default: return { ok: false, texte: "L'enregistrement a échoué. Réessayez." };
-  }
-}
-
-// Vérification avant l'envoi, les mêmes règles que la base.
-export function codeTropSimple(code) {
-  const c = String(code || '');
-  if (!codeComplet(c)) return false;
-  return /^(.)\1{3}$/.test(c) || '0123456789'.includes(c) || '9876543210'.includes(c);
 }

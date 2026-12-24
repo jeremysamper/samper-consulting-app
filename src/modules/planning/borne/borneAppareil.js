@@ -22,6 +22,8 @@ export function borneDeCetAppareil() {
 export function retenirBorne(borne) {
   window.localStorage.setItem(CLE_BORNE, JSON.stringify({
     id: borne.id, jeton: borne.jeton, nom: borne.nom || '', etablissementId: borne.etablissement_id || borne.etablissementId || null, etablissementNom: borne.etablissementNom || '',
+    // Les comptes à proposer (prénom, initiale) : la borne les montre sans réseau.
+    personnes: Array.isArray(borne.personnes) ? borne.personnes : [],
   }));
 }
 

@@ -4,8 +4,9 @@
 // contrat suit le § 5 du document d'architecture : réponses { ok, erreur },
 // refus des RPC par leur code dans le message et le SQLSTATE dans code.
 // Écarts voulus avec la vraie base :
-// - chaque personne de l'équipe a le code 1357 tant qu'aucun code
-//   d'invitation n'a été créé pour elle (PIN_DEMO) ;
+// - chaque personne de l'équipe a le code 1357 (PIN_DEMO), à la connexion comme
+//   à la borne, tant qu'elle n'en a pas choisi un autre ou que la direction ne
+//   l'a pas effacé ;
 // - les plafonds par poste et par maison (POSTE_BLOQUE), et ceux de
 //   l'identifiant d'établissement (ACCES_BLOQUE), ne sont pas simulés ;
 // - une session coupée par le serveur ne se voit qu'au renouvellement de son
@@ -86,7 +87,7 @@ function creerPoste(db, etabId, nom, creePar, maintenant) {
   const poste = {
     id: idDemo(), etablissement_id: etabId, nom: String(nom || '').trim().slice(0, 60) || 'Tablette',
     jeton: hex(32), cree_par: creePar, cree_le: iso(maintenant), expire_le: iso(maintenant + 30 * JOUR_MS),
-    revoque_le: null, vu_le: null, comptes_affiches: null,
+    revoque_le: null, vu_le: null,
   };
   table(db, 'demo_pin_postes').push(poste);
   return poste;
@@ -98,13 +99,40 @@ const accesRendu = (a) => (a ? { identifiant: a.identifiant, maj_le: a.maj_le, d
 
 const refus = (erreur, extra = {}) => ({ ok: false, erreur, ...extra });
 
-function personnesDuPoste(db, poste) {
-  const choisis = Array.isArray(poste.comptes_affiches) ? new Set(poste.comptes_affiches.map(String)) : null;
+// Tous les comptes de la maison, avec ou sans code, sauf ceux que la direction
+// a masqués : la même liste à la connexion et à la borne.
+const masquesDe = (db, etabId) => table(db, 'demo_connexion_masques').filter((m) => m.etablissement_id === String(etabId)).map((m) => m.user_id);
+export function personnesDeLaMaison(db, etabId) {
+  const masques = new Set(masquesDe(db, etabId));
   return (db.profiles || [])
-    .filter((p) => peutAvoirPin(p, poste.etablissement_id) && aUnPin(db, p.id) && (!choisis || choisis.has(String(p.id))))
+    .filter((p) => peutAvoirPin(p, etabId) && !masques.has(String(p.id)))
     .sort((a, b) => String(a.prenom || '').localeCompare(String(b.prenom || ''), 'fr'))
-    .map((p) => ({ id: String(p.id), prenom: p.prenom || '', initiale: String(p.nom || '').trim().charAt(0).toUpperCase() }));
+    .map((p) => ({ id: String(p.id), prenom: p.prenom || '', initiale: String(p.nom || '').trim().charAt(0).toUpperCase(), a_un_pin: aUnPin(db, p.id) }));
 }
+
+// Un essai du code d'une personne, d'où qu'il vienne (connexion ou borne) : les
+// mêmes compteurs. Rend 'juste', 'sans_code', 'faux' (restants) ou 'bloque'
+// (jusqu_a, null jusqu'à un nouveau code).
+export function essayerPin(db, userId, pin, maintenant = Date.now()) {
+  if (!aUnPin(db, userId)) return { issue: 'sans_code' };
+  const c = compte(db, userId);
+  if (c.echecs >= 10) return { issue: 'bloque', jusqu_a: null };
+  if (c.bloque_jusqua && Date.parse(c.bloque_jusqua) > maintenant) return { issue: 'bloque', jusqu_a: c.bloque_jusqua };
+  if (String(pin ?? '') === c.pin) {
+    c.echecs = 0;
+    c.bloque_jusqua = null;
+    return { issue: 'juste' };
+  }
+  c.echecs += 1;
+  if (c.echecs >= 10) return { issue: 'bloque', jusqu_a: null };
+  if (c.echecs === 5) {
+    c.bloque_jusqua = iso(maintenant + 15 * MINUTE_MS);
+    return { issue: 'bloque', jusqu_a: c.bloque_jusqua };
+  }
+  return { issue: 'faux', restants: (c.echecs < 5 ? 5 : 10) - c.echecs };
+}
+const poserPin = (db, userId, pin, maintenant) => Object.assign(compte(db, userId), { pin, echecs: 0, bloque_jusqua: null, maj_le: iso(maintenant) });
+const fermerSessionsPin = (db, userId) => table(db, 'demo_pin_sessions').forEach((x) => { if (x.user_id === String(userId)) x.coupee = true; });
 
 function emettreJeton(db, userId, poste, maintenant) {
   const jetons = table(db, 'demo_pin_jetons');
@@ -125,8 +153,8 @@ export function consommerJetonPin(db, tokenHash, maintenant = Date.now()) {
 
 // Sessions ouvertes par code, relues au renouvellement du jeton. Le serveur
 // coupe celles d'un poste révoqué ou échu, celles d'une personne qui n'est
-// plus admise (balayage de 5 minutes) et celles d'une personne qui reçoit un
-// nouveau code (pin_inviter) : le renouvellement rend alors 403
+// plus admise (balayage de 5 minutes) et celles d'une personne dont le code est
+// effacé ou remplacé par une invitation : le renouvellement rend alors 403
 // session_not_found (fauxSupabase.js), comme GoTrue après la coupure. Une
 // session par personne suffit à la démo.
 function noterSessionPin(db, userId, posteId) {
@@ -147,21 +175,11 @@ export function sessionPinCoupee(db, userId, maintenant = Date.now()) {
 
 function entrer(db, poste, corps, maintenant) {
   const userId = String(corps?.user_id || '');
-  if (!personnesDuPoste(db, poste).some((p) => p.id === userId)) return refus('PERSONNE_REFUSEE');
-  const c = compte(db, userId);
-  if (c.echecs >= 10) return refus('PIN_BLOQUE', { jusqu_a: null });
-  if (c.bloque_jusqua && Date.parse(c.bloque_jusqua) > maintenant) return refus('PIN_BLOQUE', { jusqu_a: c.bloque_jusqua });
-  if (String(corps?.pin ?? '') !== c.pin) {
-    c.echecs += 1;
-    if (c.echecs >= 10) return refus('PIN_BLOQUE', { jusqu_a: null });
-    if (c.echecs === 5) {
-      c.bloque_jusqua = iso(maintenant + 15 * MINUTE_MS);
-      return refus('PIN_BLOQUE', { jusqu_a: c.bloque_jusqua });
-    }
-    return refus('PIN_FAUX', { essais_restants: (c.echecs < 5 ? 5 : 10) - c.echecs });
-  }
-  c.echecs = 0;
-  c.bloque_jusqua = null;
+  if (!personnesDeLaMaison(db, poste.etablissement_id).some((p) => p.id === userId)) return refus('PERSONNE_REFUSEE');
+  const essai = essayerPin(db, userId, corps?.pin, maintenant);
+  if (essai.issue === 'sans_code') return refus('PERSONNE_REFUSEE', { sans_code: true });
+  if (essai.issue === 'bloque') return refus('PIN_BLOQUE', { jusqu_a: essai.jusqu_a });
+  if (essai.issue === 'faux') return refus('PIN_FAUX', { essais_restants: essai.restants });
   return { ok: true, token_hash: emettreJeton(db, userId, poste, maintenant) };
 }
 
@@ -170,12 +188,13 @@ function inscrire(db, poste, corps, maintenant) {
   const inv = table(db, 'demo_pin_invitations').find((i) => i.code === code && !i.utilise_le && i.etablissement_id === poste.etablissement_id);
   if (!inv || !peutAvoirPin(profilDe(db, inv.user_id), poste.etablissement_id)) return refus('CODE_INVALIDE');
   if (Date.parse(inv.expire_le) <= maintenant) return refus('CODE_ECHU');
-  if (Array.isArray(poste.comptes_affiches) && !poste.comptes_affiches.map(String).includes(inv.user_id)) return refus('PERSONNE_REFUSEE');
+  if (masquesDe(db, poste.etablissement_id).includes(inv.user_id)) return refus('PERSONNE_REFUSEE');
   const pin = String(corps?.pin ?? '');
   if (pinTropSimple(pin)) return refus('PIN_REFUSE');
   inv.utilise_le = iso(maintenant);
-  const c = compte(db, inv.user_id);
-  Object.assign(c, { pin, echecs: 0, bloque_jusqua: null });
+  // Le nouveau code remplace l'ancien et ferme les sessions qu'il avait ouvertes.
+  fermerSessionsPin(db, inv.user_id);
+  poserPin(db, inv.user_id, pin, maintenant);
   return { ok: true, token_hash: emettreJeton(db, inv.user_id, poste, maintenant) };
 }
 
@@ -193,14 +212,16 @@ function ouvrir(db, corps, maintenant) {
   };
 }
 
-function changerPin(db, corps, claims) {
+// Choisir ou changer son code depuis son compte : le premier code se choisit
+// aussi par là.
+function changerPin(db, corps, claims, maintenant) {
   if (!claims?.sub) return refus('SESSION_INCONNUE');
   if (estOtp(claims)) return refus('SESSION_PIN');
   const p = profilDe(db, claims.sub);
-  if (!p || p.role === 'consultant' || !aUnPin(db, claims.sub)) return refus('PIN_REFUSE');
+  if (!p || p.actif === false || p.role === 'consultant') return refus('PIN_REFUSE');
   const pin = String(corps?.nouveau_pin ?? '');
   if (pinTropSimple(pin)) return refus('PIN_REFUSE');
-  Object.assign(compte(db, claims.sub), { pin, echecs: 0, bloque_jusqua: null });
+  poserPin(db, claims.sub, pin, maintenant);
   return { ok: true };
 }
 
@@ -208,7 +229,7 @@ function changerPin(db, corps, claims) {
 // appelante, lu dans l'en-tête Authorization (null pour la tablette anonyme).
 export function fonctionConnexionPin(db, corps, claims, maintenant = Date.now()) {
   const action = corps?.action;
-  if (action === 'changer_pin') return changerPin(db, corps, claims);
+  if (action === 'changer_pin') return changerPin(db, corps, claims, maintenant);
   if (action === 'ouvrir') return ouvrir(db, corps, maintenant);
   if (!['personnes', 'entrer', 'inscrire', 'confirmer'].includes(action)) return refus('REQUETE_INVALIDE');
   const poste = table(db, 'demo_pin_postes').find((p) => p.jeton === String(corps?.jeton_poste || ''));
@@ -225,7 +246,7 @@ export function fonctionConnexionPin(db, corps, claims, maintenant = Date.now())
   return {
     ok: true,
     poste: { id: poste.id, nom: poste.nom, etablissement_id: poste.etablissement_id, expire_le: poste.expire_le },
-    personnes: personnesDuPoste(db, poste),
+    personnes: personnesDeLaMaison(db, poste.etablissement_id),
   };
 }
 
@@ -320,15 +341,19 @@ export function creerRpcPin({ ErreurRpc }) {
       return table(ctx.db, 'demo_pin_postes')
         .filter((p) => p.etablissement_id === etabId)
         .sort((x, y) => String(y.cree_le).localeCompare(String(x.cree_le)))
-        .map(({ id, nom, cree_le, expire_le, revoque_le, vu_le, comptes_affiches }) => ({ id, nom, cree_le, expire_le, revoque_le, vu_le, comptes_affiches }));
+        .map(({ id, nom, cree_le, expire_le, revoque_le, vu_le }) => ({ id, nom, cree_le, expire_le, revoque_le, vu_le, comptes_affiches: null }));
     },
-    poste_comptes_definir(ctx, a) {
-      const poste = posteActif(ctx, a.p_poste_id);
-      const ids = a.p_user_ids;
-      poste.comptes_affiches = Array.isArray(ids)
-        ? [...new Set(ids.map(String))].filter((id) => peutAvoirPin(profilDe(ctx.db, id), poste.etablissement_id))
-        : null;
-      return null;
+    connexion_masques_lire(ctx, a) {
+      garderDirection(ctx, a.p_etablissement_id);
+      return masquesDe(ctx.db, a.p_etablissement_id).sort();
+    },
+    connexion_masques_definir(ctx, a) {
+      const etabId = String(a.p_etablissement_id || '');
+      garderDirection(ctx, etabId);
+      const retenus = [...new Set((a.p_user_ids || []).map(String))].filter((id) => deLaMaison(profilDe(ctx.db, id), etabId));
+      ctx.db.demo_connexion_masques = table(ctx.db, 'demo_connexion_masques').filter((m) => m.etablissement_id !== etabId)
+        .concat(retenus.map((id) => ({ etablissement_id: etabId, user_id: id })));
+      return masquesDe(ctx.db, etabId).sort();
     },
     pin_inviter(ctx, a) {
       const etabId = String(a.p_etablissement_id || '');
@@ -341,11 +366,24 @@ export function creerRpcPin({ ErreurRpc }) {
       }
       const maintenant = Date.now();
       const inv = { id: idDemo(), user_id: userId, etablissement_id: etabId, code: codeInvitation(), expire_le: iso(maintenant + JOUR_MS), utilise_le: null, cree_par: ctx.uid };
+      // Le code PIN en place reste valable jusqu'au choix du nouveau (inscrire).
       invitations.push(inv);
-      Object.assign(compte(ctx.db, userId), { pin: null, echecs: 0, bloque_jusqua: null });
-      // Le nouveau code ferme les sessions PIN de la personne.
-      table(ctx.db, 'demo_pin_sessions').forEach((x) => { if (x.user_id === userId) x.coupee = true; });
       return { code: inv.code, expire_le: inv.expire_le };
+    },
+    pin_effacer(ctx, a) {
+      const etabId = String(a.p_etablissement_id || '');
+      garderDirection(ctx, etabId, { geste: true });
+      const userId = String(a.p_user_id || '');
+      if (!peutInviter(profilDe(ctx.db, ctx.uid), profilDe(ctx.db, userId), etabId)) throw new ErreurRpc('PERSONNE_REFUSEE', '22023');
+      ctx.db.demo_pin_invitations = table(ctx.db, 'demo_pin_invitations').filter((i) => i.user_id !== userId || i.utilise_le);
+      Object.assign(compte(ctx.db, userId), { pin: null, echecs: 0, bloque_jusqua: null, maj_le: null });
+      fermerSessionsPin(ctx.db, userId);
+      return null;
+    },
+    pin_mon_etat(ctx) {
+      const p = profilDe(ctx.db, ctx.uid);
+      const defini = Boolean(p) && p.role !== 'consultant' && aUnPin(ctx.db, ctx.uid);
+      return { defini, maj_le: (defini && compteDe(ctx.db, ctx.uid)?.maj_le) || null };
     },
     pin_personnes_maison(ctx, a) {
       const etabId = String(a.p_etablissement_id || '');

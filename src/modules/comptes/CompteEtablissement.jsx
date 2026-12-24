@@ -5,20 +5,23 @@ import { Btn, Compte, Etat, GroupeListe, Rangee } from '../../components/ui/inde
 import { BoutonActions } from '../../components/ui/Fenetres.jsx';
 import { usePostePartage } from '../../hooks/usePostePartage.js';
 import { ouvrirCompte } from '../../services/navigationService.js';
-import { lireAccesEtablissement, listerPostes, oublierPoste, renouvelerPoste } from '../../services/postePartage.js';
+import { lireAccesEtablissement, lireComptesMasques, listerPostes, oublierPoste, renouvelerPoste } from '../../services/postePartage.js';
 import { zurichDateHeure } from '../../utils/zurichTime.js';
 import { messageRpcPin, phraseGesteRefuse } from '../auth/messagesPin.js';
 import { appareilsConnectes } from './acces.js';
+import { lireEquipePin, nomPersonne } from './equipePin.js';
+import FenetreComptes from './FenetreComptes.jsx';
 import FenetreIdentifiants from './FenetreIdentifiants.jsx';
-import { FenetreComptes, FenetreDeconnecter, FenetreRenommer } from './FenetresAppareil.jsx';
+import { FenetreDeconnecter, FenetreRenommer } from './FenetresAppareil.jsx';
 import { useGestesPermis } from './useGestesPermis.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Compte d'un établissement (Réglages > Comptes > Établissement, 24.12.2026) :
-// son identifiant et son mot de passe, puis les appareils qu'ils ont ouverts.
-// L'onglet Établissement de la page de connexion les demande ; l'appareil montre
-// ensuite les prénoms de l'équipe pendant 30 jours, et chacun entre par son code
-// PIN. Consultant et patrons de l'établissement (gardes des RPC
+// son identifiant et son mot de passe, les comptes affichés, puis les appareils
+// connectés. L'onglet Établissement de la page de connexion demande les
+// premiers ; l'appareil montre ensuite tous les comptes de l'établissement
+// pendant 30 jours, patrons compris, sauf ceux qu'on masque ici, et chacun entre
+// par son code PIN. La borne de pointage propose les mêmes. Consultant et patrons de l'établissement (gardes des RPC
 // etablissement_acces_* et poste_*) ; changer l'identifiant, renouveler et
 // déconnecter demandent au consultant la double authentification, au patron une
 // session ouverte par mot de passe. La base refuse d'elle-même.
@@ -36,15 +39,19 @@ export default function CompteEtablissement({ user, etab }) {
   const { permis, sessionPin } = useGestesPermis(user);
   const [acces, setAcces] = useState(undefined); // undefined : pas lu ; null : aucun identifiant
   const [postes, setPostes] = useState(null);
+  const [comptes, setComptes] = useState(null); // { equipe, masques }
   const [erreur, setErreur] = useState(null);
   const [fenetre, setFenetre] = useState(null);
   const fermer = useCallback(() => setFenetre(null), []);
 
   const charger = useCallback(async () => {
     try {
-      const [a, p] = await Promise.all([lireAccesEtablissement(etabId), listerPostes(etabId)]);
+      const [a, p, equipe, masques] = await Promise.all([
+        lireAccesEtablissement(etabId), listerPostes(etabId), lireEquipePin(etabId), lireComptesMasques(etabId),
+      ]);
       setAcces(a?.identifiant ? a : null);
       setPostes(p);
+      setComptes({ equipe, masques });
       setErreur(null);
     } catch (err) {
       setErreur(messageRpcPin(err));
@@ -80,6 +87,7 @@ export default function CompteEtablissement({ user, etab }) {
   const garde = (geste) => () => (permis ? geste() : notify(phraseGesteRefuse(role), 'warning'));
 
   const connectes = appareilsConnectes(postes);
+  const caches = comptes ? comptes.equipe.filter((p) => comptes.masques.includes(String(p.id))) : [];
   const gerer = (p) => (
     <BoutonActions
       id={`appareil-${p.id}`} className="picto" ariaLabel="Gérer l'appareil"
@@ -88,7 +96,6 @@ export default function CompteEtablissement({ user, etab }) {
       sections={[{
         items: [
           { titre: 'Renommer', onClick: () => setFenetre({ type: 'renommer', poste: p }) },
-          { titre: 'Comptes affichés', detail: 'Les prénoms proposés sur cet appareil.', onClick: () => setFenetre({ type: 'comptes', poste: p }) },
           !sessionPin && { titre: 'Renouveler pour 30 jours', detail: "Les 30 jours repartent d'aujourd'hui.", onClick: garde(() => renouveler(p)) },
           !sessionPin && { titre: 'Déconnecter', detail: "Les prénoms ne s'y affichent plus.", danger: true, onClick: garde(() => setFenetre({ type: 'deconnecter', poste: p })) },
         ],
@@ -124,6 +131,23 @@ export default function CompteEtablissement({ user, etab }) {
         </div>
       </section>
 
+      {comptes && (
+        <section className="groupe" aria-label="Comptes affichés">
+          <div className="groupe-tete">
+            <h2 className="groupe-titre"><Compte titre="Comptes affichés" n={comptes.equipe.length - caches.length} /></h2>
+            {comptes.equipe.length > 0 && <Btn onClick={() => setFenetre({ type: 'comptes' })}>Modifier</Btn>}
+          </div>
+          <div className="bandeau">
+            <p className="phrase" style={{ paddingBlock: 0 }}>Tous les comptes de l&apos;établissement s&apos;affichent à la connexion et à la borne de pointage, sauf ceux que vous masquez.</p>
+            {caches.length > 0 && (
+              <dl className="donnees" style={{ marginTop: 12 }}>
+                <dt>Comptes masqués</dt><dd data-no-translate="">{caches.map(nomPersonne).join(', ')}</dd>
+              </dl>
+            )}
+          </div>
+        </section>
+      )}
+
       {postes && (
         <GroupeListe titre={<Compte titre="Appareils connectés" n={connectes.length} />}>
           {connectes.length === 0 && <p>Aucun appareil connecté.</p>}
@@ -140,7 +164,9 @@ export default function CompteEtablissement({ user, etab }) {
 
       {fenetre?.type === 'identifiants' && <FenetreIdentifiants etab={etab} acces={acces} role={role} onClose={fermer} onFait={(a) => setAcces(a?.identifiant ? a : null)} />}
       {fenetre?.type === 'renommer' && <FenetreRenommer poste={fenetre.poste} onClose={fermer} onFait={charger} />}
-      {fenetre?.type === 'comptes' && <FenetreComptes etablissementId={etabId} poste={fenetre.poste} onClose={fermer} onFait={charger} />}
+      {fenetre?.type === 'comptes' && comptes && (
+        <FenetreComptes etab={etab} equipe={comptes.equipe} masques={comptes.masques} onClose={fermer} onFait={(masques) => setComptes((c) => ({ ...c, masques }))} />
+      )}
       {fenetre?.type === 'deconnecter' && <FenetreDeconnecter poste={fenetre.poste} role={role} onClose={fermer} onFait={charger} />}
     </>
   );

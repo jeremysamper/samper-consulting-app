@@ -62,6 +62,7 @@ export default function CodesEquipe({ user, etablissement }) {
           );
         })}
       </GroupeListe>
+      <p className="phrase">Le même code PIN sert à entrer sur les appareils de l&apos;établissement et à pointer à la borne. Il reste valable tant que personne ne le change.</p>
       <p className="phrase">Les comptes et les droits se règlent avec votre consultant.</p>
       {choisie && (
         <FenetreCodePin

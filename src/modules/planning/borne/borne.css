@@ -1,8 +1,8 @@
 /* ─────────────────────────────────────────────────────────────────────────────
    Borne de pointage. Deux moitiés d'un bord à l'autre, sans cadre ni ombre :
-   l'heure sur le bandeau nuit, le pavé sur le blanc. Le pavé est celui de la
-   page de connexion (jetons --cx-* d'app.css), en plus grand : on tape son
-   code debout, en passant.
+   l'heure sur le bandeau nuit, l'équipe puis le pavé sur le blanc. Les deux sont
+   ceux de la page de connexion (jetons --cx-* d'app.css), en plus grand : on
+   touche son nom et on tape son code debout, en passant.
    Tablette en largeur : côte à côte. Téléphone et tablette en hauteur :
    l'heure en bandeau au-dessus du pavé.
    ───────────────────────────────────────────────────────────────────────────── */
@@ -98,6 +98,75 @@
   padding: 32px calc(24px + env(safe-area-inset-right, 0px)) calc(32px + env(safe-area-inset-bottom, 0px)) 24px;
   min-width: 0;
 }
+
+/* La liste défile seule quand l'équipe est nombreuse : l'heure reste en vue. */
+.borne-pave[data-etape="liste"] {
+  align-content: start;
+  max-height: 100dvh;
+  box-sizing: border-box;
+  overflow-y: auto;
+}
+
+.borne-noms {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+  gap: 12px;
+  width: 100%;
+  max-width: 720px;
+}
+
+.borne-nom {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  min-height: 72px;
+  padding: 10px 16px 10px 12px;
+  border: 1px solid var(--cx-bord-doux);
+  border-radius: var(--r);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--t3);
+  font-weight: var(--g2);
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.borne-nom > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.borne-nom:active:not(:disabled) { background: var(--selection); }
+.borne-nom:disabled { opacity: 0.65; cursor: default; }
+.borne-nom:focus-visible { outline: 2px solid var(--cx-action); outline-offset: 3px; }
+@media (hover: hover) { .borne-nom:not(:disabled):hover { border-color: var(--cx-action); } }
+
+.borne-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-rond);
+  background: var(--cx-teinte-1);
+  color: var(--cx-teinte-1-encre);
+  font-size: var(--t2);
+  font-weight: var(--g3);
+  line-height: 1;
+}
+.borne-avatar[data-teinte="2"] { background: var(--cx-teinte-2); color: var(--cx-teinte-2-encre); }
+.borne-avatar[data-teinte="3"] { background: var(--cx-teinte-3); color: var(--cx-teinte-3-encre); }
+.borne-avatar[data-teinte="4"] { background: var(--cx-teinte-4); color: var(--cx-teinte-4-encre); }
+.borne-avatar[data-teinte="5"] { background: var(--cx-teinte-5); color: var(--cx-teinte-5-encre); }
+.borne-avatar[data-teinte="6"] { background: var(--cx-teinte-6); color: var(--cx-teinte-6-encre); }
+
+.borne-vide { margin: 0; max-width: 34ch; font-size: var(--t3); line-height: 1.45; color: var(--text2); text-align: center; }
+
+.borne-choisie { display: grid; gap: 6px; justify-items: center; text-align: center; }
+.borne-pave-aide { margin: 0; font-size: var(--t3); color: var(--text2); }
+.borne-changer { display: inline-flex; align-items: center; gap: 6px; }
+.borne-btn:disabled { opacity: 0.65; cursor: default; }
 
 .borne-pave-titre {
   margin: 0;

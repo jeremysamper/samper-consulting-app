@@ -11,7 +11,7 @@
 //   changements faits dans la démo.
 // - IA : jamais d'appel à ai-proxy.
 import { executer, erreurPg, uuid } from './postgrest.js';
-import { decompterPortions, executerRpc, jetonTableDemo, portionsDeLigne, suivreTransfert } from './rpc.js';
+import { decompterPortions, executerRpc, fonctionBorne, jetonTableDemo, portionsDeLigne, suivreTransfert } from './rpc.js';
 import { consommerJetonPin, fonctionConnexionPin, sessionPinCoupee } from './pinDemo.js';
 import { creerBase } from './donnees/index.js';
 import EMPREINTE_JEU from 'virtual:demo-empreinte';
@@ -164,7 +164,7 @@ export function oublierBase() {
 
 // Valeurs par défaut de la base, pour les insertions de l'app.
 const DEFAUTS = {
-  __sansId: ['apparence_compte', 'user_settings', 'permissions', 'permissions_utilisateurs', 'planning_groupe_membres', 'planning_groupe_roles', 'planning_masques', 'pointage_postes', 'demarrage_etapes', 'achats_hausses_vues', 'compta_reglages', 'caisse_reglages', 'reglages_maison', 'objectifs_maison', 'pointage_codes', 'consultant_messages', 'points_reglages', 'reservation_en_ligne_parametres', 'spa_parametres', 'profile_contacts', 'app_settings', 'donnees_exemple', 'factures_compteurs', 'caisse_compteurs', 'espaces_publics', 'qr_passages', 'carte_digitale_etats', 'cartes_digitales_versions', 'hotel_reglages', 'caisse_commande_qr_parametres', 'demandes_qr_parametres', 'demandes_qr_chambres', 'reglages_modules', 'facturation_reglages', 'groupe_docs_compteurs'],
+  __sansId: ['apparence_compte', 'user_settings', 'permissions', 'permissions_utilisateurs', 'planning_groupe_membres', 'planning_groupe_roles', 'planning_masques', 'pointage_postes', 'demarrage_etapes', 'achats_hausses_vues', 'compta_reglages', 'caisse_reglages', 'reglages_maison', 'objectifs_maison', 'consultant_messages', 'points_reglages', 'reservation_en_ligne_parametres', 'spa_parametres', 'profile_contacts', 'app_settings', 'donnees_exemple', 'factures_compteurs', 'caisse_compteurs', 'espaces_publics', 'qr_passages', 'carte_digitale_etats', 'cartes_digitales_versions', 'hotel_reglages', 'caisse_commande_qr_parametres', 'demandes_qr_parametres', 'demandes_qr_chambres', 'reglages_modules', 'facturation_reglages', 'groupe_docs_compteurs'],
   reservations: { statut: 'confirme', origine: 'equipe', est_groupe: false, passeport_gourmand: false, created_by: () => sessionUid },
   shifts: { pause: 0, type_shift: 'simple', statut: 'confirmé', pointage_debut: null, pointage_fin: null, pointage_fin_auto: false, pointage_garde_par: null, pointage_garde_le: null },
   recettes: { statut: 'brouillon', version: 1, portions: 4, prix_vente: 0, allergenes_ids: [], ingredients: [], etapes: [], masquee: false, created_by: () => sessionUid },
@@ -299,7 +299,6 @@ const CLES_PRIMAIRES = {
   carte_digitale_etats: ['etablissement_id', 'article_id'],
   caisse_reglages: ['etablissement_id'],
   reglages_maison: ['etablissement_id'],
-  pointage_codes: ['user_id', 'etablissement_id'],
   objectifs_maison: ['etablissement_id'],
   consultant_messages: ['etablissement_id'],
   points_reglages: ['etablissement_id'],
@@ -801,7 +800,8 @@ async function repondreFonction(nom, corps, entetes) {
   // Mode PIN : doublure de la fonction, sur la base de la démo (pinDemo.js).
   // Statut 200 pour toute réponse { ok }, refus compris, comme la vraie.
   if (nom === 'connexion-pin') {
-    const r = fonctionConnexionPin(db, corps, lireJeton(entetes?.get('Authorization')));
+    const borne = corps?.action === 'borne_personnes' || corps?.action === 'pointer';
+    const r = borne ? fonctionBorne(contexte(), corps) : fonctionConnexionPin(db, corps, lireJeton(entetes?.get('Authorization')));
     sauverMaintenant();
     return reponse(r.erreur === 'REQUETE_INVALIDE' ? 400 : 200, r);
   }
@@ -911,7 +911,7 @@ async function servir(url, input, init) {
       const ctx = { ...contexte(), jwt: lireJeton(entetes.get('Authorization')) };
       const r = executerRpc(ctx, nom, args);
       // Mode PIN : la page peut se recharger aussitôt après.
-      if (/^(poste_|postes_|pin_|etablissement_acces_)/.test(nom)) sauverMaintenant(); else sauverPlusTard();
+      if (/^(poste_|postes_|pin_|connexion_masques_|etablissement_acces_)/.test(nom)) sauverMaintenant(); else sauverPlusTard();
       // Un résultat texte (une date, par exemple) part encodé en JSON, comme
       // PostgREST : reponse() enverrait sinon la chaîne brute, illisible.
       return reponse(200, r === undefined ? null : (typeof r === 'string' ? JSON.stringify(r) : r));

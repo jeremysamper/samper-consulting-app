@@ -57,13 +57,13 @@ export function messageConnexionPin(r = {}) {
   }
 }
 
-// Changement de son propre code, depuis Mon compte (session ouverte par mot de passe).
+// Choix ou changement de son propre code, depuis Mon compte (session ouverte par mot de passe).
 export function messageChangerPin(r = {}) {
   switch (r.erreur) {
     case 'SESSION_PIN':
       return { texte: 'Votre code se change depuis une session ouverte avec votre mot de passe.' };
     case 'PIN_REFUSE':
-      return { texte: "Ce code n'est pas accepté. Évitez les suites simples comme 1234. Sans code, demandez d'abord un code d'invitation." };
+      return { texte: "Ce code n'est pas accepté. Évitez les suites simples comme 1234." };
     default:
       return messageConnexionPin(r);
   }

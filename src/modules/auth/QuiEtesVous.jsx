@@ -9,10 +9,13 @@ import { messageConnexionPin } from './messagesPin.js';
 import PaveChiffres from './PaveChiffres.jsx';
 
 // Profils d'un appareil ouvert avec l'identifiant de l'établissement (en base, un
-// poste) : les comptes affichés, puis le code à 4 chiffres, validé au quatrième.
-// Première fois : le code d'invitation, puis le code deux fois. App.jsx le
-// montre à la place de la connexion quand l'appareil porte un jeton de poste
-// et qu'aucune session n'est ouverte.
+// poste) : tous les comptes de l'établissement, patrons compris, sauf ceux que
+// la direction a masqués, puis le code à 4 chiffres, validé au quatrième. Un
+// compte sans code s'affiche aussi : le toucher mène au code d'invitation, puis
+// au code choisi deux fois. La dernière liste reçue s'affiche tout de suite et
+// reste à l'écran quand le réseau manque. App.jsx montre cet écran à la place de
+// la connexion quand l'appareil porte un jeton de poste et qu'aucune session
+// n'est ouverte.
 // Le poste ne connaît que le prénom et l'initiale, jamais le métier. Le nom de
 // l'établissement vient de l'ouverture de l'appareil.
 // onConnexion(onglet) : la page de connexion, sur l'onglet nommé.
@@ -33,8 +36,9 @@ function normaliserCode(valeur) {
 
 export default function QuiEtesVous({ poste, onConnexion }) {
   const [etape, setEtape] = useState('liste');
-  const [personnes, setPersonnes] = useState([]);
+  const [personnes, setPersonnes] = useState(() => (Array.isArray(poste?.personnes) ? poste.personnes : []));
   const [chargement, setChargement] = useState(true);
+  const [enEchec, setEnEchec] = useState(false);
   const [sansReseau, setSansReseau] = useState(false);
   const [message, setMessage] = useState(null);
   const [bloquant, setBloquant] = useState(null);
@@ -58,6 +62,7 @@ export default function QuiEtesVous({ poste, onConnexion }) {
     const r = await listerPersonnes();
     if (!monte.current) return;
     setChargement(false);
+    setEnEchec(false);
     if (r.ok) {
       setPersonnes(r.personnes);
       setBloquant(null);
@@ -72,7 +77,7 @@ export default function QuiEtesVous({ poste, onConnexion }) {
       setBloquant({ ...messageConnexionPin(r), echu: r.erreur === 'POSTE_ECHU' });
       return;
     }
-    setMessage(messageConnexionPin(r));
+    setEnEchec(true);
   }, []);
 
   useEffect(() => {
@@ -87,12 +92,16 @@ export default function QuiEtesVous({ poste, onConnexion }) {
     charger();
     const enLigne = () => charger();
     const horsReseau = () => setSansReseau(true);
+    // Un écran resté ouvert, ou réveillé le matin, relit la liste.
+    const auReveil = () => { if (document.visibilityState === 'visible') charger(); };
     window.addEventListener('online', enLigne);
     window.addEventListener('offline', horsReseau);
+    document.addEventListener('visibilitychange', auReveil);
     return () => {
       monte.current = false;
       window.removeEventListener('online', enLigne);
       window.removeEventListener('offline', horsReseau);
+      document.removeEventListener('visibilitychange', auReveil);
     };
   }, [charger]);
 
@@ -101,9 +110,11 @@ export default function QuiEtesVous({ poste, onConnexion }) {
     setEtape(suivante);
   };
 
+  // Sans code encore : la personne passe par son code d'invitation.
   const choisir = (p, teinte) => {
     setPersonne({ ...p, teinte });
-    allerA('pin');
+    setCode('');
+    allerA(p.a_un_pin === false ? 'code' : 'pin');
   };
 
   // Réponse commune d'une entrée refusée : rend false (le pavé se secoue)
@@ -130,6 +141,14 @@ export default function QuiEtesVous({ poste, onConnexion }) {
     if (!monte.current) return true;
     if (r.ok) return true;
     setOuverture(false);
+    if (r.sans_code) {
+      // Code effacé par la direction depuis l'affichage de la liste.
+      setPersonne({ ...personne, a_un_pin: false });
+      setCode('');
+      allerA('code');
+      charger();
+      return true;
+    }
     if (r.erreur === 'PERSONNE_REFUSEE') {
       allerA('liste', messageConnexionPin(r));
       charger();
@@ -172,7 +191,14 @@ export default function QuiEtesVous({ poste, onConnexion }) {
     : null;
 
   const revenir = { libelle: 'Retour aux profils', court: 'Profils', desactive: ouverture, onClick: () => { setPremierPin(''); allerA('liste'); } };
-  const saisirCode = () => { setCode(''); allerA('code'); };
+  const saisirCode = () => { setPersonne(null); setCode(''); allerA('code'); };
+  const versPersonnel = () => onConnexion('personnel');
+  const compte = (
+    <button type="button" className="cx-geste" onClick={versPersonnel}>
+      <UserRound size={19} strokeWidth={1.75} aria-hidden="true" />
+      <span>Utiliser mon compte personnel</span>
+    </button>
+  );
   const texteMessage = message && (
     <>
       <span>{message.texte}</span>
@@ -186,7 +212,7 @@ export default function QuiEtesVous({ poste, onConnexion }) {
         <AideConnexion
           lignes={[
             { Icone: KeyRound, titre: "Code d'invitation", texte: 'Saisissez-le, puis choisissez votre code à 4 chiffres.', onClick: saisirCode },
-            { Icone: UserRound, titre: 'Profil introuvable', texte: "Votre prénom s'affiche dès que vous avez un code PIN. Demandez un code d'invitation à votre responsable." },
+            { Icone: UserRound, titre: 'Profil introuvable', texte: "Tous les comptes de l'établissement s'affichent, sauf ceux que la direction a masqués. Demandez à votre responsable d'afficher le vôtre." },
             AIDE.pinOublie,
             AIDE.deconnecter,
             AIDE.confidentialite,
@@ -198,10 +224,13 @@ export default function QuiEtesVous({ poste, onConnexion }) {
 
   if (etape === 'code') {
     const complet = code.length === 8;
+    const premier = personne?.a_un_pin === false;
     return (
       <CadreConnexion etape="code" retour={revenir}>
-        <Titre>Code d&apos;invitation</Titre>
-        <p className="cx-texte">Saisissez le code reçu de votre responsable.</p>
+        {premier ? <Titre data-no-translate="">{nomAffiche(personne)}</Titre> : <Titre>Code d&apos;invitation</Titre>}
+        <p className="cx-texte">{premier
+          ? "Vous n'avez pas encore de code PIN. Saisissez le code d'invitation reçu de votre responsable, puis choisissez votre code."
+          : 'Saisissez le code reçu de votre responsable.'}</p>
         <form onSubmit={(e) => { e.preventDefault(); if (complet) allerA('choix'); }}>
           <Champ
             id="pin-code-invitation" libelle="Code à 8 caractères" className="cx-code-libre"
@@ -212,6 +241,12 @@ export default function QuiEtesVous({ poste, onConnexion }) {
           <Erreur>{texteMessage}</Erreur>
           <button type="submit" className="cx-action" disabled={!complet}>Continuer</button>
         </form>
+        {premier && (
+          <div className="cx-profils-bas">
+            <p className="cx-texte">Sans code d&apos;invitation, entrez avec votre compte personnel, puis choisissez votre code PIN dans Mon compte.</p>
+            {compte}
+          </div>
+        )}
       </CadreConnexion>
     );
   }
@@ -250,17 +285,8 @@ export default function QuiEtesVous({ poste, onConnexion }) {
   }
 
   const maison = String(poste?.etablissementNom || '').trim();
-  const versPersonnel = () => onConnexion('personnel');
-  const compte = (
-    <button type="button" className="cx-geste" onClick={versPersonnel}>
-      <UserRound size={19} strokeWidth={1.75} aria-hidden="true" />
-      <span>Utiliser mon compte personnel</span>
-    </button>
-  );
   let corps;
-  if (sansReseau) {
-    corps = <div className="cx-note" role="status">Pas de réseau. La liste revient avec la connexion.</div>;
-  } else if (bloquant) {
+  if (bloquant) {
     corps = (
       <>
         <div className="cx-note" role="status">{bloquant.texte}</div>
@@ -269,8 +295,17 @@ export default function QuiEtesVous({ poste, onConnexion }) {
           : <button type="button" className="cx-action" onClick={versPersonnel}>Utiliser mon compte personnel</button>}
       </>
     );
-  } else if (chargement) {
+  } else if (!personnes.length && sansReseau) {
+    corps = <div className="cx-note" role="status">Pas de réseau. La liste revient avec la connexion.</div>;
+  } else if (!personnes.length && chargement) {
     corps = <p className="cx-texte" role="status">Chargement…</p>;
+  } else if (!personnes.length && enEchec) {
+    corps = (
+      <>
+        <div className="cx-note" role="status">Le serveur ne répond pas. Vérifiez la connexion, puis réessayez.</div>
+        <button type="button" className="cx-action" onClick={charger}>Réessayer</button>
+      </>
+    );
   } else if (!personnes.length) {
     corps = (
       <>
@@ -284,8 +319,13 @@ export default function QuiEtesVous({ poste, onConnexion }) {
         {personnes.map((p, i) => (
           <button key={p.id} type="button" className="cx-profil" onClick={() => choisir(p, (i % 6) + 1)}>
             <span className="cx-avatar" data-teinte={(i % 6) + 1} data-no-translate="" aria-hidden="true">{initiales(p)}</span>
-            <span data-no-translate="">{nomAffiche(p)}</span>
-            <LockKeyhole size={19} strokeWidth={1.75} aria-hidden="true" />
+            <span className="cx-profil-nom">
+              <span data-no-translate="">{nomAffiche(p)}</span>
+              {p.a_un_pin === false && <span className="cx-profil-etat">Code à choisir</span>}
+            </span>
+            {p.a_un_pin === false
+              ? <KeyRound size={19} strokeWidth={1.75} aria-hidden="true" />
+              : <LockKeyhole size={19} strokeWidth={1.75} aria-hidden="true" />}
           </button>
         ))}
       </div>
@@ -294,12 +334,17 @@ export default function QuiEtesVous({ poste, onConnexion }) {
 
   return (
     <CadreConnexion
-      etape="liste" large={personnes.length > 0 && !sansReseau && !bloquant}
+      etape="liste" large={personnes.length > 0 && !bloquant}
       onAide={telephone ? () => allerA('aide') : null}
       pied={rappel && <span><span>Connexion à renouveler avant le</span> <span data-no-translate="">{rappel}</span></span>}
     >
       {maison ? <Titre data-no-translate="">{maison}</Titre> : <Titre>Choisissez votre profil</Titre>}
       <Erreur>{texteMessage}</Erreur>
+      {personnes.length > 0 && !bloquant && (sansReseau || enEchec) && (
+        <div className="cx-note" role="status">{sansReseau
+          ? "Pas de réseau. L'entrée par code demande une connexion."
+          : 'Le serveur ne répond pas. Vérifiez la connexion, puis réessayez.'}</div>
+      )}
       {corps}
       {(!bloquant || bloquant.echu) && (
         <div className="cx-profils-bas">

@@ -1,5 +1,5 @@
 import { supabase } from '../../../services/supabase.js';
-import { generateUuid, isNetworkError, withTimeout } from '../../../services/offline/offlineNet.js';
+import { generateUuid, withTimeout } from '../../../services/offline/offlineNet.js';
 import { normaliserFile, suiteDuRejeu } from './borneLogique.js';
 import { CLE_FILE, lire } from './borneAppareil.js';
 
@@ -11,8 +11,10 @@ export { borneAuLancement, borneDeCetAppareil, oublierBorne, retenirBorne, reven
 // Ce que l'appareil garde : le jeton remis à la déclaration (64 caractères
 // hexadécimaux, 256 bits tirés par la base), avec le nom de la borne et de
 // l'établissement pour l'affichage. La base n'a que son empreinte.
-// Ce que la base exige à chaque appel : ce jeton (pointer_borne, borne_etat),
-// jamais un nom ni un identifiant lisible.
+// Ce que le serveur exige à chaque appel : ce jeton (actions borne_personnes et
+// pointer de la fonction connexion-pin), jamais un nom ni un identifiant
+// lisible. Le code tapé est le code PIN de la personne : la fonction seule sait
+// le vérifier.
 // Qui révoque : la direction, dans Réglages > Planning > Pointage.
 //
 // La borne n'a pas de session : à l'ouverture, une session restée sur
@@ -34,31 +36,43 @@ export async function fermerSessionLocale() {
 
 // ── Appels à la base ─────────────────────────────────────────────────────────
 
-export async function etatDeLaBorne(jeton) {
-  const { data, error } = await withTimeout(supabase.rpc('borne_etat', { p_jeton: jeton }));
-  if (error) throw error;
-  return data;
+// Le serveur n'a pas pu répondre (panne, connexion par code coupée) : le geste
+// n'est pas refusé, il attend.
+class ServeurIndisponible extends Error {}
+
+async function appelFonction(corps) {
+  const { data, error } = await withTimeout(supabase.functions.invoke('connexion-pin', { body: corps }));
+  let r = data;
+  if (error) {
+    // Pas de réponse : réseau. Sinon, la réponse utile est dans le corps.
+    if (typeof error.context?.json !== 'function') throw new Error('réseau');
+    r = await error.context.json().catch(() => null);
+  }
+  if (r && (r.ok === true || typeof r.raison === 'string')) return r;
+  if (r?.erreur === 'REQUETE_INVALIDE') return { ok: false, raison: 'erreur' };
+  throw new ServeurIndisponible(r?.erreur || 'réponse illisible');
 }
 
-async function appelBorne(jeton, code, clientUuid, eventAt = null) {
-  const { data, error } = await withTimeout(supabase.rpc('pointer_borne', {
-    p_jeton: jeton, p_code: code, p_client_uuid: clientUuid, p_event_at: eventAt,
-  }));
-  if (error) throw error;
-  return data;
-}
+// { ok, nom, etablissement_id, etablissement_nom, personnes } ou un refus
+// (borne_inconnue, revoquee).
+export const etatDeLaBorne = (jeton) => appelFonction({ action: 'borne_personnes', jeton_borne: jeton });
+
+const appelBorne = (jeton, userId, code, clientUuid, eventAt = null) => appelFonction({
+  action: 'pointer', jeton_borne: jeton, user_id: userId, pin: code, client_uuid: clientUuid, ...(eventAt ? { event_at: eventAt } : {}),
+});
 
 // File hors ligne : codes tapés sans réseau, rejoués dans l'ordre du geste.
-// Elle garde les codes en clair sur la borne le temps du rejeu (la base n'a
-// que leurs empreintes et doit les vérifier), 24 heures au plus : au-delà, la
-// base refuserait le rejeu.
+// Elle garde les codes sur la borne le temps du rejeu (le serveur n'a que leurs
+// empreintes et doit les vérifier), 24 heures au plus : au-delà, la base
+// refuserait le rejeu. Un code seul n'ouvre rien : il faut en plus un appareil
+// de l'établissement.
 export const fileDeLaBorne = () => normaliserFile(lire(window.localStorage, CLE_FILE));
 const ecrireFile = (file) => window.localStorage.setItem(CLE_FILE, JSON.stringify(file));
 
 // Pointe en ligne ; réseau coupé ou trop lent : le code part en file, avec
 // l'heure du geste, et la réponse dit « gardé sur la borne ». Un refus de la
 // base (code faux, attente) revient tel quel.
-export async function pointerALaBorne(jeton, code) {
+export async function pointerALaBorne(jeton, userId, code) {
   const clientUuid = generateUuid();
   const horsLigne = typeof navigator !== 'undefined' && navigator.onLine === false;
   if (!horsLigne) {
@@ -71,12 +85,12 @@ export async function pointerALaBorne(jeton, code) {
         if (suite === 'attendre') return { ok: false, raison: 'attente' };
         if (suite === 'oublier') return { ok: false, raison: 'revoquee' };
       }
-      if (!fileDeLaBorne().length) return await appelBorne(jeton, code, clientUuid);
+      if (!fileDeLaBorne().length) return await appelBorne(jeton, userId, code, clientUuid);
     } catch (err) {
-      if (!isNetworkError(err)) return { ok: false, raison: 'erreur', message: err?.message || '' };
+      console.warn('[borne] pointage gardé', err?.message || err);
     }
   }
-  ecrireFile([...fileDeLaBorne(), { clientUuid, code, eventAt: new Date().toISOString() }]);
+  ecrireFile([...fileDeLaBorne(), { clientUuid, userId, code, eventAt: new Date().toISOString() }]);
   return { ok: false, raison: 'hors_ligne' };
 }
 
@@ -90,24 +104,28 @@ export function rejouerFile(jeton) {
   return rejeuEnCours;
 }
 
+// Réseau coupé : on s'arrête. Panne du serveur sur une entrée : elle reste, les
+// suivantes passent (une entrée seule en échec ne bloque pas la borne).
 async function rejouer(jeton) {
+  let restent = false;
   for (const e of fileDeLaBorne()) {
     let r;
     try {
-      r = await appelBorne(jeton, e.code, e.clientUuid, e.eventAt);
+      r = await appelBorne(jeton, e.userId, e.code, e.clientUuid, e.eventAt);
     } catch (err) {
-      if (isNetworkError(err)) return 'reseau';
-      r = { ok: false, raison: 'erreur' };
+      if (!(err instanceof ServeurIndisponible)) return 'reseau';
+      restent = true;
+      continue;
     }
     const suite = suiteDuRejeu(r);
     if (suite === 'attendre') return 'attendre';
     if (suite === 'oublier') return 'oublier';
     ecrireFile(fileDeLaBorne().filter((x) => x.clientUuid !== e.clientUuid));
   }
-  return 'vide';
+  return restent ? 'reseau' : 'vide';
 }
 
-// ── Réglages (direction) et compte ───────────────────────────────────────────
+// ── Réglages (direction) ─────────────────────────────────────────────────────
 
 export async function declarerBorne(etablissementId, nom) {
   const { data, error } = await supabase.rpc('borne_declarer', { p_etablissement_id: etablissementId, p_nom: nom });
@@ -139,27 +157,4 @@ export async function listerBornes(etablissementId) {
   const parBorne = new Map();
   (faux.data || []).forEach((e) => parBorne.set(e.borne_id, (parBorne.get(e.borne_id) || 0) + 1));
   return (bornes.data || []).map((b) => ({ ...b, codesFaux24h: parBorne.get(b.id) || 0 }));
-}
-
-export async function codesDeLEquipe(etablissementId) {
-  const { data, error } = await supabase.rpc('pointage_codes_equipe', { p_etablissement_id: etablissementId });
-  if (error) throw error;
-  return data || [];
-}
-
-export async function reinitialiserCode(userId, etablissementId) {
-  const { error } = await supabase.rpc('pointage_code_reinitialiser', { p_user_id: userId, p_etablissement_id: etablissementId });
-  if (error) throw error;
-}
-
-export async function etatDeMonCode(etablissementId) {
-  const { data, error } = await supabase.rpc('pointage_code_etat', { p_etablissement_id: etablissementId });
-  if (error) throw error;
-  return data || { defini: false };
-}
-
-export async function definirMonCode(etablissementId, code) {
-  const { data, error } = await supabase.rpc('pointage_code_definir', { p_etablissement_id: etablissementId, p_code: code });
-  if (error) throw error;
-  return data;
 }

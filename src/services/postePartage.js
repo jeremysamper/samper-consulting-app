@@ -17,7 +17,10 @@ export { CLE_POSTE };
 const EVENEMENT_POSTE = 'sc-poste-partage';
 
 // ── Jeton du poste ──────────────────────────────────────────────────────────
-// { posteId, jeton, expireLe, etablissementId, nom, etablissementNom }
+// { posteId, jeton, expireLe, etablissementId, nom, etablissementNom, personnes }
+// personnes : la dernière liste des comptes rendue par le serveur (prénom,
+// initiale, code choisi ou non). L'écran la montre tout de suite, et la garde
+// quand le réseau ou le serveur ne répond pas. Elle part avec le jeton.
 
 let brutConnu;
 let posteConnu = null;
@@ -173,8 +176,9 @@ export async function listerPersonnes() {
       nom: r.poste.nom ?? poste.nom,
       expireLe: r.poste.expire_le ?? poste.expireLe,
       etablissementId: r.poste.etablissement_id != null ? String(r.poste.etablissement_id) : poste.etablissementId,
+      personnes: Array.isArray(r.personnes) ? r.personnes : [],
     };
-    if (maj.nom !== poste.nom || maj.expireLe !== poste.expireLe || maj.etablissementId !== poste.etablissementId) ecrirePoste(maj);
+    if (JSON.stringify(maj) !== JSON.stringify(poste)) ecrirePoste(maj);
   }
   if (r.ok) return { ...r, personnes: Array.isArray(r.personnes) ? r.personnes : [] };
   return suivreErreurPoste(r);
@@ -256,9 +260,9 @@ export function inscrireAvecCode(code, pin) {
   return entrerPuisOuvrir('inscrire', { code, pin }, null);
 }
 
-// Session ouverte par mot de passe : nouveau code à 4 chiffres. Une session PIN
-// reçoit SESSION_PIN, un compte sans code PIN_REFUSE (le premier code passe par
-// une invitation).
+// Session ouverte par mot de passe : choisir ou changer son code à 4 chiffres,
+// le même pour entrer et pour pointer à la borne. Une session PIN reçoit
+// SESSION_PIN ; un code trop simple, ou un compte de consultant, PIN_REFUSE.
 export function changerMonPin(nouveauPin) {
   return appelerConnexionPin('changer_pin', { nouveau_pin: nouveauPin });
 }
@@ -468,20 +472,35 @@ export async function listerPostes(etablissementId) {
   return liste(await appelerRpc(() => supabase.rpc('postes_lister', { p_etablissement_id: String(etablissementId) })));
 }
 
-// userIds null : tout le monde.
-export async function definirComptesAffiches(posteId, userIds) {
-  await appelerRpc(() => supabase.rpc('poste_comptes_definir', {
-    p_poste_id: String(posteId),
-    p_user_ids: Array.isArray(userIds) ? userIds.map(String) : null,
-  }));
+// Les comptes masqués de l'établissement : identifiants des personnes qui ne
+// s'affichent ni à la connexion ni à la borne. Tous les autres s'affichent.
+export async function lireComptesMasques(etablissementId) {
+  return liste(await appelerRpc(() => supabase.rpc('connexion_masques_lire', { p_etablissement_id: String(etablissementId) }))).map(String);
 }
 
-// Le code n'est rendu qu'une fois ; il remplace le précédent et efface le code
-// PIN en cours de la personne.
+export async function definirComptesMasques(etablissementId, userIds) {
+  return liste(await appelerRpc(() => supabase.rpc('connexion_masques_definir', {
+    p_etablissement_id: String(etablissementId), p_user_ids: (userIds || []).map(String),
+  }))).map(String);
+}
+
+// Le code d'invitation n'est rendu qu'une fois et remplace le précédent. Le code
+// PIN en place reste valable jusqu'à ce que la personne en choisisse un autre.
 export async function inviterPin(userId, etablissementId) {
   const d = objet(await appelerRpc(() => supabase.rpc('pin_inviter', { p_user_id: String(userId), p_etablissement_id: String(etablissementId) })));
   if (!d?.code) throw erreurCode('ERREUR_SERVEUR');
   return { code: String(d.code), expireLe: d.expire_le || null };
+}
+
+// Efface tout de suite le code PIN d'une personne et ferme ses sessions
+// ouvertes par code. Son compte reste affiché.
+export async function effacerPin(userId, etablissementId) {
+  await appelerRpc(() => supabase.rpc('pin_effacer', { p_user_id: String(userId), p_etablissement_id: String(etablissementId) }));
+}
+
+// Mon propre code : { defini, maj_le }.
+export async function etatDeMonPin() {
+  return objet(await appelerRpc(() => supabase.rpc('pin_mon_etat'))) || { defini: false, maj_le: null };
 }
 
 export async function personnesPinMaison(etablissementId) {

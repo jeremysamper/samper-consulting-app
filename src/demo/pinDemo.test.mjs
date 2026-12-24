@@ -4,7 +4,8 @@
 // des codes suivent les décisions du 11.12.2026.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { consommerJetonPin, creerRpcPin, fonctionConnexionPin, sessionPinCoupee } from './pinDemo.js';
+import { consommerJetonPin, creerRpcPin, fonctionConnexionPin, personnesDeLaMaison, sessionPinCoupee } from './pinDemo.js';
+import { executerRpc, fonctionBorne } from './rpc.js';
 
 class ErreurRpc extends Error {
   constructor(message, code = 'P0001') {
@@ -49,10 +50,62 @@ test('un poste révoqué coupe ses sessions', () => {
   assert.equal(sessionPinCoupee(db, 'hugo'), true);
 });
 
-test('un nouveau code ferme les sessions de la personne', () => {
-  const { db } = ouvrir();
-  RPC.pin_inviter(ctx(db, 'claire'), { p_user_id: 'hugo', p_etablissement_id: 'etab-demo' });
+test("une invitation laisse le code en place ; c'est le nouveau code qui ferme les sessions", () => {
+  const { db, poste } = ouvrir();
+  const { code } = RPC.pin_inviter(ctx(db, 'claire'), { p_user_id: 'hugo', p_etablissement_id: 'etab-demo' });
+  assert.equal(sessionPinCoupee(db, 'hugo'), false);
+  const entrer = (pin) => fonctionConnexionPin(db, { action: 'entrer', jeton_poste: poste.jeton, user_id: 'hugo', pin }, null);
+  assert.equal(entrer('1357').ok, true);
+  assert.equal(fonctionConnexionPin(db, { action: 'inscrire', jeton_poste: poste.jeton, code, pin: '4826' }, null).ok, true);
   assert.equal(sessionPinCoupee(db, 'hugo'), true);
+  assert.equal(entrer('1357').ok, false);
+  assert.equal(entrer('4826').ok, true);
+});
+
+test('un compte sans code reste affiché, et la personne choisit son code elle-même', () => {
+  const { db, poste } = ouvrir();
+  RPC.pin_effacer(ctx(db, 'claire'), { p_user_id: 'hugo', p_etablissement_id: 'etab-demo' });
+  assert.equal(sessionPinCoupee(db, 'hugo'), true);
+  const liste = () => fonctionConnexionPin(db, { action: 'personnes', jeton_poste: poste.jeton }, null).personnes;
+  assert.deepEqual(liste().map((p) => [p.id, p.a_un_pin]), [['claire', true], ['hugo', false]]);
+  assert.deepEqual(fonctionConnexionPin(db, { action: 'entrer', jeton_poste: poste.jeton, user_id: 'hugo', pin: '1357' }, null), { ok: false, erreur: 'PERSONNE_REFUSEE', sans_code: true });
+  assert.deepEqual(RPC.pin_mon_etat(ctx(db, 'hugo')), { defini: false, maj_le: null });
+  const claims = { sub: 'hugo', amr: [{ method: 'password' }] };
+  assert.equal(fonctionConnexionPin(db, { action: 'changer_pin', nouveau_pin: '4826' }, claims).ok, true);
+  assert.equal(RPC.pin_mon_etat(ctx(db, 'hugo')).defini, true);
+  assert.equal(liste().every((p) => p.a_un_pin), true);
+});
+
+test('un compte masqué disparaît de la connexion et de la borne, dans sa maison seulement', () => {
+  const { db, poste } = ouvrir();
+  db.profiles.find((p) => p.id === 'hugo').etablissement_ids.push('etab-autre');
+  const a = { p_etablissement_id: 'etab-demo' };
+  assert.deepEqual(RPC.connexion_masques_lire(ctx(db, 'claire'), a), []);
+  assert.throws(() => RPC.connexion_masques_definir(ctx(db, 'hugo'), { ...a, p_user_ids: ['claire'] }), { message: 'DROIT_REFUSE' });
+  assert.deepEqual(RPC.connexion_masques_definir(ctx(db, 'claire'), { ...a, p_user_ids: ['hugo', 'inconnu'] }), ['hugo']);
+  assert.deepEqual(fonctionConnexionPin(db, { action: 'personnes', jeton_poste: poste.jeton }, null).personnes.map((p) => p.id), ['claire']);
+  assert.equal(fonctionConnexionPin(db, { action: 'entrer', jeton_poste: poste.jeton, user_id: 'hugo', pin: '1357' }, null).erreur, 'PERSONNE_REFUSEE');
+  assert.deepEqual(personnesDeLaMaison(db, 'etab-autre').map((p) => p.id), ['hugo']);
+  assert.deepEqual(RPC.connexion_masques_definir(ctx(db, 'claire'), { ...a, p_user_ids: [] }), []);
+});
+
+test('le même code entre dans l\'app et pointe à la borne', () => {
+  const { db, poste } = ouvrir();
+  db.etablissements = [{ id: 'etab-demo', nom: 'Maison' }];
+  db.shifts = [];
+  const c = { ...ctx(db, 'claire'), inserer: (t, l) => { (db[t] ||= []).push(l); return l; }, maj: (t, l, v) => Object.assign(l, v) };
+  const { jeton } = executerRpc(c, 'borne_declarer', { p_etablissement_id: 'etab-demo', p_nom: 'Entrée' });
+  const borne = (corps) => fonctionBorne(c, { jeton_borne: jeton, ...corps });
+  assert.deepEqual(borne({ action: 'borne_personnes' }).personnes.map((p) => p.id), ['claire', 'hugo']);
+  const pointer = (pin, n) => borne({ action: 'pointer', user_id: 'hugo', pin, client_uuid: 'essai-' + n });
+  assert.deepEqual([pointer('9753', 1).raison, pointer('1357', 2).raison], ['code_faux', 'arrivee']);
+  // Rejoué : la même réponse, aucun second pointage.
+  assert.deepEqual(pointer('1357', 2), { ok: true, raison: 'arrivee', doublon: true });
+  assert.equal(db.shifts.length, 1);
+  fonctionConnexionPin(db, { action: 'changer_pin', nouveau_pin: '4826' }, { sub: 'hugo', amr: [{ method: 'password' }] });
+  assert.equal(pointer('1357', 3).raison, 'code_faux');
+  assert.equal(pointer('4826', 4).raison, 'deja');
+  assert.equal(fonctionConnexionPin(db, { action: 'entrer', jeton_poste: poste.jeton, user_id: 'hugo', pin: '4826' }, null).ok, true);
 });
 
 test("une session ouverte avant cette doublure n'est pas coupée", () => {
@@ -113,15 +166,14 @@ test('une session PIN, même passée en aal2, ne fait aucun geste sensible', () 
   assert.equal(db.demo_pin_postes[0].revoque_le, null);
 });
 
-test('une session PIN garde la liste des tablettes, leur nom et leurs comptes affichés', () => {
+test('une session PIN garde la liste des tablettes, leur nom et les comptes masqués', () => {
   const { db, poste } = ouvrir();
   const pin = ctx(db, 'claire', 'aal1', 'otp');
   assert.equal(RPC.postes_lister(pin, { p_etablissement_id: 'etab-demo' }).length, 1);
   assert.ok(RPC.pin_personnes_maison(pin, { p_etablissement_id: 'etab-demo' }).length > 0);
   RPC.poste_renommer(pin, { p_poste_id: poste.poste_id, p_nom: 'Bar' });
-  RPC.poste_comptes_definir(pin, { p_poste_id: poste.poste_id, p_user_ids: ['hugo'] });
+  assert.deepEqual(RPC.connexion_masques_definir(pin, { p_etablissement_id: 'etab-demo', p_user_ids: ['hugo'] }), ['hugo']);
   assert.equal(db.demo_pin_postes[0].nom, 'Bar');
-  assert.deepEqual(db.demo_pin_postes[0].comptes_affiches, ['hugo']);
 });
 
 test('le consultant garde la double authentification', () => {

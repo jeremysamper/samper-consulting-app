@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { notify } from '../../components/toast/index.js';
 import { Btn } from '../../components/ui/index.jsx';
 import { Fenetre, st } from '../../components/ui/Fenetres.jsx';
-import { inviterPin } from '../../services/postePartage.js';
+import { effacerPin, inviterPin } from '../../services/postePartage.js';
 import { zurichDateHeure } from '../../utils/zurichTime.js';
 import { messageRpcPin, phraseGesteRefuse } from './messagesPin.js';
 
@@ -29,7 +29,9 @@ function codeLisible(code) {
 
 // Action « Code PIN » d'une personne : un code d'invitation à usage unique,
 // valable 24 heures, montré une seule fois avec son heure d'expiration. Il
-// remplace le précédent et efface le code PIN en cours de la personne.
+// remplace l'invitation précédente ; le code PIN en place reste valable jusqu'à
+// ce que la personne en choisisse un autre. L'effacer tout de suite est un
+// geste à part, qui se confirme.
 // permis : la session peut créer un code (gestesPermis de postePartage.js) ;
 // sinon, la phrase dit ce qui manque.
 // La fenêtre se ferme toujours, même pendant la création : un code arrivé
@@ -62,11 +64,30 @@ export default function FenetreCodePin({ personne, etablissementId, aPin = false
     }
   };
 
+  const effacer = async () => {
+    if (etat !== 'effacer') return;
+    setEtat('effacement');
+    try {
+      await effacerPin(personne.id, etablissementId);
+      notify('Code PIN effacé.', 'success');
+      onCree?.();
+      if (ouvert.current) onClose();
+    } catch (err) {
+      if (ouvert.current) setEtat('effacer');
+      notify(messageRpcPin(err, role), 'error');
+    }
+  };
+
   const fin = resultat?.expireLe ? zurichDateHeure(resultat.expireLe) : null;
 
   const pied = etat === 'code'
     ? <Btn variant="primary" onClick={onClose}>Fermer</Btn>
-    : (
+    : etat === 'effacer' || etat === 'effacement' ? (
+      <>
+        <Btn onClick={etat === 'effacement' ? onClose : () => setEtat('intro')}>{etat === 'effacement' ? 'Fermer' : 'Annuler'}</Btn>
+        <Btn variant="danger" onClick={effacer} disabled={etat === 'effacement'}>{etat === 'effacement' ? 'Effacement…' : 'Effacer le code'}</Btn>
+      </>
+    ) : (
       <>
         <Btn onClick={onClose}>{etat === 'envoi' ? 'Fermer' : 'Annuler'}</Btn>
         {permis && (
@@ -87,13 +108,21 @@ export default function FenetreCodePin({ personne, etablissementId, aPin = false
               <span>Valable jusqu&apos;au</span> <span data-no-translate="">{`${fin.date}, ${fin.heure}`}</span>
             </div>
           )}
-          <div style={st.remarque}>Notez ce code, il ne s&apos;affichera plus. Sur la tablette, la personne touche « Profil introuvable ? », puis « Code d&apos;invitation ».</div>
+          <div style={st.remarque}>{aPin
+            ? "Notez ce code, il ne s'affichera plus. Sur l'appareil, la personne touche son nom, « Code PIN oublié ? », puis « Code d'invitation »."
+            : "Notez ce code, il ne s'affichera plus. Sur l'appareil, la personne touche son nom, puis saisit ce code."}</div>
+        </>
+      ) : etat === 'effacer' || etat === 'effacement' ? (
+        <>
+          <div style={s.ligne}>Cette personne ne pourra plus entrer ni pointer avec son code actuel. Ses sessions ouvertes par code se ferment.</div>
+          <div style={st.remarque}>Son nom reste affiché. Elle choisira un nouveau code avec un code d&apos;invitation, ou dans Mon compte.</div>
         </>
       ) : (
         <>
-          <div style={s.ligne}>Un code d&apos;invitation permet à cette personne de choisir son code à 4 chiffres sur la tablette.</div>
+          <div style={s.ligne}>Un code d&apos;invitation permet à cette personne de choisir son code à 4 chiffres. Le même code sert à entrer dans l&apos;app et à pointer à la borne.</div>
           <div style={st.remarque}>Il est valable 24 heures et ne sert qu&apos;une fois. Il remplace le code d&apos;invitation précédent.</div>
-          {aPin && <div style={st.remarque}>Son code PIN actuel sera effacé, et ses sessions ouvertes par code se fermeront.</div>}
+          {aPin && <div style={st.remarque}>Son code PIN actuel reste valable jusqu&apos;à ce qu&apos;elle en choisisse un autre.</div>}
+          {aPin && permis && <Btn variant="danger" style={{ marginLeft: -8, justifySelf: 'start' }} disabled={etat === 'envoi'} onClick={() => setEtat('effacer')}>Effacer son code actuel</Btn>}
           {!permis && <p className="phrase" data-ton="warning" style={{ paddingBlock: 0 }}>{phraseGesteRefuse(role)}</p>}
         </>
       )}

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, Delete, Info, X } from 'lucide-react';
+import { Check, ChevronLeft, Delete, Info, X } from 'lucide-react';
 import { useLanguage } from '../../../hooks/useLanguage.js';
 import { zurichClock } from '../../../utils/zurichTime.js';
-import { ajouterChiffre, codeComplet, LONGUEUR_CODE, lireReponse, retirerChiffre } from './borneLogique.js';
+import { ajouterChiffre, codeComplet, LONGUEUR_CODE, lireReponse, nomBorne, normaliserPersonnes, retirerChiffre } from './borneLogique.js';
 import {
   borneDeCetAppareil, etatDeLaBorne, fermerSessionLocale, fileDeLaBorne, oublierBorne, pointerALaBorne, rejouerFile, retenirBorne, sortirDeLaBorne,
 } from './borneService.js';
@@ -10,17 +10,24 @@ import './borne.css';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Écran de la borne de pointage (lot L6, 22.11.2026) : l'heure en grand sur le
-// bandeau nuit, le pavé à côté (au-dessous au téléphone), puis le nom et la
-// confirmation. Il s'ouvre en plein écran au
-// lancement de l'app sur l'appareil déclaré (main.jsx), sans session.
+// bandeau nuit, l'équipe à côté (au-dessous au téléphone). La personne touche
+// son nom, tape son code PIN, le même que pour entrer dans l'app (24.12.2026),
+// et lit sa confirmation. Il s'ouvre en plein écran au lancement de l'app sur
+// l'appareil déclaré (main.jsx), sans session.
 //
-// Il ne montre aucune donnée de l'équipe, hors la personne qui vient de
-// pointer, et seulement le temps de la confirmation.
+// Il ne montre de l'équipe que le prénom et l'initiale, comme la page de
+// connexion de l'établissement, et les mêmes comptes qu'elle. La liste reste sur
+// la borne : elle s'affiche aussi sans réseau.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const DUREE_REPONSE_MS = 5000;
+// Un nom touché puis laissé : la borne revient d'elle-même à la liste.
+const DUREE_PAVE_MS = 20000;
+const RELECTURE_MS = 5 * 60 * 1000;
 const LOCALES = { fr: 'fr-CH', en: 'en-GB', es: 'es-ES', de: 'de-CH', it: 'it-CH', pt: 'pt-PT' };
 const TOUCHES = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'effacer', '0', 'corriger'];
+
+const initiales = (p) => `${p.prenom.trim().charAt(0)}${p.initiale.charAt(0)}`.toUpperCase() || '?';
 
 const dateDuJour = (lang) => {
   const d = new Intl.DateTimeFormat(LOCALES[lang] || 'fr-CH', {
@@ -50,6 +57,8 @@ function Resultat({ reponse }) {
 export default function Borne() {
   const [borne, setBorne] = useState(() => borneDeCetAppareil());
   const { lang } = useLanguage(borne?.etablissementId || null);
+  const [personne, setPersonne] = useState(null);
+  const [lecture, setLecture] = useState(true);
   const [code, setCode] = useState('');
   const [envoi, setEnvoi] = useState(false);
   const [reponse, setReponse] = useState(null);
@@ -61,6 +70,7 @@ export default function Borne() {
   const minuteur = useRef(null);
   const codeRef = useRef('');
   const jeton = borne?.jeton || null;
+  const personnes = normaliserPersonnes(borne?.personnes);
 
   const perdreLaBorne = useCallback((raison) => {
     oublierBorne();
@@ -68,20 +78,34 @@ export default function Borne() {
     setOubliee(lireReponse({ raison }));
   }, []);
 
-  // Aucune session sur une borne ; puis la borne relit son état : révoquée
-  // ou inconnue, elle s'efface. Sans réseau, elle reste utilisable.
+  // La borne relit son nom et ses comptes : révoquée ou inconnue, elle s'efface.
+  // Sans réseau, elle garde sa dernière liste. Rend la liste à jour, ou null.
+  const idBorne = borne?.id || null;
+  const relire = useCallback(async () => {
+    if (!jeton) return null;
+    try {
+      const r = await etatDeLaBorne(jeton);
+      if (r.raison === 'revoquee' || r.raison === 'borne_inconnue') { perdreLaBorne(r.raison); return null; }
+      if (!r.ok) return null;
+      retenirBorne({ id: idBorne, jeton, nom: r.nom, etablissement_id: r.etablissement_id, etablissementNom: r.etablissement_nom || '', personnes: r.personnes });
+      setBorne(borneDeCetAppareil());
+      return normaliserPersonnes(r.personnes);
+    } catch {
+      return null;
+    } finally {
+      setLecture(false);
+    }
+  }, [jeton, idBorne, perdreLaBorne]);
+
+  // Aucune session sur une borne.
+  useEffect(() => { fermerSessionLocale(); }, []);
+
   useEffect(() => {
-    fermerSessionLocale();
-    if (!jeton) return;
-    etatDeLaBorne(jeton).then((r) => {
-      if (r?.valide) {
-        retenirBorne({ id: borne.id, jeton, nom: r.nom, etablissement_id: r.etablissement_id, etablissementNom: r.etablissement_nom || '' });
-        setBorne(borneDeCetAppareil());
-      } else if (r?.raison === 'revoquee' || r?.raison === 'borne_inconnue') {
-        perdreLaBorne(r.raison);
-      }
-    }).catch(() => { /* hors ligne : la borne garde ses noms */ });
-  }, []);
+    relire();
+    const t = setInterval(relire, RELECTURE_MS);
+    window.addEventListener('online', relire);
+    return () => { clearInterval(t); window.removeEventListener('online', relire); };
+  }, [relire]);
 
   // L'horloge (heure de Zurich), à la seconde pour tomber juste sur la minute.
   useEffect(() => {
@@ -108,24 +132,55 @@ export default function Borne() {
 
   const enAttente = attenteJusqua > maintenant;
 
-  const envoyer = useCallback(async (saisi) => {
-    if (!jeton) return;
-    setEnvoi(true);
-    const r = await pointerALaBorne(jeton, saisi);
-    const lu = lireReponse(r);
-    setEnvoi(false);
-    codeRef.current = '';
-    setCode('');
-    setEnFile(fileDeLaBorne().length);
-    if (lu.oublier) { perdreLaBorne(r.raison); return; }
-    if (lu.attenteSecondes) setAttenteJusqua(Date.now() + lu.attenteSecondes * 1000);
+  const viderCode = () => { codeRef.current = ''; setCode(''); };
+  const versLaListe = useCallback(() => { viderCode(); setPersonne(null); }, []);
+
+  const montrer = useCallback((lu) => {
     setReponse(lu);
     clearTimeout(minuteur.current);
     minuteur.current = setTimeout(() => setReponse(null), DUREE_REPONSE_MS);
-  }, [jeton, perdreLaBorne]);
+  }, []);
+
+  // Sans code connu de la borne : elle relit la liste avant de le dire, la
+  // personne vient peut-être de le choisir.
+  const choisir = async (p) => {
+    if (envoi || enAttente || !jeton) return;
+    viderCode();
+    let choisie = p;
+    if (!p.a_un_pin) {
+      setEnvoi(true);
+      const liste = await relire();
+      setEnvoi(false);
+      if (liste) choisie = liste.find((x) => x.id === p.id) || p;
+    }
+    if (choisie.a_un_pin) setPersonne(choisie);
+    else montrer({ ...lireReponse({ ok: false, raison: 'sans_code' }), nom: nomBorne(p) });
+  };
+
+  const envoyer = useCallback(async (saisi) => {
+    if (!jeton || !personne) return;
+    setEnvoi(true);
+    const r = await pointerALaBorne(jeton, personne.id, saisi);
+    const lu = lireReponse(r);
+    setEnvoi(false);
+    viderCode();
+    setEnFile(fileDeLaBorne().length);
+    if (lu.oublier) { perdreLaBorne(r.raison); return; }
+    if (lu.attenteSecondes) setAttenteJusqua(Date.now() + lu.attenteSecondes * 1000);
+    // Un code mal tapé se retape : la personne reste choisie.
+    if (r.raison !== 'code_faux') setPersonne(null);
+    if (r.raison === 'sans_code' || r.raison === 'personne_refusee') relire();
+    montrer(lu.nom || r.ok ? lu : { ...lu, nom: nomBorne(personne) });
+  }, [jeton, personne, perdreLaBorne, relire, montrer]);
+
+  useEffect(() => {
+    if (!personne || envoi || reponse) return undefined;
+    const t = setTimeout(versLaListe, DUREE_PAVE_MS);
+    return () => clearTimeout(t);
+  }, [personne, code, envoi, reponse, versLaListe]);
 
   const toucher = useCallback((t) => {
-    if (envoi || enAttente || !jeton) return;
+    if (envoi || enAttente || !jeton || !personne) return;
     if (reponse) { clearTimeout(minuteur.current); setReponse(null); }
     // Le code courant vit dans une référence : deux touches rapides ne lisent
     // jamais un état en retard, et l'envoi part une fois, hors du rendu.
@@ -134,7 +189,7 @@ export default function Borne() {
     codeRef.current = suivant;
     setCode(suivant);
     if (/^[0-9]$/.test(t) && codeComplet(suivant) && suivant !== avant) envoyer(suivant);
-  }, [envoi, enAttente, jeton, reponse, envoyer]);
+  }, [envoi, enAttente, jeton, personne, reponse, envoyer]);
 
   // Clavier (ordinateur, clavier relié à la tablette).
   useEffect(() => {
@@ -142,11 +197,11 @@ export default function Borne() {
       if (quitter) return;
       if (/^[0-9]$/.test(e.key)) toucher(e.key);
       else if (e.key === 'Backspace') toucher('corriger');
-      else if (e.key === 'Escape') toucher('effacer');
+      else if (e.key === 'Escape') { if (codeRef.current) toucher('effacer'); else versLaListe(); }
     };
     window.addEventListener('keydown', surTouche);
     return () => window.removeEventListener('keydown', surTouche);
-  }, [toucher, quitter]);
+  }, [toucher, quitter, versLaListe]);
 
   const ouvrirApp = async () => {
     sortirDeLaBorne();
@@ -155,6 +210,13 @@ export default function Borne() {
   };
 
   const secondesRestantes = Math.max(0, Math.ceil((attenteJusqua - maintenant) / 1000));
+  const enListe = !quitter && !oubliee && !reponse && (!personne || enAttente);
+  const attente = enAttente ? (
+    <p className="borne-pave-attente">
+      <span>Réessayez dans</span>
+      <span data-no-translate> {Math.ceil(secondesRestantes / 60)} min</span>
+    </p>
+  ) : null;
 
   return (
     <main className="borne" aria-label="Borne de pointage">
@@ -167,7 +229,7 @@ export default function Borne() {
           <p className="borne-date" data-no-translate>{dateDuJour(lang)}</p>
         </div>
         <div className="borne-pied">
-          <p className="borne-consigne">Tapez votre code pour pointer votre arrivée ou votre départ.</p>
+          <p className="borne-consigne">Touchez votre nom, puis tapez votre code PIN pour pointer votre arrivée ou votre départ.</p>
           {enFile > 0 ? (
             <p className="borne-file">
               <span>Pointages en attente du réseau :</span>
@@ -178,7 +240,7 @@ export default function Borne() {
         </div>
       </section>
 
-      <section className="borne-pave">
+      <section className="borne-pave" data-etape={enListe ? 'liste' : undefined}>
         {quitter ? (
           <div className="borne-quitter-fenetre" role="dialog" aria-modal="true" aria-labelledby="borne-quitter-titre">
             <p id="borne-quitter-titre" className="borne-pave-titre">Ouvrir l'application sur cet appareil ?</p>
@@ -197,15 +259,29 @@ export default function Borne() {
           <button type="button" className="borne-resultat-zone" onClick={() => { clearTimeout(minuteur.current); setReponse(null); }} aria-label="Fermer">
             <Resultat reponse={reponse} />
           </button>
+        ) : enListe ? (
+          <>
+            <p className="borne-pave-titre">{enAttente ? "Trop d'essais" : 'Votre nom'}</p>
+            {attente}
+            {!personnes.length ? (
+              <p className="borne-vide" role="status">{lecture ? 'Chargement…' : 'Aucun compte à afficher. Vérifiez la connexion, ou prévenez la direction.'}</p>
+            ) : (
+              <div className="borne-noms" role="group" aria-label="Équipe">
+                {personnes.map((p, i) => (
+                  <button key={p.id} type="button" className="borne-nom" onClick={() => choisir(p)} disabled={envoi || enAttente}>
+                    <span className="borne-avatar" data-teinte={(i % 6) + 1} data-no-translate="" aria-hidden="true">{initiales(p)}</span>
+                    <span data-no-translate="">{nomBorne(p)}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </>
         ) : (
           <>
-            <p className="borne-pave-titre">{enAttente ? "Trop d'essais" : envoi ? 'Un instant' : 'Code personnel'}</p>
-            {enAttente ? (
-              <p className="borne-pave-attente">
-                <span>Réessayez dans</span>
-                <span data-no-translate> {Math.ceil(secondesRestantes / 60)} min</span>
-              </p>
-            ) : null}
+            <div className="borne-choisie">
+              <p className="borne-pave-titre" data-no-translate="">{nomBorne(personne)}</p>
+              <p className="borne-pave-aide" role="status">{envoi ? 'Un instant' : 'Votre code PIN'}</p>
+            </div>
             <div className="borne-points" aria-hidden="true">
               {Array.from({ length: LONGUEUR_CODE }, (_, i) => (
                 <i key={i} className={i < code.length ? 'on' : ''} />
@@ -225,6 +301,10 @@ export default function Borne() {
                 </button>
               ))}
             </div>
+            <button type="button" className="borne-btn borne-changer" onClick={versLaListe} disabled={envoi}>
+              <ChevronLeft size={20} strokeWidth={1.75} aria-hidden="true" />
+              <span>Changer de personne</span>
+            </button>
           </>
         )}
       </section>

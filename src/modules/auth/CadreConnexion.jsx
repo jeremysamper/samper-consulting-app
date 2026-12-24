@@ -121,7 +121,7 @@ export function ChampMotDePasse({ id, libelle, visible, onVisible, refChamp, ...
 export const AIDE = {
   etablissement: { Icone: Store, titre: "Identifiant de l'établissement", texte: "Demandez l'identifiant et le mot de passe à votre responsable. Ils se créent dans Réglages, Comptes, Établissement." },
   deconnecter: { Icone: Store, titre: "Déconnecter l'établissement", texte: "Un responsable se connecte avec son compte personnel, puis ouvre Réglages, Comptes, Établissement." },
-  pinOublie: { Icone: LockKeyhole, titre: 'Code PIN oublié', texte: "Demandez un nouveau code d'invitation à votre responsable." },
+  pinOublie: { Icone: LockKeyhole, titre: 'Code PIN oublié', texte: "Demandez un nouveau code d'invitation à votre responsable, ou entrez avec votre compte personnel et changez votre code dans Mon compte." },
   compte: { Icone: UserPlus, titre: 'Pas encore de compte', texte: 'Les comptes sont créés par le consultant. Demandez le vôtre à votre responsable.' },
   confidentialite: { Icone: FileText, titre: 'Confidentialité', texte: "Les données gardées par l'app et vos droits.", href: '/confidentialite/' },
 };

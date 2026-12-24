@@ -581,7 +581,7 @@ const Roles = ({ user, etablissement }) => {
                       ? { titre: 'Activer', detail: "La personne retrouve son accès à l'app.", onClick: () => toggleUserActif(u) }
                       : { titre: 'Désactiver', detail: 'La personne ne peut plus se connecter. Son historique reste.', onClick: () => toggleUserActif(u) },
                     !estConsultant && u.actif !== false && peutInviterPin(u.id)
-                      && { titre: 'Code PIN', detail: "Code d'invitation pour les appareils de l'établissement", onClick: () => ouvrirCodePin(u) },
+                      && { titre: 'Code PIN', detail: "Pour entrer sur les appareils de l'établissement et pointer à la borne.", onClick: () => ouvrirCodePin(u) },
                   ],
                 },
                 {
@@ -740,6 +740,7 @@ const Roles = ({ user, etablissement }) => {
           permis={codePin.permis}
           role={user?.role}
           onClose={() => setCodePin(null)}
+          onCree={() => personnesPinMaison(etabCourantId).then(setPinsMaison).catch(() => {})}
         />
       )}
     </div>

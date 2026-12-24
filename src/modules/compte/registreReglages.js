@@ -117,8 +117,8 @@ const toutLeMonde = () => true;
 export const SECTIONS = [
   // ── Moi ──
   {
-    id: 'mon_compte', libelle: 'Mon compte', detail: 'Nom, téléphone, mot de passe, double authentification, code de pointage',
-    motsCles: 'profil sécurité code pointage borne badgeuse déconnexion fond d’écran personnel image dépoli opaque', groupe: 'moi', portee: 'personne', garde: toutLeMonde,
+    id: 'mon_compte', libelle: 'Mon compte', detail: 'Nom, téléphone, mot de passe, double authentification, code PIN',
+    motsCles: 'profil sécurité code pin pointage borne badgeuse déconnexion fond d’écran personnel image dépoli opaque', groupe: 'moi', portee: 'personne', garde: toutLeMonde,
     charger: () => import('./sections/SectionMonCompte.jsx'),
   },
   {
@@ -291,7 +291,7 @@ export const SECTIONS = [
     charger: () => import('../planning/SectionsPlanning.jsx').then((m) => ({ default: m.SectionContrats })),
   },
   {
-    id: 'planning_pointage', libelle: 'Planning : pointage', onglet: 'Pointage', detail: 'Arrivée en avance, arrondi, borne de pointage et codes personnels',
+    id: 'planning_pointage', libelle: 'Planning : pointage', onglet: 'Pointage', detail: 'Arrivée en avance, arrondi, borne de pointage',
     motsCles: 'pointer arrondi avance heures comptées salaires borne badgeuse tablette code', groupe: 'modules', portee: 'maison', module: 'planning',
     garde: (ctx) => ouvreLeModule('planning')(ctx) && estDirectionPlanning(ctx.user?.role),
     charger: () => import('../planning/SectionsReglesPlanning.jsx').then((m) => ({ default: m.SectionPointage })),

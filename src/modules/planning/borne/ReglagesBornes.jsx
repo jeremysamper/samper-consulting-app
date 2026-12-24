@@ -1,29 +1,27 @@
 import React from 'react';
 import { notify } from '../../../components/toast/index.js';
-import { Btn, Etat, GroupeListe, Precisions, Rangee } from '../../../components/ui/index.jsx';
+import { Btn, Etat, GroupeListe, Rangee } from '../../../components/ui/index.jsx';
 import { Fenetre, st as fst } from '../../../components/ui/Fenetres.jsx';
-import { getDemoData } from '../../../data/demoData.js';
+import { ouvrirCompte } from '../../../services/navigationService.js';
 import Interrupteur from '../../roles/Interrupteur.jsx';
 import { Ligne } from '../../compte/sections/reglagesUi.jsx';
-import { equipeDuPlanning } from '../gardesPlanning.js';
 import {
-  borneDeCetAppareil, codesDeLEquipe, declarerBorne, listerBornes, oublierBorne, reinitialiserCode, retenirBorne, revenirALaBorne, revoquerBorne,
+  borneDeCetAppareil, declarerBorne, listerBornes, oublierBorne, retenirBorne, revenirALaBorne, revoquerBorne,
 } from './borneService.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Réglages, Planning, Pointage : la borne (lot L6, 22.11.2026). Direction
 // seule (consultant, patron), comme la RLS de bornes_pointage et les gardes
-// des fonctions borne_declarer, borne_revoquer, pointage_codes_equipe et
-// pointage_code_reinitialiser.
+// des fonctions borne_declarer et borne_revoquer.
 //   - pointer seulement à la borne (reglages_maison.pointage.borne_seulement) ;
 //   - les bornes : déclarer cet appareil, ouvrir la borne, révoquer ;
-//   - les codes personnels : qui en a un, réinitialiser.
-// Révoquer et réinitialiser se confirment sur la ligne même.
+//   - le code tapé à la borne est le code PIN de chacun : il se gère dans
+//     Réglages, Comptes, avec la liste des comptes affichés.
+// Révoquer se confirme sur la ligne même.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const jour = (iso) => (iso ? new Intl.DateTimeFormat('fr-CH', { timeZone: 'Europe/Zurich', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(iso)) : '');
 const jourHeure = (iso) => (iso ? new Intl.DateTimeFormat('fr-CH', { timeZone: 'Europe/Zurich', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)) : '');
-const nomDe = (u) => [u?.prenom, u?.nom].filter(Boolean).join(' ') || u?.email || '';
 
 // Un geste qui se confirme sur sa ligne : le bouton, puis son verbe et « Annuler ».
 function GesteConfirme({ libelle, confirmer, ouvert, onOuvrir, onAnnuler, onConfirmer }) {
@@ -39,23 +37,18 @@ function GesteConfirme({ libelle, confirmer, ouvert, onOuvrir, onAnnuler, onConf
 export default function ReglagesBornes({ etablissement, pointage, enregistrer }) {
   const etabId = etablissement?.id || null;
   const [bornes, setBornes] = React.useState(null);
-  const [codes, setCodes] = React.useState(null);
   const [nom, setNom] = React.useState(null); // null : fenêtre fermée
   const [envoi, setEnvoi] = React.useState(false);
   const [aRevoquer, setARevoquer] = React.useState(null);
-  const [aReinitialiser, setAReinitialiser] = React.useState(null);
   const [ici, setIci] = React.useState(() => borneDeCetAppareil());
 
   const charger = React.useCallback(async () => {
     if (!etabId) return;
     try {
-      const [b, c] = await Promise.all([listerBornes(etabId), codesDeLEquipe(etabId)]);
-      setBornes(b);
-      setCodes(new Map(c.map((x) => [x.user_id, x.maj_le])));
+      setBornes(await listerBornes(etabId));
     } catch (err) {
       console.error('[bornes] lecture', err);
       setBornes([]);
-      setCodes(new Map());
     }
   }, [etabId]);
 
@@ -63,8 +56,6 @@ export default function ReglagesBornes({ etablissement, pointage, enregistrer })
 
   const actives = (bornes || []).filter((b) => !b.revoquee_le);
   const iciDansCetEtab = ici && ici.etablissementId === etabId && actives.some((b) => b.id === ici.id);
-  const equipe = React.useMemo(() => equipeDuPlanning(getDemoData().utilisateurs, etabId).equipeEtab
-    .slice().sort((a, b) => nomDe(a).localeCompare(nomDe(b))), [etabId]);
 
   const choisirBorneSeulement = (oui) => {
     if (oui && !actives.length) { notify("Déclarez d'abord une borne : sans elle, personne ne pourrait pointer.", 'warning'); return; }
@@ -102,17 +93,6 @@ export default function ReglagesBornes({ etablissement, pointage, enregistrer })
     }
   };
 
-  const reinitialiser = async (u) => {
-    try {
-      await reinitialiserCode(u.id, etabId);
-      notify('Code réinitialisé. La personne en choisira un nouveau dans son compte.', 'success');
-      setAReinitialiser(null);
-      await charger();
-    } catch (err) {
-      notify(err?.message || 'La réinitialisation a échoué. Réessayez.', 'error');
-    }
-  };
-
   // La borne s'ouvre sans session : elle ferme celle de la direction à son
   // ouverture (Borne.jsx), quand l'app n'est plus montée.
   const ouvrirLaBorne = () => {
@@ -127,7 +107,7 @@ export default function ReglagesBornes({ etablissement, pointage, enregistrer })
         outils={!iciDansCetEtab && <Btn onClick={() => setNom('')}>Déclarer cet appareil</Btn>}
       >
         {bornes === null && <p>Chargement…</p>}
-        {bornes && !bornes.length && <p>Aucune borne déclarée.</p>}
+        {bornes && !bornes.length && <p><span>Aucune borne déclarée.</span> <span>Ouvrez cette page sur la tablette posée à l&apos;entrée du personnel, puis déclarez-la.</span></p>}
         {(bornes || []).map((b) => {
           const celuiCi = ici?.id === b.id && !b.revoquee_le;
           return (
@@ -162,29 +142,9 @@ export default function ReglagesBornes({ etablissement, pointage, enregistrer })
         <Interrupteur checked={Boolean(pointage.borneSeulement)} onChange={() => choisirBorneSeulement(!pointage.borneSeulement)} label="Pointer seulement à la borne" />
       </Ligne>
 
-      <GroupeListe titre="Codes personnels" data-codes="">
-        {codes === null && <p>Chargement…</p>}
-        {codes && !equipe.length && <p>Personne dans l&apos;équipe de cet établissement.</p>}
-        {codes && equipe.map((u) => {
-          const maj = codes.get(u.id);
-          return (
-            <Rangee
-              key={u.id} titre={nomDe(u)} brut
-              detail={maj ? <><span>Code choisi le</span> <span data-no-translate="">{jour(maj)}</span></> : 'Pas encore de code'}
-              geste={maj ? (
-                <GesteConfirme
-                  libelle="Réinitialiser" confirmer="Réinitialiser le code" ouvert={aReinitialiser === u.id}
-                  onOuvrir={() => setAReinitialiser(u.id)} onAnnuler={() => setAReinitialiser(null)} onConfirmer={() => reinitialiser(u)}
-                />
-              ) : null}
-            />
-          );
-        })}
-      </GroupeListe>
-      <Precisions titre="Borne et codes">
-        <p>Tablette posée à l&apos;entrée du personnel. Ouvrez cette page sur la tablette, puis déclarez-la.</p>
-        <p>Chacun choisit son code dans Réglages, Mon compte. Après une réinitialisation, un nouveau code est à choisir.</p>
-      </Precisions>
+      <Ligne titre="Codes PIN" aide="À la borne, chacun touche son nom et tape son code PIN, le même que pour entrer dans l'app.">
+        <Btn onClick={() => ouvrirCompte('roles')}>Ouvrir les comptes</Btn>
+      </Ligne>
 
       {nom !== null && (
         <Fenetre
