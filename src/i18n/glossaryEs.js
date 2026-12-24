@@ -10214,6 +10214,7 @@ export const UI_GLOSSARY_ES = {
   "Faire un relevé": "Hacer un registro",
   "Tapez la température lue sur chaque appareil.": "Escriba la temperatura leída en cada aparato.",
   "Tapez d'abord le chiffre lu sur l'appareil.": "Escriba primero la cifra que indica el aparato.",
+  "Validé à": "Validado a las",
   "Vérifiez que l'étiquette est lisible.": "Compruebe que la etiqueta sea legible.",
   "L'appareil photo sert à photographier les étiquettes des produits.": "La cámara sirve para fotografiar las etiquetas de los productos.",
   "Elle ne fonctionne que pendant la prise de photo. Autorisez l'accès si votre appareil le demande.": "Solo funciona mientras hace la foto. Autorice el acceso si su dispositivo lo pide.",

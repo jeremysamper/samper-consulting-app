@@ -9958,6 +9958,7 @@ export const UI_GLOSSARY_PT = {
   "Faire un relevé": "Fazer um registo",
   "Tapez la température lue sur chaque appareil.": "Introduza a temperatura lida em cada aparelho.",
   "Tapez d'abord le chiffre lu sur l'appareil.": "Introduza primeiro o valor indicado no aparelho.",
+  "Validé à": "Validado às",
   "Vérifiez que l'étiquette est lisible.": "Verifique se a etiqueta está legível.",
   "L'appareil photo sert à photographier les étiquettes des produits.": "A câmara serve para fotografar as etiquetas dos produtos.",
   "Elle ne fonctionne que pendant la prise de photo. Autorisez l'accès si votre appareil le demande.": "Só funciona enquanto tira a foto. Autorize o acesso se o dispositivo o pedir.",

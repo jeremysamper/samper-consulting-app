@@ -11,7 +11,7 @@ import { jouer } from '../../utils/mouvement.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Une zone (frigo ou appareil) sur l'accueil : son nom, sa plage en clair, son
-// dernier chiffre, son état en mots (« Bon, à 07:00 », « Trop chaud, à 11:21 »,
+// dernier chiffre, son état en mots (« Validé à 07:00 », « Trop chaud, à 11:21 »,
 // « Pas encore relevé aujourd'hui »), et « Relever » pour la relever seule.
 //
 // Plus de règle « relevé il y a plus de 4 h » : elle contredisait les heures
@@ -84,8 +84,10 @@ const ZoneTile = ({ zone, last, today, trend, actif, valeur, choix, canWrite, en
     );
   }
   else {
-    const mot = last.conforme ? 'Bon' : (verdictDernier?.ton === 'danger' ? verdictDernier.mot : 'À surveiller');
-    etat = <span style={{ color: last.conforme ? 'var(--success-text)' : 'var(--danger-strong)', fontWeight: 'var(--g3)' }}>{mot}, à <N>{String(last.heure).slice(0, 5)}</N></span>;
+    const heure = <N>{String(last.heure).slice(0, 5)}</N>;
+    etat = last.conforme
+      ? <span style={{ color: 'var(--success-text)', fontWeight: 'var(--g3)' }}>Validé à {heure}</span>
+      : <span style={{ color: 'var(--danger-strong)', fontWeight: 'var(--g3)' }}>{verdictDernier?.ton === 'danger' ? verdictDernier.mot : 'À surveiller'}, à {heure}</span>;
   }
 
   const verdictSaisie = actif ? verdictReleve(zone, valeur) : null;
