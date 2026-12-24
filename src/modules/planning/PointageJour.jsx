@@ -84,14 +84,16 @@ export default function PointageJour({ aujourdhui, canPointShift, dureeLisible, 
                         <span className="pt-nom" data-no-translate>{userDisplay(shift.userId).name}</span>
                         <EtatPointage shift={shift} />
                       </div>
-                      <div className="pt-cote"><span className="pt-mot">Prévu</span><BlocPrevu shift={shift} poste /></div>
-                      <div className="pt-cote">
-                        <span className="pt-mot">Pointé</span>
-                        <span className="pt-trois">
-                          <span><small>Arrivée</small>{shift.pointageDebut || '-'}</span>
-                          <span><small>Départ</small>{shift.pointageFin || '-'}</span>
-                          <span><small>Durée</small>{heuresReel ? dureeLisible(heuresReel) : '-'}</span>
-                        </span>
+                      <div className="pt-cotes">
+                        <div className="pt-cote"><span className="pt-mot">Prévu</span><BlocPrevu shift={shift} poste /></div>
+                        <div className="pt-cote">
+                          <span className="pt-mot">Pointé</span>
+                          <span className="pt-trois">
+                            <span><small>Arrivée</small>{shift.pointageDebut || '-'}</span>
+                            <span><small>Départ</small>{shift.pointageFin || '-'}</span>
+                            <span><small>Durée</small>{heuresReel ? dureeLisible(heuresReel) : '-'}</span>
+                          </span>
+                        </div>
                       </div>
                       {clos && <div style={{ color: 'var(--warning-text)' }}>{LIBELLE_CLOS_D_OFFICE}</div>}
                       {aVerifier(shift) && <MarqueAVerifier />}
