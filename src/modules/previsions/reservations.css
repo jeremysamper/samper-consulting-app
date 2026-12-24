@@ -161,14 +161,16 @@
 /* ── La prévision des couverts ─────────────────────────────────────────────────
    Une autre partie de la page, avec les mêmes jours et les mêmes services que
    la semaine : un vide, puis un bandeau bleu pétrole à son titre, disent
-   où elle commence. Ce que dit le calcul se lit dessous, hors du bandeau. En
-   sombre, le bandeau est gris. Au téléphone, les deux services d'un jour sont
+   où elle commence. Ce qui manque au calcul (historique court, météo absente) se
+   lit dessous, hors du bandeau ; rien quand tout est là. En sombre, le bandeau
+   est gris. Au téléphone, les deux services d'un jour sont
    côte à côte, chacun sur sa teinte, puis leur calcul en bandes. */
 .prev-couverts { min-width: 0; margin-top: 56px; font-family: var(--font); }
 .prev-tete { --pan-haut: 18px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 20px; color: var(--text); font-size: var(--t2); line-height: 1.4; }
 html[data-theme="dark"] .prev-tete { --degrade-nuit: var(--carte-soleil); }
 .prev-tete > h2 { margin: 0; font-size: var(--t5); font-weight: var(--g3); line-height: 1.2; }
 .prev-notes { padding-block: 14px; }
+.prev-notes:empty { display: none; }
 .prev-telephone { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 10px; width: calc(100% + 2 * var(--debord, 0px)); margin-inline: calc(-1 * var(--debord, 0px)); }
 .prev-telephone > :first-child { grid-column: 1 / -1; padding-inline: var(--debord, 0px); }
 .prev-telephone:last-child { margin-bottom: calc(-1 * var(--pan-haut)); }

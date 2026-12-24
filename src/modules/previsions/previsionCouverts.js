@@ -43,7 +43,7 @@ export const SEMAINES_MIN = 4;    // en dessous : pas de prévision
 //   - l'écart des deux moyennes dépasse deux erreurs-types (test de Welch,
 //     environ 95 % de chances que l'écart ne soit pas le hasard) ;
 //   - il change la prévision d'au moins 5 %.
-// Sinon la météo s'affiche sans corriger la prévision, et l'écran le dit.
+// Sinon la météo s'affiche sans corriger la prévision.
 export const SEMAINES_EFFET = 12;
 export const JOURS_MIN_PAR_CLASSE = 8;
 export const ECART_MIN_ERREURS_TYPES = 2;

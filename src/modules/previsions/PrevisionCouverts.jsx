@@ -8,7 +8,7 @@ import { formatDateCourte, formatJourSemaine } from '../../utils/dateHelpers.js'
 import { SERVICE_META, SERVICES_AFFICHES, teintesService } from './statutsReservation.js';
 import TeteColonnes from './TeteColonnes.jsx';
 import {
-  construirePrevision, JOURS_MIN_PAR_CLASSE, JOURS_PREVUS, SEMAINES, SEMAINES_EFFET, SEMAINES_MIN,
+  construirePrevision, JOURS_PREVUS, SEMAINES, SEMAINES_EFFET, SEMAINES_MIN,
 } from './previsionCouverts.js';
 import { chargerMeteo, npaDepuisAdresse } from './meteo.js';
 import { useReglagesMaison } from '../../hooks/useReglagesMaison.js';
@@ -325,15 +325,12 @@ function TempsDuJour({ jour }) {
   );
 }
 
-// ── Constats du calcul, en tête du panneau ──────────────────────────────
-const RAISONS = {
-  jours_insuffisants: `effet de la météo non mesurable : il faut au moins ${JOURS_MIN_PAR_CLASSE} jours de pluie ou de neige et ${JOURS_MIN_PAR_CLASSE} jours secs comparables.`,
-  ecart_non_significatif: 'effet de la météo non mesurable : trop peu d\'écart entre jours de pluie et jours secs.',
-  sans_mesures: 'effet de la météo non mesurable : aucune station MétéoSuisse à moins de 25 km.',
-};
-
+// ── Ce qui manque au calcul, en tête du panneau ─────────────────────────
+// Rien quand tout est là : la moyenne, les semaines comptées et l'effet de la
+// météo se lisent en dépliant un jour (phrases retirées à la demande de
+// Jérémy, 24.12.2026).
 function Constats({ prevision, etatPension, relire }) {
-  const { statut, semainesMax, etatMeteo, meteo, effets } = prevision;
+  const { statut, semainesMax, etatMeteo } = prevision;
   const lignes = [];
   if (statut === 'historique_court') {
     lignes.push(<div key="h" style={texteCourant}>{`Pas encore de prévision : il faut au moins ${SEMAINES_MIN} semaines de réservations.`}</div>);
@@ -344,38 +341,12 @@ function Constats({ prevision, etatPension, relire }) {
         <span>Historique court : la moyenne porte sur</span>{' '}{nb(semainesMax)}{' '}<span>{`semaines au lieu de ${SEMAINES}.`}</span>
       </div>,
     );
-  } else {
-    lignes.push(<div key="h" style={texteCourant}>{`Moyenne des mêmes services sur les ${SEMAINES} dernières semaines. La prévision ne descend jamais sous les réservations déjà prises.`}</div>);
   }
 
   if (etatMeteo === 'sans_localisation') {
     lignes.push(<div key="m" style={texteCourant}>Pas de météo : l'adresse de l'établissement ne contient pas de NPA.</div>);
   } else if (etatMeteo === 'indisponible') {
     lignes.push(<div key="m" style={texteCourant}>Météo indisponible. La prévision suit seulement les réservations.</div>);
-  } else if (etatMeteo === 'chargement') {
-    lignes.push(<div key="m" style={texteDoux}>Chargement de la météo…</div>);
-  } else if (meteo && statut === 'prevision') {
-    const parRaison = new Map();
-    for (const svc of SERVICES_AFFICHES) {
-      const e = effets[svc];
-      const cle = e.mesurable ? 'mesure' : e.raison;
-      if (!parRaison.has(cle)) parRaison.set(cle, []);
-      parRaison.get(cle).push(svc);
-    }
-    for (const [cle, services] of parRaison) {
-      const qui = services.length === SERVICES_AFFICHES.length
-        ? null
-        : services.map((s) => SERVICE_META[s].label).join(', ');
-      const phrase = cle === 'mesure'
-        ? 'effet de la météo mesuré sur vos réservations passées, appliqué à la prévision.'
-        : `${RAISONS[cle] || RAISONS.ecart_non_significatif} La météo s'affiche sans corriger la prévision.`;
-      lignes.push(
-        <div key={`e-${cle}`} style={texteCourant}>
-          <span>{qui ? `${qui} :` : 'Pour les deux services :'}</span>{' '}
-          <span>{phrase}</span>
-        </div>,
-      );
-    }
   }
   const pension = phrasePension(etatPension);
   if (pension && !pension.reessayer) {
@@ -388,6 +359,7 @@ function Constats({ prevision, etatPension, relire }) {
       </div>,
     );
   }
+  if (!lignes.length) return null;
   return <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>{lignes}</div>;
 }
 
