@@ -31,13 +31,18 @@
 .haccp-carte:not(.pdf-render-root *) { padding-block: 22px; min-width: 0; }
 .haccp-jour:not(.pdf-render-root *) { gap: 0 !important; }
 .haccp-carte:not(.pdf-render-root *) > div:first-child { font-size: var(--t3) !important; }
-/* Un frigo : sa température et « Relever » devant, son nom à côté. Deux rangs
+/* Un frigo : son nom, puis sa température et « Relever » au bout. Deux rangs
    fixes, le chiffre puis le bouton : un frigo jamais relevé garde la place du
-   chiffre, et tous les boutons d'une rangée sont à la même hauteur. La largeur
-   suit la taille du texte choisie sur l'appareil. */
-.haccp-zone-haut:not(.pdf-render-root *) { flex-direction: row-reverse; justify-content: flex-end !important; gap: 14px !important; }
-.haccp-zone-chiffre:not(.pdf-render-root *) { display: grid !important; grid-template-rows: minmax(calc(var(--t4) * 1.4), auto) auto; align-items: start !important; justify-items: start; width: calc(var(--t4) * 4.9); gap: 0 !important; }
-.haccp-zone-chiffre:not(.pdf-render-root *) > button { grid-row: 2; margin-left: -8px; }
+   chiffre, et tous les boutons d'une rangée sont à la même hauteur. */
+.haccp-zone-chiffre:not(.pdf-render-root *) { display: grid !important; grid-template-rows: minmax(calc(var(--t4) * 1.4), auto) auto; align-items: start !important; justify-items: end; gap: 0 !important; }
+.haccp-zone-chiffre:not(.pdf-render-root *) > button { grid-row: 2; margin-right: -8px; }
+/* Un trait vertical fin entre deux frigos voisins : le chiffre se lit avec le
+   nom qui le précède, jamais avec le suivant. Posé au milieu des 40 px qui
+   séparent deux colonnes ; celui de la première colonne tombe hors de la
+   grille, qui le coupe, quel que soit le nombre de colonnes. */
+.haccp-zones:not(.pdf-render-root *) { clip-path: inset(-6px); }
+.haccp-zones:not(.pdf-render-root *) > [data-haccp-zone] { position: relative; }
+.haccp-zones:not(.pdf-render-root *) > [data-haccp-zone]::before { content: ""; position: absolute; left: -20px; top: 10px; bottom: 10px; width: 1px; background: var(--border); }
 /* L'état du relevé : un picto et l'heure à l'écran, le mot et l'heure dans
    l'export. À l'écran, le mot reste lu par les lecteurs d'écran. */
 .haccp-etat:not(.pdf-render-root *) { position: relative; display: inline-flex; align-items: center; gap: 4px; }

@@ -113,9 +113,8 @@ const ZoneTile = ({ zone, last, today, trend, actif, valeur, choix, canWrite, en
 
   return (
     <div data-haccp-zone={zone.id} style={st.zone}>
-      {/* Le nom, la plage et l'état ; le chiffre et « Relever » à côté. À
-          l'écran, le chiffre passe devant (haccp.css) : sur trois colonnes, il
-          reste collé à son nom. L'export garde l'ordre d'avant. */}
+      {/* Le nom, la plage et l'état, puis le chiffre et « Relever ». À l'écran,
+          un trait vertical sépare deux appareils voisins (haccp.css). */}
       <div className="haccp-zone-haut" style={st.haut}>
         <div style={{ minWidth: 0, flex: '1 1 160px' }}>
           <div style={st.nom}>{zone.nom}</div>

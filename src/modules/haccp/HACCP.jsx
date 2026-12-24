@@ -1093,7 +1093,7 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
               {activeZones.length > 0 && (
                 <section className="bandeau haccp-carte" style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
                   <div style={{ fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)' }}>Frigos et appareils</div>
-                  <div style={hs.zoneGrid}>
+                  <div className="haccp-zones" style={hs.zoneGrid}>
                     {activeZones.map(z => (
                       <ZoneTile
                         key={z.id} zone={z} last={latestByZone[z.id]} today={todayStr} trend={trendByZone[z.id]}
