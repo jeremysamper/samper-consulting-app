@@ -5,135 +5,142 @@ paths:
   - "src/**/*.css"
 ---
 
-# Direction Galet
+# Direction d'apparence : des bandeaux
 
-Direction d'apparence de l'app depuis le 13.11.2026 (elle remplace la direction Office) : fond de page gris froid, cartes blanches à grand rayon et ombre douce, boutons et onglets en pilules, aplat sombre pour l'action principale et pour l'élément choisi, cartes de mise en avant, chiffres grands en graisse normale. Les polices ne changent pas. Les valeurs sont dans `src/styles/app.css` (bloc `:root` et les deux blocs sombres, identiques entre eux). « Galet » est un nom de travail : il ne s'affiche nulle part. Tout écran neuf naît dans cette direction.
+Direction de l'app depuis le 22.12.2026, choisie par Jérémy écran par écran. Elle remplace la direction Galet (cartes blanches flottantes, pilules, cercles) ; ce fichier garde son nom parce que le code et la mémoire y renvoient. Les valeurs sont dans `src/styles/app.css` (bloc `:root`, les deux blocs sombres identiques entre eux, et la section « Bandeaux » en fin de feuille). Le tableau de bord en est le modèle : sa composition est validée, elle ne se retouche pas sans une demande.
+
+## En une page
+- La page est grise (`--bg`). Le contenu se pose sur des bandeaux de toute la largeur de l'écran, jointifs : `--zone`, puis `--ton-doux`. Ni cadre, ni trait, ni ombre, ni bloc qui flotte. Le fond dit où un groupe s'arrête, l'espace et l'alignement font le reste.
+- Un contour veut dire une seule chose : ici, on écrit.
+- Un choix est un mot souligné de 3 px (`--accent-encre`), jamais une pilule pleine.
+- Un seul bouton plein par écran (`Btn primary`), à droite. Le reste est un texte en gras, avec son picto quand il en a un, dans une cible de 44 px au doigt. Exception : un bouton plein par bon au passe.
+- Un état est un point de couleur et son mot (`Etat`). Ce qui va bien ne porte aucun mot de plus.
+- Le damier veut dire « allergènes », et rien d'autre.
+- Les textes sont des phrases simples et complètes, au vous. Aucune phrase n'explique l'écran. Un titre est le nom de la chose, jamais une phrase parlée (`textes.md`, `lint:titres`).
+
+## Refusé par Jérémy, à ne pas remettre
+Bulles et pilules, quatre boutons par ligne, traits partout, éléments flottants, damier hors des allergènes, bandes de titre grises sur les plats, bulle blanche dans la barre du haut, cadres d'onglets, écran « fade », grands aplats pétrole, et ce qui « fait IA » : petit titre parlé (« C'est combien ? », « Ce qu'il faut dire »), petit texte au-dessus d'un titre géant, picto orange par allergène, case grise par quantité, trait coloré à gauche d'un paragraphe, virgule au bout d'une sous-recette, photos de hauteurs différentes, grand bloc vide de couleur, pilule à point. Jamais de photo de marque. La brigade doit avoir envie de lire et voir vite les sous-recettes.
+
+## Fonds : la règle des tons
+Le ton change d'un bandeau à l'autre, jamais d'une case à l'autre.
+- Index de liens ou de petites fiches (`.grille`, `.accueil-grille`) : un seul bandeau uni, le fond sur le conteneur. Au téléphone, une fiche par bandeau, un ton sur deux.
+- Grille de temps, mosaïque des plats, liste de saisie à deux de front : un ton par rangée (`.quadrille`).
+- Deux panneaux de front (`.paire`) : le même ton dans la rangée, l'autre à la rangée suivante.
+- Liste ou tableau (`.bandes`, `.tableau`, `.grid-table-scroll`) : une ligne sur deux.
+- Les gestes et les valeurs d'une fiche n'ont pas de fond à eux : à gauche, sous leur texte ou devant lui.
+- Les tuiles d'un accueil de module sont un bandeau de la pile comme un autre, jointif. Deux voisins du même ton se règlent par `--ton` sur l'un des deux, jamais par un espace.
+- Deux cases voisines du même ton : `box-shadow: 1px 0 <même couleur>`, sinon un trait fin paraît entre elles.
+- Une rangée impaire à deux colonnes : la dernière case prend la largeur, `grid-column: 1 / -1` et `padding-right: calc(50% + retrait)`.
+- Liste à cocher dans une fenêtre, bon du passe, colonne d'étapes posée sur le gris : unies.
+- Allergènes : damier de `--zone` et `--damier` (`.al-case`, `.choix-al`, `ChoixAllergenes`).
 
 ## Échelle
-- Tailles de texte : `--t1` 12 px, `--t2` 14, `--t3` 17, `--t4` 20, `--t5` 24, `--t6` 29. Rien sous 12 px.
-- Graisses : `--g1` 400, `--g2` 500, `--g3` 600. Jamais 700 ni plus. Titre de page ou d'écran en `--g2`, titre de carte en `--g3`. Chiffre mis en avant : `--font-num`, graisse `--g-chiffre` (400), taille `--t5` ou `--t6`, zéro simple, avec son libellé en `--t1` ou `--t2` et `--text3`.
-- Rayons : `--r-sm` 10 px (case, pastille carrée), `--r` 14 px (champ, tuile intérieure, ligne en bouton, menu flottant), `--r-lg` 20 px (carte, tuile d'accueil), `--r-xl` 24 px (fenêtre, carte de mise en avant), `--r-full` (bouton, onglet, étiquette). Une pilule ne tient que sur une ligne : un bouton en bloc (tuile, ligne de liste, bouton à plusieurs lignes) prend `--r` ou `--r-lg`.
-- Hauteurs : contrôle `--controle` (40 px), cible de 44 px au doigt, ligne de liste `--ligne-aeree` (48 px) là où les gestes de l'écran tiennent aux trois postes, `--ligne` (44 px) sinon. Un bouton à picto seul est un cercle de 40 px dans une cible de 44 px.
-- Marge de page : `--marge` (24 px, 32 px dès 768 px de large). Elle est lue par la coque seule (`AppLayout.jsx`), jamais par un module.
-- Préférences de l'appareil (Réglages > Cet appareil > Apparence, 15.11.2026) : taille du texte, densité, couleur des actions, animations réduites, contraste renforcé. Elles se posent en attributs sur `<html>` (`data-texte`, `data-densite`, `data-accent`, `data-mouvement`, `data-contraste`) et ne changent que des jetons (`--t1` à `--t6`, `--controle`, `--ligne`, `--ligne-aeree`, `--marge`, `--accent`, `--on-accent`, `--nav-active`, encres secondaires et filets), dans la section « Préférences de l'appareil » d'`app.css`. Un écran qui écrit ses tailles, ses hauteurs et ses couleurs par les jetons suit la personne sans une ligne de plus ; une taille écrite en pixels ne suit pas. Une préférence neuve s'inscrit dans `services/preferencesAppareil.js`, avec sa variante sombre et sa remise à l'origine dans `.pdf-render-root`.
+- Tailles : `--t1` 12 px, `--t2` 14, `--t3` 17, `--t4` 20, `--t5` 24, `--t6` 29. Rien sous 12 px. Un champ écrit en 16 px au téléphone (Safari agrandit la page en dessous).
+- Graisses : `--g1` 400, `--g2` 500, `--g3` 600, jamais 700 (un `<b>` nu vaut 700 : lui donner `--g2` ou `--g3`). Chiffre mis en avant : `--font-num`, `--g-chiffre`.
+- Chiffres d'un bandeau (`.esp-chiffres`, `.esp-reperes`) : en colonnes régulières sur la largeur, tous posés sur la même ligne, 8 px entre un chiffre et son mot, 16 px sous le titre ; jamais tassés à gauche. Au téléphone, le total prend sa ligne et ses parts la suivante.
+- Rayons : `--r`, `--r-lg` et `--r-full` 8 px, `--r-sm` 6, `--r-xl` 12 (fenêtre). `--r-rond` pour ce qui est rond par nature : une personne, un compteur, un interrupteur, une chaise du plan, un graphique.
+- `--sh` est vide. `--sh-lg` pour ce qui flotte vraiment : fenêtre, menu, message.
+- Hauteurs : `--controle` 40 px, 44 px au doigt, `--ligne-aeree` 48 px, rangée 56 px.
+- Largeur de page : une colonne de 1780 px (`LARGEUR_CONTENU`), la marge `--marge` lue par la coque seule. `--debord` est ce qu'un bandeau déborde pour toucher le bord : toujours égal à la marge, 0 dans une fenêtre. Une page bord à bord (`PAGES_BORD_A_BORD`) pose ses bandeaux elle-même et remet son texte dans la marge par `--bord-page`.
+- Un bouton texte au bord d'une rangée s'aligne sur la marge : retrait de -8 px, déjà dans `app.css`.
+- Les préférences de l'appareil (taille, densité, couleur des actions, animations, contraste) ne changent que des jetons : un écran qui lit les jetons les suit sans une ligne de plus.
 
-## Jetons par rôle
-- Fond de page `--bg` ; carte, champ, fenêtre : `--surface` (`--zone` pour une carte). `--surface2` vaut la surface : jamais pour dire un état.
-- Carte : fond `--zone`, rayon `--r-lg`, ombre `--sh`, filet `--rule-soft` d'un pixel (il porte la carte en thème sombre). Entre deux cartes : 24 px, 16 px au téléphone si les gestes le demandent.
-- Action principale : fond `--accent`, texte `--on-accent`. Bouton secondaire : `--btn-fond`, `--btn-texte`, contour `--btn-bord`.
-- Ce qui est choisi. Une pilule choisie (onglet, filtre, puce, créneau, entrée de menu) est un aplat sombre : fond `--accent`, texte `--on-accent`. Une ligne choisie dans une liste et un survol sont en `--selection`, avec `--text`. L'aplat sombre dit l'action principale et le choix en cours ; il ne sert jamais de décor.
-- Champ : contour `--champ-bord`, fond `--surface`, rayon `--r`. Un bord d'état (quantité comptée, erreur) garde sa couleur.
-- Groupe de pilules, tuile intérieure, cercle d'un picto : `--piste`.
-- Cartes de mise en avant : `--carte-nuit` (avec `--carte-nuit-texte`, `--carte-nuit-doux`, `--carte-nuit-tuile`, et `--carte-nuit-succes`, `-info`, `-alerte`, `-danger` pour un trait de graphique), `--carte-soleil` et `--carte-ciel` (avec leur `-texte`). Par écran : au plus une carte nuit et deux cartes pastel. Elles portent un résumé ou des chiffres, jamais un état. En thème sombre, la carte nuit est une teinte pétrole plus claire que les cartes, et ses tuiles sont plus sombres qu'elle : elle se détache du fond sans changer de rôle.
-- Ombres : `--sh` pour une carte, `--sh-lg` pour ce qui flotte (fenêtre, menu, tiroir). Aucune autre ombre.
-- Marqueur du jour et repères au trait : `--onglet`. Texte qui portait l'accent : `--lien` ou `--text`.
-- Toast ou bandeau sombre : `--toast-fond` et `--toast-texte` ; le statut est porté par le picto (`--toast-succes`, `--toast-danger`, `--toast-alerte`).
-- Statuts, services, caisse, IA : leurs jetons d'avant (`--success-*`, `--danger-*`, `--warning-*`, `--info-*`, `--svc-*`, `--caisse-*`, `--ai-*`). Un statut se dit par un point de couleur et un texte lisible, ou par ses jetons de fond et d'encre. Un marqueur d'état peut changer de couleur, il ne disparaît pas.
+## Jetons
+- Fonds : `--bg` page, `--zone` premier ton, `--ton-doux` second ton, `--zone-demi` entre les deux, `--damier` allergènes seulement, `--piste` survol d'un picto ou d'une touche, `--selection` survol et ligne choisie.
+- Encres : `--text`, `--text2`, `--text3`, `--lien`, `--icone`. `--accent-encre` pour un trait de choix ou un repère : en sombre l'aplat `--accent` est moyen, l'encre est claire.
+- `--qr-fond` et `--qr-encre` pour un QR et pour tout trait posé sur du papier : foncé sur clair, en sombre aussi.
+- `--cx-*` : la page de connexion et la borne de pointage, elles seules. `--barre-*` : la barre des espaces, elle seule. `--nav*` : la coque seule (`lint:on-color`).
+- Un jeton de couleur neuf a ses valeurs dans `:root`, dans les deux blocs sombres, et son miroir dans `THEME_VAR_OVERRIDES` (`src/design/brandTokens.js`).
 
-## Interdits
-- Lire `--nav*` hors de la coque (`src/layouts/AppLayout.jsx`, `src/components/nav/`, règles `.sc-nav-*` et `.nav-organizer*`). `--nav-active` et `--nav-text-active` sont l'aplat et l'encre de l'entrée choisie du menu : ils ne servent ni au survol ni au texte courant. Un texte blanc littéral sur `--nav` est refusé par `npm.cmd run lint:on-color`.
-- Couleur en dur, `gradient(` écrit hors des jetons de dégradé (voir « Dégradés légers »), `blur(`, `text-shadow`, `uppercase`, `backdrop-filter` autre que `none`, halo coloré, émoji. Une ombre écrite autrement que par `--sh` ou `--sh-lg`. Seule exception : le voile des fenêtres bloquantes (voir « Fenêtres »).
-- Une règle globale qui reprend une couleur ne vise que la valeur neutre nommée (`--border`, `--border2`), jamais tout élément qui porte la propriété.
-- Un jeton de couleur nouveau sans son miroir dans `THEME_VAR_OVERRIDES` (`src/design/brandTokens.js`), ou sans ses deux valeurs sombres identiques.
-- Appliquer la direction dans une vue capturée en PDF : `.pdf-render-root` garde les rayons de 8 px et les couleurs de marque, un export sort identique au pixel.
-- Restyler le Spa, le KDS, la FAQ ou la réservation d'un soin (`src/reservation/ReservationEnLigne.jsx`, `GuideIntegration.jsx`), qui gardent leur système. La réservation d'une table (`ReservationTable.jsx`, `reservationTable.css`, `public/widget-table.js`) suit la direction depuis le 17.11.2026, avec ses jetons `--t-*` recopiés d'`app.css` (page autonome, sans `app.css`).
+## Bandeaux de couleur
+Gardés « de temps en temps » à la demande de Jérémy : une rangée par écran au plus, jamais dans une fenêtre, jamais sans une donnée réelle.
+- Jaune (`soleil`) : un volume, en barres. Bleu (`ciel`) : une répartition, en demi-arc, ou le récapitulatif chiffré d'un devis ou d'un plat. Pétrole (`nuit`) : ce qui attend un geste, en liste de deux colonnes. Blanc entre les deux : une liste courte.
+- `BandeCouleurs`, `CarteCouleur` et `BandeauGestes` (`src/components/ui/Couleurs.jsx`). Au téléphone, les chiffres seuls, deux de front ; `.couleurs--pile` garde les graphiques.
+- Un montant au pied d'un arc s'écrit sans « CHF ». Dans le pétrole, `Btn primary` prend tout seul l'encre inversée en clair, et garde la couleur des actions en sombre : aucun aplat blanc en sombre.
+- Un graphique est muet : son nombre est écrit à côté, dans son nœud `data-no-translate`.
 
-## Dégradés légers
-Depuis le 19.11.2026, à la demande de Jérémy (un visuel agréable et pas trop agressif), deux familles de dégradés, et elles seules :
-- `--ambient`, lu par `body` seul : deux lueurs très légères en haut de page (sable de la marque et aqua en clair, pétrole et un soupçon de sable en sombre), tailles en `vw` et `vh`.
-- `--degrade-nuit`, `--degrade-soleil`, `--degrade-ciel` : le fond des cartes de mise en avant, posé par `CarteAvant` et `carteAvantStyles` (`src/components/ui/index.jsx`) avec la teinte plate en repli. Un seul sens (135 deg), départ un ton plus clair en haut à gauche, arrivée sur la teinte de la carte. Le texte garde 4,5:1 au point le plus clair.
-Jamais de dégradé sur un texte, un bouton, une pastille, un statut, une ligne de liste ni une carte blanche. Un dégradé neuf est un jeton de ces deux familles, dans les trois blocs d'`app.css` et dans `THEME_VAR_OVERRIDES` en aplat (un export reste plat).
+## Pièces communes
+Dans `src/components/ui/`, sauf mention. Aucun module ne redessine la sienne.
+- `Btn` : `primary`, `ghost` (défaut), `danger`, `success`, `tab` et `tabActive` pour un choix. Un texte composé tient dans un seul `<span>`.
+- `Rangee({ titre, detail, droite, geste, avant, onClick, brut })` : une ligne. Une ligne qui a sa fiche s'ouvre en la touchant, sans « Modifier » répété. Un `<select>` au bout d'une ligne se lit comme un texte.
+- `GroupeListe` (titre, outils, `.bandes`), `Compte` (titre et nombre), `Precisions` (d'où vient un chiffre, replié), `Etat`, `Encadre`, `CarteRepere`, `BoutonFleche`, `NavPeriode`, `Anneau`, `Arc`, `Barres`.
+- `ChampRecherche` : une recherche se voit, sans loupe à déplier quand elle a sa place. `ChoixFiltre` (`court`, `brut`) : un filtre par dimension. `SegmentedTabs` : des mots soulignés ; un troisième niveau d'onglets devient une liste (`deroulant`).
+- `GestesTete` (`GestesTete.jsx`) : les gestes rares d'un écran, avec « Régler ce module ». Au téléphone ils vont dans le « … » de la barre du haut : un seul « … » par écran. Un geste seul ne se cache pas, il s'écrit.
+- `BoutonActions` : les gestes rares dans un menu. Deux gestes rares sur une ligne : un seul « … » (`className="picto"`, `MoreHorizontal`). Un seul « Exporter » par écran, qui propose les formats.
+- Ailleurs dans `src/` : `ListeTriable` (poignée et flèches) et `Pas` (moins, nombre, plus) dans `modules/caisse/` ; `Interrupteur` et `LigneInterrupteur` (`onChange` reçoit l'événement) dans `modules/roles/` ; `ChoixAllergenes` dans `components/fiches/` ; `PhotoUploader` (photo nue, `picto` pour le signe seul) dans `modules/consultant-tools/` ; `AccueilModule`, `EcranTache` et `EnTeteSection` dans `components/parcours/`.
+- Corbeille ou croix répétée sur chaque ligne : `.picto.picto--danger`, grise, rouge au survol, nommée par `aria-label`.
+- `activable(fn)` (`modules/planning/ShiftCell.jsx`) : une ligne qui s'ouvre au toucher s'ouvre aussi au clavier.
+- Un composant partagé importe lui-même sa feuille de style : sans elle, il n'est juste que sur les écrans déjà passés par le module qui la charge.
+- Un bouton éteint garde son nom : l'explication s'écrit à côté, pas à la place du nom.
 
-## Coque
-- Catégories du menu (01.12.2026) : les modules sont rangés en cinq catégories fixées par `moduleConfig.js` (`CATEGORIES_MENU` : Cuisine, Salle, Administratif, Hôtel, Consultant), le tableau de bord en tête (picto compteur `Gauge`, son nom sous son cercle dans le rail comme une catégorie, sur deux lignes, 05.12.2026) ; un seul composant les rend aux trois coques (`MenuCategories.jsx`). Sans fond ni cadre (capsules refusées le 02.12.2026 : « gros boutons ») : dans le rail et la barre, une catégorie est un cercle sur `--piste`, son nom en petit dessous (`--t1`, `--text3`), un anneau `--nav-active` quand elle est dépliée ; dans le menu à libellés, un titre avec chevron. Les modules de la catégorie dépliée sont posés sur un fond `--selection` qui déborde de 4 px autour des cercles, au rayon de 26 px (concentrique aux cercles et aux pilules ; à la tablette, la largeur des libellés), pour savoir à quelle catégorie appartient un module (04.12.2026, à la demande de Jérémy, `.sc-menu-modules`, `.sc-barre-modules`) ; pas de fil vertical sur son bord (retiré le 05.12.2026 : « ça fait bizarre ») ; sur ce fond, le survol d'un module passe en `--piste`. Une seule dépliée à la fois (`useCategorieOuverte`, `sc_nav_categorie`) ; ses modules sortent l'un après l'autre (`.sc-nav-deplie`). Pas de menu flottant.
-- Menu de l'ordinateur : un rail d'icônes de 76 px par défaut (un cercle par catégorie et son nom dessous, puis un cercle de 44 px par module sur `--surface` quand elle est dépliée, l'entrée choisie en aplat `--nav-active`, le libellé du module gardé pour le lecteur d'écran et en infobulle). Le bouton placé à gauche du titre le déplie en menu à libellés de 234 px, Ctrl ou Cmd + B aussi. Une seule structure de ligne dans les deux états (`.sc-menu-*` d'`app.css`, 02.12.2026) : le cercle ne bouge pas, seule la largeur change, en `--mvt-menu` (210 ms) ; le libellé, sur une ligne, arrive en fondu une fois la place presque là et part d'un coup au repli ; le chevron d'une catégorie s'échange en fondu au rythme du dépli, dont les modules entrent ensemble. Le choix est gardé sur le poste dans `sc_menu_deplie` (`'1'` déplié), que la coque seule écrit (la section Menu et gestes des réglages passe par elle, `ShellContext`, `reglages.menu`). La coque pose `--largeur-menu` (76 ou 234 px) : ce qui est fixe en bas d'écran s'y cale.
-- Barre du haut : à gauche le bouton du menu, le titre de la page et l'établissement en pilule ; à droite trois groupes séparés par un trait vertical d'un pixel (`.app-bar-sep`) : la recherche (`.app-bar-recherche`, « Aller à un module » et son raccourci, repliée en cercle sous 1180 px), la langue et le thème ; la messagerie et les alertes ; le compte : pastille, nom et rôle (`.app-bar-compte-nom`, masqué sous 1280 px). Les outils sont transparents au repos (02.12.2026) : un cercle de 40 px en `--selection` au survol, dans une cible de 44 px (`.app-bar-btn`), un contour net au clavier. Le pied du menu ne porte que les réglages.
-- Téléphone, barre du haut : l'Accueil, le titre et l'établissement, puis un menu secondaire « Langue et thème » (`MenuAffichage`), la messagerie et les alertes. La tablette garde la langue et le thème en ligne.
-- Téléphone : la coque tactile garde son accueil en tuiles et sa barre du haut ; elle n'a pas de rail.
-- Tablette (mode `tablette`, les deux orientations, depuis le 26.11.2026 à la demande de Jérémy : plus de grille de modules) : une barre latérale de 88 px à gauche, sous la barre du haut tactile. Les catégories du menu de l'ordinateur, un cercle chacune et son nom dessous, la catégorie dépliée montrant ses modules, chacun un cercle de 44 px sur `--surface` avec son libellé court dessous (deux lignes au plus), l'entrée choisie en aplat `--nav-active` ; la liste défile. Les Réglages au pied, sous un filet, toujours en vue, comme à l'ordinateur. L'accueil de la tablette après la connexion est le tableau de bord (`pageAccueil`), comme à l'ordinateur ; le bouton Accueil de la barre du haut ouvre la grille des modules (`AccueilTactile`, page `accueil`, 27.11.2026), sans barre latérale. Le KDS et la Caisse (27.11.2026) ne sont pas dans la barre : ce sont deux pilules de la barre du haut, à côté du bouton Accueil (`MODULES_BARRE_HAUT`), la pilule du module ouvert en aplat `--accent`. Pas de barre latérale sur le KDS ni sur la Caisse, qui gardent toute la largeur (`PAGES_SANS_RACCOURCIS`). La coque pose alors `--largeur-menu` à 88 px.
-- Plein écran demandé par un module (`setPleinEcran` du `ShellContext`, la caisse seule aujourd'hui) : la coque retire sa barre du haut, ses raccourcis et le menu de l'ordinateur tant que la page qui l'a demandé est à l'écran. La caisse s'ouvre dans la coque et bascule au cercle « Plein écran » du plan et de l'écran de commande ; le choix vaut pour la visite.
-- Le rail demande de lire une infobulle pour nommer un module : c'est le seul geste que la composition ajoute, il s'efface en dépliant le menu une fois.
+## Classes d'`app.css`
+- Pile d'un écran : `.pile`, `.pile-tete` (le nom et l'action, posés sur la page), `.bandeau`, `.doux`, `.paire`, `.paire--large`, `.groupe`.
+- Listes : `.bandes`, `.rangee`, `.rangee-gestes`, `.tableau` (`.num`, `.total`), `.grid-table-scroll` et `--fiches` (sous 900 px, chaque ligne devient une fiche ; ses cellules se nomment par `data-col`).
+- Choix : `.mots`, `.cases` (cases à cocher en colonnes), `.touches` (cases à toucher vite : montants, couverts, articles ; `--n` de front).
+- Données d'une fiche : `.donnees`, le nom à gauche, la valeur alignée.
+- Textes : `.phrase` (vide, chargement, explication), `.lien-geste`, `.bandeau-alerte` (une lecture a échoué, l'écran tient encore), `.bandeau-geste` (ce que l'on fait des lignes cochées ; la case « tout » est dans l'entête du tableau), `.barre-bas` (choix et geste au pied de l'écran).
+- Fenêtre en bandes : `.fenetre-bandes`.
+
+## Écran d'un module
+- Squelette : `.x-page` (conteneur de requêtes) puis `.pile` puis `.pile-tete` et ses bandeaux. La feuille du module règle l'ordre par largeur de conteneur, jamais par largeur de fenêtre. Jamais de fond sur la racine d'un écran en bandeaux : les fonds sont peints derrière (`::before`, `z-index: -1`), un fond de racine les cache.
+- Une seule barre de commandes : les onglets, le filtre, la recherche et l'action sur la même ligne, collés au contenu. Aucun contrôle seul sur sa ligne.
+- Une tâche s'ouvre par `EcranTache` : « Retour », le nom, l'action. Son bouton principal s'écrit `<Btn variant="primary"><Plus size={18} strokeWidth={1.75} aria-hidden="true" /><span>Ajouter…</span></Btn>` : au téléphone, il ne garde que son signe, 44 px, à côté du nom.
+- Au téléphone, la tête d'un écran tient sur une rangée (`.tete-courte`) : ce que l'on choisit à gauche, le bouton plein à droite, son signe seul quand le mot ne tient pas.
+- Une tête qui reste en haut écrit `top: calc(-1 * var(--haut-page, 0px))` : la coque pose `--haut-page`.
+- Deux colonnes à la tablette et à l'ordinateur quand une liste ouvre un détail (Fiches salle, Rôles, Réglages, Messages). La colonne blanche est collante : `top: calc(-1 * var(--marge, 24px))`, `max-height: calc(100dvh - var(--app-header-h, 60px))`. C'est `<main>` qui défile.
+- Au téléphone, dans une ligne : un état long passe sous le texte, un seul geste reste au bout. Une partie droite qui ne rétrécit pas écrase le texte lettre par lettre sans rien faire déborder : le balayage le mesure (`serre`).
+- Un tableau d'import, une carte de prix : au téléphone, les colonnes de prix passent sous le nom.
+- Un nombre et son mot passent par `enNombre` (`hebergement/hotelUi.jsx`) ; zéro se dit par une phrase entière (« Aucune arrivée »), jamais « 0 arrivée ».
+- La couleur d'un établissement se pose par `data-couleur-maison`, jamais en fond d'un texte.
+- Un vide dit ce qui manque et le geste qui le comble. Une lecture en échec n'est pas un vide.
+- Rien de choisi d'office quand la personne vient chercher quelque chose (Fiches salle : aucune fiche ouverte au départ).
+- Un champ d'éditeur ne montre son contour qu'au toucher quand la page est faite pour être lue (fiche recette, devis, carte digitale). Un champ figé se lit comme un texte.
 
 ## Fenêtres
-- Voile des fenêtres bloquantes (02.12.2026, à la demande de Jérémy) : le fond de la palette « Aller à », l'arrière-plan assombri et flouté (`backdrop-filter: blur(3px)`), la fenêtre nette par-dessus, avec un voile plus sombre sans `backdrop-filter`. Une seule règle d'`app.css` (« Voile des fenêtres bloquantes ») : les classes `.modal-sheet-overlay`, `.modal-full-overlay`, `.cmdk-overlay`, `.voile-fenetre` pour un voile neuf écrit à la main, et les voiles d'avant écrits en ligne. Un menu, une infobulle, un éditeur posé dans la page n'ont pas de voile. Le Spa et le KDS gardent le leur.
-- Focus : `installerFocusFenetres()` (`src/utils/focusFenetres.js`, installé au démarrage) pose le focus dans toute fenêtre modale à son ouverture, le garde dedans au clavier et le rend au contrôle qui l'a ouverte. Une fenêtre neuve porte `role="dialog"` et `aria-modal="true"` (ou les classes partagées) et n'a rien à écrire de plus.
+- `Fenetre({ id, titre, sousTitre, onClose, largeur, children, pied, titreMasque, zIndex, brut })`, styles `st` et `fen` (`fenetreStyles.js`). Titre et pied collés, le corps défile. Au téléphone, une feuille d'un bord à l'autre.
+- Pied : « Gérer » ou « Supprimer » à gauche, « Annuler » et l'action à droite. Une confirmation se fait sur place, dans le pied ou sur sa ligne (« Annuler », « Supprimer »), pas dans une deuxième fenêtre. Quand un formulaire s'ouvre dans la fenêtre, le pied suit le geste ouvert et propose « Revenir ».
+- Un ancêtre à `container-type` ou `isolation` retient un élément fixe : une fenêtre écrite à la main dans un écran de module se rend dans `<Portail>` (`src/components/ui/Portail.jsx`), jamais par `createPortal` seul. Un module quitté reste monté : `Portail` cache sa fenêtre avec lui et la rend au retour, avec ce qui y était écrit.
+- Un écouteur du clavier posé sur le document ou la page se tait quand son écran n'est plus affiché (`usePageActive()`, `components/parcours/pageActive.js`). « Une fenêtre est-elle ouverte ? » se demande par `fenetreOuverte()` (`components/ui/fenetreOuverte.js`), qui ne compte que celles qu'on voit.
+- Une fenêtre ne montre que des champs que l'écriture enregistre.
+- La fermeture n'est jamais bloquée pendant une écriture.
 
-## Composition d'un écran
-Le tableau de bord (`src/modules/dashboard/`) est l'écran de référence ; un écran recomposé reprend sa grammaire.
-- Le titre de l'écran est posé sur la page, en grand (`--t6`, `--g2`), sans carte autour.
-- Une rangée de repères : de petites cartes blanches (`CarteRepere`), trois de front, le picto dans son cercle, le chiffre, sa phrase, un détail. Le picto se retire quand la carte devient étroite.
-- Au plus une carte nuit à tuiles (`CarteAvant ton="nuit"`, tuiles de `carteAvantStyles('nuit').tuile`, un `Anneau` par tuile) et deux cartes pastel, chacune avec un graphique simple (`Barres`, `Arc`). Un `BoutonFleche` en haut à droite d'une carte mène au module, pour le rôle qui peut l'ouvrir.
-- Les listes sont des cartes blanches (`Panneau`), leurs lignes séparées par un filet `--rule-soft`.
-- Un graphique est muet : le nombre se dit par un texte posé à côté, dans son nœud `data-no-translate`. Une carte ne lit que des données déjà chargées par l'écran et n'en invente aucune ; sans donnée, elle n'est pas rendue.
-- La mise en page suit la largeur du conteneur de l'écran (requêtes de conteneur), jamais celle de la fenêtre : le rail et le menu déplié ne donnent pas la même place. Paliers du tableau de bord : 560, 760, 1080 et 1240 px. Entre 760 et 1079 px, la carte nuit reste à côté de la liste et les deux pastel passent côte à côte dessous.
-- Au téléphone, les trois cartes s'empilent et allongent la page d'un écran environ : à peser écran par écran avant de les reprendre.
+## Réglages
+Une page, deux colonnes : les rubriques à gauche, la section à droite, une recherche. Une section est une suite de lignes (`Ligne`, `LigneInterrupteur`), avec `Case`, `DuAu`, `ChoixPilules`, `PareilPour`, `EnTeteSection`. Une liste à ordonner ouvre chaque ligne dans sa fenêtre. Une semaine type est un tableau d'une ligne par jour et un « Pareil pour… ». Une couleur se choisit dans un nuancier.
 
-### Écran d'un module
-Six règles tirées du lot 2 (HACCP, commande, pertes, mise en place), dont les écrans servent d'exemple (`haccp.css`, `commande.css`, `pertes.css`, `mep.css`).
-- Ordre d'un accueil : à l'ordinateur, repères puis carte nuit et tuiles côte à côte ; au téléphone et à la tablette étroite, l'entrée de la tâche principale et les tuiles d'abord, les repères ensuite.
-- Au téléphone, les repères qui répètent la carte nuit ne sont pas rendus ; il en reste deux au plus, sur une ligne.
-- Sur une carte nuit, l'action principale s'écrit à l'encre inversée : fond `--carte-nuit-texte`, texte `--carte-nuit`. Un bouton secondaire y est une pilule au contour `--carte-nuit-doux`.
-- Une barre d'avancement devient un `Anneau` quand elle dit une part faite ; son compte reste écrit à côté.
-- Un écran recomposé pose sa grille sur un enfant de son conteneur de requêtes (`.x-page` porte `container-type`, `.x-grille` porte la grille) : une requête de conteneur ne règle pas le conteneur lui-même. Le conteneur ne contient aucune fenêtre du module en position fixe.
-- Dans une zone capturée en PDF, rien ne change en style en ligne. Une carte s'y écrit par une classe de la feuille du module, exclue de la capture (`:not(.pdf-render-root *)`). Aucun `div` n'est ajouté comme enfant direct de la zone (la feuille d'export lui donne une marge) : une enveloppe s'écrit en `section`, ou hors de la zone. L'export se prouve joué avant et après, par empreinte de bande. Une zone imprimée par `printElement` (fenêtre d'impression sans la feuille de l'app) se traite de même, et sa carte porte `data-cadre`.
+## Écrans à part
+- Barre des quatre espaces, accueils d'espace : `src/utils/espaces.js` (`ACCUEIL_ESPACE`, `REPARTITION`), `src/layouts/CoqueEspaces.jsx`. Un module partagé reste une seule page. Repliée, la barre n'a pas de texte : chaque entrée a son dessin (`moduleIcons.js`, `iconesEspaces.js`), jamais deux fois le même dans un espace, et la pastille se range à côté.
+- Cartes & Recettes : mosaïque de plats, un ton par rangée, sous-recettes écrites sous le plat. Fiche recette : la photo, puis « Avec » et « Sans », une sous-recette par bande.
+- Fiches salle : la liste à gauche, le volet à droite (damier des allergènes, puis la fiche). L'ouverture est dans `ouvertureFiche.js`.
+- Caisse : pas de marge, un choix à toucher vite est une touche. KDS : un bon par colonne, uni, son bouton plein. Borne et connexion : jetons `--cx-*`, bouton principal en pilule selon les maquettes de Jérémy.
+- Plan de salle : les tables gardent leurs formes, le trait est `--plan-trait`.
+- Spa, KDS et réservation d'un soin dans l'app suivent la direction. La FAQ, en pause, garde la sienne.
 
-Règles versées à la clôture (14.11.2026), tirées des lots 3 à 8 :
-- Un accueil dont les tuiles portent déjà leurs nombres ne rend pas sa rangée de repères au téléphone : les tuiles suffisent, la page ne s'allonge pas. La rangée apparaît dès 560 px de contenu, sous les tuiles, et remonte en tête dès 760 px. Les repères redisent les nombres des tuiles, avec leurs mots : aucun libellé neuf.
-- Un accueil à plus de six tuiles ne range pas ses tuiles sur deux colonnes à côté de la carte nuit à la tablette : elles prennent la largeur et la carte vient dessous. Côte à côte dès 1080 px de contenu (8 et 4 colonnes).
-- Une liste se pose dans une carte blanche à filets doux : les lignes portent leur filet en style en ligne, la dernière le perd par la feuille du module (`> :last-child`). Une ligne en bouton est transparente, sans rayon, pleine largeur.
-- La carte du tableau de bord (`Carte` de `tableauUi.jsx`) ne porte pas `data-cadre` et s'aplatit hors de lui : un module passe par `Panneau` ou par sa propre carte.
-- Un objet de styles exporté par un module peut être lu ailleurs : avant de le reprendre, chercher ses lecteurs sur `src/` et déclarer les écrans d'ailleurs qu'il change.
-- Une carte posée autour d'un écran monté (section des réglages, écran d'un autre module) lui retire la largeur de son retrait : vérifier d'abord les grilles en `auto-fit` ou `auto-fill` de l'écran monté. Une carte imbriquée garde son filet et perd son ombre, sauf si elle est un bouton.
+## Pages vues par les clients
+- `/table`, `/reserver` et son guide (`src/reservation/`), `/commande`, `/chambre`, `/carte` : pages autonomes, sans `app.css` ni traducteur. Elles lisent `src/publique/` : `pagesPubliques.css` (jetons recopiés d'`app.css`, tenus par `jetons.test.mjs`, et classes `.pub-*`), `pieces.jsx` (en-tête, étapes, champ, réglage d'une quantité, pied), `reservation.jsx` (jours, heures, coordonnées, récapitulatif), `jours.js`, `contact.js`, `page.js`.
+- Mêmes bandeaux que l'app. Le client vient une fois : un choix y est toujours une touche, jamais un mot souligné, sauf une étape, une langue ou une carte. Les questions s'adressent à lui (« Quel jour ? »).
+- Une page change de couleurs en redéfinissant ses jetons, jamais ses règles : le spa dans `soin.css` (sur `.soin`), la carte dans `carte.css`. La couleur du site d'un client passe par `accentDuSite`, qui la garde lisible.
+- Une lecture en échec se dit et propose « Réessayer » ; elle ne passe jamais pour « complet ».
+- Boutons posés sur les sites (`public/widget-table.js`, `widget-spa.js`, `widget-carte.js`) : rayon de 8 px, fenêtre de 12 px, ni ombre sous le bouton, ni flou. Ils tournent chez les clients : leurs attributs, leurs messages et leurs origines admises ne changent pas.
+- `/menu/<espace>` (`src/carteDigitale/pageCarte.js`) garde sa carte de papier, choisie par Jérémy le 16.12.2026.
+- `public/confidentialite/` : l'apparence suit, le texte juridique ne change que sur sa demande.
 
-## Tableau de bord en widgets
-Depuis le lot W (14.11.2026), le tableau de bord est une grille de widgets que chacun compose, comme l'écran d'accueil d'un téléphone : ajouter, retirer, déplacer, changer de taille. La disposition suit la personne d'un appareil à l'autre.
-- Registre : `widgets/catalogue.js` décrit chaque widget sans JSX (id, nom, description, famille, `page` ouverte au toucher, tailles, taille d'origine par poste, garde `visible(ctx)`) ; `widgets/registre.js` y ajoute picto et composant (`widgets/Widgets.jsx`). `TableauDeBord.jsx` ne nomme aucune carte : il lit les données, pose les gardes d'avant dans `ctx` et rend la grille. Un widget neuf entre par le catalogue, avec un test dans `widgets/dispositionLogique.test.mjs`.
-- Modèle : une liste ordonnée `{ id, taille }` par poste (ordinateur, tablette, téléphone), sans position libre. Grille de `tableau.css` : deux colonnes au téléphone et sous 760 px de conteneur, quatre au-dessus, `grid-auto-flow: row dense`, rangée minimale de 148 px au téléphone et de 132 px ailleurs, que le contenu fait grandir. Tailles : petit 1 sur 1, moyen 2 sur 1, grand 2 sur 2, pleine largeur à la hauteur du contenu.
-- Un widget ne défile jamais et ne coupe aucun texte de donnée : une liste borne ses lignes selon sa taille et finit par « Voir tout » vers le module (ou par le dépli d'avant, « Voir N autres points »). Un toucher hors de ses boutons ouvre sa `page` pour qui y a droit.
-- Disposition d'origine : `origine(poste, ctx)`, fonction pure, les cartes d'aujourd'hui dans le même ordre de lecture, au plus une carte nuit et deux pastel ; au téléphone, une seule carte de mise en avant et aucun repère qui la répète. Un groupe de petits widgets remplit ses rangées (`taillesDeGroupe`) : un trou serait comblé par un widget venu de plus bas. Elle n'allonge aucune page (B6, mesuré au banc).
-- Données : un widget ne lit rien de plus que le tableau de bord ; les lectures restent décidées par les gardes, jamais par la disposition. Une garde fermée cache le widget, qui garde sa place dans la liste. Un widget dont la donnée n'est pas lue ne se fait pas : il s'écrit au rapport du lot, avec la lecture qu'il demanderait.
-- Stockage : clé `tdb_disposition` de `user_settings` (`{ v: 1, ordinateur, tablette, telephone, raccourcis }`), lue dans le cache du pont dès qu'il est prêt ; copie locale `sc_tdb_disposition`, qui porte l'identifiant de la personne (appareil partagé). Lecture prudente par `normaliser` (inconnu, doublon et taille non permise retirés ou ramenés, valeur illisible : l'origine). Écriture en échec : `notify`, la disposition reste à l'écran et sur le poste, marquée en attente. Rien ici ne bloque un pointage.
-- Mode « Personnaliser » : poignée (glisser en Pointer Events, flèches au clavier), flèches, tailles en pilules, « Retirer » ; contenu inerte ; « Ajouter un widget » ouvre la galerie, rangée par famille ; rien n'est gardé avant « Terminé » ; le geste retour et Échap demandent s'il y a des changements. Un nom accessible composé (« Déplacer » et le nom du widget) passe par `aria-labelledby` sur deux nœuds traduits, jamais par une chaîne assemblée qui partirait au traducteur.
-- Un module qui pourrait offrir un widget le décrit au rapport de son lot (donnée avec fichier et ligne, garde, tailles, lecture à ajouter) ; il n'écrit pas dans `src/modules/dashboard/`.
+## Messages et coque
+- `notify` : au téléphone en haut, à la tablette et à l'ordinateur en bas à gauche à côté du menu (`--place-menu`), au milieu en bas à la caisse, en bas à droite au KDS. Un message ne couvre jamais le bouton principal.
+- `BandeCoque` : ce que l'app dit au-dessus de tout (hors ligne, mise à jour, maintenance). `.cloche` : les alertes, une par ligne.
+- « Voir l'app en tant que » vit dans la barre du haut.
 
-## Primitives
-Elles portent la direction à la source : passer par `src/components/ui/` plutôt que redessiner un bouton, un champ, une carte ou une ligne.
-- `Card`, exportée aussi sous le nom `Panneau` : la carte blanche, limite visible d'un groupe (`data-cadre`). Aucun module ne redessine la sienne.
-- `CarteAvant` (tons `nuit`, `soleil`, `ciel`) et `carteAvantStyles(ton)` pour ses pièces (titre, libellé, chiffre, tuile intérieure). `KpiCard` : carte blanche, picto dans un cercle (`pictoCercleStyle()`), libellé au-dessus, grand chiffre dessous.
-- `CarteRepere` : la petite carte blanche d'une rangée de repères, le chiffre d'abord puis sa phrase (`Icone`, `valeur`, `libelle`, `detail`, `texte` quand il n'y a pas de chiffre à dire, `onClick` pour en faire un bouton). Son retrait vient de la classe `ui-repere` d'`app.css` : un écran le règle par largeur de conteneur.
-- `BoutonFleche` (`onClick`, `libelle`, `ton`) : le bouton rond de 44 px en haut à droite d'une carte ; sans `onClick`, il n'est pas rendu.
-- Graphiques de `Graphiques.jsx`, exportés par `index.jsx` : `Anneau` (`part` de 0 à 1, `couleur`, `piste`), `Barres` (`valeurs`, `libelles`, `fort`, `encre`, `encreForte`), `Arc` (`parts` : `[{ valeur, couleur }]`, `total`, `piste`, et en enfant ce qui s'inscrit au pied de l'arc). Leurs couleurs sont des jetons passés par l'appelant ; sur une carte de mise en avant, l'encre est celle de la carte. Aucun module n'importe une pièce depuis `src/modules/dashboard/`.
-- `ligneStyle()` : le style partagé d'une ligne de liste (filet bas, hauteur de l'échelle ; `serree` pour 44 px).
-- `Btn` : une pilule ; `primary` pour l'action principale, `ghost` pour le secondaire. `Input`, `SectionHeader`, `SegmentedTabs` (rangée de pilules, la choisie en aplat sombre).
-- `Fenetre` et les styles `st` de `Fenetres.jsx` (`titre`, `label`, `champ`, `primaire`, `secondaire`, `choix`) pour une fenêtre et son formulaire.
-- Tuile d'accueil (`accueil-tuile`, `AccueilModule`) : carte blanche, picto dans un cercle `--piste` (`.accueil-tuile-picto`).
-- Un contour s'écrit en `borderWidth`, `borderStyle` et `borderColor`, jamais par le raccourci `border` quand un état en change la couleur (`npm.cmd run lint:borders`).
-- Un état que le style en ligne ne sait pas dire (survol, focus, éteint) vit dans `app.css`, accroché à une classe ou à la valeur écrite en ligne. L'anneau de focus reste visible sur l'aplat sombre : posé hors de la pilule, ou dans la pilule à l'encre du texte.
-- Un bloc qui doit garder son cadre porte `data-cadre` ; sans lui, la règle « Plus de carrés » d'`app.css` l'aplatit sur la page.
+## Ordre des feuilles de style
+- Dans l'application assemblée, `app.css` passe après les feuilles chargées au lancement (coque, connexion) et avant celles des modules. À poids égal, la dernière gagne : une feuille du lancement qui contredit `app.css` le fait avec un poids plus fort.
+- Les feuilles des modules visités restent chargées ensemble : chaque module a son préfixe et son nom de conteneur, jamais celui d'un autre.
+- Un banc à part qui importe `app.css` en premier ne montre pas l'écran réel : contrôler aussi la construction.
 
-## Boutons
-Le système de contrôles du modèle : une seule pilule sombre dans la barre, des cercles à picto, une rangée de pilules de filtre dans la carte, une flèche ronde par carte, une pilule de période, aucun bouton dans les petites cartes de chiffres.
-- S1. Une seule action principale par écran (pilule sombre, `Btn primary`), dans l'en-tête de l'écran. Une deuxième pilule sombre qui n'est pas un choix en cours devient secondaire ou part au menu.
-- S2. En-tête d'écran : l'action principale, puis au plus deux actions secondaires visibles (pilules blanches). Les autres actions de l'en-tête se rangent dans un seul menu `BoutonActions`.
-- S3. Une seule façon d'ouvrir une chose. Une carte s'ouvre par son `BoutonFleche`, une ligne par son toucher. Un bouton « Voir », « Ouvrir », « Détail » ou « Modifier » posé sur une carte ou une ligne qui ouvre déjà la même chose est un doublon.
-- S4. Une ligne de liste porte au plus un contrôle visible en plus de son toucher : son « Gérer » (`BoutonActions`), ou son action unique quand elle n'en a qu'une.
-- S5. Une dimension de filtre a un seul contrôle (rangée de pilules, ou pilule de période). Onglets et liste déroulante pour le même état, « Tout afficher » et « Réinitialiser » au même effet : un seul reste.
-- S6. La coque porte la navigation. Dans un module, un bouton qui refait sur le même écran ce que la coque offre déjà (retour à l'accueil, recherche de toute l'app, établissement, langue, thème, compte, messagerie) part. Le retour d'un `EcranTache` reste.
-- S7. Une petite carte de chiffre n'a pas de bouton : elle s'ouvre entière, pour le rôle qui peut ouvrir.
+## Exports et impressions
+`.pdf-render-root` garde l'apparence d'avant : un PDF ne change pas. Une règle neuve d'`app.css` qui vise un style en ligne ou un élément nu porte `:not(.pdf-render-root *)`. Un document vectoriel (fiche recette, étiquettes, devis, rapports) se construit depuis les données et ne lit pas cette feuille.
 
-Verdicts d'un contrôle (liste fermée). Un contrôle : tout `Btn`, `button`, `BoutonActions`, `BoutonFleche`, `Choix`, et tout élément rendu cliquable par `onClick`. Sa fonction : ce qu'il déclenche (écriture, ouverture de fenêtre, export, impression, changement d'écran ou d'état), nommée par son gestionnaire.
-- `garde` : le contrôle reste tel quel.
-- `doublon` : un autre contrôle visible en même temps, sur le même écran, pour les mêmes rôles (même condition de rendu), déclenche la même fonction. Celui que S1 à S7 placent reste, l'autre part. Deux contrôles aux gardes différentes ne sont pas des doublons : les deux restent.
-- `coque` : S6.
-- `mort` : gestionnaire vide ou sans effet, bouton désactivé dans tous les états, annonce « à venir », fonction disparue. Il part, avec la preuve.
-- `menu` : action secondaire rare affichée en clair alors que S2 ou S4 la veut au menu. Rare, liste fermée : exporter, importer, dupliquer, archiver, supprimer, réinitialiser, actualiser, aide, réglages du module. Jamais l'action que nomme la tâche de l'écran, jamais une action du parcours principal d'un rôle. Elle coûte un toucher de plus, écrit.
-- `ouverture` : S3.
-- `filtre` : S5.
-- `a-decider` : le bouton sert, mais sa fonction paraît superflue. Il reste et s'écrit au rapport du lot : un lot ne ferme jamais une fonction.
+## Interdits
+Couleur en dur, `gradient(` hors des jetons, `blur` neuf, `text-shadow`, `uppercase`, `color-mix` neuf, émoji, taille sous 12 px, graisse 700, ombre écrite à la main, raccourci `border` quand un état change sa couleur (`lint:borders`), bouton texte nu sans graisse ni cible.
 
-## Béquilles
-La section « Direction Galet (béquilles) », en fin d'`app.css`, rattrape les styles en ligne d'avant : taille sous 12 px, graisse 700, rayons numériques (par famille : bouton et étiquette en pilule, champ et image en `--r`, fenêtre en `--r-xl`), accent en texte, contour des champs. Elle ne s'applique pas dans une vue capturée en PDF. Un module repris écrit ses valeurs à la source ; une béquille tombe quand plus aucun élément ne l'atteint (preuve par grep sur `src/` et par le banc).
-- Clôture du 14.11.2026 (lot 8) : une béquille est tombée, le contour des boutons à fond doux sans bord (`--surface2` et `border: none`) : la grille de la caisse et sa feuille « Qui est à cette table ? » écrivent leur contour à la source, sur `--surface`, et le banc n'a vu aucune empreinte changer. Les deux crans d'opacité des éléments éteints restent : un grep de la source n'y trouvait aucun site, le banc en a vu sur la réservation close (jour et fiche) et sur les réglages du HACCP.
-- Restent, avec leur compte de sites dans `src/` au 14.11.2026 (grep des styles en ligne, hors tests) : tailles de 8 à 11 px (96), graisses 700 et plus (139, plus 120 `b` ou `strong` et 42 `th`), rayons numériques de 6 à 12 px (124) et `--r` ou `--r-sm` écrits en ligne (559, tous éléments confondus ; la béquille n'en reprend que les boutons et les liens), accent en texte (28), `--font-serif` (77), capitales forcées (20, règle « Petits titres en casse normale »), cases en pointillés (13), `.ui-btn--ghost` écrite à la main (1 : le bouton à bascule « Couverture du soir » d'Étages, `Btn` ne transmet pas `aria-pressed`), les deux crans d'opacité (0 au grep, vus au banc sur E37, E43 et E57). Les règles des chiffres (`--font-num` en `--g-chiffre`), des contrôles (`--controle`) et des blocs `data-cadre` ne sont pas des béquilles : elles restent.
-- Compter les sites dans le DOM autant que dans la source : un `border: 'none'` en ligne se sérialise `border-width: medium; border-style: none`, qu'un grep de `borderStyle` ne voit pas. Le banc fait la preuve : une béquille retirée ne change aucune empreinte.
-- Un élément éteint par une opacité reste lisible à 4,5 : on ne descend pas sous 0,65 sur le fond de page.
+## Contrôles
+- `npm.cmd run lint` et `npm.cmd run build`, puis l'écran ouvert en clair et en sombre, au téléphone, à la tablette et à l'ordinateur.
+- `styles.x` ou une clé lue après avoir été retirée ne casse rien à la compilation : chercher les lecteurs d'une clé, d'une classe ou d'un export avant de les ôter.
+- Une mesure propre (aucun débord, aucun gras) ne dit pas qu'un écran est bien composé : le regarder.
