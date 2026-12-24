@@ -38,6 +38,11 @@
 .haccp-zone-haut:not(.pdf-render-root *) { flex-direction: row-reverse; justify-content: flex-end !important; gap: 14px !important; }
 .haccp-zone-chiffre:not(.pdf-render-root *) { display: grid !important; grid-template-rows: minmax(calc(var(--t4) * 1.4), auto) auto; align-items: start !important; justify-items: start; width: calc(var(--t4) * 4.9); gap: 0 !important; }
 .haccp-zone-chiffre:not(.pdf-render-root *) > button { grid-row: 2; margin-left: -8px; }
+/* L'état du relevé : un picto et l'heure à l'écran, le mot et l'heure dans
+   l'export. À l'écran, le mot reste lu par les lecteurs d'écran. */
+.haccp-etat:not(.pdf-render-root *) { position: relative; display: inline-flex; align-items: center; gap: 4px; }
+.haccp-etat-mot:not(.pdf-render-root *) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.pdf-render-root .haccp-etat-picto { display: none; }
 /* Le programme du jour reste dans l'export ; à l'écran, le bandeau du moment
    le dit heure par heure. */
 .haccp-impression:not(.pdf-render-root *) { display: none !important; }

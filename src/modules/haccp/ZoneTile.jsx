@@ -4,13 +4,17 @@ import { hs } from './HACCP.styles.js';
 import ActionsCorrectives, { Mesure, PlageTexte } from './ActionsCorrectives.jsx';
 import ChampTemperature from './ChampTemperature.jsx';
 import { joursEntre, verdictReleve } from './haccpJour.js';
+import { parseHaccpNumber } from './HACCP.utils.js';
 import PastillePoints from '../points/PastillePoints.jsx';
 import { usePastillesPoints } from '../points/IndicateursPoints.jsx';
+import { jouer } from '../../utils/mouvement.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Une zone (frigo ou appareil) sur l'accueil : son nom, sa plage en clair, son
-// dernier chiffre, son état en mots (« Bon, à 07:00 », « Trop chaud, à 11:21 »,
-// « Pas encore relevé aujourd'hui »), et « Relever » pour la relever seule.
+// dernier chiffre, son état (coche verte ou croix rouge et l'heure, ou « Pas
+// encore relevé aujourd'hui »), et « Relever » pour la relever seule. Le mot du
+// picto (« Validé à », « Trop chaud, à ») reste lu par les lecteurs d'écran et
+// écrit dans l'export, où le picto s'efface (haccp.css).
 //
 // Plus de règle « relevé il y a plus de 4 h » : elle contredisait les heures
 // de relevé (cinq frigos « en retard » à 11:20 avant la tournée de 11:30).
@@ -18,7 +22,10 @@ import { usePastillesPoints } from '../points/IndicateursPoints.jsx';
 //
 // Relever : le chiffre tapé est jugé avant d'enregistrer ; hors plage, le
 // verdict, la plage et les actions proposées (ActionsCorrectives), au choix.
-// « ✓ » enregistre à l'heure réelle, avec les actions choisies.
+// « ✓ » enregistre à l'heure réelle, avec les actions choisies ; sur un champ
+// vide, il le dit au lieu de ne rien faire. Pendant la saisie, le champ prend
+// la place du dernier relevé et de « Relever », juste sous le nom de
+// l'appareil : posé sous toute la tuile, il ne se rattachait à rien.
 // Crochet du banc : data-haccp-zone.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -79,11 +86,30 @@ const ZoneTile = ({ zone, last, today, trend, actif, valeur, choix, canWrite, en
     );
   }
   else {
-    const mot = last.conforme ? 'Bon' : (verdictDernier?.ton === 'danger' ? verdictDernier.mot : 'À surveiller');
-    etat = <span style={{ color: last.conforme ? 'var(--success-text)' : 'var(--danger-strong)', fontWeight: 'var(--g3)' }}>{mot}, à <N>{String(last.heure).slice(0, 5)}</N></span>;
+    const Picto = last.conforme ? Check : X;
+    etat = (
+      <span className="haccp-etat" style={{ color: last.conforme ? 'var(--success-text)' : 'var(--danger-strong)', fontWeight: 'var(--g3)' }}>
+        <Picto className="haccp-etat-picto" size={18} strokeWidth={2.5} aria-hidden="true" />
+        <span className="haccp-etat-mot">{last.conforme ? 'Validé à' : <>{verdictDernier?.ton === 'danger' ? verdictDernier.mot : 'À surveiller'}, à</>}</span>{' '}
+        <N>{String(last.heure).slice(0, 5)}</N>
+      </span>
+    );
   }
 
   const verdictSaisie = actif ? verdictReleve(zone, valeur) : null;
+
+  const champ = React.useRef(null);
+  const [vide, setVide] = React.useState(false);
+  React.useEffect(() => { setVide(false); }, [actif, valeur]);
+  const enregistrer = () => {
+    if (Number.isNaN(parseHaccpNumber(valeur))) {
+      setVide(true);
+      jouer(champ.current, 'secousse');
+      champ.current?.focus();
+      return;
+    }
+    onEnregistrer();
+  };
 
   return (
     <div data-haccp-zone={zone.id} style={st.zone}>
@@ -94,9 +120,9 @@ const ZoneTile = ({ zone, last, today, trend, actif, valeur, choix, canWrite, en
         <div style={{ minWidth: 0, flex: '1 1 160px' }}>
           <div style={st.nom}>{zone.nom}</div>
           <div style={st.plage}><PlageTexte zone={zone} /></div>
-          <div style={st.etat}>{etat}</div>
+          {!actif && <div style={st.etat}>{etat}</div>}
         </div>
-        <div className="haccp-zone-chiffre" style={st.droite}>
+        {!actif && <div className="haccp-zone-chiffre" style={st.droite}>
           {last && (
             <div style={{ ...st.valeur, color: couleur }}>
               <Mesure valeur={last.valeur} unite={unite} />
@@ -109,15 +135,15 @@ const ZoneTile = ({ zone, last, today, trend, actif, valeur, choix, canWrite, en
           )}
           {/* La pastille suit le mot : posée en coin, elle tombait sur la
               température, écrite juste au-dessus. */}
-          {canWrite && !actif && <button type="button" style={st.relever} onClick={onOuvrir}>Relever<PastillePoints n={pointsZone} coin="ligne" /></button>}
-        </div>
+          {canWrite && <button type="button" style={st.relever} onClick={onOuvrir}>Relever<PastillePoints n={pointsZone} coin="ligne" /></button>}
+        </div>}
       </div>
 
       {actif && (
         <div style={{ paddingTop: 8 }}>
           <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
             <ChampTemperature
-              zone={zone} cadre={st.cadre}
+              zone={zone} cadre={st.cadre} champRef={el => { champ.current = el; }}
               autoFocus step="0.1" enterKeyHint="done"
               valeur={valeur} onValeur={onValeur}
               aria-label={`${zone.nom}`}
@@ -125,14 +151,15 @@ const ZoneTile = ({ zone, last, today, trend, actif, valeur, choix, canWrite, en
               disabled={enCours}
               style={{ ...st.champ, ...(verdictSaisie?.ton === 'danger' ? st.champAlerte : {}) }}
               onKeyDown={e => {
-                if (e.key === 'Enter') onEnregistrer();
+                if (e.key === 'Enter') enregistrer();
                 if (e.key === 'Escape') onFermer();
               }}
             />
             <span data-no-translate="" style={{ fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text2)', flexShrink: 0 }}>{unite}</span>
-            <button type="button" aria-label="Enregistrer" disabled={enCours} style={st.valider} onClick={onEnregistrer}><Check size={20} strokeWidth={2} aria-hidden="true" /></button>
+            <button type="button" aria-label="Enregistrer" disabled={enCours} style={st.valider} onClick={enregistrer}><Check size={20} strokeWidth={2} aria-hidden="true" /></button>
             <button type="button" aria-label="Annuler le relevé" style={st.annuler} onClick={onFermer}><X size={18} strokeWidth={1.75} aria-hidden="true" /></button>
           </div>
+          {vide && <div role="status" style={{ marginTop: 6, fontSize: 'var(--t2)', color: 'var(--danger-text)' }}>Tapez d'abord le chiffre lu sur l'appareil.</div>}
           {verdictSaisie?.ton === 'ok' && <div style={{ marginTop: 6, fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--success-text)' }}>Bon</div>}
           <ActionsCorrectives zone={zone} valeur={valeur} choix={choix} onChoix={onChoix} rappelPlage desactive={enCours} />
         </div>

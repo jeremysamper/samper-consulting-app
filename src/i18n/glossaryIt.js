@@ -9959,6 +9959,8 @@ export const UI_GLOSSARY_IT = {
   "Choisissez les heures de relevé dans Réglages.": "Scelga gli orari di rilevazione in Impostazioni.",
   "Faire un relevé": "Fai una rilevazione",
   "Tapez la température lue sur chaque appareil.": "Inserisca la temperatura letta su ogni apparecchio.",
+  "Tapez d'abord le chiffre lu sur l'appareil.": "Inserisca prima il valore indicato dall'apparecchio.",
+  "Validé à": "Convalidato alle",
   "Vérifiez que l'étiquette est lisible.": "Verifichi che l'etichetta sia leggibile.",
   "L'appareil photo sert à photographier les étiquettes des produits.": "La fotocamera serve a fotografare le etichette dei prodotti.",
   "Elle ne fonctionne que pendant la prise de photo. Autorisez l'accès si votre appareil le demande.": "Funziona solo durante lo scatto. Autorizzi l'accesso se il dispositivo lo chiede.",

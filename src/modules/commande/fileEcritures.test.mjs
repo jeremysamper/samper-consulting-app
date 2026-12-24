@@ -4,6 +4,10 @@ import assert from 'node:assert/strict';
 import { creerFile, fusionner } from './fileEcritures.js';
 
 const pause = (ms) => new Promise(r => setTimeout(r, ms));
+// Une attente se juge sur l'état, pas sur quelques millisecondes : sous Windows,
+// ou quand la machine est chargée, une minuterie courte dure 15 ms et plus.
+const jusqua = async (vrai) => { for (let i = 0; i < 400 && !vrai(); i++) await pause(5); };
+const vide = (file) => jusqua(() => file.enAttente().size === 0);
 
 // Une base simulée, avec sa lenteur et ses refus.
 function base({ lenteur = 0, refuse = () => false } = {}) {
@@ -33,19 +37,19 @@ test('cinq touchers de suite font une écriture, la dernière', async () => {
   const file = creerFile({ ...b, delai: 5 });
   for (let q = 1; q <= 5; q++) file.poser('a', l('a', q), null);
   assert.equal(file.enAttente().get('a').quantite, 5);
-  await pause(25);
+  await vide(file);
   assert.deepEqual(b.appels, [['ecrire', 'a', 5]]);
   assert.equal(file.enAttente().size, 0);
 });
 
 test('un toucher pendant l\'écriture part ensuite, jamais en même temps', async () => {
-  const b = base({ lenteur: 15 });
+  const b = base({ lenteur: 60 });
   const file = creerFile({ ...b, delai: 0 });
   file.poser('a', l('a', 1), null);
-  await pause(8);
+  await jusqua(() => b.appels.length === 1);
   file.poser('a', l('a', 2), null);
   file.poser('a', l('a', 3), null);
-  await pause(50);
+  await vide(file);
   assert.deepEqual(b.appels, [['ecrire', 'a', 1], ['ecrire', 'a', 3]]);
   assert.equal(b.lignes.get('a').quantite, 3);
 });
@@ -57,7 +61,7 @@ test('refus : l\'état d\'avant est rendu', async () => {
   file.ecouter({ onEchec: e => echecs.push([e.id, e.avant, e.erreur.message]) });
   file.poser('a', l('a', 4), l('a', 2));
   file.poser('a', l('a', 5), l('a', 4));
-  await pause(20);
+  await vide(file);
   assert.deepEqual(echecs, [['a', l('a', 2), 'refus']]);
   assert.equal(file.enAttente().size, 0);
 });
@@ -72,12 +76,12 @@ test('créée puis retirée avant l\'écriture : rien ne part', async () => {
 });
 
 test('retirée pendant sa création : elle s\'efface ensuite', async () => {
-  const b = base({ lenteur: 10 });
+  const b = base({ lenteur: 60 });
   const file = creerFile({ ...b, delai: 0 });
   file.poser('a', l('a', 1), null);
-  await pause(5);
+  await jusqua(() => b.appels.length === 1);
   file.poser('a', null, l('a', 1));
-  await pause(50);
+  await vide(file);
   assert.deepEqual(b.appels, [['ecrire', 'a', 1], ['effacer', 'a']]);
   assert.equal(b.lignes.size, 0);
 });
@@ -87,14 +91,14 @@ test('la base rend un autre id : la suite s\'écrit sur lui', async () => {
   const file = creerFile({
     delai: 0,
     effacer: async () => {},
-    ecrire: async (ligne) => { appels.push(ligne.id); await pause(10); return { ...ligne, id: 'base' }; },
+    ecrire: async (ligne) => { appels.push(ligne.id); await pause(60); return { ...ligne, id: 'base' }; },
   });
   const rendus = [];
   file.ecouter({ onEcrit: r => rendus.push([r.id, r.ligne.id, r.aJour]) });
   file.poser('local', l('local', 1), null);
-  await pause(5);
+  await jusqua(() => appels.length === 1);
   file.poser('local', l('local', 2), null);
-  await pause(40);
+  await vide(file);
   assert.deepEqual(appels, ['local', 'base']);
   assert.deepEqual(rendus, [['local', 'base', false], ['base', 'base', true]]);
 });
@@ -122,7 +126,7 @@ test('au hasard, l\'écran et la base finissent pareils', async () => {
     file.poser(id, voulu, avant);
     if (alea(6) === 0) await pause(alea(5));
   }
-  await pause(60);
+  await vide(file);
   assert.deepEqual([...b.lignes].sort(), [...ecran].sort());
 });
 

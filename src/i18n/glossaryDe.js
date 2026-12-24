@@ -10160,6 +10160,8 @@ export const UI_GLOSSARY_DE = {
   "Choisissez les heures de relevé dans Réglages.": "Wählen Sie die Messzeiten in den Einstellungen.",
   "Faire un relevé": "Messung machen",
   "Tapez la température lue sur chaque appareil.": "Geben Sie die abgelesene Temperatur jedes Geräts ein.",
+  "Tapez d'abord le chiffre lu sur l'appareil.": "Geben Sie zuerst den Wert ein, den das Gerät anzeigt.",
+  "Validé à": "Bestätigt um",
   "Vérifiez que l'étiquette est lisible.": "Prüfen Sie, ob die Etikette lesbar ist.",
   "L'appareil photo sert à photographier les étiquettes des produits.": "Die Kamera dient zum Fotografieren der Produktetiketten.",
   "Elle ne fonctionne que pendant la prise de photo. Autorisez l'accès si votre appareil le demande.": "Sie läuft nur während der Aufnahme. Erlauben Sie den Zugriff, wenn Ihr Gerät danach fragt.",
