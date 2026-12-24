@@ -132,3 +132,35 @@ test('le consultant garde la double authentification', () => {
   // Il n'entre jamais par code : l'aal2 seule le garde, quelle que soit la méthode.
   assert.ok(RPC.pin_inviter(ctx(db, 'jeremy', 'aal2', 'otp'), { p_user_id: 'hugo', p_etablissement_id: 'etab-demo' }).code);
 });
+
+// Compte de l'établissement (24.12.2026) : l'identifiant et le mot de passe
+// ouvrent l'appareil, le code PIN ouvre la personne.
+test("l'identifiant de l'établissement ouvre un appareil, puis chacun entre par son code", () => {
+  const db = { profiles: [profil('claire', 'patron'), profil('hugo', 'cuisinier'), profil('jeremy', 'consultant')], etablissements: [{ id: 'etab-demo', nom: 'Maison' }, { id: 'etab-autre', nom: 'Autre' }] };
+  const a = (reste) => ({ p_etablissement_id: 'etab-demo', ...reste });
+  assert.equal(RPC.etablissement_acces_lire(ctx(db, 'claire'), a()), null);
+  const definir = (reste, qui = ctx(db, 'claire')) => RPC.etablissement_acces_definir(qui, a(reste));
+  assert.throws(() => definir({ p_identifiant: 'maison' }), { message: 'MOT_DE_PASSE_REQUIS' });
+  assert.throws(() => definir({ p_identifiant: 'ma maison', p_mot_de_passe: 'long-assez-2026' }), { message: 'IDENTIFIANT_INVALIDE' });
+  assert.throws(() => definir({ p_identifiant: 'maison', p_mot_de_passe: 'court' }), { message: 'MOT_DE_PASSE_COURT' });
+  assert.throws(() => definir({ p_identifiant: 'maison', p_mot_de_passe: 'long-assez-2026' }, ctx(db, 'hugo')), { message: 'DROIT_REFUSE' });
+  assert.throws(() => definir({ p_identifiant: 'maison', p_mot_de_passe: 'long-assez-2026' }, ctx(db, 'jeremy')), { message: 'AAL2_REQUIS' });
+  assert.throws(() => definir({ p_identifiant: 'maison', p_mot_de_passe: 'long-assez-2026' }, ctx(db, 'claire', 'aal1', 'otp')), { message: 'SESSION_PIN' });
+  const pose = definir({ p_identifiant: ' Maison ', p_mot_de_passe: 'long-assez-2026' });
+  assert.equal(pose.identifiant, 'maison');
+  assert.equal('mot_de_passe' in pose, false);
+  assert.throws(() => RPC.etablissement_acces_definir(ctx(db, 'jeremy', 'aal2'), { p_etablissement_id: 'etab-autre', p_identifiant: 'maison', p_mot_de_passe: 'long-assez-2026' }), { message: 'IDENTIFIANT_PRIS', code: '23505' });
+  // Mot de passe vide : celui en place reste.
+  definir({ p_identifiant: 'maison-2' });
+  const essai = (identifiant, mot) => fonctionConnexionPin(db, { action: 'ouvrir', identifiant, mot_de_passe: mot, nom: 'iPad' }, null);
+  assert.deepEqual(essai('maison-2', 'faux'), { ok: false, erreur: 'IDENTIFIANTS_FAUX' });
+  assert.deepEqual(essai('maison', 'long-assez-2026'), { ok: false, erreur: 'IDENTIFIANTS_FAUX' });
+  const r = essai('MAISON-2', 'long-assez-2026');
+  assert.equal(r.poste.etablissement_nom, 'Maison');
+  assert.equal(fonctionConnexionPin(db, { action: 'entrer', jeton_poste: r.jeton, user_id: 'hugo', pin: '1357' }, null).ok, true);
+  assert.deepEqual(RPC.postes_lister(ctx(db, 'claire'), a()).map((p) => p.nom), ['iPad']);
+  // Retiré : plus d'ouverture, l'appareil déjà connecté le reste.
+  RPC.etablissement_acces_retirer(ctx(db, 'claire'), a());
+  assert.equal(essai('maison-2', 'long-assez-2026').erreur, 'IDENTIFIANTS_FAUX');
+  assert.equal(fonctionConnexionPin(db, { action: 'personnes', jeton_poste: r.jeton }, null).ok, true);
+});

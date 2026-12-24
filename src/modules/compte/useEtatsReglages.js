@@ -5,7 +5,6 @@ import { getDemoData } from '../../data/demoData.js';
 import { useShell } from '../../layouts/ShellContext.js';
 import { useMenuConfig } from '../../hooks/useMenuConfig.js';
 import { usePlanningGroupes } from '../../hooks/usePlanningGroupes.js';
-import { usePostePartage } from '../../hooks/usePostePartage.js';
 import { useReglagesMaison } from '../../hooks/useReglagesMaison.js';
 import { readJson, UI_STORAGE_KEYS, writeJson } from '../../utils/storage.js';
 import { zurichToday } from '../../utils/zurichTime.js';
@@ -75,7 +74,6 @@ export function useEtatsReglages({ nav, user, etablissement, section = null, isA
   const maison = useReglagesMaison(regleMaison ? etabId : null);
   const menu = useMenuConfig({ etabId: visible('taxes_maison') || visible('menu_perso') ? etabId : null, userId: user?.id });
   const groupes = usePlanningGroupes(veut.contrats ? etabId : null);
-  const { poste } = usePostePartage();
   const shell = useShell();
 
   const [lu, setLu] = React.useState(() => (cle ? cache.get(cle)?.lu || null : null));
@@ -105,8 +103,8 @@ export function useEtatsReglages({ nav, user, etablissement, section = null, isA
     pointage: pretes && visible('planning_pointage') ? maison.pointage : null,
     objectifs: pretes && visible('objectifs') ? maison.objectifs : null,
     fiscalite: visible('taxes_maison') && menu.lu ? { valeur: menu.maisonBrut?.configuration?.fiscalite || null, pays: menu.maisonBrut?.configuration?.pays || 'CH' } : null,
-    modulesOuverts: visible('parametres') ? navItems.filter((i) => isPageActiveForEtab(etablissement, i.id)).length : null,
-    personnes: visible('roles') ? utilisateurs.filter((u) => u.actif !== false && u.etablissementIds?.includes(etabId)).length : null,
+    modulesOuverts: visible('compte_etablissement') ? navItems.filter((i) => isPageActiveForEtab(etablissement, i.id)).length : null,
+    personnes: visible('comptes') ? utilisateurs.filter((u) => u.actif !== false && u.etablissementIds?.includes(etabId)).length : null,
     // Un compte de poste (la tablette de la cuisine) n'a pas de contrat.
     equipe: veut.contrats && groupes.status === 'ready' ? equipeDuPlanning(utilisateurs, etabId, groupes.postesParCompte).equipe.map((p) => p.id) : null,
     enLigne: de.enLigne ? {
@@ -116,7 +114,6 @@ export function useEtatsReglages({ nav, user, etablissement, section = null, isA
     } : null,
     logo: visible('logo') && shell?.reglages?.logo ? Boolean(shell.reglages.logo.url) : null,
     menuPerso: visible('menu_perso') ? Boolean(menu.perso || menu.persoEspaces) : null,
-    tablettePartagee: Boolean(poste) && visible('tablette_partagee'),
   };
   return {
     etats: etatsDe(donnees),

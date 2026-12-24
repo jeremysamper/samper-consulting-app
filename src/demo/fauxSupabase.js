@@ -909,8 +909,8 @@ async function servir(url, input, init) {
       // Le jeton de la session (aal, méthode) sert aux gardes du mode PIN.
       const ctx = { ...contexte(), jwt: lireJeton(entetes.get('Authorization')) };
       const r = executerRpc(ctx, nom, args);
-      // Mode PIN : verrouiller une tablette recharge la page aussitôt après.
-      if (/^(poste_|postes_|pin_)/.test(nom)) sauverMaintenant(); else sauverPlusTard();
+      // Mode PIN : la page peut se recharger aussitôt après.
+      if (/^(poste_|postes_|pin_|etablissement_acces_)/.test(nom)) sauverMaintenant(); else sauverPlusTard();
       // Un résultat texte (une date, par exemple) part encodé en JSON, comme
       // PostgREST : reponse() enverrait sinon la chaîne brute, illisible.
       return reponse(200, r === undefined ? null : (typeof r === 'string' ? JSON.stringify(r) : r));
