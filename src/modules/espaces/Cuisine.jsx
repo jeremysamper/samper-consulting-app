@@ -1,5 +1,5 @@
 import React from 'react';
-import { Printer } from 'lucide-react';
+import { BedDouble, CalendarCheck, Printer, Users, UsersRound } from 'lucide-react';
 import { Btn, SegmentedTabs } from '../../components/ui/index.jsx';
 import { notify } from '../../components/toast/index.js';
 import { canManageModule } from '../../data/demoData.js';
@@ -16,7 +16,7 @@ import { construireBons } from '../kds/bons.js';
 import { serviceParDefaut } from '../previsions/statutsReservation.js';
 import { entreesDepuisRpc, recapCuisine } from '../repas/recapCuisine.js';
 import { couvertsDuService, feuilleImprimee, miseEnPlaceParPoste } from './accueils.js';
-import { Carte, Chiffre, Compte, Etat, Ligne, Liste, Nombre, allerA, etatDesLectures, ouvrirSi, useMoment } from './pieces.jsx';
+import { BandeauChiffres, Carte, Compte, Etat, Ligne, Liste, Nombre, allerA, etatDesLectures, ouvrirSi, useMoment } from './pieces.jsx';
 
 // Accueil Cuisine : la feuille d'un service. Les couverts comptent chaque
 // personne une fois (accueils.js) ; la mise en place se coche et se corrige
@@ -126,10 +126,12 @@ export default function Cuisine({ user, etablissement, peut, active, tete }) {
     } catch { /* pdfUtils a déjà dit l'échec. */ } finally { setImpression(false); }
   };
 
-  const parts = [
-    avecPensions && pensionsLues && ['En pension', couverts.pensions],
-    avecResas && ['Sur réservation', couverts.individuels],
-    avecGroupes && ['En groupe', couverts.groupes],
+  const compteEnLecture = etatCouverts === 'lecture';
+  const chiffres = [
+    { Icone: UsersRound, valeur: couverts.total, libelle: 'Nombre de couverts', 'data-couverts-total': '' },
+    avecPensions && (pensionsLues || compteEnLecture) && { Icone: BedDouble, valeur: couverts.pensions, libelle: 'En pension' },
+    avecResas && { Icone: CalendarCheck, valeur: couverts.individuels, libelle: 'Sur réservation' },
+    avecGroupes && { Icone: Users, valeur: couverts.groupes, libelle: 'En groupe' },
   ].filter(Boolean);
 
   const cartePasse = avecPasse && (
@@ -164,16 +166,13 @@ export default function Cuisine({ user, etablissement, peut, active, tete }) {
       )}
 
       <div className="bandeaux">
-        {(avecResas || avecGroupes || avecPensions) && (
-          <Carte titre="Nombre de couverts" ton="soleil" etat={etatCouverts} echec="Les couverts n'ont pas pu être lus." data-accueil="couverts"
-            onReessayer={() => { resas.reload(); groupes.reload(); recap.reload?.(); }}>
-            <div className="esp-chiffres">
-              <Chiffre total valeur={couverts.total} data-couverts-total="" />
-              {parts.map(([libelle, n]) => <Chiffre key={libelle} valeur={n} libelle={libelle} />)}
-            </div>
-            {avecPensions && !pensionsLues && <p className="esp-muet">Les hôtes en pension ne sont pas comptés ici.</p>}
-          </Carte>
-        )}
+        {(avecResas || avecGroupes || avecPensions) && (etatCouverts === 'erreur' ? (
+          <Carte titre="Nombre de couverts" etat="erreur" echec="Les couverts n'ont pas pu être lus." data-accueil="couverts"
+            onReessayer={() => { resas.reload(); groupes.reload(); recap.reload?.(); }} />
+        ) : (
+          <BandeauChiffres aria-label="Nombre de couverts" data-accueil="couverts" chiffres={chiffres} enLecture={compteEnLecture}
+            note={avecPensions && !pensionsLues && !compteEnLecture ? 'Les hôtes en pension ne sont pas comptés ici.' : null} />
+        ))}
         {(voitGroupes || allergies.length > 0) && (
           <div className="paire">
             {voitGroupes && (

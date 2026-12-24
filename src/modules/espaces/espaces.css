@@ -19,14 +19,12 @@
 .esp-corps { min-width: 0; padding-top: 6px; }
 .esp-echec { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 
-/* Les chiffres d'un bandeau : le total d'abord, en grand, puis ses parts. Tous
-   posés sur la même ligne, chacun son mot dessous, en quatre colonnes
-   régulières comme les repères de la salle et des chambres. */
-.esp-chiffres { display: grid; grid-template-columns: repeat(4, minmax(0, 260px)); align-items: baseline; gap: 20px 24px; padding-top: 10px; }
+/* Le chiffre d'un bandeau qui n'en a qu'un, en grand sous son titre. Plusieurs
+   chiffres vont dans .esp-reperes, plus bas. */
+.esp-chiffres { display: grid; padding-top: 10px; }
 .esp-chiffre { display: flex; flex-direction: column; gap: 8px; min-width: 0; color: var(--text2); font-size: var(--t2); line-height: 1.3; }
 .esp-chiffre-valeur { color: var(--text); font-family: var(--font-num); font-size: var(--t6); font-variant-numeric: tabular-nums; line-height: 1; }
 .esp-chiffre--total .esp-chiffre-valeur { font-size: calc(var(--t6) * 1.7); letter-spacing: -0.02em; }
-.esp-chiffre--total:only-child { grid-column: 1 / -1; }
 .esp-chiffres + .esp-muet { margin-top: 12px; }
 
 .esp-liste { margin: 0; padding: 0; list-style: none; }
@@ -84,18 +82,18 @@ button.esp-ligne--bouton { border: 0; border-radius: 0; background: transparent;
 .esp-page :is(.esp-ligne--bouton, .esp-depli, .esp-liste-nom, .esp-quantite, input[type='checkbox']):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .esp-table:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: -4px; }
 
-/* Repères : deux de front, puis quatre sur une ligne. Entre un chiffre et son
-   mot, le même écart que dans .esp-chiffres. */
-.esp-reperes { --rep-pas: 8px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 24px; }
+/* Repères : deux de front, puis tous sur une ligne, autant de colonnes que de
+   chiffres (--rep-n). Trois tiennent de front au téléphone (--rep-tel). */
+.esp-reperes { --rep-pas: 8px; display: grid; grid-template-columns: repeat(var(--rep-tel, 2), minmax(0, 1fr)); gap: 20px 24px; }
+.esp-reperes-note { grid-column: 1 / -1; }
 @container (max-width: 559.98px) {
-  /* Au téléphone, le total prend sa ligne et ses parts la suivante. */
-  .esp-chiffres { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 16px; }
-  .esp-chiffres:has(> :nth-child(3)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .esp-chiffres:has(> :nth-child(3)) > .esp-chiffre--total { grid-column: 1 / -1; }
+  .esp-reperes { column-gap: 16px; }
   .esp-reperes .ui-repere-icone { display: none !important; }
   .esp-gestes { width: 100%; margin: 10px 0 0; }
   .esp-gestes .ui-btn--primary { flex: 1; justify-content: center; }
 }
+/* Sur un très petit téléphone, trois colonnes couperaient un mot. */
+@container (max-width: 319.98px) { .esp-reperes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container (min-width: 560px) { .esp-large { display: inline; } }
 @container (min-width: 560px) and (max-width: 729.98px) {
   /* Trop étroit pour une seule ligne : le geste reste à côté du titre, les
@@ -104,8 +102,11 @@ button.esp-ligne--bouton { border: 0; border-radius: 0; background: transparent;
 }
 @container (min-width: 700px) {
   .esp-tables { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .esp-reperes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .esp-reperes { grid-template-columns: repeat(var(--rep-n, 4), minmax(0, 1fr)); }
 }
+/* Sur une seule ligne, la tête a partout la hauteur de ses onglets (44 px) :
+   le premier bandeau commence au même endroit d'un espace à l'autre. */
+@container (min-width: 730px) { .esp-tete { box-sizing: border-box; min-height: 64px; } }
 @container (min-width: 1080px) {
   .bandeaux > .esp-carte { display: grid; grid-template-columns: 248px minmax(0, 1fr); gap: 0 40px; align-items: start; }
   .bandeaux > .esp-carte > .esp-corps { padding-top: 0; }

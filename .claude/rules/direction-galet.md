@@ -38,7 +38,7 @@ Le ton change d'un bandeau à l'autre, jamais d'une case à l'autre ni d'une lig
 ## Échelle
 - Tailles : `--t1` 14 px, `--t2` 16, `--t3` 18, `--t4` 21, `--t5` 24, `--t6` 29. Le nom d'une ligne : 17 px. Rien sous 12 px. Le papier, les PDF et le réglage « Petite » gardent l'échelle d'avant (12, 14, 17, 20), les pages vues par les clients aussi. Un champ écrit en 16 px au téléphone (Safari agrandit la page en dessous).
 - Graisses : `--g1` 400, `--g2` 500, `--g3` 600, jamais 700 (un `<b>` nu vaut 700 : lui donner `--g2` ou `--g3`). Chiffre mis en avant : `--font-num`, `--g-chiffre`.
-- Chiffres d'un bandeau (`.esp-chiffres`, `.esp-reperes`) : en colonnes régulières sur la largeur, tous posés sur la même ligne, 8 px entre un chiffre et son mot, 16 px sous le titre ; jamais tassés à gauche. Au téléphone, le total prend sa ligne et ses parts la suivante.
+- Chiffres d'un accueil (`BandeauChiffres` de `modules/espaces/pieces.jsx`, `.esp-reperes`) : un seul bandeau `ton-nuit`, en cuisine comme en salle (demande de Jérémy du 24.12.2026). Colonnes régulières sur la largeur, tous les chiffres de la même taille et sur la même ligne, total compris, le picto au-dessus, 8 px entre un chiffre et son mot. Au téléphone, trois de front, ou deux et deux. Sur cet écran, aucun autre bandeau de couleur.
 - Rayons : `--r`, `--r-lg` et `--r-full` 8 px, `--r-sm` 6, `--r-xl` 12 (fenêtre). `--r-rond` pour ce qui est rond par nature : une personne, un compteur, un interrupteur, une chaise du plan, un graphique.
 - `--sh` est vide. `--sh-lg` pour ce qui flotte vraiment : fenêtre, menu, message.
 - Hauteurs : `--controle` 40 px, 44 px au doigt, `--ligne` 48 px, `--ligne-aeree` 52 px, rangée 64 px.
