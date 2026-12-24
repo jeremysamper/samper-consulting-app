@@ -36,7 +36,7 @@ const versHeure = (min) => {
 const arrondir = (min, pas) => (pas ? Math.round(min / pas) * pas : min);
 
 // Départ posé par la clôture d'office, pas pointé (shifts.pointage_fin_auto).
-export const LIBELLE_CLOS_D_OFFICE = "Départ non pointé, clos d'office";
+export const LIBELLE_CLOS_D_OFFICE = "Départ non pointé. Horaire clos automatiquement.";
 export const closDOffice = (s) => Boolean(s?.pointageFin && s?.pointageFinAuto === true);
 
 // Arrivée et départ retenus d'un horaire pointé, ou null s'il manque un

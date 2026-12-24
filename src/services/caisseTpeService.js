@@ -51,20 +51,20 @@ export async function listTerminaux(etablissementId) {
     .eq('etablissement_id', etablissementId)
     .order('actif', { ascending: false })
     .order('relie_at', { ascending: true });
-  if (error) return { data: null, error: erreurLecture(error, 'Terminaux illisibles. Réessayez.') };
+  if (error) return { data: null, error: erreurLecture(error, 'Nous n’avons pas pu afficher vos terminaux. Réessayez dans un instant.') };
   return { data: data || [], error: null };
 }
 
 // Les prestataires que la fonction sait piloter, et ce qu'il faut saisir.
-export const listPrestataires = () => appeler('prestataires', {}, 'Prestataires illisibles. Réessayez.');
+export const listPrestataires = () => appeler('prestataires', {}, 'Nous n’avons pas pu afficher vos prestataires. Réessayez dans un instant.');
 
 // Relier : la clé (secret) part ici, une fois. Elle n'est gardée nulle part
 // dans le navigateur ; l'appelant vide son champ dès la réponse.
 export const relierTerminal = ({ etablissementId, prestataire, nom, numeroSerie, secret, code }) => appeler('terminal_relier', {
   etablissement_id: etablissementId, prestataire, nom, numero_serie: numeroSerie, secret, code,
-}, "Le terminal n'a pas pu être relié. Réessayez.");
-export const retirerTerminal = (terminalId) => appeler('terminal_retirer', { terminal_id: terminalId }, "Le terminal n'a pas pu être retiré. Réessayez.");
-export const etatTerminal = (terminalId) => appeler('terminal_etat', { terminal_id: terminalId }, 'État du terminal illisible.');
+}, "Nous n’avons pas pu relier le terminal. Réessayez dans un instant.");
+export const retirerTerminal = (terminalId) => appeler('terminal_retirer', { terminal_id: terminalId }, "Nous n’avons pas pu retirer le terminal. Réessayez dans un instant.");
+export const etatTerminal = (terminalId) => appeler('terminal_etat', { terminal_id: terminalId }, 'Nous n’avons pas pu lire cet état du terminal.');
 
 // ── Transactions ──
 const COLONNES_TRANSACTION = 'id, ticket_id, terminal_id, statut, montant, pourboire, devise, test, marque, fin_carte, code_autorisation, message, created_at, final_at, tranche_at, tranche_par_nom, tranche_motif, rembourse_statut, rembourse_genre, rembourse_message, rembourse_at';
@@ -77,7 +77,7 @@ export async function listTransactionsTicket(ticketId) {
     .select(COLONNES_TRANSACTION)
     .eq('ticket_id', ticketId)
     .order('created_at', { ascending: true });
-  if (error) return { data: null, error: erreurLecture(error, 'Paiements par carte illisibles. Réessayez.') };
+  if (error) return { data: null, error: erreurLecture(error, 'Nous n’avons pas pu afficher les paiements par carte. Réessayez dans un instant.') };
   return { data: (data || []).map(vue), error: null };
 }
 
@@ -90,16 +90,16 @@ export const statutPaiement = (transactionId) => appeler('statut', { transaction
 export const annulerPaiement = (transactionId) => appeler('annuler', { transaction_id: transactionId });
 export const trancherPaiement = (transactionId, decision, motif) => appeler('trancher', {
   transaction_id: transactionId, decision, motif,
-}, "La décision n'a pas été enregistrée. Réessayez.");
+}, "La décision n’a pas été enregistrée. Réessayez dans un instant.");
 export const rembourserPaiement = (transactionId) => appeler('rembourser', { transaction_id: transactionId },
-  "Le remboursement n'a pas pu être demandé. Réessayez.");
+  "Nous n’avons pas pu demander le remboursement. Réessayez dans un instant.");
 
 // ── Clôture : bouclement du terminal ──
 export async function poserBouclement({ etablissementId, terminalId, jour, montant }) {
   const { data, error } = await supabase.rpc('caisse_tpe_bouclement_poser', {
     p_etablissement_id: etablissementId, p_terminal_id: terminalId, p_jour: jour, p_montant: montant,
   });
-  if (error) return { data: null, error: erreurLecture(error, "Le bouclement n'a pas été enregistré. Réessayez.") };
+  if (error) return { data: null, error: erreurLecture(error, "Le bouclement n’a pas été enregistré. Réessayez dans un instant.") };
   return { data, error: null };
 }
 
@@ -111,7 +111,7 @@ export async function listBouclements(etablissementId, jour) {
     .eq('etablissement_id', etablissementId)
     .eq('jour_exploitation', jour)
     .order('created_at', { ascending: false });
-  if (error) return { data: null, error: erreurLecture(error, 'Bouclements illisibles.') };
+  if (error) return { data: null, error: erreurLecture(error, 'Nous n’avons pas pu lire ces bouclements.') };
   const vus = new Set();
   const derniers = (data || []).filter((b) => (vus.has(b.terminal_id) ? false : vus.add(b.terminal_id)));
   return { data: derniers.map((b) => ({ ...b, montant: Number(b.montant) })), error: null };
@@ -122,6 +122,6 @@ export async function rapportTpe(etablissementId, debut, fin) {
   const { data, error } = await supabase.rpc('caisse_tpe_rapport', {
     p_etablissement_id: etablissementId, p_debut: debut, p_fin: fin,
   });
-  if (error) return { data: null, error: erreurLecture(error, 'Rapport des terminaux illisible.') };
+  if (error) return { data: null, error: erreurLecture(error, 'Nous n’avons pas pu lire ce rapport des terminaux.') };
   return { data, error: null };
 }

@@ -75,7 +75,7 @@ import './carteGraphique.css';
 // carte_traductions de l'établissement, le français en repli.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const TRADUCTION_REPLI = 'La traduction a échoué. Réessayez.';
+const TRADUCTION_REPLI = 'Nous n’avons pas pu terminer la traduction. Réessayez dans un instant.';
 
 const pct = (v) => `${(Number(v) * 100).toFixed(3)}%`;
 const PROPOSES_MAX = 40;
@@ -453,7 +453,7 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
 
   const relirePdf = async (file) => {
     if (!file || importEnCours) return;
-    setImportEnCours('Lecture du texte du PDF…');
+    setImportEnCours('Nous lisons le texte du PDF…');
     try {
       const { lireTextePdf } = await import('./importCarte.js');
       const { textes, total } = await lireTextePdf(file);
@@ -463,7 +463,7 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
         formeDifferente, horsCarte: Math.max(0, total - pages.length),
       });
     } catch (e) {
-      notify(e?.message || 'Le PDF n\'a pas pu être lu. Réessayez.', 'error');
+      notify(e?.message || 'Nous n’avons pas pu lire le PDF. Réessayez dans un instant.', 'error');
     } finally {
       setImportEnCours('');
     }
@@ -484,7 +484,7 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
   // des zones. Rend true quand la zone est écrite.
   const garder = async (p, { seul = true } = {}) => {
     if (zones.some((z) => z.plat_id === p.platId)) {
-      if (seul) notify('Ce plat a déjà une zone. Elle n\'est pas remplacée.', 'info');
+      if (seul) notify('Ce plat a déjà une zone. Elle n’est pas remplacée.', 'info');
       return false;
     }
     const plat = platsParId.get(p.platId);
@@ -499,7 +499,7 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
     const { error } = await enregistrerZone(nouvelle);
     if (error) {
       setZones((l) => l.filter((x) => x.id !== nouvelle.id));
-      if (seul) notify(messageErreur(error, 'La zone n\'a pas été enregistrée. Réessayez.'), 'error');
+      if (seul) notify(messageErreur(error, 'La zone n’a pas été enregistrée. Réessayez dans un instant.'), 'error');
       return false;
     }
     return true;
@@ -523,8 +523,8 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
       setAcceptation(false);
     }
     const ratees = propositionsSures.length - ecrites;
-    if (!ratees) notify(ecrites > 1 ? `${ecrites} zones ajoutées.` : 'Zone ajoutée.', 'success');
-    else notify(`${ecrites} zone${ecrites > 1 ? 's' : ''} ajoutée${ecrites > 1 ? 's' : ''}, ${ratees} non enregistrée${ratees > 1 ? 's' : ''}. Réessayez.`, 'warning');
+    if (!ratees) notify(ecrites > 1 ? `${ecrites} zones ajoutées.` : 'La zone a été ajoutée.', 'success');
+    else notify(`${ecrites} zone${ecrites > 1 ? 's' : ''} ajoutée${ecrites > 1 ? 's' : ''}, ${ratees} non enregistrée${ratees > 1 ? 's' : ''}. Réessayez dans un instant.`, 'warning');
   };
 
   const choisirProposition = (id) => {
@@ -541,7 +541,7 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
     const ext = blob.type === 'image/webp' ? 'webp' : 'jpg';
     const file = new File([blob], `carte-page-${rang}.${ext}`, { type: blob.type });
     const { url: imageUrl } = await dbService.getDb().uploadRecettePhoto({ etabId, type: 'carte', id: `${carteG.id}-${rang}`, file });
-    if (!imageUrl) throw new Error('L\'image n\'a pas pu être envoyée. Réessayez.');
+    if (!imageUrl) throw new Error('Nous n’avons pas pu envoyer l’image. Réessayez dans un instant.');
     return imageUrl;
   };
 
@@ -550,7 +550,7 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
     setImportEnCours('Lecture du fichier…');
     try {
       const { preparerPages, PAGES_MAX } = await import('./importCarte.js');
-      const { pages: prepa, coupees, textes } = await preparerPages(fichiers, (n, t) => setImportEnCours(`Préparation de la page ${n} sur ${t}…`));
+      const { pages: prepa, coupees, textes } = await preparerPages(fichiers, (n, t) => setImportEnCours(`Nous préparons la page ${n} sur ${t}…`));
       let carteG = cg;
       if (!carteG) {
         const { data, error } = await creerCarteGraphique({ etabId, carteId: carte.id, nom: carte.nom });
@@ -567,7 +567,7 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
         const { data, error } = await remplacerImagePage(remplacer.id, { image_url: imageUrl, largeur: p.largeur, hauteur: p.hauteur });
         if (error) throw new Error(messageErreur(error));
         setPages((l) => l.map((x) => (x.id === data.id ? data : x)));
-        notify('Image remplacée. Les zones sont gardées : vérifiez qu\'elles tombent toujours sur les plats.', 'success');
+        notify('Image remplacée. Les zones sont gardées : vérifiez qu’elles tombent toujours sur les plats.', 'success');
         if (textes?.length) await analyser(textes.slice(0, 1), [data.id], [remplacer.ordre + 1]);
         return;
       }
@@ -586,11 +586,11 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
       if (coupees) notify(`Seules les ${PAGES_MAX} premières pages ont été importées.`, 'warning');
       notify(ajoutees.length > 1 ? `${ajoutees.length} pages importées. Tracez une zone sur chaque plat.` : 'Page importée. Tracez une zone sur chaque plat.', 'success');
       if (textes?.length) {
-        setImportEnCours('Lecture des plats de la carte…');
+        setImportEnCours('Nous lisons les plats de la carte…');
         await analyser(textes, ajoutees.map((p) => p.id), ajoutees.map((_, i) => depart + i + 1));
       }
     } catch (e) {
-      notify(e?.message || 'L\'import a échoué. Réessayez.', 'error');
+      notify(e?.message || 'Nous n’avons pas pu importer votre fichier. Réessayez dans un instant.', 'error');
     } finally {
       setImportEnCours('');
     }
@@ -600,8 +600,10 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
     if (!page) return;
     const n = zonesPage.length;
     const ok = window.confirm(n
-      ? `Supprimer la page ${pageIdx + 1} et ses ${n} zone${n > 1 ? 's' : ''} ? Cette action est définitive.`
-      : `Supprimer la page ${pageIdx + 1} ? Cette action est définitive.`);
+      ? (n > 1
+        ? `Voulez-vous supprimer la page ${pageIdx + 1} et ses ${n} zones ? Cette action est définitive.`
+        : `Supprimer la page ${pageIdx + 1} et sa zone associée (${n}) ? Cette action est définitive.`)
+      : `Voulez-vous supprimer la page ${pageIdx + 1} ? Cette action est définitive.`);
     if (!ok) return;
     const { error } = await supprimerPage(page.id);
     if (error) { notify(messageErreur(error), 'error'); return; }
@@ -615,7 +617,7 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
   const ecrireZone = async (z, avant) => {
     const { error } = await enregistrerZone(z);
     if (error) {
-      notify(messageErreur(error, 'La zone n\'a pas été enregistrée. Réessayez.'), 'error');
+      notify(messageErreur(error, 'La zone n’a pas été enregistrée. Réessayez dans un instant.'), 'error');
       setZones((l) => (avant ? l.map((x) => (x.id === z.id ? avant : x)) : l.filter((x) => x.id !== z.id)));
     }
   };
@@ -688,12 +690,12 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
         posees += plan.maj.length;
       }
       await charger(cg.id);
-      if (echecs) notify('Une partie des fiches n\'a pas pu être reliée. Vérifiez la connexion, puis réessayez.', 'error');
+      if (echecs) notify('Nous n’avons pas pu relier une partie des fiches. Vérifiez votre connexion et réessayez.', 'error');
       else if (posees) {
         notify(versions.length > 1
           ? 'Fiches salle reliées dans toutes les langues. La carte en ligne montre leur description et leurs accords.'
           : 'Fiches salle reliées. La carte en ligne montre leur description et leurs accords.', 'success');
-      } else notify('Aucune fiche salle à relier.', 'info');
+      } else notify('Vous n’avez aucune fiche salle à relier.', 'info');
     } finally {
       setPublication(false);
     }
@@ -723,7 +725,7 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
     setSelection(null);
     const { error } = await supprimerZone(avant.id);
     if (error) {
-      notify(messageErreur(error, 'La zone n\'a pas été supprimée. Réessayez.'), 'error');
+      notify(messageErreur(error, 'La zone n’a pas été supprimée. Réessayez dans un instant.'), 'error');
       setZones((l) => [...l, avant]);
     }
   };
@@ -732,7 +734,7 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
   const lancerPublication = async () => {
     if (!cg || publication) return;
     const a = adresse.trim().toLowerCase();
-    if (!adresseValide(a)) { notify('Adresse refusée : 3 à 40 signes, lettres minuscules, chiffres et traits d\'union.', 'error'); return; }
+    if (!adresseValide(a)) { notify('Utilisez 3 à 40 caractères pour l’adresse. Choisissez des minuscules, des chiffres ou des traits d’union.', 'error'); return; }
     setPublication(true);
     const { data, error } = await publier(cg.id, a);
     if (error) { setPublication(false); notify(messageErreur(error), 'error'); return; }
@@ -741,7 +743,7 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
     // toutes les autres langues, traduites.
     if (publiee || versionFrancaise(versions)?.id !== data.id || !pages.length) {
       setPublication(false);
-      notify(publiee ? 'Adresse enregistrée.' : 'Carte publiée. Le QR code est prêt.', 'success');
+      notify(publiee ? 'L’adresse a été enregistrée.' : 'Carte publiée. Le QR code est prêt.', 'success');
       return;
     }
     const bilan = await synchroniserLangues(data);
@@ -758,8 +760,8 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
       ? versions.filter((v) => v.id !== cg.id && v.statut === 'publiee')
       : [];
     const question = autres.length
-      ? 'Retirer la carte ? Ses versions dans les autres langues sont retirées avec elle. Les QR codes déjà imprimés afficheront « Carte indisponible » jusqu\'à la prochaine publication.'
-      : 'Retirer la carte ? Les QR codes déjà imprimés afficheront « Carte indisponible » jusqu\'à la prochaine publication.';
+      ? 'Retirer la carte et ses traductions ? Les QR codes imprimés afficheront « Carte indisponible » jusqu’à la prochaine publication.'
+      : 'Retirer la carte ? Les QR codes imprimés afficheront « Carte indisponible » jusqu’à la prochaine publication.';
     if (!window.confirm(question)) return;
     setPublication(true);
     const { data, error } = await retirerPublication(cg.id);
@@ -774,7 +776,7 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
     if (autres.length) relireVersions(cg.id);
     notify(restees
       ? 'Carte retirée. Une autre langue est restée en ligne : ouvrez-la pour la retirer.'
-      : 'Carte retirée.', restees ? 'warning' : 'success');
+      : 'Votre carte a été retirée.', restees ? 'warning' : 'success');
   };
 
   // ─── Heures de service (lot 3) ───
@@ -794,7 +796,7 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
   };
 
   const copierLien = async () => {
-    try { await navigator.clipboard.writeText(lienQr); notify('Lien copié.', 'success'); } catch { notify('Le lien n\'a pas pu être copié.', 'error'); }
+    try { await navigator.clipboard.writeText(lienQr); notify('Le lien a été copié.', 'success'); } catch { notify('Nous n’avons pas pu copier le lien.', 'error'); }
   };
 
   // ─── Langues (lot 4) ───
@@ -825,13 +827,13 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
 
   const supprimerLangue = async () => {
     if (!cg || langueVersion === 'fr' || publication) return;
-    const ok = window.confirm('Supprimer cette version de la carte ? Ses pages, ses zones et son adresse disparaissent. Les QR codes de cette version afficheront « Carte indisponible ». Cette action est définitive.');
+    const ok = window.confirm('Supprimer définitivement cette version, ses pages, ses zones et son adresse ? Ses QR codes afficheront « Carte indisponible ».');
     if (!ok) return;
     setPublication(true);
     const { error } = await supprimerVersion(cg.id);
     setPublication(false);
     if (error) { notify(messageErreur(error), 'error'); return; }
-    notify('Version supprimée.', 'success');
+    notify('Votre version a été supprimée.', 'success');
     charger();
   };
 
@@ -916,7 +918,7 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
       // « Textes traduits » de chaque langue montre ce qui reste.
       if (traduits) {
         notify(restent
-          ? 'Une partie des nouveaux textes est traduite dans les autres langues. Le reste sera relancé à la prochaine ouverture.'
+          ? 'Certains textes restent à traduire. La traduction reprendra à la prochaine ouverture.'
           : 'Les nouveaux textes de la carte sont traduits dans les autres langues.', restent ? 'warning' : 'success');
         lireLesTraductions();
       }
@@ -931,7 +933,7 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
     if (traduction || !cg || langueVersion === 'fr' || !(traductions instanceof Map)) return;
     const nomFr = reference && reference.id !== cg.id && cg.nom === reference.nom ? reference.nom : '';
     if (!nomFr && textesPlats.every((x) => traductions.get(x.source))) {
-      notify('Tous les textes de cette carte sont déjà traduits.', 'info');
+      notify('Vous avez déjà toutes les traductions de cette carte.', 'info');
       return;
     }
     setTraduction(true);
@@ -946,7 +948,7 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
         : 'Les textes de la carte sont traduits. Relisez-les avant de publier.', r.restent > 0 ? 'warning' : 'success');
       await lireLesTraductions();
     } catch (e) {
-      notify(e?.code ? messageErreur(e, 'Les traductions n\'ont pas été enregistrées. Réessayez.') : TRADUCTION_REPLI, 'error');
+      notify(e?.code ? messageErreur(e, 'Les traductions n’ont pas été enregistrées. Réessayez dans un instant.') : TRADUCTION_REPLI, 'error');
     } finally {
       setTraduction(false);
     }
@@ -1024,7 +1026,7 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
   const notifierLangues = (reussite, { enFrancais, echecs }) => {
     const noms = (liste) => liste.map((l) => NOMS_LANGUES[l]).join(', ');
     if (echecs.length) {
-      notify(`Ces langues n'ont pas suivi : ${noms(echecs)}. Touchez « Mettre à jour les langues » pour réessayer.`, 'warning');
+      notify(`Ces langues n’ont pas suivi : ${noms(echecs)}. Touchez « Mettre à jour les langues » pour réessayer.`, 'warning');
     } else if (enFrancais.length) {
       notify(`${reussite} Une partie des textes reste en français pour ${noms(enFrancais)}. Ouvrez cette langue pour relancer la traduction.`, 'warning');
     } else {
@@ -1066,7 +1068,7 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
         plans.push({ v, plan });
       }
       const remplacees = plans.some(({ plan }) => plan.zonesRetrait.length > 0);
-      if (remplacees && !window.confirm('Copier les zones de la carte française sur les autres langues ? Les zones déjà tracées sur ces langues seront remplacées.')) return;
+      if (remplacees && !window.confirm('Copier les zones de la carte française ? Elles remplaceront celles des autres langues.')) return;
       let echecs = 0;
       let sansPage = 0;
       for (const { v, plan } of plans) {
@@ -1075,11 +1077,11 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
         if (error) echecs += 1;
         sansPage += plan.sansPage || 0;
       }
-      if (echecs) notify('Les zones n\'ont pas été copiées sur toutes les langues. Réessayez.', 'warning');
-      else if (sansPage) notify('Zones copiées. Une langue a moins de pages que la carte française : les zones des pages qui lui manquent ne sont pas copiées.', 'warning');
-      else notify('Zones copiées sur les autres langues. Vérifiez sur chaque langue qu\'elles tombent bien sur les plats.', 'success');
+      if (echecs) notify('Les zones n’ont pas été copiées sur toutes les langues. Réessayez dans un instant.', 'warning');
+      else if (sansPage) notify('Zones copiées sur les pages disponibles. Il manque des pages dans l’une des langues.', 'warning');
+      else notify('Zones copiées sur les autres langues. Vérifiez sur chaque langue qu’elles tombent bien sur les plats.', 'success');
     } catch (e) {
-      notify(messageErreur(e, 'Les zones n\'ont pas été copiées. Réessayez.'), 'error');
+      notify(messageErreur(e, 'Les zones n’ont pas été copiées. Réessayez dans un instant.'), 'error');
     } finally {
       setSynchro('');
       setPublication(false);
@@ -1093,7 +1095,7 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
     setBrouillons((b) => { const suite = { ...b }; delete suite[source]; return suite; });
     if (!cible || cible === avant) return;
     const { error } = await ecrireTraductions(etabId, langueVersion, [[source, cible]]);
-    if (error) { notify(messageErreur(error, 'La traduction n\'a pas été enregistrée. Réessayez.'), 'error'); return; }
+    if (error) { notify(messageErreur(error, 'La traduction n’a pas été enregistrée. Réessayez dans un instant.'), 'error'); return; }
     setTraductions((m) => new Map(m instanceof Map ? m : []).set(source, cible));
   };
   // ─── Rendu ───
@@ -1168,7 +1170,7 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
         <p className="phrase">Toutes les zones proposées ont été gardées ou écartées.</p>
       )}
       {!propositions.length && !releve.trouves && !releve.toutSansTexte && (
-        <p className="phrase">Aucun plat de la carte n'a été reconnu dans le texte du PDF.</p>
+        <p className="phrase">Nous n’avons reconnu aucun plat de votre carte dans le texte du PDF.</p>
       )}
       {releve.sansTexte.length > 0 && (
         <p className="phrase">
@@ -1184,15 +1186,15 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
           {releve.formeDifferente.length > 1 ? 'Les pages ' : 'La page '}
           <span data-no-translate="">{numerosEnMots(releve.formeDifferente)}</span>
           {releve.formeDifferente.length > 1
-            ? ' du PDF : format différent de la carte, aucune zone proposée.'
-            : ' du PDF : format différent de la carte, aucune zone proposée.'}
+            ? ' ont un format différent de votre carte. Jouanet ne peut pas y proposer de zones.'
+            : ' du PDF a un format différent de celui de votre carte. Nous n’avons donc pas pu proposer de zones.'}
         </p>
       )}
       {releve.horsCarte > 0 && (
         <p className="phrase">Les pages en trop du PDF servent seulement aux prix.</p>
       )}
       {releve.prix && releve.prixLus > 0 && releve.prix.length === 0 && (
-        <p className="phrase">Les prix lus sur la carte sont ceux de l'app.</p>
+        <p className="phrase">Les prix lus sur la carte sont ceux de l’application.</p>
       )}
       {!releve.prix && (
         <p className="phrase" data-ton="danger" role="alert">Prix non comparés. Relisez le PDF pour réessayer.</p>
@@ -1203,7 +1205,7 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
   const blocPrix = releve?.prix?.length > 0 && (
     <section className="groupe">
       <div className="groupe-tete"><h2 className="groupe-titre"><Compte titre="Prix à vérifier" n={releve.prix.length} /></h2></div>
-      <p className="phrase">Prix imprimé différent du prix de l&apos;app. Corrigez la carte ou le prix du plat.</p>
+      <p className="phrase">Prix imprimé différent du prix de l’application. Corrigez la carte ou le prix du plat.</p>
       <div className="bandes">
         {releve.prix.map((l) => (
           <Rangee
@@ -1213,7 +1215,7 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
             detail={(
               <>
                 <span>Imprimé :</span> <span data-no-translate="">{l.imprimes.map(montant).join(', ')}</span>{', '}
-                <span>dans l'app :</span> {l.app.length ? <span data-no-translate="">{libellePrixApp(l.app)}</span> : <span>aucun prix</span>}
+                <span>dans l’application :</span> {l.app.length ? <span data-no-translate="">{libellePrixApp(l.app)}</span> : <span>Aucun prix indiqué.</span>}
               </>
             )}
           />
@@ -1224,7 +1226,7 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
 
   // ─── La zone choisie ───
   const platZone = zone?.plat_id ? platsParId.get(zone.plat_id) : null;
-  const nomZone = platZone ? <span data-no-translate="">{platZone.nom}</span> : (zone?.plat_id ? 'Plat introuvable' : 'Zone sans plat');
+  const nomZone = platZone ? <span data-no-translate="">{platZone.nom}</span> : (zone?.plat_id ? 'Nous n’avons pas retrouvé ce plat.' : 'Zone sans plat');
   const choisirLePlat = !!zone && (!zone.plat_id || changer === zone.id);
   const corpsZone = zone && (
     <>
@@ -1232,7 +1234,7 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
         <div>
           <ChampRecherche value={recherche} onChange={setRecherche} placeholder="Chercher un plat" libelle="Chercher un plat" style={{ display: 'flex', maxWidth: 'none' }} />
           <div className="bandes cg-plats">
-            {proposes.length === 0 && <p>Aucun plat ne correspond.</p>}
+            {proposes.length === 0 && <p>Nous n’avons trouvé aucun plat qui corresponde à votre recherche.</p>}
             {proposes.map((p) => (
               <Rangee key={p.id} brut titre={p.nom} droite={prixPlat(p)} onClick={() => choisirPlat(p)} aria-pressed={p.id === zone.plat_id} />
             ))}
@@ -1279,7 +1281,7 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
       )}
       {sansPlat.length > 0 && (
         <div className="bandeau-alerte" style={{ marginBottom: 20 }}>
-          <span>{sansPlat.length > 1 ? <><span data-no-translate="">{sansPlat.length}</span> zones n'ont pas de plat.</> : 'Une zone n\'a pas de plat.'}</span>
+          <span>{sansPlat.length > 1 ? <><span data-no-translate="">{sansPlat.length}</span> zones n’ont pas de plat.</> : 'Une zone n’a pas de plat.'}</span>
           <Btn onClick={() => ouvrirZone(sansPlat[0])}>Choisir le plat</Btn>
         </div>
       )}
@@ -1299,8 +1301,8 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
           <div className="groupe-tete"><h2 className="groupe-titre">Fiches salle</h2></div>
           <p className="phrase">
             {fichesAPoser.maj.length > 1
-              ? `${fichesAPoser.maj.length} plats ont une fiche salle du même nom, pas encore reliée.`
-              : 'Un plat a une fiche salle du même nom, pas encore reliée.'}
+              ? `${fichesAPoser.maj.length} plats ont une fiche salle du même nom. Reliez-les pour afficher descriptions et accords en ligne.`
+              : 'Un plat a une fiche salle du même nom. Reliez-les pour afficher la description et les accords en ligne.'}
             {' '}La carte en ligne montre la description et les accords de la fiche.
           </p>
           <div className="cg-gestes" style={{ paddingTop: 0 }}><Btn disabled={publication} onClick={relierFiches}>Relier les fiches salle</Btn></div>
@@ -1312,7 +1314,7 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
         </Precisions>
       )}
       <Precisions titre="Tracer une zone" open={!bilan.zones}>
-        <p>Touchez « Tracer une zone », puis glissez sur la page. Touchez ensuite la zone pour choisir son plat, la déplacer ou l&apos;agrandir.</p>
+        <p>Touchez « Tracer une zone » et glissez sur la page. Touchez la zone pour lui associer un plat, la déplacer ou l’agrandir.</p>
       </Precisions>
     </>
   );
@@ -1335,7 +1337,7 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
     <section className="bandeau cg-bloc">
       <h2 className="groupe-titre">{langueVersion === 'fr' ? 'Importer la vraie carte' : 'Importer la carte dans cette langue'}</h2>
       <p className="phrase">
-        Envoyez la carte imprimée : un PDF, ou une image par page (PNG ou JPG). Posez ensuite une zone sur chaque plat.
+        Ajoutez votre carte en PDF ou une image par page (PNG ou JPG). Tracez une zone par plat.
       </p>
       <div className="cg-gestes">
         <Btn variant="primary" disabled={!!importEnCours} onClick={() => fichierAjout.current?.click()}>
@@ -1417,10 +1419,10 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
               data-no-translate=""
             />
           </div>
-          {!adresseValide(adresse) && adresse && <p className="phrase" data-ton="danger" role="alert">3 à 40 signes, sans trait d'union au début ni à la fin.</p>}
+          {!adresseValide(adresse) && adresse && <p className="phrase" data-ton="danger" role="alert">3 à 40 signes, sans trait d’union au début ni à la fin.</p>}
           {imprime && imprime.adresse === cg?.adresse && adresse !== cg?.adresse && (
             <p className="phrase" data-ton="warning">
-              Le QR « <span data-no-translate="">{imprime.nom}</span> » imprimé sur vos cartes utilise l&apos;adresse actuelle. Changez aussi sa destination dans Réglages, Carte digitale et QR codes.
+              Le QR code imprimé « <span data-no-translate="">{imprime.nom}</span> » utilise cette adresse. Modifiez aussi sa destination dans Réglages › Carte digitale et QR codes.
             </p>
           )}
           {!publiee && imprime && (
@@ -1429,7 +1431,7 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
           <div className="cg-gestes">
             {(!publiee || adresse !== cg?.adresse) && (
               <Btn variant="primary" disabled={publication || !adresseValide(adresse)} onClick={lancerPublication}>
-                {publiee ? 'Enregistrer l\'adresse' : 'Publier la carte'}
+                {publiee ? 'Enregistrer l’adresse' : 'Publier la carte'}
               </Btn>
             )}
             {publiee && <Btn variant="danger" disabled={publication} onClick={arreterPublication}>Retirer la carte</Btn>}
@@ -1444,22 +1446,22 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
               <div>
                 {imprime ? (
                   <p className="phrase">
-                    <span>QR imprimé sur vos cartes :</span> <span data-no-translate="">{imprime.nom}</span>. <span>{versions.length > 1 ? 'La carte s\'ouvre dans la langue du téléphone.' : 'Il ouvre cette carte.'}</span>
+                    <span>{versions.length > 1 ? 'Votre QR code imprimé ouvre la carte' : 'Votre QR code imprimé'}</span> <span data-no-translate="">{imprime.nom}</span> <span>{versions.length > 1 ? 'dans la langue du téléphone du client.' : 'ouvre cette carte.'}</span>
                   </p>
                 ) : <p className="phrase">QR valable même après un changement de zones ou de pages.</p>}
                 {imprime?.maintenance && (
                   <p className="phrase" data-ton="danger">
-                    QR en maintenance, carte invisible pour les clients. Arrêtez la maintenance dans Réglages, Carte digitale et QR codes.
+                    Vos clients ne voient plus la carte. Désactivez la maintenance du QR code dans Réglages › Carte digitale et QR codes.
                   </p>
                 )}
                 {qrMaison?.espace && !imprime && (
-                  <p className="phrase">Aucun QR imprimé pour cette carte. Choisissez-la comme destination dans QR codes et liens.</p>
+                  <p className="phrase">Pour relier un QR code imprimé à cette carte, choisissez-la dans « QR codes et liens ».</p>
                 )}
                 <a href={lienQr} target="_blank" rel="noopener noreferrer" className="lien-geste" data-no-translate="">{lienQr.replace(/^https?:\/\//, '')}</a>
               </div>
             </div>
             <div className="cg-gestes">
-              <Btn onClick={() => telechargerQr(lienQr, imprime?.fichier || cg.adresse).catch(() => notify('Le QR code n\'a pas pu être créé.', 'error'))}>Télécharger le QR code</Btn>
+              <Btn onClick={() => telechargerQr(lienQr, imprime?.fichier || cg.adresse).catch(() => notify('Nous n’avons pas pu créer le QR code.', 'error'))}>Télécharger le QR code</Btn>
               <Btn onClick={copierLien}>Copier le lien</Btn>
               {versLesQr}
             </div>
@@ -1470,7 +1472,7 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
           <h2 className="groupe-titre">Heures de service</h2>
           <p className="phrase">
             {plages.length
-              ? 'Pendant ces heures, les QR de la maison ouvrent cette carte. Les clients peuvent en changer en haut de la page.'
+              ? 'À ces heures, le QR code ouvre cette carte. Vos clients peuvent en choisir une autre en haut de la page.'
               : 'Ajoutez des heures pour ouvrir cette carte avec les QR des autres cartes.'}
           </p>
           {plages.map((p, i) => (
@@ -1557,11 +1559,11 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
       </div>
       {traductions === 'erreur' && (
         <div className="pile-tete">
-          <p className="phrase" data-ton="danger" role="alert" style={{ flex: '1 1 260px' }}>Traductions non lues. Vérifiez la connexion, puis réessayez.</p>
+          <p className="phrase" data-ton="danger" role="alert" style={{ flex: '1 1 260px' }}>Nous n’avons pas pu récupérer les traductions. Vérifiez votre connexion et réessayez.</p>
           <Btn onClick={lireLesTraductions}>Réessayer</Btn>
         </div>
       )}
-      {traductions === null && <p className="phrase">Lecture des traductions…</p>}
+      {traductions === null && <p className="phrase">Nous récupérons les traductions…</p>}
       {traductions instanceof Map && textesPlats.length > 0 && (
         <div className="bandes">
           {textesPlats.map((x) => (
@@ -1574,7 +1576,7 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
                 onBlur={() => corrigerTraduction(x.source)}
                 placeholder="Pas encore traduit"
                 autoComplete="off"
-                aria-label={x.champ === 'nom' ? 'Traduction du nom' : x.champ === 'accord' ? 'Traduction de l\'accord' : 'Traduction de la description'}
+                aria-label={x.champ === 'nom' ? 'Traduction du nom' : x.champ === 'accord' ? 'Traduction de l’accord' : 'Traduction de la description'}
               />
             </label>
           ))}
@@ -1652,10 +1654,10 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
         )}
       />
       {champsFichiers}
-      {lecture === 'lecture' && <p className="phrase">Chargement de la carte interactive…</p>}
+      {lecture === 'lecture' && <p className="phrase">Nous chargeons la carte interactive…</p>}
       {lecture === 'erreur' && (
         <div className="pile-tete">
-          <p className="phrase" data-ton="danger" role="alert" style={{ flex: '1 1 260px' }}>Carte interactive non lue. Vérifiez la connexion, puis réessayez.</p>
+          <p className="phrase" data-ton="danger" role="alert" style={{ flex: '1 1 260px' }}>Nous n’avons pas pu récupérer la carte interactive. Vérifiez votre connexion et réessayez.</p>
           <Btn onClick={() => charger(cgId)}>Réessayer</Btn>
         </div>
       )}

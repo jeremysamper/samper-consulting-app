@@ -2,24 +2,24 @@ import React from 'react';
 import { Btn, Card, Input, SectionHeader } from '../../components/ui/index.jsx';
 
 const suggestionPrompts = [
-  'Comment reduire le food cost cette semaine ?',
-  'Que verifier avant un service HACCP ?',
-  'Comment traiter une perte matiere ?',
-  'Quelles SOPs lancer avant le rush ?',
+  'Comment réduire mon coût matière cette semaine ?',
+  'Quels contrôles HACCP dois-je faire avant le service ?',
+  'Comment enregistrer et analyser une perte de matière ?',
+  'Quelles procédures dois-je lancer avant le coup de feu ?',
 ];
 
 const automationScopes = [
-  { id: 'pointage', title: 'Pointages', detail: 'Retards, arrivees manquantes et shifts sans depart.', page: 'planning', tone: 'var(--warning-strong)' },
-  { id: 'haccp', title: 'HACCP', detail: 'Controles du jour, temperatures hors plage et rappels.', page: 'haccp', tone: 'var(--success-strong)' },
-  { id: 'pertes', title: 'Pertes', detail: 'Pertes a valider, ecarts matiere et priorites stock.', page: 'pertes', tone: 'var(--danger-strong)' },
-  { id: 'sop', title: 'SOPs', detail: 'Routines a executer selon jour, role et service.', page: 'sop', tone: '#1a5276' },
-  { id: 'factures', title: 'Factures', detail: 'Previsualisation, logo et preparation client.', page: 'factures', tone: 'var(--accent)' },
+  { id: 'pointage', title: 'Pointages', detail: 'Repérez les retards, les arrivées non pointées et les services sans pointage de départ.', page: 'planning', tone: 'var(--warning-strong)' },
+  { id: 'haccp', title: 'HACCP', detail: 'Retrouvez les contrôles du jour, les températures hors limites et vos rappels.', page: 'haccp', tone: 'var(--success-strong)' },
+  { id: 'pertes', title: 'Pertes', detail: 'Retrouvez les pertes à valider, les écarts de matière et les stocks à vérifier en priorité.', page: 'pertes', tone: 'var(--danger-strong)' },
+  { id: 'sop', title: 'SOPs', detail: 'Retrouvez les tâches prévues pour votre rôle, selon le jour et le service.', page: 'sop', tone: '#1a5276' },
+  { id: 'factures', title: 'Factures', detail: 'Vérifiez l’aperçu et votre logo avant de préparer le document pour le client.', page: 'factures', tone: 'var(--accent)' },
 ];
 
 const starterMessages = [
   {
     role: 'assistant',
-    text: 'Bonjour. La FAQ metier est prete. Je peux deja aider sur food cost, HACCP, pertes, SOPs et factures avec des reponses locales.',
+    text: 'Bonjour, comment puis-je vous aider ? Posez-moi vos questions sur le coût matière, le HACCP, les pertes, les procédures ou les factures.',
   },
 ];
 
@@ -60,7 +60,7 @@ export default function FAQAssistant({ user, etablissement, setPage }) {
 
       <div style={fs.layout}>
         <Card style={fs.chatCard}>
-          <SectionHeader title="Assistant metier" sub="Food cost, HACCP, recettes, pertes, SOPs et factures" />
+          <SectionHeader title="Assistant métier" sub="Coût matière, HACCP, recettes, pertes, procédures et factures" />
           <div style={fs.suggestions}>
             {suggestionPrompts.map((prompt) => (
               <button key={prompt} type="button" style={fs.suggestion} onClick={() => ask(prompt)}>
@@ -86,7 +86,7 @@ export default function FAQAssistant({ user, etablissement, setPage }) {
               onKeyDown={(event) => {
                 if (event.key === 'Enter') send();
               }}
-              placeholder="Question metier..."
+              placeholder="Quelle est votre question ?"
               style={{ flex: 1 }}
             />
             <Btn variant="primary" onClick={send}>Envoyer</Btn>
@@ -95,7 +95,7 @@ export default function FAQAssistant({ user, etablissement, setPage }) {
 
         <div style={fs.sideColumn}>
           <Card>
-            <SectionHeader title="Automatisations" sub="Cibles a brancher progressivement" />
+            <SectionHeader title="Automatisations" sub="Les prochaines fonctions seront ajoutées progressivement." />
             <div style={fs.automationList}>
               {automationScopes.map((item) => (
                 <button
@@ -116,12 +116,12 @@ export default function FAQAssistant({ user, etablissement, setPage }) {
           </Card>
 
           <Card style={fs.scopeCard}>
-            <SectionHeader title="Assistant à venir" sub="Aucun appel externe pour le moment" />
+            <SectionHeader title="L’assistant sera disponible ultérieurement." sub="Pour l’instant, aucune demande n’est envoyée à un service externe." />
             <div style={fs.scopeList}>
               <span>Edge Function Supabase</span>
-              <span>Journalisation des demandes</span>
-              <span>Contexte par role et etablissement</span>
-              <span>Garde-fous donnees sensibles</span>
+              <span>Retrouvez l’historique des demandes.</span>
+              <span>Le contexte tient compte de votre rôle et de votre établissement.</span>
+              <span>Vos données sensibles bénéficient de mesures de protection.</span>
             </div>
           </Card>
         </div>
@@ -132,25 +132,25 @@ export default function FAQAssistant({ user, etablissement, setPage }) {
 
 function getLocalAnswer(question, user, etablissement) {
   const text = question.toLowerCase();
-  const roleHint = user?.role === 'consultant' ? 'Priorite consultant: diagnostic, delegation et suivi client.' : 'Priorite equipe: action simple et traçable.';
-  const etabHint = etablissement?.nom ? `Contexte: ${etablissement.nom}.` : '';
+  const roleHint = user?.role === 'consultant' ? 'Comme consultant, vous pouvez faire le point, répartir le travail et suivre vos clients.' : 'En équipe, chacun doit pouvoir effectuer une action simple et en garder une trace.';
+  const etabHint = etablissement?.nom ? `Voici le contexte de votre demande. ${etablissement.nom}` : '';
 
   if (text.includes('food') || text.includes('cost') || text.includes('cout')) {
-    return `${roleHint} ${etabHint} Controle les 20 produits les plus chers, compare prix d achat et portions, puis cible les recettes au-dessus de 32% de food cost.`;
+    return `${roleHint} ${etabHint} Comparez les prix d’achat et les portions des 20 produits les plus chers. Repérez les recettes dont le coût matière dépasse 32 %.`;
   }
   if (text.includes('haccp') || text.includes('temperature') || text.includes('controle')) {
-    return `${roleHint} ${etabHint} Priorise les temperatures froides, les controles en retard et les commentaires hors plage. Une anomalie doit etre corrigee puis documentee.`;
+    return `${roleHint} ${etabHint} Vérifiez les températures, les contrôles en retard et les commentaires sur les relevés hors limites. Corrigez chaque anomalie et notez votre intervention.`;
   }
   if (text.includes('perte') || text.includes('matiere')) {
-    return `${roleHint} ${etabHint} Valide les pertes non traitees, classe-les par valeur CHF, puis relie les plus fortes a une cause: preparation, stockage, commande ou service.`;
+    return `${roleHint} ${etabHint} Validez les pertes et classez-les par montant en CHF. Pour les plus coûteuses, vérifiez préparation, stockage, commande et service.`;
   }
   if (text.includes('sop') || text.includes('procedure') || text.includes('rush')) {
-    return `${roleHint} ${etabHint} Lance d abord les SOPs critiques: mise en place, reception, nettoyage et HACCP. Les routines repetables doivent etre cochees avant le service.`;
+    return `${roleHint} ${etabHint} Commencez par la mise en place, la réception, le nettoyage et les contrôles HACCP prioritaires. Cochez les tâches habituelles avant le service.`;
   }
   if (text.includes('facture') || text.includes('client')) {
-    return `${roleHint} ${etabHint} Verifie logo et etablissement courant, controle HT/TTC, puis garde l aperçu facture comme derniere validation avant PDF ou email.`;
+    return `${roleHint} ${etabHint} Vérifiez le logo, l’établissement et les montants HT et TTC. Relisez l’aperçu avant de créer le PDF ou d’envoyer la facture.`;
   }
-  return `${roleHint} ${etabHint} Je peux repondre localement sur food cost, HACCP, pertes, SOPs, factures et organisation quotidienne.`;
+  return `${roleHint} ${etabHint} Je peux vous aider à organiser votre journée. Posez-moi vos questions sur le coût matière, le HACCP, les pertes, les procédures ou les factures.`;
 }
 
 const fs = {

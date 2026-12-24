@@ -196,11 +196,11 @@ export default function FacturesPanel({
         return;
       }
       notifyLegacy(valeur
-        ? `${n > 1 ? `${n} factures marquées réglées` : 'Facture marquée réglée'}.`
-        : `${n > 1 ? `Règlement annulé pour ${n} factures` : 'Règlement annulé'}.`, 'success');
+        ? `${n > 1 ? `${n} factures marquées réglées` : 'Vous avez marqué la facture comme réglée'}.`
+        : `${n > 1 ? `Règlement annulé pour ${n} factures` : 'Le règlement a été annulé'}.`, 'success');
     } catch (err) {
       restaurer(avant);
-      notifyLegacy('Règlement non enregistré. ' + messageErreur(err, 'factures des achats'), 'error');
+      notifyLegacy(`Nous n’avons pas pu enregistrer le règlement. ${messageErreur(err, 'factures des achats')}`, 'error');
       reload();
     }
   };
@@ -227,8 +227,8 @@ export default function FacturesPanel({
   const annulerReglement = (ids) => {
     if (!ids.length) return;
     const texte = ids.length > 1
-      ? `Annuler le règlement de ${ids.length} factures ?\nElles repassent « à régler », leur date, mode et note de règlement sont effacés.`
-      : 'Annuler le règlement de cette facture ?\nElle repasse « à régler », sa date, son mode et sa note de règlement sont effacés.';
+      ? `Annuler le paiement de ${ids.length} factures ?\nElles repasseront « à régler ». La date, le mode et la note de paiement seront effacés.`
+      : 'Annuler ce paiement ?\nLa facture repassera « à régler ». La date, le mode et la note de paiement seront effacés.';
     if (!confirmLegacy(texte)) return;
     sel.exit();
     poserReglement(ids, null);
@@ -241,13 +241,13 @@ export default function FacturesPanel({
       await legacySB.db.majFactureAchat(f.id, patch);
     } catch (err) {
       restaurer(avant);
-      notifyLegacy('Facture non enregistrée. ' + messageErreur(err, 'factures des achats'), 'error');
+      notifyLegacy(`Nous n’avons pas pu enregistrer la facture. ${messageErreur(err, 'factures des achats')}`, 'error');
       reload();
     }
   };
 
   // ─────────── Rendu ───────────
-  if (docs === null) return <p className="phrase">Chargement des factures…</p>;
+  if (docs === null) return <p className="phrase">Nous chargeons les factures…</p>;
 
   // « Tout sélectionner » = ce qui est à l'écran : les périodes repliées n'en
   // font pas partie (leur propre case reste là pour les prendre en bloc).
@@ -262,13 +262,12 @@ export default function FacturesPanel({
     <div className="inv-ecran pile">
       {tableAbsente && (
         <p className="phrase" data-ton="warning" role="alert">
-          La table des documents d'achat n'existe pas encore sur la base : la migration
-          « 20260928_achats_documents » est à appliquer.
+          Pour activer les documents d’achat, demandez au support la mise à jour « 20260928_achats_documents ».
         </p>
       )}
       {loadError && (
         <div className="bandeau-alerte" role="alert">
-          <span>Factures non lues. La liste peut être incomplète.</span>
+          <span>Nous n’avons pas pu récupérer les factures. La liste peut être incomplète.</span>
           <Btn onClick={reload}>Réessayer</Btn>
         </div>
       )}
@@ -287,7 +286,7 @@ export default function FacturesPanel({
           valeur={totaux.enRetard.n ? <span style={{ color: 'var(--danger-text)' }}>{chf(totaux.enRetard.montant)}</span> : chf(0)} libelle="CHF en retard"
           detail={totaux.enRetard.n
             ? <><N>{totaux.enRetard.n}</N> <span>{totaux.enRetard.n > 1 ? 'factures dont l’échéance est passée' : 'facture dont l’échéance est passée'}</span></>
-            : <span>aucune échéance dépassée</span>}
+            : <span>Vous n’avez aucune échéance dépassée.</span>}
         />
         <CarteRepere
           valeur={chf(totaux.reglees.montant)} libelle="CHF réglés"
@@ -377,11 +376,11 @@ export default function FacturesPanel({
       )}
       {factures.length > 0 && facturesVisibles.length === 0 && (
         <p className="phrase">
-          {match.active ? 'Aucune facture ne correspond à la recherche.'
-            : filtre === 'a_regler' ? 'Aucune facture à régler : tout est réglé.'
-              : filtre === 'en_retard' ? 'Aucune facture en retard.'
-                : filtre === 'a_verifier' ? 'Aucune facture à vérifier.'
-                  : 'Aucune facture réglée pour l\'instant.'}
+          {match.active ? 'Nous n’avons trouvé aucune facture correspondant à votre recherche.'
+            : filtre === 'a_regler' ? 'Vous avez réglé toutes vos factures.'
+              : filtre === 'en_retard' ? 'Vous n’avez aucune facture en retard.'
+                : filtre === 'a_verifier' ? 'Vous n’avez aucune facture à vérifier.'
+                  : 'Aucune facture n’a été réglée pour l’instant.'}
         </p>
       )}
 
@@ -448,7 +447,7 @@ export default function FacturesPanel({
 
             {deplie && (
               <div className="bandes">
-                {liste.length === 0 && <p>Aucune facture importée pour cette période.</p>}
+                {liste.length === 0 && <p>Aucune facture n’a été importée pour cette période.</p>}
                 {liste.map(f => (
                   <LigneFacture
                     key={f.id}
@@ -478,7 +477,7 @@ export default function FacturesPanel({
       {factures.length > 0 && (
         <Precisions titre="Classement des factures">
           <p>
-            <span>Elles suivent les périodes d'inventaire : chaque inventaire</span> « <N>{perimetreActif}</N> » <span>clôt une période. « Écarts et documents » calcule la consommation de chaque période.</span>
+            <span>Chaque inventaire</span> « <N>{perimetreActif}</N> » <span>clôt une période. Consultez sa consommation dans « Écarts et documents ».</span>
           </p>
         </Precisions>
       )}
@@ -520,19 +519,19 @@ function enteteDePeriode(p, perimetre) {
   }
   if (p.ouverte) {
     return p.debut
-      ? { titre: 'Période en cours', detail: <>Depuis le {dateLongue(lendemainIso(p.debut))}. Elle se clôturera au prochain inventaire « {nom} ».</> }
-      : { titre: 'Période en cours', detail: <>Aucun inventaire « {nom} » pour l'instant : elle se clôturera au premier.</> };
+      ? { titre: 'Période en cours', detail: <>Cette période a commencé le {dateLongue(lendemainIso(p.debut))}. Elle se terminera au prochain inventaire « {nom} ».</> }
+      : { titre: 'Période en cours', detail: <>Vous n’avez pas encore d’inventaire « {nom} ». La période prendra fin au premier inventaire.</> };
   }
   if (p.anterieures) {
-    return { titre: `Avant le ${dateLongue(p.fin)}`, detail: <>Factures datées d'avant le premier inventaire « {nom} ».</> };
+    return { titre: `Avant le ${dateLongue(p.fin)}`, detail: <>Factures datées d’avant le premier inventaire « {nom} ».</> };
   }
   const debut = p.debutInclus ? p.debut : lendemainIso(p.debut);
   const titre = intervalleLong(debut, p.fin);
   return {
     titre: titre.charAt(0).toUpperCase() + titre.slice(1),
     detail: p.premiere
-      ? <>Close par le premier inventaire « {nom} », le {dateLongue(p.fin)}.</>
-      : <>Close par l'inventaire « {nom} » du {dateLongue(p.fin)}.</>,
+      ? <>Le premier inventaire « {nom} » a clos cette période le {dateLongue(p.fin)}.</>
+      : <>L’inventaire « {nom} » du {dateLongue(p.fin)} a clos cette période.</>,
   };
 }
 
@@ -547,7 +546,7 @@ function ChampDate({ valeur, onValider, style, ariaLabel, disabled }) {
   const valider = () => {
     if (brouillon === (valeur || '')) return;
     if (brouillon && !DATE_VALIDE.test(brouillon)) {
-      notifyLegacy('Date illisible : choisissez un jour dans le calendrier.', 'warning');
+      notifyLegacy('Nous n’avons pas pu lire la date. Choisissez un jour dans le calendrier.', 'warning');
       setBrouillon(valeur || '');
       return;
     }
@@ -592,11 +591,11 @@ function LigneFacture({
       }
       : f.dateEcheance
         ? { texte: <><span>à régler avant le</span> <N>{enLettres(f.dateEcheance)}</N></> }
-        : { texte: 'échéance non lue' };
+        : { texte: 'Nous n’avons pas pu récupérer l’échéance.' };
 
   const enregistrerMontant = () => {
     const v = lireMontant(montant);
-    if (v === undefined) { notifyLegacy('Montant illisible : écrivez par exemple 454.50', 'warning'); return; }
+    if (v === undefined) { notifyLegacy('Saisissez le montant en chiffres, par exemple 454.50.', 'warning'); return; }
     if (v === (f.totalTTC != null ? Number(f.totalTTC) : null)) return;
     // Le montant de TVA suit le TTC corrigé (TTC moins HT, quand les deux sont connus).
     onMaj({ totalTTC: v, montantTva: montantTvaAEnregistrer({ totalHT: f.totalHT, totalTTC: v }) });
@@ -698,11 +697,11 @@ function LigneFacture({
             {tva.coherent === false && <span style={{ color: 'var(--warning-text)' }}> Le taux ne correspond pas aux totaux : à vérifier.</span>}
           </p>
           {canModifier && f.regleLe && !canRegler && (
-            <p>Facture réglée. Modification réservée au droit « Régler les factures ».</p>
+            <p>Facture déjà réglée. Pour la modifier, demandez le droit « Régler les factures ».</p>
           )}
           {f.regleNote && <p><span>Note du règlement :</span> <N>{f.regleNote}</N></p>}
           {f.exclu && <p>Facture exclue du calcul des achats.</p>}
-          {!avecPiece && <p>Aucune photo n'est gardée pour cette facture.</p>}
+          {!avecPiece && <p>Aucune photo n’a été conservée pour cette facture.</p>}
           {(avecPiece || (statut === 'reglee' && canRegler)) && (
             <div className="module-actions">
               {avecPiece && <Btn onClick={onVoir}>{libelleVoir(f)}</Btn>}
@@ -731,7 +730,7 @@ function FenetreReglement({ reglement, factures, aujourdhui, onChange, onValider
       titre={reglement.modification ? 'Modifier le règlement'
         : n > 1 ? <><span>Marquer</span> <N>{n}</N> <span>factures réglées</span></> : 'Marquer la facture réglée'}
       sousTitre={seule
-        ? <><span data-no-translate={seule.fournisseurNom ? '' : undefined}>{seule.fournisseurNom || 'Fournisseur non lu'}</span>{seule.numero ? <>, <N>n° {seule.numero}</N></> : null}{seule.totalTTC != null ? <>, <N>CHF {chf(seule.totalTTC)}</N></> : null}</>
+        ? <><span data-no-translate={seule.fournisseurNom ? '' : undefined}>{seule.fournisseurNom || 'Nous n’avons pas pu récupérer le fournisseur.'}</span>{seule.numero ? <>{seule.fournisseurNom ? ', ' : ' '}<N>n° {seule.numero}</N></> : null}{seule.totalTTC != null ? <>, <N>CHF {chf(seule.totalTTC)}</N></> : null}</>
         : <><span>Total</span> <N>CHF {chf(total)}</N>{sansTTC > 0 && <>, <span>{sansTTC > 1 ? <><span>hors</span> <N>{sansTTC}</N> <span>factures sans montant TTC</span></> : 'hors une facture sans montant TTC'}</span></>}</>}
       onClose={onFermer}
       pied={(

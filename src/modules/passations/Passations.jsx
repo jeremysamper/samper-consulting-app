@@ -75,14 +75,14 @@ function PassationForm({ passation, pole, aujourdhui, passations, onClose, etabl
   const champ = (k) => (ev) => setF((p) => ({ ...p, [k]: ev.target.value }));
   const enregistrer = async () => {
     setErreur('');
-    if (!f.contenu.trim()) { setErreur('Le texte est obligatoire.'); return; }
+    if (!f.contenu.trim()) { setErreur('Indiquez le texte pour continuer.'); return; }
     setEnCours(true);
     const valeurs = { pole: f.pole, jour: f.jour, service: f.service, contenu: f.contenu.trim(), important: !!f.important };
     const res = passation ? await passations.modifier(passation.id, valeurs) : await passations.inserer(valeurs);
     setEnCours(false);
     if (res.error) { setErreur(res.error); return; }
     if (!passation && brouillon?.etat === 'pret' && brouillon.sections > 0) inscrireGeste(etabId, 'passation_preparee');
-    notify(passation ? 'Passation modifiée.' : 'Passation notée.', 'success');
+    notify(passation ? 'La passation a été modifiée.' : 'La passation a été notée.', 'success');
     onClose();
   };
   return (
@@ -113,11 +113,11 @@ function PassationForm({ passation, pole, aujourdhui, passations, onClose, etabl
         {brouillon && (
           <p style={{ gridColumn: '1 / -1', margin: 0, fontSize: 'var(--t2)', lineHeight: 1.45, color: 'var(--text2)' }} aria-live="polite" data-brouillon-passation="">
             {brouillon.etat === 'chargement'
-              ? 'Préparation du texte depuis le service…'
-              : "Texte préparé depuis le service. Relisez-le avant d'enregistrer."}
+              ? 'Nous préparons le texte depuis le service…'
+              : "Texte préparé depuis le service. Relisez-le avant d’enregistrer."}
           </p>
         )}
-        <Champ label="À transmettre" large><textarea style={{ ...h.saisie, minHeight: 110 }} value={f.contenu} onChange={champ('contenu')} placeholder="Consignes pour l'équipe suivante" autoFocus /></Champ>
+        <Champ label="À transmettre" large><textarea style={{ ...h.saisie, minHeight: 110 }} value={f.contenu} onChange={champ('contenu')} placeholder="Consignes pour l’équipe suivante" autoFocus /></Champ>
       </div>
       <Case checked={!!f.important} onChange={(ev) => setF((p) => ({ ...p, important: ev.target.checked }))}>Important (en tête, en couleur)</Case>
       {erreur && <div style={h.erreur} role="alert">{erreur}</div>}
@@ -132,7 +132,7 @@ function TacheForm({ tache, pole, taches, onClose }) {
   const champ = (k) => (ev) => setF((p) => ({ ...p, [k]: ev.target.value }));
   const enregistrer = async () => {
     setErreur('');
-    if (!f.titre.trim()) { setErreur('Le titre est obligatoire.'); return; }
+    if (!f.titre.trim()) { setErreur('Indiquez le titre pour continuer.'); return; }
     setEnCours(true);
     const valeurs = {
       pole: f.pole, titre: f.titre.trim(), detail: f.detail.trim() || null, recurrence: f.recurrence,
@@ -253,19 +253,19 @@ export default function Passations({ user, etablissement, ecranReglage = null })
   const supprimerMessage = async (m) => {
     setASupprimer(null);
     const r = await messages.supprimer(m.id);
-    if (r.error) notify(r.error, 'error'); else notify('Message supprimé.', 'success');
+    if (r.error) notify(r.error, 'error'); else notify('Votre message a été supprimé.', 'success');
   };
 
   const tuiles = [
-    { id: 'cahier', libelle: 'Cahier de passation', Icone: NotebookPen, etat: enNombre(nonLues.length, 'passation à lire', 'passations à lire', 'Aucune passation à lire'), onClick: () => setEcran('cahier') },
+    { id: 'cahier', libelle: 'Cahier de passation', Icone: NotebookPen, etat: enNombre(nonLues.length, 'passation à lire', 'passations à lire', 'Vous n’avez aucune passation à lire.'), onClick: () => setEcran('cahier') },
     { id: 'nouvelle', libelle: 'Nouvelle passation', Icone: Plus, onClick: () => setForm({ passation: null }) },
-    { id: 'canaux', libelle: 'Canaux', Icone: MessagesSquare, etat: enNombre(mesMentions.length, 'mention cette semaine', 'mentions cette semaine', 'Aucune mention cette semaine'), onClick: () => setEcran('canaux') },
-    { id: 'taches', libelle: 'Tâches du jour', Icone: ListTodo, etat: enNombre(restantes.length, 'tâche à faire', 'tâches à faire', 'Aucune tâche à faire'), onClick: () => setEcran('taches') },
+    { id: 'canaux', libelle: 'Canaux', Icone: MessagesSquare, etat: enNombre(mesMentions.length, 'mention cette semaine', 'mentions cette semaine', 'Vous n’avez aucune mention cette semaine.'), onClick: () => setEcran('canaux') },
+    { id: 'taches', libelle: 'Tâches du jour', Icone: ListTodo, etat: enNombre(restantes.length, 'tâche à faire', 'tâches à faire', 'Vous n’avez aucune tâche à faire.'), onClick: () => setEcran('taches') },
   ];
   const ongletsPoles = POLES.map((p) => ({ id: p.id, label: p.label }));
   const ongletsCanaux = [CANAL_TOUS, ...POLES].map((p) => ({ id: p.id, label: p.label }));
   const etatLecture = passations.status === 'absent' ? 'Les passations ne sont pas encore activées sur la base de données.'
-    : passations.status === 'error' ? 'Les passations n\'ont pas pu être lues. Nouvel essai en cours…' : null;
+    : passations.status === 'error' ? 'Nous n’avons pas pu récupérer les passations. Nouvel essai en cours…' : null;
 
   const lignePassation = (p) => {
     const lue = estLue(p);
@@ -285,7 +285,7 @@ export default function Passations({ user, etablissement, ecranReglage = null })
               label={<MoreHorizontal size={20} strokeWidth={1.75} aria-hidden="true" />}
               sections={[{ items: [
                 { titre: 'Modifier', onClick: () => setForm({ passation: p }) },
-                { titre: 'Supprimer', danger: true, onClick: async () => { const r = await passations.supprimer(p.id); if (r.error) notify(r.error, 'error'); else notify('Passation supprimée.', 'success'); } },
+                { titre: 'Supprimer', danger: true, onClick: async () => { const r = await passations.supprimer(p.id); if (r.error) notify(r.error, 'error'); else notify('La passation a été supprimée.', 'success'); } },
               ] }]}
             />
           )}
@@ -298,7 +298,7 @@ export default function Passations({ user, etablissement, ecranReglage = null })
 
   return (
     <section className="passations" style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0, maxWidth: '100%' }}>
-      {!etabId && <Vide>Aucun établissement sélectionné.</Vide>}
+      {!etabId && <Vide>Choisissez un établissement pour continuer.</Vide>}
       {etabId && ecran === ECRAN_ACCUEIL && (
         <PageHotel>
           <div className="pile-tete"><OngletsHotel page="passations" user={user} etablissement={etablissement} /></div>
@@ -340,7 +340,7 @@ export default function Passations({ user, etablissement, ecranReglage = null })
       {etabId && ecran === 'cahier' && (
         <>
           <SegmentedTabs tabs={ongletsPoles} active={pole} onChange={setPole} retourLigne />
-          {cahier.length ? <Liste>{cahier.map(lignePassation)}</Liste> : <Vide>Aucune note de ce pôle depuis quatorze jours.</Vide>}
+          {cahier.length ? <Liste>{cahier.map(lignePassation)}</Liste> : <Vide>Votre pôle n’a laissé aucune note depuis quatorze jours.</Vide>}
         </>
       )}
 
@@ -363,7 +363,7 @@ export default function Passations({ user, etablissement, ecranReglage = null })
             </div>
             {erreur && <div style={h.erreur} role="alert">{erreur}</div>}
           </div>
-          {!fil.length && <Vide>Aucun message sur ce canal.</Vide>}
+          {!fil.length && <Vide>Vous n’avez aucun message sur ce canal.</Vide>}
           <Liste>
             {fil.map((m) => (
               <article key={m.id} className="hotel-mot" data-message-canal={m.id}>
@@ -393,7 +393,7 @@ export default function Passations({ user, etablissement, ecranReglage = null })
 
       {etabId && ecran === 'taches' && (
         <>
-          {!tachesDuJour.length && <Vide>Aucune tâche récurrente ne tombe aujourd'hui.</Vide>}
+          {!tachesDuJour.length && <Vide>Vous n’avez aucune tâche récurrente prévue aujourd’hui.</Vide>}
           <div>{POLES.filter((p) => tachesDuJour.some((t) => t.pole === p.id)).map((p) => (
             <GroupeListe key={p.id} titre={p.label}>
               {tachesDuJour.filter((t) => t.pole === p.id).map((t) => {
@@ -417,7 +417,7 @@ export default function Passations({ user, etablissement, ecranReglage = null })
 
       {etabId && ecran === 'recurrentes' && peutGerer && (
         <>
-          {taches.status === 'ready' && !taches.rows.length && <Vide>Aucune tâche récurrente pour l'instant.</Vide>}
+          {taches.status === 'ready' && !taches.rows.length && <Vide>Vous n’avez aucune tâche récurrente pour l’instant.</Vide>}
           <Liste>
             {taches.rows.map((t) => (
               <button key={t.id} type="button" className="hotel-ligne" style={h.ligne} onClick={() => setTacheForm({ tache: t })} data-tache={t.id}>

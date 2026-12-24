@@ -44,7 +44,7 @@ export default function FenetresFacturation({ fenetres, ctx }) {
             // Une facture créée seule s'ouvre (un solde à ajuster, une facture
             // à envoyer) ; plusieurs : le devis reste ouvert sur son suivi.
             if (factures.length === 1) ouvrirFacture(factures[0]);
-            else if (!factures.length) notify('Aucune facture créée.', 'warning');
+            else if (!factures.length) notify('Aucune facture n’a été créée.', 'warning');
           }}
         />
       )}

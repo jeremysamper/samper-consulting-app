@@ -53,7 +53,7 @@ export function useModuleLabels() {
    */
   const updateLabel = useCallback(async (key, label) => {
     const trimmed = (label || '').trim();
-    if (!trimmed) return { error: 'Le label ne peut pas être vide.' };
+    if (!trimmed) return { error: 'Donnez un nom à ce libellé pour continuer.' };
 
     const { error } = await supabase
       .from(TABLE)
@@ -68,7 +68,7 @@ export function useModuleLabels() {
 
     if (error) {
       console.error('[useModuleLabels] updateLabel', error);
-      return { error: 'Erreur technique. Réessayez ou contactez le support.' };
+      return { error: 'Nous avons rencontré un problème technique. Vous pouvez réessayer ou contacter le support.' };
     }
 
     setLabels((prev) => ({ ...prev, [key]: trimmed }));
@@ -87,7 +87,7 @@ export function useModuleLabels() {
 
     if (error) {
       console.error('[useModuleLabels] resetLabel', error);
-      return { error: 'Erreur technique. Réessayez ou contactez le support.' };
+      return { error: 'Nous avons rencontré un problème technique. Vous pouvez réessayer ou contacter le support.' };
     }
 
     setLabels((prev) => {

@@ -81,10 +81,10 @@ export default function EcranEnsemble({ s, p, periode, precedente, hebergement, 
     <>
       <span>achats hors TVA</span> <Montant v={s.matiere.achatsHt} /> ;{' '}
       {periode.type !== 'inventaire'
-        ? <span>variation de stock : sans (période d'inventaire seulement)</span>
+        ? <span>variation de stock : sans (période d’inventaire seulement)</span>
         : stock.valeur != null
           ? <><span>variation de stock :</span> <Montant v={stock.valeur} /></>
-          : <span>variation de stock : pas d'inventaire au début ou à la fin</span>}
+          : <span>variation de stock : pas d’inventaire au début ou à la fin</span>}
     </>
   );
 
@@ -93,7 +93,7 @@ export default function EcranEnsemble({ s, p, periode, precedente, hebergement, 
   const textePersonnel = !direction ? 'réservé à la direction'
     : etatPersonnel === 'absente' ? 'pas encore activé'
       : etatPersonnel === 'loading' ? 'chargement…'
-        : etatPersonnel === 'error' ? 'lecture impossible' : null;
+        : etatPersonnel === 'error' ? 'Nous n’avons pas pu lire ces informations.' : null;
   // Résultat : avant personnel (aucun coût chiffré), ou personnel partiel.
   const detailResultat = s.avantPersonnel ? <span style={st.reserve}>avant personnel</span>
     : s.personnelPartiel ? <span style={st.reserve}>personnel partiel</span> : null;
@@ -101,7 +101,7 @@ export default function EcranEnsemble({ s, p, periode, precedente, hebergement, 
   const cvTva = s.tvaCouverture;
   const detailTva = s.tvaEstimee != null && s.tvaComplete === false && cvTva ? (
     <span style={st.reserve}>
-      <span>TVA incomplète, chiffre d'affaires connu</span> <span>{cvTva.avec}</span> <span>{pluriel(cvTva.avec, 'jour sur', 'jours sur')}</span> <span>{cvTva.attendus}</span>
+      <span>TVA incomplète, chiffre d’affaires connu</span> <span>{cvTva.avec}</span> <span>{pluriel(cvTva.avec, 'jour sur', 'jours sur')}</span> <span>{cvTva.attendus}</span>
     </span>
   ) : null;
   const rangs = [
@@ -110,9 +110,9 @@ export default function EcranEnsemble({ s, p, periode, precedente, hebergement, 
     { id: 'marge', label: 'Marge brute', a: s.margeBrute, b: p?.margeBrute, fort: true, danger: true, ventes: true },
     { id: 'personnel', label: 'Coût du personnel estimé', texte: textePersonnel, a: s.personnel, b: p?.personnel, detail: textePersonnel ? null : prorata },
     { id: 'charges', label: 'Charges fixes hors TVA', a: s.charges, b: p?.charges, detail: prorata },
-    { id: 'resultat', label: 'Résultat d\'exploitation estimé', a: s.resultat, b: p?.resultat, fort: true, danger: true, ventes: true, detail: detailResultat },
-    { id: 'matierePct', label: 'Coût matière en % du chiffre d\'affaires', pct: true, ventes: true, a: s.ratios.matierePct, b: p?.ratios.matierePct },
-    { id: 'personnelPct', label: 'Coût du personnel en % du chiffre d\'affaires', pct: true, ventes: true, texte: textePersonnel, a: s.ratios.personnelPct, b: p?.ratios.personnelPct },
+    { id: 'resultat', label: 'Résultat d’exploitation estimé', a: s.resultat, b: p?.resultat, fort: true, danger: true, ventes: true, detail: detailResultat },
+    { id: 'matierePct', label: 'Coût matière en % du chiffre d’affaires', pct: true, ventes: true, a: s.ratios.matierePct, b: p?.ratios.matierePct },
+    { id: 'personnelPct', label: 'Coût du personnel en % du chiffre d’affaires', pct: true, ventes: true, texte: textePersonnel, a: s.ratios.personnelPct, b: p?.ratios.personnelPct },
     { id: 'tva', label: 'TVA estimée à payer sur la période', a: s.tvaEstimee, b: p?.tvaEstimee, pct: false, sansEcart: true, ventes: true, detail: detailTva },
   ];
 
@@ -134,20 +134,20 @@ export default function EcranEnsemble({ s, p, periode, precedente, hebergement, 
       </div>
       {precedente && !comparable && p?.ventes?.attendus > 0 && (
         <p className="phrase" data-incomparable="">
-          <span>{libellePrec}</span> : <span>chiffre d'affaires connu</span> <span>{p.ventes.avec}</span> <span>{pluriel(p.ventes.avec, 'jour sur', 'jours sur')}</span> <span>{p.ventes.attendus}</span> ;{' '}
-          <span>marge, résultat, ratios et TVA non comparés.</span>
+          <span>{libellePrec}</span> · <span>Ventes connues pour</span> <span>{p.ventes.avec}</span> <span>{pluriel(p.ventes.avec, 'jour sur', 'jours sur')}</span> <span>{p.ventes.attendus}</span>.{' '}
+          <span>Marge, résultat, ratios et TVA non comparés.</span>
         </p>
       )}
 
       <Precisions data-sources="">
         <p>
-          <span>Chiffre d'affaires : saisi à la main</span> <span>{v.jours.manuel}</span> <span>{pluriel(v.jours.manuel, 'jour,', 'jours,')}</span>{' '}
+          <span>Chiffre d’affaires : saisi à la main</span> <span>{v.jours.manuel}</span> <span>{pluriel(v.jours.manuel, 'jour,', 'jours,')}</span>{' '}
           <span>caisse</span> <span>{v.jours.pos}</span> <span>{pluriel(v.jours.pos, 'jour', 'jours')}</span>
           {(hebergement || v.notesTtc) ? <>, <span>notes de séjour</span> <span>CHF</span> <span>{chf(v.notesTtc)}</span></> : null}.
           {v.jours.pos > 0 && <> <span>Ventes de la caisse comptées à 8,1 %, vente à emporter comprise.</span></>}
         </p>
         <p>
-          <span>Coût matière : factures d'achat hors TVA de la période ;</span>{' '}
+          <span>Coût matière : factures d’achat hors TVA de la période ;</span>{' '}
           {s.matiere.sansHt > 0 && <><span>{s.matiere.sansHt}</span> <span>{pluriel(s.matiere.sansHt, 'comptée TVA comprise faute de montant hors TVA ;', 'comptées TVA comprise faute de montant hors TVA ;')}</span>{' '}</>}
           <span>les bons de livraison ne sont pas additionnés.</span>
         </p>
@@ -171,7 +171,7 @@ export default function EcranEnsemble({ s, p, periode, precedente, hebergement, 
         <p data-source-tva="">
           {!tdfn ? <span>TVA, méthode effective : TVA des ventes moins TVA des achats et des charges fixes.</span>
             : reglages?.tauxTdfn != null
-              ? <><span>TVA : chiffre d&apos;affaires, TVA comprise, multiplié par votre taux de la dette fiscale nette de</span> <span>{tauxTexte(reglages.tauxTdfn)}</span>.</>
+              ? <><span>Multipliez le chiffre d’affaires TTC par votre taux de dette fiscale nette de</span> <span>{tauxTexte(reglages.tauxTdfn)}</span>.</>
               : <span>TVA : saisissez votre taux de la dette fiscale nette dans les Réglages.</span>}
         </p>
       </Precisions>

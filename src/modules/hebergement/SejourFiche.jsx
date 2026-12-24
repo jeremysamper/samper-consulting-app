@@ -67,7 +67,7 @@ export default function SejourFiche({ sejour, chambres, sejours, hotes = [], tar
   const checkIn = () => lancer('check_in', async () => {
     const cible = chambreId || s.chambreId || null;
     if (!cible) return { error: 'Choisissez une chambre avant le check-in.' };
-    if (s.allergiesEtat === null) return { error: 'Demandez les allergies et les régimes avant le check-in : aucune, déclarées ou refus de répondre.' };
+    if (s.allergiesEtat === null) return { error: 'Avant l’arrivée, demandez les allergies et les régimes. Notez la réponse, y compris un refus de répondre.' };
     if (cible !== s.chambreId) {
       const conflit = sejourEnConflit(sejours, { ...s, chambreId: cible });
       if (conflit) return { error: `Chambre déjà prise du ${dateCourte(conflit.arrivee)} au ${dateCourte(conflit.depart)} (${conflit.nomHote}).` };
@@ -140,8 +140,8 @@ export default function SejourFiche({ sejour, chambres, sejours, hotes = [], tar
           {peutGerer && onAllergies
             ? <SegmentedTabs tabs={ETATS_ALLERGIES} active={s.allergiesEtat || ''} onChange={choisirAllergies} size="sm" retourLigne titre="Allergies et régimes demandés au client" />
             : <span style={f.valeur}>{libelleEtatAllergies(s.allergiesEtat)}</span>}
-          {!s.allergiesEtat && <span style={{ ...h.detail, color: 'var(--warning-text)', fontWeight: 'var(--g2)' }}>Pas encore demandé. La réponse est attendue avant le check-in.</span>}
-          {s.allergiesEtat === 'refus' && <span style={h.detail}>Le client n&apos;a pas souhaité répondre. La cuisine en est informée.</span>}
+          {!s.allergiesEtat && <span style={{ ...h.detail, color: 'var(--warning-text)', fontWeight: 'var(--g2)' }}>Vous n’avez pas encore posé la question. Pensez à obtenir la réponse avant le check-in.</span>}
+          {s.allergiesEtat === 'refus' && <span style={h.detail}>Le client n’a pas souhaité répondre. La cuisine en est informée.</span>}
         </div>
       )}
       {vigilances && (vigilances.liste.length > 0 || (peutGerer && occupe)) && (
@@ -149,7 +149,7 @@ export default function SejourFiche({ sejour, chambres, sejours, hotes = [], tar
           vigilances={vigilances.liste} lectures={vigilances.lectures}
           onAjouter={peutGerer && occupe && vigilances.onAjouter ? () => vigilances.onAjouter(s.allergiesEtat === 'declarees' ? 'allergie_alimentaire' : 'information') : null}
           onLever={peutGerer && vigilances.onLever ? vigilances.onLever : null}
-          vide="Aucun point de vigilance sur ce séjour."
+          vide="Vous n’avez aucun point de vigilance sur ce séjour."
         />
       )}
 
@@ -179,8 +179,8 @@ export default function SejourFiche({ sejour, chambres, sejours, hotes = [], tar
         {ligne('Chambre', chambre
           ? chambre.numero
           : proposee
-            ? <><span>Pas encore affectée.</span> <span>Proposée :</span> <span data-no-translate>{proposee.numero}{proposee.categorie ? ` (${proposee.categorie})` : ''}</span></>
-            : 'Pas encore affectée', !!chambre)}
+            ? <><span>Vous n’avez pas encore attribué de chambre. Nous vous proposons</span> <span data-no-translate>{proposee.numero}{proposee.categorie ? ` (${proposee.categorie})` : ''}</span>.</>
+            : 'Vous n’avez pas encore attribué de chambre.', !!chambre)}
         {ligne('Personnes', <><span>{s.nbAdultes}</span> <span>{s.nbAdultes > 1 ? 'adultes' : 'adulte'}</span>{s.nbEnfants ? <>, <span>{s.nbEnfants}</span> <span>{s.nbEnfants > 1 ? 'enfants' : 'enfant'}</span></> : null}</>)}
         {ligne('Pension', libelleDe(PENSIONS, s.pension))}
         {(s.tarifId || s.prixNuit != null) && (() => {

@@ -32,7 +32,7 @@ import { Ligne, ui } from '../sections/reglagesUi.jsx';
 // ─────────────────────────────────────────────────────────────────────────────
 
 const TERMINAUX_A_VENIR = ['Adyen', 'myPOS', 'SumUp'];
-const NOMS_TERMINAUX = { simule: "Terminal d'essai (tickets de test)" };
+const NOMS_TERMINAUX = { simule: "Terminal d’essai (tickets de test)" };
 
 const dateCourte = (iso) => (iso ? zurichDateHeure(iso).date : null);
 
@@ -54,7 +54,7 @@ export default function SectionConnexions({ user, etablissement }) {
   return (
     <div style={ui.liste} data-connexions>
       <p style={s.intro}>
-        Comptes reliés par l&apos;établissement. Les clés sont chiffrées, seule leur fin reste visible.
+        Vos comptes connectés figurent ici. Leurs clés sont chiffrées. Seuls les derniers caractères sont visibles.
       </p>
       {lecture.statut === 'echec' && (
         <div style={s.alerte} role="alert">
@@ -145,8 +145,8 @@ function BlocBrevo({ etabId, lecture, onBrevo }) {
     setCredits(data.creditsSms ?? null);
     onBrevo(data.brevo);
     notify(data.expediteurs?.length
-      ? 'Brevo est relié. Les e-mails et SMS automatiques partent maintenant de ce compte.'
-      : "Brevo est relié. Ajoutez une adresse d'envoi dans Brevo (menu Expéditeurs), puis choisissez-la ici.", data.expediteurs?.length ? 'success' : 'warning');
+      ? 'Votre compte Brevo est connecté. Vos e-mails et vos SMS automatiques partiront désormais de ce compte.'
+      : "Brevo est connecté. Ajoutez une adresse dans Brevo › Expéditeurs, puis choisissez-la ici.", data.expediteurs?.length ? 'success' : 'warning');
   };
 
   const enregistrer = async () => {
@@ -156,7 +156,7 @@ function BlocBrevo({ etabId, lecture, onBrevo }) {
     setEnCours(null);
     if (error) { notify(error, 'error'); return; }
     onBrevo(data.brevo);
-    notify('Réglages Brevo enregistrés.', 'success');
+    notify('Vos réglages Brevo ont été enregistrés.', 'success');
   };
 
   const essayer = async () => {
@@ -174,7 +174,7 @@ function BlocBrevo({ etabId, lecture, onBrevo }) {
 
   const delier = async () => {
     if (enCours) return;
-    if (!window.confirm("Délier Brevo ?\nLes e-mails et SMS automatiques de la maison ne partiront plus de ce compte. La clé est effacée du coffre.")) return;
+    if (!window.confirm('Déconnecter Brevo ?\nLes envois automatiques d’e-mails et de SMS depuis ce compte cesseront. La clé sera retirée du coffre.')) return;
     setEnCours('delier');
     const { error } = await delierBrevo(etabId);
     setEnCours(null);
@@ -213,7 +213,7 @@ function BlocBrevo({ etabId, lecture, onBrevo }) {
       <Bloc nom="brevo">
         <Entete titre="E-mails et SMS par Brevo" etat="Pas relié" />
         <p style={ui.aide}>
-          Envoie les confirmations de réservation, les e-mails du Spa et les SMS. Créez une clé dans Brevo, menu SMTP et API, puis collez-la ici.
+          Brevo envoie les confirmations de réservation, les e-mails du spa et les SMS. Créez une clé dans Brevo › SMTP et API. Collez-la ici.
         </p>
         {champCle}
       </Bloc>
@@ -230,7 +230,7 @@ function BlocBrevo({ etabId, lecture, onBrevo }) {
     <Bloc nom="brevo">
       <Entete titre="E-mails et SMS par Brevo" etat={enErreur ? 'À revoir' : 'Relié'} ton={enErreur ? 'alerte' : 'ok'} />
       {enErreur && brevo.derniereErreur && (
-        <p style={s.erreur} role="status"><span>Dernier envoi refusé : </span><span data-no-translate>{brevo.derniereErreur}</span></p>
+        <p style={s.erreur} role="status"><span>Votre dernier envoi a été refusé. </span><span data-no-translate>{brevo.derniereErreur}</span></p>
       )}
       <Ligne titre="Compte" aide={quand ? `Relié le ${quand}${brevo.reliePar ? ` par ${brevo.reliePar}` : ''}` : null}>
         <div style={s.valeur}>
@@ -242,14 +242,14 @@ function BlocBrevo({ etabId, lecture, onBrevo }) {
         <Ligne titre="Nouvelle clé" colonne>{champCle}</Ligne>
       ) : null}
 
-      <Ligne titre="Adresse d'envoi" aide="Adresse validée dans Brevo, menu Expéditeurs. Les réponses des clients vont à l'adresse de réponse de vos réglages.">
+      <Ligne titre="Adresse d’envoi" aide="Choisissez une adresse validée dans Brevo › Expéditeurs. Les réponses iront à l’adresse de réponse définie dans vos réglages.">
         {expediteurs === null ? (
           <span style={s.discret}>Lecture…</span>
         ) : expediteurs.length ? (
           <select
             value={form.expediteurEmail}
             onChange={(e) => setForm((f) => ({ ...f, expediteurEmail: e.target.value }))}
-            aria-label="Adresse d'envoi"
+            aria-label="Adresse d’envoi"
             style={s.select}
             data-no-translate
           >
@@ -257,14 +257,14 @@ function BlocBrevo({ etabId, lecture, onBrevo }) {
             {expediteurs.map((x) => <option key={x.email} value={x.email}>{x.email}</option>)}
           </select>
         ) : (
-          <span style={s.discret}>Aucune adresse validée dans Brevo</span>
+          <span style={s.discret}>Vous n’avez pas encore d’adresse validée dans Brevo. Vous pouvez en ajouter une dans le menu « Expéditeurs ».</span>
         )}
       </Ligne>
-      <Ligne titre="Nom affiché" aide="Le nom que le client voit comme expéditeur.">
+      <Ligne titre="Nom affiché" aide="Vos clients verront ce nom comme expéditeur.">
         <Input
           value={form.expediteurNom}
           onChange={(e) => setForm((f) => ({ ...f, expediteurNom: e.target.value }))}
-          placeholder="Nom de la maison"
+          placeholder="Nom de votre établissement"
           aria-label="Nom affiché"
           maxLength={70}
           style={s.champ}
@@ -272,7 +272,7 @@ function BlocBrevo({ etabId, lecture, onBrevo }) {
       </Ligne>
       <Ligne
         titre="Nom des SMS"
-        aide={`11 lettres ou chiffres au plus, sans espace ni accent. Vide : aucun SMS. Suisse et Liechtenstein, 3 SMS par numéro et 300 par jour au plus.${credits != null ? ` Crédits SMS : ${credits}.` : ''}`}
+        aide={`Nom limité à 11 lettres ou chiffres, sans espace ni accent. Sans nom, aucun SMS ne part. Suisse et Liechtenstein · 3 SMS par numéro et 300 au total par jour.${credits != null ? ` Crédits SMS · ${credits}` : ''}`}
       >
         <Input
           value={form.smsExpediteur}
@@ -289,14 +289,14 @@ function BlocBrevo({ etabId, lecture, onBrevo }) {
         </Btn>
       </div>
 
-      <Ligne titre="Essai" aide="Un e-mail part à votre adresse. Ajoutez un portable pour essayer aussi les SMS.">
+      <Ligne titre="Essai" aide="Vous recevrez un e-mail d’essai à votre adresse. Pour tester aussi les SMS, ajoutez un numéro de portable.">
         <div style={s.rangee}>
           <Input
             type="tel"
             value={telephone}
             onChange={(e) => setTelephone(e.target.value)}
             placeholder="Portable (facultatif)"
-            aria-label="Portable pour l'essai"
+            aria-label="Portable pour l’essai"
             style={s.champ}
           />
           <Btn variant="ghost" onClick={essayer} disabled={Boolean(enCours) || modifie} style={ui.btn44}>
@@ -359,10 +359,10 @@ function BlocLightspeed({ etablissement }) {
     setAction('synchro');
     try {
       const res = await callPosEdge(POS_BACKFILL_FN, null, { connectionId: statut.id, days: statut.last_sync_at ? 7 : 14 });
-      if ((res.daysProcessed ?? 0) === 0 && (res.daysErrored ?? 0) > 0) notify(`Synchronisation échouée : ${res.errors?.[0]?.error || 'erreur inconnue'}`, 'error');
-      else notify(`Synchronisation terminée. Ventes : ${res.salesTotal ?? 0}. Jours : ${res.daysProcessed}.`, 'success');
+      if ((res.daysProcessed ?? 0) === 0 && (res.daysErrored ?? 0) > 0) notify(`Nous n’avons pas pu synchroniser vos ventes. ${res.errors?.[0]?.error || 'Une erreur est survenue. Nous n’avons pas pu en identifier la cause.'}`, 'error');
+      else notify(`La synchronisation est terminée. Nous avons récupéré ${res.salesTotal ?? 0} ventes sur ${res.daysProcessed} jours.`, 'success');
     } catch (err) {
-      notify(`Synchronisation impossible. ${messageErreur(err, 'caisse')}`, 'error');
+      notify(`Nous n’avons pas pu synchroniser vos données. ${messageErreur(err, 'caisse')}`, 'error');
     } finally {
       setAction(null);
       lireStatut();
@@ -371,13 +371,13 @@ function BlocLightspeed({ etablissement }) {
 
   const delier = async () => {
     if (action || !provider) return;
-    if (!window.confirm(`Délier ${provider.label} ?\nLes ventes déjà synchronisées restent.`)) return;
+    if (!window.confirm(`Voulez-vous déconnecter ${provider.label} ?\nVous conserverez les ventes déjà synchronisées.`)) return;
     setAction('delier');
     try {
       await callPosEdge(POS_OAUTH_FN, 'disconnect', { etablissementId: etabId, providerId: provider.id });
       notify(`${provider.label} est délié.`, 'success');
     } catch (err) {
-      notify(`Impossible de délier. ${messageErreur(err, 'caisse')}`, 'error');
+      notify(`Nous n’avons pas pu dissocier ce compte. ${messageErreur(err, 'caisse')}`, 'error');
     } finally {
       setAction(null);
       lireStatut();
@@ -393,11 +393,11 @@ function BlocLightspeed({ etablissement }) {
   return (
     <Bloc nom="lightspeed">
       <Entete titre={<span data-no-translate>{nom}</span>} etat={etat} ton={ton} />
-      <p style={ui.aide}>La caisse reliée : ventes du jour, mise en place du lendemain et bons du KDS.</p>
-      {provider === null && lecture !== 'echec' && <p style={ui.aide}>Aucune caisse n'est proposée pour l'instant.</p>}
+      <p style={ui.aide}>Reliez la caisse pour voir les ventes du jour et recevoir les bons sur le KDS. Préparez aussi la mise en place du lendemain.</p>
+      {provider === null && lecture !== 'echec' && <p style={ui.aide}>Aucune caisse n’est disponible pour le moment.</p>}
       {relie && (
         <p style={ui.aide}>
-          {derniere ? `Dernière synchronisation le ${derniere.date} à ${derniere.heure}.` : "Aucune vente importée pour l'instant."}
+          {derniere ? `Dernière synchronisation le ${derniere.date} à ${derniere.heure}.` : "Aucune vente n’a été importée pour l’instant."}
         </p>
       )}
       {enErreur && statut?.last_error && (
@@ -464,7 +464,7 @@ function BlocTerminal({ etablissement, role, lecture }) {
         </ul>
       )}
       <p style={ui.aide}>
-        Le terminal se relie dans les réglages de la caisse. L&apos;argent va directement sur votre compte chez le prestataire.
+        Reliez votre terminal dans les réglages de la caisse. L’argent arrive sur votre compte chez le prestataire.
       </p>
       <ul style={s.liste} aria-label="Prestataires à venir">
         {TERMINAUX_A_VENIR.map((nom) => (
@@ -475,9 +475,9 @@ function BlocTerminal({ etablissement, role, lecture }) {
         ))}
       </ul>
       <p style={ui.aide}>
-        Seul le terminal d&apos;essai est disponible aujourd&apos;hui.
+        Aujourd’hui, vous pouvez uniquement utiliser le terminal d’essai.
       </p>
-      {!caisseActive && <p style={ui.aide}>La caisse n'est pas activée dans cette maison.</p>}
+      {!caisseActive && <p style={ui.aide}>Vous n’avez pas encore activé la caisse dans cet établissement.</p>}
       {peutRelier && (
         <div style={ui.pied}>
           <Btn variant="ghost" onClick={relier} style={ui.btn44}>{nombre ? 'Gérer les terminaux' : 'Relier un terminal'}</Btn>

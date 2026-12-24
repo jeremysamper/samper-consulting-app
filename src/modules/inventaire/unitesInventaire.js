@@ -115,7 +115,7 @@ export function suiteChangementUnite({ reponse, avant, envoye }) {
 }
 
 // Phrase du complément C7, dite en ligne comme au rejeu de la file.
-export const PHRASE_UNITE_REMISE = "Le changement d'unité n'est pas disponible pour le moment. L'unité d'avant est remise.";
+export const PHRASE_UNITE_REMISE = "Vous ne pouvez pas changer d’unité pour le moment. Nous avons rétabli l’unité précédente.";
 
 // Écriture d'un nombre pour une phrase : douze décimales au plus, sans zéro
 // de fin, sans notation scientifique.

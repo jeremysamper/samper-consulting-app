@@ -28,13 +28,13 @@ export default function CodesEquipe({ user, etablissement }) {
   }, [etabId]);
   useEffect(() => { setEquipe(null); charger(); }, [charger]);
 
-  if (!etabId) return <p className="phrase">Choisissez d&apos;abord un établissement dans la barre du haut.</p>;
+  if (!etabId) return <p className="phrase">Choisissez d’abord un établissement dans la barre du haut.</p>;
 
   const etatCode = (pin) => {
     if (pin?.a_un_pin) return <span>Code actif</span>;
     if (pin?.invitation_expire_le && Date.parse(pin.invitation_expire_le) > Date.now()) {
       const fin = zurichDateHeure(pin.invitation_expire_le);
-      return <><span>Invitation valable jusqu&apos;au</span> <span data-no-translate="">{`${fin.date}, ${fin.heure}`}</span></>;
+      return <><span>Invitation valable jusqu’au</span> <span data-no-translate="">{`${fin.date}, ${fin.heure}`}</span></>;
     }
     return <span>Aucun code</span>;
   };
@@ -45,7 +45,7 @@ export default function CodesEquipe({ user, etablissement }) {
       <GroupeListe titre={<Compte titre="Équipe" n={equipe ? equipe.length : ''} />} outils={erreur ? <Btn onClick={charger}>Réessayer</Btn> : null}>
         {erreur && <p role="alert" style={{ color: 'var(--danger-text)' }}>{erreur}</p>}
         {!erreur && equipe === null && <p role="status">Chargement…</p>}
-        {equipe?.length === 0 && <p>Aucune personne dans cet établissement.</p>}
+        {equipe?.length === 0 && <p>Votre établissement ne compte encore aucun membre d’équipe.</p>}
         {equipe?.map((p) => {
           const invitable = !sessionPin && p.pin?.peut_inviter === true;
           return (
@@ -62,7 +62,7 @@ export default function CodesEquipe({ user, etablissement }) {
           );
         })}
       </GroupeListe>
-      <p className="phrase">Les comptes et les droits se règlent avec votre consultant.</p>
+      <p className="phrase">Vous pouvez gérer les comptes et les droits avec votre consultant.</p>
       {choisie && (
         <FenetreCodePin
           personne={choisie} etablissementId={etabId} aPin={Boolean(choisie.pin?.a_un_pin)} permis={permis} role={user?.role}

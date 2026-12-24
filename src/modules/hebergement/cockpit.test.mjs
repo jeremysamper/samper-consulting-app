@@ -118,7 +118,7 @@ test('à traiter : gravité, puis échéance, puis numéro', () => {
   ]);
   assert.equal(points[0].gravite, GRAVITE.critique);
   assert.equal(points[1].gravite, GRAVITE.critique);
-  assert.equal(points.find((p) => p.numero === '101').detail, 'Le client précédent est encore en maison.');
+  assert.equal(points.find((p) => p.numero === '101').detail, 'Le client précédent n’a pas encore quitté l’établissement.');
 });
 
 test('à traiter : une demande ni urgente, ni en retard, ni escaladée n\'y est pas', () => {

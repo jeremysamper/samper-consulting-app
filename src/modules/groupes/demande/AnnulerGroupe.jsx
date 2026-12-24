@@ -38,7 +38,7 @@ export default function AnnulerGroupe({ groupe, geste = 'annuler', note = '', pe
     if (reporter) {
       const demande = demandeReportee(jours, { id: cle, maintenant: new Date().toISOString(), auteur, note, periode });
       const bilan = await enregistrerDemande({ ...demande, statut: 'a_rappeler', echeanceDate: zurichAjouterJours(aujourdhui, delai), echeanceHeure: '' });
-      if (bilan === 'refusee') { setEnCours(false); notify("Le report n'a pas été enregistré. Votre rôle ne le permet pas.", 'error'); return; }
+      if (bilan === 'refusee') { setEnCours(false); notify("Le report n’a pas été enregistré. Votre rôle ne le permet pas.", 'error'); return; }
     }
     for (const g of jours) {
       const { error } = await annulerGroupe(g.id, true);
@@ -47,7 +47,7 @@ export default function AnnulerGroupe({ groupe, geste = 'annuler', note = '', pe
     setEnCours(false);
     const { devis, factures } = reporter ? { devis: [], factures: [] } : documentsDe(jours.map((g) => g.id));
     if (!d.email && !d.telephone && !devis.length && !factures.length) {
-      notify(reporter ? 'Groupe reporté.' : 'Groupe annulé.', 'success');
+      notify(reporter ? 'Groupe reporté.' : 'Le groupe a été annulé.', 'success');
       onFini();
       return;
     }
@@ -61,7 +61,8 @@ export default function AnnulerGroupe({ groupe, geste = 'annuler', note = '', pe
   }
   return (
     <Fenetre
-      id="groupe-annuler" titre={reporter ? 'Reporter ce groupe ?' : 'Annuler ce groupe ?'} sousTitre={<span data-no-translate="">{groupe.nom}</span>} largeur={440} onClose={onClose}
+      // titre-libre : formulation validée par Jérémy, 24.12.2026.
+      id="groupe-annuler" titre={reporter ? 'Voulez-vous reporter ce groupe ?' : 'Voulez-vous annuler ce groupe ?'} sousTitre={<span data-no-translate="">{groupe.nom}</span>} largeur={440} onClose={onClose}
       pied={reporter ? <Btn variant="primary" disabled={enCours || !enLigne} onClick={valider}>Reporter le groupe</Btn> : (
         <>
           <Btn disabled={enCours} onClick={() => setReporter(true)}>Reporter sans date</Btn>

@@ -23,7 +23,7 @@ export default function ChoixPerimetre({ perimetres, pilesParPerimetre, onRetour
       const enCours = dernier && dernier.statut !== 'validé';
       const lignes = dernier?.lignes || [];
       const etat = !dernier
-        ? <>aucun inventaire, commencer</>
+        ? <>Vous n’avez pas encore d’inventaire. Commencez le premier.</>
         : enCours
           ? <>en cours, <span>{lignes.filter(estCompte).length}</span> / <span>{lignes.length}</span> comptés</>
           : <>dernier validé le <span>{dateCH(dernier.date)}</span>, commencer un nouveau comptage</>;

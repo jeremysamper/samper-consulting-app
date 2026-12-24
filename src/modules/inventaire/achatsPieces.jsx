@@ -67,7 +67,7 @@ export const libelleVoir = (d) => {
 // qui manque. Rend { octets, nbPieces, erreurs }.
 export async function zipPiecesFiduciaire(factures, { etabId, onProgress, signal } = {}) {
   const legacySB = dbService.getBridge();
-  const annule = () => { const e = new Error('Export annulé'); e.name = 'AbortError'; return e; };
+  const annule = () => { const e = new Error('L’export a été annulé.'); e.name = 'AbortError'; return e; };
   const entrees = {};
   const erreurs = [];
   let nbPieces = 0;
@@ -142,7 +142,7 @@ export function VisionneusePieces({ doc, etabId, onClose }) {
       a.click();
       a.remove();
     } catch (err) {
-      notifyLegacy('Téléchargement impossible. ' + messageErreur(err, 'pièces des achats'), 'error');
+      notifyLegacy(`Nous n’avons pas pu télécharger le fichier. ${messageErreur(err, 'pièces des achats')}`, 'error');
     }
   };
 
@@ -162,9 +162,9 @@ export function VisionneusePieces({ doc, etabId, onClose }) {
       </div>
       <div style={st.corps}>
         {pieces === null && <div style={st.info}>Ouverture du document…</div>}
-        {erreur && <div style={st.info}>Ouverture impossible&nbsp;: {erreur}</div>}
+        {erreur && <div style={st.info}>Nous n’avons pas pu ouvrir cet élément&nbsp;: {erreur}</div>}
         {pieces && !erreur && pieces.length === 0 && (
-          <div style={st.info}>Pas de photo conservée pour ce document.</div>
+          <div style={st.info}>Aucune photo n’a été conservée pour ce document.</div>
         )}
         {(pieces || []).map((p, i, liste) => {
           const pdf = p.type === 'application/pdf' || /\.pdf$/i.test(p.nom);
@@ -178,7 +178,7 @@ export function VisionneusePieces({ doc, etabId, onClose }) {
                 {p.url && <a href={p.url} target="_blank" rel="noreferrer" style={st.btn}>Plein écran</a>}
                 <button type="button" style={st.btn} onClick={() => telecharger(p)}>Télécharger</button>
               </div>
-              {!p.url ? <div style={st.info}>Lien indisponible, réessayez.</div>
+              {!p.url ? <div style={st.info}>Ce lien ne fonctionne pas pour le moment. Réessayez plus tard.</div>
                 : pdf ? <iframe src={p.url} title={`Document, page ${i + 1}`} style={st.pdf} />
                   : <img src={p.url} alt={`Page ${i + 1} du document`} style={st.img} />}
             </div>

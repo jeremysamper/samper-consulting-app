@@ -40,7 +40,7 @@ export function devisDepuisGroupe(groupe, ctx) {
 export default function FacturationDuGroupe({ groupe, ctx, fenetres }) {
   const { facturation, aujourdhui } = ctx;
   if (facturation.status === 'loading') return <p style={sf.remarque}>Lecture en cours</p>;
-  if (facturation.status !== 'ready') return <p style={sf.remarque}>Devis et factures indisponibles pour l'instant.</p>;
+  if (facturation.status !== 'ready') return <p style={sf.remarque}>Vous ne pouvez pas consulter vos devis et factures pour l’instant.</p>;
   const devis = facturation.devis.filter((d) => d.groupeEvenementId === groupe.id);
   const idsDevis = new Set(devis.map((d) => d.id));
   const factures = facturation.factures
@@ -58,7 +58,7 @@ export default function FacturationDuGroupe({ groupe, ctx, fenetres }) {
             </Btn>
           )}
         </div>
-        {devis.length === 0 && <p style={{ ...sf.remarque, margin: '4px 0 0' }}>Aucun devis pour ce groupe. Le devis reprend le menu et les choix du client.</p>}
+        {devis.length === 0 && <p style={{ ...sf.remarque, margin: '4px 0 0' }}>Aucun devis pour ce groupe. Quand vous le créerez, il reprendra le menu et les choix du client.</p>}
         {devis.map((d) => {
           const e = etatDevis(d, aujourdhui);
           return (

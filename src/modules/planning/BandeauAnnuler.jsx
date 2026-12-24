@@ -43,7 +43,7 @@ export default function BandeauAnnuler({ bandeau, nomDe, pendantGlisser = false,
   const fermerX = { cle: 'x', label: '×', aria: 'Fermer le message', onClick: onFermer, croix: true };
   if (type === 'deplace') {
     texte = bandeau.absence
-      ? <><strong>Déplacé sur un jour d'absence (<span>{bandeau.absence}</span>).</strong><Detail horaire={bandeau.horaire} nomDe={nomDe} /></>
+      ? <><strong>Déplacé sur un jour d’absence (<span>{bandeau.absence}</span>).</strong><Detail horaire={bandeau.horaire} nomDe={nomDe} /></>
       : <><strong>Déplacé.</strong><Detail horaire={bandeau.horaire} nomDe={nomDe} /></>;
     boutons = [{ cle: 'annuler', label: 'Annuler', onClick: onAnnuler }, { cle: 'plutot', label: 'Copier plutôt', onClick: onCopierPlutot }, fermerX];
   } else if (type === 'copie') {
@@ -53,7 +53,7 @@ export default function BandeauAnnuler({ bandeau, nomDe, pendantGlisser = false,
     texte = <strong><span>{bandeau.n}</span> {bandeau.n > 1 ? 'horaires copiés.' : 'horaire copié.'}</strong>;
     boutons = [{ cle: 'annuler', label: 'Annuler', onClick: onAnnuler }, fermerX];
   } else if (type === 'pointe') {
-    texte = <strong>Un horaire déjà pointé ne se déplace pas.</strong>;
+    texte = <strong>Vous ne pouvez plus déplacer cet horaire, car un pointage a déjà été enregistré.</strong>;
     boutons = [{ cle: 'ici', label: 'Copier ici', onClick: onCopierIci }, { cle: 'fermer', label: 'Fermer', onClick: onFermer }];
   } else if (type === 'chevauche') {
     texte = <strong>Ce créneau chevauche un horaire déjà prévu ce jour-là.</strong>;

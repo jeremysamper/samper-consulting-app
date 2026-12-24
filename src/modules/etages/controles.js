@@ -153,7 +153,7 @@ export function manquesAvant(c, decision, note = '') {
   const avecNote = Boolean(String(note || c.commentaire || '').trim());
   const manques = [];
   if (decision === 'non_conforme') {
-    if (!avecNote) manques.push('Dites ce qui n\'est pas conforme dans la note.');
+    if (!avecNote) manques.push('Dites ce qui n’est pas conforme dans la note.');
     return manques;
   }
   if (etat.sansReponse > 0) manques.push('Répondez à chaque point de la checklist.');

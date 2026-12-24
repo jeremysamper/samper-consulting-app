@@ -126,10 +126,10 @@ export function pensionParService({ sejours, liens, resas, aujourdhui }) {
 // cours de lecture : l'écran d'avant).
 export function phrasePension(etat) {
   if (etat === 'pret') {
-    return { texte: "Hôtes en pension compris, d'après les séjours de l'Hébergement.", reessayer: false };
+    return { texte: "Hôtes en pension compris, d’après les séjours de l’Hébergement.", reessayer: false };
   }
   if (etat === 'erreur') {
-    return { texte: "Séjours non lus. Les hôtes en pension ne sont pas comptés.", reessayer: true };
+    return { texte: "Nous n’avons pas pu récupérer les séjours. Les hôtes en pension ne sont pas comptés.", reessayer: true };
   }
   return null;
 }

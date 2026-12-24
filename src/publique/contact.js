@@ -17,7 +17,7 @@ export const CHAMPS_CONTACT = [
 export function manqueContact(f) {
   if (!f.prenom.trim()) return { suffixe: 'prenom', texte: 'Indiquez votre prénom.' };
   if (!f.nom.trim()) return { suffixe: 'nom', texte: 'Indiquez votre nom.' };
-  if (!EMAIL_OK.test(f.email.trim())) return { suffixe: 'email', texte: 'Votre adresse e-mail semble incorrecte.' };
-  if (f.telephone.replace(/\D/g, '').length < 6) return { suffixe: 'tel', texte: 'Indiquez un numéro de téléphone.' };
+  if (!EMAIL_OK.test(f.email.trim())) return { suffixe: 'email', texte: 'Vérifiez votre adresse e-mail. Elle semble incorrecte.' };
+  if (f.telephone.replace(/\D/g, '').length < 6) return { suffixe: 'tel', texte: 'À quel numéro pouvons-nous vous joindre ?' };
   return null;
 }

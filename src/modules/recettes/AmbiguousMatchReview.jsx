@@ -13,9 +13,9 @@ import '../catalogue/catalogue.css';
 const N = ({ children, ...reste }) => <span data-no-translate="" {...reste}>{children}</span>;
 
 const SANS_PROPOSITION = {
-  pret: 'Aucun produit proche au catalogue.',
+  pret: 'Nous n’avons pas trouvé de produit similaire dans votre catalogue.',
   chargement: 'Chargement…',
-  erreur: "Le catalogue n'a pas pu être lu.",
+  erreur: "Nous n’avons pas pu récupérer le catalogue.",
 };
 
 // Relier ce produit ferait-il tomber à zéro le prix saisi sur la ligne ?
@@ -108,7 +108,7 @@ export default function AmbiguousMatchReview({ recettes, catalogue, catalogueEta
       }
     }
     if (ok > 1) notify(`${ok} produits confirmés.`, 'success');
-    if (echecs) notify("Certains choix n'ont pas pu être enregistrés. Réessayez.", 'error');
+    if (echecs) notify("Nous n’avons pas pu enregistrer certains choix. Réessayez dans un instant.", 'error');
     // Les fiches relues avant de rendre la main : la ligne traitée, ici ou sur un
     // autre appareil, quitte la liste.
     if (onResolved) await onResolved();
@@ -134,10 +134,10 @@ export default function AmbiguousMatchReview({ recettes, catalogue, catalogueEta
         setParIA(prev => ({ ...prev, [cleLigne(it)]: product }));
         notify('Un produit est proposé. Touchez-le pour le relier.', 'info');
       } else {
-        notify(`Aucun produit du catalogue ne correspond à « ${it.ing.nom} ».`, 'info');
+        notify(`Nous n’avons trouvé aucun produit correspondant à « ${it.ing.nom} » dans votre catalogue.`, 'info');
       }
     } catch (err) {
-      notify('Suggestion impossible. ' + messageErreur(err, 'import des recettes'), 'error');
+      notify(`Nous n’avons pas pu vous faire de suggestion. ${messageErreur(err, 'import des recettes')}`, 'error');
     } finally {
       setAiBusy(false);
     }

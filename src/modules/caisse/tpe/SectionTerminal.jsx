@@ -66,7 +66,7 @@ export default function SectionTerminal({ etablissementId, role, config, regler,
       if (error) { notify(error, 'error'); return; }
       // La clé ne reste pas dans l'écran.
       fermer();
-      notify('Terminal relié', 'success');
+      notify('Le terminal a été relié.', 'success');
       await onChange?.();
     } finally {
       setEnCours(false);
@@ -80,7 +80,7 @@ export default function SectionTerminal({ etablissementId, role, config, regler,
       const { error } = await tpe.retirerTerminal(terminal.id);
       if (error) { notify(error, 'error'); return; }
       setARetirer(null);
-      notify('Terminal retiré', 'success');
+      notify('Le terminal a été retiré.', 'success');
       await onChange?.();
     } finally {
       setEnCours(false);
@@ -91,15 +91,15 @@ export default function SectionTerminal({ etablissementId, role, config, regler,
     <div data-reglages-terminal="">
       <div className="pile-tete">
         <p className="phrase" style={{ flex: '1 1 320px' }}>
-          <span>Touchez « Carte » : le montant part au terminal et le paiement s&apos;enregistre seul.</span>{' '}
-          <span>L&apos;app ne reçoit aucune donnée de carte. L&apos;argent va directement du prestataire à l&apos;établissement.</span>
+          <span>Touchez « Carte » pour envoyer le montant au terminal. Le paiement s’enregistre automatiquement.</span>{' '}
+          <span>Jouanet ne reçoit aucune donnée de carte. Le prestataire vous verse l’argent directement.</span>
         </p>
         {direction && <Btn variant="primary" onClick={ouvrir}>Relier un terminal</Btn>}
       </div>
 
-      {lecture === 'echec' && <p className="phrase" data-ton="danger">Les terminaux n'ont pas pu être lus. Fermez les Réglages et rouvrez-les.</p>}
+      {lecture === 'echec' && <p className="phrase" data-ton="danger">Nous n’avons pas pu récupérer les terminaux. Fermez les Réglages et rouvrez-les.</p>}
       <GroupeListe titre="Terminaux reliés">
-        {lecture !== 'echec' && !relies.length && <p>Aucun terminal relié : les cartes s'encaissent à la main, comme aujourd'hui.</p>}
+        {lecture !== 'echec' && !relies.length && <p>Vous n’avez pas relié de terminal. Vous pouvez continuer à enregistrer manuellement les paiements par carte.</p>}
         {relies.map((t) => {
           const quand = t.relie_at ? zurichDateHeure(t.relie_at) : null;
           return (
@@ -108,12 +108,12 @@ export default function SectionTerminal({ etablissementId, role, config, regler,
               detail={(
                 <>
                   <span>{estSimule(t) ? 'Terminal simulé' : 'Terminal de paiement'}</span>, <span>n° de série</span> <span data-no-translate>{t.numero_serie}</span>
-                  {t.cle_fin && <>, <span>Clé enregistrée, se termine par</span> <span data-no-translate>{t.cle_fin}</span></>}
-                  {quand && <>, <span>Relié le</span> <span data-no-translate>{quand.date}</span></>}
+                  {t.cle_fin && <>. <span>Votre clé est enregistrée. Elle se termine par</span> <span data-no-translate>{t.cle_fin}</span>.</>}
+                  {quand && <>{t.cle_fin ? ' ' : ', '}<span>Relié le</span> <span data-no-translate>{quand.date}</span></>}
                   {t.relie_par_nom && <> <span>par</span> <span data-no-translate>{t.relie_par_nom}</span></>}
                   <br />
                   {estSimule(t)
-                    ? <span>Réservé au mode test : aucun argent réel.</span>
+                    ? <span>Vous êtes en mode test. Aucun argent réel ne sera échangé.</span>
                     : (t.premier_paiement_reel_at
                       ? <span>Ce terminal a déjà encaissé un paiement réel accepté.</span>
                       : <span>Faites un premier paiement de 1 franc avant le service.</span>)}
@@ -131,20 +131,20 @@ export default function SectionTerminal({ etablissementId, role, config, regler,
       </GroupeListe>
       {retires.length > 0 && (
         <p className="phrase">
-          <span>Terminaux retirés :</span>{' '}
+          <span>Terminaux retirés ·</span>{' '}
           {retires.map((t, i) => <span key={t.id}>{i ? ', ' : ''}<span data-no-translate>{t.nom}</span></span>)}
-          <span>. Leurs paiements passés restent dans la caisse ; un remboursement se fait alors chez le prestataire.</span>
+          <span>. Les paiements restent en caisse. Pour un remboursement, contactez le prestataire.</span>
         </p>
       )}
-      {!direction && <p className="phrase">Relier ou retirer un terminal : consultant ou patron de la maison.</p>}
+      {!direction && <p className="phrase">Seuls le consultant et le patron de l’établissement peuvent relier ou retirer un terminal.</p>}
 
       <div style={{ ...ui.liste, paddingTop: 10 }}>
         <Ligne
-          colonne titre="Plafond d'un paiement sur le terminal, en CHF"
+          colonne titre="Plafond d’un paiement sur le terminal, en CHF"
           aide="Au-dessus de ce montant, pourboire compris, le paiement est bloqué."
         >
           <ChoixPilules
-            label="Plafond d'un paiement sur le terminal, en CHF" valeur={plafond}
+            label="Plafond d’un paiement sur le terminal, en CHF" valeur={plafond}
             options={PLAFONDS.map((n) => ({ id: n, label: <span data-no-translate="">{n}</span> }))}
             onChange={(n) => regler({ tpe_plafond: n === 5000 ? null : n })}
           />
@@ -161,7 +161,7 @@ export default function SectionTerminal({ etablissementId, role, config, regler,
             ))}
             {prestataires && (
               <p className="phrase">
-                Seul le terminal simulé est disponible, pour le mode test.
+                En mode test, vous pouvez seulement utiliser le terminal simulé.
               </p>
             )}
           </div>
@@ -178,7 +178,7 @@ export default function SectionTerminal({ etablissementId, role, config, regler,
           )}
         >
           <label style={fst.section} data-terminal-etape={etape}>
-            <span style={fst.label}>Nom du terminal, tel que l'équipe le verra</span>
+            <span style={fst.label}>Nom du terminal, tel que l’équipe le verra</span>
             <input type="text" value={saisie.nom} maxLength={40} onChange={(e) => setSaisie({ ...saisie, nom: e.target.value })} placeholder="Terminal du bar" style={fst.champ} />
           </label>
           <label style={fst.section}>

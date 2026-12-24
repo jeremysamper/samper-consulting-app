@@ -49,7 +49,7 @@ export default function FenetreSignalement({ signalement, consultant, userId, no
     notify(reussite, 'success');
     onClose();
   };
-  const enregistrer = () => ecrire(() => repondreSignalement(signalement.id, { statut, reponse: reponse.trim() }), 'Réponse enregistrée.');
+  const enregistrer = () => ecrire(() => repondreSignalement(signalement.id, { statut, reponse: reponse.trim() }), 'Votre réponse a été enregistrée.');
   const supprimer = () => (confirme ? ecrire(() => supprimerSignalement(signalement), 'Signalement supprimé.') : setConfirme(true));
 
   const etat = etatDe(signalement);
@@ -80,7 +80,7 @@ export default function FenetreSignalement({ signalement, consultant, userId, no
       {signalement.photoPath && (lien ? (
         <a href={lien} target="_blank" rel="noreferrer" className="sig-image"><img src={lien} alt="Photo du signalement" /></a>
       ) : (
-        <p className="phrase">{lien === undefined ? 'Chargement de la photo…' : "La photo n'a pas pu être affichée."}</p>
+        <p className="phrase">{lien === undefined ? 'Nous chargeons la photo…' : "Nous n’avons pas pu afficher la photo."}</p>
       ))}
 
       <dl className="donnees">
@@ -113,7 +113,7 @@ export default function FenetreSignalement({ signalement, consultant, userId, no
           <span className="sig-retour"><Etat ton={etat.ton}>{etat.label}</Etat>{signalement.traiteLe && <span data-no-translate="" className="rangee-detail">{dateDe(signalement.traiteLe)}</span>}</span>
           {signalement.reponse
             ? <p className="sig-message">{signalement.reponse}</p>
-            : signalement.statut === STATUT_NOUVEAU && <p className="phrase">Aucune réponse pour le moment.</p>}
+            : signalement.statut === STATUT_NOUVEAU && <p className="phrase">Vous n’avez aucune réponse pour le moment.</p>}
         </div>
       )}
       {erreur && <p role="alert" className="phrase" data-ton="danger">{erreur}</p>}

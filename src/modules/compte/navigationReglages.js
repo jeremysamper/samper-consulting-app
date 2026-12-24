@@ -48,7 +48,7 @@ const gardeCartes = (ctx) => ouvreLeModule('cartes')(ctx) && peutGererCartes(ctx
 const PRESENTATION = {
   mon_compte: { alias: ['mon compte', 'compte', 'profil', 'mot de passe', 'mon code de pointage', 'code personnel'] },
   apparence: { titre: 'Thème et confort visuel', alias: ['apparence', 'confort visuel', 'affichage'] },
-  langue: { titre: "Langue d'affichage", alias: ['langue', 'traduction', 'anglais', 'english', 'espanol', 'deutsch', 'italiano', 'portugues'] },
+  langue: { titre: "Langue d’affichage", alias: ['langue', 'traduction', 'anglais', 'english', 'espanol', 'deutsch', 'italiano', 'portugues'] },
   demarrage: { entree: 'demarrage_gestes', onglet: 'Démarrage', alias: ['page de demarrage', 'page au demarrage', 'accueil'] },
   menu_gestes: { entree: 'demarrage_gestes', onglet: 'Menu et gestes', alias: ['geste de retour', 'menu deplie', 'presentation du menu'] },
   mise_a_jour: { titre: "Mise à jour de l'app", alias: ['mise a jour', 'mises a jour', 'version', "version de l'app", 'forcer la mise a jour', "actualiser l'app", "recharger l'app"] },
@@ -63,7 +63,7 @@ const PRESENTATION = {
   taxes_maison: { alias: ['tva', 'taxes', 'taux de tva', 'taxe'] },
   horaires_fermetures: { alias: ['horaires', 'fermetures', 'vacances', 'jours de fermeture'] },
   reprendre_reglages: { alias: ['copier les reglages', 'reprendre', 'autre etablissement'] },
-  planning_groupes: { titre: "Catégories de l'équipe", alias: ['categories', 'categorie', "categories de l'equipe", 'salle', 'cuisine', 'groupes du planning', "roles d'office"] },
+  planning_groupes: { titre: "Catégories de l’équipe", alias: ['categories', 'categorie', "categories de l'equipe", 'salle', 'cuisine', 'groupes du planning', "roles d'office"] },
   planning_pointage: { titre: 'Pointage et borne', alias: ['borne de pointage', 'borne', 'badgeuse', 'pointage'] },
   points: { titre: 'Points et boutique', alias: ['points', 'boutique'] },
   caisse: { titre: 'Réglages de la caisse', alias: ['caisse', 'reglages de la caisse'] },
@@ -97,20 +97,20 @@ const PRESENTATION = {
   comptabilite: { titre: 'Comptabilité et TVA', alias: ['comptabilite', 'tva', 'fiduciaire'] },
   groupes_facturation: { titre: 'Facturation des groupes : devis et factures', alias: ['devis', 'facture groupe', 'factures des groupes'] },
   factures_textes: { titre: 'Facturation consultant : textes du document', alias: ['facturation consultant'] },
-  factures_email: { titre: "Facturation consultant : e-mail d'envoi", alias: ['e-mail de facture'] },
+  factures_email: { titre: "Facturation consultant : e-mail d’envoi", alias: ['e-mail de facture'] },
   objectifs: { alias: ['objectifs', 'cible', 'budget', 'marge'] },
   statistiques: { alias: ['statistiques', 'stats'] },
   journal: { alias: ['journal', "journal d'activite"] },
-  alertes: { titre: "Règles d'alerte de la maison", alias: ['alertes', 'alerte', "regles d'alerte"] },
+  alertes: { titre: "Règles d’alerte de votre établissement", alias: ['alertes', 'alerte', "regles d'alerte"] },
   connexions: { alias: ['connexions', 'lightspeed', 'brevo', 'integrations', 'integration'] },
 };
 
 // Entrées communes : deux sections réglées l'une près de l'autre, une seule
 // ligne, et leurs pilules à l'ouverture.
 const ENTREES = {
-  demarrage_gestes: { titre: 'Démarrage, menu et gestes', detail: "La page au lancement, la présentation du menu et le geste de retour" },
+  demarrage_gestes: { titre: 'Démarrage, menu et gestes', detail: "Choisissez la page d’accueil, la présentation du menu et le geste de retour." },
   comptes: {
-    titre: 'Comptes', detail: "Les personnes et l'établissement : accès, identifiants, modules",
+    titre: 'Comptes', detail: "Gérez les identifiants et accès de l’équipe et de l’établissement. Choisissez les modules disponibles.",
     alias: ['comptes', 'utilisateurs', 'personnes', 'roles', 'acces', 'droits', 'permissions', 'code pin', 'codes pin', 'pin'],
   },
 };
@@ -125,75 +125,75 @@ const PRECISES = {
   // jamais, sa destination se règle dans la section qr_permanents.
   qr_imprimes: {
     section: 'qr_permanents',
-    titre: 'Carte digitale et QR codes', resultat: "Changer la destination d'un QR imprimé", scan: 'Choisissez sa destination. Le QR imprimé ne change pas.', action: 'Gérer les QR',
+    titre: 'Carte digitale et QR codes', resultat: "Changer la destination d’un QR imprimé", scan: 'Choisissez la page à ouvrir. Inutile de réimprimer votre QR code.', action: 'Gérer les QR',
     alias: ['qr', 'qr permanent', 'qr permanents', 'carte digitale', 'qr imprime', 'destination du qr', 'changer la destination', 'telecharger le qr'],
   },
   qr_carte: {
     carte: ['publication'], garde: gardeCartes,
-    titre: 'Carte du restaurant', resultat: 'Partager la carte du restaurant', scan: 'Ouvre la carte publiée à partager.', action: 'Choisir la carte',
+    titre: 'Carte du restaurant', resultat: 'Partager la carte du restaurant', scan: 'Retrouvez la carte publiée pour la partager avec vos clients.', action: 'Choisir la carte',
     alias: ['qr', 'qr carte', 'carte qr', 'qr menu', 'menu qr', 'partager la carte', 'carte en ligne', 'carte interactive'],
   },
   qr_chevalet: {
     carte: ['qr-tables', 'publication'], garde: gardeCartes,
-    titre: 'Chevalets de table', resultat: 'Imprimer un chevalet de table', scan: 'Ouvre la carte en identifiant la table.', action: 'Choisir le chevalet',
+    titre: 'Chevalets de table', resultat: 'Imprimer un chevalet de table', scan: 'Vos clients ouvrent la carte et leur table est reconnue automatiquement.', action: 'Choisir le chevalet',
     alias: ['qr', 'qr table', 'chevalet', 'chevalet table', 'chevalet de table', 'qr des tables', 'table qr', 'reimprimer un chevalet', 'imprimer un chevalet'],
   },
   qr_commande: {
     section: 'caisse', cible: 'qr',
-    titre: 'Commande par QR', resultat: 'Prendre des commandes par QR', scan: "Ouvre la commande depuis l'affiche de la maison.", action: "Voir l'affiche",
+    titre: 'Commande par QR', resultat: 'Prendre des commandes par QR', scan: "Vos clients peuvent passer commande en scannant l’affiche de votre établissement.", action: "Voir l'affiche",
     alias: ['qr', 'commande qr', 'qr commande', 'commande par qr', 'commander par qr', 'affiche qr'],
   },
   qr_resa_table: {
     section: 'reservation_en_ligne', cible: 'diffusion',
-    titre: 'Réservation de table', resultat: 'Faire réserver une table', scan: 'Ouvre la réservation du restaurant.', action: 'Voir le QR',
+    titre: 'Réservation de table', resultat: 'Faire réserver une table', scan: 'Vos clients peuvent réserver une table au restaurant.', action: 'Voir le QR',
     alias: ['qr', 'qr table', 'qr reservation', 'qr reservation table', 'qr reserver une table', 'reserver une table', 'reservation table', 'qr resa'],
   },
   qr_resa_spa: {
     section: 'spa_en_ligne', cible: 'diffusion',
-    titre: 'Réservation de soin', resultat: 'Faire réserver un soin', scan: 'Ouvre la réservation du spa.', action: 'Voir le QR',
+    titre: 'Réservation de soin', resultat: 'Faire réserver un soin', scan: 'Vos clients peuvent réserver un soin au spa.', action: 'Voir le QR',
     alias: ['qr', 'qr spa', 'spa qr', 'qr soin', 'reserver un soin', 'reservation spa', 'qr reservation spa'],
   },
   qr_chambre: {
     section: 'demandes', cible: 'qr-chambres',
-    titre: 'Demandes en chambre', resultat: 'Recevoir une demande en chambre', scan: "Permet à un hôte d'envoyer une demande à la réception.", action: 'Voir les QR des chambres',
+    titre: 'Demandes en chambre', resultat: 'Recevoir une demande en chambre', scan: "Vos hôtes peuvent envoyer une demande à la réception.", action: 'Voir les QR des chambres',
     alias: ['qr', 'qr chambre', 'chambre qr', 'qr des chambres', 'demande en chambre'],
   },
   // ── Autres QR : nommés, après les supports clients ──
   qr_facture_groupes: {
     section: 'groupes_facturation', secondaire: true,
-    titre: 'QR-facture des groupes', scan: 'Le bulletin de paiement des devis et factures de groupe.', action: 'Ouvrir',
+    titre: 'QR-facture des groupes', scan: 'Retrouvez le bulletin de paiement de vos devis et factures de groupe.', action: 'Ouvrir',
     alias: ['qr facture', 'qr-facture', 'bulletin qr', 'paiement facture', 'qr facture groupe'],
   },
   qr_facture_consultant: {
     section: 'factures_textes', secondaire: true,
-    titre: 'QR-facture des factures consultant', scan: 'Le bulletin de paiement, client par client.', action: 'Ouvrir',
+    titre: 'QR-facture des factures consultant', scan: 'Retrouvez le bulletin de paiement de chaque client.', action: 'Ouvrir',
     alias: ['qr facture', 'qr-facture', 'bulletin qr', 'paiement facture'],
   },
   qr_connexion: {
     section: 'mon_compte', secondaire: true, garde: consultant,
-    titre: 'Double authentification', scan: "Se règle dans votre compte. Aucun code ne s'affiche ici.", action: 'Ouvrir',
+    titre: 'Double authentification', scan: "Vous pouvez régler ce code dans votre compte. Il ne s’affiche pas ici.", action: 'Ouvrir',
     alias: ['qr connexion', 'qr de connexion', '2fa', 'authentification', 'double authentification', 'totp'],
   },
 
   // ── Salle et caisse : les sous-réglages de la caisse ──
   caisse_pourboires: {
     section: 'caisse', cible: 'pourboires', garde: (ctx) => peutReglerPourboires(ctx?.user?.role),
-    titre: 'Pourboires', resultat: 'Régler les pourboires', detail: "Partage des pourboires entre les catégories de l'équipe",
+    titre: 'Pourboires', resultat: 'Régler les pourboires', detail: "Choisissez comment répartir les pourboires entre les catégories de votre équipe.",
     alias: ['pourboire', 'pourboires', 'tip', 'tips', 'partage des pourboires'],
   },
   caisse_no_show: {
     section: 'caisse', cible: 'no_show',
-    titre: 'Absences clients (no-show)', resultat: 'Régler le délai de no-show', detail: "Délai après l'heure réservée avant de signaler une réservation sans ticket",
+    titre: 'Absences clients (no-show)', resultat: 'Régler le délai de no-show', detail: "Fixez le délai après l’heure de réservation pour signaler qu’aucun ticket n’a été ouvert.",
     alias: ['no show', 'client absent', 'clients absents', 'absence client', 'absences clients'],
   },
   caisse_paiement: {
     section: 'caisse', cible: 'paiement',
-    titre: 'Moyens de paiement', resultat: 'Régler les moyens de paiement', detail: "Moyens proposés à l'encaissement",
+    titre: 'Moyens de paiement', resultat: 'Régler les moyens de paiement', detail: "Choisissez les moyens de paiement à proposer au moment d’encaisser.",
     alias: ['paiement', 'moyens de paiement', 'twint', 'especes'],
   },
   caisse_terminal: {
     section: 'caisse', cible: 'terminal',
-    titre: 'Terminal de paiement', resultat: 'Relier le terminal de paiement', detail: 'Le terminal de carte relié à la caisse',
+    titre: 'Terminal de paiement', resultat: 'Relier le terminal de paiement', detail: 'Retrouvez le terminal de paiement relié à votre caisse.',
     alias: ['tpe', 'terminal', 'terminal de paiement', 'sumup', 'mypos', 'adyen'],
   },
   // Trouvées par la recherche seulement (09.12.2026) : « formation » ne
@@ -203,14 +203,14 @@ const PRECISES = {
   // réseau se règlent dans « TVA et clôture », à leur repère.
   caisse_formation: {
     section: 'caisse', cible: 'test', garde: consultant, recherche: true,
-    titre: 'Formation de la maison', resultat: 'Ouvrir ou terminer la formation de la maison',
-    detail: 'Exercice sur tous les postes, hors chiffres',
+    titre: 'Formation de la maison', resultat: 'Commencer ou terminer la formation de votre établissement',
+    detail: 'Entraînez-vous sur tous les postes sans modifier vos chiffres.',
     alias: ['formation', 'mode formation', 'formation de la maison'],
   },
   caisse_hors_ligne: {
     section: 'caisse', cible: 'especes-sans-reseau', recherche: true,
     titre: 'Espèces sans réseau', resultat: 'Encaisser en espèces sans réseau',
-    detail: "Encaissement des espèces sans réseau",
+    detail: "Vous pouvez encaisser les espèces même sans connexion.",
     alias: ['hors ligne', 'sans reseau', 'hors connexion', 'offline', 'especes sans reseau'],
   },
 
@@ -242,12 +242,12 @@ const PRECISES = {
   // La seconde pilule de Comptes, trouvée par ce qu'elle règle.
   compte_etablissement: {
     section: 'parametres', recherche: true,
-    titre: "Compte de l'établissement", detail: "Informations, identifiant de connexion, appareils connectés et modules",
+    titre: "Compte de l'établissement", detail: "Retrouvez la fiche de l’établissement, son identifiant, ses appareils connectés et ses modules.",
     alias: ['etablissement', 'etablissements', 'parametres', 'modules', "modules de l'etablissement", 'activer un module', 'nom des modules', "connexion de l'etablissement", "compte de l'etablissement", 'identifiant', 'tablette partagee', 'poste partage', 'appareils connectes'],
   },
   mon_compte_code: {
     section: 'mon_compte', cible: 'code-pointage', recherche: true,
-    titre: 'Mon code de pointage', resultat: 'Changer mon code de pointage', detail: 'Le code personnel tapé à la borne',
+    titre: 'Mon code de pointage', resultat: 'Changer mon code de pointage', detail: 'C’est le code que vous saisissez à la borne de pointage.',
     alias: ['code de pointage', 'mon code', 'code personnel', 'code borne'],
   },
 };
@@ -529,13 +529,13 @@ export function navigationVisible(ctx) {
 const SANS_REGLAGE = [
   {
     mots: ['imprimante', 'impression'],
-    phrase: () => "L'imprimante se choisit dans la fenêtre d'impression de votre appareil.",
+    phrase: () => "Choisissez votre imprimante dans la fenêtre d’impression de votre appareil.",
   },
   {
     mots: ['etiquette'],
     phrase: (ctx) => (ouvreLeModule('haccp')(ctx) && peutSaisirHaccp(ctx?.user?.role)
-      ? "Les étiquettes s'impriment dans HACCP, avec « Imprimer une étiquette »."
-      : "Jouanet n'a pas de réglage d'étiquettes."),
+      ? "Pour imprimer vos étiquettes, ouvrez HACCP, puis « Imprimer une étiquette »."
+      : "Vous n’avez pas de réglage d’étiquettes à faire dans Jouanet."),
   },
 ];
 

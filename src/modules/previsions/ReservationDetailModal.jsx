@@ -65,7 +65,7 @@ export default function ReservationDetailModal({
     const { error } = await reservations.update(resa.id, { passeport_gourmand: valeur });
     if (error) {
       if (ouverteRef.current) setPasseportLocal(!valeur);
-      notify(`Passeport gourmand de ${resa.nom} non enregistré : ${error}`, 'error');
+      notify(`Nous n’avons pas pu enregistrer le passeport gourmand de ${resa.nom} : ${error}`, 'error');
       return;
     }
     notify(valeur ? `Passeport gourmand ajouté pour ${resa.nom}` : `Passeport gourmand retiré pour ${resa.nom}`, 'success');
@@ -93,10 +93,10 @@ export default function ReservationDetailModal({
     if (res.error) {
       // Encore ouverte : on y reste pour laisser réessayer. Déjà fermée : le
       // toast doit dire de quelle réservation il s'agit.
-      notify(ouverteRef.current ? res.error : `Annulation de la réservation ${resa.nom} impossible : ${res.error}`, 'error');
+      notify(ouverteRef.current ? res.error : `Nous n’avons pas pu annuler la réservation ${resa.nom} : ${res.error}`, 'error');
       return;
     }
-    notify(`Réservation ${resa.nom} annulée`, 'success');
+    notify(`Votre réservation ${resa.nom} a été annulée.`, 'success');
     onResaUpdated?.(resa.id);
     if (ouverteRef.current) onClose();
   }
@@ -117,7 +117,7 @@ export default function ReservationDetailModal({
     pied = (
       <>
         <p className="phrase resa-pied-phrase" data-ton="danger" role="alert">
-          <span>Annuler la réservation de</span> <N>{resa.nom}</N> ? <span>Retirée du planning et du plan de salle.</span>
+          <span>Voulez-vous annuler la réservation de</span> <N>{resa.nom}</N> ? <span>Retirée du planning et du plan de salle.</span>
         </p>
         {/* Jamais désactivé. Une fois l'annulation partie, revenir en arrière ne
             l'arrêterait pas : le bouton devient « Fermer » et le toast donnera

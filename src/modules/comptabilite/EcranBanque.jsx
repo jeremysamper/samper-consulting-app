@@ -28,8 +28,8 @@ import { BandeauMontant, Chf, dateCH, pluriel } from './comptaUi.jsx';
 // importer un relevé.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const MESSAGE_CSV = 'Ce fichier CSV n\'a pas été reconnu. Téléchargez plutôt le relevé camt.053 dans votre e-banking : toutes les banques suisses le proposent.';
-const MESSAGE_XML = 'Ce fichier n\'est pas un relevé camt.053. Téléchargez le relevé camt.053 (et non une notification camt.054) dans votre e-banking.';
+const MESSAGE_CSV = 'CSV non reconnu. Téléchargez le relevé camt.053 depuis votre banque en ligne.';
+const MESSAGE_XML = 'Ce fichier n’est pas un relevé camt.053. Dans votre banque en ligne, choisissez camt.053. Le format camt.054 sert aux notifications.';
 
 // Texte d'un fichier : UTF-8, sinon Windows-1252 (anciens exports CSV).
 async function texteFichier(fichier) {
@@ -77,7 +77,7 @@ export default function EcranBanque({ etabId, userId, releves, lignes, docs, onR
           <span>{etat.aRapprocher}</span> <span>{pluriel(etat.aRapprocher, 'paiement à rapprocher', 'paiements à rapprocher')}</span>
         </>
       )
-      : 'Aucun relevé importé';
+      : 'Aucun relevé n’a été importé.';
 
   async function choisirFichier(e) {
     const fichier = e.target.files?.[0];
@@ -87,11 +87,11 @@ export default function EcranBanque({ etabId, userId, releves, lignes, docs, onR
       const releve = lireReleve(await texteFichier(fichier));
       if (releve.erreur === 'colonnes') { notify(MESSAGE_CSV, 'error'); return; }
       if (releve.erreur) { notify(MESSAGE_XML, 'error'); return; }
-      if (!releve.lignes.length) { notify('Aucune ligne lue dans ce relevé.', 'warning'); return; }
+      if (!releve.lignes.length) { notify('Nous n’avons pu lire aucune ligne dans ce relevé.', 'warning'); return; }
       setFenetre({ type: 'releve', releve, nomFichier: fichier.name });
     } catch (err) {
       console.error('[comptabilité] lecture du relevé', err);
-      notify('Lecture du fichier impossible.', 'error');
+      notify('Nous n’avons pas pu lire votre fichier.', 'error');
     }
   }
 
@@ -111,7 +111,7 @@ export default function EcranBanque({ etabId, userId, releves, lignes, docs, onR
 
   const valider = () => agir(
     () => rapprocher(paires.surs.map(s => ({ ligne: s.ligne, facture: s.facture })), 'auto', userId),
-    'Rapprochements enregistrés.',
+    'Les rapprochements ont été enregistrés.',
   );
   const confirmer = (ligne, facture, mode = 'manuel') => agir(() => rapprocher([{ ligne, facture }], mode, userId), 'Rapprochement enregistré.');
   const ignorer = (ligne, oui = true) => agir(() => ignorerLigne(ligne.id, oui), oui ? 'Ligne ignorée.' : 'Ligne remise à rapprocher.');
@@ -120,24 +120,24 @@ export default function EcranBanque({ etabId, userId, releves, lignes, docs, onR
     const f = ligne.documentId ? parId.get(ligne.documentId) : null;
     // Facture réglée par ce rapprochement : on demande si elle repart à régler.
     if (regleeParLigne(f, ligne)) { setFenetre({ type: 'defaire', ligne, facture: f }); return undefined; }
-    return agir(() => defaireRapprochement(ligne, f), 'Rapprochement défait.');
+    return agir(() => defaireRapprochement(ligne, f), 'Vous avez annulé le rapprochement.');
   };
   const defaireEtFermer = async (remettreARegler) => {
     const { ligne, facture } = fenetre;
     const ok = await agir(
       () => defaireRapprochement(ligne, facture, { remettreARegler }),
-      remettreARegler ? 'Rapprochement défait, facture remise à régler.' : 'Rapprochement défait.',
+      remettreARegler ? 'Vous avez annulé le rapprochement. La facture apparaît à nouveau comme étant à régler.' : 'Vous avez annulé le rapprochement.',
     );
     if (ok) fermer();
   };
   const lignesDuReleve = (r) => lignes.lignes.filter(l => l.releveId === r.id);
   const demanderSuppression = (r) => {
     const siennes = lignesDuReleve(r);
-    if (siennes.some(l => l.documentId)) { notify('Ce relevé a des paiements rapprochés : défaites-les d\'abord.', 'warning'); return; }
+    if (siennes.some(l => l.documentId)) { notify('Des paiements de ce relevé sont déjà rapprochés. Annulez d’abord ces rapprochements.', 'warning'); return; }
     setFenetre({ type: 'supprimer', releve: r, n: siennes.length });
   };
   const supprimer = async () => {
-    const ok = await agir(() => supprimerReleve(fenetre.releve.id, lignes.lignes), 'Relevé supprimé.');
+    const ok = await agir(() => supprimerReleve(fenetre.releve.id, lignes.lignes), 'Votre relevé a été supprimé.');
     if (ok) fermer();
   };
   const relevesTries = React.useMemo(() => releves.lignes.slice()
@@ -165,10 +165,10 @@ export default function EcranBanque({ etabId, userId, releves, lignes, docs, onR
       />
       {absente ? <EtatAbsent />
         : releves.status === 'error' || lignes.status === 'error'
-          ? <p className="phrase" data-ton="danger">Lecture des relevés impossible pour l'instant. Nouvel essai en cours.</p>
+          ? <p className="phrase" data-ton="danger">Nous n’avons pas pu récupérer les relevés pour l’instant. Nouvel essai en cours.</p>
           : !pret ? <p className="phrase">Chargement…</p>
             : !etat.dernier ? (
-              <p className="phrase">Importez le relevé camt.053 ou CSV de votre e-banking. L&apos;app propose la facture de chaque paiement, vous validez.</p>
+              <p className="phrase">Importez votre relevé bancaire camt.053 ou CSV. Pour chaque paiement, vérifiez la facture proposée et confirmez.</p>
             ) : (
               <div className="pile" data-banque="">
                 {etat.dernier.soldeFin != null && (
@@ -211,7 +211,7 @@ export default function EcranBanque({ etabId, userId, releves, lignes, docs, onR
                               id={`compta-paiement-${ligne.id}`} label="Autre choix" style={fs.secondaire} disabled={enCours} titre="Paiement"
                               sections={[{
                                 items: [
-                                  { titre: 'Choisir une autre facture', detail: 'La facture proposée n\'est pas la bonne.', onClick: () => setFenetre({ type: 'choix', ligne }) },
+                                  { titre: 'Choisir une autre facture', detail: 'La facture proposée n’est pas la bonne.', onClick: () => setFenetre({ type: 'choix', ligne }) },
                                   { titre: 'Ignorer ce paiement', detail: 'Un salaire, des frais bancaires ou un autre paiement sans facture.', onClick: () => ignorer(ligne) },
                                 ],
                               }]}
@@ -242,7 +242,7 @@ export default function EcranBanque({ etabId, userId, releves, lignes, docs, onR
 
                 <GroupeListe>
                   {paires.entrees.length > 0 && (
-                    <Pli id="encaissements" titre="Encaissements" n={paires.entrees.length} ouvert={!plis.encaissements} onBasculer={() => basculer('encaissements')} phrase="Les encaissements ne se rapprochent pas des factures d'achat.">
+                    <Pli id="encaissements" titre="Encaissements" n={paires.entrees.length} ouvert={!plis.encaissements} onBasculer={() => basculer('encaissements')} phrase="Vous ne pouvez pas rapprocher un encaissement d’une facture d’achat.">
                       {paires.entrees.map(ligne => <Paiement key={ligne.id} ligne={ligne} texte className="compta-sous" data-entree={ligne.id} />)}
                     </Pli>
                   )}
@@ -253,7 +253,7 @@ export default function EcranBanque({ etabId, userId, releves, lignes, docs, onR
                         return (
                           <Paiement
                             key={ligne.id} ligne={ligne} className="compta-sous" data-rapprochee={ligne.id}
-                            detail={ligne.ignoree ? <span>ignorée</span> : f ? <DescFacture facture={f} /> : <span>facture introuvable</span>}
+                            detail={ligne.ignoree ? <span>ignorée</span> : f ? <DescFacture facture={f} /> : <span>Nous n’avons pas retrouvé cette facture.</span>}
                             geste={<Btn onClick={() => defaire(ligne)} disabled={enCours}>Défaire</Btn>}
                           />
                         );
@@ -284,7 +284,7 @@ export default function EcranBanque({ etabId, userId, releves, lignes, docs, onR
 
                 <Precisions titre="Effets du rapprochement">
                   <p>La facture rapprochée est marquée réglée, à la date du relevé.</p>
-                  <p>Défaire le rapprochement permet de la remettre à régler. Un règlement saisi dans Factures & achats ne change pas.</p>
+                  <p>Annulez le rapprochement pour rétablir « à régler ». Les paiements saisis dans Factures & achats restent inchangés.</p>
                 </Precisions>
               </div>
             )}
@@ -313,14 +313,15 @@ export default function EcranBanque({ etabId, userId, releves, lignes, docs, onR
         >
           <p style={{ ...fs.apercu, margin: 0 }}><DescFacture facture={fenetre.facture} /></p>
           <p style={{ ...fs.apercu, margin: 0 }}>
-            <span>La Banque l'a marquée réglée le</span> <span>{dateCH(fenetre.ligne.dateOperation)}</span> <span>avec ce paiement. En cas d&apos;erreur, remettez-la à régler.</span>
+            <span>La Banque l’a marquée réglée le</span> <span>{dateCH(fenetre.ligne.dateOperation)}</span> <span>avec ce paiement. En cas d’erreur, remettez-la à régler.</span>
           </p>
         </Fenetre>
       )}
       {fenetre?.type === 'supprimer' && (
         <Fenetre
           id="compta-banque-supprimer"
-          titre="Supprimer ce relevé ?"
+          // titre-libre : formulation validée par Jérémy, 24.12.2026.
+          titre="Voulez-vous supprimer ce relevé ?"
           onClose={fermer}
           pied={(
             <>

@@ -119,12 +119,12 @@ export default function Demandes({ user, etablissement }) {
     ...POLES.filter((p) => nbParPole(p.id) > 0 || p.id === pole || p.id === monPole)
       .map((p) => ({ id: p.id, label: <><span>{p.label}</span>{nbParPole(p.id) ? <><span aria-hidden="true"> </span><span>{nbParPole(p.id)}</span></> : null}</> }))];
 
-  const etatLecture = demandes.status === 'absent' ? 'Les demandes ne sont pas encore activées sur la base de données.'
-    : demandes.status === 'error' ? 'Les demandes n\'ont pas pu être lues. Nouvel essai en cours…' : null;
+  const etatLecture = demandes.status === 'absent' ? 'Les demandes sont désactivées. Contactez le support pour les activer.'
+    : demandes.status === 'error' ? 'Vos demandes sont indisponibles. Nous réessayons…' : null;
 
   return (
     <section className="demandes" style={{ display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0, maxWidth: '100%' }}>
-      {!etabId && <Vide>Aucun établissement sélectionné.</Vide>}
+      {!etabId && <Vide>Choisissez un établissement pour continuer.</Vide>}
       {etabId && (
         <>
           <div className="module-actions hotel-barre tete-courte">
@@ -141,7 +141,7 @@ export default function Demandes({ user, etablissement }) {
           </div>
           {etatLecture && <Vide>{etatLecture}</Vide>}
           {demandes.status === 'ready' && !liste.length && (
-            <Vide>{vue === 'a_traiter' ? 'Rien à traiter pour ce pôle.' : 'Aucune demande faite ou annulée ces sept derniers jours.'}</Vide>
+            <Vide>{vue === 'a_traiter' ? 'Vous n’avez rien à traiter pour ce pôle.' : 'Votre équipe n’a terminé ni annulé de demande ces sept derniers jours.'}</Vide>
           )}
           {/* Ce qui a dépassé son heure, dans le bandeau pétrole ; le reste
               le touche, une bande par demande. */}
@@ -171,7 +171,7 @@ export default function Demandes({ user, etablissement }) {
           peutSupprimer={peutSupprimer} maintenant={maintenant} verifiable={peutVerifier(fiche, ctxVerification)}
           onModifier={() => setForm({ demande: fiche })}
           onChanger={changer}
-          onSupprimer={async () => { const r = await demandes.supprimer(fiche.id); if (r.error) notify(r.error, 'error'); else { notify('Demande supprimée.', 'success'); setFicheId(null); } }}
+          onSupprimer={async () => { const r = await demandes.supprimer(fiche.id); if (r.error) notify(r.error, 'error'); else { notify('Votre demande a été supprimée.', 'success'); setFicheId(null); } }}
           onClose={() => setFicheId(null)}
         />
       )}
@@ -251,7 +251,7 @@ function DemandeForm({ demande, chambres, sejours, demandes, etabId, roleParDefa
 
   const enregistrer = async () => {
     setErreur('');
-    if (!f.titre.trim()) { setErreur('Dites en quelques mots ce qui est demandé.'); return; }
+    if (!f.titre.trim()) { setErreur('Décrivez en quelques mots ce dont vous avez besoin.'); return; }
     setEnCours(true);
     const valeurs = {
       titre: f.titre.trim(), detail: f.detail.trim() || null, origine: f.origine, pole: f.pole, priorite: f.priorite,
@@ -262,7 +262,7 @@ function DemandeForm({ demande, chambres, sejours, demandes, etabId, roleParDefa
     const res = demande ? await demandes.modifier(demande.id, valeurs) : await demandes.inserer({ ...valeurs, cree_par: user?.id || null });
     setEnCours(false);
     if (res.error) { setErreur(res.error); return; }
-    notify(demande ? 'Demande modifiée.' : 'Demande envoyée au pôle.', 'success');
+    notify(demande ? 'Votre demande a été modifiée.' : 'Votre demande a été envoyée au pôle concerné.', 'success');
     onCree?.();
     onClose();
   };
@@ -273,7 +273,7 @@ function DemandeForm({ demande, chambres, sejours, demandes, etabId, roleParDefa
       const { url } = await bridge.uploadRecettePhoto({ etabId, type: 'demande', id: demande?.id || `nouvelle-${Date.now()}`, file });
       setF((p) => ({ ...p, photoUrl: url }));
     } catch (err) {
-      notify(`Envoi de la photo impossible. ${messageErreurApp(err, 'demandes')}`, 'error');
+      notify(`Nous n’avons pas pu envoyer votre photo. ${messageErreurApp(err, 'demandes')}`, 'error');
     }
   };
 
@@ -312,7 +312,7 @@ function DemandeForm({ demande, chambres, sejours, demandes, etabId, roleParDefa
               <div style={h.detail}>
                 <span>{libelleDe(POLES, c.pole)}</span>, <span>{libelleDe(PRIORITES, c.priorite).toLowerCase()}</span>
                 {c.delai_minutes ? <>, <span>à faire dans</span> <span data-no-translate>{delaiLisible(c.delai_minutes)}</span></> : null}.
-                {' '}<span>Choisissez la chambre, puis envoyez.</span>
+                {' '}<span>Choisissez la chambre, puis envoyez votre demande.</span>
               </div>
             ) : null;
           })()}
@@ -367,7 +367,7 @@ function DemandeForm({ demande, chambres, sejours, demandes, etabId, roleParDefa
             onChange={(ev) => setF((p) => ({ ...p, verificationRequise: ev.target.checked }))} />
           <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
             <span style={st.optionTitre}>Vérifier une fois faite</span>
-            <span style={st.optionDetail}>Une deuxième personne vérifie avant la clôture.</span>
+            <span style={st.optionDetail}>Une autre personne vérifiera le travail avant la clôture.</span>
           </span>
         </label>
         <Champ label="Photo" large>
@@ -404,7 +404,7 @@ function DemandeFiche({ demande: dm, chambre, hote, equipe, journal, user, peutS
     <Fenetre
       id="demande-fiche"
       titre={<span data-no-translate>{dm.titre}</span>}
-      sousTitre={<><span>{libelleDe(POLES, dm.pole)}</span>{dm.origine === 'hote' ? <> <span>(demande d'un hôte)</span></> : <> <span>(demande d'un collègue)</span></>}</>}
+      sousTitre={<><span>{libelleDe(POLES, dm.pole)}</span>{dm.origine === 'hote' ? <> <span>(demande d’un hôte)</span></> : <> <span>(demande d’un collègue)</span></>}</>}
       onClose={onClose}
       largeur={560}
       pied={(
@@ -415,27 +415,27 @@ function DemandeFiche({ demande: dm, chambre, hote, equipe, journal, user, peutS
               items: [
                 { titre: 'Modifier', detail: 'Titre, détail, pôle et échéance', onClick: onModifier },
                 demandeOuverte(dm) && !dm.escaladee && { titre: 'Escalader', detail: 'En tête de liste, en rouge', onClick: () => lancer('escalader', { escaladee: true }, 'Demande escaladée.') },
-                demandeOuverte(dm) && { titre: 'Annuler la demande', detail: 'Gardée dans l\'historique', onClick: () => lancer('annuler', { statut: 'annulee' }, 'Demande annulée.', true) },
-                peutSupprimer && { titre: 'Supprimer la demande', detail: 'Supprimée de la liste et de l\'historique', danger: true, onClick: onSupprimer },
+                demandeOuverte(dm) && { titre: 'Annuler la demande', detail: 'Gardée dans l’historique', onClick: () => lancer('annuler', { statut: 'annulee' }, 'Votre demande a été annulée.', true) },
+                peutSupprimer && { titre: 'Supprimer la demande', detail: 'Supprimée de la liste et de l’historique', danger: true, onClick: onSupprimer },
               ],
             }]}
           />
           {demandeOuverte(dm) && (
-            <button type="button" style={dm.statut === 'ouverte' ? st.secondaire : st.primaire} onClick={() => lancer('faire', { statut: 'faite' }, dm.verificationRequise ? 'Travail fait. La demande attend sa vérification.' : 'Demande faite.', true)} disabled={!!enCours}>
+            <button type="button" style={dm.statut === 'ouverte' ? st.secondaire : st.primaire} onClick={() => lancer('faire', { statut: 'faite' }, dm.verificationRequise ? 'Vous avez terminé l’intervention. Il reste à vérifier la demande.' : 'Vous avez marqué la demande comme faite.', true)} disabled={!!enCours}>
               {dm.verificationRequise ? 'Travail fait' : 'Faite'}
             </button>
           )}
           {dm.statut === 'ouverte' && (
-            <button type="button" style={st.primaire} onClick={() => lancer('prendre', { statut: 'en_cours', assignee_a: user?.id || null, acceptee_par: user?.id || null }, 'Demande prise.')} disabled={!!enCours}>Prendre la demande</button>
+            <button type="button" style={st.primaire} onClick={() => lancer('prendre', { statut: 'en_cours', assignee_a: user?.id || null, acceptee_par: user?.id || null }, 'Vous avez pris cette demande en charge.')} disabled={!!enCours}>Prendre la demande</button>
           )}
           {verifiable && (
-            <button type="button" style={st.secondaire} onClick={() => lancer('reprendre', { statut: 'en_cours' }, 'Demande à reprendre.')} disabled={!!enCours}>À reprendre</button>
+            <button type="button" style={st.secondaire} onClick={() => lancer('reprendre', { statut: 'en_cours' }, 'Cette demande nécessite une nouvelle intervention.')} disabled={!!enCours}>À reprendre</button>
           )}
           {verifiable && (
-            <button type="button" style={st.primaire} onClick={() => lancer('verifier', { statut: 'faite' }, 'Demande vérifiée et close.', true)} disabled={!!enCours}>Vérifiée</button>
+            <button type="button" style={st.primaire} onClick={() => lancer('verifier', { statut: 'faite' }, 'La demande a été vérifiée et clôturée.', true)} disabled={!!enCours}>Vérifiée</button>
           )}
           {!demandeATraiter(dm) && (
-            <button type="button" style={st.secondaire} onClick={() => lancer('rouvrir', { statut: 'ouverte' }, 'Demande rouverte.')} disabled={!!enCours}>Rouvrir</button>
+            <button type="button" style={st.secondaire} onClick={() => lancer('rouvrir', { statut: 'ouverte' }, 'Votre demande a été rouverte.')} disabled={!!enCours}>Rouvrir</button>
           )}
         </>
       )}
@@ -449,8 +449,8 @@ function DemandeFiche({ demande: dm, chambre, hote, equipe, journal, user, peutS
       </div>
       {dm.statut === 'a_verifier' && !verifiable && (
         <div style={h.detail}>{dm.faitePar && dm.faitePar === user?.id
-          ? 'À vérifier par une autre personne.'
-          : 'À vérifier par l\'auteur de la demande ou par la réception.'}</div>
+          ? 'Demandez à une autre personne de vérifier l’intervention.'
+          : 'La personne qui a créé la demande ou la réception peut la vérifier.'}</div>
       )}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         {chambre && <Ligne label="Chambre"><span data-no-translate>{chambre.numero}</span></Ligne>}
@@ -460,7 +460,7 @@ function DemandeFiche({ demande: dm, chambre, hote, equipe, journal, user, peutS
         {/* Seule une URL https (le bucket de l'app) devient un lien : jamais un
             texte saisi, la base l'impose aussi (demandes_photo_url_https). */}
         {dm.photoUrl && /^https:\/\//.test(dm.photoUrl) && <Ligne label="Photo"><a href={dm.photoUrl} target="_blank" rel="noreferrer" style={{ color: 'var(--accent)' }}>Voir la photo</a></Ligne>}
-        <Ligne label="Demandé par">{dm.parQr ? <span>L'hôte, par le QR de la chambre</span> : <span data-no-translate>{nomPersonne(dm.creePar) || 'Système'}</span>} <span data-no-translate>{dateHeureZurich(dm.createdAt)}</span></Ligne>
+        <Ligne label="Demandé par">{dm.parQr ? <span>L’hôte, par le QR de la chambre</span> : <span data-no-translate>{nomPersonne(dm.creePar) || 'Système'}</span>} <span data-no-translate>{dateHeureZurich(dm.createdAt)}</span></Ligne>
         {dm.categorie && <Ligne label="Catégorie"><span>{libelleDe(CATEGORIES_DEMANDE, dm.categorie)}</span></Ligne>}
         {dm.accepteePar && <Ligne label="Acceptée par"><span data-no-translate>{nomPersonne(dm.accepteePar)}</span> <span data-no-translate>{dateHeureZurich(dm.accepteeAt)}</span></Ligne>}
         {dm.faitePar && <Ligne label="Faite par"><span data-no-translate>{nomPersonne(dm.faitePar)}</span> <span data-no-translate>{dateHeureZurich(dm.faiteAt)}</span></Ligne>}
@@ -468,7 +468,7 @@ function DemandeFiche({ demande: dm, chambre, hote, equipe, journal, user, peutS
       </div>
       {demandeOuverte(dm) && (
         <Champ label="Chargée de la demande">
-          <select style={h.saisie} value={dm.assigneeA || ''} onChange={(ev) => lancer('attribuer', { assignee_a: ev.target.value || null }, ev.target.value ? 'Demande attribuée.' : 'Attribution retirée.')} disabled={!!enCours}>
+          <select style={h.saisie} value={dm.assigneeA || ''} onChange={(ev) => lancer('attribuer', { assignee_a: ev.target.value || null }, ev.target.value ? 'Votre demande a été attribuée.' : 'L’attribution a été retirée.')} disabled={!!enCours}>
             <option value="">Personne</option>
             {equipe.map((p) => <option data-no-translate="" key={p.id} value={p.id}>{p.nom}</option>)}
             {dm.assigneeA && !equipe.some((p) => p.id === dm.assigneeA) && <option data-no-translate="" value={dm.assigneeA}>{nomPersonne(dm.assigneeA)}</option>}
@@ -477,7 +477,7 @@ function DemandeFiche({ demande: dm, chambre, hote, equipe, journal, user, peutS
       )}
       <div>
         <div style={h.sousTitre}>Historique</div>
-        {!lignes.length && <div style={h.detail}>Rien pour l'instant.</div>}
+        {!lignes.length && <div style={h.detail}>Rien pour l’instant.</div>}
         {lignes.map((l) => (
           <div key={l.id} style={d.ligneJournal}>
             <span style={{ ...h.detail, fontVariantNumeric: 'tabular-nums' }} data-no-translate>{dateHeureZurich(l.at)}</span>

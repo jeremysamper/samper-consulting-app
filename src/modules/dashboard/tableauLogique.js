@@ -278,7 +278,7 @@ export function reperesDuJour({
     reperes.push({
       id: 'couverts', page: 'previsions', valeur: c.total, echec, vide: !echec && !c.total,
       libelle: c.total === 1 ? 'couvert aujourd\'hui' : 'couverts aujourd\'hui',
-      texte: echec ? 'Réservations indisponibles pour l\'instant' : 'Aucune réservation aujourd\'hui',
+      texte: echec ? 'Les réservations ne sont pas disponibles pour l’instant.' : 'Vous n’avez pas de réservation aujourd’hui.',
       detail: detail.length ? detail : null,
     });
   }
@@ -296,7 +296,7 @@ export function reperesDuJour({
     reperes.push({
       id: 'groupes', page: 'groupes', valeur: liste.length, echec, vide: !echec && !liste.length,
       libelle: liste.length > 1 ? 'groupes aujourd\'hui' : 'groupe aujourd\'hui',
-      texte: echec ? 'Groupes indisponibles pour l\'instant' : 'Aucun groupe aujourd\'hui',
+      texte: echec ? 'Les groupes ne sont pas disponibles pour l’instant.' : 'Vous n’avez aucun groupe aujourd’hui.',
       detail,
     });
   }
@@ -305,11 +305,11 @@ export function reperesDuJour({
     const echec = nonLu('shifts');
     const nbAbs = (absents || []).length;
     let detail = null;
-    if (absencesLues) detail = nbAbs ? [{ n: nbAbs }, { t: nbAbs > 1 ? 'absences' : 'absence' }] : [{ t: 'Aucune absence' }];
+    if (absencesLues) detail = nbAbs ? [{ n: nbAbs }, { t: nbAbs > 1 ? 'absences' : 'absence' }] : [{ t: 'Vous n’avez aucune absence.' }];
     reperes.push({
       id: 'equipe', page: 'planning', valeur: n, echec, vide: !echec && !n,
       libelle: n > 1 ? 'personnes au planning' : 'personne au planning',
-      texte: echec ? 'Planning indisponible pour l\'instant' : 'Personne au planning aujourd\'hui',
+      texte: echec ? 'Vous ne pouvez pas consulter le planning pour le moment.' : 'Personne au planning aujourd’hui',
       detail,
     });
   }
@@ -447,7 +447,7 @@ export function aFaire({
           id: `conflit-${s.id}`,
           ton: 'warning',
           icone: 'equipe',
-          titre: `Horaire pendant l'absence de ${nomDe(s.userId)}`,
+          titre: `Horaire pendant l’absence de ${nomDe(s.userId)}`,
           brut: true,
           detail: `${s.debut} à ${s.fin} : à retirer ou à remplacer`,
           page: 'planning',
@@ -458,7 +458,7 @@ export function aFaire({
           id: `retard-${s.id}`,
           ton: 'warning',
           icone: 'equipe',
-          titre: `${nomDe(s.userId)} n'a pas pointé`,
+          titre: `${nomDe(s.userId)} n’a pas pointé`,
           brut: true,
           detail: `Attendu à ${s.debut}`,
           page: 'pointage',

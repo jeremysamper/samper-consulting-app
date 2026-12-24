@@ -430,13 +430,13 @@ export default function Groupes({ user, etablissement }) {
     }
     const report = reportDe(g);
     if (report) enregistrerDemande({ ...report, statut: 'confirmee', groupeIds: report.reporteDe, echeanceDate: null, echeanceHeure: '' });
-    notify(jours.length > 1 ? 'Séjour rétabli.' : 'Groupe rétabli.', 'success');
+    notify(jours.length > 1 ? 'Séjour rétabli.' : 'Le groupe a été rétabli.', 'success');
   }
 
   // « Revenir au menu modèle » : le menu ajusté au devis part du groupe.
   async function revenirModele(g) {
     const numero = g.menuPersonnalise?.devisNumero || '';
-    if (!window.confirm(`Le groupe reprend le menu modèle n°${g.menuNumero || ''} : les ajustements du devis ${numero} ne seront plus lus par la cuisine. Continuer ?`)) return;
+    if (!window.confirm(`Revenir au menu modèle n°${g.menuNumero || ''} ? La cuisine ne verra plus les ajustements du devis ${numero}.`)) return;
     const { error } = await revenirAuModele(g.id);
     if (error) { notify(error, 'error'); return; }
     notify('Le groupe reprend le menu modèle.', 'success');
@@ -450,7 +450,7 @@ export default function Groupes({ user, etablissement }) {
   async function supprimerDefinitivement(g) {
     if (!g.annule) return;
     const ok = window.confirm(
-      `Supprimer définitivement le groupe « ${g.nom} » du ${dateComplete(g.dateEvenement)} ?\n\n`
+      `Voulez-vous supprimer définitivement le groupe « ${g.nom} » du ${dateComplete(g.dateEvenement)} ?\n\n`
       + "Suppression définitive."
     );
     if (!ok) return;
@@ -593,19 +593,19 @@ export default function Groupes({ user, etablissement }) {
 
       {(status === 'absent' || menusStatus === 'absent') && (
         <p className="phrase" data-ton="warning">
-          Module Groupes indisponible pour le moment. Aucun enregistrement possible.
+          Vous ne pouvez rien enregistrer tant que le module Groupes est indisponible.
         </p>
       )}
 
       {demandesApi.status === 'error' && (
         <div className="bandeau-alerte">
-          <span>Lecture des demandes impossible (connexion ?).</span>
+          <span>Nous n’avons pas pu récupérer les demandes. Vérifiez votre connexion.</span>
           <Btn onClick={demandesApi.relire}>Réessayer</Btn>
         </div>
       )}
       {(status === 'error' || menusStatus === 'error') && (
         <div className="bandeau-alerte">
-          <span>{status === 'error' ? 'Lecture des groupes impossible' : 'Lecture des menus impossible'} (connexion ?).</span>
+          <span>{status === 'error' ? 'Nous n’avons pas pu récupérer les groupes. Vérifiez votre connexion.' : 'Nous n’avons pas pu récupérer les menus. Vérifiez votre connexion.'}</span>
           <Btn onClick={() => { reload(); reloadMenus(); }}>Réessayer</Btn>
         </div>
       )}
@@ -667,7 +667,7 @@ export default function Groupes({ user, etablissement }) {
                   <span data-no-translate="">{chiffresMois.convives}</span> <span>{chiffresMois.convives > 1 ? 'couverts' : 'couvert'}</span>
                 </>
               )}
-              {!chiffresMois.groupes && status === 'ready' && <><span>Aucun groupe en</span> <span data-no-translate="">{nomDuMois}</span>.</>}
+              {!chiffresMois.groupes && status === 'ready' && <><span>Vous n’avez aucun groupe en</span> <span data-no-translate="">{nomDuMois}</span>.</>}
             </h2>
             {duMoisActifs.length > 0 && (
               <div className="grille grp-recap">

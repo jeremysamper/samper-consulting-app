@@ -20,13 +20,13 @@ const MAINTENANT = Date.UTC(2026, 10, 26, 13, 32);
 
 test('même jour à Zurich : la phrase « à » et l\'heure seule', () => {
   assert.deepEqual(libelleDerniereLecture(Date.UTC(2026, 10, 26, 8, 5), MAINTENANT), {
-    texte: 'Lu hors ligne, dernière lecture à', valeur: '09:05',
+    texte: 'Vous êtes hors ligne. Les dernières données disponibles datent de', valeur: '09:05',
   });
 });
 
 test('autre jour : la date courte et l\'heure', () => {
   assert.deepEqual(libelleDerniereLecture(Date.UTC(2026, 10, 24, 17, 40), MAINTENANT), {
-    texte: 'Lu hors ligne, dernière lecture le', valeur: '24.11, 18:40',
+    texte: 'Vous êtes hors ligne. Les dernières données disponibles datent du', valeur: '24.11, 18:40',
   });
 });
 
@@ -40,8 +40,8 @@ test('autre année : la date entière', () => {
 });
 
 test('heure inconnue : la phrase courte, sans valeur', () => {
-  assert.deepEqual(libelleDerniereLecture(null, MAINTENANT), { texte: 'Lu hors ligne.', valeur: null });
-  assert.deepEqual(libelleDerniereLecture(undefined, MAINTENANT), { texte: 'Lu hors ligne.', valeur: null });
+  assert.deepEqual(libelleDerniereLecture(null, MAINTENANT), { texte: 'Vous consultez ces informations hors ligne.', valeur: null });
+  assert.deepEqual(libelleDerniereLecture(undefined, MAINTENANT), { texte: 'Vous consultez ces informations hors ligne.', valeur: null });
 });
 
 test('heure de lecture gardée par établissement et par source', () => {

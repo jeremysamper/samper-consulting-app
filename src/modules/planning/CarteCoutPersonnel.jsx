@@ -61,7 +61,7 @@ function Chiffre({ valeur, libelle }) {
 const TEXTE_RAISON = {
   chargement: 'calcul en cours',
   ca_non_lu: 'CA non lu',
-  sans_horaire: 'aucun horaire',
+  sans_horaire: 'Vous n’avez aucun horaire.',
   sans_taux: 'sans taux',
   sans_ca: 'CA manquant',
   ca_nul: 'CA nul',
@@ -134,7 +134,7 @@ function CarteCoutPersonnel({ etablissement, debut, fin, shifts, aujourdhui, nom
         <Panneau className="no-print" style={st.carte} data-cout-personnel="">
           {titre}
           <p style={{ ...st.note, color: coutEtat === 'error' ? 'var(--danger-text)' : 'var(--text2)' }} data-cout-etat={coutEtat}>
-            {coutEtat === 'error' ? 'Salaires non lus pour l\'instant. Nouvel essai en cours.' : 'Calcul du coût du personnel…'}
+            {coutEtat === 'error' ? 'Nous n’avons pas encore pu afficher les salaires. Nous réessayons…' : 'Calcul du coût du personnel…'}
           </p>
         </Panneau>
     );
@@ -153,7 +153,7 @@ function CarteCoutPersonnel({ etablissement, debut, fin, shifts, aujourdhui, nom
           <Chiffre valeur={<span data-cout-total=""><Chf v={t.cout} entier /></span>} libelle={cout.chargesPct != null ? 'coût prévu, charges comprises' : 'coût brut, sans charges'} />
           <Chiffre
             valeur={<span data-cout-part="">{valeurPart}</span>}
-            libelle={cout.minutesSansTaux > 0 && t.part != null ? 'du chiffre d\'affaires, heures sans taux non comprises' : 'du chiffre d\'affaires'}
+            libelle={cout.minutesSansTaux > 0 && t.part != null ? 'du chiffre d’affaires, heures sans taux non comprises' : 'du chiffre d\'affaires'}
           />
           <Chiffre valeur={valeurCa} libelle="CA hors TVA" />
         </div>
@@ -192,12 +192,12 @@ function CarteCoutPersonnel({ etablissement, debut, fin, shifts, aujourdhui, nom
             {part.bases.realise > 0 && part.bases.moyenne > 0 && 'CA hors TVA : réel pour les jours passés, moyenne des 4 dernières semaines pour les autres.'}
             {part.bases.realise > 0 && part.bases.moyenne === 0 && 'CA hors TVA réalisé.'}
             {part.bases.realise === 0 && part.bases.moyenne > 0 && 'CA hors TVA : moyenne des mêmes jours sur les 4 dernières semaines.'}
-            {part.bases.realise === 0 && part.bases.moyenne === 0 && t.raison === 'ca_non_lu' && 'Chiffre d\'affaires non lu. Nouvel essai en cours.'}
-            {part.bases.realise === 0 && part.bases.moyenne === 0 && t.raison === 'chargement' && 'Lecture du chiffre d\'affaires en cours.'}
+            {part.bases.realise === 0 && part.bases.moyenne === 0 && t.raison === 'ca_non_lu' && 'Nous n’avons pas pu récupérer le chiffre d’affaires. Nouvel essai en cours.'}
+            {part.bases.realise === 0 && part.bases.moyenne === 0 && t.raison === 'chargement' && 'Lecture du chiffre d’affaires en cours.'}
           </p>
           {part.joursSansCa.length > 0 && (
             <p style={st.note} data-cout-sans-ca="">
-              <span>Sans chiffre d'affaires, hors de la part :</span>{' '}
+              <span>Sans chiffre d’affaires, hors de la part :</span>{' '}
               <Liste items={part.joursSansCa.map(j => ({ cle: j, contenu: <Jour iso={j} /> }))} />.
             </p>
           )}
@@ -213,7 +213,7 @@ function CarteCoutPersonnel({ etablissement, debut, fin, shifts, aujourdhui, nom
           )}
           {cout.auCoutMoyen.length > 0 && (
             <p style={st.note} data-cout-moyen="">
-              <span>Au coût horaire moyen de la maison :</span>{' '}
+              <span>Selon le coût horaire moyen de votre établissement</span>{' '}
               <Liste items={cout.auCoutMoyen.map(id => ({ cle: id, contenu: <span data-no-translate>{nomDe(id)}</span> }))} />.
             </p>
           )}

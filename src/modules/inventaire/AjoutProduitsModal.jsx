@@ -208,7 +208,7 @@ export default function AjoutProduitsModal({ catalogue, lignesExistantes, onAjou
             </p>
           )}
           {actifs.length > 0 && parCategorie.length === 0 && (
-            <p className="phrase">Aucun produit ne correspond.</p>
+            <p className="phrase">Nous n’avons pas trouvé de produit correspondant à votre recherche.</p>
           )}
           {parCategorie.map(([cat, produits]) => {
             const dispo = produits.filter(selectionnable);

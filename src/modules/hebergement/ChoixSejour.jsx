@@ -51,7 +51,7 @@ export default function ChoixSejour({ etablissementId, montant, avecPartis = fal
   return (
     <Fenetre
       id="hotel-choix-sejour"
-      titre="Porter sur la note d'une chambre"
+      titre="Porter sur la note d’une chambre"
       onClose={onClose}
       largeur={480}
       zIndex={zIndex}
@@ -70,10 +70,10 @@ export default function ChoixSejour({ etablissementId, montant, avecPartis = fal
             value={texte} onChange={setTexte} placeholder="Numéro de chambre ou nom"
             autoFocus={!window.matchMedia?.('(pointer: coarse)').matches} style={{ flex: 'none', maxWidth: 'none' }}
           />
-          {echec && <p className="phrase" data-ton="danger" role="alert" style={{ paddingBlock: 0 }}>Les séjours ne se lisent pas. Réessayez.</p>}
+          {echec && <p className="phrase" data-ton="danger" role="alert" style={{ paddingBlock: 0 }}>Nous n’avons pas pu retrouver vos séjours. Réessayez dans un instant.</p>}
           {!echec && !pret && <p className="phrase" style={{ paddingBlock: 0 }}>Chargement…</p>}
           {!echec && pret && liste.length === 0 && (
-            <p className="phrase" style={{ paddingBlock: 0 }}>{texte.trim() ? 'Aucun séjour ne correspond.' : 'Aucun séjour en maison.'}</p>
+            <p className="phrase" style={{ paddingBlock: 0 }}>{texte.trim() ? 'Nous n’avons trouvé aucun séjour correspondant à votre recherche.' : 'Vous n’avez pas de séjour en cours dans l’établissement.'}</p>
           )}
           {!echec && pret && liste.length > 0 && (
             <div className="fenetre-bandes" style={s.liste} data-choix-sejours="">
@@ -102,7 +102,7 @@ export default function ChoixSejour({ etablissementId, montant, avecPartis = fal
       {vise && (
         <div>
           <p style={s.question}>
-            <span>Porter</span> <span style={s.num} data-no-translate>{chf(montant)}</span>{' '}
+            <span>Voulez-vous porter</span> <span style={s.num} data-no-translate>{chf(montant)}</span>{' '}
             <span>CHF sur la chambre</span> <span style={s.num} data-no-translate>{vise.chambre?.numero || '?'}</span>{' '}
             <span>?</span>
           </p>

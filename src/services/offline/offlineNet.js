@@ -19,7 +19,7 @@ export function isNetworkError(error) {
 // en file est sans effet (idempotence par client_uuid) : zéro doublon possible.
 export function withTimeout(promise, ms = 8000) {
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('réseau trop lent, écriture mise en file')), ms);
+    const timer = setTimeout(() => reject(new Error('Votre connexion est lente. L’enregistrement est en attente.')), ms);
     promise.then(
       (value) => { clearTimeout(timer); resolve(value); },
       (err) => { clearTimeout(timer); reject(err); }

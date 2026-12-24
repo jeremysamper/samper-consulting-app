@@ -30,7 +30,7 @@ export default function ClientForm({ client = null, initial = null, onSave, onCl
 
   async function enregistrer() {
     if (!form.prenom.trim() && !form.nom.trim()) { notify('Indiquez au moins le prénom ou le nom.', 'error'); return; }
-    if (form.email.trim() && !EMAIL_OK.test(form.email.trim())) { notify("L'adresse e-mail n'est pas valide.", 'error'); return; }
+    if (form.email.trim() && !EMAIL_OK.test(form.email.trim())) { notify("Vérifiez l’adresse e-mail saisie.", 'error'); return; }
     if (form.dateNaissance && form.dateNaissance > aujourdhui) { notify('La date de naissance est dans le futur.', 'error'); return; }
     if (form.consentementMarketing && !form.email.trim()) {
       notify('Sans adresse e-mail, le client ne pourra pas recevoir les nouvelles.', 'warning');
@@ -39,7 +39,7 @@ export default function ClientForm({ client = null, initial = null, onSave, onCl
     try {
       const { error, data } = await onSave(form);
       if (error) { notify(error, 'error'); return; }
-      notify(client ? 'Fiche client mise à jour.' : 'Client ajouté.', 'success');
+      notify(client ? 'La fiche client a été mise à jour.' : 'Le client a été ajouté.', 'success');
       onClose(data);
     } finally {
       setEnCours(false);
@@ -70,7 +70,7 @@ export default function ClientForm({ client = null, initial = null, onSave, onCl
           <Champ
             label="Date de naissance"
             htmlFor="spa-naissance"
-            aide={ageSaisi !== null ? `${ageSaisi} ans` : "Pour le bon cadeau d'anniversaire."}
+            aide={ageSaisi !== null ? `${ageSaisi} ans` : "Pour le bon cadeau d’anniversaire."}
           >
             <input id="spa-naissance" type="date" max={aujourdhui} style={st.champ} value={form.dateNaissance} onChange={(e) => set('dateNaissance', e.target.value)} />
           </Champ>
@@ -95,7 +95,7 @@ export default function ClientForm({ client = null, initial = null, onSave, onCl
 
       <Bloc titre="Bien-être">
         <div style={{ marginBottom: 14 }}>
-          <Encart icone={HeartPulse}>Santé : à noter seulement avec l&apos;accord du client. Visible par l&apos;équipe du spa uniquement.</Encart>
+          <Encart icone={HeartPulse}>Santé : à noter seulement avec l’accord du client. Visible par l’équipe du spa uniquement.</Encart>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <Champ label="Santé : contre-indications, allergies" htmlFor="spa-sante">
@@ -120,7 +120,7 @@ export default function ClientForm({ client = null, initial = null, onSave, onCl
         <span>
           <b>Le client accepte de recevoir nos e-mails</b>
           <span style={{ display: 'block', color: 'var(--text2)', marginTop: 2 }}>
-            Nouvelles du spa et bon d&apos;anniversaire. Cochez seulement avec son accord. Chaque e-mail permet de se désinscrire.
+            Avec son accord, inscrivez le client aux actualités du spa et au bon d’anniversaire. Il pourra se désinscrire dans chaque e-mail.
           </span>
         </span>
       </label>

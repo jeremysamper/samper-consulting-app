@@ -120,7 +120,7 @@ export default function EditeurVersion({ versionId, etabId, platsMaison, recette
     onChange();
     return r;
   };
-  const enregistrerSeul = async () => { const r = await enregistrer(); if (!r.erreur) notify('Version enregistrée.', 'success'); };
+  const enregistrerSeul = async () => { const r = await enregistrer(); if (!r.erreur) notify('Votre version a été enregistrée.', 'success'); };
 
   // Bloquants de la publication : forme du contenu, régimes contredits.
   const bloquants = React.useMemo(() => {
@@ -209,14 +209,14 @@ export default function EditeurVersion({ versionId, etabId, platsMaison, recette
 
   // ── Rendu ────────────────────────────────────────────────────────────────
   if (etat.statut === 'chargement') {
-    return (<><EcranTache titre="Carte digitale" onRetour={onRetour} /><p className="phrase">Chargement de la version…</p></>);
+    return (<><EcranTache titre="Carte digitale" onRetour={onRetour} /><p className="phrase">Nous chargeons la version…</p></>);
   }
   if (etat.statut === 'erreur') {
     return (
       <>
         <EcranTache titre="Carte digitale" onRetour={onRetour} />
         <div className="pile-tete">
-          <p className="phrase" data-ton="danger" role="alert" style={{ flex: '1 1 260px' }}>{service.messageErreur(etat.erreur, 'La version ne s\'est pas chargée.')}</p>
+          <p className="phrase" data-ton="danger" role="alert" style={{ flex: '1 1 260px' }}>{service.messageErreur(etat.erreur, 'La version ne s’est pas chargée.')}</p>
           <Btn onClick={charger}>Réessayer</Btn>
         </div>
       </>
@@ -227,7 +227,7 @@ export default function EditeurVersion({ versionId, etabId, platsMaison, recette
   const sectionsGerer = modifiable ? [
     { items: [
       { titre: 'Renommer la version', onClick: () => setFenetre({ type: 'titre' }) },
-      { titre: 'Actualiser depuis les fiches', detail: ecarts.length ? `${ecarts.length} écart${ecarts.length > 1 ? 's' : ''} avec les fiches` : 'Aucun écart avec les fiches', onClick: () => setFenetre({ type: 'ecarts' }) },
+      { titre: 'Actualiser depuis les fiches', detail: ecarts.length ? `${ecarts.length} écart${ecarts.length > 1 ? 's' : ''} avec les fiches` : 'Votre carte correspond aux fiches.', onClick: () => setFenetre({ type: 'ecarts' }) },
     ] },
     { titre: 'Mise en ligne', items: [
       gestes.programmer && { titre: version.statut === 'programmee' ? 'Changer l\'heure de mise en ligne' : 'Programmer', detail: 'Une date et une heure de Zurich', onClick: () => setFenetre({ type: 'publier', mode: 'programmer' }) },
@@ -291,7 +291,7 @@ export default function EditeurVersion({ versionId, etabId, platsMaison, recette
         )}
         {prixDifferents.size > 0 && (
           <Encadre ton="alerte" style={se.encadreGeste}>
-            <span style={{ flex: '1 1 260px' }}>{prixDifferents.size > 1 ? `${prixDifferents.size} articles ont` : 'Un article a'} un prix différent de la fiche. Le prix affiché doit être le prix encaissé.</span>
+            <span style={{ flex: '1 1 260px' }}>{prixDifferents.size > 1 ? `${prixDifferents.size} prix diffèrent de ceux des fiches. Vérifiez que le prix facturé correspond au prix affiché.` : 'Le prix d’un article diffère de celui de sa fiche. Vérifiez que le prix affiché correspond au prix encaissé.'}</span>
             {modifiable && <Btn onClick={() => setFenetre({ type: 'ecarts' })}>Voir les écarts</Btn>}
           </Encadre>
         )}
@@ -302,7 +302,7 @@ export default function EditeurVersion({ versionId, etabId, platsMaison, recette
         )}
       </div>
 
-      {contenu.volets.length === 0 && <p className="phrase">Cette version n'a pas encore de volet.</p>}
+      {contenu.volets.length === 0 && <p className="phrase">Cette version n’a pas encore de volet.</p>}
 
       {contenu.volets.map((volet, iv) => (
         <section key={volet.id} data-cd-volet={volet.id}>
@@ -337,7 +337,7 @@ export default function EditeurVersion({ versionId, etabId, platsMaison, recette
               <div className="bandes">
                 {rubrique.articles.length === 0 && (
                   <p className="cd-vide" data-depot={glisse?.type === 'article' && slot?.rubriqueId === rubrique.id ? 'avant' : undefined}>
-                    {modifiable ? 'Aucun article. Ajoutez des plats, ou glissez-en un ici.' : 'Aucun article.'}
+                    {modifiable ? 'Votre liste est vide. Vous pouvez ajouter des plats ou en faire glisser un ici.' : 'Vous n’avez aucun article.'}
                   </p>
                 )}
                 {rubrique.articles.map((a) => {
@@ -403,7 +403,8 @@ export default function EditeurVersion({ versionId, etabId, platsMaison, recette
           onAppliquer={(t) => { setContenu((x) => (fenetre.nouveau ? ajouterRubrique(x, fenetre.voletId, nouvelleRubrique(t)) : modifier(x, fenetre.rubrique.id, (r) => ({ ...r, titre: t })))); fermer(); }} />
       )}
       {fenetre?.type === 'retirer-rubrique' && (
-        <Fenetre id="carte-digitale-retirer-rubrique" titre="Retirer la rubrique ?" onClose={fermer}
+        // titre-libre : formulation validée par Jérémy, 24.12.2026.
+        <Fenetre id="carte-digitale-retirer-rubrique" titre="Voulez-vous retirer la rubrique ?" onClose={fermer}
           pied={<><Btn onClick={fermer}>Annuler</Btn><Btn variant="danger" onClick={() => { setContenu((x) => retirer(x, fenetre.rubrique.id)); fermer(); }}>Retirer la rubrique</Btn></>}>
           <p className="phrase" style={{ paddingBlock: 0 }}>La rubrique <span data-no-translate="">{fenetre.rubrique.titre}</span> et ses {fenetre.rubrique.articles.length} articles seront retirés de cette version.</p>
         </Fenetre>
@@ -414,7 +415,7 @@ export default function EditeurVersion({ versionId, etabId, platsMaison, recette
       )}
       {fenetre?.type === 'plats' && (
         <FenetreAjoutPlats plats={platsMaison} dejaPoses={platsPoses(contenu)} formats={formats} onClose={fermer}
-          onAjouter={(articles) => { setContenu((x) => ajouterArticles(x, fenetre.rubriqueId, articles)); fermer(); notify(articles.length > 1 ? `${articles.length} plats ajoutés.` : 'Plat ajouté.', 'success'); }} />
+          onAjouter={(articles) => { setContenu((x) => ajouterArticles(x, fenetre.rubriqueId, articles)); fermer(); notify(articles.length > 1 ? `${articles.length} plats ajoutés.` : 'Le plat a été ajouté.', 'success'); }} />
       )}
       {fenetre?.type === 'ecarts' && (
         <FenetreEcarts ecarts={ecarts} lectureSeule={!modifiable} onClose={fermer}
@@ -425,35 +426,39 @@ export default function EditeurVersion({ versionId, etabId, platsMaison, recette
       )}
       {fenetre?.type === 'publier' && (
         <FenetreDate id="carte-digitale-publier" titre={fenetre.mode === 'programmer' ? 'Programmer la mise en ligne' : 'Publier la carte'}
-          sousTitre={sale ? 'Les modifications seront enregistrées d\'abord.' : null}
+          sousTitre={sale ? 'Les modifications seront enregistrées d’abord.' : null}
           modeInitial={fenetre.mode} bloquants={bloquants}
           action={async (le) => {
             if (sale) { const r = await enregistrer(); if (r.erreur) return { erreur: r.erreur.code === 'contenu' || r.erreur.code === 'titre' ? { code: '23514' } : r.erreur }; }
             return service.publier(versionId, le);
           }}
-          messageFait={(mode, j, h) => (mode === 'maintenant' ? 'La carte est en ligne.' : `Mise en ligne programmée le ${j.split('-').reverse().join('.')} à ${h}.`)}
+          messageFait={(mode, j, h) => (mode === 'maintenant' ? 'La carte est en ligne.' : `Votre carte sera publiée le ${j.split('-').reverse().join('.')} à ${h}.`)}
           onFait={apresGeste} onClose={fermer} />
       )}
       {fenetre?.type === 'restaurer' && (
-        <FenetreDate id="carte-digitale-restaurer" titre="Restaurer cette version" sousTitre="Une copie se publie ; l'archive reste telle quelle."
+        <FenetreDate id="carte-digitale-restaurer" titre="Restaurer cette version" sousTitre="Vous publierez une copie. La version archivée restera intacte."
           action={(le) => service.restaurer(versionId, le)}
-          messageFait={(mode) => (mode === 'maintenant' ? 'La version restaurée est en ligne.' : 'Restauration programmée.')}
+          messageFait={(mode) => (mode === 'maintenant' ? 'La version restaurée est en ligne.' : 'La restauration a été programmée.')}
           onFait={(r) => { onChange(); if (r.data) onOuvrir(r.data); }} onClose={fermer} />
       )}
       {fenetre?.type === 'deprogrammer' && (
-        <GesteConfirme titre="Déprogrammer ?" texte="La version redevient un brouillon. La version en ligne ne change pas." libelle="Déprogrammer"
-          geste={() => service.deprogrammer(versionId)} fait="La version est redevenue un brouillon." onFait={apresGeste} onClose={fermer} />
+        // titre-libre : formulation validée par Jérémy, 24.12.2026.
+        <GesteConfirme titre="Voulez-vous déprogrammer ?" texte="La version redevient un brouillon. La version en ligne ne change pas." libelle="Déprogrammer"
+          geste={() => service.deprogrammer(versionId)} fait="Vous pouvez de nouveau travailler sur cette version en brouillon." onFait={apresGeste} onClose={fermer} />
       )}
       {fenetre?.type === 'dupliquer' && (
-        <GesteConfirme titre="Dupliquer la version ?" texte="Crée un brouillon avec les mêmes volets et les mêmes articles." libelle="Dupliquer"
-          geste={() => service.dupliquer(versionId, `${titre} (copie)`.slice(0, 120))} fait="Brouillon créé." onFait={(r) => { onChange(); if (r.data) onOuvrir(r.data); }} onClose={fermer} />
+        // titre-libre : formulation validée par Jérémy, 24.12.2026.
+        <GesteConfirme titre="Voulez-vous dupliquer la version ?" texte="Vous pouvez créer un brouillon en conservant les mêmes volets et les mêmes articles." libelle="Dupliquer"
+          geste={() => service.dupliquer(versionId, `${titre} (copie)`.slice(0, 120))} fait="Votre brouillon a été créé." onFait={(r) => { onChange(); if (r.data) onOuvrir(r.data); }} onClose={fermer} />
       )}
       {fenetre?.type === 'supprimer' && (
-        <GesteConfirme titre="Supprimer le brouillon ?" texte="Les versions en ligne et archivées ne changent pas." libelle="Supprimer" danger
-          geste={() => service.supprimerVersion(versionId)} fait="Brouillon supprimé." onFait={() => { onChange(); onRetour(); }} onClose={fermer} />
+        // titre-libre : formulation validée par Jérémy, 24.12.2026.
+        <GesteConfirme titre="Voulez-vous supprimer le brouillon ?" texte="Les versions en ligne et archivées ne changent pas." libelle="Supprimer" danger
+          geste={() => service.supprimerVersion(versionId)} fait="Votre brouillon a été supprimé." onFait={() => { onChange(); onRetour(); }} onClose={fermer} />
       )}
       {fenetre?.type === 'quitter' && (
-        <Fenetre id="carte-digitale-quitter" titre="Quitter sans enregistrer ?" onClose={fermer}
+        // titre-libre : formulation validée par Jérémy, 24.12.2026.
+        <Fenetre id="carte-digitale-quitter" titre="Voulez-vous quitter sans enregistrer ?" onClose={fermer}
           pied={<><Btn onClick={fermer}>Rester</Btn><Btn variant="danger" onClick={() => { fermer(); onRetour(); }}>Quitter sans enregistrer</Btn></>}>
           <p className="phrase" style={{ paddingBlock: 0 }}>Les modifications de cette version seront perdues.</p>
         </Fenetre>

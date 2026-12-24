@@ -126,7 +126,7 @@ export default function FicheBonCadeau({ bon: bonInitial, reglages, maison, peut
         bonId: bon.id, motif: motif.trim(), moyen: m ? m.cle : null, libelle: m && perso ? m.libelle : null,
       });
       if (error) { notify(error, 'error'); return; }
-      notify(venteExterne ? "Bon annulé. Rendez l'argent depuis la caisse de la maison." : "Bon annulé : l'argent rendu compte dans la clôture du jour", 'success');
+      notify(venteExterne ? "Le bon a été annulé. Vous pouvez rembourser la personne depuis votre caisse." : "Bon annulé : l’argent rendu compte dans la clôture du jour", 'success');
       majBon(data);
     } finally {
       setEnCours(false);
@@ -151,7 +151,7 @@ export default function FicheBonCadeau({ bon: bonInitial, reglages, maison, peut
     bon.statut === 'actif' && { titre: "Imprimer l'étiquette", detail: DETAIL_ETIQUETTE, onClick: () => imprimerEtiquetteBon(bon) },
     bon.statut === 'actif' && peutPartagerFichier() && { titre: 'Partager le PDF', detail: 'Messages, WhatsApp, e-mail', onClick: () => partagerBon(bon, maison) },
     peutProlonger && { titre: 'Changer la validité', onClick: () => setMode('validite') },
-    peutAnnuler && { titre: "Annuler le bon et rendre l'argent", detail: "Seulement un bon qui n'a jamais servi", danger: true, onClick: () => setMode('annuler') },
+    peutAnnuler && { titre: "Annuler le bon et rendre l'argent", detail: "Seulement un bon qui n’a jamais servi", danger: true, onClick: () => setMode('annuler') },
   ].filter(Boolean);
 
   // Un geste ouvert (annuler, débiter, changer la validité) prend le pied de la
@@ -206,7 +206,7 @@ export default function FicheBonCadeau({ bon: bonInitial, reglages, maison, peut
         <span style={s.cle}>Vendu le</span>
         <span>
           <span style={s.num}>{zurichDateHeure(bon.emis_at).date}</span>
-          {vente && venteExterne && <>{' '}<span>sur la caisse de la maison</span></>}
+          {vente && venteExterne && <>{' '}<span>sur la caisse de votre établissement</span></>}
           {vente && !venteExterne && <>{', '}<span data-no-translate={vente.libelle ? '' : undefined}>{vente.libelle || libelleMoyen(vente.moyen)}</span></>}
           {vente?.ref_externe && <>{', '}<span>ticket n°</span> <span style={s.num} data-no-translate>{vente.ref_externe}</span></>}
         </span>
@@ -215,9 +215,9 @@ export default function FicheBonCadeau({ bon: bonInitial, reglages, maison, peut
 
       {mode === 'annuler' && (
         <section style={s.geste} data-bon-annuler="">
-          <h3 style={s.gesteTitre}>Annuler et rendre l'argent</h3>
+          <h3 style={s.gesteTitre}>Annuler et rendre l’argent</h3>
           {venteExterne
-            ? <p style={s.aide}><span>La personne récupère</span> <span style={s.num}>{chf(bon.montant_initial)}</span> <span>CHF. Rendez-les depuis la caisse de la maison.</span></p>
+            ? <p style={s.aide}><span>Rendez</span> <span style={s.num}>{chf(bon.montant_initial)}</span> <span>CHF à la personne depuis la caisse de votre établissement.</span></p>
             : <p style={s.aide}><span>La personne récupère</span> <span style={s.num}>{chf(bon.montant_initial)}</span> <span>CHF. Le rendu compte dans la clôture du jour.</span></p>}
           <label style={fst.section}>
             <span style={fst.label}>Motif</span>
@@ -242,7 +242,7 @@ export default function FicheBonCadeau({ bon: bonInitial, reglages, maison, peut
       {mode === 'debiter' && (
         <section style={s.geste} data-bon-debiter="">
           <h3 style={s.gesteTitre}>Débiter le bon</h3>
-          <p style={s.aide}>Encaissez d&apos;abord le repas sur votre caisse, payé par le bon. Notez ensuite ici le montant et le numéro du ticket.</p>
+          <p style={s.aide}>Encaissez le repas avec le bon sur votre caisse. Notez ici le montant et le numéro du ticket.</p>
           <label style={fst.section}>
             <span style={fst.label}>Montant réglé par le bon, en francs</span>
             <Input value={montantDebite} onChange={(e) => setMontantDebite(e.target.value)} inputMode="decimal" style={s.champ} />
@@ -251,10 +251,10 @@ export default function FicheBonCadeau({ bon: bonInitial, reglages, maison, peut
             <p style={s.erreur}><span>Un montant de</span> <span style={s.num}>0.01</span> <span>à</span> <span style={s.num}>{chf(bon.solde)}</span> <span>francs.</span></p>
           )}
           <label style={fst.section}>
-            <span style={fst.label}>Numéro du ticket de la caisse de la maison</span>
+            <span style={fst.label}>Numéro du ticket de votre caisse</span>
             <Input value={refTicket} onChange={(e) => setRefTicket(e.target.value.slice(0, 40))} placeholder="Par exemple 10452" autoComplete="off" style={s.champ} />
           </label>
-          {essaiDebit && !refOk && <p style={s.erreur}>Le numéro du ticket est obligatoire.</p>}
+          {essaiDebit && !refOk && <p style={s.erreur}>Indiquez le numéro du ticket pour continuer.</p>}
         </section>
       )}
 
@@ -262,7 +262,7 @@ export default function FicheBonCadeau({ bon: bonInitial, reglages, maison, peut
         <section style={s.geste} data-bon-annuler-debit="">
           <h3 style={s.gesteTitre}>Annuler ce débit</h3>
           <p style={s.aide}>
-            <span style={s.num}>{chf(debitCible.montant)}</span> <span>CHF reviennent au bon. Annulez aussi le paiement sur la caisse de la maison.</span>
+            <span style={s.num}>{chf(debitCible.montant)}</span> <span>CHF sont recrédités sur le bon. Pensez aussi à annuler le paiement sur votre caisse.</span>
           </p>
           <label style={fst.section}>
             <span style={fst.label}>Motif</span>
@@ -273,7 +273,7 @@ export default function FicheBonCadeau({ bon: bonInitial, reglages, maison, peut
 
       {mode === 'validite' && (
         <section style={s.geste} data-bon-validite="">
-          <h3 style={s.gesteTitre}>Nouvelle validité, à partir d'aujourd'hui</h3>
+          <h3 style={s.gesteTitre}>Nouvelle validité, à partir d’aujourd’hui</h3>
           <div className="caisse-mots">
             {VALIDITES.map((v) => (
               <Btn key={v.id} choisi={validite === v.id} onClick={() => setValidite(v.id)}>{v.label}</Btn>
@@ -298,7 +298,7 @@ export default function FicheBonCadeau({ bon: bonInitial, reglages, maison, peut
                     <>
                       <span style={s.num}>{zurichDateHeure(m.created_at).date}</span>
                       {m.ticket?.numero != null && <>{', '}<span>ticket n°</span> <span style={s.num} data-no-translate>{numeroTicket(m.ticket)}</span></>}
-                      {m.ref_externe && m.genre !== 'emission' && <>{', '}<span>ticket de la maison n°</span> <span style={s.num} data-no-translate>{m.ref_externe}</span></>}
+                      {m.ref_externe && m.genre !== 'emission' && <>{', '}<span>ticket de votre établissement n°</span> <span style={s.num} data-no-translate>{m.ref_externe}</span></>}
                       {m.genre === 'prolongation' && m.detail && <>{', '}<Prolongation detail={m.detail} /></>}
                     </>
                   )}

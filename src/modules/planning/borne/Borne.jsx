@@ -181,7 +181,7 @@ export default function Borne() {
       <section className="borne-pave">
         {quitter ? (
           <div className="borne-quitter-fenetre" role="dialog" aria-modal="true" aria-labelledby="borne-quitter-titre">
-            <p id="borne-quitter-titre" className="borne-pave-titre">Ouvrir l'application sur cet appareil ?</p>
+            <p id="borne-quitter-titre" className="borne-pave-titre">Voulez-vous ouvrir l’application sur cet appareil ?</p>
             <p className="borne-quitter-texte">Une connexion sera demandée. La borne revient au prochain lancement.</p>
             <div className="borne-quitter-actions">
               <button type="button" className="borne-btn" onClick={() => setQuitter(false)}>Rester sur la borne</button>

@@ -106,7 +106,7 @@ function Synthese({ r, comparaison, noShow }) {
     <>
       <BandeCouleurs>
         <CarteCouleur
-          ton="soleil" titre="Chiffre d'affaires TVA comprise" valeur={chf(s.ttc)} unite="CHF" barres={barres}
+          ton="soleil" titre="Chiffre d’affaires TVA comprise" valeur={chf(s.ttc)} unite="CHF" barres={barres}
           sous={ecart && ecart.pct != null ? (
             <span data-caisse-comparaison="">
               <span data-no-translate>{ecart.ecart >= 0 ? '+' : ''}{pct(ecart.pct)}</span> <span>% par rapport à</span>{' '}
@@ -151,7 +151,7 @@ function Synthese({ r, comparaison, noShow }) {
             <Chf v={t.ttc} />
           </Rang>
         ))}
-        {!s.parTaux.length && <p style={st.vide}>Aucune vente sur cette période.</p>}
+        {!s.parTaux.length && <p style={st.vide}>Vous n’avez aucune vente sur cette période.</p>}
       </Section>
 
       <Section titre="Répartition">
@@ -213,9 +213,9 @@ function Moyens({ r }) {
             <Chf v={l.net} />
           </Rang>
         ))}
-        {!m.lignes.length && <p style={st.vide}>Aucun paiement sur cette période.</p>}
+        {!m.lignes.length && <p style={st.vide}>Vous n’avez aucun paiement sur cette période.</p>}
         <Rang titre="Net encaissé"><Chf v={m.net} fort /></Rang>
-        <Rang titre="Pourboires" detail="saisis à part, hors chiffre d'affaires"><Chf v={m.pourboires} /></Rang>
+        <Rang titre="Pourboires" detail="saisis à part, hors chiffre d’affaires"><Chf v={m.pourboires} /></Rang>
         <Rang titre="Écarts d'arrondi" detail="arrondi aux 5 centimes des espèces"><Chf v={m.arrondis} /></Rang>
       </Section>
       {r.bons && <BonsDuRapport r={r} />}
@@ -235,7 +235,7 @@ function Moyens({ r }) {
               <Chf v={e.ecart} />
             </Rang>
           ))}
-          {!r.ecartsCaisse.lignes.length && <p style={st.vide}>Aucune clôture sur cette période.</p>}
+          {!r.ecartsCaisse.lignes.length && <p style={st.vide}>Vous n’avez aucune clôture sur cette période.</p>}
           {r.ecartsCaisse.lignes.length > 0 && <Rang titre="Total des écarts"><Chf v={r.ecartsCaisse.total} fort /></Rang>}
         </Section>
       )}
@@ -292,7 +292,7 @@ function Pourboires({ r, partage, onReessayer }) {
           <Section key={g.id} titre={<><span data-no-translate>{g.nom}</span>{', '}<span style={st.num}>{g.part}</span> <span>%</span></>}>
             <Rang titre="Part de la catégorie"><Chf v={g.montant} /></Rang>
             {lignes.map((l) => <LignePersonne key={l.id} l={l} />)}
-            {!lignes.length && <p style={st.vide}>Personne de cette catégorie n'a pointé sur la période. Sa part n'est pas répartie.</p>}
+            {!lignes.length && <p style={st.vide}>Personne de cette catégorie n’a pointé sur la période. Sa part n’est pas répartie.</p>}
           </Section>
         );
       })}
@@ -318,7 +318,7 @@ function BonsDuRapport({ r }) {
   const b = r.bons;
   const auJour = r.jourCourant && r.periode.fin > r.jourCourant ? r.jourCourant : r.periode.fin;
   return (
-    <Section titre="Bons cadeaux, hors chiffre d'affaires">
+    <Section titre="Bons cadeaux, hors chiffre d’affaires">
       {b.vendus.moyens.map((l) => (
         <Rang
           key={`v|${l.moyen}|${l.libelle}`}
@@ -412,7 +412,7 @@ function Plats({ r, tri, setTri, recherche, setRecherche }) {
         {p.categories.map((c) => (
           <Rang key={c.nom} titre={c.nom} brut detail={<><span style={st.num}>{qte(c.qte)}</span> <span>{pl(c.qte, 'vendu', 'vendus')}</span></>}><Chf v={c.ttc} /></Rang>
         ))}
-        {!p.categories.length && <p style={st.vide}>Aucun plat vendu sur cette période.</p>}
+        {!p.categories.length && <p style={st.vide}>Vous n’avez aucun plat vendu sur cette période.</p>}
       </Section>
 
       <section className="groupe">
@@ -430,7 +430,7 @@ function Plats({ r, tri, setTri, recherche, setRecherche }) {
               <tbody>{lignes.map((l) => <LignePlat key={l.cle} l={l} />)}</tbody>
             </table>
           </div>
-        ) : <p className="phrase">{recherche ? 'Aucun produit ne correspond.' : 'Aucun plat vendu sur cette période.'}</p>}
+        ) : <p className="phrase">{recherche ? 'Nous n’avons pas trouvé de produit correspondant à votre recherche.' : 'Vous n’avez aucun plat vendu sur cette période.'}</p>}
       </section>
     </>
   );
@@ -456,7 +456,7 @@ function Services({ r }) {
           <Chf v={s.ttc} />
         </Rang>
       ))}
-      {!r.services.length && <p style={st.vide}>Aucun service sur cette période.</p>}
+      {!r.services.length && <p style={st.vide}>Vous n’avez aucun service sur cette période.</p>}
     </Section>
   );
 }
@@ -470,7 +470,7 @@ function Heures({ r }) {
       {forte && (
         <BandeCouleurs>
           <CarteCouleur
-            ton="soleil" titre="Tickets ouverts par heure" valeur={heure(forte)} unite="l'heure la plus chargée"
+            ton="soleil" titre="Tickets ouverts par heure" valeur={heure(forte)} unite="l’heure la plus chargée"
             barres={{ valeurs: r.heures.map((h) => h.tickets), libelles: r.heures.map(heure), fort: r.heures.indexOf(forte) }}
           />
         </BandeCouleurs>
@@ -485,7 +485,7 @@ function Heures({ r }) {
             <Chf v={h.ttc} />
           </Rang>
         ))}
-        {!r.heures.length && <p>Aucun ticket sur cette période.</p>}
+        {!r.heures.length && <p>Vous n’avez aucun ticket sur cette période.</p>}
       </Section>
     </>
   );
@@ -511,7 +511,7 @@ function Personnes({ r }) {
           <Chf v={p.ttc} />
         </Rang>
       ))}
-      {!r.personnes.length && <p style={st.vide}>Aucun ticket sur cette période.</p>}
+      {!r.personnes.length && <p style={st.vide}>Vous n’avez aucun ticket sur cette période.</p>}
     </Section>
   );
 }
@@ -558,7 +558,7 @@ function Journal({ r }) {
             {e.montant != null ? <Chf v={e.montant} /> : null}
           </Rang>
         ))}
-        {!j.entrees.length && <p style={st.vide}>Aucun écart sur cette période.</p>}
+        {!j.entrees.length && <p style={st.vide}>Vous n’avez aucun écart sur cette période.</p>}
       </Section>
     </>
   );
@@ -585,7 +585,7 @@ function Clients({ r, noShow }) {
         <Rang titre="No-show" detail="selon le rapport des réservations">
           <span style={st.num}>{noShow.tables}</span> <span>{pl(noShow.tables, 'table,', 'tables,')}</span> <span style={st.num}>{noShow.couverts}</span> <span>{pl(noShow.couverts, 'couvert', 'couverts')}</span>
         </Rang>
-      ) : <p style={st.vide}>Les no-show se lisent dans le rapport des réservations.</p>}
+      ) : <p style={st.vide}>Retrouvez les réservations non honorées dans le rapport des réservations.</p>}
     </Section>
   );
 }
@@ -604,7 +604,7 @@ function FenetreExport({ rapport, onglet, tri, noShow, pourboires = null, compar
       else { notify(message, 'success'); onClose(); }
     } catch (e) {
       console.error('[caisse] export du rapport', e);
-      notify("Le fichier n'a pas pu être produit. Réessayez.", 'error');
+      notify("Nous n’avons pas pu créer le fichier. Réessayez dans un instant.", 'error');
     } finally {
       setEnCours(false);
     }
@@ -617,13 +617,13 @@ function FenetreExport({ rapport, onglet, tri, noShow, pourboires = null, compar
   const dossier = () => faire(async () => {
     const { error } = await telechargerDossier({ etablissement, reglages, debut: rapport.periode.debut, fin: rapport.periode.fin });
     return error;
-  }, 'Dossier fiduciaire téléchargé.');
+  }, 'Votre dossier fiduciaire a été téléchargé.');
   return (
     <Fenetre id="caisse-rapport-export" titre="Exporter le rapport" sousTitre={<span data-no-translate>{majuscule(libellePeriodeCaisse(rapport.periode))}</span>} onClose={onClose} largeur={480}>
       {rapport.provisoire && <p style={st.alerte}>Rapport provisoire : un jour non clôturé peut encore changer.</p>}
       <Choix titre="Excel" detail="Tous les rapports de la période, une feuille par rapport." disabled={enCours} onClick={() => faire(async () => { telechargerExcel(rapport, options); return null; }, 'Classeur Excel téléchargé.')} />
-      <Choix titre="CSV, tous les rapports" detail="Un fichier par rapport, dans un zip." disabled={enCours} onClick={() => faire(async () => { telechargerCsvZip(rapport, options); return null; }, 'Fichiers CSV téléchargés.')} />
-      <Choix titre="CSV, ce rapport seulement" detail="Le rapport affiché, en un fichier." disabled={enCours} onClick={() => faire(async () => (telechargerCsv(rapport, onglet, options) ? null : 'Ce rapport ne se télécharge pas seul.'), 'Fichier CSV téléchargé.')} />
+      <Choix titre="CSV, tous les rapports" detail="Un fichier par rapport, dans un zip." disabled={enCours} onClick={() => faire(async () => { telechargerCsvZip(rapport, options); return null; }, 'Les fichiers CSV ont été téléchargés.')} />
+      <Choix titre="CSV, ce rapport seulement" detail="Le rapport affiché, en un fichier." disabled={enCours} onClick={() => faire(async () => (telechargerCsv(rapport, onglet, options) ? null : 'Vous ne pouvez pas télécharger ce rapport séparément.'), 'Le fichier CSV a été téléchargé.')} />
       <Choix titre="PDF de synthèse" detail="La synthèse de la période, à imprimer ou à envoyer." disabled={enCours} onClick={pdf} />
       {direction && rapport.periode.type !== 'service' && (
         <Choix titre="Dossier fiduciaire" detail="Ventes, encaissements, clôtures, tickets et annulations des jours clôturés." disabled={enCours} onClick={dossier} />
@@ -702,7 +702,7 @@ function EcranRapport({ etablissement, reglages, periode, setPeriode, jourCouran
     if (!voitPourboires) { setPartage({ status: 'idle', data: null, erreur: null }); return; }
     if (planning.status === 'loading' || maison.status === 'loading') { setPartage({ status: 'loading', data: null, erreur: null }); return; }
     if (planning.status === 'error' || maison.status === 'error') {
-      setPartage({ status: 'error', data: null, erreur: "Les catégories ou les règles de pointage n'ont pas pu être lues. Réessayez." });
+      setPartage({ status: 'error', data: null, erreur: "Catégories ou règles de pointage indisponibles. Réessayez dans un instant." });
       return;
     }
     setPartage((x) => ({ ...x, status: 'loading', erreur: null }));
@@ -767,11 +767,11 @@ function EcranRapport({ etablissement, reglages, periode, setPeriode, jourCouran
           {rapport.provisoire && (
             <p className="phrase" data-ton="warning" data-caisse-provisoire="" style={{ paddingTop: 0 }}>
               <span style={{ fontWeight: 'var(--g3)' }}>Rapport provisoire.</span>{' '}
-              <span style={st.num}>{rapport.provisoires.length}</span> <span>{pl(rapport.provisoires.length, "jour n'est pas clôturé :", 'jours ne sont pas clôturés :')}</span>{' '}
+              <span style={st.num}>{rapport.provisoires.length}</span> <span>{pl(rapport.provisoires.length, "jour n’est pas clôturé :", 'jours ne sont pas clôturés :')}</span>{' '}
               <span style={st.num}>{rapport.provisoires.map(dateCH).join(', ')}</span><span>. Ses chiffres peuvent encore changer.</span>
             </p>
           )}
-          {rapport.vide ? <section className="bandeau"><p className="phrase">Aucun ticket encaissé sur cette période.</p></section> : (
+          {rapport.vide ? <section className="bandeau"><p className="phrase">Vous n’avez aucun ticket encaissé sur cette période.</p></section> : (
             <>
               {actif === 'synthese' && <Synthese r={rapport} comparaison={etat.data.comparaison} noShow={noShow} />}
               {actif === 'moyens' && <Moyens r={rapport} />}

@@ -78,13 +78,13 @@ export default function LignesARattacher({
   const toutCreer = async () => {
     const cibles = aRattacher.filter(e => e.suggestions.length === 0);
     if (!cibles.length) return;
-    if (!confirmLegacy(`Ajouter ${cibles.length} produit${cibles.length > 1 ? 's' : ''} lu${cibles.length > 1 ? 's' : ''} sur les documents à l'inventaire « ${perimetreActif} » ?\nNom, unité et prix sont repris des documents ; vous pourrez les compter tout de suite.`)) return;
+    if (!confirmLegacy(`Ajouter ${cibles.length} produit${cibles.length > 1 ? 's' : ''} à l’inventaire « ${perimetreActif} » ?\nJouanet reprend le nom, l’unité et le prix ${cibles.length > 1 ? 'des documents' : 'du document'}. Vous pouvez commencer le comptage.`)) return;
     setBusy(true);
     try {
       const lignes = cibles.map(e => ligneInventaireDepuisDoc(e.ligne, nomDepuisLibelle(e.ligne.libelle, e.ligne.conditionnement), catalogue));
       await onAjouterLignes(lignes);
       for (let i = 0; i < cibles.length; i += 1) await rattacher(cibles[i].cle, lignes[i].produit);
-      notifyLegacy(`${cibles.length} produit${cibles.length > 1 ? 's' : ''} ajouté${cibles.length > 1 ? 's' : ''} à l'inventaire.`, 'success');
+      notifyLegacy(`${cibles.length} produit${cibles.length > 1 ? 's' : ''} ajouté${cibles.length > 1 ? 's' : ''} à l’inventaire.`, 'success');
     } finally { setBusy(false); }
   };
 
@@ -99,8 +99,8 @@ export default function LignesARattacher({
         {canCreer && inconnus > 0 && (
           <Btn disabled={busy} onClick={toutCreer}>
             {inconnus > 1
-              ? <span><span>Ajouter les</span> <N>{inconnus}</N> <span>produits inconnus à l'inventaire</span></span>
-              : 'Ajouter le produit inconnu à l\'inventaire'}
+              ? <span><span>Ajouter les</span> <N>{inconnus}</N> <span>produits inconnus à l’inventaire</span></span>
+              : 'Ajouter le produit inconnu à l’inventaire'}
           </Btn>
         )}
       </div>
@@ -143,8 +143,8 @@ export default function LignesARattacher({
                 <>
                   <input
                     list="achats-produits-inventaire"
-                    placeholder="Produit de l'inventaire"
-                    aria-label="Produit de l'inventaire"
+                    placeholder="Produit de l’inventaire"
+                    aria-label="Produit de l’inventaire"
                     style={stF.champ}
                     onChange={ev => {
                       const p = (produits || []).find(x => x.nom === ev.target.value);

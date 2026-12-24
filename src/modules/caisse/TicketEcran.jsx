@@ -554,7 +554,7 @@ export default function TicketEcran({
   async function retirerLaFormule() {
     const groupe = ficheLigne?.formule_groupe;
     if (!groupe || verrouRetraitFormule.current) return;
-    if (!window.confirm(`Retirer la formule « ${ficheLigne.formule_nom} » ? Toutes ses lignes quittent le ticket.`)) return;
+    if (!window.confirm(`Voulez-vous retirer la formule « ${ficheLigne.formule_nom} » ? Toutes ses lignes quittent le ticket.`)) return;
     verrouRetraitFormule.current = true;
     try {
       const { error } = await caisse.retirerFormule({ ticketId: ticket.id, groupe });
@@ -611,7 +611,7 @@ export default function TicketEcran({
       if (data?.lignes > 0) {
         // Ticket de test sans le réglage « Envoyer les tests en cuisine » :
         // la base n'a créé aucun bon, l'écran ne prétend pas le contraire.
-        if (modeTest && !data.bon_id) notify("Ticket de test : rien n'est parti en cuisine", 'info');
+        if (modeTest && !data.bon_id) notify("Ticket de test : rien n’est parti en cuisine", 'info');
         else notify(reclamation ? 'Suite réclamée en cuisine' : 'Bon envoyé en cuisine', 'success');
       }
       if (modeService) await reload();
@@ -664,8 +664,9 @@ export default function TicketEcran({
     const autre = ticketsMemeTable[0];
     if (!autre) return;
     const { rattacher, perte } = clientApresReunion(ticket, autre);
-    if (!window.confirm(`Réunir les deux tickets de cette table en un seul ?${perte
-      ? ' Le client de l\'autre ticket ne sera plus relié : notez d\'abord ses allergies.' : ''}`)) return;
+    if (!window.confirm(perte
+      ? 'Réunir ces deux tickets ? Le lien avec l’autre client sera perdu. Notez d’abord ses allergies.'
+      : 'Voulez-vous réunir les deux tickets de cette table en un seul ?')) return;
     // La réservation passe sur ce ticket avant que l'autre disparaisse : les
     // bons suivants gardent les allergies de la table.
     if (rattacher && !modeTest) {
@@ -700,14 +701,14 @@ export default function TicketEcran({
           etablissementId: ticket.etablissement_id, reservationId, statut: 'parti',
         });
         if (refus) {
-          notify('Ticket annulé', 'info');
+          notify('Le ticket a été annulé.', 'info');
           notify(refus, 'error');
         } else {
           notify('Ticket annulé, table libérée', 'success');
         }
         await onReservationsChange?.();
       } else {
-        notify('Ticket annulé', 'info');
+        notify('Le ticket a été annulé.', 'info');
       }
       setAnnulerOuvert(false);
       onClos();
@@ -738,9 +739,9 @@ export default function TicketEcran({
       await onBoutonsChange?.();
       const rate = resultats.find((r) => r.error);
       if (rate) { notify(rate.error, 'error'); return false; }
-      if (etat === 'rupture_jour') notify("Produit en rupture jusqu'à demain matin.", 'success');
-      else if (etat === 'epuise') notify("Produit épuisé jusqu'à nouvel arrivage.", 'success');
-      else if (etat === 'portions') notify('Portions restantes enregistrées.', 'success');
+      if (etat === 'rupture_jour') notify("Produit en rupture jusqu’à demain matin.", 'success');
+      else if (etat === 'epuise') notify("Produit épuisé jusqu’à nouvel arrivage.", 'success');
+      else if (etat === 'portions') notify('Les portions restantes ont été enregistrées.', 'success');
       else notify(plats.length > 1 ? 'Produits remis en vente.' : 'Produit remis en vente.', 'success');
       return true;
     } finally {
@@ -766,13 +767,13 @@ export default function TicketEcran({
     if (dispoDe(plat).etat === 'epuise') {
       notify(peutRupture
         ? 'Ce produit est épuisé. Appuyez longuement sur la case pour le remettre en vente.'
-        : "Ce produit est épuisé jusqu'à nouvel arrivage.", 'info');
+        : "Ce produit est épuisé jusqu’à nouvel arrivage.", 'info');
       return;
     }
     if (estEnRupture(plat)) {
       notify(peutRupture
-        ? 'Ce produit est en rupture aujourd\'hui. Appuyez longuement sur la case pour le remettre en vente.'
-        : 'Ce produit est en rupture aujourd\'hui. Il revient en vente demain matin.', 'info');
+        ? 'Ce produit est en rupture aujourd’hui. Appuyez longuement sur la case pour le remettre en vente.'
+        : 'Ce produit est en rupture aujourd’hui. Il revient en vente demain matin.', 'info');
       return;
     }
     const conflits = conflitsDe(plat);
@@ -822,7 +823,7 @@ export default function TicketEcran({
         data-rupture={rupture ? '' : undefined}
         data-disponibilite={dispo.etat}
         aria-disabled={rupture || undefined}
-        title={dispo.etat === 'epuise' ? "Épuisé jusqu'à nouvel arrivage" : rupture ? 'En rupture aujourd\'hui' : (conflits.length ? `Attention : contient ${conflits.join(', ')}` : undefined)}
+        title={dispo.etat === 'epuise' ? "Épuisé jusqu’à nouvel arrivage" : rupture ? 'En rupture aujourd’hui' : (conflits.length ? `Attention : contient ${conflits.join(', ')}` : undefined)}
         style={{ ...st.case, ...(conflits.length ? st.caseAllergene : null), ...(rupture ? st.caseRupture : null) }}
         onClick={() => {
           if (appuiLong.current.declenche) { appuiLong.current.declenche = false; return; }
@@ -890,12 +891,12 @@ export default function TicketEcran({
         data-formule={f.id}
         data-rupture={f.indisponible ? '' : undefined}
         aria-disabled={f.indisponible || editionBoutons || undefined}
-        title={f.indisponible ? 'Indisponible aujourd\'hui' : undefined}
+        title={f.indisponible ? 'Indisponible aujourd’hui' : undefined}
         style={{ ...st.case, ...(f.indisponible ? st.caseRupture : null) }}
         onClick={() => {
           if (editionBoutons) return;
           if (f.indisponible) {
-            notify("Cette formule n'est pas disponible : une de ses étapes n'a plus de produit en vente aujourd'hui.", 'info');
+            notify("Formule indisponible aujourd’hui. Aucun produit n’est en vente pour l’une des étapes.", 'info');
             return;
           }
           setFeuilleFormule(f);
@@ -1057,7 +1058,7 @@ export default function TicketEcran({
                 {ticket.couverts && (
                   <span><span style={st.num}>{ticket.couverts}</span> <span>couverts</span></span>
                 )}
-                <span>Aucune réservation ni fiche client n'est touchée</span>
+                <span>Vos réservations et vos fiches clients restent inchangées.</span>
               </span>
             </div>
           </div>
@@ -1296,7 +1297,7 @@ export default function TicketEcran({
       })}
       {(enRecherche ? !trouves.length : !rangement.onglets.length) && (
         <p style={st.vide}>
-          {enRecherche ? 'Aucun article ne correspond.' : 'Aucun article sur les cartes en vente.'}
+          {enRecherche ? 'Nous n’avons pas trouvé d’article correspondant à votre recherche.' : 'Vous n’avez aucun article sur les cartes en vente.'}
         </p>
       )}
     </main>
@@ -1505,7 +1506,7 @@ export default function TicketEcran({
             </>
           )}
         >
-          {!ruptures.length && <p style={st.appuiTexte}>Aucun produit en rupture.</p>}
+          {!ruptures.length && <p style={st.appuiTexte}>Aucun de vos produits n’est en rupture.</p>}
           {ruptures.length > 0 && (
             <>
               <p style={st.appuiTexte}>
@@ -1523,7 +1524,7 @@ export default function TicketEcran({
                     <span style={st.ruptureNomEtat}>
                       <span style={st.ruptureNom} data-no-translate>{boutons[a.id]?.nom_court || a.nom}</span>
                       <span style={st.ruptureEtat} data-rupture-etat={dispoDe(a).etat}>
-                        {dispoDe(a).etat === 'epuise' ? "Épuisé jusqu'à nouvel arrivage" : dispoDe(a).restant === 0 ? 'Plus de portion aujourd\'hui' : 'Rupture aujourd\'hui'}
+                        {dispoDe(a).etat === 'epuise' ? 'Épuisé jusqu’à nouvel arrivage' : dispoDe(a).restant === 0 ? 'Plus de portion aujourd’hui' : 'Rupture aujourd\'hui'}
                       </span>
                     </span>
                     {peutRupture && (
@@ -1641,7 +1642,7 @@ export default function TicketEcran({
             {/* Sans réservation, rien ne tient la table : un seul choix. */}
             <Choix
               titre={peutLiberer ? 'Annuler, garder la table' : 'Annuler le ticket'}
-              detail={peutLiberer ? 'La table reste au nom du client. Un toucher sur la table rouvre un ticket.' : null}
+              detail={peutLiberer ? 'La table reste au nom du client. Touchez-la pour rouvrir un ticket.' : null}
               danger
               disabled={annulationEnCours}
               onClick={() => annuler(false)}
@@ -1697,7 +1698,7 @@ export default function TicketEcran({
               <strong>{alerteAllergene.allergenes.join(', ')}</strong>
               <span>.</span>{' '}
               <span>{alerteAllergene.allergenes.length > 1 ? 'La table a signalé ces allergènes.' : 'La table a signalé cet allergène.'}</span>{' '}
-              <span>Vérifiez avec le client avant d'envoyer.</span>
+              <span>Vérifiez avec le client avant d’envoyer.</span>
             </p>
           </div>
         </Fenetre>

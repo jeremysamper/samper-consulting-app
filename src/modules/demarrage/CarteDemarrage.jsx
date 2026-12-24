@@ -20,10 +20,10 @@ import { ETAPES, lireMiseEnRoute } from './demarrageService.js';
 export const EVENEMENT_DEMARRAGE = 'sc:demarrage';
 
 const PROCHAINE = {
-  etablissement: "Vérifiez d'abord les informations de l'établissement.",
-  recettes: 'Ajoutez vos fiches : une photo de chaque fiche suffit.',
-  catalogue: 'Ajoutez vos produits : le modèle Excel les importe en une fois.',
-  planning: "Faites la première semaine de l'équipe.",
+  etablissement: "Vérifiez d’abord les informations de l’établissement.",
+  recettes: 'Pour ajouter vos fiches, il vous suffit de les prendre en photo une par une.',
+  catalogue: 'Vous pouvez importer tous vos produits en une fois avec le modèle Excel.',
+  planning: "Préparez le planning de votre équipe pour la première semaine.",
 };
 
 export function useMiseEnRoute({ etabId, enabled }) {
@@ -58,8 +58,8 @@ export default function CarteDemarrage({ etat, onContinuer }) {
   const exempleCharge = (etat.registre || []).length > 0;
   const prochaine = ['etablissement', 'recettes', 'catalogue', 'planning'].find((e) => !faites.has(e));
   const phrase = exempleCharge
-    ? "L'exemple est encore chargé : effacez-le depuis la mise en route quand vos données sont là."
-    : (PROCHAINE[prochaine] || "Il ne reste qu'à terminer la mise en route.");
+    ? "Vous utilisez les exemples. Retirez-les dans « Mise en route » dès que vos données sont prêtes."
+    : (PROCHAINE[prochaine] || "Il vous reste à terminer la mise en route.");
   return (
     <section className="tdb-panneau" aria-labelledby="carte-demarrage-titre" style={s.carte} data-mise-en-route="">
       <div style={s.gauche}>

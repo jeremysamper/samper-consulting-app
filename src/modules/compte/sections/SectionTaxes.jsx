@@ -30,8 +30,8 @@ function ReportHotel({ fiscalite, pays, etabId }) {
   const reglages = useReglagesHotel(etabId);
   const [enCours, setEnCours] = React.useState(false);
   const verrou = React.useRef(false);
-  if (reglages.status === 'loading') return <p className="pc-aide">Chargement des tarifs de l'hôtel…</p>;
-  if (reglages.status !== 'ready') return <p className="pc-aide" role="alert">Les tarifs de l'hôtel n'ont pas pu être lus. Rien n'a été reporté.</p>;
+  if (reglages.status === 'loading') return <p className="pc-aide">Nous chargeons les tarifs de l’hôtel…</p>;
+  if (reglages.status !== 'ready') return <p className="pc-aide" role="alert">Nous n’avons pas pu récupérer les tarifs de l’hôtel. Rien n’a été reporté.</p>;
   const existant = reglages.rows[0] || null;
   const { valeurs, ecarts, ailleurs } = reportHotel(fiscalite, pays, existant);
   const reporter = async () => {
@@ -52,7 +52,7 @@ function ReportHotel({ fiscalite, pays, etabId }) {
           </ul>
           <div><Btn disabled={enCours} onClick={reporter}>{enCours ? 'Enregistrement…' : 'Reporter dans Tarifs et taxes'}</Btn></div>
         </>
-      ) : <p className="pc-aide">Aucun montant à reporter.</p>}
+      ) : <p className="pc-aide">Vous n’avez aucun montant à reporter.</p>}
       {ailleurs.length > 0 && <p className="pc-aide"><span>À saisir sur la note de séjour :</span> {ailleurs.map((t, i) => <React.Fragment key={t.id}>{i ? ', ' : ''}<span>{t.nom}</span></React.Fragment>)}</p>}
     </Ligne>
   );
@@ -96,7 +96,7 @@ export default function SectionTaxes({ user, etablissement }) {
         {brouillon && <Btn disabled={enCours} onClick={() => setBrouillon(null)}>Annuler</Btn>}
       </div>
       {isModuleActiveForEtab(etablissement, 'caisse') && (
-        <Ligne titre="Ventes de la caisse" aide="Taux de chaque catégorie, fixé à l'encaissement."><Btn onClick={() => ouvrirCompte('caisse')}>Réglages de la caisse</Btn></Ligne>
+        <Ligne titre="Ventes de la caisse" aide="Taux de chaque catégorie, fixé à l’encaissement."><Btn onClick={() => ouvrirCompte('caisse')}>Réglages de la caisse</Btn></Ligne>
       )}
       {hotel && !brouillon && estDirectionHotel(user?.role) && <ReportHotel fiscalite={fiscalite} pays={pays} etabId={etabId} />}
     </div>

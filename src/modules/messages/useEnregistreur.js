@@ -164,7 +164,7 @@ export function useEnregistreur({ filAffiche = null, expediteur, onEnvoye } = {}
       rappels.current.onEnvoye?.(sent);
     } catch (err) {
       if (jeton === x.jeton) setEtat('reecoute');
-      notifyLegacy('Message vocal non envoyé. ' + messageErreur(err, 'messages'), 'error');
+      notifyLegacy(`Nous n’avons pas pu envoyer le message vocal. ${messageErreur(err, 'messages')}`, 'error');
       return;
     }
     if (jeton === x.jeton) {

@@ -43,7 +43,7 @@ test('mot proposé depuis un nom', () => {
 test('messages de refus de la base', () => {
   assert.match(messageRefus({ code: '23514' }), /https/);
   assert.match(messageRefus({ code: '23505' }), /déjà pris/);
-  assert.match(messageRefus({ code: '42501' }), /droit/);
+  assert.match(messageRefus({ code: '42501' }), /Votre profil ne vous permet pas/);
   assert.match(messageRefus(null), /connexion/);
 });
 
@@ -52,7 +52,7 @@ test('historique lisible', () => {
   assert.equal(resumeHistorique({ action: 'modification', avant: { cible_url: 'https://a.ch/', nom: 'Carte', actif: true }, apres: { cible_url: 'https://b.ch/', nom: 'Carte', actif: true } }),
     'Destination : a.ch vers b.ch');
   assert.equal(resumeHistorique({ action: 'modification', avant: { cible_url: 'https://a.ch/', nom: 'Carte', actif: true }, apres: { cible_url: 'https://a.ch/', nom: 'Carte', actif: false } }),
-    'Lien désactivé');
+    'Le lien a été désactivé.');
 });
 
 test('passages : tranches, total et part de chaque lien', () => {

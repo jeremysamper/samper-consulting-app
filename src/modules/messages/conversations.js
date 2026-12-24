@@ -34,8 +34,8 @@ export function initialsOf(profile) {
 }
 
 export function fullName(profile) {
-  if (!profile) return 'Compte inconnu';
-  return `${profile.prenom || ''} ${profile.nom || ''}`.trim() || profile.email || 'Compte inconnu';
+  if (!profile) return 'Nous n’avons pas reconnu ce compte.';
+  return `${profile.prenom || ''} ${profile.nom || ''}`.trim() || profile.email || 'Nous n’avons pas reconnu ce compte.';
 }
 
 // Conversations : messages regroupés par interlocuteur, du plus récent au plus ancien.

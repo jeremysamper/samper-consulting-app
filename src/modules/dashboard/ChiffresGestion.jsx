@@ -15,7 +15,7 @@ import { userDisplay } from '../../utils/userDisplay.js';
 
 const nombre = (v) => Math.round(v || 0).toLocaleString('fr-CH');
 const Chf = ({ v }) => <><span data-no-translate>CHF</span>{' '}<span data-no-translate>{nombre(v)}</span></>;
-const INDISPONIBLE = "Indisponible pour l'instant";
+const INDISPONIBLE = "Cette information n’est pas disponible pour le moment.";
 
 // Les blocs permis, dans l'ordre d'avant : couverts, heures, pertes, stock.
 export function blocsDeGestion({
@@ -26,19 +26,19 @@ export function blocsDeGestion({
     avecCouverts && {
       id: 'couverts', page: 'previsions', label: 'Couverts réservés',
       ...(nonLu('couverts') ? { texte: INDISPONIBLE }
-        : !chiffres.couvertsSemaine ? { texte: 'Aucune réservation' }
+        : !chiffres.couvertsSemaine ? { texte: 'Vous n’avez aucune réservation.' }
           : { valeur: <span data-no-translate>{nombre(chiffres.couvertsSemaine)}</span>, detail: 'Sur les sept prochains jours' }),
     },
     avecPlanning && {
       id: 'heures', page: 'planning', label: 'Heures planifiées',
       ...(nonLu('shifts') ? { texte: INDISPONIBLE }
-        : !heures ? { texte: 'Aucune heure planifiée' }
+        : !heures ? { texte: 'Vous n’avez aucune heure planifiée.' }
           : { valeur: <><span data-no-translate>{heures.toLocaleString('fr-CH')}</span>{' '}<span data-no-translate>h</span></>, detail: 'Sur les sept prochains jours' }),
     },
     avecPertes && {
       id: 'pertes', page: 'pertes', label: 'Pertes du mois',
       ...(nonLu('pertes') ? { texte: INDISPONIBLE }
-        : !chiffres.valeurPertes && !chiffres.aValider ? { texte: 'Aucune perte ce mois-ci' }
+        : !chiffres.valeurPertes && !chiffres.aValider ? { texte: 'Vous n’avez aucune perte ce mois-ci.' }
           : {
             valeur: <Chf v={chiffres.valeurPertes} />,
             detail: chiffres.aValider
@@ -54,8 +54,8 @@ export function blocsDeGestion({
           // Valeur nulle ou ancienne : la phrase remplace le montant, et le
           // bloc mène à l'inventaire pour qui peut l'ouvrir.
           : {
-            texte: stock.aucunValide ? 'Aucun inventaire validé' : "Pas d'inventaire récent",
-            detail: peutOuvrir('inventaire') ? "Ouvrir l'inventaire" : (stock.aucunValide ? null : stock.detail),
+            texte: stock.aucunValide ? 'Vous n’avez pas encore d’inventaire validé.' : "Vous n’avez pas d’inventaire récent.",
+            detail: peutOuvrir('inventaire') ? "Ouvrir l’inventaire" : (stock.aucunValide ? null : stock.detail),
             couleurDetail: peutOuvrir('inventaire') ? 'var(--lien)' : 'var(--text2)',
           }),
     },
@@ -82,7 +82,7 @@ export function Regularite({ r }) {
             ))}
           </span>
         ) : (
-          <span style={s.regDetail}>Aucun retard</span>
+          <span style={s.regDetail}>Vous n’avez aucun retard.</span>
         )}
       </div>
       <div style={s.regLigne}>
@@ -95,7 +95,7 @@ export function Regularite({ r }) {
             </span>
           </>
         ) : (
-          <span style={s.regDetail}>Aucun solde négatif</span>
+          <span style={s.regDetail}>Vous n’avez aucun solde négatif.</span>
         )}
       </div>
     </div>

@@ -404,7 +404,7 @@ export default function PlanSalle({
       setNonActualise(false);
     } catch (e) {
       console.error('[PlanSalle] lecture du plan', e);
-      echec('Erreur technique. Réessayez ou contactez le support.');
+      echec('Nous avons rencontré un problème technique. Vous pouvez réessayer ou contacter le support.');
     }
     // resaIdsKey pilote le rechargement : une réservation ajoutée ou annulée
     // change la clé, une simple re-création du tableau ne la change pas.
@@ -1119,7 +1119,7 @@ export default function PlanSalle({
       statut:        'arrive',
       origine:       'passage',
     });
-    if (e || !resa) { notify(e || 'Client de passage non enregistré.', 'error'); return; }
+    if (e || !resa) { notify(e || 'Nous n’avons pas pu enregistrer le client de passage.', 'error'); return; }
     await poserSurTablee(resa, tableId);
     relireResas();
   }
@@ -1310,7 +1310,7 @@ export default function PlanSalle({
   // n'a plus d'écart : la ligne est effacée.
   async function tournerTableService(tableId) {
     if (pivotIndispo) {
-      notify('Tourner une table pour un service demande une mise à jour de la base (migration 20261005_plan_salle_pivot).', 'warning');
+      notify('Pour tourner une table sur un seul service, demandez au support la mise à jour 20261005_plan_salle_pivot.', 'warning');
       return;
     }
     const vue  = (tablesVuesRef.current || []).find((x) => x.id === tableId);
@@ -1337,7 +1337,7 @@ export default function PlanSalle({
 
   async function tournerTablee(tableId) {
     if (pivotIndispo) {
-      notify('Tourner une table pour un service demande une mise à jour de la base (migration 20261005_plan_salle_pivot).', 'warning');
+      notify('Pour tourner une table sur un seul service, demandez au support la mise à jour 20261005_plan_salle_pivot.', 'warning');
       return;
     }
     const membres = tableeDe(tableId);
@@ -1380,7 +1380,7 @@ export default function PlanSalle({
   }
 
   async function revenirAuPlanDeBase() {
-    if (!window.confirm('Remettre toutes les tables de ce service à leur place habituelle ? Les clients placés restent sur leurs tables.')) return;
+    if (!window.confirm('Remettre les tables à leur place habituelle pour ce service ? Les clients gardent leur table.')) return;
     const ids = [...ajustParTable.keys()];
     setAjustements((prev) => (prev || []).filter((a) => a.service !== serviceActif));
     const { error: e } = await plan.effacerAjustements(date, serviceActif);
@@ -1523,10 +1523,10 @@ export default function PlanSalle({
       pos_x: decale(Number(modele.pos_x) || 0, PLAN_W - Number(modele.largeur || 90)),
       pos_y: decale(Number(modele.pos_y) || 0, PLAN_H - Number(modele.hauteur || 90)),
     });
-    if (e) { notify(`Duplication de la table ${modele.nom} impossible : ${e}`, 'error'); return false; }
+    if (e) { notify(`Nous n’avons pas pu dupliquer la table ${modele.nom} : ${e}`, 'error'); return false; }
     setTables((prev) => [...(prev || []), data]);
     pousserAnnulation({ kind: 'creationTable', id: data.id });
-    notify(`${estTabouret(data) ? 'Place de bar' : 'Table'} ${data.nom} créée`, 'success');
+    notify(`${estTabouret(data) ? 'La place de bar' : 'La table'} ${data.nom} a été créée.`, 'success');
     return true;
   }
 
@@ -1545,7 +1545,7 @@ export default function PlanSalle({
       pos_x: clamp(snap((PLAN_W - def.largeur) / 2 + n * 20), 0, PLAN_W - def.largeur),
       pos_y: clamp(snap((PLAN_H - def.hauteur) / 2 + n * 20), 0, PLAN_H - def.hauteur),
     });
-    if (e) { notify(`Ajout impossible (${def.label}) : ${e}`, 'error'); return; }
+    if (e) { notify(`Nous n’avons pas pu terminer l’ajout (${def.label}) : ${e}`, 'error'); return; }
     setElements((prev) => [...(prev || []), data]);
     pousserAnnulation({ kind: 'creationElement', id: data.id });
     setSupprEnAttente(false);
@@ -1725,7 +1725,7 @@ export default function PlanSalle({
     if (e) { notify(e, 'error'); return false; }
     setSalles((prev) => [...(prev || []), data]);
     if (!salleId) setSalleId(data.id);
-    notify(`Salle « ${data.nom} » créée`, 'success');
+    notify(`La salle « ${data.nom} » a été créée.`, 'success');
     return true;
   }
 
@@ -1804,20 +1804,20 @@ export default function PlanSalle({
         .filter((t) => t.salle_id !== id).map((t) => t.id));
       return (prev || []).filter((l) => restantes.has(l.table_id));
     });
-    notify('Salle supprimée', 'info');
+    notify('La salle a été supprimée.', 'info');
     return true;
   }
 
   async function enregistrerTable(id, patch) {
     const { data, error: e } = await plan.updateTable(id, patch);
-    if (e) { notify(`Réglages de la table ${nomTable(id)} non enregistrés : ${e}`, 'error'); return false; }
+    if (e) { notify(`Nous n’avons pas pu enregistrer les réglages de la table ${nomTable(id)} : ${e}`, 'error'); return false; }
     setTables((prev) => (prev || []).map((t) => (t.id === id ? data : t)));
     return true;
   }
 
   async function supprimerTable(id) {
     const { error: e } = await plan.deleteTable(id);
-    if (e) { notify(`Table ${nomTable(id)} non supprimée : ${e}`, 'error'); return false; }
+    if (e) { notify(`Nous n’avons pas pu supprimer la table ${nomTable(id)} : ${e}`, 'error'); return false; }
     setTables((prev) => (prev || []).filter((t) => t.id !== id));
     setLiens((prev) => (prev || []).filter((l) => l.table_id !== id));
     // Réglages rouverts entre-temps sur CETTE table (formulaire fermé pendant
@@ -1832,7 +1832,7 @@ export default function PlanSalle({
   // d'un canevas déjà à sa place.
   if ((loading || enDessin) && tables === null && !error) {
     return (
-      <p className="phrase">Chargement du plan…</p>
+      <p className="phrase">Nous chargeons le plan…</p>
     );
   }
 
@@ -2113,7 +2113,7 @@ export default function PlanSalle({
     setSupprEnAttente(false);
     const { id, nom } = tableDessinChoisie;
     setTableChoisie(null);
-    if (await supprimerTable(id)) notify(`Table ${nom} supprimée`, 'info');
+    if (await supprimerTable(id)) notify(`La table ${nom} a été supprimée.`, 'info');
   }
 
   async function confirmerTous() {
@@ -2137,7 +2137,7 @@ export default function PlanSalle({
       });
     } catch (e) {
       console.error('[PlanSalle] impression du plan', e);
-      notify('Le plan du service n’a pas pu être préparé. Réessayez.', 'error');
+      notify('Nous n’avons pas pu préparer le plan du service. Réessayez dans un instant.', 'error');
     }
   }
 
@@ -2182,7 +2182,7 @@ export default function PlanSalle({
     <BoutonActions
       id="plan-salle-plus"
       titre="Plan de salle"
-      ariaLabel="Plus d'actions"
+      ariaLabel="Plus d’actions"
       label={<Ellipsis size={20} strokeWidth={2} aria-hidden="true" />}
       className="picto"
       sections={[{
@@ -2268,7 +2268,7 @@ export default function PlanSalle({
           <strong data-no-translate="">{resaChoisie.nom}</strong>
           <span>, </span><N>{resaChoisie.nb_couverts}</N><span> couv. à </span><N>{heure}</N><span>.</span>
           {proposeeChoisie && <><span> Table proposée : </span><strong data-no-translate="">{proposeeChoisie.nom}</strong><span>.</span></>}
-          {!proposeeChoisie && <span> Aucune table libre assez grande. Rapprochez des tables ou choisissez-en une.</span>}
+          {!proposeeChoisie && <span> Aucune table libre n’est assez grande. Vous pouvez rapprocher plusieurs tables ou en choisir une.</span>}
         </>
       );
       boutons = <>{proposeeChoisie && <Btn variant="success" onClick={() => placerProposee(resaChoisie)}><span><span>Placer en</span> <N>{proposeeChoisie.nom}</N></span></Btn>}{fiche}</>;
@@ -2305,7 +2305,7 @@ export default function PlanSalle({
               style={stF.secondaire}
               sections={[{
                 items: [
-                  { titre: 'Ajouter une table', detail: 'La tablée s’étend sur une table de plus.', onClick: () => setArmee('ajouter') },
+                  { titre: 'Ajouter une table', detail: 'Vous avez ajouté une table à cette tablée.', onClick: () => setArmee('ajouter') },
                   {
                     titre: 'Retirer du plan',
                     detail: 'La réservation repasse dans « À placer ».',
@@ -2542,8 +2542,8 @@ export default function PlanSalle({
       {ajusterActif && (
         <div className="plan-choix">
           <span>
-            <strong>Tables déplacées pour ce service seulement.</strong>{' '}
-            <span>Glissez une table pour la déplacer ou la coller à une autre. Touchez-la pour la séparer ou la tourner.</span>
+            <strong>Plan valable pour ce service.</strong>{' '}
+            <span>Glissez une table pour la déplacer ou la joindre à une autre. Touchez-la pour la séparer ou la tourner.</span>
           </span>
         </div>
       )}
@@ -2663,7 +2663,7 @@ export default function PlanSalle({
                   key={resa.id}
                   avant={<span className="resa-heure" data-no-translate="">{hhmm(minutesDe(resa.heure_arrivee) ?? 0)}</span>}
                   titre={<><N>{resa.nom}</N> <span className="resa-nb"><N>{resa.nb_couverts}</N> <span>couv.</span></span></>}
-                  droite={tablee ? <><span>Table</span> <N>{tablee.nom}</N></> : <span className="resa-serre">Aucune table libre</span>}
+                  droite={tablee ? <><span>Table</span> <N>{tablee.nom}</N></> : <span className="resa-serre">Vous n’avez pas de table libre.</span>}
                 />
               ))}
             </div>

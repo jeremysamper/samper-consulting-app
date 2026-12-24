@@ -43,7 +43,7 @@ export default function CodePinPersonnel() {
 
   return (
     <div>
-      <Ligne colonne ancre="code-pin" titre="Code PIN" aide="Code à 4 chiffres pour les appareils de l'établissement. Il est différent du code de pointage.">
+      <Ligne colonne ancre="code-pin" titre="Code PIN" aide="Ce PIN à 4 chiffres sert à vous connecter sur place. Votre code de pointage reste distinct.">
         {ouvert ? (
           <div style={st.formulaire}>
             <Input

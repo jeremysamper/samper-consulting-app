@@ -90,7 +90,7 @@ export const STATUTS = ['a_lire', 'lu', 'pret'];
 export const STATUT_META = {
   a_lire: {
     label: 'À lire',
-    detail: 'Pas encore lu par la brigade',
+    detail: 'La brigade n’a pas encore lu ce message.',
     fond: 'var(--danger-bg)',
     texte: 'var(--danger-text)',
     bordure: 'var(--danger-bd)',

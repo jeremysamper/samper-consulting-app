@@ -158,7 +158,7 @@ export default function PlanChoixTable({ salles, choisie, onChoisir }) {
           </div>
         )}
       </div>
-      {c?.defile && <p className="pub-note rt-plan-aide">Faites glisser le plan pour voir toute la salle.</p>}
+      {c?.defile && <p className="pub-note rt-plan-aide">Faites glisser le plan pour découvrir le reste de la salle.</p>}
 
       <div className="rt-legende" aria-hidden="true">
         <span><i data-etat="libre" />Libre</span>

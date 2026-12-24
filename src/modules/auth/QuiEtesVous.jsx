@@ -141,7 +141,7 @@ export default function QuiEtesVous({ poste, onConnexion }) {
   const confirmerNouveau = async (pin) => {
     if (pin !== premierPin) {
       setPremierPin('');
-      allerA('choix', { texte: 'Les deux codes ne sont pas les mêmes. Choisissez votre code de nouveau.' });
+      allerA('choix', { texte: 'Les codes ne correspondent pas. Choisissez à nouveau votre code.' });
       return true;
     }
     setMessage(null);
@@ -186,7 +186,7 @@ export default function QuiEtesVous({ poste, onConnexion }) {
         <AideConnexion
           lignes={[
             { Icone: KeyRound, titre: "Code d'invitation", texte: 'Saisissez-le, puis choisissez votre code à 4 chiffres.', onClick: saisirCode },
-            { Icone: UserRound, titre: 'Profil introuvable', texte: "Votre prénom s'affiche dès que vous avez un code PIN. Demandez un code d'invitation à votre responsable." },
+            { Icone: UserRound, titre: 'Nous n’avons pas retrouvé ce profil.', texte: "Demandez une invitation à votre responsable. Votre prénom apparaîtra après la création du PIN." },
             AIDE.pinOublie,
             AIDE.deconnecter,
             AIDE.confidentialite,
@@ -259,7 +259,7 @@ export default function QuiEtesVous({ poste, onConnexion }) {
   );
   let corps;
   if (sansReseau) {
-    corps = <div className="cx-note" role="status">Pas de réseau. La liste revient avec la connexion.</div>;
+    corps = <div className="cx-note" role="status">Vous êtes hors ligne. La liste réapparaîtra dès que la connexion reviendra.</div>;
   } else if (bloquant) {
     corps = (
       <>
@@ -274,7 +274,7 @@ export default function QuiEtesVous({ poste, onConnexion }) {
   } else if (!personnes.length) {
     corps = (
       <>
-        <p className="cx-texte">Aucun compte n&apos;est affiché sur cet appareil. Entrez avec votre code d&apos;invitation ou avec votre compte personnel.</p>
+        <p className="cx-texte">Aucun compte affiché. Utilisez votre code d’invitation ou connectez-vous à votre compte personnel.</p>
         <button type="button" className="cx-action" onClick={saisirCode}>Code d&apos;invitation</button>
       </>
     );
@@ -296,7 +296,7 @@ export default function QuiEtesVous({ poste, onConnexion }) {
     <CadreConnexion
       etape="liste" large={personnes.length > 0 && !sansReseau && !bloquant}
       onAide={telephone ? () => allerA('aide') : null}
-      pied={rappel && <span><span>Connexion à renouveler avant le</span> <span data-no-translate="">{rappel}</span></span>}
+      pied={rappel && <span><span>Reconnectez-vous avant le</span> <span data-no-translate="">{rappel}</span></span>}
     >
       {maison ? <Titre data-no-translate="">{maison}</Titre> : <Titre>Choisissez votre profil</Titre>}
       <Erreur>{texteMessage}</Erreur>

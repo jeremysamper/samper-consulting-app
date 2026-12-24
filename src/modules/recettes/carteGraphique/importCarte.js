@@ -139,7 +139,7 @@ export async function lireTextePdf(file) {
     }
     return { textes, total: pdf.numPages };
   } catch {
-    throw new Error('Ce PDF n\'a pas pu être lu. Exportez-le à nouveau, puis réessayez.');
+    throw new Error('Nous n’avons pas pu lire ce PDF. Exportez-le à nouveau, puis réessayez.');
   }
 }
 
@@ -148,7 +148,7 @@ export async function lireTextePdf(file) {
 // chaque page d'un PDF, null pour des images.
 export async function preparerPages(fichiers, surPage) {
   const liste = Array.from(fichiers || []);
-  if (!liste.length) throw new Error('Aucun fichier choisi.');
+  if (!liste.length) throw new Error('Vous n’avez pas encore choisi de fichier.');
   if (liste.some((f) => !estPdf(f) && !estImageAcceptee(f))) {
     throw new Error('Formats acceptés : PDF, PNG et JPG.');
   }
@@ -156,10 +156,10 @@ export async function preparerPages(fichiers, surPage) {
     try {
       return await pagesDepuisPdf(liste[0], surPage);
     } catch {
-      throw new Error('Ce PDF n\'a pas pu être lu. Exportez-le à nouveau, ou envoyez une image par page.');
+      throw new Error('Nous n’avons pas pu lire ce PDF. Exportez-le à nouveau, ou envoyez une image par page.');
     }
   }
-  if (liste.some(estPdf)) throw new Error('Un seul PDF à la fois, ou plusieurs images.');
+  if (liste.some(estPdf)) throw new Error('Vous pouvez importer un seul PDF à la fois ou plusieurs images ensemble.');
   const images = liste.slice(0, PAGES_MAX);
   const pages = [];
   for (let i = 0; i < images.length; i += 1) {
@@ -167,7 +167,7 @@ export async function preparerPages(fichiers, surPage) {
     try {
       pages.push(await pageDepuisImage(images[i]));
     } catch {
-      throw new Error(`L'image « ${images[i].name} » n'a pas pu être lue.`);
+      throw new Error(`Nous n’avons pas pu lire l’image « ${images[i].name} ».`);
     }
   }
   return { pages, coupees: liste.length > images.length, textes: null };

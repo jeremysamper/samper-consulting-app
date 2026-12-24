@@ -19,7 +19,7 @@ import { messageErreur } from './carteDigitaleService.js';
 // traduit sans republier. Réservé à qui gère les cartes.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const ECHEC_TRADUCTION = 'La traduction a échoué. Réessayez.';
+const ECHEC_TRADUCTION = 'Nous n’avons pas pu terminer la traduction. Réessayez dans un instant.';
 
 export default function PanneauLangues({ etabId, version, suggestions }) {
   const jour = zurichToday();
@@ -61,7 +61,7 @@ export default function PanneauLangues({ etabId, version, suggestions }) {
       }
       const nouvelles = manquants.filter((s) => resultats.has(s)).map((s) => [s, resultats.get(s)]);
       const { error } = await ecrireTraductions(etabId, langue, nouvelles, { machine: true });
-      if (error) { notify(messageErreur(error, 'Les traductions n\'ont pas été enregistrées. Réessayez.'), 'error'); return; }
+      if (error) { notify(messageErreur(error, 'Les traductions n’ont pas été enregistrées. Réessayez dans un instant.'), 'error'); return; }
       notify(nouvelles.length < manquants.length
         ? 'Une partie des textes reste à traduire : corrigez-la à la main ou réessayez.'
         : 'Les textes sont traduits. Relisez-les avant de les montrer aux clients.', nouvelles.length < manquants.length ? 'warning' : 'success');
@@ -77,7 +77,7 @@ export default function PanneauLangues({ etabId, version, suggestions }) {
     <GroupeListe titre="Langues" data-cd-langues="" style={{ paddingTop: 40 }}>
       {erreur && (
         <div className="rangee">
-          <span className="rangee-corps" role="alert" style={{ color: 'var(--danger-text)' }}>Les traductions n'ont pas pu être lues.</span>
+          <span className="rangee-corps" role="alert" style={{ color: 'var(--danger-text)' }}>Nous n’avons pas pu récupérer les traductions.</span>
           <Btn onClick={lire}>Réessayer</Btn>
         </div>
       )}
@@ -140,11 +140,11 @@ function FenetreCorrection({ etabId, langue, textes, paires, onFait, onClose }) 
     const { error } = await ecrireTraductions(etabId, langue, changees);
     setEnCours(false);
     if (error) {
-      const m = messageErreur(error, 'Les traductions n\'ont pas été enregistrées. Réessayez.');
+      const m = messageErreur(error, 'Les traductions n’ont pas été enregistrées. Réessayez dans un instant.');
       if (ouvert.current) setErreur(m); else notify(m, 'error');
       return;
     }
-    notify(changees.length > 1 ? `${changees.length} traductions enregistrées.` : 'Traduction enregistrée.', 'success');
+    notify(changees.length > 1 ? `${changees.length} traductions enregistrées.` : 'La traduction a été enregistrée.', 'success');
     onFait();
     if (ouvert.current) fermer();
   }

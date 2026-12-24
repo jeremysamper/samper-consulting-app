@@ -57,12 +57,12 @@ export default function Auth({ bonCadeau = null, ongletInitial = 'personnel', ta
   if (!supabaseState.ready) {
     return (
       <CadreConnexion etape="configuration">
-        <Titre>Configuration requise</Titre>
+        <Titre>Il reste quelques réglages à faire avant de commencer.</Titre>
         <p className="cx-texte">
           Les variables <b data-no-translate="">VITE_SUPABASE_URL</b> et <b data-no-translate="">VITE_SUPABASE_ANON_KEY</b> doivent être renseignées dans <b data-no-translate="">.env</b>.
         </p>
         <p className="cx-texte">
-          Vos clés Supabase se trouvent dans : <b data-no-translate="">Settings</b>, puis <b data-no-translate="">Data API</b>.
+          Pour retrouver vos clés Supabase, ouvrez « <b data-no-translate="">Settings</b> », puis « <b data-no-translate="">Data API</b> ».
         </p>
       </CadreConnexion>
     );
@@ -90,17 +90,17 @@ export default function Auth({ bonCadeau = null, ongletInitial = 'personnel', ta
         // SIGNED_IN (nouvelle connexion manuelle) → toujours dashboard
         // TOKEN_REFRESHED (reconnexion silencieuse) → dernière page visitée (géré par readInitialPage)
         onNavigateToDashboard?.();
-        notify('Connexion réussie');
+        notify('Vous êtes connecté.');
       } else {
         if (!email.trim()) {
-          setError('Saisissez votre email.');
+          setError('Saisissez votre adresse e-mail.');
           return;
         }
         await onResetPassword(email.trim());
-        setInfo("Si ce compte existe, un email de réinitialisation vient d'être envoyé. Le lien est valable une heure et une seule fois : ouvrez-le sur cet appareil. Pensez à regarder dans les indésirables.");
+        setInfo("Si ce compte existe, un e-mail vous a été envoyé. Ouvrez le lien sur cet appareil dans l’heure. Il ne sert qu’une fois. Vérifiez aussi vos courriers indésirables.");
       }
     } catch (err) {
-      const fallback = mode === 'signin' ? 'Email ou mot de passe incorrect.' : 'Erreur pendant la demande.';
+      const fallback = mode === 'signin' ? 'Vérifiez votre adresse e-mail et votre mot de passe, puis réessayez.' : 'Nous n’avons pas pu traiter votre demande.';
       setError(authErrorMessage(err, fallback));
       if (mode === 'signin') jouer(champMotDePasse.current, 'secousse');
     } finally {
@@ -112,7 +112,7 @@ export default function Auth({ bonCadeau = null, ongletInitial = 'personnel', ta
     event.preventDefault();
     setError('');
     if (identifiant.includes('@')) {
-      setError("Une adresse e-mail se saisit dans l'onglet Personnel.");
+      setError("Vous pouvez saisir votre adresse e-mail dans l’onglet Personnel.");
       return;
     }
     setLoading(true);
@@ -128,17 +128,17 @@ export default function Auth({ bonCadeau = null, ongletInitial = 'personnel', ta
     event.preventDefault();
     setError('');
     if (code.length !== 6) {
-      setError('Le code compte 6 chiffres.');
+      setError('Saisissez les 6 chiffres du code.');
       return;
     }
     setLoading(true);
     try {
       await onVerifyMfa(code);
       onNavigateToDashboard?.();
-      notify('Connexion réussie');
+      notify('Vous êtes connecté.');
     } catch (err) {
       setCode('');
-      setError(authErrorMessage(err, 'Code incorrect ou expiré. Saisissez le code affiché en ce moment.'));
+      setError(authErrorMessage(err, 'Ce code est incorrect ou a expiré. Saisissez celui qui s’affiche maintenant.'));
       jouer(champCode.current, 'secousse');
     } finally {
       setLoading(false);
@@ -152,7 +152,7 @@ export default function Auth({ bonCadeau = null, ongletInitial = 'personnel', ta
     try {
       await onCancelMfa();
     } catch (err) {
-      setError(authErrorMessage(err, 'La déconnexion a échoué. Réessayez.'));
+      setError(authErrorMessage(err, 'Nous n’avons pas pu vous déconnecter. Réessayez dans un instant.'));
     }
   }
 
@@ -163,7 +163,7 @@ export default function Auth({ bonCadeau = null, ongletInitial = 'personnel', ta
     return (
       <CadreConnexion etape="mfa" retour={{ ...versConnexion, onClick: handleCancelMfa }}>
         <Titre>Double authentification</Titre>
-        <p className="cx-texte">Entrez le code à 6 chiffres affiché dans votre application d&apos;authentification.</p>
+        <p className="cx-texte">Entrez le code à 6 chiffres affiché dans votre application d’authentification.</p>
         <form onSubmit={handleVerify}>
           <div className="cx-code" ref={champCode}>
             <input
@@ -194,7 +194,7 @@ export default function Auth({ bonCadeau = null, ongletInitial = 'personnel', ta
       <CadreConnexion etape="aide" retour={{ ...versConnexion, onClick: () => allerA('signin') }}>
         <AideConnexion
           lignes={[
-            { Icone: KeyRound, titre: 'Mot de passe oublié', texte: 'Recevez un lien à votre adresse e-mail.', onClick: () => allerA('reset') },
+            { Icone: KeyRound, titre: 'Mot de passe oublié', texte: 'Vous recevrez un lien par e-mail.', onClick: () => allerA('reset') },
             AIDE.compte,
             onRevenirTablette ? AIDE.deconnecter : AIDE.etablissement,
             AIDE.pinOublie,
@@ -247,7 +247,7 @@ export default function Auth({ bonCadeau = null, ongletInitial = 'personnel', ta
       {bonCadeau && (
         <div className="cx-note" data-bon-lien="">
           <p><span>Bon cadeau</span> <b data-no-translate="">{bonCadeau}</b></p>
-          <p>Présentez ce bon à la caisse de la maison. L&apos;équipe l&apos;ouvre ici en se connectant.</p>
+          <p>Présentez ce bon en caisse. L’équipe peut se connecter ici pour l’ouvrir.</p>
         </div>
       )}
       <div className="cx-onglets" role="tablist" aria-label="Type de connexion" data-choix={onglet === 'personnel' ? 1 : 0}>
@@ -275,7 +275,7 @@ export default function Auth({ bonCadeau = null, ongletInitial = 'personnel', ta
             />
             <Erreur>{error}</Erreur>
             <button type="submit" className="cx-action" disabled={loading}>{loading ? 'Chargement…' : 'Se connecter'}</button>
-            <p className="cx-mention"><LockKeyhole size={18} strokeWidth={1.75} aria-hidden="true" /><span>Chacun saisit ensuite son code PIN.</span></p>
+            <p className="cx-mention"><LockKeyhole size={18} strokeWidth={1.75} aria-hidden="true" /><span>Chacun peut ensuite saisir son propre code PIN.</span></p>
           </form>
         ) : (
           <form key="personnel" onSubmit={handleSubmit}>

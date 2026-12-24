@@ -3,7 +3,7 @@
 // v2 (contenu non nul) ne voit pas ses lignes changer sans son contenu. Un
 // ancien bundle, qui ne connaît que les lignes, reçoit ce refus.
 
-export const REFUS_ANCIEN_BUNDLE = "Mettez l'app à jour pour modifier ce devis";
+export const REFUS_ANCIEN_BUNDLE = "Mettez Jouanet à jour pour modifier ce devis.";
 
 // Égalité au sens de jsonb : l'ordre des clés d'un objet ne compte pas,
 // celui d'un tableau compte. Une valeur absente vaut NULL.
@@ -42,12 +42,12 @@ export function refusDevisAncienBundle(nouvelle, ancienne) {
 // Le total rendu est toujours le total TTC dû.
 
 export const MODES_PRIX = ['ttc', 'ht'];
-export const REFUS_TAUX_MANQUANT = 'Taux de TVA manquant';
-export const REFUS_MODE_FACTURE = "Le mode de prix d'une facture est celui de son devis";
+export const REFUS_TAUX_MANQUANT = 'Choisissez le taux de TVA pour continuer.';
+export const REFUS_MODE_FACTURE = "La facture reprend le mode de prix de votre devis.";
 // Messages des gardes quand le mode d'un document figé change.
-export const REFUS_DEVIS_ACCEPTE = 'Devis accepté : son contenu est figé (rouvrir le devis pour le changer)';
-export const REFUS_FACTURE_EMISE = "Facture émise : son contenu est figé (l'annuler et en émettre une autre)";
-export const REFUS_FACTURE_ANNULEE = 'Facture annulée : elle ne se modifie plus';
+export const REFUS_DEVIS_ACCEPTE = 'Votre devis a été accepté. Pour le modifier, rouvrez-le d’abord.';
+export const REFUS_FACTURE_EMISE = "Cette facture a déjà été émise. Pour la corriger, annulez-la et émettez-en une autre.";
+export const REFUS_FACTURE_ANNULEE = 'Cette facture est annulée. Vous ne pouvez plus la modifier.';
 
 const estNombre = (v) => typeof v === 'number' && Number.isFinite(v);
 

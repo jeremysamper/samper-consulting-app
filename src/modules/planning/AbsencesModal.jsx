@@ -51,16 +51,16 @@ export default function AbsencesModal({ onClose, employees, absences, status, ca
   }
 
   async function retirer(a) {
-    if (!confirmLegacy(`Retirer cette absence de ${userDisplayName(a.userId)} (${metaMotif(a.motif).label.toLowerCase()}, ${periodeAbsence(a)}) ?`)) return;
+    if (!confirmLegacy(`Voulez-vous retirer cette absence de ${userDisplayName(a.userId)} (${metaMotif(a.motif).label.toLowerCase()}, ${periodeAbsence(a)}) ?`)) return;
     const { error } = await supprimer(a.id);
     if (error) notifyLegacy(error, 'error');
   }
 
   return (
     <div className="modal-full-overlay" style={pls.overlay} onClick={onClose}>
-      <div className="modal-full" style={{ ...pls.modal, width: 520 }} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Absences de l'équipe">
+      <div className="modal-full" style={{ ...pls.modal, width: 520 }} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Absences de l’équipe">
         <div style={pls.modalHeader}>
-          <div style={pls.modalTitle}>Absences de l'équipe</div>
+          <div style={pls.modalTitle}>Absences de l’équipe</div>
           <button type="button" style={pls.closeBtn} onClick={onClose} aria-label="Fermer" className="ui-fermer">
             <span aria-hidden="true">×</span>
           </button>
@@ -112,7 +112,7 @@ export default function AbsencesModal({ onClose, employees, absences, status, ca
             <div>
               <h3 style={fen.rubrique}>En cours et à venir</h3>
               {status === 'loading' && !aVenir.length && <div style={s.vide}>Chargement…</div>}
-              {status !== 'loading' && !aVenir.length && <div style={s.vide}>Aucune absence prévue.</div>}
+              {status !== 'loading' && !aVenir.length && <div style={s.vide}>Vous n’avez aucune absence prévue.</div>}
               <div>
                 {aVenir.map((a) => {
                   const m = metaMotif(a.motif);
@@ -127,7 +127,7 @@ export default function AbsencesModal({ onClose, employees, absences, status, ca
                         </span>
                       </span>
                       {canWrite && (
-                        <button type="button" className="picto picto--danger" onClick={() => retirer(a)} aria-label={`Retirer l'absence de ${userDisplayName(a.userId)}`}>
+                        <button type="button" className="picto picto--danger" onClick={() => retirer(a)} aria-label={`Retirer l’absence de ${userDisplayName(a.userId)}`}>
                           <Trash2 size={18} strokeWidth={1.75} aria-hidden="true" />
                         </button>
                       )}

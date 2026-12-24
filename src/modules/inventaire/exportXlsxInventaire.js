@@ -107,7 +107,7 @@ const STYLES = () => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 
 // ── Feuille « Inventaire » ──
 const ENTETES = ['Zone', 'Catégorie', 'Produit', 'Conditionnement', 'Qté reçue', 'Unité', 'Sortie', 'Stock actuel', // titre-libre : en-tête du document exporté
-  "Valeur d'achat (CHF)", 'PU moyen (CHF)', 'Valeur stock (CHF)', 'Fournisseur(s) et documents'];
+  "Valeur d’achat (CHF)", 'PU moyen (CHF)', 'Valeur stock (CHF)', 'Fournisseur(s) et documents'];
 export const LARGEURS = [14, 24, 34, 26, 11, 14, 9, 12, 15, 14, 15, 89.71];
 // Styles des lignes de données : [ligne crème, ligne blanche] par colonne.
 const STYLES_LIGNE = [
@@ -177,7 +177,7 @@ function feuilleSynthese(etat, nomInventaire, derniereLigne) {
 
   const bloc = (titre, entete, valeurs, colonne, champ) => {
     rows.push(ligne(r, [cStr(`A${r}`, 21, titre)])); r += 1;
-    rows.push(ligne(r, [entete, 'Nb de références', "Valeur d'achat (CHF)", 'Valeur stock (CHF)'].map((h, i) => cStr(`${col(i)}${r}`, 22, h)))); r += 1;
+    rows.push(ligne(r, [entete, 'Nb de références', "Valeur d’achat (CHF)", 'Valeur stock (CHF)'].map((h, i) => cStr(`${col(i)}${r}`, 22, h)))); r += 1;
     const debut = r;
     valeurs.forEach(v => {
       // Produits sans zone : cellule vide dans l'inventaire, critère "" ici.

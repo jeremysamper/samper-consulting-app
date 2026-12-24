@@ -126,7 +126,7 @@ export default function Tracabilite({ etabId, legacySB, user, demoData, canWrite
       return;
     }
     if (original.size > MAX_FILE_SIZE_MB * 1024 * 1024) {
-      notifyLegacy(`Image trop volumineuse (${(original.size / 1024 / 1024).toFixed(1)} Mo). Limite : ${MAX_FILE_SIZE_MB} Mo.`, 'error');
+      notifyLegacy(`Votre image fait ${(original.size / 1024 / 1024).toFixed(1)} Mo. Choisissez une image de ${MAX_FILE_SIZE_MB} Mo maximum.`, 'error');
       if (fileRef.current) fileRef.current.value = '';
       return;
     }
@@ -139,7 +139,7 @@ export default function Tracabilite({ etabId, legacySB, user, demoData, canWrite
         try { file = await convertHeicToJpeg(file); }
         catch (err) {
           console.error('[Tracabilite] HEIC conversion failed', err);
-          notifyLegacy('Impossible de convertir cette photo HEIC. Réessayez avec un format JPG/PNG.', 'error');
+          notifyLegacy('Nous n’avons pas pu convertir cette photo HEIC. Essayez avec une image JPG ou PNG.', 'error');
           return;
         }
       }
@@ -190,11 +190,11 @@ export default function Tracabilite({ etabId, legacySB, user, demoData, canWrite
       // Mise à jour optimiste : la photo apparaît tout de suite, sans attendre
       // l'aller-retour realtime (qui reste la source de vérité en cas d'écart).
       if (created) setItems(prev => [created, ...prev.filter(x => x.id !== created.id)]);
-      notifyLegacy('Photo enregistrée', 'success');
+      notifyLegacy('Votre photo a été enregistrée.', 'success');
       cancelPending();
     } catch (err) {
       console.error('[Tracabilite] save error', err);
-      notifyLegacy('Enregistrement impossible. ' + messageErreur(err, 'traçabilité'), 'error');
+      notifyLegacy(`Vos modifications n’ont pas été enregistrées. ${messageErreur(err, 'traçabilité')}`, 'error');
     } finally {
       setBusy(false);
       setBusyLabel('');
@@ -202,15 +202,15 @@ export default function Tracabilite({ etabId, legacySB, user, demoData, canWrite
   };
 
   const deleteEntry = async (entry) => {
-    if (!window.confirm('Supprimer cette photo de traçabilité ?')) return;
+    if (!window.confirm('Voulez-vous supprimer cette photo de traçabilité ?')) return;
     try {
       await legacySB.db.deleteHaccpTracabilite(entry.id, entry.storagePath);
       setItems(prev => prev.filter(x => x.id !== entry.id));
       setLightbox(null);
-      notifyLegacy('Photo supprimée', 'success');
+      notifyLegacy('Votre photo a été supprimée.', 'success');
     } catch (err) {
       console.error('[Tracabilite] delete error', err);
-      notifyLegacy('Suppression impossible. ' + messageErreur(err, 'traçabilité'), 'error');
+      notifyLegacy(`Nous n’avons pas pu terminer la suppression. ${messageErreur(err, 'traçabilité')}`, 'error');
     }
   };
 
@@ -259,7 +259,7 @@ export default function Tracabilite({ etabId, legacySB, user, demoData, canWrite
 
       {/* ── Niveau Année ── */}
       {!year && (
-        years.length === 0 ? <div style={hs.empty}>Aucune photo de traçabilité pour le moment.</div> : (
+        years.length === 0 ? <div style={hs.empty}>Vous n’avez aucune photo de traçabilité pour le moment.</div> : (
           <div className="grille grille--serre">
             {years.map(y => {
               const count = Object.values(grouped[y]).reduce((s, days) => s + Object.values(days).reduce((s2, arr) => s2 + arr.length, 0), 0);
@@ -310,7 +310,7 @@ export default function Tracabilite({ etabId, legacySB, user, demoData, canWrite
             </div>
             <div style={hs.modalBody}>
               <img src={pending.previewUrl} alt="Aperçu de la photo à valider" style={gStyles.preview} />
-              <div style={gStyles.previewHint}>Vérifiez que l&apos;étiquette est lisible.</div>
+              <div style={gStyles.previewHint}>Vérifiez que l’étiquette est lisible.</div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 <div style={hs.field}>
                   <label style={hs.fLabel}>Date</label>
@@ -345,10 +345,10 @@ export default function Tracabilite({ etabId, legacySB, user, demoData, canWrite
             </div>
             <div style={hs.modalBody}>
               <div style={fen.texte}>
-                L&apos;appareil photo sert à photographier les étiquettes des produits.
+                L’appareil photo sert à photographier les étiquettes des produits.
               </div>
               <div style={{ ...fen.sousTitre, marginTop: 10 }}>
-                Elle ne fonctionne que pendant la prise de photo. Autorisez l&apos;accès si votre appareil le demande.
+                Elle ne fonctionne que pendant la prise de photo. Autorisez l’accès si votre appareil le demande.
               </div>
               <div style={hs.pied}>
                 <Btn onClick={() => setShowCameraInfo(false)}>Annuler</Btn>

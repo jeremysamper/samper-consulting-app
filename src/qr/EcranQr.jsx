@@ -113,14 +113,14 @@ function FenetreDestination({ lien, etabId, cartes, onFait, onClose }) {
       <form id="qr-destination-form" onSubmit={enregistrer} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <Options nom="Destination" valeur={type} onChange={(v) => { setType(v); setErreur(''); }} options={[
           { v: 'url', label: 'Adresse web', detail: 'Le site du restaurant, une page de réservation ou toute autre adresse.' },
-          { v: 'carte_interactive', label: 'Carte interactive', detail: 'La vraie carte de la maison, en images : chaque plat ouvre sa fiche. Le téléphone choisit la langue.' },
+          { v: 'carte_interactive', label: 'Carte interactive', detail: 'Vos clients touchent la photo d’un plat pour ouvrir sa fiche. La carte utilise la langue du téléphone.' },
           { v: 'carte_digitale', label: 'Carte digitale (version en ligne)', detail: 'La carte publiée dans Cartes & Recettes, à jour de ses épuisés et de ses suggestions.' },
         ]} />
         {versInteractive ? (
           cartes === null ? (
-            <div style={sq.erreur}>Les cartes interactives n'ont pas pu être lues. Vérifiez la connexion, puis rouvrez cet écran.</div>
+            <div style={sq.erreur}>Nous n’avons pas pu récupérer les cartes interactives. Vérifiez votre connexion, puis rouvrez cet écran.</div>
           ) : cartes.length === 0 ? (
-            <div style={sq.domaineAvant}>Aucune carte interactive pour le moment. Créez-la dans Cartes & Recettes, menu Gérer, Carte interactive.</div>
+            <div style={sq.domaineAvant}>Créez votre première carte dans Cartes & Recettes › Gérer › Carte interactive.</div>
           ) : (
             <div style={fst.section}>
               <span style={fst.label}>Carte</span>
@@ -129,13 +129,13 @@ function FenetreDestination({ lien, etabId, cartes, onFait, onClose }) {
                 label: <span data-no-translate="">{c.nom}</span>,
                 detail: c.enLigne
                   ? (c.langues > 1 ? `En ligne, en ${c.langues} langues.` : 'En ligne.')
-                  : 'Pas encore en ligne. Le QR l\'ouvrira dès sa publication.',
+                  : 'Cette page n’est pas encore en ligne. Votre QR code l’ouvrira dès sa publication.',
               }))} />
             </div>
           )
         ) : versCarte ? (
           <div style={sq.domaineAvant} data-qr-vers-carte="">
-            Le QR mènera à la carte digitale. Sans version en ligne, il mène à la page neutre, avec le lien du site de l'établissement.
+            Le QR code ouvre la carte digitale. Sans carte en ligne, il affiche une page avec le lien de votre site.
           </div>
         ) : (
           <>
@@ -151,9 +151,9 @@ function FenetreDestination({ lien, etabId, cartes, onFait, onClose }) {
         )}
         <Options nom="Statut du lien" valeur={actif ? 'actif' : 'inactif'} onChange={(v) => setActif(v === 'actif')} options={[
           { v: 'actif', label: 'Actif', detail: 'Le QR mène à cette adresse.' },
-          { v: 'inactif', label: 'Désactivé', detail: "Le QR mène à une page neutre, avec le lien du site de l'établissement." },
+          { v: 'inactif', label: 'Désactivé', detail: "Le QR mène à une page neutre, avec le lien du site de l’établissement." },
         ]} />
-        <div style={fst.remarque}>Le changement vaut dès le prochain scan. Le QR imprimé ne change pas. L'historique garde l'ancienne destination.</div>
+        <div style={fst.remarque}>La destination change au prochain scan. Gardez le QR code imprimé. L’ancienne destination reste dans l’historique.</div>
         {erreur && <div style={sq.erreur} role="alert">{erreur}</div>}
       </form>
     </Fenetre>
@@ -171,7 +171,7 @@ function FenetreEspace({ etabId, etablissement, espace, onFait, onClose }) {
 
   async function enregistrer(e) {
     e?.preventDefault();
-    if (!motOk) { setErreur('Le mot doit faire 3 à 40 caractères : minuscules, chiffres et tirets, sans tiret au début ni à la fin.'); return; }
+    if (!motOk) { setErreur('Utilisez 3 à 40 caractères. Minuscules, chiffres et tirets sont acceptés. Aucun tiret au début ni à la fin.'); return; }
     if (siteLu.erreur) { setErreur(siteLu.erreur); return; }
     setErreur('');
     setEnCours(true);
@@ -181,7 +181,7 @@ function FenetreEspace({ etabId, etablissement, espace, onFait, onClose }) {
       if (ouvert.current) setErreur(messageRefus(r.erreur)); else notify(messageRefus(r.erreur), 'error');
       return;
     }
-    notify(creation ? "L'espace de l'établissement est créé." : "Le site de l'établissement est enregistré.", 'success');
+    notify(creation ? "L’espace de l’établissement est créé." : "Le site de l’établissement est enregistré.", 'success');
     onFait(r.espace);
     if (ouvert.current) fermer();
   }
@@ -197,15 +197,15 @@ function FenetreEspace({ etabId, etablissement, espace, onFait, onClose }) {
       <form id="qr-espace-form" onSubmit={enregistrer} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         {creation && (
           <label style={fst.section}>
-            <span style={fst.label}>Mot de l'établissement dans les adresses</span>
+            <span style={fst.label}>Mot de l’établissement dans les adresses</span>
             <input type="text" value={mot} onChange={(e) => { setMot(e.target.value.toLowerCase()); setErreur(''); }} style={fst.champ} autoComplete="off" spellCheck={false} />
             <span style={fst.remarque}>Les QR mèneront à <span data-no-translate="">{adressePermanente(mot || '…', 'carte')}</span>. Ce mot ne pourra plus changer.</span>
           </label>
         )}
         <label style={fst.section}>
-          <span style={fst.label}>Site de l'établissement (facultatif)</span>
+          <span style={fst.label}>Site de l’établissement (facultatif)</span>
           <input type="url" inputMode="url" value={site} onChange={(e) => { setSite(e.target.value); setErreur(''); }} style={fst.champ} placeholder="https://" autoComplete="off" spellCheck={false} />
-          <span style={fst.remarque}>Proposé sur la page qui s'affiche quand un lien est désactivé.</span>
+          <span style={fst.remarque}>Vos clients verront cette option quand ils ouvriront un lien désactivé.</span>
         </label>
         {erreur && <div style={sq.erreur} role="alert">{erreur}</div>}
       </form>
@@ -286,9 +286,9 @@ function Historique({ etabId, lien, noms }) {
     return () => { vivant = false; };
   }, [etabId, lien.id, lien.updated_at, noms]);
   if (etat.statut === 'lecture') return <p className="phrase">Lecture en cours</p>;
-  if (etat.statut === 'erreur') return <p className="phrase" data-ton="danger">L'historique n'a pas pu être lu.</p>;
-  if (!etat.lignes.length) return <p className="phrase">Aucun changement enregistré.</p>;
-  const auteur = (id) => (id ? noms.get(id) || etat.autres.get(id) || "Un membre de l'équipe" : 'Mise en place');
+  if (etat.statut === 'erreur') return <p className="phrase" data-ton="danger">Nous n’avons pas pu récupérer l’historique.</p>;
+  if (!etat.lignes.length) return <p className="phrase">Aucun changement n’a été enregistré.</p>;
+  const auteur = (id) => (id ? noms.get(id) || etat.autres.get(id) || "Un membre de l’équipe" : 'Mise en place');
   return (
     <div className="qr-historique">
       {etat.lignes.map((l) => (
@@ -328,10 +328,10 @@ function CarteLien({ espace, lien, etabId, cartes, peutModifier, noms, onDestina
       await navigator.clipboard.writeText(adresse);
       notify('Le lien est copié.', 'success');
     } catch {
-      notify("Le lien n'a pas pu être copié. Sélectionnez-le à la main.", 'warning');
+      notify("Nous n’avons pas pu copier le lien. Sélectionnez-le à la main.", 'warning');
     }
   }
-  const auteur = lien.updated_by ? noms.get(lien.updated_by) || "Un membre de l'équipe" : 'Mise en place';
+  const auteur = lien.updated_by ? noms.get(lien.updated_by) || "Un membre de l’équipe" : 'Mise en place';
   return (
     <article className="qr-lien" data-qr-lien={lien.code}>
       <Vignette espace={espace.espace} code={lien.code} />
@@ -353,7 +353,7 @@ function CarteLien({ espace, lien, etabId, cartes, peutModifier, noms, onDestina
             ) : carteLiee ? (
               <>
                 <span><span style={sq.domaine}>Carte interactive :</span> <span data-no-translate="">{carteLiee.nom}</span></span>
-                {!carteLiee.enLigne && <span className="qr-adresse">Pas encore en ligne : le QR l'ouvrira dès sa publication.</span>}
+                {!carteLiee.enLigne && <span className="qr-adresse">Votre carte n’est pas encore en ligne. Le QR code l’ouvrira dès sa publication.</span>}
                 <span className="qr-adresse" data-no-translate="">{lien.cible_url}</span>
               </>
             ) : (
@@ -376,7 +376,7 @@ function CarteLien({ espace, lien, etabId, cartes, peutModifier, noms, onDestina
             sousTitre={<span data-no-translate="">{lien.nom}</span>}
             sections={[{ items: [
               { titre: 'Télécharger', detail: 'Le QR à imprimer, au format de votre support.', onClick: () => onTelecharger(lien) },
-              { titre: 'Copier le lien', detail: "L'adresse imprimée, à coller où vous voulez.", onClick: copier },
+              { titre: 'Copier le lien', detail: "L’adresse imprimée, à coller où vous voulez.", onClick: copier },
               { titre: histoOuvert ? "Masquer l'historique" : "Voir l'historique", detail: 'Chaque changement de destination, avec sa date et son auteur.', onClick: () => setHistoOuvert((v) => !v) },
             ] }]}
           />
@@ -426,7 +426,7 @@ export default function EcranQr({ user, etablissement }) {
   if (etat.statut === 'erreur') {
     return (
       <div className="pile-tete">
-        <p className="phrase" data-ton="danger">Les QR codes n'ont pas pu être lus. Vérifiez la connexion puis réessayez.</p>
+        <p className="phrase" data-ton="danger">Nous n’avons pas pu lire les QR codes. Vérifiez votre connexion puis réessayez.</p>
         <Btn onClick={lire}>Réessayer</Btn>
       </div>
     );
@@ -437,7 +437,7 @@ export default function EcranQr({ user, etablissement }) {
     <div style={sq.page} data-ecran-qr="">
       <div className="pile-tete">
         <p className="phrase" style={{ flex: '1 1 320px' }}>
-          Chaque QR imprimé mène à une adresse qui ne change jamais. Vous choisissez ici où elle conduit, sans réimprimer.
+          Changez la destination sans réimprimer le QR code. Son adresse reste la même.
         </p>
         {peutCreer && espace && <Btn variant="primary" onClick={() => setFenetre({ type: 'nouveau' })}>Créer un lien</Btn>}
         {peutCreer && !espace && <Btn variant="primary" onClick={() => setFenetre({ type: 'espace' })}>Créer l'espace de l'établissement</Btn>}
@@ -445,12 +445,12 @@ export default function EcranQr({ user, etablissement }) {
 
       {!espace ? (
         <p className="phrase">
-          <span>Aucun QR permanent pour cet établissement.</span>{!peutCreer && <> <span>Le consultant les met en place.</span></>}
+          <span>Vous n’avez aucun QR permanent pour cet établissement.</span>{!peutCreer && <> <span>Votre consultant peut les mettre en place pour vous.</span></>}
         </p>
       ) : (
         <>
           <div className="bandes">
-            {liens.length === 0 && <p>Aucun lien pour le moment.</p>}
+            {liens.length === 0 && <p>Vous n’avez aucun lien pour le moment.</p>}
             {liens.map((l) => (
               <CarteLien key={l.id} espace={espace} lien={l} etabId={etabId} cartes={cartes} peutModifier={peutModifier} noms={noms}
                 onDestination={(lien) => setFenetre({ type: 'destination', lien })}
@@ -458,7 +458,7 @@ export default function EcranQr({ user, etablissement }) {
             ))}
           </div>
           <div style={{ paddingTop: 10 }}>
-            <Ligne titre="Site de l'établissement" aide="Proposé sur la page qui s'affiche quand un lien est désactivé.">
+            <Ligne titre="Site de l'établissement" aide="Vos clients verront cette option quand ils ouvriront un lien désactivé.">
               <span className="qr-ligne-droite">
                 <span data-no-translate={espace.site_officiel ? '' : undefined}>{espace.site_officiel ? domaineDe(espace.site_officiel) : 'Aucun'}</span>
                 {peutModifier && <Btn onClick={() => setFenetre({ type: 'espace' })}>Modifier</Btn>}

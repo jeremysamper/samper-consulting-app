@@ -39,7 +39,7 @@ export default function SelecteurFiche({ valeur, plats, recettes, onChange, styl
       value={valeur} disabled={disabled} aria-label="Plat de la carte ou fiche technique"
       onChange={(e) => onChange(e.target.value)} style={style} className={className}
     >
-      <option value="">{libelleVide || 'Pas encore relié à une fiche'}</option>
+      <option value="">{libelleVide || 'Vous n’avez pas encore associé de fiche.'}</option>
       {platsParCategorie.map(([categorie, liste]) => (
         <optgroup key={categorie} label={`Carte, ${categorie}`}>
           {liste.map((p) => <option key={p.id} value={`p:${p.id}`}>{p.nom}</option>)}

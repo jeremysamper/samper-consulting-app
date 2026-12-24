@@ -99,7 +99,7 @@ export default function EmpruntPlat({
               <span>Toutes les rubriques, pas seulement {plurielSection(section).toLowerCase()}</span>
             </label>
 
-            {!blocs.length && <div style={st.vide}>Aucun plat servi à cette date ne correspond.</div>}
+            {!blocs.length && <div style={st.vide}>Aucun des plats servis à cette date ne correspond à votre recherche.</div>}
 
             {blocs.map((b) => (
               <div key={b.menu.id}>
@@ -151,7 +151,7 @@ export default function EmpruntPlat({
             </label>
           ) : (
             <div style={{ flex: '1 1 220px', fontSize: 'var(--t2)', color: 'var(--text2)' }}>
-              Le supplément éventuel se règle avec le patron.
+              Si un supplément est prévu, voyez avec le patron pour le régler.
             </div>
           )}
           <Btn onClick={onClose}>Annuler</Btn>

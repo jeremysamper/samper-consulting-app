@@ -32,7 +32,7 @@ const RELATION_ABSENTE = new Set(['42P01', 'PGRST205', 'PGRST202']);
 
 async function lireDocuments(etabId, depuis) {
   const db = dbService.getDb();
-  if (!db?.mapAchatsDocumentFromDB) throw new Error('Lecture indisponible.');
+  if (!db?.mapAchatsDocumentFromDB) throw new Error('La lecture n’est pas disponible pour le moment.');
   const { data, error } = await toutesLesPages((de, a) => supabase
     .from('achats_documents').select('*')
     .eq('etablissement_id', etabId).gte('date_document', depuis)
@@ -76,7 +76,7 @@ export function produitDeHausse(h, { parRef, parLibelle }, produits) {
 
 async function lireEffets(etabId, hausses) {
   const db = dbService.getDb();
-  if (!db?.listProduits || !db?.listRecettes) throw new Error('Lecture indisponible.');
+  if (!db?.listProduits || !db?.listRecettes) throw new Error('La lecture n’est pas disponible pour le moment.');
   const produits = await db.listProduits(etabId, { strict: true }) || [];
   const refs = [...new Set(hausses.map((h) => h.reference).filter(Boolean))];
   const libelles = [...new Set(hausses.map((h) => normalizeName(h.libelle)).filter(Boolean))];

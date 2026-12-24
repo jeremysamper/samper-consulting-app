@@ -7,7 +7,7 @@ import { addDays, isoDate, parseLocalDate } from '../../utils/dateHelpers.js';
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function nomClient(c) {
-  if (!c) return 'Client supprimé';
+  if (!c) return 'Le client a été supprimé.';
   return [c.prenom, c.nom].filter(Boolean).join(' ') || 'Sans nom';
 }
 

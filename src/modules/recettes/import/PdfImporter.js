@@ -131,7 +131,7 @@ function extractRecipe(lines) {
   }
 
   if (recipe.ingredients.length === 0 && recipe.etapes.length === 0) return null;
-  if (recipe.ingredients.length === 0) recipe._warnings.push('Aucun ingrédient détecté');
+  if (recipe.ingredients.length === 0) recipe._warnings.push('Nous n’avons détecté aucun ingrédient.');
   return { recipe, hasTitle };
 }
 

@@ -69,8 +69,8 @@ export default function BandeauDemo() {
     <div ref={bande} className="demo-bandeau" role="region" aria-label="Démo" data-bandeau-demo="">
       {tablette
         ? <span>Code de démo : <span data-no-translate>1357</span></span>
-        : <span>{etroit ? 'Démo' : 'Démo, données fictives'}</span>}
-      <select value={role} onChange={(e) => changer(e.target.value)} aria-label="Voir l'app en tant que">
+        : <span>{etroit ? 'Démo' : 'Vous utilisez des données fictives pour la démonstration.'}</span>}
+      <select value={role} onChange={(e) => changer(e.target.value)} aria-label="Voir l’application en tant que">
         {ROLES_DEMO.map((r) => <option key={r.role} value={r.role}>{r.libelle}</option>)}
       </select>
       <button type="button" className="demo-bandeau-suite" onClick={() => setService(true)}>Service à blanc</button>

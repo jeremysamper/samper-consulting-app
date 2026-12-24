@@ -211,7 +211,7 @@ export default function VerifierLecture({
               {/* Chaque champ manquant dans son nœud : la phrase reste au glossaire. */}
               {manque.length
                 ? <>À saisir avant d’enregistrer&nbsp;: {manque.map((m, i) => <React.Fragment key={m}>{i ? ', ' : ''}<span>{m}</span></React.Fragment>)}. Le document et sa photo sont déjà gardés.</>
-                : illisible ? 'Montant illisible : écrivez par exemple 454.50.' : 'Le document et sa photo sont déjà gardés.'}
+                : illisible ? 'Nous n’avons pas pu lire le montant. Écrivez-le en chiffres, par exemple 454.50.' : 'Le document et sa photo sont déjà gardés.'}
             </p>
             <Btn variant="primary" onClick={enregistrer} disabled={!peutEnregistrer}>{busy ? 'Enregistrement…' : 'Enregistrer'}</Btn>
           </div>

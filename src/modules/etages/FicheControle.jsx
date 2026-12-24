@@ -39,22 +39,22 @@ const ACTIONS_JOURNAL = {
   derogation: 'Dérogation de la direction',
 };
 const MESSAGES = {
-  soumettre: 'Contrôle envoyé à la validation.',
+  soumettre: 'Votre contrôle a été envoyé pour validation.',
   conforme: 'Contrôle conforme.',
   non_conforme: 'Contrôle non conforme.',
   bloquer: 'Contrôle mis en attente.',
   debloquer: 'Contrôle repris.',
   rouvrir: 'Contrôle à refaire.',
-  annuler: 'Contrôle annulé.',
-  deroger: "Dérogation enregistrée. La chambre n'est plus bloquée par ce contrôle.",
+  annuler: 'Le contrôle a été annulé.',
+  deroger: "Votre dérogation est enregistrée. Ce contrôle ne bloque plus la chambre.",
 };
 // Après ces gestes, la fiche se ferme : le contrôle est parti ou terminé.
 const FERMER_APRES = ['soumettre', 'conforme', 'non_conforme', 'annuler', 'deroger'];
-const TITRES_MOTIF = { bloquer: 'Motif de l\'attente', annuler: 'Motif de l\'annulation', deroger: 'Motif de la dérogation' };
+const TITRES_MOTIF = { bloquer: 'Motif de l\'attente', annuler: 'Motif de l’annulation', deroger: 'Motif de la dérogation' };
 const AIDES_MOTIF = {
   bloquer: 'Le motif est écrit au journal du contrôle.',
   annuler: 'Le motif est écrit au journal du contrôle.',
-  deroger: "La chambre n'est plus bloquée par ce contrôle. Le motif est écrit au journal.",
+  deroger: "Ce contrôle ne bloque plus la chambre. Vous retrouverez le motif dans le journal.",
 };
 
 export default function FicheControle({ controle: c, chambre, etabId, user, gere = false, inspecte = false, onModifier, onApres, onClose }) {
@@ -137,9 +137,9 @@ export default function FicheControle({ controle: c, chambre, etabId, user, gere
   const apres = (r, cle) => {
     if (r?.error) { notify(r.error, 'error'); return false; }
     if (r?.resultat === 'conflit') {
-      notify(r.par ? `Déjà changé par ${nomPersonne(r.par)}. L'écran est à jour.` : "Déjà changé. L'écran est à jour.", 'info');
+      notify(r.par ? `${nomPersonne(r.par)} a déjà fait cette modification. Vous voyez la dernière version à l’écran.` : "La modification a déjà été faite. Vous voyez la dernière version à l’écran.", 'info');
     } else {
-      notify(cle === 'non_conforme' && c.interventionId ? 'Contrôle non conforme. La chambre est à reprendre.' : MESSAGES[cle], 'success');
+      notify(cle === 'non_conforme' && c.interventionId ? 'Le contrôle a révélé un problème. Une nouvelle intervention est nécessaire dans cette chambre.' : MESSAGES[cle], 'success');
     }
     journal.reload();
     onApres?.();
@@ -182,7 +182,7 @@ export default function FicheControle({ controle: c, chambre, etabId, user, gere
     const r = await deposerPhotoControle({ etabId, controle: c, fichier });
     setEnCours('');
     if (r.error) notify(r.error, 'error');
-    else { notify('Photo ajoutée.', 'success'); onApres?.(); }
+    else { notify('Votre photo a été ajoutée.', 'success'); onApres?.(); }
   };
   const retirerPhoto = async () => {
     setEnCours('photo');
@@ -190,7 +190,7 @@ export default function FicheControle({ controle: c, chambre, etabId, user, gere
     const r = await retirerPhotoControle(c);
     setEnCours('');
     if (r.error) notify(r.error, 'error');
-    else { notify('Photo retirée.', 'success'); onApres?.(); }
+    else { notify('Votre photo a été retirée.', 'success'); onApres?.(); }
   };
 
   const etat = etatChecklist(points);
@@ -203,7 +203,7 @@ export default function FicheControle({ controle: c, chambre, etabId, user, gere
   const pied = motifPour ? (
     <>
       <button type="button" style={{ ...st.secondaire, marginRight: 'auto' }} onClick={() => setMotifPour(null)} disabled={occupe}>Revenir</button>
-      <button type="button" style={st.primaire} onClick={() => { const m = motif.trim(); if (!m) { notify('Un motif est demandé.', 'warning'); return; } faireGeste(motifPour, m); }} disabled={occupe}>
+      <button type="button" style={st.primaire} onClick={() => { const m = motif.trim(); if (!m) { notify('Indiquez le motif pour continuer.', 'warning'); return; } faireGeste(motifPour, m); }} disabled={occupe}>
         {LIBELLES_GESTES_CONTROLE[motifPour]}
       </button>
     </>
@@ -286,7 +286,7 @@ export default function FicheControle({ controle: c, chambre, etabId, user, gere
                 </span>
               )}
             </div>
-            {!etat.total && <Vide>Ce contrôle n'a pas de point à cocher.</Vide>}
+            {!etat.total && <Vide>Vous n’avez aucun point à cocher pour ce contrôle.</Vide>}
             {sections.map((s, i) => (
               <div key={`${s.titre}-${i}`} style={f.section}>
                 {s.titre && <div style={f.sectionTitre}>{s.titre}</div>}
@@ -343,8 +343,8 @@ export default function FicheControle({ controle: c, chambre, etabId, user, gere
               <div style={h.sousTitre}>Photo</div>
               {c.photoChemin && (lien
                 ? <img src={lien} alt="Photo du contrôle" style={f.photo} />
-                : <span style={h.detail}>Chargement de la photo…</span>)}
-              {!c.photoChemin && <span style={h.detail}>{c.photoRequise ? 'Ce contrôle demande une photo.' : 'Pas de photo.'}</span>}
+                : <span style={h.detail}>Nous chargeons la photo…</span>)}
+              {!c.photoChemin && <span style={h.detail}>{c.photoRequise ? 'Ce contrôle demande une photo.' : 'Vous n’avez pas ajouté de photo.'}</span>}
               {remplir && (
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                   <input ref={champPhoto} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" capture="environment" style={{ display: 'none' }} onChange={choisirPhoto} />
@@ -360,7 +360,7 @@ export default function FicheControle({ controle: c, chambre, etabId, user, gere
 
           {manques.length > 0 && (
             <div style={f.manques} role="note">
-              <span style={{ fontWeight: 'var(--g2)' }}>{decisionPrincipale === 'soumettre' ? 'À compléter avant l\'envoi :' : 'À compléter avant de valider :'}</span>
+              <span style={{ fontWeight: 'var(--g2)' }}>{decisionPrincipale === 'soumettre' ? 'À compléter avant l’envoi :' : 'À compléter avant de valider :'}</span>
               {manques.map((m) => <span key={m}>{m}</span>)}
             </div>
           )}
@@ -373,7 +373,7 @@ export default function FicheControle({ controle: c, chambre, etabId, user, gere
           <div>
             <div style={h.sousTitre}>Historique</div>
             {journal.status === 'loading' && <div style={h.detail}>Chargement…</div>}
-            {journal.status !== 'loading' && !journal.rows.length && <div style={h.detail}>Rien pour l'instant.</div>}
+            {journal.status !== 'loading' && !journal.rows.length && <div style={h.detail}>Rien pour l’instant.</div>}
             {journal.rows.map((l) => (
               <div key={l.id} style={f.ligneJournal}>
                 <span style={{ ...h.detail, fontVariantNumeric: 'tabular-nums' }} data-no-translate>{dateHeureZurich(l.at)}</span>
@@ -435,7 +435,7 @@ export function NouveauControle({ chambre, etabId, equipe = [], peutDesignerVali
     });
     setEnCours(false);
     if (res?.error) { setErreur(res.error); return; }
-    notify(`Contrôle créé pour la chambre ${chambre.numero}.`, 'success');
+    notify(`Retrouvez le nouveau contrôle de la chambre ${chambre.numero}.`, 'success');
     onClose();
   };
 
@@ -499,7 +499,7 @@ export function NouveauControle({ chambre, etabId, equipe = [], peutDesignerVali
       <div style={st.options}>
         {option(bloque, setBloque, 'Bloque la chambre', "Chambre prête seulement si le contrôle est conforme.")}
         {option(doubleValidation, setDoubleValidation, 'Double validation', 'Une personne remplit et envoie, une autre valide.')}
-        {option(photo, setPhoto, 'Photo demandée', 'Le contrôle ne se valide pas sans photo.')}
+        {option(photo, setPhoto, 'Photo demandée', 'Ajoutez une photo pour valider ce contrôle.')}
       </div>
       {erreur && <div style={h.erreur} role="alert">{erreur}</div>}
     </Fenetre>

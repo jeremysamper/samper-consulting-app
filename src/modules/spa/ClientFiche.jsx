@@ -81,11 +81,12 @@ export default function ClientFiche({
         brut
         sousTitre={(
           <>
-            {client.archive && <span>Fiche archivée</span>}
-            {client.archive && (ans !== null || depuis) && <span>, </span>}
+
             {ans !== null && <><span data-no-translate>{ans}</span> <span>ans</span></>}
             {ans !== null && depuis && <span>, </span>}
             {depuis && <><span>client depuis</span> <span data-no-translate>{depuis}</span></>}
+            {client.archive && (ans !== null || depuis) && <span>. </span>}
+            {client.archive && <span>La fiche a été archivée.</span>}
           </>
         )}
         volet
@@ -153,7 +154,7 @@ export default function ClientFiche({
           )}
           {client.consentementMarketing
             ? <Mention icone={MailCheck} ton="bien">Accepte les e-mails</Mention>
-            : <Mention icone={Mail}>{client.desinscritAt ? 'Désinscrit des e-mails' : "Pas d'accord e-mail"}</Mention>}
+            : <Mention icone={Mail}>{client.desinscritAt ? 'Désinscrit des e-mails' : "Pas d’accord e-mail"}</Mention>}
           {nbAbsences > 0 && <Etat ton="danger"><span data-no-translate>{nbAbsences}</span> <span>{nbAbsences > 1 ? 'absences' : 'absence'}</span></Etat>}
         </div>
 
@@ -215,9 +216,9 @@ export default function ClientFiche({
           >
             Parcours des séances
           </TitreSection>
-          {seances.status === 'error' && <Encart ton="danger">Historique non lu. Vérifiez la connexion.</Encart>}
+          {seances.status === 'error' && <Encart ton="danger">Nous n’avons pas pu récupérer l’historique. Vérifiez votre connexion.</Encart>}
           {seances.status === 'ready' && !historique.length && (
-            <p className="spa-note">Aucune séance. Les comptes rendus des soins s&apos;affichent ici.</p>
+            <p className="spa-note">Aucune séance pour le moment. Vous retrouverez ici les comptes rendus de vos soins.</p>
           )}
           {historique.map((sc, i) => {
             const ouvert = deplie === sc.id || (deplie === null && i === 0);
@@ -273,7 +274,7 @@ export default function ClientFiche({
           >
             Bons cadeaux
           </TitreSection>
-          {bons.status === 'ready' && !bonsTries.length && <p className="spa-note">Aucun bon émis.</p>}
+          {bons.status === 'ready' && !bonsTries.length && <p className="spa-note">Vous n’avez aucun bon émis.</p>}
           <div style={{ display: 'grid', gap: 24, paddingTop: 6 }}>
             {bonsTries.map((b) => (
               <BonCarte key={b.id} bon={b} aujourdhui={aujourdhui} compact onBasculer={() => basculerBon(b)} />

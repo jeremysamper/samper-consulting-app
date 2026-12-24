@@ -19,8 +19,8 @@ import {
 export const TABLE_PUBLICATIONS = 'planning_publications';
 // Rôles par défaut de user_peut_gerer('planning', ...) dans la politique.
 export const ROLES_PUBLIER = ['consultant', 'patron', 'resp_cuisine', 'gouvernante'];
-export const REFUS_SEMAINE_PASSEE = 'Cette semaine est passée : elle ne se publie plus.';
-export const REFUS_SANS_CHANGEMENT = 'Aucun changement depuis la dernière publication de cette semaine.';
+export const REFUS_SEMAINE_PASSEE = 'Cette semaine est passée. Vous ne pouvez plus publier son planning.';
+export const REFUS_SANS_CHANGEMENT = 'Vous n’avez apporté aucun changement depuis la dernière publication de cette semaine.';
 
 const refus = (message, code, hint = null) => Object.assign(new Error(message), { code, hint });
 const profilDe = (db, uid) => (db.profiles || []).find((p) => p.id === uid) || null;

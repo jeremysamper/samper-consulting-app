@@ -55,13 +55,13 @@ async function lire(etabId, { force = false } = {}) {
 // pour la reprise d'un autre établissement (lot 02 du panel), qui écrit par le
 // même chemin : même requête, mêmes messages, même cache.
 export async function ecrireBlocMaison(etabId, bloc, valeur) {
-  if (!etabId || !COLONNES[bloc]) return { error: 'Réglage inconnu.' };
+  if (!etabId || !COLONNES[bloc]) return { error: 'Nous n’avons pas reconnu ce réglage.' };
   const { data, error } = await supabase.from(TABLES[bloc])
     .upsert({ etablissement_id: etabId, [COLONNES[bloc]]: versBase[bloc](valeur) }, { onConflict: 'etablissement_id' })
     .select().single();
   if (error) {
     console.error('[reglages_maison] écriture', error);
-    return { error: error.code === '42501' ? "Ce réglage est réservé à la direction." : "L'enregistrement a échoué. Réessayez." };
+    return { error: error.code === '42501' ? "Seule la direction peut modifier ce réglage." : "Vos modifications n’ont pas été enregistrées. Réessayez dans un instant." };
   }
   // Seul le bloc écrit change : le reste de la ligne connue est gardé.
   const avant = cache.get(etabId)?.ligne || {};

@@ -67,7 +67,7 @@ export default function SaisieGroupee({
     const segments = batchSegments();
     if (segments.some(s => !s.debut || !s.fin)) { alertLegacy('Renseignez le créneau (début et fin).'); return; }
     const dates = buildBatchDates();
-    if (dates.length === 0) { alertLegacy('Aucune date ne correspond. Vérifiez la période et les jours choisis.'); return; }
+    if (dates.length === 0) { alertLegacy('Aucune date ne correspond à vos critères. Vérifiez la période et les jours choisis.'); return; }
 
     const ouverture = batchOuvertureRef.current;
     setBatchSaving(true);
@@ -112,7 +112,7 @@ export default function SaisieGroupee({
       }
 
       if (toCreate.length === 0) {
-        notifyLegacy(skipped > 0 ? `Aucun horaire créé. Conflits ignorés : ${skipped}.` : 'Aucun horaire à créer.', 'warning');
+        notifyLegacy(skipped > 0 ? `Aucun horaire n’a été créé. Le nombre de conflits ignorés est de ${skipped}.` : 'Vous n’avez aucun horaire à créer.', 'warning');
         setBatchSaving(false);
         return;
       }
@@ -136,11 +136,11 @@ export default function SaisieGroupee({
       let msg = `Horaires créés : ${createdShifts.length}.`;
       if (idsToRemove.size > 0) msg += ` Horaires remplacés : ${idsToRemove.size}.`;
       if (skipped > 0) msg += ` Conflits ignorés : ${skipped}.`;
-      if (absents.size > 0) msg += ` Jours d'absence sautés : ${absents.size}.`;
+      if (absents.size > 0) msg += ` Jours d’absence sautés : ${absents.size}.`;
       notifyLegacy(msg, 'success');
       if (batchOuvertureRef.current === ouverture) setShowBatchModal(false);
     } catch (err) {
-      notifyLegacy('Enregistrement impossible. ' + messageErreur(err, 'planning'), 'error');
+      notifyLegacy(`Nous n’avons pas pu enregistrer les données en une fois. ${messageErreur(err, 'planning')}`, 'error');
     } finally {
       setBatchSaving(false);
     }
@@ -302,8 +302,8 @@ export default function SaisieGroupee({
               </div>
               <div className="cases cases--une">
                 {[
-                  { v: 'skip', label: 'Ignorer', desc: 'Ne crée pas les créneaux qui se chevauchent' },
-                  { v: 'replace', label: 'Écraser', desc: 'Remplace seulement le créneau chevauché' },
+                  { v: 'skip', label: 'Ignorer', desc: 'Les créneaux qui en chevauchent d’autres ne seront pas créés.' },
+                  { v: 'replace', label: 'Écraser', desc: 'Seul le créneau qui chevauche le nouveau sera remplacé.' },
                 ].map(opt => (
                   <label key={opt.v}>
                     <input type="radio" name="batchConflictMode" value={opt.v} checked={batchConflictMode === opt.v} onChange={() => setBatchConflictMode(opt.v)} />

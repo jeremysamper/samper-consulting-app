@@ -22,7 +22,7 @@ export async function imprimerBon(bon, maison) {
   } catch (e) {
     console.error('[bons cadeaux] pdf', e);
     fenetre?.close();
-    notify("Le bon n'a pas pu être produit. Réessayez.", 'error');
+    notify("Nous n’avons pas pu créer le bon. Réessayez dans un instant.", 'error');
   }
 }
 
@@ -61,7 +61,7 @@ export function imprimerEtiquetteBon(bon) {
         lancerImpressionPage(jeton);
       } catch (e) {
         console.error('[bons cadeaux] étiquette, impression Android', e);
-        notify("L'étiquette n'a pas pu être produite. Réessayez.", 'error');
+        notify("Nous n’avons pas pu créer l’étiquette. Réessayez dans un instant.", 'error');
       } finally {
         etiquetteEnPreparation = false;
       }
@@ -77,7 +77,7 @@ export function imprimerEtiquetteBon(bon) {
           navigator.share({ files: [fichier], title: `Bon cadeau ${bon.code}` }).catch((e) => {
             if (e?.name === 'AbortError') return; // feuille refermée par la personne
             console.warn('[bons cadeaux] étiquette, partage', e);
-            notify("L'étiquette n'a pas pu s'ouvrir. Réessayez.", 'error');
+            notify("Nous n’avons pas pu ouvrir l’étiquette. Réessayez dans un instant.", 'error');
           });
           return;
         }
@@ -100,7 +100,7 @@ export function imprimerEtiquetteBon(bon) {
     } catch (e) {
       console.error('[bons cadeaux] étiquette', e);
       fenetre?.close();
-      notify("L'étiquette n'a pas pu être produite. Réessayez.", 'error');
+      notify("Nous n’avons pas pu créer l’étiquette. Réessayez dans un instant.", 'error');
     }
   })();
 }
@@ -127,7 +127,7 @@ export async function partagerBon(bon, maison) {
   } catch (e) {
     if (e?.name === 'AbortError') return; // partage refermé par la personne
     console.error('[bons cadeaux] partage', e);
-    notify("Le bon n'a pas pu être partagé. Imprimez-le ou envoyez son code par SMS.", 'error');
+    notify("Nous n’avons pas pu partager le bon. Imprimez-le ou envoyez son code par SMS.", 'error');
   }
 }
 

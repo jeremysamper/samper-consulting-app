@@ -146,11 +146,11 @@ function Raison({ groupe }) {
     case 'menu_a_definir': return 'Menu à définir';
     case 'menu_a_composer': return 'Menu à composer';
     case 'choix_a_cocher': return 'Choix du client à cocher';
-    case 'aucun_plat': return 'Aucun plat servi à cette date';
+    case 'aucun_plat': return 'Vous n’avez aucun plat servi à cette date.';
     default:
       return (
         <>
-          <span>Pas encore choisi :</span>{' '}
+          <span>Il vous reste à choisir</span>{' '}
           {groupe.manque.map((m, i) => (
             <span key={`${i}:${m.rubrique}`}>
               {i ? ', ' : ''}<span>{m.rubrique}</span>{m.vege && <>, <span>version végétarienne</span></>}
@@ -190,7 +190,7 @@ function Contenu({ synthese, onOuvrir }) {
   if (!compte.groupes) {
     return (
       <section className="bandeau">
-        <p className="phrase" data-synthese-vide="">Aucun groupe réservé sur cette période.</p>
+        <p className="phrase" data-synthese-vide="">Vous n’avez aucun groupe réservé sur cette période.</p>
         <Annules n={compte.annules} />
       </section>
     );
@@ -209,7 +209,7 @@ function Contenu({ synthese, onOuvrir }) {
             libelle={pluriel(compte.plats, 'plat', 'plats différents')}
           />
         ) : (
-          <CarteRepere data-repere="plats" Icone={Utensils} texte="Aucun plat compté" />
+          <CarteRepere data-repere="plats" Icone={Utensils} texte="Aucun plat n’a été compté." />
         )}
         {compte.aCompleter ? (
           <CarteRepere
@@ -273,7 +273,7 @@ export default function SyntheseGroupes({
           </p>
         )}
         {etat === 'chargement' && <p className="phrase">Lecture en cours</p>}
-        {etat === 'indisponible' && <p className="phrase" data-ton="danger" data-synthese-indisponible="">Cette période n'a pas pu être lue.</p>}
+        {etat === 'indisponible' && <p className="phrase" data-ton="danger" data-synthese-indisponible="">Nous n’avons pas pu récupérer cette période.</p>}
         {synthese && <Contenu synthese={synthese} onOuvrir={onOuvrir} />}
       </div>
     </div>

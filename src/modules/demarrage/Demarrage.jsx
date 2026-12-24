@@ -51,7 +51,7 @@ export default function Demarrage({ user, etablissement, setPage }) {
       const e = await lireMiseEnRoute(etabId);
       setEtat({ status: 'ready', etabId, ...e });
     } catch (err) {
-      setEtat((prec) => ({ ...prec, status: 'error', erreur: messageErreur(err, 'mise en route', "La mise en route n'a pas pu être lue.") }));
+      setEtat((prec) => ({ ...prec, status: 'error', erreur: messageErreur(err, 'mise en route', "Nous n’avons pas pu afficher les étapes de la mise en route.") }));
     }
   }, [etabId]);
 
@@ -79,7 +79,7 @@ export default function Demarrage({ user, etablissement, setPage }) {
   };
 
   const terminer = () => {
-    if (etat.registre?.length && !confirmLegacy("L'exemple restera chargé et la mise en route ne sera plus proposée. Terminer quand même ?")) return;
+    if (etat.registre?.length && !confirmLegacy("Terminer la mise en route ? Vous garderez les exemples. Jouanet ne proposera plus cette étape.")) return;
     agir('termine', async () => {
       await marquerEtapes(etabId, ['termine']);
       if (typeof setPage === 'function') setPage('dashboard');
@@ -92,14 +92,14 @@ export default function Demarrage({ user, etablissement, setPage }) {
 
   const charger = () => agir('exemple', async () => {
     const { echecs } = await chargerExemple(etabId);
-    notify(echecs ? "Une partie de l'exemple n'a pas été chargée. Réessayez." : "L'exemple est chargé.", echecs ? 'warning' : 'success');
+    notify(echecs ? "Une partie de l’exemple n’a pas pu être chargée. Vous pouvez réessayer." : "Les données d’exemple sont prêtes. Vous pouvez les découvrir.", echecs ? 'warning' : 'success');
   });
 
   const effacer = () => {
-    if (!confirmLegacy("Effacer les recettes, la carte et les produits d'exemple ? Ce que vous avez saisi reste en place.")) return;
+    if (!confirmLegacy("Supprimer les recettes, la carte et les produits d’exemple ? Vos propres données seront conservées.")) return;
     agir('exemple', async () => {
       const { restes } = await effacerExemple(etabId);
-      notify(restes ? "Une partie de l'exemple est utilisée ailleurs et reste en place." : "L'exemple est effacé.", restes ? 'warning' : 'success');
+      notify(restes ? "Vous utilisez déjà une partie de l’exemple ailleurs. Nous avons conservé ces éléments." : "Les données d’exemple ont été supprimées.", restes ? 'warning' : 'success');
     });
   };
 
@@ -125,20 +125,20 @@ export default function Demarrage({ user, etablissement, setPage }) {
       <header>
         <div style={s.numero} data-no-translate>{etablissement?.nom || ''}</div>
         <h2 style={s.titre}>Mise en route</h2>
-        <p style={s.intro}>Cinq étapes, un ou deux gestes chacune.</p>
+        <p style={s.intro}>Comptez une ou deux actions pour chacune des cinq étapes.</p>
       </header>
 
       {lu && (
         <section style={s.configuration} aria-labelledby="demarrage-configuration">
           <div style={{ minWidth: 0, flex: '1 1 280px' }}>
             <h3 id="demarrage-configuration" style={s.etapeTitre}>Configurer l'établissement</h3>
-            <p style={s.texte}>{configuree ? 'Configuration faite, modifiable à tout moment.' : "Priorités, modules et espaces, en moins de cinq minutes. Vous pouvez reprendre plus tard."}</p>
+            <p style={s.texte}>{configuree ? 'Tout est prêt. Vous pouvez modifier vos réglages à tout moment.' : "En moins de cinq minutes, choisissez vos priorités, modules et espaces. Vous pouvez reprendre plus tard."}</p>
           </div>
           <Btn variant={configuree ? undefined : 'primary'} onClick={() => setParcours(true)}>{configuree ? 'Revoir' : 'Commencer ou reprendre'}</Btn>
         </section>
       )}
 
-      {etat.status === 'loading' && <p style={s.info} aria-live="polite">Chargement de la mise en route…</p>}
+      {etat.status === 'loading' && <p style={s.info} aria-live="polite">Nous chargeons la mise en route…</p>}
       {etat.status === 'error' && (
         <div style={s.erreur} role="alert">
           <span>{etat.erreur}</span>
@@ -148,7 +148,7 @@ export default function Demarrage({ user, etablissement, setPage }) {
 
       {pret && etat.termine && (
         <div style={s.termine}>
-          <span>La mise en route de cet établissement est terminée.</span>
+          <span>Vous avez terminé la mise en route de cet établissement.</span>
           {typeof setPage === 'function' && <Btn small onClick={() => setPage('dashboard')}>Tableau de bord</Btn>}
         </div>
       )}
@@ -164,7 +164,7 @@ export default function Demarrage({ user, etablissement, setPage }) {
               ))}
               .
             </p>
-            {!consultant && <p style={s.texte}>Réglé par votre consultant.</p>}
+            {!consultant && <p style={s.texte}>Votre consultant a fait ce réglage pour vous.</p>}
             <div style={s.actions}>
               {consultant && <Btn onClick={() => ouvrirCompte('parametres')}>Ouvrir les réglages</Btn>}
               {!faites.has('etablissement') && (
@@ -176,8 +176,8 @@ export default function Demarrage({ user, etablissement, setPage }) {
           </Etape>
 
           <Etape numero={2} titre="Recettes" fait={faites.has('recettes')}>
-            <p style={s.texte}>Photographiez vos fiches ou importez un fichier Excel ou PDF. Vous relisez avant d&apos;enregistrer.</p>
-            <p style={s.texte}>Une fiche suffit pour cocher l'étape.</p>
+            <p style={s.texte}>Ajoutez une photo de vos fiches, un fichier Excel ou un PDF. Vérifiez le résultat avant d’enregistrer.</p>
+            <p style={s.texte}>Ajoutez une seule fiche pour valider cette étape.</p>
             <div style={s.actions}>
               <Btn variant={principale === 'recettes' ? 'primary' : undefined} onClick={() => setImportOuvert(true)}>Importer des fiches</Btn>
               {peutOuvrir('cartes') && <Btn onClick={() => setPage('cartes')}>Ouvrir Cartes & Recettes</Btn>}
@@ -186,26 +186,26 @@ export default function Demarrage({ user, etablissement, setPage }) {
           </Etape>
 
           <Etape numero={3} titre="Catalogue" fait={faites.has('catalogue')}>
-            <p style={s.texte}>Un produit suffit. Dans le catalogue : Importer, puis Fichier Excel.</p>
+            <p style={s.texte}>Un seul produit suffit. Dans le catalogue, choisissez « Importer », puis « Fichier Excel ».</p>
             <div style={s.actions}>
               {peutOuvrir('catalogue')
                 ? <Btn variant={principale === 'catalogue' ? 'primary' : undefined} onClick={() => setPage('catalogue')}>Ouvrir le catalogue</Btn>
-                : <span style={s.texte}>Le catalogue n'est pas activé pour cet établissement.</span>}
+                : <span style={s.texte}>Le catalogue n’est pas activé pour votre établissement.</span>}
               <Btn onClick={() => modele('modele-catalogue.xlsx')}>Modèle Excel du catalogue</Btn>
             </div>
           </Etape>
 
           <Etape numero={4} titre="Planning" fait={faites.has('planning')}>
-            <p style={s.texte}>Un horaire suffit. Dans le planning : Faire le planning, puis la semaine suivante.</p>
+            <p style={s.texte}>Un seul horaire suffit. Dans le planning, choisissez « Faire le planning », puis la semaine suivante.</p>
             <div style={s.actions}>
               {peutOuvrir('planning')
                 ? <Btn variant={principale === 'planning' ? 'primary' : undefined} onClick={() => setPage('planning')}>Ouvrir le planning</Btn>
-                : <span style={s.texte}>Le planning n'est pas activé pour cet établissement.</span>}
+                : <span style={s.texte}>Le planning n’est pas activé pour votre établissement.</span>}
             </div>
           </Etape>
 
           <Etape numero={5} titre="Données d'exemple" fait={faites.has('exemple')} dernier>
-            <p style={s.texte}>Douze recettes, une carte et trente produits. Vous pouvez les effacer sans toucher à vos données.</p>
+            <p style={s.texte}>Testez Jouanet avec douze recettes, une carte et trente produits. Vous pourrez retirer ces exemples sans perdre vos données.</p>
             <div style={s.actions}>
               {etat.registre?.length
                 ? <Btn variant="danger" disabled={enCours === 'exemple'} onClick={effacer}>Effacer l'exemple</Btn>
@@ -219,7 +219,7 @@ export default function Demarrage({ user, etablissement, setPage }) {
       {pret && !etat.termine && (
         <footer style={s.pied}>
           <Btn disabled={enCours === 'termine'} onClick={terminer}>Terminer la mise en route</Btn>
-          <span style={s.texte}>Retire « Mise en route » du tableau de bord.</span>
+          <span style={s.texte}>Vous pouvez retirer « Mise en route » de votre tableau de bord.</span>
         </footer>
       )}
 

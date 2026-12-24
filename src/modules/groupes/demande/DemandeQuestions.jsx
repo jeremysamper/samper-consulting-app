@@ -80,7 +80,7 @@ function Reponse({ q, d, onPoser, onRepondre }) {
             onChange={(n) => onPoser({ budget: n ? { min: n, max: n, par: 'personne' } : null })}
           />
           <span>CHF par personne</span>
-          <Mots libelle={q.sujet} choix={[{ id: 'aucun', label: 'Pas de budget fixé' }]} valeur={d.reponses.budget?.[0] || null} onChange={(v) => { onRepondre('budget', v ? [v] : []); if (v && d.budget) onPoser({ budget: null }); }} />
+          <Mots libelle={q.sujet} choix={[{ id: 'aucun', label: 'Vous n’avez pas encore fixé de budget.' }]} valeur={d.reponses.budget?.[0] || null} onChange={(v) => { onRepondre('budget', v ? [v] : []); if (v && d.budget) onPoser({ budget: null }); }} />
         </span>
       );
     case 'allergies':

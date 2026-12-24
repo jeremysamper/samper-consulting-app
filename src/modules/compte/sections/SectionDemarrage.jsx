@@ -32,7 +32,7 @@ export default function SectionDemarrage({ user, permissions, etablissement }) {
         <select
           value={valeur}
           onChange={(e) => ecrirePreference('demarrage', e.target.value)}
-          aria-label="Ouvrir l'app sur"
+          aria-label="Ouvrir l’application sur"
           style={{ ...fst.champ, maxWidth: 420 }}
         >
           {options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}

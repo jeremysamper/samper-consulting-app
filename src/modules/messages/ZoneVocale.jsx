@@ -38,7 +38,7 @@ export default function ZoneVocale({ enregistreur, destinataire, cible }) {
       <span style={sm.vocalColonne}>
         <BulleVocale src={enreg?.url} duree={enreg?.duree} cible={cible} />
         <span style={sm.vocalAide}>
-          Seuls vous et <span data-no-translate>{prenom}</span> pourrez l'écouter.
+          Seuls vous et <span data-no-translate>{prenom}</span> pourrez l’écouter.
         </span>
       </span>
     );
@@ -53,12 +53,12 @@ export default function ZoneVocale({ enregistreur, destinataire, cible }) {
   } else if (etat === 'refus') {
     etatTexte = (
       <span style={sm.vocalTexte}>
-        Micro refusé. Autorisez-le dans les réglages du navigateur.
+        Pour utiliser le micro, autorisez son accès dans les réglages de votre navigateur.
       </span>
     );
     actions = <Btn variant="ghost" onClick={abandonner} style={bouton}>Fermer</Btn>;
   } else {
-    etatTexte = <span style={sm.vocalTexte}>Enregistrement impossible sur cet appareil.</span>;
+    etatTexte = <span style={sm.vocalTexte}>Vous ne pouvez pas faire d’enregistrement sur cet appareil.</span>;
     actions = <Btn variant="ghost" onClick={abandonner} style={bouton}>Fermer</Btn>;
   }
 

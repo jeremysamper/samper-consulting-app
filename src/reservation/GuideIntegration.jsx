@@ -21,39 +21,39 @@ import './soin.css';
 const SITES = [
   {
     id: 'wordpress', nom: 'WordPress',
-    lien: 'Sélectionnez le bloc Bouton, cliquez sur l\'icône de lien et collez l\'adresse.',
-    page: 'Modifier la page, bouton « + », bloc « HTML personnalisé » : collez le code, puis « Mettre à jour ».',
-    site: 'Installez l\'extension gratuite « WPCode », puis Code Snippets, Header & Footer : collez le code dans la zone « Footer » et enregistrez.',
+    lien: 'Sélectionnez le bloc Bouton, cliquez sur l’icône de lien et collez l’adresse.',
+    page: 'Modifiez la page. Touchez « + », puis « HTML personnalisé ». Collez le code et cliquez sur « Mettre à jour ».',
+    site: 'Installez l’extension gratuite WPCode. Ouvrez Code Snippets › Header & Footer. Collez le code dans « Footer » et enregistrez.',
   },
   {
     id: 'wix', nom: 'Wix',
-    lien: 'Cliquez sur le bouton, puis sur l\'icône de lien : « Adresse web », collez l\'adresse. C\'est la solution conseillée sur Wix.',
-    page: 'Ajouter (+), « Intégrer du code », « Intégrer HTML » : « Saisir le code », collez le code de la réservation dans une page, puis agrandissez le cadre (environ 750 px de haut).',
-    site: 'Paramètres du site, « Code personnalisé » : « + Ajouter du code », collez le code, « Toutes les pages », emplacement « Corps : fin ». Demande un forfait Premium avec nom de domaine.',
+    lien: 'Sur Wix, sélectionnez le bouton puis l’icône de lien. Choisissez « Adresse web » et collez l’adresse. C’est la méthode conseillée.',
+    page: 'Ouvrez Ajouter (+) › Intégrer du code › Intégrer HTML. Cliquez sur « Saisir le code ». Collez le code de réservation. Réglez la hauteur à environ 750 px.',
+    site: 'Forfait Premium et nom de domaine requis. Ouvrez Paramètres du site › Code personnalisé › + Ajouter du code. Collez le code. Choisissez « Toutes les pages », puis « Corps : fin ».',
   },
   {
     id: 'squarespace', nom: 'Squarespace',
-    lien: 'Modifiez le bouton, champ « Lien » : collez l\'adresse.',
+    lien: 'Modifiez le bouton, champ « Lien » : collez l’adresse.',
     page: 'Modifier la page, « Ajouter un bloc », bloc « Code » : collez le code.',
-    site: 'Outils du site, « Injection de code » (Code Injection), zone « Footer » : collez le code et enregistrez. Demande un forfait payant.',
+    site: 'Forfait payant requis. Ouvrez Outils du site › Injection de code (Code Injection). Collez le code dans « Footer » et enregistrez.',
   },
   {
     id: 'webflow', nom: 'Webflow',
-    lien: 'Sélectionnez le bouton, réglages de l\'élément, « Link » en URL : collez l\'adresse, puis « Publish ».',
+    lien: 'Sélectionnez le bouton. Dans ses réglages, choisissez Link › URL. Collez l’adresse et cliquez sur « Publish ».',
     page: 'Ajouter (+), élément « Code Embed » : collez le code, « Save & Close », puis « Publish ».',
-    site: 'Site settings, « Custom code », zone « Footer code » : collez le code, « Save », puis « Publish ».',
+    site: 'Ouvrez Site settings › Custom code. Collez le code dans « Footer code ». Cliquez sur « Save », puis « Publish ».',
   },
   {
     id: 'jimdo', nom: 'Jimdo',
-    lien: 'Modifiez le bouton et choisissez un lien vers une adresse web externe : collez l\'adresse.',
-    page: 'Jimdo Creator : « Ajouter un élément », « Widget/HTML », collez le code. Sur Jimdo Dolphin, utilisez le lien sur un bouton.',
-    site: 'Jimdo Creator : Paramètres, « Modifier l\'en-tête » (Edit Head), collez le code. Sur Jimdo Dolphin, utilisez le lien.',
+    lien: 'Modifiez le bouton et choisissez un lien vers une adresse web externe : collez l’adresse.',
+    page: 'Sur Jimdo Creator, ouvrez Ajouter un élément › Widget/HTML. Collez le code. Sur Dolphin, reliez le bouton à l’adresse.',
+    site: 'Dans Jimdo Creator, collez le code sous Paramètres › Modifier l’en-tête (Edit Head). Sur Dolphin, utilisez le lien.',
   },
   {
     id: 'mesure', nom: 'Site sur mesure',
-    lien: 'Sur le bouton ou le lien du menu : href vers l\'adresse de réservation.',
-    page: 'Collez le code à l\'endroit voulu dans le HTML de la page.',
-    site: 'Collez le code une fois, juste avant la balise </body> du gabarit commun à toutes les pages.',
+    lien: 'Sur le bouton ou le lien du menu : href vers l’adresse de réservation.',
+    page: 'Collez le code à l’endroit voulu dans le HTML de la page.',
+    site: 'Collez le code une seule fois avant </body> dans le modèle commun à toutes les pages.',
   },
 ];
 
@@ -113,7 +113,7 @@ export default function GuideIntegration() {
       <div className="pub soin guide" data-theme="light">
         <main>
           <EnTete titre="Lien incomplet" />
-          <p className="pub-bande pub-phrase">Ouvrez le lien d'installation envoyé par le spa, tel quel.</p>
+          <p className="pub-bande pub-phrase">Ouvrez le lien d’installation envoyé par le spa, tel quel.</p>
         </main>
       </div>
     );
@@ -129,16 +129,16 @@ export default function GuideIntegration() {
           nom={spa?.nom}
           titre={spa ? 'Installer la réservation en ligne' : null}
           sous={spa?.nom ? 'Installer la réservation en ligne' : null}
-          message="Pour la personne qui gère le site internet du spa. Trois façons de faire, de la plus simple à la plus complète. La première se fait en deux minutes, sans rien installer."
+          message="Trois méthodes pour ajouter la réservation au site du spa. La première prend deux minutes, sans installation."
         />
         {spa?.ouverte === false && (
-          <p className="pub-bande pub-bande--ciel pub-entre">{lier("Le spa n'a pas encore ouvert sa réservation en ligne. Vous pouvez tout installer dès maintenant : la page indiquera qu'elle est fermée jusqu'à l'ouverture.")}</p>
+          <p className="pub-bande pub-bande--ciel pub-entre">{lier("Vous pouvez déjà tout installer. La page indiquera que les réservations sont fermées jusqu’à leur ouverture.")}</p>
         )}
 
         <section className="pub-bande">
           <Titre>1. Le lien, sur le bouton « Réserver » du site</Titre>
           <Phrase>
-            Copiez ce lien et mettez-le sur le bouton « Réserver » du site, et dans le menu. La réservation s'ouvre dans un nouvel onglet.
+            Ajoutez ce lien au bouton « Réserver » et au menu. La réservation s’ouvrira dans un nouvel onglet.
           </Phrase>
           <p className="guide-code guide-lien" data-no-translate>{lien}</p>
           <div className="pub-gestes">
@@ -147,13 +147,13 @@ export default function GuideIntegration() {
                 lui-même tout lien de la page vers cette réservation. */}
             <button type="button" className="pub-texte" onClick={() => window.open(lien, '_blank', 'noopener')}>Voir la page de réservation</button>
           </div>
-          <p className="pub-note">{lier('Le même lien sert partout : bio Instagram, fiche Google de l\'établissement, signature d\'e-mail.')}</p>
+          <p className="pub-note">{lier('Réutilisez ce lien dans votre bio Instagram, votre fiche Google et votre signature d’e-mail.')}</p>
         </section>
 
         <section className="pub-bande pub-bande--doux">
           <Titre>2. Un bouton prêt à coller</Titre>
           <Phrase>
-            Collez ce code là où le bouton doit apparaître. Il affiche « Réserver un soin » et ouvre la réservation par-dessus le site.
+            Collez le code à l’emplacement du bouton « Réserver un soin ». Il ouvrira la réservation par-dessus la page.
           </Phrase>
           <div className="guide-apercu">
             <span className="pub-note">Aperçu, à essayer :</span>
@@ -165,16 +165,15 @@ export default function GuideIntegration() {
         <section className="pub-bande">
           <Titre>3. La réservation dans une page</Titre>
           <Phrase>
-            Collez ce code dans une page « Réserver » : la réservation s'affiche directement dans la page.
+            Collez ce code dans la page « Réserver » pour y intégrer la réservation.
           </Phrase>
           <Code code={codeIntegre(slug, couleur)} />
         </section>
 
         <section className="pub-bande pub-bande--doux">
-          <Titre>Garder les boutons du site, avec l'ouverture par-dessus</Titre>
+          <Titre>Garder les boutons du site, avec l’ouverture par-dessus</Titre>
           <Phrase>
-            Une fois le lien posé sur vos boutons (étape 1), collez aussi ce code une seule fois, en bas du site
-            (« pied de page » ou « footer »). Rien ne change à l'écran, mais vos boutons ouvriront la réservation par-dessus le site.
+            Après l’étape 1, collez ce code une fois en pied de page (« footer »). Vos boutons garderont leur apparence et ouvriront la réservation sur le site.
           </Phrase>
           <Code code={codeLiens(slug, couleur)} />
         </section>
@@ -197,7 +196,7 @@ export default function GuideIntegration() {
         </section>
 
         <p className="pub-rang pub-note guide-fin">
-          Pour toute question, répondez à l'e-mail du spa qui vous a transmis ce guide.
+          Pour toute question, répondez à l’e-mail du spa qui vous a transmis ce guide.
         </p>
       </main>
     </div>

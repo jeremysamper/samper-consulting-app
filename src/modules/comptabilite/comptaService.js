@@ -29,7 +29,7 @@ const PAGE = 1000;
 const RETRY_MIN_MS = 4000;
 const RETRY_MAX_MS = 30000;
 
-export const MESSAGE_ABSENTE = 'La comptabilité n\'est pas encore activée sur la base de données.';
+export const MESSAGE_ABSENTE = 'La comptabilité n’est pas encore activée sur la base de données.';
 
 export function messageCompta(error, { salaires = false } = {}) {
   console.error('[comptabilité] erreur Supabase', error);
@@ -37,12 +37,12 @@ export function messageCompta(error, { salaires = false } = {}) {
   if (RELATION_ABSENTE.has(code)) return MESSAGE_ABSENTE;
   if (code === '42501') {
     return salaires
-      ? 'Seuls le patron et le consultant peuvent saisir les salaires.'
-      : 'Seule une personne qui règle les factures peut enregistrer ces chiffres.';
+      ? 'Seuls le patron et le consultant peuvent renseigner les salaires.'
+      : 'Vous pouvez enregistrer ces chiffres si vous avez le droit de régler les factures.';
   }
-  if (code === '23505' && salaires) return 'Cette personne a déjà un salaire sans date de fin : indiquez d\'abord la fin de l\'ancien.';
-  if (code === '23514') return 'Valeur refusée : un montant positif et des dates dans l\'ordre.';
-  return 'Erreur technique. Réessayez ou contactez le support.';
+  if (code === '23505' && salaires) return 'Cette personne a déjà un salaire sans date de fin : indiquez d’abord la fin de l’ancien.';
+  if (code === '23514') return 'Saisissez un montant positif et vérifiez que vos dates sont dans l’ordre.';
+  return 'Nous avons rencontré un problème technique. Vous pouvez réessayer ou contacter le support.';
 }
 
 const nombre = (v) => (v != null && v !== '' && Number.isFinite(Number(v)) ? Number(v) : null);
@@ -363,7 +363,7 @@ export async function lierLigne(ligneId, documentId, mode, userId) {
     rapproche_par: userId || null,
   }).eq('id', ligneId);
   // Index unique sur document_id : la facture a été liée ailleurs entre-temps.
-  if (error && String(error.code) === '23505') return { error: 'Cette facture est déjà rapprochée d\'une autre ligne du relevé.' };
+  if (error && String(error.code) === '23505') return { error: 'Cette facture est déjà rapprochée d’une autre ligne du relevé.' };
   return { error: error ? messageCompta(error) : null };
 }
 
@@ -414,7 +414,7 @@ export async function rapprocher(paires, mode, userId) {
       await legacySB.db.reglerFacturesAchat(aRemettre, null);
     } catch (error) {
       console.error('[comptabilité] remise à régler après un rapprochement en échec', error);
-      return { liees, reglees: regleesIci.size, error: 'Rapprochement impossible, et la facture est restée marquée réglée : corrigez-la dans Factures & achats.' };
+      return { liees, reglees: regleesIci.size, error: 'Le rapprochement a échoué. La facture reste marquée comme réglée. Corrigez son statut dans Factures & achats.' };
     }
   }
   return { liees, reglees: regleesIci.size - aRemettre.length, error: premiereErreur };
@@ -446,7 +446,7 @@ export async function defaireRapprochement(ligne, facture, { remettreARegler = f
     return { error: null };
   } catch (err) {
     console.error('[comptabilité] remise à régler', err);
-    return { error: 'Rapprochement défait, mais la facture n\'a pas pu être remise à régler : corrigez-la dans Factures & achats.' };
+    return { error: 'Rapprochement annulé. Dans Factures & achats, remettez la facture au statut « à régler ».' };
   }
 }
 
@@ -454,7 +454,7 @@ export async function defaireRapprochement(ligne, facture, { remettreARegler = f
 // une ligne rapprochée d'une facture : défaire d'abord.
 export async function supprimerReleve(releveId, lignes) {
   if ((lignes || []).some(l => l.releveId === releveId && l.documentId)) {
-    return { error: 'Ce relevé a des paiements rapprochés : défaites-les d\'abord.' };
+    return { error: 'Des paiements de ce relevé sont déjà rapprochés. Annulez d’abord ces rapprochements.' };
   }
   const { error } = await supabase.from('releves_bancaires').delete().eq('id', releveId);
   return { error: error ? messageCompta(error) : null };

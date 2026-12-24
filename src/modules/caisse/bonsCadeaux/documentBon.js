@@ -65,8 +65,8 @@ export async function construireBonCadeau({ bon, maison }) {
   const qy = H - 26 - cote;
   texte('Code du bon', x, qy + 18, { taille: 8, c: PDF.stone });
   texte(bon.code, x, qy + 38, { taille: 17, police: 'courier' });
-  texte(bon.valable_jusqu_au ? `Valable jusqu'au ${dateCH(bon.valable_jusqu_au)}` : 'Sans limite de validité', x, qy + 56, { taille: 9, c: PDF.stone });
-  texte('Présentez ce bon à la caisse. Il se dépense en une ou plusieurs fois.', x, qy + 74, { taille: 7.5, c: PDF.stone, largeur: qx - x - 12 });
+  texte(bon.valable_jusqu_au ? `Valable jusqu’au ${dateCH(bon.valable_jusqu_au)}` : 'Sans limite de validité', x, qy + 56, { taille: 9, c: PDF.stone });
+  texte('Présentez ce bon en caisse. Vous pouvez l’utiliser en une ou plusieurs fois.', x, qy + 74, { taille: 7.5, c: PDF.stone, largeur: qx - x - 12 });
   if (bon.emis_at) texte(`Émis le ${dateCH(String(bon.emis_at).slice(0, 10))}`, x, qy + 95, { taille: 7.5, c: PDF.stone });
 
   const m = await matriceQr(lienDuBon(bon.code));

@@ -43,7 +43,7 @@ export default function ReperesAchats({ docs, aujourdhui, canRegler, depenses })
   return (
     <div className="ach-reperes" data-achats-reperes="">
       {aucune && (
-        <CarteRepere data-repere="a-regler" Icone={Banknote} texte="Aucune facture enregistrée pour l'instant" />
+        <CarteRepere data-repere="a-regler" Icone={Banknote} texte="Aucune facture n’a été enregistrée pour l’instant." />
       )}
       {r && !aucune && (
         <CarteRepere
@@ -64,12 +64,12 @@ export default function ReperesAchats({ docs, aujourdhui, canRegler, depenses })
           libelle="en retard"
           detail={r.prochaine
             ? <>prochaine le <N>{dateCH(r.prochaine)}</N></>
-            : <>aucune échéance à venir</>}
+            : <>Vous n’avez aucune échéance à venir.</>}
         />
       )}
       {depenses && (
         depenses.montant == null ? (
-          <CarteRepere data-repere="depenses" Icone={ChartLine} texte="aucune facture chiffrée sur 12 mois" />
+          <CarteRepere data-repere="depenses" Icone={ChartLine} texte="Vous n’avez aucune facture chiffrée sur 12 mois." />
         ) : (
           <CarteRepere
             data-repere="depenses"
@@ -109,7 +109,7 @@ function ListeEcheances({ docs, aujourdhui, onSaisirFacture }) {
         </div>
         {aucune ? (
           <div style={st.vide}>
-            <p style={{ margin: 0 }}>Aucune facture enregistrée pour l'instant.</p>
+            <p style={{ margin: 0 }}>Aucune facture n’a été enregistrée pour l’instant.</p>
             {onSaisirFacture && <div style={{ marginTop: 12 }}><Btn onClick={onSaisirFacture}>Saisir la première facture</Btn></div>}
           </div>
         ) : e.lignes.length === 0 ? (

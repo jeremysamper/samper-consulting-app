@@ -62,8 +62,8 @@ export default function AccordsFiche({ fiche, plats = [], boutons = {}, jourBout
             {r.etat === 'libre'
               ? <span className="fv-accord-nom">{a.nom}</span>
               : <span className="fv-accord-nom" data-no-translate="">{r.nom}</span>}
-            {r.etat === 'rupture' && <span className="fv-accord-etat">En rupture aujourd'hui</span>}
-            {r.etat === 'retire' && canEdit && <span className="fv-accord-etat fv-accord-etat--retire">Cette boisson n'est plus à la carte.</span>}
+            {r.etat === 'rupture' && <span className="fv-accord-etat">En rupture aujourd’hui</span>}
+            {r.etat === 'retire' && canEdit && <span className="fv-accord-etat fv-accord-etat--retire">Cette boisson n’est plus à la carte.</span>}
             {a.region && <span className="fv-accord-region">{a.region}</span>}
             {a.alternative && <span className="fv-accord-alt">{a.alternative}</span>}
             {a.notes && <span className="fv-accord-notes">{a.notes}</span>}
@@ -86,7 +86,7 @@ export default function AccordsFiche({ fiche, plats = [], boutons = {}, jourBout
           ))}
         </p>
       )}
-      {!groupeActif ? <p className="fv-vide">Aucun accord renseigné.</p> : enListe ? (
+      {!groupeActif ? <p className="fv-vide">Vous n’avez aucun accord renseigné.</p> : enListe ? (
         groupes.map(g => <div key={g.id} className="fs-famille"><h4 className="fv-sous-titre">{g.label}</h4>{boissons(g.items)}</div>)
       ) : (
         <>

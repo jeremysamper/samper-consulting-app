@@ -117,7 +117,7 @@ function recoverWedgedClient() {
   try { lastReloadAt = Number(sessionStorage.getItem(RELOAD_GUARD_KEY)) || 0; } catch { /* sessionStorage indisponible */ }
   if (Date.now() - lastReloadAt < RELOAD_GUARD_MS) {
     console.warn('[resume] client Supabase toujours figé après un rechargement récent');
-    notifyLegacy('Connexion bloquée. Fermez puis rouvrez l\'application.', 'error');
+    notifyLegacy('Connexion bloquée. Fermez puis rouvrez l’application.', 'error');
     // Pas de second rechargement, mais on ne renonce pas : si le client se
     // débloque après coup, les lectures doivent quand même être rejouées.
     scheduleRetry();

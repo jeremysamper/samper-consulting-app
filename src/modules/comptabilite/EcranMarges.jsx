@@ -128,12 +128,12 @@ export default function EcranMarges({ etabId, user, onRetour }) {
           )}
         </div>
         {lecture.status === 'loading' || lecture.status === 'inactif' ? <p className="phrase">Chargement…</p>
-          : lecture.status === 'error' ? <p className="phrase" data-ton="danger">Lecture des fiches impossible pour l'instant. Nouvel essai en cours.</p>
+          : lecture.status === 'error' ? <p className="phrase" data-ton="danger">Nous n’avons pas pu récupérer les fiches pour l’instant. Nouvel essai en cours.</p>
             : onglet === 'cartes' ? (
               <OngletCartes cartes={cartes} calcul={calculCarte} />
             ) : (
               <section data-onglet-fiches="">
-                {!fiches.length && <p className="phrase">{recherche ? 'Aucune fiche ne correspond.' : 'Aucune fiche avec un prix de vente.'}</p>}
+                {!fiches.length && <p className="phrase">{recherche ? 'Aucune fiche ne correspond à votre recherche.' : 'Vous n’avez aucune fiche avec un prix de vente.'}</p>}
                 {fiches.length > 0 && (
                   <div className="compta-marges--fiches">
                     <EnTete colonnes={['Coût par portion', 'Food cost', 'Marge par portion']} />
@@ -163,8 +163,8 @@ export default function EcranMarges({ etabId, user, onRetour }) {
 }
 
 function OngletCartes({ cartes, calcul }) {
-  if (!cartes.length) return <p className="phrase">Aucune carte : rattachez vos plats à une carte dans Cartes & Recettes.</p>;
-  if (!calcul?.plats.length) return <p className="phrase">Aucun plat sur cette carte.</p>;
+  if (!cartes.length) return <p className="phrase">Aucune carte pour le moment. Vous pouvez associer vos plats à une carte dans Cartes & Recettes.</p>;
+  if (!calcul?.plats.length) return <p className="phrase">Vous n’avez pas encore ajouté de plat à cette carte.</p>;
   return (
     <section data-onglet-cartes="">
       <EnTete colonnes={['Prix', 'Coût', 'Food cost', 'Marge']} />
@@ -173,7 +173,7 @@ function OngletCartes({ cartes, calcul }) {
             <div key={l.plat.id} className="compta-marge" data-plat={l.plat.id}>
               <span className="compta-marge-nom">
                 <b style={st.nom} data-no-translate>{l.plat.nom}</b>
-                {l.cout == null && <span style={st.note}>aucune fiche rattachée</span>}
+                {l.cout == null && <span style={st.note}>Vous n’avez aucune fiche rattachée.</span>}
                 {l.cout != null && l.prix == null && <span style={st.note}>prix à saisir dans le Chiffrage</span>}
                 {l.sourcePrix === 'fiche' && <span style={st.noteDiscrete}>prix de la fiche</span>}
                 {l.nonChiffrees > 0 && <span style={st.note}><span>{l.nonChiffrees}</span> <span>{pluriel(l.nonChiffrees, 'ingrédient sans prix', 'ingrédients sans prix')}</span></span>}

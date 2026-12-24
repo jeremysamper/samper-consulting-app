@@ -135,7 +135,7 @@ export function validerFormats(saisis) {
     const brut = String(s?.prix ?? '').trim();
     if (!libelle && !brut) continue;
     if (!libelle) return { erreur: 'Donnez un nom à chaque format, par exemple 1 dl ou 75 cl.' };
-    if (libelle.length > LIBELLE_FORMAT_MAX) return { erreur: `Le nom d'un format tient en ${LIBELLE_FORMAT_MAX} signes au plus.` };
+    if (libelle.length > LIBELLE_FORMAT_MAX) return { erreur: `Le nom d’un format tient en ${LIBELLE_FORMAT_MAX} signes au plus.` };
     const prix = nombre(brut);
     if (prix == null || prix <= 0) return { erreur: `Indiquez un prix pour le format ${libelle}.` };
     const k = cleLibelle(libelle);

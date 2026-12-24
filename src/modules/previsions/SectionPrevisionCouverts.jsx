@@ -37,7 +37,7 @@ export default function SectionPrevisionCouverts({ etablissement }) {
       <Ligne colonne titre="Sources de la prévision">
         <CaseReglage
           libelle="Compter les hôtes en pension"
-          aide="Dîner en demi-pension, déjeuner et dîner en pension complète. À éteindre si vous saisissez déjà une réservation par hôte sans la relier au séjour."
+          aide="Demi-pension · dîner. Pension complète · déjeuner et dîner. Désactivez cette option si vous réservez déjà pour chaque hôte sans lier le séjour."
           coche={reglages.sources.pension}
           desactive={enCours}
           onChange={ecrire}

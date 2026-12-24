@@ -80,10 +80,10 @@ export function oublierLectures() {
 // à Zurich : l'heure seule ; un autre jour : la date courte et l'heure ; une
 // autre année : la date entière. Sans heure connue : la phrase courte.
 export function libelleDerniereLecture(quand, maintenant = Date.now()) {
-  if (!Number.isFinite(Number(quand)) || !quand) return { texte: 'Lu hors ligne.', valeur: null };
+  if (!Number.isFinite(Number(quand)) || !quand) return { texte: 'Vous consultez ces informations hors ligne.', valeur: null };
   const lu = zurichDateHeure(new Date(Number(quand)).toISOString());
   const jour = zurichDateHeure(new Date(Number(maintenant)).toISOString());
-  if (lu.jour === jour.jour) return { texte: 'Lu hors ligne, dernière lecture à', valeur: lu.heure };
+  if (lu.jour === jour.jour) return { texte: 'Vous êtes hors ligne. Les dernières données disponibles datent de', valeur: lu.heure };
   const date = lu.jour.slice(0, 4) === jour.jour.slice(0, 4) ? lu.date.slice(0, 5) : lu.date;
-  return { texte: 'Lu hors ligne, dernière lecture le', valeur: `${date}, ${lu.heure}` };
+  return { texte: 'Vous êtes hors ligne. Les dernières données disponibles datent du', valeur: `${date}, ${lu.heure}` };
 }

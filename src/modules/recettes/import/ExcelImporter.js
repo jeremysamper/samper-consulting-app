@@ -284,8 +284,8 @@ export function buildFromMapping(rows, headerRowIndex, map, catHint = null) {
     if (!rec._vu.portions) rec._warnings.push('Portions non renseignées, 4 par défaut');
     delete rec._etapesBuffer; delete rec._nuances; delete rec._notes; delete rec._vu;
     const flagged = rec.ingredients.filter(i => i._import.warning).length;
-    if (flagged > 0) rec._warnings.push(`Lignes d'ingrédient à vérifier : ${flagged}`);
-    if (rec.ingredients.length === 0) rec._warnings.push('Aucun ingrédient détecté');
+    if (flagged > 0) rec._warnings.push(`Lignes d’ingrédient à vérifier : ${flagged}`);
+    if (rec.ingredients.length === 0) rec._warnings.push('Nous n’avons détecté aucun ingrédient.');
     return rec;
   });
 }
@@ -463,8 +463,8 @@ function parseFicheTechnique(rows) {
   const flagged = ingredients.filter(i => i._import.warning).length;
   const allerg = litAllergenes(allergenesRaw);
   const warnings = [...allerg._warnAllergenes];
-  if (flagged > 0) warnings.push(`Lignes d'ingrédient à vérifier : ${flagged}`);
-  if (ingredients.length === 0) warnings.push('Aucun ingrédient détecté');
+  if (flagged > 0) warnings.push(`Lignes d’ingrédient à vérifier : ${flagged}`);
+  if (ingredients.length === 0) warnings.push('Nous n’avons détecté aucun ingrédient.');
   // Mieux vaut la valeur par défaut signalée qu'un « 250 portions » lu dans
   // « Rendement : 250 ml » : le champ est modifiable dans l'aperçu d'import.
   if (rendementIllisible) warnings.push('Portions à vérifier (rendement en poids/volume)');
@@ -546,7 +546,7 @@ function parseMultiSheet(wb, XLSX) {
     rec.etapes = rec._etapesBuffer.sort((a, b) => a.ordre - b.ordre).map(e => e.texte);
     delete rec._etapesBuffer;
     const flagged = rec.ingredients.filter(i => i._import.warning).length;
-    if (flagged > 0) rec._warnings.push(`Lignes d'ingrédient à vérifier : ${flagged}`);
+    if (flagged > 0) rec._warnings.push(`Lignes d’ingrédient à vérifier : ${flagged}`);
     return rec;
   });
 }
@@ -655,5 +655,5 @@ export async function parseWorkbook(arrayBuffer) {
     };
   }
 
-  throw new Error('Aucune donnée utilisable dans ce classeur.');
+  throw new Error('Nous n’avons pas trouvé de données utilisables dans ce classeur.');
 }

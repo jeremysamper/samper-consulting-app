@@ -49,7 +49,7 @@ async function ecrireEtablissement(etabId, partiel) {
   const { data, error } = await supabase.from('etablissements').update(partiel).eq('id', etabId).select('id');
   if (error) throw error;
   // La RLS refuse sans erreur : aucune ligne rendue, rien n'a été écrit.
-  if (!data?.length) throw Object.assign(new Error("L'établissement n'a pas été modifié. Cette partie est réservée au consultant."), { lisible: true });
+  if (!data?.length) throw Object.assign(new Error("Seul votre consultant peut modifier cette section. Vos informations restent inchangées."), { lisible: true });
   invalidateBootRead('etablissements:all');
 }
 
@@ -145,7 +145,7 @@ export function usePremiereConfiguration({ user, etablissement, neuf }) {
     setEtat({ enCours: true, erreur: '', conflit: false });
     try {
       const [menu, etab] = await Promise.all([lireMenuFrais(etabId), lireEtablissement(etabId)]);
-      if (!etab) throw new Error("L'établissement n'a pas pu être relu. Réessayez.");
+      if (!etab) throw new Error("Vérification de l’établissement impossible. Réessayez dans un instant.");
       if (!forcer && brouillon.base && empreinte({ menu, etablissement: etab }) !== brouillon.base) {
         setEtat({ enCours: false, erreur: '', conflit: true });
         return false;
@@ -171,7 +171,7 @@ export function usePremiereConfiguration({ user, etablissement, neuf }) {
       return { enAttente };
     } catch (e) {
       console.error('[première configuration] confirmation', e);
-      setEtat({ enCours: false, conflit: false, erreur: e?.lisible ? e.message : "Enregistrement incomplet. Vos choix sont gardés, réessayez." });
+      setEtat({ enCours: false, conflit: false, erreur: e?.lisible ? e.message : "Vos choix sont conservés. Réessayez pour terminer l’enregistrement." });
       return false;
     } finally {
       verrou.current = false;
@@ -185,7 +185,7 @@ export function usePremiereConfiguration({ user, etablissement, neuf }) {
       changer({ base: empreinte({ menu, etablissement: etab }) });
     } catch (e) {
       console.error('[première configuration] relecture', e);
-      setEtat({ enCours: false, conflit: true, erreur: "La relecture a échoué. Réessayez." });
+      setEtat({ enCours: false, conflit: true, erreur: "Nous n’avons pas pu vérifier vos données. Réessayez dans un instant." });
     }
   }, [etabId, changer]);
 

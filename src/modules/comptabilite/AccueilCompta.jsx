@@ -60,7 +60,7 @@ export default function AccueilCompta({
       id: 'jour', libelle: 'Chiffre du jour', Icone: Coins, onClick: () => onOuvrir('jour'),
       etat: absenteVentes ? <>Pas encore activé</>
         : data.ventesJour.status !== 'ready' ? null
-          : jourDuJour ? <><span>Aujourd'hui :</span> <Chf v={jourDuJour.ttc} /></> : <>Pas encore saisi aujourd'hui</>,
+          : jourDuJour ? <><span>Aujourd'hui :</span> <Chf v={jourDuJour.ttc} /></> : <>Pas encore saisi aujourd’hui</>,
     },
     {
       id: 'ventes', libelle: 'Ventes', Icone: TrendingUp, onClick: () => onOuvrir('ventes'),
@@ -94,7 +94,7 @@ export default function AccueilCompta({
         const suite = aDeclarer ? <>, <span>{aDeclarer.periode.libelle}</span> <span>à déclarer</span></> : null;
         if (d.etat.due == null) return <><span>{d.periode.libelle}</span>{suite}</>;
         // Trop peu de jours de ventes : ni montant ni « crédit » (tvaCompta).
-        if (!d.etat.ventesCompletes) return <><span>Chiffre d'affaires incomplet</span>, <span>{d.periode.libelle}</span>{suite}</>;
+        if (!d.etat.ventesCompletes) return <><span>Chiffre d’affaires incomplet</span>, <span>{d.periode.libelle}</span>{suite}</>;
         return d.etat.due < 0
           ? <><span>Crédit de</span> <Chf v={-d.etat.due} /> <span>estimé pour le</span> <span>{d.periode.libelle}</span>{suite}</>
           : <><Chf v={d.etat.due} /> <span>estimés pour le</span> <span>{d.periode.libelle}</span>{suite}</>;
@@ -114,7 +114,7 @@ export default function AccueilCompta({
       etat: etats.achats !== 'ready' ? null : (() => {
         const { tranches, aRegler } = echeancier(data.docs, aujourdhui);
         const retard = tranches.find(t => t.id === 'retard')?.factures.length || 0;
-        if (!aRegler) return (data.docs || []).some(estFacture) ? <>Toutes les factures sont réglées.</> : <>Aucune facture enregistrée pour l'instant.</>;
+        if (!aRegler) return (data.docs || []).some(estFacture) ? <>Toutes les factures sont réglées.</> : <>Aucune facture n’a été enregistrée pour l’instant.</>;
         return <><span>{aRegler}</span> <span>{pluriel(aRegler, 'facture à régler,', 'factures à régler,')}</span> <span>{retard}</span> <span>en retard</span></>;
       })(),
     },

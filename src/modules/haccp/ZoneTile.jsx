@@ -73,7 +73,7 @@ const ZoneTile = ({ zone, last, today, trend, actif, valeur, choix, canWrite, en
 
   // État en mots, à droite.
   let etat;
-  if (!last) etat = <span style={{ color: 'var(--text2)' }}>Pas encore relevé aujourd'hui</span>;
+  if (!last) etat = <span style={{ color: 'var(--text2)' }}>Vous n’avez pas encore fait le relevé aujourd’hui.</span>;
   else if (!duJour) {
     // Un relevé vieux de plusieurs jours se dit en jours, en couleur d'alerte :
     // le chiffre affiché en grand à droite n'est pas la température d'aujourd'hui.

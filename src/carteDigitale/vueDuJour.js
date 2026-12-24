@@ -21,7 +21,7 @@ import { labelAllergene } from '../utils/allergenes.js';
 import { LIBELLES_REGIMES } from './contenu.js';
 
 export const MOT_EPUISE = 'Épuisé';
-export const MENTION_SANS_FICHE = 'Allergènes : demandez à l\'équipe.';
+export const MENTION_SANS_FICHE = 'Allergènes : demandez à l’équipe.';
 export const PREFIXE_ALLERGENES = 'Allergènes : ';
 
 const texte = (v) => String(v ?? '').trim();

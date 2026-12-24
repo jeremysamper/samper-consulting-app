@@ -117,8 +117,8 @@ export function PanneauCcnt({ constats, personnes, nomDe, pointsMaison = null })
           <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', flex: '1 1 auto', minWidth: 0 }}>
             <Compte n={infractions} un="infraction" plusieurs="infractions" niveau="infraction" />
             <Compte n={attentions} un="point d'attention" plusieurs="points d'attention" niveau="attention" />
-            {aDire && infractions === 0 && <span style={{ fontSize: 'var(--t2)', color: 'var(--text2)' }}>Aucune infraction</span>}
-            {!aDire && <span style={{ fontSize: 'var(--t2)', color: 'var(--text2)' }}>Aucun point à signaler sur la période affichée.</span>}
+            {aDire && infractions === 0 && <span style={{ fontSize: 'var(--t2)', color: 'var(--text2)' }}>Vous n’avez aucune infraction.</span>}
+            {!aDire && <span style={{ fontSize: 'var(--t2)', color: 'var(--text2)' }}>Vous n’avez aucun point à signaler sur la période affichée.</span>}
           </div>
         </div>
         {aDire && <div><Btn aria-expanded={deplie} onClick={() => setOuvert(v => !v)}>{deplie ? 'Masquer le détail' : 'Voir le détail'}</Btn></div>}

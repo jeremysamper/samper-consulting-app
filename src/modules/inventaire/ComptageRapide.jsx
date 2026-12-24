@@ -260,8 +260,8 @@ export default function ComptageRapide({
       {visibles.length === 0 && recentes.length === 0 && (
         <p className="phrase" style={{ paddingTop: 14 }}>
           {toutes.length === 0
-            ? 'Aucun produit dans cette zone.'
-            : filtre === 'a_compter' ? 'Tout est compté dans cette zone.' : 'Aucun produit ne correspond.'}
+            ? 'Vous n’avez aucun produit dans cette zone.'
+            : filtre === 'a_compter' ? 'Tout est compté dans cette zone.' : 'Nous n’avons pas trouvé de produit correspondant à votre recherche.'}
         </p>
       )}
 

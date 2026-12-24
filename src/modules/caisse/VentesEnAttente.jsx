@@ -24,9 +24,9 @@ import { ecarterEncaissement, syncPendingEncaissements } from '../../services/of
 const chf = (n) => (Math.round(Number(n || 0) * 100) / 100).toFixed(2);
 
 const CONFIRMATIONS = {
-  attente: "Cette vente n'a pas reçu de numéro. Si vous l'écartez, le ticket redevient ouvert et l'argent reçu reste à encaisser.",
-  refuse: "Reprenez d'abord le ticket et encaissez-le. Écarter cette vente de l'appareil ?",
-  deja_encaisse: "Vérifiez d'abord que ce ticket n'a été payé qu'une fois. Écarter cette vente de l'appareil ?",
+  attente: "Vente sans numéro. Si vous l’écartez, le ticket se rouvre. Il faudra enregistrer la somme déjà reçue.",
+  refuse: "Reprenez d’abord le ticket et encaissez-le. Écarter cette vente de l’appareil ?",
+  deja_encaisse: "Vérifiez d’abord que ce ticket n’a été payé qu’une fois. Écarter cette vente de l’appareil ?",
 };
 
 export default function VentesEnAttente({ file, peutEcarter = false, nomTable = null }) {
@@ -47,7 +47,7 @@ export default function VentesEnAttente({ file, peutEcarter = false, nomTable = 
 
   return (
     <GroupeListe
-      titre="Ventes en attente d'envoi" data-caisse-ventes-attente=""
+      titre="Ventes en attente d’envoi" data-caisse-ventes-attente=""
       outils={<Btn variant="ghost" disabled={enCours || !enLigne || attentes === 0} onClick={envoyer} style={st.btn44}>Envoyer maintenant</Btn>}
     >
         {file.map((e, i) => {
@@ -72,7 +72,7 @@ export default function VentesEnAttente({ file, peutEcarter = false, nomTable = 
                     <span style={st.point} aria-hidden="true" />
                     <span>
                       <span>Déjà encaissée, ticket n°</span> <span style={st.num} data-no-translate>{e.numero || ''}</span><span>.</span>{' '}
-                      <span>Vérifiez qu'elle n'a été payée qu'une fois.</span>
+                      <span>Vérifiez qu’elle n’a été payée qu’une fois.</span>
                     </span>
                   </span>
                 )}

@@ -80,18 +80,18 @@ export default function SectionReglagesMep({ etablissement }) {
     const { error } = await req;
     if (error) {
       console.error('[mep_modeles] écriture', error);
-      notify(String(error.code) === '42501' ? 'Les modèles se règlent par la direction de la maison.' : "Le modèle n'a pas pu être enregistré. Réessayez.", 'error');
+      notify(String(error.code) === '42501' ? 'La direction de votre établissement peut régler les modèles.' : "Nous n’avons pas pu enregistrer le modèle. Réessayez dans un instant.", 'error');
       return false;
     }
-    notify('Modèle enregistré.', 'success');
+    notify('Le modèle a été enregistré.', 'success');
     modeles.relire();
     return true;
   };
 
   const supprimerModele = async (m) => {
-    if (!confirmLegacy('Supprimer ce modèle ? Les listes déjà préparées ne changent pas.')) return;
+    if (!confirmLegacy('Voulez-vous supprimer ce modèle ? Les listes déjà préparées ne changent pas.')) return;
     const { error } = await supabase.from('mep_modeles').delete().eq('id', m.id);
-    if (error) { console.error('[mep_modeles] suppression', error); notify("Le modèle n'a pas pu être supprimé.", 'error'); return; }
+    if (error) { console.error('[mep_modeles] suppression', error); notify("Nous n’avons pas pu supprimer le modèle.", 'error'); return; }
     modeles.relire();
   };
 
@@ -99,14 +99,14 @@ export default function SectionReglagesMep({ etablissement }) {
     <div style={ui.liste} data-section-reglages="mep">
       <Ligne colonne titre="Postes" aide="Pour ranger les listes par poste de cuisine.">
         <ListeTextes label="Nouveau poste" valeurs={reglages.postes} max={30} maxLen={40} placeholder="Garde-manger"
-          desactive={enCours} vide="Aucun poste. Les modèles valent pour toute la cuisine." onChange={ecrirePostes} />
+          desactive={enCours} vide="Vous n’avez pas défini de poste. Vos modèles s’appliquent donc à toute la cuisine." onChange={ecrirePostes} />
       </Ligne>
       <Ligne colonne titre="Modèles de liste" aide="Listes types à réutiliser.">
         {modeles.status === 'loading' && <EtatModule status="loading" />}
         {modeles.status === 'error' && <EtatModule status="error" />}
         {modeles.status === 'ready' && (
           <div>
-            {modeles.modeles.length === 0 && <p style={st.note}>Aucun modèle pour le moment.</p>}
+            {modeles.modeles.length === 0 && <p style={st.note}>Vous n’avez aucun modèle pour le moment.</p>}
             {modeles.modeles.map((m) => (
               <Rangee
                 key={m.id} data-modele-mep="" onClick={() => setEdition(m)} brut titre={m.nom}
@@ -185,7 +185,7 @@ function FenetreModele({ modele, postes, onClose, onSave }) {
       </label>
       <div style={fs.section}>
         <span style={fs.label}>Lignes</span>
-        {m.lignes.length === 0 && <p style={st.note}>Aucune ligne pour le moment.</p>}
+        {m.lignes.length === 0 && <p style={st.note}>Vous n’avez aucune ligne pour le moment.</p>}
         {m.lignes.map((l, i) => (
           <div key={i} style={st.ligneModele}>
             <input type="text" style={{ ...fs.champ, flex: '2 1 200px' }} value={l.label} maxLength={120} aria-label="Préparation" placeholder="Préparation"

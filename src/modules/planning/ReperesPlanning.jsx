@@ -44,7 +44,7 @@ export default function ReperesPlanning({ equipe, heures, mesHeures = null, abse
           detail="aujourd'hui"
         />
       ) : (
-        <CarteRepere data-repere="pointes" Icone={UserCheck} texte="aucun horaire aujourd'hui" />
+        <CarteRepere data-repere="pointes" Icone={UserCheck} texte="Vous n’avez aucun horaire aujourd’hui." />
       )}
       {heures != null ? (
         <CarteRepere
@@ -61,7 +61,7 @@ export default function ReperesPlanning({ equipe, heures, mesHeures = null, abse
           libelle="vos heures prévues cette semaine"
         />
       ) : (
-        <CarteRepere data-repere="heures" Icone={Clock} texte="Aucun horaire pour vous cette semaine" />
+        <CarteRepere data-repere="heures" Icone={Clock} texte="Vous n’avez pas d’horaire prévu cette semaine." />
       )}
       {absents.length ? (
         <CarteRepere
@@ -72,7 +72,7 @@ export default function ReperesPlanning({ equipe, heures, mesHeures = null, abse
           detail={<N>{absents.join(', ')}</N>}
         />
       ) : (
-        <CarteRepere data-repere="absences" Icone={CalendarOff} texte="Aucune absence aujourd'hui" />
+        <CarteRepere data-repere="absences" Icone={CalendarOff} texte="Vous n’avez aucune absence aujourd’hui." />
       )}
     </div>
   );
@@ -92,7 +92,7 @@ export function CartePlanningEquipe({ etats }) {
   return (
     <CarteAvant ton="nuit" className="pl-carte-nuit" data-planning-carte="">
       <div style={st.tete}>
-        <h2 style={{ ...cs.titre, ...st.titre }}>{etats.service === 'soir' ? 'Ce soir' : etats.service === 'midi' ? 'Ce midi' : "L'équipe aujourd'hui"}</h2>
+        <h2 style={{ ...cs.titre, ...st.titre }}>{etats.service === 'soir' ? 'Ce soir' : etats.service === 'midi' ? 'Ce midi' : "L’équipe aujourd’hui"}</h2>
       </div>
       <span style={st.total}>
         <span style={{ ...cs.chiffre, ...st.totalChiffre }} data-no-translate="">{etats.total}</span>

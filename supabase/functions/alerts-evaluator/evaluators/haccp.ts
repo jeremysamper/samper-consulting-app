@@ -90,7 +90,7 @@ export async function evalHaccp(
     return {
       dedupeKey:  `zone:${id}`,
       title:      `Relevé HACCP manquant - ${nom}`,
-      message:    `Aucun relevé enregistré aujourd'hui pour « ${nom} » (attendu avant ${expected_by}).`,
+      message:    `Il manque le relevé de « ${nom} » prévu aujourd’hui avant ${expected_by}.`,
       linkModule: 'haccp',
     };
   });

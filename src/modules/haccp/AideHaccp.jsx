@@ -32,12 +32,12 @@ export default function AideHaccp({ onFermer }) {
             <h3 style={st.titre}>Premiers pas</h3>
             <p style={st.texte}>Le registre HACCP sert de preuve en cas de contrôle.</p>
             <ol style={st.liste}>
-              <li>Relevez la température des frigos aux heures indiquées en haut de l&apos;écran.</li>
+              <li>Relevez la température des frigos aux heures indiquées en haut de l’écran.</li>
               <li>Imprimez une étiquette pour chaque préparation mise en boîte.</li>
             </ol>
-            <p style={st.texte}>Température anormale : choisissez l&apos;action faite et prévenez le chef.</p>
+            <p style={st.texte}>Température anormale : choisissez l’action faite et prévenez le chef.</p>
           </div>
-          <button type="button" data-cadre="" aria-label="Fermer l'aide" style={st.fermer} onClick={onFermer}>
+          <button type="button" data-cadre="" aria-label="Fermer l’aide" style={st.fermer} onClick={onFermer}>
             <X size={20} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>

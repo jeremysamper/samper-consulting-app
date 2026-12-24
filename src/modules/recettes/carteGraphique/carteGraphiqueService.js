@@ -14,14 +14,14 @@ import { traductionPerimee } from './versionsCarte.js';
 
 const MESSAGES = {
   '23505': 'Cette adresse est déjà prise par une autre carte. Changez-la.',
-  '23514': 'Adresse refusée : 3 à 40 signes, lettres minuscules, chiffres et traits d\'union.',
+  '23514': 'Utilisez 3 à 40 caractères pour l’adresse. Choisissez des minuscules, des chiffres ou des traits d’union.',
   '42501': 'Seuls ceux qui gèrent les cartes peuvent modifier la carte interactive.',
 };
 
-export function messageErreur(error, repli = 'L\'enregistrement a échoué. Réessayez.') {
+export function messageErreur(error, repli = 'Vos modifications n’ont pas été enregistrées. Réessayez dans un instant.') {
   // Lot 3 : la contrainte des heures de service dit 23514 comme l'adresse.
   if (error?.code === '23514' && /plages/.test(String(error?.message || ''))) {
-    return 'Heures refusées : 4 plages au plus, avec un début et une fin différents.';
+    return 'Créez jusqu’à 4 plages horaires. Chaque plage doit commencer et finir à des heures différentes.';
   }
   // Lot 4 : une seule version par langue pour une carte.
   if (error?.code === '23505' && /groupe_langue/.test(String(error?.message || ''))) {
@@ -281,6 +281,6 @@ export async function changerQrTable(tableId) {
 }
 
 export function messageErreurQr(error) {
-  if (error?.code === '42501') return 'Seuls ceux qui peuvent modifier le plan de salle changent le QR d\'une table.';
-  return 'Le QR n\'a pas été changé. Réessayez.';
+  if (error?.code === '42501') return 'Seuls ceux qui peuvent modifier le plan de salle changent le QR d’une table.';
+  return 'Le QR n’a pas été changé. Réessayez dans un instant.';
 }

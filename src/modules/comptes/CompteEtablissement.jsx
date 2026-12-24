@@ -82,15 +82,15 @@ export default function CompteEtablissement({ user, etab }) {
   const connectes = appareilsConnectes(postes);
   const gerer = (p) => (
     <BoutonActions
-      id={`appareil-${p.id}`} className="picto" ariaLabel="Gérer l'appareil"
+      id={`appareil-${p.id}`} className="picto" ariaLabel="Gérer l’appareil"
       label={<MoreHorizontal size={20} strokeWidth={1.75} aria-hidden="true" />}
-      titre="Gérer l'appareil" sousTitre={<span data-no-translate="">{p.nom || 'Tablette'}</span>}
+      titre="Gérer l’appareil" sousTitre={<span data-no-translate="">{p.nom || 'Tablette'}</span>}
       sections={[{
         items: [
           { titre: 'Renommer', onClick: () => setFenetre({ type: 'renommer', poste: p }) },
           { titre: 'Comptes affichés', detail: 'Les prénoms proposés sur cet appareil.', onClick: () => setFenetre({ type: 'comptes', poste: p }) },
-          !sessionPin && { titre: 'Renouveler pour 30 jours', detail: "Les 30 jours repartent d'aujourd'hui.", onClick: garde(() => renouveler(p)) },
-          !sessionPin && { titre: 'Déconnecter', detail: "Les prénoms ne s'y affichent plus.", danger: true, onClick: garde(() => setFenetre({ type: 'deconnecter', poste: p })) },
+          !sessionPin && { titre: 'Renouveler pour 30 jours', detail: "Les 30 jours repartent d’aujourd’hui.", onClick: garde(() => renouveler(p)) },
+          !sessionPin && { titre: 'Déconnecter', detail: "Les prénoms ne s’y affichent plus.", danger: true, onClick: garde(() => setFenetre({ type: 'deconnecter', poste: p })) },
         ],
       }]}
     />
@@ -112,7 +112,7 @@ export default function CompteEtablissement({ user, etab }) {
               <dt>Dernière connexion</dt><dd>{acces.derniere_ouverture_le ? <span data-no-translate="">{jour(acces.derniere_ouverture_le)}</span> : 'Aucune'}</dd>
             </dl>
           )}
-          {acces === null && <p className="phrase" style={{ paddingTop: 0 }}>Aucun identifiant. L&apos;équipe en a besoin pour ouvrir l&apos;app sur un appareil de l&apos;établissement.</p>}
+          {acces === null && <p className="phrase" style={{ paddingTop: 0 }}>Créez un identifiant pour que l’équipe puisse ouvrir Jouanet sur les appareils de l’établissement.</p>}
           {acces === null && permis && (
             <Btn variant={role === 'consultant' ? 'ghost' : 'primary'} style={role === 'consultant' ? { marginLeft: -8 } : undefined} onClick={() => setFenetre({ type: 'identifiants' })}>Créer l&apos;identifiant</Btn>
           )}
@@ -126,11 +126,11 @@ export default function CompteEtablissement({ user, etab }) {
 
       {postes && (
         <GroupeListe titre={<Compte titre="Appareils connectés" n={connectes.length} />}>
-          {connectes.length === 0 && <p>Aucun appareil connecté.</p>}
+          {connectes.length === 0 && <p>Vous n’avez aucun appareil connecté.</p>}
           {connectes.map((p) => (
             <Rangee
               key={p.id} brut titre={p.nom || 'Tablette'}
-              detail={<><span>Connecté jusqu&apos;au</span> <span data-no-translate="">{jour(p.expire_le)}</span></>}
+              detail={<><span>Connecté jusqu’au</span> <span data-no-translate="">{jour(p.expire_le)}</span></>}
               droite={poste && String(poste.posteId) === String(p.id) ? <Etat ton="success">Cet appareil</Etat> : null}
               geste={gerer(p)}
             />

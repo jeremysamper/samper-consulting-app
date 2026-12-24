@@ -159,7 +159,7 @@ export function verdictReleve(zone, valeur) {
   let mot;
   if (unite === '°C' || unite === '°F') {
     if (sens === 'haut') mot = 'Trop chaud';
-    else mot = TYPES_CHAUDS.has(zone?.type) ? 'Pas assez chaud' : 'Trop froid';
+    else mot = TYPES_CHAUDS.has(zone?.type) ? 'La température est trop basse.' : 'Trop froid';
   } else {
     mot = sens === 'haut' ? 'Trop haut' : 'Trop bas';
   }

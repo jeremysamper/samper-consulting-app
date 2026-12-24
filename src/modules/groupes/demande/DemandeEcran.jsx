@@ -64,7 +64,7 @@ function Bilan({ d, manquants, connue, onReprendre }) {
   return (
     <>
       <p className="dmg-resume"><Resume d={d} /></p>
-      {d.nom && !d.telephone && !d.email && <p className="phrase" data-ton="warning">Aucun téléphone ni e-mail.</p>}
+      {d.nom && !d.telephone && !d.email && <p className="phrase" data-ton="warning">Vous n’avez ni numéro de téléphone ni adresse e-mail pour ce contact.</p>}
     </>
   );
 }
@@ -273,7 +273,7 @@ export default function DemandeEcran({ demande = null, modele = null, date = nul
     setD(x);
     const bilan = await enregistrer(x);
     if (bilan === 'refusee') {
-      notify("Demande gardée sur cet appareil seulement. Votre rôle ne permet pas de l'enregistrer.", 'error');
+      notify("Demande gardée sur cet appareil seulement. Votre rôle ne permet pas de l’enregistrer.", 'error');
       return null;
     }
     // Table absente : la demande ne vit que sur cet appareil, et l'écran le dit.
@@ -297,7 +297,7 @@ export default function DemandeEcran({ demande = null, modele = null, date = nul
     if (liste.length) { signaler(liste); return; }
     if (!enLigne) {
       const x = await terminer({ statut: 'a_rappeler', suite: 'confirmee', echeanceDate: aujourdhui, echeanceHeure: '' });
-      if (x) { notify("Pas de réseau : le groupe n'est pas encore créé. Confirmez-le au retour du réseau.", 'warning'); onFermer(x); }
+      if (x) { notify("Hors ligne. Pour créer le groupe, confirmez dès que la connexion revient.", 'warning'); onFermer(x); }
       return;
     }
     if (reserves.length && malgreTout !== true) { setAvis(true); return; }
@@ -340,7 +340,7 @@ export default function DemandeEcran({ demande = null, modele = null, date = nul
     const x = await terminer({ statut: 'a_rappeler', rdv, echeanceDate: jour, echeanceHeure: heure || '' });
     if (!x) return;
     if (rdv) { proposer('rdv', x); return; }
-    notify('Rappel noté.', 'success');
+    notify('Le rappel a été noté.', 'success');
     onFermer(x);
   };
   const classer = async ({ motif }) => {
@@ -352,7 +352,7 @@ export default function DemandeEcran({ demande = null, modele = null, date = nul
     const { error } = await supprimer(d.id);
     if (error) { notify(error, 'error'); return; }
     aGarder.current = false;
-    notify('Demande supprimée.', 'success');
+    notify('Votre demande a été supprimée.', 'success');
     onFermer(null);
   };
 
@@ -413,7 +413,8 @@ export default function DemandeEcran({ demande = null, modele = null, date = nul
 
       {avis && (
         <Fenetre
-          id="demande-avis" titre="Confirmer quand même ?" largeur={440} onClose={() => setAvis(false)}
+          // titre-libre : formulation validée par Jérémy, 24.12.2026.
+          id="demande-avis" titre="Voulez-vous confirmer quand même ?" largeur={440} onClose={() => setAvis(false)}
           pied={<Btn variant="primary" onClick={() => confirmer(true)}>Confirmer quand même</Btn>}
         >
           <ul className="dmg-avis">
@@ -423,7 +424,8 @@ export default function DemandeEcran({ demande = null, modele = null, date = nul
       )}
       {aSupprimer && (
         <Fenetre
-          id="demande-supprimer" titre="Supprimer cette demande ?" largeur={440} onClose={() => setASupprimer(false)}
+          // titre-libre : formulation validée par Jérémy, 24.12.2026.
+          id="demande-supprimer" titre="Voulez-vous supprimer cette demande ?" largeur={440} onClose={() => setASupprimer(false)}
           pied={<Btn variant="danger" onClick={effacer}>Supprimer</Btn>}
         >
           <p className="phrase">Suppression définitive.</p>

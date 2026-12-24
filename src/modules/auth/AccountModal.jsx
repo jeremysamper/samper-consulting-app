@@ -98,7 +98,7 @@ function DoubleAuthSection({ disabled }) {
       setCode('');
       setStep({ kind: 'enroll', ...next });
     } catch (err) {
-      if (aliveRef.current) setError(authErrorMessage(err, 'Activation impossible pour le moment.'));
+      if (aliveRef.current) setError(authErrorMessage(err, 'Nous n’avons pas pu terminer l’activation pour le moment.'));
     } finally {
       if (aliveRef.current) setBusy(false);
     }
@@ -124,18 +124,18 @@ function DoubleAuthSection({ disabled }) {
     event.preventDefault();
     setError('');
     if (code.length !== 6) {
-      setError('Le code compte 6 chiffres.');
+      setError('Saisissez les 6 chiffres du code.');
       return;
     }
     setBusy(true);
     try {
       if (step.kind === 'enroll') {
         await authService.verifyTotp(step.id, code);
-        notify('Double authentification activée', 'success');
+        notify('La double authentification a été activée.', 'success');
       } else {
         await verifyWithAnyFactor(factors, step.factorId, code);
         await authService.unenrollFactor(step.factorId);
-        notify('Appareil retiré', 'success');
+        notify('L’appareil a été retiré.', 'success');
       }
       if (!aliveRef.current) return;
       setStep(null);
@@ -144,7 +144,7 @@ function DoubleAuthSection({ disabled }) {
     } catch (err) {
       if (!aliveRef.current) return;
       setCode('');
-      setError(authErrorMessage(err, 'Code incorrect ou expiré. Saisissez le code affiché en ce moment.'));
+      setError(authErrorMessage(err, 'Ce code est incorrect ou a expiré. Saisissez celui qui s’affiche maintenant.'));
     } finally {
       if (aliveRef.current) setBusy(false);
     }
@@ -156,12 +156,12 @@ function DoubleAuthSection({ disabled }) {
     <Ligne
       colonne ancre="double-authentification" titre="Double authentification"
       aide={state === 'ready' && !step && !factors.length
-        ? 'À chaque connexion : votre mot de passe, puis le code affiché sur votre téléphone.'
+        ? 'À chaque connexion, entrez votre mot de passe, puis le code affiché sur votre téléphone.'
         : null}
     >
       {error && <p className="phrase" data-ton="danger" role="alert">{error}</p>}
       {state === 'loading' && <div style={s.texte}>Chargement…</div>}
-      {state === 'error' && <div style={s.texte}>Double authentification indisponible pour le moment.</div>}
+      {state === 'error' && <div style={s.texte}>La double authentification n’est pas disponible pour le moment.</div>}
 
       {state === 'ready' && !step && (
         <>
@@ -186,20 +186,20 @@ function DoubleAuthSection({ disabled }) {
       {step?.kind === 'enroll' && (
         <>
           <div style={s.texte}>
-            Scannez ce code avec votre application d'authentification (Google Authenticator, Microsoft Authenticator, 1Password).
+            Scannez ce code avec votre application d’authentification. Exemples · Google Authenticator, Microsoft Authenticator ou 1Password.
           </div>
           <div style={s.qrWrap}>
             <img src={step.qrCode} alt="Code QR à scanner" width={176} height={176} style={{ display: 'block' }} />
           </div>
-          <div style={s.texte}>Ou saisissez cette clé dans l'application.</div>
+          <div style={s.texte}>Ou saisissez cette clé dans l’application.</div>
           <div style={s.secret} data-no-translate="">{groupSecret(step.secret)}</div>
-          <div style={s.texte}>Puis saisissez le code à 6 chiffres qu'elle affiche.</div>
+          <div style={s.texte}>Puis saisissez le code à 6 chiffres qu’elle affiche.</div>
         </>
       )}
 
       {step?.kind === 'remove' && (
         <div style={s.texte}>
-          Pour confirmer le retrait, saisissez le code affiché par l'un de vos appareils.
+          Pour confirmer le retrait, saisissez le code affiché par l’un de vos appareils.
         </div>
       )}
 
@@ -276,7 +276,7 @@ export default function AccountModal({ user, onSaved, onChangePassword, onOrgani
       return;
     }
     if (nextTel && (!PHONE_PATTERN.test(nextTel) || nextTel.replace(/\D/g, '').length < 6 || nextTel.length > 32)) {
-      setError('Numéro de téléphone invalide : chiffres, espaces et + uniquement.');
+      setError('Pour votre numéro de téléphone, utilisez uniquement des chiffres, des espaces et le signe +.');
       return;
     }
 
@@ -296,9 +296,9 @@ export default function AccountModal({ user, onSaved, onChangePassword, onOrgani
         setSavedTel(nextTel);
         setTel(nextTel);
       }
-      notify('Compte mis à jour', 'success');
+      notify('Votre compte a été mis à jour.', 'success');
     } catch (err) {
-      setError('Enregistrement impossible. ' + messageErreur(err, 'mon compte'));
+      setError(`Vos modifications n’ont pas été enregistrées. ${messageErreur(err, 'mon compte')}`);
     } finally {
       setSaving(false);
     }
@@ -330,7 +330,7 @@ export default function AccountModal({ user, onSaved, onChangePassword, onOrgani
             />
             <span style={fst.remarque}>
               {telState === 'error'
-                ? 'Téléphone indisponible pour le moment.'
+                ? 'Le téléphone n’est pas disponible pour le moment.'
                 : 'Visible par vous, votre patron et le consultant.'}
             </span>
           </label>
@@ -342,7 +342,7 @@ export default function AccountModal({ user, onSaved, onChangePassword, onOrgani
       </form>
 
       {sessionPin ? (
-        <div style={{ ...s.texte, paddingBlock: 12 }} data-session-pin="">Ces réglages se changent depuis votre compte personnel, avec votre mot de passe.</div>
+        <div style={{ ...s.texte, paddingBlock: 12 }} data-session-pin="">Pour modifier ces réglages, ouvrez votre compte personnel avec votre mot de passe.</div>
       ) : (
         <>
           <Ligne colonne titre="E-mail de connexion" aide="Modifiable par le consultant.">
@@ -356,11 +356,11 @@ export default function AccountModal({ user, onSaved, onChangePassword, onOrgani
       {user.role === 'consultant' && !sessionPin && <DoubleAuthSection disabled={saving} />}
       {children}
       {onOrganize && (
-        <Ligne titre="Mon menu" aide="L'ordre des modules dans vos espaces, pour vous seul.">
+        <Ligne titre="Mon menu" aide="L’ordre des modules dans vos espaces, pour vous seul.">
           <Btn onClick={onOrganize} disabled={saving}>Organiser le menu</Btn>
         </Ligne>
       )}
-      <Ligne titre="Session" aide="L'app se ferme sur cet appareil. Il faudra votre mot de passe pour revenir.">
+      <Ligne titre="Session" aide="Jouanet va se fermer. Gardez votre mot de passe à portée de main pour vous reconnecter.">
         <Btn variant="danger" onClick={onLogout} disabled={saving}>Se déconnecter</Btn>
       </Ligne>
     </div>

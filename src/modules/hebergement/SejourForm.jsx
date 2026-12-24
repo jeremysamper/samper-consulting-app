@@ -43,14 +43,14 @@ export default function SejourForm({ sejour, chambres, sejours, tarifs = [], for
 
   const enregistrer = async () => {
     setErreur('');
-    if (!f.nomHote.trim()) { setErreur('Le nom de l\'hôte est obligatoire.'); return; }
-    if (!f.arrivee || !f.depart || f.depart <= f.arrivee) { setErreur('Le départ doit suivre l\'arrivée d\'au moins une nuit.'); return; }
+    if (!f.nomHote.trim()) { setErreur('Indiquez le nom de l’hôte pour continuer.'); return; }
+    if (!f.arrivee || !f.depart || f.depart <= f.arrivee) { setErreur('Le départ doit suivre l’arrivée d’au moins une nuit.'); return; }
     if (conflit) {
       setErreur(`Chambre déjà prise du ${dateCourte(conflit.arrivee)} au ${dateCourte(conflit.depart)} (${conflit.nomHote}).`);
       return;
     }
     const prixNuit = String(f.prixNuit ?? '').trim() === '' ? null : Number(String(f.prixNuit).replace(',', '.'));
-    if (prixNuit != null && !(prixNuit >= 0)) { setErreur('Le prix par nuit convenu doit être un montant positif.'); return; }
+    if (prixNuit != null && !(prixNuit >= 0)) { setErreur('Indiquez un prix positif pour la nuit, selon le tarif convenu.'); return; }
     setEnCours(true);
     const res = await onEnregistrer({
       nom_hote: f.nomHote.trim(),
@@ -112,7 +112,7 @@ export default function SejourForm({ sejour, chambres, sejours, tarifs = [], for
         </Champ>
         <Champ label="Chambre">
           <select style={h.saisie} value={f.chambreId} onChange={champ('chambreId')}>
-            <option value="">Pas encore affectée</option>
+            <option value="">Vous n’avez pas encore attribué de chambre.</option>
             {chambresTriees.map((c) => (
               <option key={c.id} value={c.id} disabled={!libre(c) && c.id !== f.chambreId}>
                 {c.numero}{c.categorie ? ` (${c.categorie})` : ''}{libre(c) ? '' : ' : prise'}

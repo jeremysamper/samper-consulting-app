@@ -126,7 +126,7 @@ function retirerStyle() {
 // pages, répétitions permises). Rend un jeton à passer à lancerImpressionPage.
 export async function preparerImpressionPage(blob, { ordre, onProgress } = {}) {
   const pages = await rendrePages(blob, onProgress);
-  if (!pages.length) throw new Error('aucune page à imprimer');
+  if (!pages.length) throw new Error('Vous n’avez aucune page à imprimer.');
   const suite = (Array.isArray(ordre) && ordre.length ? ordre : pages.map((_, i) => i))
     .filter((i) => Number.isInteger(i) && i >= 0 && i < pages.length);
 

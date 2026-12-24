@@ -30,7 +30,8 @@ export function FenetreDeconnecter({ poste, role, onClose, onFait }) {
   };
   return (
     <Fenetre
-      id="appareil-deconnecter" titre="Déconnecter l'appareil ?" sousTitre={<NomAppareil poste={poste} />} onClose={onClose}
+      // titre-libre : formulation validée par Jérémy, 24.12.2026.
+      id="appareil-deconnecter" titre="Voulez-vous déconnecter l’appareil ?" sousTitre={<NomAppareil poste={poste} />} onClose={onClose}
       pied={(
         <>
           <Btn onClick={onClose}>{enCours ? 'Fermer' : 'Annuler'}</Btn>
@@ -38,7 +39,7 @@ export function FenetreDeconnecter({ poste, role, onClose, onFait }) {
         </>
       )}
     >
-      <div style={st.apercu}>Les prénoms ne s&apos;y affichent plus et les sessions ouvertes par code s&apos;y ferment.</div>
+      <div style={st.apercu}>Les prénoms ne s’y affichent plus et les sessions ouvertes par code s’y ferment.</div>
     </Fenetre>
   );
 }
@@ -117,7 +118,7 @@ export function FenetreComptes({ etablissementId, poste, onClose, onFait }) {
     setEnCours(true);
     try {
       await definirComptesAffiches(poste.id, tous ? null : [...choisis]);
-      notify('Comptes affichés enregistrés.', 'success');
+      notify('Les comptes affichés ont été enregistrés.', 'success');
       onFait();
       if (ouvert.current) onClose();
     } catch (err) {
@@ -139,7 +140,7 @@ export function FenetreComptes({ etablissementId, poste, onClose, onFait }) {
       <div className="cases cases--une">
         <label>
           <input type="checkbox" checked={tous} onChange={(e) => { setTous(e.target.checked); setMessage(null); }} />
-          <span>Tout le monde<span className="cases-aide">Chaque personne de l&apos;établissement qui a un code PIN.</span></span>
+          <span>Tout le monde<span className="cases-aide">Chaque personne de l’établissement qui a un code PIN.</span></span>
         </label>
       </div>
       {!tous && equipe === null && <p className="phrase" role="status">Chargement…</p>}

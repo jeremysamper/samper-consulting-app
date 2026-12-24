@@ -88,18 +88,18 @@ export default function RelierIngredients({ etablissement, produits }) {
     setEnCours(null);
     if (error) {
       console.error('[catalogue] relier', error);
-      notify(String(error.code) === '42501' ? 'Votre rôle ne permet pas de modifier les fiches.' : "Les lignes n'ont pas pu être reliées. Réessayez.", 'error');
+      notify(String(error.code) === '42501' ? 'Votre rôle ne permet pas de modifier les fiches.' : "Nous n’avons pas pu relier les lignes. Réessayez dans un instant.", 'error');
       return;
     }
     const r = Array.isArray(data) ? data[0] : data;
     const n = Number(r?.relies ?? liens.length);
-    if (n < Number(r?.attendus ?? liens.length)) notify("Des lignes ont changé entre-temps, elles n'ont pas été reliées. La liste est relue.", 'warning');
+    if (n < Number(r?.attendus ?? liens.length)) notify("Des lignes ont changé entre-temps, elles n’ont pas été reliées. La liste est relue.", 'warning');
     if (n > 0) notify(`${n} ${n > 1 ? 'lignes reliées' : 'ligne reliée'} à ${produit.nom}.`, 'success');
     relire();
   };
 
   if (status === 'loading') return <Panneau><div style={st.vide}>Chargement…</div></Panneau>;
-  if (status === 'error') return <Panneau style={st.carteVide}><div style={st.vide}>Les fiches n'ont pas pu être lues.</div><Btn variant="ghost" onClick={relire}>Réessayer</Btn></Panneau>;
+  if (status === 'error') return <Panneau style={st.carteVide}><div style={st.vide}>Nous n’avons pas pu récupérer les fiches.</div><Btn variant="ghost" onClick={relire}>Réessayer</Btn></Panneau>;
   if (groupes.length === 0) return <Panneau><div style={st.vide}>Toutes les lignes des fiches sont reliées au catalogue.</div></Panneau>;
 
   return (

@@ -92,11 +92,11 @@ export default function CatalogueReglages({ etablissement, partie = 'prestations
   };
 
   if (!etabId) return null;
-  if (cat.statut === 'chargement') return <p className="phrase">Chargement du catalogue…</p>;
+  if (cat.statut === 'chargement') return <p className="phrase">Nous chargeons le catalogue…</p>;
   if (cat.statut === 'erreur') {
     return (
       <div className="pile-tete">
-        <p className="phrase" data-ton="danger" role="alert">{cat.erreur || "Le catalogue n'a pas pu être lu."}</p>
+        <p className="phrase" data-ton="danger" role="alert">{cat.erreur || "Nous n’avons pas pu récupérer le catalogue."}</p>
         <Btn onClick={cat.relire}>Réessayer</Btn>
       </div>
     );
@@ -127,18 +127,18 @@ export default function CatalogueReglages({ etablissement, partie = 'prestations
   // ── Catégories ──
   const enregistrerCategorie = () => {
     const { v, id } = edition;
-    if (!String(v.nom || '').trim()) { notify('Le nom de la catégorie est obligatoire.', 'warning'); return; }
+    if (!String(v.nom || '').trim()) { notify('Indiquez le nom de la catégorie pour continuer.', 'warning'); return; }
     const champs = { nom: v.nom, famille: v.famille, tvaCodeDefaut: v.tvaCodeDefaut || null };
     puisFermer(id
       ? cat.modifierCategorie(id, champs)
-      : cat.creerCategorie({ ...champs, ordre: categories.reduce((m, c) => Math.max(m, c.ordre || 0), 0) + 1 }), 'Catégorie enregistrée.');
+      : cat.creerCategorie({ ...champs, ordre: categories.reduce((m, c) => Math.max(m, c.ordre || 0), 0) + 1 }), 'La catégorie a été enregistrée.');
   };
 
   // ── Prestations ──
   const enregistrerPrestation = () => {
     const { v, id } = edition;
-    if (!String(v.nom || '').trim()) { notify('Le nom de la prestation est obligatoire.', 'warning'); return; }
-    if (!UNITES.some((u) => u.id === v.unite)) { notify("Choisissez l'unité de la prestation.", 'warning'); return; }
+    if (!String(v.nom || '').trim()) { notify('Indiquez le nom de la prestation pour continuer.', 'warning'); return; }
+    if (!UNITES.some((u) => u.id === v.unite)) { notify("Choisissez l’unité de la prestation.", 'warning'); return; }
     const champs = {
       nom: v.nom, description: v.description, categorieId: v.categorieId || null, prixIndicatif: v.prixIndicatif,
       unite: v.unite, quantiteLien: v.quantiteLien || null, genre: v.genre || 'prestation',
@@ -148,7 +148,7 @@ export default function CatalogueReglages({ etablissement, partie = 'prestations
       const memes = cat.prestations.filter((p) => (p.categorieId || null) === champs.categorieId);
       champs.ordre = memes.reduce((m, p) => Math.max(m, p.ordre || 0), 0) + 1;
     }
-    puisFermer(id ? cat.modifierPrestation(id, champs) : cat.creerPrestation(champs), 'Prestation enregistrée.');
+    puisFermer(id ? cat.modifierPrestation(id, champs) : cat.creerPrestation(champs), 'La prestation a été enregistrée.');
   };
   const ouvrirPrestation = (p) => ouvrir('prestation', { ...p, prixIndicatif: p.prixIndicatif ?? '' });
   const dupliquer = async (p) => {
@@ -172,8 +172,8 @@ export default function CatalogueReglages({ etablissement, partie = 'prestations
   // ── Modèles ──
   const enregistrerModele = () => {
     const { v, id } = edition;
-    if (!String(v.nom || '').trim()) { notify('Le nom du modèle est obligatoire.', 'warning'); return; }
-    puisFermer(cat.modifierModele(id, { nom: v.nom, typeGroupe: v.typeGroupe || null }), 'Modèle enregistré.');
+    if (!String(v.nom || '').trim()) { notify('Indiquez le nom du modèle pour continuer.', 'warning'); return; }
+    puisFermer(cat.modifierModele(id, { nom: v.nom, typeGroupe: v.typeGroupe || null }), 'Le modèle a été enregistré.');
   };
 
   // ── Catalogue de départ ──
@@ -191,9 +191,9 @@ export default function CatalogueReglages({ etablissement, partie = 'prestations
       onDupliquer={edition.type === 'prestation' ? () => dupliquer(cat.prestations.find((p) => p.id === edition.id)) : null}
       onActiver={(oui) => {
         const { id } = edition;
-        if (edition.type === 'categorie') puisFermer(cat.activerCategorie(id, oui), oui ? 'Catégorie réactivée.' : 'Catégorie désactivée.');
-        else if (edition.type === 'prestation') puisFermer(cat.activerPrestation(id, oui), oui ? 'Prestation réactivée.' : 'Prestation désactivée.');
-        else puisFermer(cat.activerModele(id, oui), oui ? 'Modèle réactivé.' : 'Modèle désactivé.');
+        if (edition.type === 'categorie') puisFermer(cat.activerCategorie(id, oui), oui ? 'La catégorie a été réactivée.' : 'La catégorie a été désactivée.');
+        else if (edition.type === 'prestation') puisFermer(cat.activerPrestation(id, oui), oui ? 'La prestation a été réactivée.' : 'La prestation a été désactivée.');
+        else puisFermer(cat.activerModele(id, oui), oui ? 'Le modèle a été réactivé.' : 'Le modèle a été désactivé.');
       }}
     />
   );
@@ -217,9 +217,9 @@ export default function CatalogueReglages({ etablissement, partie = 'prestations
               />
             )}
           />
-        ) : <p className="phrase">Aucune catégorie : les blocs des devis gardent les familles.</p>}
+        ) : <p className="phrase">Vous n’avez pas créé de catégorie. Les blocs de vos devis conservent leurs familles.</p>}
         <Precisions titre="Catégories et TVA">
-          <p>Chaque catégorie donne son taux de TVA à ses lignes. Sans taux, la TVA se choisit dans le devis.</p>
+          <p>Chaque ligne reprend la TVA de sa catégorie. Si le taux manque, choisissez-le dans le devis.</p>
         </Precisions>
         {fenetre}
       </section>
@@ -242,7 +242,7 @@ export default function CatalogueReglages({ etablissement, partie = 'prestations
               );
             })}
           </GroupeListe>
-        ) : <p className="phrase">Aucun modèle pour l&apos;instant.</p>}
+        ) : <p className="phrase">Vous n’avez aucun modèle pour l’instant.</p>}
         <p className="phrase">Pour en créer un : dans un devis, « Plus », puis « Enregistrer comme modèle ».</p>
         {fenetre}
       </div>
@@ -257,8 +257,8 @@ export default function CatalogueReglages({ etablissement, partie = 'prestations
     return (
       <div data-catalogue-devis="" data-cdv-partie="catalogue" data-cdv-depart="">
         <p className="phrase">
-          <span>Le catalogue est vide.</span>{' '}
-          <span>Le catalogue de départ contient cinq catégories et une cinquantaine de prestations. Il reste à compléter les prix et les taux.</span>
+          <span>Votre catalogue est vide.</span>{' '}
+          <span>Le modèle propose cinq catégories et une cinquantaine de prestations. Complétez les prix et les taux.</span>
         </p>
         <div className="regl-gestes">
           <Btn variant="primary" onClick={creerDepart} disabled={enCours}>Créer le catalogue de départ</Btn>
@@ -298,8 +298,8 @@ export default function CatalogueReglages({ etablissement, partie = 'prestations
       </div>
       {filtre === 'actives' && aChiffrer > 0 && (
         <p className="phrase">
-          <span data-no-translate="">{aChiffrer}</span>{' '}
-          <span>{aChiffrer > 1 ? "prestations sans prix. Le prix se saisit dans le devis." : "prestation sans prix. Le prix se saisit dans le devis."}</span>
+          <span>Il manque le prix de</span>{' '}<span data-no-translate="">{aChiffrer}</span>{' '}
+          <span>{aChiffrer > 1 ? 'prestations. Vous pouvez le saisir dans le devis pour chacune d’elles.' : 'prestation. Vous pouvez le saisir dans le devis.'}</span>
         </p>
       )}
       {groupes.map((g) => (
@@ -329,7 +329,7 @@ export default function CatalogueReglages({ etablissement, partie = 'prestations
           />
         </section>
       ))}
-      {!groupes.length && <p className="phrase">Aucune prestation ne correspond.</p>}
+      {!groupes.length && <p className="phrase">Nous n’avons pas trouvé de prestation qui corresponde à votre recherche.</p>}
       {fenetre}
     </div>
   );
@@ -337,9 +337,9 @@ export default function CatalogueReglages({ etablissement, partie = 'prestations
 
 const NOUVEAU = { categorie: 'Nouvelle catégorie', prestation: 'Nouvelle prestation' };
 const EFFET = {
-  categorie: 'Désactivée, elle n\'est plus proposée. Les devis existants ne changent pas.',
-  prestation: 'Désactivée, elle n\'est plus proposée. Les devis existants ne changent pas.',
-  modele: 'Désactivé, il n\'est plus proposé.',
+  categorie: 'Désactivée, elle n’est plus proposée. Les devis existants ne changent pas.',
+  prestation: 'Désactivée, elle n’est plus proposée. Les devis existants ne changent pas.',
+  modele: 'Désactivé, il n’est plus proposé.',
 };
 
 function FenetreEdition({ edition, modifie, enCours, regler, fermer, categories, tva, onEnregistrer, onDupliquer, onActiver }) {
@@ -417,7 +417,7 @@ function FenetreEdition({ edition, modifie, enCours, regler, fermer, categories,
               {onDupliquer && <Btn onClick={onDupliquer} disabled={enCours || modifie}>Dupliquer</Btn>}
               <Btn onClick={() => onActiver(!v.actif)} disabled={enCours || modifie}>{v.actif ? 'Désactiver' : 'Réactiver'}</Btn>
             </div>
-            <p style={{ ...sf.remarque, margin: 0 }}>{modifie ? 'Enregistrez ou annulez d\'abord vos changements.' : EFFET[type]}</p>
+            <p style={{ ...sf.remarque, margin: 0 }}>{modifie ? 'Enregistrez ou annulez d’abord vos changements.' : EFFET[type]}</p>
           </div>
         )}
       </div>

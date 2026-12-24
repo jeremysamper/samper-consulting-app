@@ -120,9 +120,9 @@ export function construireEtatInventaire({
       sansPiece = true;
       qteRecue = stockActuel;
       valeurAchat = stockActuel * (Number(l.prixUnit) || 0);
-      sources.push(`Aucune pièce : prix de l'inventaire ${(Number(l.prixUnit) || 0).toFixed(2)} CHF/${l.unite}, à remplacer par la facture`);
+      sources.push(`Il manque le justificatif. Remplacez le prix d’inventaire de ${(Number(l.prixUnit) || 0).toFixed(2)} CHF/${l.unite} par celui de la facture.`);
     }
-    if (nonConverties) sources.push(`${nonConverties} ligne${nonConverties > 1 ? 's' : ''} d'achat en unité non convertible, hors calcul`);
+    if (nonConverties) sources.push(`${nonConverties} ligne${nonConverties > 1 ? 's' : ''} d’achat en unité non convertible, hors calcul`);
     if (!compte) sources.push(`Non compté au ${dateFin} : stock compté à 0`);
     else if (!maison && qteRecue - stockActuel < -0.0005) sources.push('Stock supérieur aux entrées : pièce manquante ou comptage à revoir');
 

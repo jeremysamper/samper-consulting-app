@@ -122,7 +122,7 @@ export default function VitrineFiches({
     <>
       {rien && q && (
         <p className="cf-vide">
-          Aucune fiche ne correspond à «&nbsp;<span data-no-translate="">{String(recherche || '').trim()}</span>&nbsp;».
+          Nous n’avons trouvé aucune fiche correspondant à « <span data-no-translate="">{String(recherche || '').trim()}</span> ».
         </p>
       )}
       {rien && !q && (
@@ -131,10 +131,10 @@ export default function VitrineFiches({
         <div className="cf-vide" data-vide-fiches="">
           <p style={{ margin: 0 }}>
             {!canFiches
-              ? 'Aucune recette pour cet établissement.'
+              ? 'Vous n’avez pas encore de recette pour cet établissement.'
               : importParPhoto
-                ? "Aucune fiche. Photographiez vos fiches papier ou importez un fichier Excel."
-                : "Aucune fiche. Importez le modèle Excel ou touchez « Ajouter », puis « Nouvelle fiche »."}
+                ? "Vous n’avez pas encore de fiche. Vous pouvez photographier vos fiches papier ou importer un fichier Excel."
+                : "Pour votre première fiche, importez le modèle Excel ou touchez « Ajouter », puis « Nouvelle fiche »."}
           </p>
           {canFiches && onImporter && (
             <div style={{ marginTop: 12 }}><Btn onClick={onImporter}>Importer des fiches</Btn></div>
@@ -154,7 +154,7 @@ export default function VitrineFiches({
 
       {aCompleter.length > 0 && (
         <BandeauFiches titre="Plats à compléter" nombre={aCompleter.length}>
-          {aCompleter.map(({ plat, raison }) => lignePlat(plat, raison === 'sansFiche' ? 'aucune fiche' : 'sur aucune carte', 'c'))}
+          {aCompleter.map(({ plat, raison }) => lignePlat(plat, raison === 'sansFiche' ? 'Vous n’avez pas encore de fiche.' : 'sur aucune carte', 'c'))}
         </BandeauFiches>
       )}
 

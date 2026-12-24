@@ -4,8 +4,8 @@
 // et l'écran se recharge. Une base d'avant la migration ne donne pas de
 // raison : l'écran garde alors sa phrase d'avant.
 
-export const PHRASE_INVENTAIRE_VALIDE = "Cet inventaire est validé. La quantité n'est pas enregistrée.";
-export const PHRASE_INVENTAIRE_VALIDE_MODIF = "Cet inventaire est validé. La modification n'est pas enregistrée.";
+export const PHRASE_INVENTAIRE_VALIDE = "Cet inventaire est validé. La quantité n’est pas enregistrée.";
+export const PHRASE_INVENTAIRE_VALIDE_MODIF = "Cet inventaire est validé. La modification n’est pas enregistrée.";
 
 export const refusInventaireValide = (reponse) => reponse?.status === 'not_applied' && reponse?.raison === 'inventaire_valide';
 

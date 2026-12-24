@@ -415,12 +415,11 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
       console.error('[upsertInventaire]', err);
       if (isNetworkError(err)) {
         notifyLegacy(
-          'Réseau indisponible : cette modification n\'a pas été enregistrée. '
-          + 'La saisie des quantités, elle, fonctionne hors-ligne et se synchronise au retour du réseau.',
+          'Hors ligne. Ce changement n’est pas enregistré. Continuez à saisir vos quantités. Elles seront synchronisées au retour de la connexion.',
           'warning', { duration: 7000 }
         );
       } else {
-        notifyLegacy('Synchronisation impossible. ' + messageErreur(err, 'inventaire'), 'error');
+        notifyLegacy(`Nous n’avons pas pu synchroniser vos données. ${messageErreur(err, 'inventaire')}`, 'error');
       }
     }
   };
@@ -437,8 +436,7 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
   };
 
   const alertePerimetreNonEnregistre = () => notifyLegacy(
-    'Le périmètre n\'a pas pu être enregistré : la migration « 20260810_inventaires_perimetre » n\'est pas encore appliquée sur la base. '
-    + 'Les inventaires concernés réapparaîtront dans « Général » au prochain chargement.',
+    'Périmètre non enregistré. Au prochain chargement, retrouvez ces inventaires dans « Général ». La mise à jour « 20260810_inventaires_perimetre » manque à la base.',
     'warning', { duration: 9000 }
   );
 
@@ -698,18 +696,18 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
     try {
       const relu = await legacySB.db.changerDateInventaire(base.id, date);
       if (!relu) {
-        notifyLegacy('La date n\'est pas enregistrée : cet inventaire a été validé ou supprimé entre-temps.', 'warning', { duration: 7000 });
+        notifyLegacy('La date n’est pas enregistrée : cet inventaire a été validé ou supprimé entre-temps.', 'warning', { duration: 7000 });
         reloadRef.current?.();
         return false;
       }
       appliquerListe(liste => liste.map(i => (i.id === base.id ? { ...i, date: relu.date || date } : i)));
-      notifyLegacy('Date de l\'inventaire enregistrée.', 'success');
+      notifyLegacy('La date de l’inventaire a été enregistrée.', 'success');
       return true;
     } catch (err) {
       console.error('[changerDate]', err);
       notifyLegacy(isNetworkError(err)
-        ? 'Réseau indisponible : la date n\'est pas enregistrée.'
-        : 'Date non enregistrée. ' + messageErreur(err, 'inventaire'), 'error');
+        ? 'Vous êtes hors ligne. La date n’a pas été enregistrée.'
+        : `Nous n’avons pas pu enregistrer la date. ${messageErreur(err, 'inventaire')}`, 'error');
       return false;
     }
   };
@@ -790,7 +788,7 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
     try {
       await legacySB.db.upsertAchatsDocument(doc);
     } catch (err) {
-      notifyLegacy('Document non enregistré. ' + messageErreur(err, 'achats'), 'error');
+      notifyLegacy('Nous n’avons pas pu enregistrer le document. ' + messageErreur(err, 'achats'), 'error');
       achats.reload();
     }
   };
@@ -843,7 +841,7 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
       return true;
     } catch (err) {
       achats.majDocs(liste => liste.map(d => (d.id === doc.id ? avant : d)));
-      notifyLegacy('Document non enregistré. ' + messageErreur(err, 'achats'), 'error');
+      notifyLegacy('Nous n’avons pas pu enregistrer le document. ' + messageErreur(err, 'achats'), 'error');
       achats.reload();
       return false;
     }
@@ -859,7 +857,7 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
 
   const renommerPerimetre = async () => {
     const cible = (renameValue || '').trim();
-    if (!cible) { alertLegacy('Le nom du périmètre est requis.'); return; }
+    if (!cible) { alertLegacy('Indiquez le nom du périmètre pour continuer.'); return; }
     if (cible === perimetreActif) { setShowRename(false); return; }
 
     const aRenommer = inventaires;
@@ -868,8 +866,8 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
     // personne ne la déclenche par accident.
     const fusion = perimetres.includes(cible);
     const question = fusion
-      ? `« ${cible} » existe déjà.\n\nLes inventaires de « ${perimetreActif} » y seront rattachés, et « ${perimetreActif} » disparaît.\nInventaires concernés : ${aRenommer.length}.\n\nContinuer ?`
-      : `Renommer « ${perimetreActif} » en « ${cible} » ?\nInventaires concernés : ${aRenommer.length}.`;
+      ? `« ${cible} » existe déjà.\n\nLes inventaires de « ${perimetreActif} » y seront rattachés. « ${perimetreActif} » disparaîtra.\nInventaires concernés · ${aRenommer.length}.\n\nContinuer ?`
+      : `Voulez-vous renommer « ${perimetreActif} » en « ${cible} » ?\nInventaires concernés : ${aRenommer.length}.`;
     if (!confirmLegacy(question)) return;
 
     setRenameBusy(true);
@@ -905,7 +903,7 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
       }
     } catch (err) {
       console.error('[renommerPerimetre]', err);
-      notifyLegacy('Renommage impossible. ' + messageErreur(err, 'inventaire'), 'error');
+      notifyLegacy(`Nous n’avons pas pu enregistrer le nouveau nom. ${messageErreur(err, 'inventaire')}`, 'error');
     }
     setRenameBusy(false);
     setShowRename(false);
@@ -1011,7 +1009,7 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
                 />
               )}
               <div style={aideChamp}>
-                Chaque périmètre a ses inventaires et son historique de valeur.
+                Chaque périmètre vous permet de suivre ses inventaires et l’évolution de leur valeur.
               </div>
             </div>
             <div>
@@ -1036,8 +1034,8 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
                   : newInv.base === 'catalogue'
                     ? 'Vous cochez les produits à la prochaine étape.'
                     : sourceDuplication
-                      ? `Produits repris de l'inventaire du ${dateCH(sourceDuplication.date)} : ${(sourceDuplication.lignes || []).length}. Les quantités sont à recompter.`
-                      : `Aucun inventaire précédent dans « ${nomRetenu} » : il démarrera vierge.`}
+                      ? `Produits repris de l’inventaire du ${dateCH(sourceDuplication.date)} : ${(sourceDuplication.lignes || []).length}. Les quantités sont à recompter.`
+                      : `Vous n’avez pas encore d’inventaire dans « ${nomRetenu} ». Vous commencerez avec un inventaire vide.`}
               </div>
             </div>
             <PropositionsNouvelInventaire
@@ -1110,9 +1108,9 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
   const renderSansInventaire = () => (
     <EcranTache titre={nomPerimetre} onRetour={retourAccueil}>
       <section className="groupe">
-        <h2 className="groupe-titre" style={{ paddingBottom: 6 }}>Aucun inventaire pour cet établissement</h2>
+        <h2 className="groupe-titre" style={{ paddingBottom: 6 }}>Vous n’avez aucun inventaire pour cet établissement.</h2>
         <p className="phrase">Créez un inventaire par périmètre : cuisine, boissons, matériel.</p>
-        {loadError && <p className="phrase" data-ton="danger" role="alert">Les inventaires n'ont pas pu être lus. Réessayez avant d'en créer un.</p>}
+        {loadError && <p className="phrase" data-ton="danger" role="alert">Nous n’avons pas pu récupérer les inventaires. Réessayez avant d’en créer un.</p>}
         <Btn variant="primary" onClick={() => openNewInventory()} style={{ marginTop: 14 }}>Créer le premier inventaire</Btn>
       </section>
     </EcranTache>
@@ -1159,7 +1157,7 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
 
   const rouvrirInventaire = async () => {
     if (!canManage || !estValide) return;
-    if (!confirmLegacy('Rouvrir cet inventaire ?\nRetour à « en cours », modifiable')) return;
+    if (!confirmLegacy('Voulez-vous rouvrir cet inventaire ?\nRetour à « en cours », modifiable')) return;
     await majInventaire(base => ({ ...base, statut: 'en cours', validePar: null }));
     notifyLegacy('Inventaire rouvert.', 'info');
   };
@@ -1191,7 +1189,7 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
       // Champ vidé ou illisible : on garde le comptage précédent plutôt que de
       // le remettre à zéro. Un stock à 0 se saisit explicitement avec « 0 ».
       if (String(valeurSaisie ?? '').trim() !== '') {
-        notifyLegacy(`Quantité illisible pour « ${ligne.produit} » : la valeur précédente est conservée.`, 'warning');
+        notifyLegacy(`Nous n’avons pas pu lire la quantité de « ${ligne.produit} ». Nous avons gardé votre valeur précédente.`, 'warning');
       }
       return;
     }
@@ -1225,10 +1223,10 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
       // dit et on réaffiche l'état réel, sinon l'écran montre une quantité
       // qui n'existe nulle part.
       if (resultat?.statut === 'stale') {
-        notifyLegacy(`« ${ligne.produit} » a été recompté plus récemment par quelqu'un d'autre : sa quantité est conservée.`, 'warning', { duration: 7000 });
+        notifyLegacy(`« ${ligne.produit} » a été recompté plus récemment par quelqu’un d’autre : sa quantité est conservée.`, 'warning', { duration: 7000 });
         reloadRef.current?.();
       } else if (resultat?.statut === 'not_applied') {
-        notifyLegacy(refusInventaireValide(resultat.reponse) ? PHRASE_INVENTAIRE_VALIDE : `« ${ligne.produit} » n'existe plus dans cet inventaire : quantité non enregistrée.`, 'warning', { duration: 7000 });
+        notifyLegacy(refusInventaireValide(resultat.reponse) ? PHRASE_INVENTAIRE_VALIDE : `« ${ligne.produit} » n’existe plus dans cet inventaire : quantité non enregistrée.`, 'warning', { duration: 7000 });
         reloadRef.current?.();
       } else {
         prendreDatePosee(updated.id, resultat?.reponse);
@@ -1246,7 +1244,7 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
     const quantite = parseQuantite(valeurSaisie);
     if (quantite === null || quantite < 0) {
       if (String(valeurSaisie ?? '').trim() !== '') {
-        notifyLegacy(`Quantité illisible pour « ${ligne.produit} » (${zone}) : la valeur précédente est conservée.`, 'warning');
+        notifyLegacy(`Nous n’avons pas pu lire la quantité de « ${ligne.produit} » (${zone}). Nous avons gardé votre valeur précédente.`, 'warning');
       }
       return;
     }
@@ -1272,10 +1270,10 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
         sauvegardeHistorique: () => saveInv(updated),
       });
       if (resultat?.statut === 'stale') {
-        notifyLegacy(`« ${ligne.produit} » (${zone}) a été recompté plus récemment par quelqu'un d'autre : sa quantité est conservée.`, 'warning', { duration: 7000 });
+        notifyLegacy(`« ${ligne.produit} » (${zone}) a été recompté depuis par un collègue. Son dernier comptage est conservé.`, 'warning', { duration: 7000 });
         reloadRef.current?.();
       } else if (resultat?.statut === 'not_applied') {
-        notifyLegacy(refusInventaireValide(resultat.reponse) ? PHRASE_INVENTAIRE_VALIDE : `« ${ligne.produit} » n'existe plus dans cet inventaire : quantité non enregistrée.`, 'warning', { duration: 7000 });
+        notifyLegacy(refusInventaireValide(resultat.reponse) ? PHRASE_INVENTAIRE_VALIDE : `« ${ligne.produit} » n’existe plus dans cet inventaire : quantité non enregistrée.`, 'warning', { duration: 7000 });
         reloadRef.current?.();
       } else {
         prendreDatePosee(updated.id, resultat?.reponse);
@@ -1323,7 +1321,7 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
         return false;
       }
       if (resultat?.statut === 'not_applied') {
-        notifyLegacy(refusInventaireValide(resultat.reponse) ? PHRASE_INVENTAIRE_VALIDE_MODIF : 'Modification non enregistrée : le produit ou l\'inventaire a changé entre-temps.', 'warning', { duration: 7000 });
+        notifyLegacy(refusInventaireValide(resultat.reponse) ? PHRASE_INVENTAIRE_VALIDE_MODIF : 'Le produit ou l’inventaire a changé. Votre modification n’a pas été enregistrée.', 'warning', { duration: 7000 });
         reloadRef.current?.();
         return false;
       }
@@ -1344,14 +1342,14 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
       return true;
     } catch (err) {
       console.error('[modifierProduit]', err);
-      notifyLegacy('Modification non enregistrée. ' + messageErreur(err, 'inventaire'), 'error');
+      notifyLegacy(`Nous n’avons pas pu enregistrer la modification. ${messageErreur(err, 'inventaire')}`, 'error');
       reloadRef.current?.();
       return false;
     }
   };
 
   const deleteLine = async (lineId) => {
-    if (!canGererLignes || !confirmLegacy('Supprimer cette ligne d\'inventaire ?')) return false;
+    if (!canGererLignes || !confirmLegacy('Voulez-vous supprimer cette ligne d’inventaire ?')) return false;
     await modifierProduit('suppression', lineId);
     return true;
   };
@@ -1388,7 +1386,7 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
     if (patch.zones && patch.zones.join('|') !== zonesOf(avant).join('|')) Object.assign(valeurs, valeursZones(patch.zones));
     if (!Object.keys(valeurs).length) return;
     const options = uniteChange ? { avant: { unite: avant.unite, prixUnit: Number(avant.prixUnit) || 0 } } : {};
-    if (await modifierProduit('maj', ligneId, valeurs, options)) notifyLegacy('Produit modifié.', 'success');
+    if (await modifierProduit('maj', ligneId, valeurs, options)) notifyLegacy('Le produit a été modifié.', 'success');
   };
 
   // « Annuler la saisie » : le produit redevient « à compter » (dans une zone
@@ -1414,12 +1412,12 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
   // ─── Mode sélection : suppression et export Excel en lot ───
   const supprimerLignesSelection = async () => {
     if (!canGererLignes || sel.count === 0) return;
-    if (!confirmLegacy(sel.count > 1 ? `Supprimer ${sel.count} lignes d'inventaire ?` : "Supprimer cette ligne d'inventaire ?")) return;
+    if (!confirmLegacy(sel.count > 1 ? `Voulez-vous supprimer ${sel.count} lignes d’inventaire ?` : "Voulez-vous supprimer cette ligne d’inventaire ?")) return;
     setBulkBusy(true);
     await majLignes(lignes => lignes.filter(l => !sel.ids.has(l.id)));
     setBulkBusy(false);
     sel.exit();
-    notifyLegacy('Lignes supprimées.', 'success');
+    notifyLegacy('Les lignes ont été supprimées.', 'success');
   };
 
   const exporterLignesSelection = async () => {
@@ -1440,7 +1438,7 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
       await exportRowsToXlsx(`inventaire-${inv.date}.xlsx`, 'Inventaire', headers, data, [28, 18, 8, 14, 12, 10, 16, 14, 16]);
       notifyLegacy(`Lignes exportées en Excel : ${rows.length}.`, 'success');
     } catch (err) {
-      notifyLegacy('Export impossible. ' + messageErreur(err, 'inventaire'), 'error');
+      notifyLegacy('Nous n’avons pas pu exporter vos données. ' + messageErreur(err, 'inventaire'), 'error');
     }
     setBulkBusy(false);
   };
@@ -1453,8 +1451,8 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
     if (!canManage || !inv || inventairesEtab.length <= 1) return;
     const dernierDuPerimetre = inventaires.length === 1;
     const question = dernierDuPerimetre
-      ? `Supprimer cet inventaire ?\nC'est le dernier du périmètre « ${perimetreActif} » : le périmètre disparaîtra de la liste.`
-      : 'Supprimer cet inventaire ?';
+      ? `Supprimer cet inventaire ?\nComme c’est le dernier de « ${perimetreActif} », ce périmètre disparaîtra aussi.`
+      : 'Voulez-vous supprimer cet inventaire ?';
     if (!confirmLegacy(question)) return;
     const idToDelete = inv.id;
     if (legacySB) {
@@ -1574,7 +1572,7 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
     if (existante) {
       // Remonté en tête avec les ajouts : on le compte sans le chercher.
       setAjoutsRecents(prev => [existante.id, ...prev.filter(id => id !== existante.id)].slice(0, 30));
-      notifyLegacy(`« ${existante.produit} » est déjà dans l'inventaire.`, 'info');
+      notifyLegacy(`« ${existante.produit} » est déjà dans l’inventaire.`, 'info');
       return existante.id;
     }
     const produit = catalogue.find(p => p?.nom && cleProduit(p.nom) === cle);
@@ -1608,8 +1606,10 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
     const sansZone = (invCourant()?.lignes || []).filter(l => !zonesOf(l).length);
     const aRanger = sansZone.filter(l => zoneSuggeree(l));
     const sansIdee = sansZone.length - aRanger.length;
-    if (!aRanger.length) { notifyLegacy("Aucun produit sans zone ne se range d'après son nom : cochez leurs cases.", 'info'); return; }
-    if (!confirmLegacy(`Ranger ${aRanger.length} produit${aRanger.length > 1 ? 's' : ''} sans zone d'après ${aRanger.length > 1 ? 'leur' : 'son'} nom ? Chaque case reste corrigeable d'un tap.`)) return;
+    if (!aRanger.length) { notifyLegacy("Le nom de ces produits ne suffit pas pour déterminer leur zone. Cochez les zones correspondantes.", 'info'); return; }
+    if (!confirmLegacy(aRanger.length > 1
+      ? `Répartir les ${aRanger.length} produits sans zone d’après leur nom ? Touchez une case pour la corriger.`
+      : `Attribuer une zone à ${aRanger.length} produit d’après son nom ? Touchez la case pour la corriger.`)) return;
     const parId = new Map(aRanger.map(l => [l.id, zoneSuggeree(l)]));
     await majLignes(lignes => lignes.map(l => (parId.has(l.id) ? avecZones(l, [parId.get(l.id)]) : l)));
     notifyLegacy(`${aRanger.length} produit${aRanger.length > 1 ? 's' : ''} rangé${aRanger.length > 1 ? 's' : ''}${sansIdee > 0 ? `, ${sansIdee} à ranger à la main` : ''}.`, 'success');
@@ -1622,7 +1622,9 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
     if (!canEditLignes) return;
     const restants = (invCourant()?.lignes || []).filter(l => !estCompte(l) && l.precedent != null);
     if (!restants.length) return;
-    if (!confirmLegacy(`Reprendre la quantité du dernier inventaire pour ${restants.length} produit${restants.length > 1 ? 's' : ''} pas encore compté${restants.length > 1 ? 's' : ''} ?`)) return;
+    if (!confirmLegacy(restants.length > 1
+      ? `Reprendre le dernier inventaire pour les quantités de ${restants.length} produits encore à compter ?`
+      : `Voulez-vous reprendre la quantité du dernier inventaire pour ${restants.length} produit pas encore compté ?`)) return;
     const le = new Date().toISOString();
     await majLignes(lignes => lignes.map(l => {
       if (estCompte(l) || l.precedent == null) return l;
@@ -1671,16 +1673,16 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
     XLSX.utils.book_append_sheet(wb, ws, 'Inventaire');
 
     const instr = XLSX.utils.aoa_to_sheet([
-      ['Instructions d\'utilisation du template inventaire'],
+      ['Instructions d’utilisation du template inventaire'],
       [''],
       ['1. Remplissez une ligne par produit dans la feuille "Inventaire"'],
       ['2. Colonnes requises : Produit, Catégorie, Dernier comptage, Stock réel, Unité, Prix unitaire'],
-      ['3. Catégories suggérées : Viandes, Poissons, Légumes, Fruits, Produits laitiers, Féculents, Épicerie, Boissons, Autres'],
+      ['3. Catégories suggérées · Viandes, Poissons, Légumes, Fruits, Produits laitiers, Féculents, Épicerie, Boissons, Autres.'],
       ['4. Unités acceptées : g, kg, ml, L, pcs, btl, cs, cc'],
       ['5. Importez le fichier via le bouton "Importer XLSX" dans le module Inventaire'],
       [''],
-      ['L\'import ajoute les produits à l\'inventaire actuellement sélectionné.'],
-      ['Les produits dont le nom existe déjà dans l\'inventaire seront mis à jour (stock réel, prix).'],
+      ['Les produits importés seront ajoutés à l’inventaire sélectionné.'],
+      ['Les produits dont le nom existe déjà dans l’inventaire seront mis à jour (stock réel, prix).'],
     ]);
     instr['!cols'] = [{ wch: 90 }];
     XLSX.utils.book_append_sheet(wb, instr, 'Instructions');
@@ -1807,7 +1809,7 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
           }
 
           if (allLignes.length === 0) {
-            alertLegacy('Aucun produit trouvé dans les feuilles Sec / Positif / Négatif.');
+            alertLegacy('Nous n’avons trouvé aucun produit dans les feuilles Sec / Positif / Négatif.');
             return;
           }
 
@@ -1830,11 +1832,7 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
           await saveInv(updated);
 
           notifyLegacy(
-            `Inventaire importé dans « ${perimetreActif} »\n\n` +
-            `${stats.sec} produit${stats.sec > 1 ? 's' : ''} Sec\n` +
-            `${stats.positif} produit${stats.positif > 1 ? 's' : ''} Positif\n` +
-            `${stats.negatif} produit${stats.negatif > 1 ? 's' : ''} Négatif\n\n` +
-            `Total : ${allLignes.length} lignes`,
+            `Import dans « ${perimetreActif} » · Sec ${stats.sec} · Positif ${stats.positif} · Négatif ${stats.negatif} · Total de ${allLignes.length} lignes`,
             'success', { duration: 6000 }
           );
           return;
@@ -1842,7 +1840,7 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
 
         // ═══ FORMAT TEMPLATE SIMPLE (feuille "Inventaire") ═══
         const sh = wb.Sheets['Inventaire'] || wb.Sheets[wb.SheetNames[0]];
-        if (!sh) { alertLegacy('Feuille "Inventaire" introuvable.'); return; }
+        if (!sh) { alertLegacy('Nous n’avons pas retrouvé cette feuille "Inventaire".'); return; }
         const rows = XLSX.utils.sheet_to_json(sh, { header: 1 });
 
         const imported = [];
@@ -1862,13 +1860,13 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
           });
         }
 
-        if (imported.length === 0) { alertLegacy('Aucun produit valide trouvé dans le fichier.'); return; }
+        if (imported.length === 0) { alertLegacy('Nous n’avons trouvé aucun produit valide dans le fichier.'); return; }
 
         // Ce format fusionne dans l'inventaire affiché : impossible s'il est
         // validé. (Le format Samper multi-feuilles, lui, crée un inventaire
         // neuf : il reste autorisé, plus haut dans cette fonction.)
         if (estValide) {
-          alertLegacy(`L'inventaire « ${perimetreActif} » du ${inv.date} est validé : il est figé.\nRouvrez-le pour y importer des produits, ou créez un nouvel inventaire.`);
+          alertLegacy(`L'inventaire « ${perimetreActif} » du ${inv.date} est validé.\nPour importer des produits, rouvrez-le ou créez-en un autre.`);
           return;
         }
 
@@ -1890,7 +1888,7 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
         notifyLegacy(`Import terminé\n${nouveaux} produit${nouveaux > 1 ? 's' : ''} ajouté${nouveaux > 1 ? 's' : ''}\n${misAJour} produit${misAJour > 1 ? 's' : ''} mis à jour`, 'success');
       } catch (err) {
         console.error(err);
-        notifyLegacy('Import impossible. ' + messageErreur(err, 'inventaire'), 'error');
+        notifyLegacy(`Nous n’avons pas pu importer votre fichier. ${messageErreur(err, 'inventaire')}`, 'error');
       }
     };
     reader.readAsArrayBuffer(file);
@@ -1915,7 +1913,7 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
 
   const printInventory = () => {
     if (!pdfUtils?.printElement) {
-      notifyLegacy('Export PDF indisponible pour le moment.', 'error');
+      notifyLegacy('L’export PDF n’est pas disponible pour le moment.', 'error');
       return;
     }
     avecEcranEcarts(() => pdfUtils.printElement('inventaire-print', titreDocument, { etablissement, orientation: 'landscape' }));
@@ -1958,11 +1956,11 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
         pdf.save(`${base}.pdf`);
       }
       if (documents === null) {
-        notifyLegacy("Export sans les achats : la table des documents n'est pas disponible.", 'warning');
+        notifyLegacy("Votre export ne comprend pas les achats, car la table des documents est indisponible.", 'warning');
       }
     } catch (err) {
       console.error('[exporterEtat]', err);
-      notifyLegacy('Export impossible. ' + messageErreur(err, 'inventaire'), 'error');
+      notifyLegacy('Nous n’avons pas pu exporter vos données. ' + messageErreur(err, 'inventaire'), 'error');
     }
     setExportEnCours(false);
   };
@@ -1981,7 +1979,7 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
     <div style={invs.root}>
       {loadError && (
         <div className="bandeau-alerte no-print" role="alert">
-          <span>Données non lues. La liste peut être incomplète.</span>
+          <span>Nous n’avons pas pu récupérer les données. La liste peut être incomplète.</span>
           <Btn onClick={() => reloadRef.current?.()}>Réessayer</Btn>
         </div>
       )}
@@ -2246,7 +2244,7 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
         />
       ) : (
         <EcranTache titre="Vérifier la lecture" onRetour={retourAccueil}>
-          <p className="phrase">Rien à vérifier.</p>
+          <p className="phrase">Vous n’avez rien à vérifier.</p>
         </EcranTache>
       ))}
 

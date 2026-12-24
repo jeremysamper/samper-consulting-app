@@ -38,7 +38,7 @@ export function SectionPointage({ etablissement }) {
         <ChoixPilules
           label="Arrivée en avance"
           valeur={p.avance}
-          options={[{ id: 'pointee', label: 'Comptée dès le pointage' }, { id: 'prevue', label: "Comptée dès l'heure prévue" }]}
+          options={[{ id: 'pointee', label: 'Comptée dès le pointage' }, { id: 'prevue', label: "Comptée dès l’heure prévue" }]}
           onChange={(v) => enregistrer({ ...p, avance: v })}
         />
       </Ligne>
@@ -50,7 +50,7 @@ export function SectionPointage({ etablissement }) {
           onChange={(v) => enregistrer({ ...p, arrondiMin: Number(v) })}
         />
       </Ligne>
-      <Ligne colonne titre="Clore un pointage oublié après" aide="Le départ prend alors l'heure de fin prévue.">
+      <Ligne colonne titre="Clore un pointage oublié après" aide="Le départ prend alors l’heure de fin prévue.">
         <ChoixPilules
           label="Clore un pointage oublié après"
           valeur={p.clotureAutoH == null ? 'jamais' : String(p.clotureAutoH)}

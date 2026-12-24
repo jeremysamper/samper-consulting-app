@@ -107,9 +107,9 @@ export function SectionHorairesFermetures({ etablissement }) {
     if (sync.error) console.error('[fermetures] resynchronisation', sync.error);
     const apres = await verifier(f);
     if (!sync.error && apres?.etat === 'pret' && apres.manquants.length === 0) {
-      notify('La réservation en ligne suit maintenant les fermetures de la maison.', 'success');
+      notify('Les clients ne peuvent plus réserver en ligne pendant les fermetures de votre établissement.', 'success');
     } else if (sync.error || apres?.manquants.length) {
-      notify("La réservation en ligne n'a pas pu être resynchronisée. Réessayez dans un instant.", 'error');
+      notify("Nous n’avons pas pu synchroniser de nouveau la réservation en ligne. Réessayez dans un instant.", 'error');
     }
   };
   const ajouterPeriode = async () => {
@@ -144,7 +144,7 @@ export function SectionHorairesFermetures({ etablissement }) {
         <div className="mvt-naissance" data-fermetures-en-ligne="non-verifiee">
           <Ligne
             titre={<TitreStatut>Réservation en ligne non vérifiée</TitreStatut>}
-            aide="Les jours fermés de la réservation en ligne n'ont pas pu être lus. Réessayez dans un instant."
+            aide="Nous n’avons pas pu récupérer les jours fermés de la réservation en ligne. Réessayez dans un instant."
           >
             <Btn variant="ghost" style={ui.btn44} onClick={() => verifier(f)}>Réessayer</Btn>
           </Ligne>
@@ -165,7 +165,7 @@ export function SectionHorairesFermetures({ etablissement }) {
       </Ligne>
       <Ligne colonne titre="Périodes de fermeture" aide="Vacances, travaux, privatisation. Premier et dernier jour compris.">
         <div style={st.periodes}>
-          {f.periodes.length === 0 && <p style={st.vide}>Aucune période de fermeture.</p>}
+          {f.periodes.length === 0 && <p style={st.vide}>Vous n’avez aucune période de fermeture.</p>}
           {f.periodes.map((p) => (
             <div key={`${p.du}-${p.au}`} style={st.periode} data-periode-fermeture="">
               <span style={st.periodeTexte}>
@@ -186,7 +186,7 @@ export function SectionHorairesFermetures({ etablissement }) {
             </label>
             <label style={{ ...st.champBloc, flex: '2 1 200px' }}>
               <span style={st.champLabel}>Motif (facultatif)</span>
-              <input type="text" value={nouvelle.motif} maxLength={80} placeholder="Vacances d'hiver" onChange={(e) => setNouvelle((n) => ({ ...n, motif: e.target.value }))} style={st.champ} />
+              <input type="text" value={nouvelle.motif} maxLength={80} placeholder="Vacances d’hiver" onChange={(e) => setNouvelle((n) => ({ ...n, motif: e.target.value }))} style={st.champ} />
             </label>
             <Btn variant="primary" disabled={enCours} style={{ ...ui.btn44, alignSelf: 'flex-end' }} onClick={ajouterPeriode}>Ajouter</Btn>
           </div>
@@ -207,11 +207,11 @@ export function SectionObjectifs({ etablissement }) {
   };
   return (
     <div style={ui.liste} data-reglages-maison="objectifs">
-      <p style={st.intro}>Affichés dans les graphiques de Statistiques. Vide : aucun objectif.</p>
-      <Ligne titre="Coût matière visé" aide="En pour cent du chiffre d'affaires hors TVA.">
+      <p style={st.intro}>Fixez ici vos objectifs pour les suivre dans Statistiques. Sans objectif, laissez le champ vide.</p>
+      <Ligne titre="Coût matière visé" aide="En pour cent du chiffre d’affaires hors TVA.">
         <ChampNombre label="Coût matière visé" valeur={o.matierePct} unite="%" min={1} max={99} onValider={(v) => enregistrer('matierePct', v)} />
       </Ligne>
-      <Ligne titre="Coût du personnel visé" aide="En pour cent du chiffre d'affaires hors TVA. Visible par la direction seulement.">
+      <Ligne titre="Coût du personnel visé" aide="Indiquez un pourcentage du chiffre d’affaires hors TVA. Seule la direction peut le voir.">
         <ChampNombre label="Coût du personnel visé" valeur={o.personnelPct} unite="%" min={1} max={99} onValider={(v) => enregistrer('personnelPct', v)} />
       </Ligne>
       <Ligne titre="Chiffre d'affaires visé" aide="Par mois, hors TVA.">

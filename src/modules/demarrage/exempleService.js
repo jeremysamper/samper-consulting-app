@@ -32,7 +32,7 @@ async function parLots(liste, ecrire) {
 
 function pont() {
   const db = dbService.getDb();
-  if (!db) throw new Error('Connexion à la base indisponible.');
+  if (!db) throw new Error('Nous n’arrivons pas à joindre la base de données pour le moment.');
   return db;
 }
 
@@ -76,7 +76,7 @@ export async function effacerExemple(etabId) {
 export async function telechargerModele(nom) {
   const reponse = await fetch(`/modeles/${nom}`);
   const type = reponse.headers.get('content-type') || '';
-  if (!reponse.ok || type.includes('text/html')) throw new Error('Modèle introuvable. Réessayez plus tard.');
+  if (!reponse.ok || type.includes('text/html')) throw new Error('Nous n’avons pas retrouvé le modèle. Réessayez plus tard.');
   const url = URL.createObjectURL(await reponse.blob());
   const lien = document.createElement('a');
   lien.href = url;

@@ -451,7 +451,7 @@ export const optInModuleKeys = ['spa', 'hebergement', 'etages', 'demandes', 'act
 // dans le Planning). Toujours « à activer » : NULL ne les allume pas. La base
 // lit la même clé (remplacement_actif).
 export const fonctionsActivables = [
-  { id: 'remplacements', permKey: 'remplacements', label: 'Remplacer un absent', detail: "Dans le Planning : proposer le service d'un absent à l'équipe." },
+  { id: 'remplacements', permKey: 'remplacements', label: 'Remplacer un absent', detail: "Dans le Planning : proposer le service d’un absent à l’équipe." },
 ];
 
 // Modules d'un établissement jamais réglé (modules_actifs NULL).

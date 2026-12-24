@@ -98,7 +98,7 @@ function useCoque() {
 
 function ChoixRole({ valeur, onChoisir }) {
   return (
-    <select style={st.choix} value={valeur} onChange={(e) => onChoisir(e.target.value)} aria-label="Voir l'app en tant que">
+    <select style={st.choix} value={valeur} onChange={(e) => onChoisir(e.target.value)} aria-label="Voir l’application en tant que">
       {ROLES_VUE.map((r) => <option key={r} value={r}>{libelleRole(r)}</option>)}
     </select>
   );
@@ -121,9 +121,9 @@ export default function VueRole({ roleVu, autreVue, onChoisir }) {
 
   if (autreVue) {
     return (
-      <div style={{ ...st.bloc, ...gauche }} role="region" aria-label="Vue d'un autre rôle" data-vue-role="">
+      <div style={{ ...st.bloc, ...gauche }} role="region" aria-label="Vue d’un autre rôle" data-vue-role="">
         <div style={st.ligne}>
-          <span style={st.libelle}>Vous voyez l'app comme :</span>
+          <span style={st.libelle}>Vous voyez l’application comme :</span>
           <ChoixRole valeur={roleVu} onChoisir={choisir} />
           <button type="button" style={st.bouton} onClick={() => choisir('consultant')}>Revenir à ma vue</button>
         </div>
@@ -135,14 +135,14 @@ export default function VueRole({ roleVu, autreVue, onChoisir }) {
   if (!ouvert) {
     if (dansLaBarre) return null;
     return (
-      <button type="button" style={{ ...st.rond, ...gauche }} onClick={() => setOuvert(true)} aria-label="Voir l'app en tant que" title="Voir l'app en tant que" data-vue-role="">
+      <button type="button" style={{ ...st.rond, ...gauche }} onClick={() => setOuvert(true)} aria-label="Voir l’application en tant que" title="Voir l’application en tant que" data-vue-role="">
         <Eye size={20} aria-hidden="true" />
       </button>
     );
   }
 
   return (
-    <Fenetre id="vue-role" titre="Voir l'app en tant que" sousTitre="Les données et les droits restent ceux de votre compte." onClose={() => setOuvert(false)} largeur={420}>
+    <Fenetre id="vue-role" titre="Voir l’application en tant que" sousTitre="Les données et les droits restent ceux de votre compte." onClose={() => setOuvert(false)} largeur={420}>
       <div data-vue-role="">
         {ROLES_VUE.filter((r) => r !== roleVu).map((r) => <Choix key={r} titre={libelleRole(r)} onClick={() => choisir(r)} />)}
       </div>

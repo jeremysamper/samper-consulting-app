@@ -19,10 +19,10 @@ function mapError(error, fallback) {
   console.error('[caisseBonsCadeaux]', error);
   const brut = String(error.message || '');
   if (MESSAGES_BONS_CADEAUX[brut]) return MESSAGES_BONS_CADEAUX[brut];
-  if (String(error.code || '') === '42501' || brut === 'caisse: acces refuse') return "Vous n'avez pas les droits pour cette action.";
+  if (String(error.code || '') === '42501' || brut === 'caisse: acces refuse') return "Vous n’avez pas les droits pour cette action.";
   if (brut === 'caisse: motif invalide (3 a 300 caracteres)') return 'Motif trop court ou trop long.';
-  if (brut === 'caisse: moyen de paiement inconnu') return 'Moyen de paiement inconnu.';
-  return fallback || 'Erreur technique. Réessayez.';
+  if (brut === 'caisse: moyen de paiement inconnu') return 'Nous n’avons pas reconnu ce moyen de paiement.';
+  return fallback || 'Nous avons rencontré un problème technique. Réessayez dans un instant.';
 }
 
 // Tous les bons, par pages : le serveur ne rend jamais plus de 1000 lignes,
@@ -35,7 +35,7 @@ export async function listBonsCadeaux(etablissementId) {
     .order('emis_at', { ascending: false })
     .order('id', { ascending: true })
     .range(de, a));
-  if (error) return { data: null, error: mapError(error, 'Les bons cadeaux ne se lisent pas. Réessayez.') };
+  if (error) return { data: null, error: mapError(error, 'Nous n’avons pas pu récupérer vos bons cadeaux. Réessayez dans un instant.') };
   return { data: data || [], error: null };
 }
 
@@ -49,7 +49,7 @@ export async function listMouvementsDepuis(etablissementId, depuisIso) {
     .order('created_at', { ascending: false })
     .order('id', { ascending: true })
     .range(de, a));
-  if (error) return { data: null, error: mapError(error, 'Le registre des bons ne se lit pas.') };
+  if (error) return { data: null, error: mapError(error, 'Nous n’avons pas pu afficher le registre des bons.') };
   return { data: data || [], error: null };
 }
 
@@ -70,7 +70,7 @@ export async function listMouvementsRapport(etablissementId, fin) {
     .or(`jour_exploitation.lte.${fin},and(jour_exploitation.is.null,created_at.lt.${avant})`)
     .order('id', { ascending: true })
     .range(de, a));
-  if (error) return { data: null, error: mapError(error, 'Le registre des bons ne se lit pas.') };
+  if (error) return { data: null, error: mapError(error, 'Nous n’avons pas pu afficher le registre des bons.') };
   return { data: (data || []).map(avecJour), error: null };
 }
 
@@ -82,21 +82,21 @@ export async function listMouvementsBon(bonId) {
     .select('id, genre, montant, moyen, libelle, jour_exploitation, detail, created_at, externe, ref_externe, origine_id, ticket:caisse_tickets(annee, numero)')
     .eq('bon_id', bonId)
     .order('created_at', { ascending: true });
-  if (error) return { data: null, error: mapError(error, "L'historique du bon ne se lit pas.") };
+  if (error) return { data: null, error: mapError(error, "Nous n’avons pas pu afficher l’historique de ce bon.") };
   return { data: data || [], error: null };
 }
 
 // Un bon par son code, dans l'établissement. data null = aucun bon de ce code.
 export async function trouverBonCadeau(etablissementId, texte) {
   const code = normaliserCode(texte);
-  if (!code) return { data: null, error: 'Code illisible : huit signes, comme ABCD-EFGH.' };
+  if (!code) return { data: null, error: 'Vérifiez les huit caractères de votre code. Il s’écrit par exemple ABCD-EFGH.' };
   const { data, error } = await supabase
     .from('caisse_bons_cadeaux')
     .select('*')
     .eq('etablissement_id', etablissementId)
     .eq('code', code)
     .maybeSingle();
-  if (error) return { data: null, error: mapError(error, 'Le bon ne se lit pas. Réessayez.') };
+  if (error) return { data: null, error: mapError(error, 'Le bon ne se lit pas. Réessayez dans un instant.') };
   return { data: data || null, error: null };
 }
 
@@ -111,7 +111,7 @@ export async function emettreBonCadeau({ etablissementId, montant, nom, telephon
     p_valable_jusqu_au: valableJusquAu,
     p_message: message,
   });
-  if (error) return { data: null, error: mapError(error, "Le bon n'a pas pu être créé. Réessayez.") };
+  if (error) return { data: null, error: mapError(error, "Nous n’avons pas pu créer le bon. Réessayez dans un instant.") };
   return { data, error: null };
 }
 
@@ -119,7 +119,7 @@ export async function annulerBonCadeau({ bonId, motif, moyen = null, libelle = n
   const { data, error } = await supabase.rpc('caisse_bon_cadeau_annuler', {
     p_bon_id: bonId, p_motif: motif, p_moyen: moyen, p_libelle: libelle,
   });
-  if (error) return { data: null, error: mapError(error, "Le bon n'a pas pu être annulé. Réessayez.") };
+  if (error) return { data: null, error: mapError(error, "Nous n’avons pas pu annuler le bon. Réessayez dans un instant.") };
   return { data, error: null };
 }
 
@@ -127,7 +127,7 @@ export async function prolongerBonCadeau(bonId, valableJusquAu) {
   const { data, error } = await supabase.rpc('caisse_bon_cadeau_prolonger', {
     p_bon_id: bonId, p_valable_jusqu_au: valableJusquAu,
   });
-  if (error) return { data: null, error: mapError(error, "La validité n'a pas pu changer. Réessayez.") };
+  if (error) return { data: null, error: mapError(error, "La validité n’a pas pu changer. Réessayez dans un instant.") };
   return { data, error: null };
 }
 
@@ -149,7 +149,7 @@ export async function vendreBonHorsCaisse({ etablissementId, montant, nom, telep
     p_valable_jusqu_au: valableJusquAu,
     p_message: message,
   });
-  if (error) return { data: null, error: mapError(error, "Le bon n'a pas pu être créé. Réessayez.") };
+  if (error) return { data: null, error: mapError(error, "Nous n’avons pas pu créer le bon. Réessayez dans un instant.") };
   return { data, error: null };
 }
 
@@ -159,7 +159,7 @@ export async function utiliserBonHorsCaisse({ bonId, montant, refExterne }) {
   const { data, error } = await supabase.rpc('bon_cadeau_utiliser_hors_caisse', {
     p_bon_id: bonId, p_montant: montant, p_ref_externe: refExterne,
   });
-  if (error) return { data: null, error: mapError(error, "Le bon n'a pas pu être débité. Réessayez.") };
+  if (error) return { data: null, error: mapError(error, "Nous n’avons pas pu débiter le bon. Réessayez dans un instant.") };
   return { data, error: null };
 }
 
@@ -168,6 +168,6 @@ export async function annulerUtilisationBon({ mouvementId, motif }) {
   const { data, error } = await supabase.rpc('bon_cadeau_annuler_utilisation', {
     p_mouvement_id: mouvementId, p_motif: motif,
   });
-  if (error) return { data: null, error: mapError(error, "Le débit n'a pas pu être annulé. Réessayez.") };
+  if (error) return { data: null, error: mapError(error, "Nous n’avons pas pu annuler le débit. Réessayez dans un instant.") };
   return { data, error: null };
 }

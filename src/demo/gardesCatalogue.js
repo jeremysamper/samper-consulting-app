@@ -14,9 +14,9 @@ export const TABLES_CATALOGUE = ['devis_categories', 'devis_catalogue', 'devis_m
 export const FAMILLES_BASE = ['restauration', 'boissons', 'privatisation', 'hebergement', 'organisation', 'autre'];
 export const GENRES_BASE = ['prestation', 'taxe', 'debours'];
 
-export const REFUS_ETAB_CATEGORIE = 'L\'établissement d\'une catégorie de devis ne se modifie pas';
-export const REFUS_CATEGORIE_AUTRE_ETAB = 'Cette catégorie n\'appartient pas à l\'établissement de la prestation';
-export const refusTvaInconnue = (code) => `Code de TVA inconnu : ${code}`;
+export const REFUS_ETAB_CATEGORIE = 'Vous ne pouvez pas attribuer une catégorie de devis à un autre établissement.';
+export const REFUS_CATEGORIE_AUTRE_ETAB = 'La catégorie et la prestation doivent appartenir au même établissement.';
+export const refusTvaInconnue = (code) => `Nous ne reconnaissons pas le code de TVA « ${code} ».`;
 export const REFUS_CATEGORIE_QUI_SERT = 'update or delete on table "devis_categories" violates foreign key constraint '
   + '"devis_catalogue_categorie_id_fkey" on table "devis_catalogue"';
 

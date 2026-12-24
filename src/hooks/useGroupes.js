@@ -37,9 +37,9 @@ const RETRY_MAX_MS = 30000;
 const JOURS_PASSES_PAR_DEFAUT = 62;
 
 const MESSAGES_ERREUR = {
-  '23503': 'Établissement introuvable.',
-  '23514': 'Une des valeurs saisies est refusée (couverts, type ou numéro de menu).',
-  '42501': "Vous n'avez pas les droits pour cette action.",
+  '23503': 'Nous n’avons pas retrouvé cet établissement.',
+  '23514': 'Vérifiez le nombre de couverts, le type et le numéro du menu.',
+  '42501': "Vous n’avez pas les droits pour cette action.",
   PGRST204: "La base n'accepte pas encore le déroulé, le nom de l'événement et le menu d'un autre type : rien n'a été enregistré.",
 };
 
@@ -47,10 +47,10 @@ function messageErreur(error) {
   if (!error) return null;
   console.error('[useGroupes] erreur Supabase', error);
   if (RELATION_ABSENTE.has(error.code)) {
-    return "Le module Groupes n'est pas encore activé sur la base de données.";
+    return "Le module Groupes n’est pas encore activé sur la base de données.";
   }
   return MESSAGES_ERREUR[String(error.code || '')]
-    || 'Erreur technique. Réessayez ou contactez le support.';
+    || 'Nous avons rencontré un problème technique. Vous pouvez réessayer ou contacter le support.';
 }
 
 // Lignes des groupes d'un établissement à partir de `depuis` (et jusqu'à
@@ -200,11 +200,11 @@ function champsDevisVersDB(c = {}) {
 function messageErreurDevis(error) {
   if (String(error?.code) === 'PGRST204') {
     console.error('[useGroupes] erreur Supabase', error);
-    return "La base n'accepte pas encore les menus ajustés : le groupe n'a pas été modifié.";
+    return "La base n’accepte pas encore les menus ajustés : le groupe n’a pas été modifié.";
   }
   if (String(error?.code) === 'PGRST116' || String(error?.code) === '42501') {
     console.error('[useGroupes] erreur Supabase', error);
-    return "Vous n'avez pas le droit de modifier les groupes.";
+    return "Votre profil ne vous permet pas de modifier les groupes.";
   }
   if (String(error?.code) === '23514') {
     console.error('[useGroupes] erreur Supabase', error);
@@ -430,7 +430,7 @@ export function useGroupes(etablissementId) {
           .eq('id', id)
           .maybeSingle();
         if (errLecture || reste) {
-          return { error: "Suppression impossible : ce groupe n'est plus annulé, a déjà été supprimé, ou votre rôle ne le permet pas." };
+          return { error: "Suppression impossible. Vérifiez vos droits et le statut du groupe. Il est peut-être déjà supprimé ou de nouveau actif." };
         }
       }
       setGroupes((liste) => liste.filter((g) => g.id !== id));

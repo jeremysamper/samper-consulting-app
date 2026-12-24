@@ -47,7 +47,7 @@ export default function FinDeJournee({ etablissement, user, boutons, plats, onCh
       const { error } = await caisse.poserDisponibilite({ etablissementId: etabId, platId: c.platId, etat: 'en_vente' });
       if (error) {
         notify(apresPerte
-          ? "La perte est déclarée, mais la case n'a pas pu être remise à zéro. Choisissez « Remettre à zéro »."
+          ? "La perte a été déclarée, mais nous n’avons pas pu remettre la case à zéro. Choisissez « Remettre à zéro »."
           : error, 'error');
         return;
       }
@@ -62,12 +62,12 @@ export default function FinDeJournee({ etablissement, user, boutons, plats, onCh
   return (
     <div style={st.page} data-caisse-fin-journee="">
       <p style={st.texte}>
-        Portions restantes aujourd&apos;hui. Passez-les en perte ou remettez-les à zéro.
+        Portions restantes aujourd’hui. Passez-les en perte ou remettez-les à zéro.
       </p>
       {!peutPerte && cases.length > 0 && (
         <p style={st.texte}>Votre rôle permet seulement la remise à zéro.</p>
       )}
-      {!cases.length && <p style={st.texte}>Aucun produit compté ne garde de portion aujourd'hui.</p>}
+      {!cases.length && <p style={st.texte}>Il ne reste aucune portion des produits comptés aujourd’hui.</p>}
       {cases.length > 0 && (
         <div className="bandes">
           {cases.map((c, i) => (
@@ -86,7 +86,7 @@ export default function FinDeJournee({ etablissement, user, boutons, plats, onCh
                 sections={[{ items: [
                   peutPerte && {
                     titre: 'Passer le reste en perte',
-                    detail: "La perte s'ouvre préremplie. Vous la validez.",
+                    detail: "La fiche de perte est déjà remplie. Il vous reste à la vérifier et à la valider.",
                     onClick: () => setPerte(c),
                   },
                   {

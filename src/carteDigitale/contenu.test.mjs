@@ -63,7 +63,7 @@ test('dates des volets : les deux ou aucune, fin après début', () => {
 });
 
 test('prix : montant, décimales, libellé, nombre de lignes', () => {
-  for (const chf of [-1, 10000.01, 12.345, '12', null, Number.NaN, Infinity]) refuse(contenu({ art: article({ prix: [{ libelle: '', chf }] }) }), /montant/);
+  for (const chf of [-1, 10000.01, 12.345, '12', null, Number.NaN, Infinity]) refuse(contenu({ art: article({ prix: [{ libelle: '', chf }] }) }), /Saisissez un prix de 0 à 10 000 CHF/);
   for (const chf of [0, 0.5, 12.35, 10000, 4.1, 0.07]) assert.equal(chfValide(chf), true, String(chf));
   refuse(contenu({ art: article({ prix: [{ libelle: 'x'.repeat(41), chf: 5 }] }) }), /40/);
   refuse(contenu({ art: article({ prix: Array.from({ length: 7 }, (_, i) => ({ libelle: `${i} cl`, chf: 5 })) }) }), /6 prix/);

@@ -29,7 +29,7 @@ export default function SectionReglagesStatistiques({ etablissement }) {
     setEnCours(false);
     if (error) notify(error, 'error');
   };
-  const detail = QUESTIONS.find((q) => q.id === valeur)?.detail || 'Les ventes de la maison sur 30 jours, jour par jour.';
+  const detail = QUESTIONS.find((q) => q.id === valeur)?.detail || 'Retrouvez les ventes de votre établissement jour par jour, sur 30 jours.';
 
   return (
     <div style={ui.liste} data-section-reglages="statistiques">

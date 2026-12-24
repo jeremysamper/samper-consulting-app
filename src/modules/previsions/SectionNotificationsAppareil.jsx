@@ -35,12 +35,12 @@ function AvisMessages() {
     setActif(oui);
     if (!oui) return;
     const permission = await demanderPermissionAvis();
-    if (permission === 'denied') notify("L'avis s'affiche dans l'app. Le navigateur refuse les notifications quand l'app est en arrière-plan.", 'warning');
+    if (permission === 'denied') notify("Votre navigateur bloque les alertes en arrière-plan. Vous les verrez dans Jouanet.", 'warning');
   };
   return (
     <div data-reglage-avis-messages="">
       <Ligne titre="Nouveaux messages" aide="App ouverte ou en arrière-plan. Le contenu du message reste masqué.">
-        <Interrupteur checked={actif} onChange={() => basculer(!actif)} label="Me prévenir d'un nouveau message" />
+        <Interrupteur checked={actif} onChange={() => basculer(!actif)} label="Me prévenir d’un nouveau message" />
       </Ligne>
     </div>
   );

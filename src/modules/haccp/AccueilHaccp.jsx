@@ -29,11 +29,11 @@ export default function AccueilHaccp({ controles, canWrite, onOuvrir }) {
   if (controles) {
     etatControles = controles.dus > 0
       ? <><N>{controles.faits}</N> sur <N>{controles.dus}</N> faits aujourd'hui</>
-      : <>Rien à faire aujourd'hui</>;
+      : <>Vous n’avez rien à faire aujourd’hui.</>;
   }
   const tuiles = [
     { id: 'etiquettes', Icone: Tag, etat: <>Le nom et la date limite, à coller sur la boîte</>, visible: canWrite },
-    { id: 'tracabilite', Icone: Camera, etat: canWrite ? <>Garder l'étiquette d'un produit reçu</> : <>Voir les photos des étiquettes</>,
+    { id: 'tracabilite', Icone: Camera, etat: canWrite ? <>Garder l’étiquette d’un produit reçu</> : <>Voir les photos des étiquettes</>,
       pastille: canWrite ? <PastillePoints n={pastilles.pastille('photo_tracabilite')} /> : null },
     { id: 'controles', Icone: ClipboardCheck, etat: etatControles, pastille: <PastillePoints n={pastilles.pastille('controle_haccp')} /> },
     { id: 'releves', Icone: BookOpen, etat: <>Relevés jour par jour</> },

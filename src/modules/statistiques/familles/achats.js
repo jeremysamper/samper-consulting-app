@@ -20,7 +20,7 @@ function dernierPrix(p, cle) {
 export const familleAchats = {
   id: 'achats',
   libelle: 'Achats',
-  journee: 'la date de la facture',
+  journee: 'Le calcul retient la date de votre facture.',
   // Filtre de périmètre de la vue (S3, celui des Analyses des dépenses) :
   // vide, tous les périmètres ; sinon les pièces de ce périmètre seulement.
   calculer(donnees, tranches, ctx) {
@@ -43,12 +43,12 @@ export const familleAchats = {
           return parts;
         } },
       ],
-      phrase: 'Factures d\'achat, hors TVA si le montant est connu, à la date de la facture.',
+      phrase: 'Retrouvez vos achats à la date de chaque facture. Le montant est hors TVA quand cette information est connue.',
     },
     {
       id: 'achats.factures', libelle: 'Factures chiffrées', unite: 'nombre', nature: 'flux',
       valeur: (p) => (p.total ? p.n : null),
-      phrase: 'Factures d\'achat avec un montant, sans les bons de livraison ni de commande.',
+      phrase: 'Seules les factures d’achat avec montant sont incluses. Les bons de livraison et de commande sont exclus.',
     },
     {
       id: 'achats.prix_produit', libelle: 'Prix d\'achat d\'un produit', unite: 'chf', nature: 'stock',
@@ -57,17 +57,17 @@ export const familleAchats = {
         options: (total) => prixParProduit(total.factures || []).map((x) => ({ cle: x.cle, libelle: `${x.nom} (${x.unite})` })),
       },
       valeur: (p, cle) => dernierPrix(p, cle),
-      phrase: 'Dernier prix facturé du produit choisi, par unité.',
+      phrase: 'Voici le dernier prix facturé par unité pour le produit que vous avez choisi.',
     },
     {
       id: 'achats.reglees', libelle: 'Factures réglées', unite: 'chf', nature: 'flux', reserve: 'factures_achat',
       valeur: (p) => (p.reglements?.n ? p.reglements.montant : null),
-      phrase: 'Factures payées dont le montant TVA comprise est connu, au jour du paiement.',
+      phrase: 'Vos factures payées sont comptées le jour du paiement, si leur montant TTC est connu.',
     },
     {
       id: 'achats.delai', libelle: 'Délai de paiement', unite: 'jour', nature: 'taux', reserve: 'factures_achat',
       valeur: (p) => (p.reglements?.nbDelais ? p.reglements.joursTotal / p.reglements.nbDelais : null),
-      phrase: 'Nombre moyen de jours entre la facture et son paiement.',
+      phrase: 'Voyez combien de jours s’écoulent en moyenne entre la date de la facture et son paiement.',
     },
   ],
 };

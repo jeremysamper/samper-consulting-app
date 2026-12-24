@@ -29,7 +29,7 @@ export default function FantomeHoraire({ glisse, refRacine, nomDe }) {
     // lettres) ne serait jamais traduit.
     ligne = <>Déjà un horaire ce jour-là : <span>{r.conflit.debut}-{r.conflit.fin}</span></>;
   } else if (r && r.bloque === 'pointe') {
-    ligne = glisse.tactile ? <>Déjà pointé : il ne se déplace pas</> : <>Déjà pointé : Alt ou Ctrl pour le copier</>;
+    ligne = glisse.tactile ? <>Un pointage est déjà enregistré. Vous ne pouvez plus déplacer cet horaire.</> : <>Déjà pointé : Alt ou Ctrl pour le copier</>;
   } else if (r && r.effet !== 'rien' && cible) {
     ligne = <>{r.effet === 'copier' ? 'Copier vers' : 'Déplacer vers'} <span data-no-translate>{nomDe(cible.userId)}</span>, <span>{jourCourt(cible.date)}</span></>;
   }

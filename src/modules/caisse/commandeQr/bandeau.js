@@ -3,9 +3,9 @@
 
 // Motifs proposés au refus ; « Autre motif » ouvre un champ libre.
 export const MOTIFS_REFUS = [
-  "Pas de pièce d'identité pour l'alcool",
+  "Pas de pièce d’identité pour l’alcool",
   'Produit épuisé',
-  'Table introuvable',
+  'Nous n’avons pas retrouvé cette table.',
   'Commande en double',
   'Bar fermé',
 ];

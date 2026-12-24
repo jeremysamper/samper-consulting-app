@@ -20,7 +20,7 @@ function fileToBase64(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result || '').split(',')[1] || '');
-    reader.onerror = () => reject(new Error('Lecture du fichier impossible.'));
+    reader.onerror = () => reject(new Error('Nous n’avons pas pu lire votre fichier.'));
     reader.readAsDataURL(file);
   });
 }
@@ -57,7 +57,7 @@ function mapAiRecipe(r) {
     notesConsultant: '',
     ingredients,
     etapes: (r.etapes || []).map(e => String(e || '').trim()).filter(Boolean),
-    _warnings: ingredients.length === 0 ? ['Aucun ingrédient détecté'] : [],
+    _warnings: ingredients.length === 0 ? ['Nous n’avons détecté aucun ingrédient.'] : [],
   };
 }
 
@@ -73,7 +73,7 @@ export async function lireAfficheur(file) {
     img = file;
   }
   const imageBase64 = await fileToBase64(img);
-  if (!imageBase64) throw new Error('Image vide ou illisible.');
+  if (!imageBase64) throw new Error('Nous n’avons pas pu lire votre image. Vérifiez qu’elle n’est pas vide et que son contenu est lisible.');
   let mediaType = (img.type || file.type || 'image/jpeg').toLowerCase();
   if (!ACCEPTED_MEDIA.includes(mediaType)) mediaType = 'image/jpeg';
   const data = await callAi('lire-afficheur', { imageBase64, mediaType });
@@ -91,7 +91,7 @@ export async function ocrRecipe(file) {
     img = file;
   }
   const imageBase64 = await fileToBase64(img);
-  if (!imageBase64) throw new Error('Image vide ou illisible.');
+  if (!imageBase64) throw new Error('Nous n’avons pas pu lire votre image. Vérifiez qu’elle n’est pas vide et que son contenu est lisible.');
   let mediaType = (img.type || file.type || 'image/jpeg').toLowerCase();
   if (!ACCEPTED_MEDIA.includes(mediaType)) mediaType = 'image/jpeg';
 
@@ -292,7 +292,7 @@ export async function dedupeCommande(produits) {
 // function. On garde l'original en repli si la compression échoue.
 export async function parseFacture(files, options = {}) {
   const liste = (Array.isArray(files) ? files : [files]).filter(Boolean).slice(0, 5);
-  if (!liste.length) throw new Error('Aucun document à analyser.');
+  if (!liste.length) throw new Error('Vous n’avez aucun document à analyser.');
 
   const { estPdf, preparerPdf } = await import('../modules/catalogue/scan/pdfFacture.js');
 
@@ -338,7 +338,7 @@ export async function parseFacture(files, options = {}) {
     return { images: [{ imageBase64, mediaType }], fichier: droite !== img ? droite : file };
   }));
   const images = pages.flatMap(p => p.images);
-  if (!images.length) throw new Error('Document vide ou illisible.');
+  if (!images.length) throw new Error('Nous n’avons pas pu lire votre document. Vérifiez qu’il n’est pas vide et que son contenu est lisible.');
 
   const data = await callAi('parse-facture', {
     images: images.slice(0, 5),
@@ -450,7 +450,7 @@ function normaliserFacture(data, meta) {
       const montantLigne = num(l && l.montantLigne);
       let confidence = Math.max(0, Math.min(100, Math.round(num(l && l.confidence) ?? 0)));
       if (montantLigne != null && montantRetrouve(montantLigne, brut) === false) {
-        issues.push('montant non retrouve sur la ligne');
+        issues.push('Nous n’avons pas retrouvé le montant sur cette ligne.');
         confidence = Math.min(confidence, 40);
       }
       return {

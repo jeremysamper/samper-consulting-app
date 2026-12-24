@@ -47,8 +47,8 @@ export default function TaxesEditeur({ fiscalite, pays, taux, onChange, hotel = 
       </div>
       {v.statut !== 'non_assujetti' && (
         <>
-          {taux.status === 'error' && <p className="pc-aide" role="alert">Taux non lus. Saisissez-les ou revenez plus tard.</p>}
-          {taux.status === 'ready' && !paysAvecReferentiel(pays) && <p className="pc-aide">Aucun taux connu pour ce pays. Saisissez les vôtres avec leur date. Un taux vide ne vaut pas zéro.</p>}
+          {taux.status === 'error' && <p className="pc-aide" role="alert">Nous n’avons pas pu récupérer les taux. Vous pouvez les saisir ou revenir plus tard.</p>}
+          {taux.status === 'ready' && !paysAvecReferentiel(pays) && <p className="pc-aide">Aucun taux prévu pour ce pays. Indiquez vos taux et leur date d’application. Si un taux est nul, saisissez zéro.</p>}
           <ul className="pc-lignes">
             {lignes.map((l) => {
               const ex = apercuTva(20, l.taux);
@@ -76,7 +76,7 @@ export default function TaxesEditeur({ fiscalite, pays, taux, onChange, hotel = 
       )}
 
       <h4 className="pc-sous-titre">Taxes locales</h4>
-      {!v.taxes.length && <p className="pc-aide">Aucune taxe saisie. Votre commune donne le montant et les exemptions.</p>}
+      {!v.taxes.length && <p className="pc-aide">Vous n’avez pas encore saisi de taxe. Votre commune peut vous indiquer le montant et les exonérations.</p>}
       {v.taxes.map((t) => (
         <fieldset key={t.id} className="pc-taxe">
           <legend className="pc-ligne-titre">{t.nom || 'Taxe'}</legend>
@@ -123,7 +123,7 @@ export default function TaxesEditeur({ fiscalite, pays, taux, onChange, hotel = 
           </ul>
         </div>
       )}
-      <p className="pc-aide">Faites vérifier ces montants par votre fiduciaire. Ventes, devis et notes déjà faits ne changent pas.</p>
+      <p className="pc-aide">Demandez à votre fiduciaire de vérifier ces montants. Vos ventes, devis et notes existants restent inchangés.</p>
     </div>
   );
 }

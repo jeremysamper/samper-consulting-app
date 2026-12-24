@@ -34,7 +34,7 @@ export default function SectionReglagesJournal({ etablissement }) {
 
   return (
     <div style={ui.liste} data-section-reglages="journal">
-      <Ligne colonne titre="Vue d'office" aide="« Regroupée » réunit les actions identiques qui se suivent.">
+      <Ligne colonne titre="Vue d'office" aide="Choisissez « Regroupée » pour réunir les actions identiques qui se suivent.">
         <ChoixPilules label="Vue d'office" valeur={reglages.vue} options={VUES_JOURNAL} onChange={(vue) => ecrire({ vue })} />
       </Ligne>
       <Ligne colonne titre="Format de l'export" aide="CSV pour tous les tableurs. Excel pour un classeur mis en page.">

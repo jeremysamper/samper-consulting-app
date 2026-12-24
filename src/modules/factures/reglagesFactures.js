@@ -22,18 +22,13 @@ export const EMAIL_VARS = ['numero', 'date', 'echeance', 'montant', 'etablisseme
 
 export const DEFAULT_EMAIL_SUBJECT = 'Facture n° {{numero}}, Samper Consulting';
 
-export const DEFAULT_EMAIL_TEMPLATE = `Bonjour,
+export const DEFAULT_EMAIL_TEMPLATE = `Bonjour, voici la facture n° {{numero}} du {{date}} pour {{prestation}}.
 
-Vous trouverez en pièce jointe la facture n° {{numero}} du {{date}}, relative à la prestation suivante : {{prestation}}.
+Merci de régler {{montant}} au plus tard le {{echeance}}. Pour le virement, utilisez le compte indiqué en bas de facture.
 
-Montant : {{montant}}
-Échéance de paiement : {{echeance}}
+Retrouvez-la aussi dans votre espace Samper Consulting, sous Documents. Je reste à votre disposition.
 
-Le règlement peut être effectué par virement sur le compte indiqué au bas de la facture. Le document reste également disponible dans votre espace Samper Consulting, rubrique Documents.
-
-Je reste à disposition pour toute question.
-
-Avec mes meilleures salutations,
+Meilleures salutations,
 
 Jérémy Samper
 Consultant culinaire
@@ -88,14 +83,14 @@ SWIFT / BIC : BCVSCH2LXXX`,
 export const FACTURE_TEXT_FIELDS = [
   { key: 'titre', label: 'Titre du document', rows: 0, hint: 'Le numéro de facture est ajouté automatiquement à la suite.' },
   { key: 'emetteur', label: 'Bloc émetteur', rows: 5 },
-  { key: 'client', label: 'Bloc client', rows: 4, hint: "Vide : nom et adresse de l'établissement. Modifiable sur chaque facture." },
+  { key: 'client', label: 'Bloc client', rows: 4, hint: "Laissez vide pour utiliser le nom et l’adresse de l’établissement. Vous pourrez les modifier par facture." },
   { key: 'prestationDefaut', label: 'Prestation par défaut', rows: 2, hint: 'Remplit le détail quand ce client est choisi.' },
-  { key: 'adresseEmission', label: "Adresse d'émission", rows: 0, hint: 'Laisser vide pour masquer la ligne du tableau.' },
+  { key: 'adresseEmission', label: "Adresse d'émission", rows: 0, hint: 'Laissez ce champ vide pour masquer la ligne du tableau.' },
   { key: 'paiementTitre', label: 'Titre du bloc paiement', rows: 0 },
   { key: 'paiement', label: 'Coordonnées de paiement', rows: 5, hint: 'Une ligne par entrée, au format « Libellé : valeur ».' },
-  { key: 'mentionTva', label: 'Mention TVA', rows: 2, hint: 'Laisser vide pour masquer la ligne.' },
+  { key: 'mentionTva', label: 'Mention TVA', rows: 2, hint: 'Laissez ce champ vide pour masquer cette ligne.' },
   { key: 'ville', label: "Ville d'émission", rows: 0, hint: 'Utilisée pour la ligne « Fait à… ».' },
-  { key: 'delaiPaiementJours', label: 'Délai de paiement (jours)', rows: 0, hint: "Pré-remplit la date d'échéance des factures de ce client." },
+  { key: 'delaiPaiementJours', label: 'Délai de paiement (jours)', rows: 0, hint: "Pré-remplit la date d’échéance des factures de ce client." },
   { key: 'signature', label: 'Signature', rows: 2 },
 
   { groupe: 'QR-facture', key: 'qrActive', label: 'Ajouter la QR-facture au bas du PDF', type: 'bool', hint: 'Récépissé et section paiement à la norme suisse.' },

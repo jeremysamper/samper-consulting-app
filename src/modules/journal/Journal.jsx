@@ -210,7 +210,7 @@ export default function Journal({ etablissement, user }) {
     try {
       const rows = filtre ? visibles : await chargerSemaine(etabId, lundi, estCourante);
       if (!rows.length) {
-        notify(filtre ? 'Aucune ligne à exporter pour ces filtres.' : 'Aucune activité à exporter pour cette semaine.', 'info');
+        notify(filtre ? 'Nous n’avons trouvé aucune ligne à exporter pour ces filtres.' : 'Vous n’avez aucune activité à exporter pour cette semaine.', 'info');
         return;
       }
       const nom = `journal-${slug(nomEtab)}-${lundi}`;
@@ -218,7 +218,7 @@ export default function Journal({ etablissement, user }) {
       if (reglages.export === 'xlsx') await exporterXlsx(ordre, nom, `${nomEtab}, ${libelleSemaine(lundi)}`);
       else exporterCsv(ordre, nom);
     } catch {
-      notify("L'export du journal a échoué. Réessayez.", 'error');
+      notify("Nous n’avons pas pu exporter le journal. Réessayez dans un instant.", 'error');
     } finally {
       setEnExport(false);
     }
@@ -297,14 +297,14 @@ export default function Journal({ etablissement, user }) {
 
         {etat === 'erreur' && (
           <div className="bandeau-alerte" role="alert">
-            <span>Le journal n'a pas pu être chargé.</span>
+            <span>Nous n’avons pas pu charger le journal.</span>
             <Btn onClick={() => setEssai((n) => n + 1)}>Réessayer</Btn>
           </div>
         )}
 
-        {etat === 'pret' && lignes.length === 0 && <p className="phrase">Aucune activité enregistrée cette semaine.</p>}
+        {etat === 'pret' && lignes.length === 0 && <p className="phrase">Aucune activité n’a été enregistrée cette semaine.</p>}
 
-        {etat === 'pret' && lignes.length > 0 && visibles.length === 0 && <p className="phrase">Aucune ligne pour ces filtres cette semaine.</p>}
+        {etat === 'pret' && lignes.length > 0 && visibles.length === 0 && <p className="phrase">Vous n’avez aucune ligne pour ces filtres cette semaine.</p>}
 
         {etat === 'pret' && filtre && visibles.length > 0 && (
           <p className="phrase" style={{ paddingBlock: 0 }}>

@@ -23,7 +23,7 @@ import {
 //   pret            : lecture des plats et des cartes fiable
 //   onClose()
 
-const MSG_ERREUR = 'Le PDF n\'a pas pu être créé. Réessayez.';
+const MSG_ERREUR = 'Nous n’avons pas pu créer le PDF. Réessayez dans un instant.';
 
 const cs = {
   liste: { display: 'flex', flexDirection: 'column', gap: 2 },
@@ -142,7 +142,7 @@ export default function CartePourClient({ carte, plats, recettesActives, etablis
 
       <div style={cs.bilan} aria-live="polite">
         {!pret ? (
-          <div style={cs.ligne}>Plats en cours de chargement. Réessayez dans un instant.</div>
+          <div style={cs.ligne}>Nous chargeons encore vos plats. Réessayez dans un instant.</div>
         ) : aucuneCategorie ? (
           <div style={cs.ligne}>Choisissez au moins une catégorie.</div>
         ) : (
@@ -152,7 +152,7 @@ export default function CartePourClient({ carte, plats, recettesActives, etablis
             </div>
             {bilan.sansFiche.length > 0 && (
               <div>
-                <div style={cs.ligne}>Plats sans fiche. Le document indiquera que leurs allergènes sont inconnus.</div>
+                <div style={cs.ligne}>Certains plats n’ont pas de fiche. Le document précisera que leurs allergènes sont inconnus.</div>
                 <ul style={cs.noms} data-no-translate="">
                   {bilan.sansFiche.map((nom, i) => <li key={`${nom}-${i}`}>{nom}</li>)}
                 </ul>

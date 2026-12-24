@@ -88,7 +88,7 @@ export default function RegistreHaccp({
           />
         )}
         <div data-cadre="" style={hs.tableCard} className={etroit ? 'haccp-histo' : 'grid-table-scroll'}>
-          {duJour.length === 0 && <div className="haccp-vide" style={hs.empty}>Aucun relevé pour cette date.</div>}
+          {duJour.length === 0 && <div className="haccp-vide" style={hs.empty}>Vous n’avez aucun relevé pour cette date.</div>}
           {duJour.length > 0 && !etroit && (
             <div className="grid-table-row" style={{ ...hs.relHead, gridTemplateColumns: colonnes }}>
               {sel.active && <span className="no-print" />}
@@ -105,7 +105,7 @@ export default function RegistreHaccp({
             // supprimable, le rejeu le recréerait.
             const attente = !!r.enAttente;
             const choisi = sel.active && sel.isSelected(r.id);
-            const mentionAttente = attente && <div data-releve-attente="" style={st.attente}>En attente d'envoi</div>;
+            const mentionAttente = attente && <div data-releve-attente="" style={st.attente}>En attente d’envoi</div>;
             const caseACocher = sel.active && (attente ? <span className="no-print" style={{ minWidth: etroit ? 44 : 28, flexShrink: 0 }} /> : (
               <label className="no-print" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minWidth: etroit ? 44 : 28, minHeight: 44, cursor: 'pointer', flexShrink: 0 }}>
                 <input type="checkbox" checked={sel.isSelected(r.id)} onChange={() => sel.toggle(r.id)} style={{ width: 18, height: 18, cursor: 'pointer' }} />

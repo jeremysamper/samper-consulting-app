@@ -127,8 +127,8 @@ const EtabModulesPicker = ({ value, onChange, getLabel, sansTableauDeBord = fals
         </span>
       </div>
       <p className="phrase" style={{ paddingTop: 0 }}>
-        L&apos;équipe voit les modules cochés, selon les droits de son rôle.
-        {sansTableauDeBord ? ' Vos outils consultant restent toujours affichés.' : ' Le tableau de bord et vos outils consultant restent toujours affichés.'}
+        Chacun voit les modules cochés autorisés par son rôle.
+        {sansTableauDeBord ? ' Vos outils de consultant restent visibles.' : ' Le tableau de bord et vos outils de consultant restent visibles.'}
       </p>
       {MODULE_GROUPS.map((group) => (
         <div key={group.id} style={{ marginBottom: 14 }}>
@@ -170,7 +170,7 @@ const EtabForm = ({ etab, onSave, onCancel, onSupprimer = null, modulesReady, ge
   const modulesChanges = Boolean(etab?.id) && JSON.stringify(f.modulesActifs ?? null) !== JSON.stringify(etab.modulesActifs ?? null);
 
   const handleSave = () => {
-    if (!f.nom.trim()) { alertLegacy('Le nom est obligatoire.'); return; }
+    if (!f.nom.trim()) { alertLegacy('Indiquez le nom pour continuer.'); return; }
     onSave({ ...f, id: f.id || 'etab-' + Date.now() });
   };
 
@@ -217,10 +217,10 @@ const EtabForm = ({ etab, onSave, onCancel, onSupprimer = null, modulesReady, ge
             <label style={{ ...st.label, display: 'block', marginBottom: 6 }} htmlFor="etab-notes">Notes internes, pour vous seul</label>
             <textarea id="etab-notes" style={{ ...st.champ, resize: 'vertical', minHeight: 72 }} placeholder="Suivi, contexte de la mission" value={f.notes || ''} onChange={e => setF({ ...f, notes: e.target.value })} />
           </div>
-          <LigneInterrupteur checked={f.actif !== false} onChange={() => setF({ ...f, actif: !f.actif })} label="Établissement actif" detail="Visible dans l'application">Établissement actif</LigneInterrupteur>
+          <LigneInterrupteur checked={f.actif !== false} onChange={() => setF({ ...f, actif: !f.actif })} label="Établissement actif" detail="Visible dans l’application">Établissement actif</LigneInterrupteur>
           {!etab?.id && estTypeSpa(f.type) && (
             <p style={{ ...encadreStyle('info'), margin: 0 }}>
-              Modules activés : « Spa & clients » et « Planning & Pointage ». L&apos;app s&apos;ouvre sur le spa.
+              Utilisez « Spa & clients » et « Planning & Pointage ». À l’ouverture, vous arrivez dans le spa.
             </p>
           )}
           {!etab?.id && modulesReady && (
@@ -232,7 +232,7 @@ const EtabForm = ({ etab, onSave, onCancel, onSupprimer = null, modulesReady, ge
             />
           )}
           {modulesChanges && (
-            <p style={{ ...encadreStyle('info'), margin: 0 }}>Ce type change les modules ouverts. Vérifiez-les ensuite dans la fiche de l&apos;établissement.</p>
+            <p style={{ ...encadreStyle('info'), margin: 0 }}>Ce type change les modules ouverts. Vérifiez-les ensuite dans la fiche de l’établissement.</p>
           )}
           <div style={ps.pied}>
             {onSupprimer && <Btn variant="danger" style={{ marginRight: 'auto' }} onClick={onSupprimer}>Supprimer</Btn>}
@@ -333,7 +333,7 @@ const Parametres = ({ user, etablissement }) => {
 
   const save = async (etab) => {
     if (!canEdit) {
-      alertLegacy("Vous n'avez pas les droits pour modifier les établissements (rôle consultant requis).");
+      alertLegacy("Pour modifier les établissements, contactez votre consultant.");
       return;
     }
     // Si nouvel établissement, générer un ID propre
@@ -347,7 +347,7 @@ const Parametres = ({ user, etablissement }) => {
         if (!saved || !saved.id) {
           // Écriture refusée sans erreur (RLS) : le détail reste en console.
           console.error('[Parametres] upsertEtablissement sans ligne renvoyée', payload);
-          notifyLegacy("Établissement non enregistré. Réessayez, puis vérifiez vos droits.", 'error');
+          notifyLegacy("Nous n’avons pas pu enregistrer l’établissement. Réessayez, puis vérifiez vos droits.", 'error');
           return;
         }
         setChoisiId(saved.id);
@@ -360,7 +360,7 @@ const Parametres = ({ user, etablissement }) => {
         } catch (e) { console.warn('[Parametres] reload fail', e); }
       } catch (err) {
         console.error('[Parametres save]', err);
-        notifyLegacy('Enregistrement impossible. ' + messageErreur(err, 'paramètres'), 'error');
+        notifyLegacy(`Vos modifications n’ont pas été enregistrées. ${messageErreur(err, 'paramètres')}`, 'error');
         return;
       }
     } else {
@@ -375,7 +375,7 @@ const Parametres = ({ user, etablissement }) => {
       try {
         await legacySB.db.deleteEtablissement(id);
         // Cascade automatique : toutes les données liées (shifts, recettes, pertes, HACCP, etc.) sont supprimées via ON DELETE CASCADE
-      } catch (err) { notifyLegacy('Suppression impossible. ' + messageErreur(err, 'paramètres'), 'error'); return; }
+      } catch (err) { notifyLegacy(`Nous n’avons pas pu terminer la suppression. ${messageErreur(err, 'paramètres')}`, 'error'); return; }
     } else {
       setEtablissements(prev => prev.filter(e=>e.id!==id));
     }
@@ -412,7 +412,7 @@ const Parametres = ({ user, etablissement }) => {
       const voulu = enCoursRef.current[etab.id]?.valeur ?? null;
       try {
         const saved = await legacySB.db.upsertEtablissement(payloadEtab({ ...courant, modulesActifs: voulu }, modulesReady));
-        if (!saved || !saved.id) throw new Error("L'établissement n'a pas été enregistré.");
+        if (!saved || !saved.id) throw new Error("L’établissement n’a pas été enregistré.");
         setEtablissements((prev) => {
           const suite = prev.map((e) => (e.id === saved.id ? mapEtabFromRow(saved) : e));
           demoData.etablissements = suite;
@@ -420,7 +420,7 @@ const Parametres = ({ user, etablissement }) => {
         });
       } catch (err) {
         console.error('[Parametres modules]', err);
-        notifyLegacy(`Modules non enregistrés. ${messageErreur(err, 'paramètres')}`, 'error');
+        notifyLegacy(`Nous n’avons pas pu enregistrer les modules. ${messageErreur(err, 'paramètres')}`, 'error');
       } finally {
         const attente = enCoursRef.current[etab.id];
         if (attente) { attente.n -= 1; if (!attente.n) delete enCoursRef.current[etab.id]; }
@@ -447,7 +447,7 @@ const Parametres = ({ user, etablissement }) => {
   const liste = (
     <div className="roles-equipe">
       <h2 className="roles-equipe-titre"><Compte titre="Établissements" n={listes.length} /></h2>
-      {listes.length === 0 && <p className="phrase">{recherche ? 'Aucun établissement trouvé.' : 'Aucun établissement pour le moment.'}</p>}
+      {listes.length === 0 && <p className="phrase">{recherche ? 'Nous n’avons trouvé aucun établissement.' : 'Vous n’avez aucun établissement pour le moment.'}</p>}
       {listes.map((e) => (
         <button key={e.id} type="button" className="roles-personne" aria-pressed={affiche?.id === e.id} data-inactif={e.actif === false ? '' : undefined} onClick={() => setChoisiId(e.id)}>
           <span aria-hidden="true" data-couleur-maison="" className="pm-couleur" style={{ background: e.couleur || 'var(--accent)' }} />
@@ -501,7 +501,7 @@ const Parametres = ({ user, etablissement }) => {
                 </React.Fragment>
               ))}
             </dl>
-            <p className="phrase" style={{ paddingBottom: 0 }}>Votre consultant ouvre et ferme les modules.</p>
+            <p className="phrase" style={{ paddingBottom: 0 }}>Votre consultant active ou désactive les modules.</p>
           </div>
         </section>
       );
@@ -510,10 +510,10 @@ const Parametres = ({ user, etablissement }) => {
       <section className="groupe" aria-label="Modules">
         <div className="groupe-tete"><h2 className="groupe-titre">Modules</h2></div>
         {!modulesReady ? (
-          <p className="phrase">Choix des modules par établissement : disponible une fois la migration 20260927_etablissements_modules_actifs appliquée.</p>
+          <p className="phrase">Pour choisir les modules par établissement, demandez la mise à jour 20260927_etablissements_modules_actifs.</p>
         ) : (
           <>
-            <p className="phrase" style={{ paddingTop: 0 }}>L&apos;équipe voit les modules ouverts, selon les droits de son rôle.</p>
+            <p className="phrase" style={{ paddingTop: 0 }}>L’équipe voit les modules ouverts, selon les droits de son rôle.</p>
             {groupesModules.map((g) => (
               <div key={g.id} className="pm-categorie">
                 <h3 className="pm-sous-titre"><Compte titre={g.titre} n={ouverts(g.items).length} /></h3>
@@ -591,7 +591,7 @@ const Parametres = ({ user, etablissement }) => {
       {/* Personnalisation des modules */}
       {ecran === 'noms' && canEditLabels && (
         <EcranTache titre="Noms des modules" onRetour={retourAccueil}>
-          <p className="phrase">Le nouveau nom s'affiche dans le menu de tous les établissements.</p>
+          <p className="phrase">Toute l’équipe verra le nouveau nom dans le menu de chaque établissement.</p>
           <GroupeListe titre={<Compte titre="Modules" n={NAV_ITEMS.length} />}>
             {NAV_ITEMS.map((item) => {
               const customLabel = customLabels[item.id];
@@ -640,7 +640,7 @@ const Parametres = ({ user, etablissement }) => {
               Toutes les données sont remplacées par celles de la démonstration, logo compris.
             </p>
             <p style={{ ...encadreStyle('erreur'), margin: '6px 0 14px' }}>
-              <strong>Action irréversible.</strong> Toutes les données saisies seront effacées. Exportez vos documents importants avant de continuer.
+              Exportez vos documents importants avant de continuer. <strong>Toutes vos saisies seront définitivement effacées.</strong>
             </p>
             <Btn variant="danger" style={{ marginLeft: -8 }} onClick={handleReset}>Réinitialiser toutes les données</Btn>
           </section>
@@ -654,14 +654,14 @@ const Parametres = ({ user, etablissement }) => {
         <Portail><div className="modal-sheet-overlay" style={ps.overlay} onClick={()=>setShowConfirm(null)}>
           <div className="modal-sheet" style={{ ...ps.modal, width: 440 }} onClick={e => e.stopPropagation()} role="alertdialog" aria-modal="true" aria-labelledby="etab-suppression-titre">
             <div style={fen.enteteColle}>
-              <div id="etab-suppression-titre" style={fen.titre}><span>Supprimer</span> <span data-no-translate>{etablissements.find(e => e.id === showConfirm)?.nom}</span> <span>?</span></div>
+              <div id="etab-suppression-titre" style={fen.titre}><span>Voulez-vous supprimer</span> <span data-no-translate>{etablissements.find(e => e.id === showConfirm)?.nom}</span> <span>?</span></div>
               <button type="button" className="ui-fermer" aria-label="Fermer" style={fen.fermer} onClick={() => setShowConfirm(null)}>×</button>
             </div>
             <div style={fen.corpsSuivi}>
               <p style={{ ...fen.texte, margin: '0 0 20px' }}>Action irréversible. Planning, recettes, inventaires, pertes et relevés HACCP seront supprimés aussi.</p>
               <div style={ps.pied}>
                 <Btn onClick={() => setShowConfirm(null)}>Annuler</Btn>
-                <Btn variant="danger" onClick={() => confirmDelete(showConfirm)}>Supprimer l'établissement</Btn>
+                <Btn variant="danger" onClick={() => confirmDelete(showConfirm)}>Supprimer l’établissement</Btn>
               </div>
             </div>
           </div>

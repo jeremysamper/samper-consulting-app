@@ -82,7 +82,7 @@ const INITIAL_FICHES = [
   {
     id:'fs1', platId:'p1', nom:'Velouté d\'asperges vertes, crème de chèvre',
     categorie:'Entrées', statut:'active',
-    descriptionService:'Velouté onctueux d\'asperges vertes du printemps, servi chaud avec une quenelle de crème de chèvre frais montée, ciboulette ciselée et quelques pointes d\'asperges en décoration. Texture lisse, goût végétal prononcé.',
+    descriptionService:'Velouté chaud d’asperges vertes de printemps, lisse et végétal. Servi avec une quenelle de crème de chèvre frais montée, ciboulette et pointes d’asperges.',
     temperatureService:'Chaud - servir immédiatement',
     dressageNotes:'Assiette creuse préchauffée. Verser le velouté en salle si possible (effet théâtral).',
     allergenes:['lactose'],
@@ -98,7 +98,7 @@ const INITIAL_FICHES = [
   {
     id:'fs2', platId:'p2', nom:'Tartare de saumon Label Rouge, condiments',
     categorie:'Entrées', statut:'active',
-    descriptionService:'Tartare de saumon Label Rouge coupé au couteau, assaisonné citron-aneth, accompagné de câpres, échalotes confites, crème acidulée et blinis maison tièdes. Servi frais en verrine ou à l\'assiette.',
+    descriptionService:'Tartare de saumon Label Rouge au couteau, citron et aneth. Câpres, échalotes confites, crème acidulée et blinis maison tièdes. Servi frais, en verrine ou à l’assiette.',
     temperatureService:'Froid - sortir du réfrigérateur au moment du service.',
     dressageNotes:'Dresser à la dernière minute. Ne pas laisser en salle plus de 5 minutes.',
     allergenes:['poissons','gluten','oeufs','lactose'],
@@ -114,7 +114,7 @@ const INITIAL_FICHES = [
   {
     id:'fs3', platId:'p3', nom:'Risotto aux champignons sauvages',
     categorie:'Plats', statut:'active',
-    descriptionService:'Risotto mantecato à base de riz Arborio, champignons sauvages sautés à vif (cèpes, girolles, pleurotes selon arrivage). Lié au parmesan AOP et beurre. Crémeux, al dente, parfumé. Plat signature de la maison.',
+    descriptionService:'Notre risotto signature associe riz Arborio et champignons sauvages sautés à feu vif. Selon l’arrivage, cèpes, girolles ou pleurotes. Le beurre et le parmesan AOP lient le riz al dente.',
     temperatureService:'Chaud - service immédiat après dressage. Ne pas faire attendre.',
     dressageNotes:'Assiette creuse préchauffée obligatoire. Copeaux de parmesan + huile de truffe blanche en finition.',
     allergenes:['lactose','gluten','sulfites'],
@@ -124,14 +124,14 @@ const INITIAL_FICHES = [
       { type:'vin', nom:'Barbera d\'Asti', region:'Piémont', notes:'Plus accessible, fruité et équilibré.' },
       { type:'sans_alcool', nom:'Jus de raisin Muscat pétillant', region:'', notes:'Douceur et effervescence légère.' },
     ],
-    infosService:'Végétarien. Plat signature - ne pas modifier sans accord chef. Informer le client de la composition exacte (champignons sauvages variables selon saison).',
+    infosService:'Plat végétarien signature. Demandez l’accord du chef avant toute modification. Précisez la composition du jour, notamment les champignons de saison.',
     tempsPreparation:'20 min',
     modifiePar:'u1', modifie:'2026-04-18',
   },
   {
     id:'fs4', platId:'p4', nom:'Pavé de bœuf Simmental, jus corsé',
     categorie:'Plats', statut:'active',
-    descriptionService:'Pavé de bœuf Simmental (race AOP Suisse) grillé en poêle fonte, reposé, servi avec jus de veau corsé monté au beurre. Cuisson proposée : saignant, rosé ou à point - demander impérativement au client.',
+    descriptionService:'Pavé de bœuf Simmental (race AOP Suisse), grillé en poêle de fonte puis reposé. Jus de veau corsé monté au beurre. Demandez la cuisson souhaitée, saignante, rosée ou à point.',
     temperatureService:'Chaud - assiette chaude. Servir dans les 2 minutes après dressage.',
     dressageNotes:'Dresser le pavé légèrement en biais. Saucer en salle si possible. Accompagnement selon menu du soir.',
     allergenes:['lactose'],
@@ -140,14 +140,14 @@ const INITIAL_FICHES = [
       { type:'vin', nom:'Châteauneuf-du-Pape 2019', region:'Rhône', notes:'Puissance et épices pour les amateurs de vins de caractère.' },
       { type:'vin', nom:'Amarone della Valpolicella', region:'Vénétie', notes:'Pour les grandes occasions.' },
     ],
-    infosService:'Demander systématiquement la cuisson souhaitée. Informer : viande maturée 21 jours, origine Suisse certifiée. Allergie au lactose : possible sans beurre de montage sur demande.',
+    infosService:'Demandez la cuisson. Précisez l’origine suisse certifiée et la maturation de 21 jours. Sur demande, le jus peut être servi sans beurre de montage. En cas d’allergie, vérifiez le plat entier.',
     tempsPreparation:'12 min',
     modifiePar:'u1', modifie:'2026-04-10',
   },
   {
     id:'fs5', platId:'p6', nom:'Tarte citron meringuée façon Comptoir',
     categorie:'Desserts', statut:'active',
-    descriptionService:'Tarte individuelle sur pâte sucrée sablée, garnie d\'une crème au citron frais intense, surmontée d\'une meringue italienne pochée et torchée au chalumeau en salle. Dessert signature acidulé-sucré.',
+    descriptionService:'Tartelette signature sur pâte sucrée sablée, crème au citron frais et meringue italienne pochée. La meringue est dorée au chalumeau en salle.',
     temperatureService:'Température ambiante. Sortir 10 min avant le service. Meringue torchée à la minute.',
     dressageNotes:'Proposer le torchage en salle si possible (show). Zestes de citron confits + feuille de mélisse.',
     allergenes:['gluten','oeufs','lactose'],
@@ -156,7 +156,7 @@ const INITIAL_FICHES = [
       { type:'vin', nom:'Muscat de Beaumes-de-Venise', region:'Rhône', notes:'Floral et agrumes, plus accessible.' },
       { type:'sans_alcool', nom:'Thé vert Gyokuro infusé froid', region:'Japon', notes:'Umami et fraîcheur, contraste élégant.' },
     ],
-    infosService:'Dessert signature - ne jamais proposer de modification. Peut être servi sans meringue pour allergie aux œufs (crème citron seule). Contient gluten.',
+    infosService:'Dessert signature contenant du gluten. Ne proposez pas de modification. Allergie aux œufs ? Vérifiez la pâte et la crème avant d’envisager la version sans meringue.',
     tempsPreparation:'3 min',
     modifiePar:'u1', modifie:'2026-03-22',
   },
@@ -570,7 +570,7 @@ const FichesSalle = ({ user, etablissement, lectureService = false, cartesServic
   };
 
   const deleteFiche = async (id) => {
-    if (!confirmLegacy('Supprimer cette fiche salle ?')) return;
+    if (!confirmLegacy('Voulez-vous supprimer cette fiche salle ?')) return;
     if (legacySB) {
       try { await legacySB.db.deleteFicheSalle(id); }
       catch (err) { notifyLegacy(messageErreur(err, 'fiches salle'), 'error'); return; }
@@ -582,7 +582,7 @@ const FichesSalle = ({ user, etablissement, lectureService = false, cartesServic
   // ── Suppression multiple des fiches salle sélectionnées ──
   const bulkDeleteFiches = async () => {
     if (sel.count === 0) return;
-    if (!confirmLegacy(sel.count > 1 ? `Supprimer ${sel.count} fiches salle ?` : 'Supprimer cette fiche salle ?')) return;
+    if (!confirmLegacy(sel.count > 1 ? `Voulez-vous supprimer ${sel.count} fiches salle ?` : 'Voulez-vous supprimer cette fiche salle ?')) return;
     setSelBusy(true);
     const faites = new Set();
     for (const id of Array.from(sel.ids)) {
@@ -627,7 +627,7 @@ const FichesSalle = ({ user, etablissement, lectureService = false, cartesServic
     const noms = cartes.filter(c => carteIds.includes(c.id)).map(c => c.nom).join(', ');
     notifyLegacy(
       updated.size === 0
-        ? 'Aucune fiche rattachée.'
+        ? 'Vous n’avez aucune fiche rattachée.'
         : `${mode === 'replace' ? 'Fiches déplacées' : 'Fiches rattachées'} : ${updated.size}.${noms ? ` Carte : ${noms}.` : ' Aucune carte.'}${echecs ? ` Échecs : ${echecs}.` : ''}`,
       updated.size === 0 ? 'error' : 'success',
     );
@@ -657,7 +657,7 @@ const FichesSalle = ({ user, etablissement, lectureService = false, cartesServic
 
     if (carteActive && platsLies.length === 0) {
       notifyLegacy(
-        `Aucun plat de « ${carteActive.nom} » n'a de recette liée. Rattachez les recettes aux plats dans « Cartes & Recettes ».`,
+        `Aucun plat de « ${carteActive.nom} » n’a de recette associée. Reliez-les dans Cartes & Recettes.`,
         'warning',
       );
       return;
@@ -689,12 +689,10 @@ const FichesSalle = ({ user, etablissement, lectureService = false, cartesServic
         : 'Tous les plats ont déjà une fiche salle.', 'info');
       return;
     }
-    if (!confirmLegacy(
-      `${targets.length > 1 ? `Générer ${targets.length} fiches salle` : 'Générer une fiche salle'} automatiquement ?\n\n`
-      + (carteActive
-        ? `Une fiche par plat fini de « ${carteActive.nom} », rattachée à cette carte. `
-        : 'Une fiche par plat fini, rattachée aux cartes de son plat. ')
-      + 'Chaque fiche est rédigée automatiquement et créée en « Brouillon ». Relisez-la avant de la publier.'
+    const pourCarte = carteActive ? ` pour « ${carteActive.nom} »` : '';
+    if (!confirmLegacy(targets.length > 1
+      ? `Créer ${targets.length} fiches salle${pourCarte} ?\n\nJouanet rédige un brouillon par plat fini et le relie ${carteActive ? 'à cette carte' : 'aux cartes du plat'}. Relisez chaque fiche avant publication.`
+      : `Créer une fiche salle${pourCarte} ?\n\nJouanet rédige le brouillon du plat fini et le relie ${carteActive ? 'à cette carte' : 'à ses cartes'}. Relisez-le avant publication.`
     )) return;
     bulkCancelRef.current = false;
     setBulkProgress({ done: 0, total: targets.length, created: 0 });
@@ -792,11 +790,11 @@ const FichesSalle = ({ user, etablissement, lectureService = false, cartesServic
           tabs={cats.map((c) => ({ id: c, label: c === 'Tous' ? 'Toutes' : c }))} titre="Catégories des fiches" />
       </div>}
       {!fichesLues ? <p className="service-etat" role="status">
-        {statutLecture === 'error' ? 'Fiches indisponibles.' : 'Chargement des fiches…'}
+        {statutLecture === 'error' ? 'Les fiches ne sont pas disponibles pour le moment.' : 'Nous chargeons les fiches…'}
         {statutLecture === 'error' && <Btn onClick={reessayerLecture}>Réessayer</Btn>}
       </p> : <>
         {statutLecture === 'error' && <BandeauNonActualise onRetry={relireFiches} />}
-        {!filtered.length && <p className="service-etat">{fichesVues.length ? 'Aucune fiche pour ces critères.' : 'Aucune fiche salle accessible pour cet établissement.'}</p>}
+        {!filtered.length && <p className="service-etat">{fichesVues.length ? 'Nous n’avons trouvé aucune fiche qui corresponde à vos critères.' : 'Vous n’avez accès à aucune fiche salle pour cet établissement.'}</p>}
         {grouperParCategorie(filtered).map(([categorie, items]) => (
           <section className="service-fiches-groupe" key={categorie}>
             <h2>{categorie}<span>{items.length}</span></h2>
@@ -1032,13 +1030,13 @@ const FichesSalle = ({ user, etablissement, lectureService = false, cartesServic
                 {!fichesLues ? (
                   // Lecture en cours ou en échec : jamais annoncée comme une liste vide.
                   <div className="fv-etat" role="status">
-                    <p className="fv-etat-titre">{statutLecture === 'error' ? 'Fiches indisponibles' : 'Chargement des fiches…'}</p>
+                    <p className="fv-etat-titre">{statutLecture === 'error' ? 'Les fiches ne sont pas disponibles pour le moment.' : 'Nous chargeons les fiches…'}</p>
                     {statutLecture === 'error' && (
                       <>
                         <p className="fv-etat-texte">
                           {online
                             ? 'Connexion interrompue. Nouvel essai en cours.'
-                            : 'Hors ligne : les fiches s\'afficheront au retour du réseau.'}
+                            : 'Vous retrouverez vos fiches au retour de la connexion.'}
                         </p>
                         <button type="button" className="fv-action" onClick={reessayerLecture}>Réessayer</button>
                       </>
@@ -1049,12 +1047,12 @@ const FichesSalle = ({ user, etablissement, lectureService = false, cartesServic
                     {statutLecture === 'error' && <div className="cf-marge"><BandeauNonActualise onRetry={relireFiches} /></div>}
                     {fichesVues.length === 0 ? (
                       <div className="fv-etat">
-                        <p className="fv-etat-titre">Aucune fiche salle pour le moment.</p>
+                        <p className="fv-etat-titre">Vous n’avez aucune fiche salle pour le moment.</p>
                         {canEdit && <p className="fv-etat-texte">Touchez « Ajouter », puis « Nouvelle fiche ».</p>}
                       </div>
                     ) : filtered.length === 0 ? (
                       <div className="fv-etat">
-                        <p className="fv-etat-texte">Aucune fiche pour ces critères.</p>
+                        <p className="fv-etat-texte">Nous n’avons trouvé aucune fiche qui corresponde à vos critères.</p>
                       </div>
                     ) : avecVolet && trie && !sel.active ? (
                       <div className="al">
@@ -1097,7 +1095,7 @@ const FichesSalle = ({ user, etablissement, lectureService = false, cartesServic
 
       {/* Depuis une recette (plan 15, lot 5) */}
       {depuisRecette && (
-        <Fenetre id="fiches-depuis-recette" titre="Nouvelle fiche depuis une recette" sousTitre="Les plats qui n'ont pas encore de fiche salle." onClose={() => { setDepuisRecette(false); setFiltreRecette(''); }} largeur={480}>
+        <Fenetre id="fiches-depuis-recette" titre="Nouvelle fiche depuis une recette" sousTitre="Les plats qui n’ont pas encore de fiche salle." onClose={() => { setDepuisRecette(false); setFiltreRecette(''); }} largeur={480}>
           <input
             style={fss.fInput}
             value={filtreRecette}
@@ -1345,7 +1343,7 @@ const FicheFormModal = ({ fiche, setFiche, onSave, onClose, recettes = [], plats
               </label>
               {cartes.length === 0 ? (
                 <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', fontStyle: 'italic' }}>
-                  Aucune carte. Créez-en une dans « Cartes &amp; Recettes ».
+                  Vous n’avez pas encore de carte. Vous pouvez en créer une dans « Cartes & Recettes ».
                 </div>
               ) : (
                 <div className="cases">
@@ -1369,7 +1367,7 @@ const FicheFormModal = ({ fiche, setFiche, onSave, onClose, recettes = [], plats
               )}
             </div>
 
-            <div style={fss.field}><label style={fss.fLabel}>Description pour l'équipe salle *</label><textarea style={{...fss.fInput,minHeight:80,resize:'vertical'}} value={fiche?.descriptionService||''} onChange={e=>setFiche(f=>({...f,descriptionService:e.target.value}))}/></div>
+            <div style={fss.field}><label style={fss.fLabel}>Description pour l’équipe salle *</label><textarea style={{...fss.fInput,minHeight:80,resize:'vertical'}} value={fiche?.descriptionService||''} onChange={e=>setFiche(f=>({...f,descriptionService:e.target.value}))}/></div>
             <div className="fs-form-deux">
               <div style={fss.field}><label style={fss.fLabel}>Température de service</label><input style={fss.fInput} placeholder="ex. Chaud, servir immédiatement" value={fiche?.temperatureService||''} onChange={e=>setFiche(f=>({...f,temperatureService:e.target.value}))}/></div>
               <div style={fss.field}><label style={fss.fLabel}>Temps préparation</label><input style={fss.fInput} placeholder="ex. 12 min" value={fiche?.tempsPreparation||''} onChange={e=>setFiche(f=>({...f,tempsPreparation:e.target.value}))}/></div>
@@ -1443,7 +1441,7 @@ const FicheFormModal = ({ fiche, setFiche, onSave, onClose, recettes = [], plats
                       <input style={fss.fInput} placeholder="Nom (référence précise)" value={a.nom} onChange={e=>updateAccord(i,'nom',e.target.value)}/>
                     )}
                     <input style={fss.fInput} placeholder="Région" value={a.region} onChange={e=>updateAccord(i,'region',e.target.value)}/>
-                    <button type="button" className="ui-fermer" style={{...fen.fermer,marginTop:0}} onClick={()=>removeAccord(i)} aria-label="Retirer l'accord">×</button>
+                    <button type="button" className="ui-fermer" style={{...fen.fermer,marginTop:0}} onClick={()=>removeAccord(i)} aria-label="Retirer l’accord">×</button>
                   </div>
                   <div style={{display:'grid',gridTemplateColumns:'130px 1fr 1fr',gap:8,marginTop:6}}>
                     {/* Changer de famille sans devoir supprimer puis recréer. */}
@@ -1451,7 +1449,7 @@ const FicheFormModal = ({ fiche, setFiche, onSave, onClose, recettes = [], plats
                       {ACCORD_TYPES.map(t=><option key={t.id} value={t.id}>{t.label}</option>)}
                     </select>
                     <input style={fss.fInput} placeholder="Type général (ex. Vin blanc sec)" value={a.alternative||''} onChange={e=>updateAccord(i,'alternative',e.target.value)}/>
-                    <input style={fss.fInput} placeholder="Notes d'accord" value={a.notes} onChange={e=>updateAccord(i,'notes',e.target.value)}/>
+                    <input style={fss.fInput} placeholder="Notes d’accord" value={a.notes} onChange={e=>updateAccord(i,'notes',e.target.value)}/>
                   </div>
                   {(boissons.length > 0 || (typeof a.platId === 'string' && a.platId)) && (
                     <div style={{marginTop:6}}>
@@ -1463,7 +1461,7 @@ const FicheFormModal = ({ fiche, setFiche, onSave, onClose, recettes = [], plats
                         <div style={fss.choixZone}>
                           <input style={fss.fInput} type="search" placeholder="Rechercher" value={rechercheBoisson} onChange={e => setRechercheBoisson(e.target.value)} />
                           <div style={fss.choixListe}>
-                            {boissonsTrouvees.length === 0 && <p style={fss.choixVide}>Aucune boisson ne correspond à votre recherche.</p>}
+                            {boissonsTrouvees.length === 0 && <p style={fss.choixVide}>Nous n’avons trouvé aucune boisson correspondant à votre recherche.</p>}
                             {boissonsTrouvees.map(g => (
                               <div key={g.carteNom || '__sans_carte__'}>
                                 {/* Sans carte : seules les boissons de catégorie « Boissons » arrivent ici. */}
@@ -1561,7 +1559,7 @@ const BulkCartesModal = ({ cartes, count, busy, onApply, onClose }) => {
 
           {mode === 'replace' && ids.length === 0 && (
             <div style={{ marginTop: 12, ...encadreStyle('alerte'), fontSize: 'var(--t1)' }}>
-              Aucune carte cochée : les fiches quittent leurs cartes et restent dans « Toutes ».
+              Aucune carte cochée. Vos fiches quitteront les cartes. Vous les retrouverez dans « Toutes ».
             </div>
           )}
 

@@ -59,7 +59,7 @@ export default function CodePointage({ etablissement }) {
     <div data-code-pointage>
       <Ligne colonne ancre="code-pointage" titre="Code de pointage" aide="Code personnel à 4 chiffres pour pointer à la borne. Ne le partagez pas.">
         <div style={st.etat}>
-          <span>{etat === null ? 'Chargement…' : etat.defini ? 'Code choisi' : 'Pas encore de code'}</span>
+          <span>{etat === null ? 'Chargement…' : etat.defini ? 'Code choisi' : 'Vous n’avez pas encore de code.'}</span>
           {etablissement?.nom ? <>, <span data-no-translate>{etablissement.nom}</span></> : null}
         </div>
         {ouvert ? (

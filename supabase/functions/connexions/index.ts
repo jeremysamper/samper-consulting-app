@@ -44,30 +44,30 @@ type Personne = { id: string; email: string | null };
 type LigneBrevo = Record<string, unknown> & { etablissement_id: string };
 
 async function lirePersonne(autorisation: string | null): Promise<Personne> {
-  if (!autorisation) throw new Refus(401, 'Session requise.');
+  if (!autorisation) throw new Refus(401, 'Connectez-vous pour continuer.');
   const client = createClient(URL_SUPABASE, CLE_ANON, {
     global: { headers: { Authorization: autorisation } },
     auth: { autoRefreshToken: false, persistSession: false },
   });
   const { data } = await client.auth.getUser();
   const id = data?.user?.id;
-  if (!id) throw new Refus(401, 'Session requise.');
+  if (!id) throw new Refus(401, 'Connectez-vous pour continuer.');
   return { id, email: data.user?.email ?? null };
 }
 
 async function verifierAcces(personne: Personne, etablissementId: string) {
   const { data, error } = await admin.rpc('connexions_acces', { p_uid: personne.id, p_etablissement_id: etablissementId });
-  if (error) throw new Refus(500, 'Droits illisibles.');
-  if (!data?.peut) throw new Refus(403, 'Les connexions sont réservées au consultant et au patron de la maison.');
+  if (error) throw new Refus(500, 'Nous n’avons pas pu lire ces droits.');
+  if (!data?.peut) throw new Refus(403, 'Seuls le consultant et le patron de votre établissement ont accès aux connexions.');
   return data as { role: string; nom: string | null };
 }
 
 // Erreur d'une fonction de la base : refus de droit, ou message « connexions: ... ».
 function refusBase(error: { code?: string; message?: string }): Refus {
-  if (error.code === '42501') return new Refus(403, 'Les connexions sont réservées au consultant et au patron de la maison.');
+  if (error.code === '42501') return new Refus(403, 'Seuls le consultant et le patron de votre établissement ont accès aux connexions.');
   const m = String(error.message || '');
-  if (m.startsWith('connexions: ')) return new Refus(400, m.slice(12));
-  return new Refus(500, "La base n'a pas pu enregistrer.");
+  if (m.startsWith('connexions: ')) return new Refus(400, m === 'connexions: cle Brevo invalide' ? 'Vérifiez votre clé Brevo.' : m.slice(12));
+  return new Refus(500, "Nous n’avons pas pu enregistrer vos modifications dans la base de données.");
 }
 
 function vueBrevo(l: LigneBrevo | null) {
@@ -89,14 +89,14 @@ function vueBrevo(l: LigneBrevo | null) {
 
 async function lireBrevo(etablissementId: string): Promise<LigneBrevo | null> {
   const { data, error } = await admin.from('connexions_brevo').select('*').eq('etablissement_id', etablissementId).maybeSingle();
-  if (error) throw new Refus(500, 'Connexion Brevo illisible.');
+  if (error) throw new Refus(500, 'Nous n’avons pas pu lire cette connexion Brevo.');
   return (data as LigneBrevo) ?? null;
 }
 
 async function secretBrevo(etablissementId: string): Promise<{ connexion: LigneBrevo; secret: string }> {
   const { data, error } = await admin.rpc('connexion_brevo_pour_envoi', { p_etablissement_id: etablissementId });
-  if (error) throw new Refus(500, 'Connexion Brevo illisible.');
-  if (!data?.secret) throw new Refus(400, "Brevo n'est pas relié à cette maison.");
+  if (error) throw new Refus(500, 'Nous n’avons pas pu lire cette connexion Brevo.');
+  if (!data?.secret) throw new Refus(400, "Vous n’avez pas encore relié Brevo à cet établissement.");
   return data as { connexion: LigneBrevo; secret: string };
 }
 
@@ -189,10 +189,10 @@ async function brevoEssai(personne: Personne, etablissementId: string, corps: Re
   const { connexion, secret } = await secretBrevo(etablissementId);
   const telephoneBrut = String(corps.telephone ?? '').trim();
   const telephone = telephoneBrut ? normaliserMobile(telephoneBrut) : null;
-  if (telephoneBrut && !telephone) throw new Refus(400, 'Numéro de portable invalide (suisse 075 à 079, ou +indicatif).');
-  if (telephone && !connexion.sms_expediteur) throw new Refus(400, "Choisissez d'abord le nom affiché sur les SMS.");
-  if (!connexion.expediteur_email) throw new Refus(400, "Choisissez d'abord l'adresse d'envoi.");
-  if (!personne.email) throw new Refus(400, 'Votre compte n\'a pas d\'adresse e-mail pour recevoir l\'essai.');
+  if (telephoneBrut && !telephone) throw new Refus(400, 'Saisissez un portable suisse (préfixe 075 à 079) ou un numéro international avec + et l’indicatif.');
+  if (telephone && !connexion.sms_expediteur) throw new Refus(400, "Choisissez d’abord le nom affiché sur les SMS.");
+  if (!connexion.expediteur_email) throw new Refus(400, "Choisissez d’abord l’adresse d’envoi.");
+  if (!personne.email) throw new Refus(400, 'Votre compte n’a pas d’adresse e-mail pour recevoir l’essai.');
 
   const { data: etab } = await admin.from('etablissements').select('nom').eq('id', etablissementId).maybeSingle();
   const maison = nomPropre(etab?.nom, 80) ?? 'votre maison';
@@ -207,8 +207,8 @@ async function brevoEssai(personne: Personne, etablissementId: string, corps: Re
       expediteur: { email: String(connexion.expediteur_email), name: nomExpediteur },
       a: [{ email: personne.email }],
       objet: `Essai d'envoi de ${maison}`,
-      html: `<p>Bonjour,</p><p>Cet e-mail d'essai confirme que les envois automatiques de <strong>${echapper(maison)}</strong> partent bien par Brevo.</p><p>Vous pouvez l'effacer.</p>`,
-      texte: `Bonjour,\n\nCet e-mail d'essai confirme que les envois automatiques de ${maison} partent bien par Brevo.\n\nVous pouvez l'effacer.`,
+      html: `<p>Bonjour,</p><p>Cet e-mail d’essai confirme que Brevo envoie bien les messages automatiques de <strong>${echapper(maison)}</strong>.</p><p>Vous pouvez l’effacer.</p>`,
+      texte: `Bonjour, cet essai confirme que Brevo envoie les messages automatiques de ${maison}.\n\nVous pouvez supprimer cet e-mail.`,
       etiquettes: ['app-connexions-essai'],
     });
     resultat.email = { envoye: true };
@@ -223,14 +223,14 @@ async function brevoEssai(personne: Personne, etablissementId: string, corps: Re
       const r = await envoyerSmsGarde(admin, etablissementId, secret, {
         expediteur: String(connexion.sms_expediteur),
         numero: telephone,
-        texte: texteSms(`Essai : les SMS de ${maison} partent bien par Brevo.`),
+        texte: texteSms(`Vous recevez ce SMS d’essai car Brevo envoie bien les SMS de ${maison}.`),
         etiquette: 'app-connexions-essai',
       });
       resultat.sms = r.envoye ? { envoye: true } : {
         envoye: false,
         erreur: r.raison === 'hors_zone'
-          ? 'Les SMS partent seulement vers un portable suisse ou du Liechtenstein.'
-          : 'Plafond des SMS atteint pour aujourd\'hui (3 par numéro, 300 par maison).',
+          ? 'Les SMS sont réservés aux portables suisses et liechtensteinois.'
+          : 'Limite quotidienne atteinte · 3 SMS par numéro, 300 par établissement.',
       };
     } catch (e) {
       if (!(e instanceof ErreurBrevo)) throw e;
@@ -271,7 +271,7 @@ Deno.serve(async (req) => {
     try { corps = (await req.json()) ?? {}; } catch { corps = {}; }
     const personne = await lirePersonne(req.headers.get('Authorization'));
     const etablissementId = typeof corps.etablissementId === 'string' ? corps.etablissementId.trim() : '';
-    if (!etablissementId || etablissementId.length > 80) throw new Refus(400, 'Établissement manquant.');
+    if (!etablissementId || etablissementId.length > 80) throw new Refus(400, 'Indiquez l’établissement pour continuer.');
     await verifierAcces(personne, etablissementId);
 
     switch (corps.action) {
@@ -281,11 +281,11 @@ Deno.serve(async (req) => {
       case 'brevo_regler': return repondre(200, await brevoRegler(personne, etablissementId, corps));
       case 'brevo_essai': return repondre(200, await brevoEssai(personne, etablissementId, corps));
       case 'brevo_retirer': return repondre(200, await brevoRetirer(personne, etablissementId));
-      default: return repondre(400, { error: 'Action inconnue.' });
+      default: return repondre(400, { error: 'Nous n’avons pas reconnu cette action.' });
     }
   } catch (e) {
     if (e instanceof Refus) return repondre(e.statut, { error: e.message });
     journal('erreur', { erreur: (e as Error)?.name || 'Error' });
-    return repondre(500, { error: 'Erreur du serveur.' });
+    return repondre(500, { error: 'Le serveur a rencontré un problème. Réessayez dans un instant.' });
   }
 });

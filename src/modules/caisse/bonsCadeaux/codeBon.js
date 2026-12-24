@@ -181,7 +181,7 @@ export function bilanDuMois(mouvements, mois) {
 // Message court à envoyer par SMS : le code suffit pour payer.
 export function texteSms({ bon, maison }) {
   const montant = Number(bon.montant_initial).toFixed(2);
-  const validite = bon.valable_jusqu_au ? `, valable jusqu'au ${dateCH(bon.valable_jusqu_au)}` : '';
+  const validite = bon.valable_jusqu_au ? `, valable jusqu’au ${dateCH(bon.valable_jusqu_au)}` : '';
   const chez = maison ? ` chez ${maison}` : '';
   return `Bonjour ${bon.nom}, voici votre bon cadeau de CHF ${montant}${chez}. Code : ${bon.code}${validite}. Présentez ce code à la caisse.`;
 }
@@ -200,26 +200,26 @@ export function dateCH(jour) {
 
 // Refus de la base, dits en clair (caisse_encaisser et caisse_bon_cadeau_*).
 export const MESSAGES_BONS_CADEAUX = {
-  'caisse: bon cadeau introuvable': "Ce bon cadeau n'existe pas dans cet établissement. Vérifiez le code.",
+  'caisse: bon cadeau introuvable': "Ce bon cadeau n’existe pas dans cet établissement. Vérifiez le code.",
   'caisse: bon cadeau deja pose sur ce ticket': 'Ce bon cadeau est déjà posé sur ce ticket.',
-  'caisse: bon cadeau annule': 'Ce bon cadeau est annulé : il ne se dépense plus.',
+  'caisse: bon cadeau annule': 'Ce bon cadeau a été annulé. Vous ne pouvez plus l’utiliser.',
   'caisse: bon cadeau epuise': 'Ce bon cadeau est épuisé.',
-  'caisse: bon cadeau echu': "Ce bon cadeau est échu. Le patron peut prolonger sa validité depuis Bons cadeaux.",
-  'caisse: bon cadeau, solde insuffisant': 'Le solde du bon ne couvre pas ce montant. Rouvrez le bon pour relire son solde.',
-  'caisse: bon cadeau, moyen invalide': 'Un bon cadeau se pose par le bouton Bon cadeau.',
-  'caisse: bon cadeau, ni pourboire ni rendu': 'Pas de pourboire ni de rendu sur un bon cadeau.',
-  'caisse: bon cadeau, montant invalide': 'Montant invalide : de 0.05 à 5000 francs, au multiple de 5 centimes.',
-  'caisse: bon cadeau, nom invalide': 'Le nom est obligatoire (80 caractères au plus).',
-  'caisse: bon cadeau, telephone invalide': 'Numéro de téléphone invalide.',
+  'caisse: bon cadeau echu': "Ce bon cadeau est arrivé à échéance. Le patron peut prolonger sa validité dans Bons cadeaux.",
+  'caisse: bon cadeau, solde insuffisant': 'Le solde du bon ne suffit pas à régler ce montant. Vous pouvez rouvrir le bon pour vérifier le solde.',
+  'caisse: bon cadeau, moyen invalide': 'Pour appliquer un bon au ticket, touchez « Bon cadeau ».',
+  'caisse: bon cadeau, ni pourboire ni rendu': 'Vous ne pouvez pas ajouter de pourboire ni rendre de monnaie sur un bon cadeau.',
+  'caisse: bon cadeau, montant invalide': 'Saisissez un montant de 0.05 à 5000 francs par tranches de 5 centimes.',
+  'caisse: bon cadeau, nom invalide': 'Indiquez un nom de 80 caractères maximum.',
+  'caisse: bon cadeau, telephone invalide': 'Vérifiez le numéro de téléphone.',
   'caisse: bon cadeau, message trop long': 'Le message tient en 160 caractères.',
-  'caisse: bon cadeau, validite invalide': "La validité va d'aujourd'hui à dix ans au plus.",
+  'caisse: bon cadeau, validite invalide': "La validité va d’aujourd’hui à dix ans au plus.",
   'caisse: bon cadeau deja annule': 'Ce bon cadeau est déjà annulé.',
-  "caisse: bon cadeau deja utilise, il ne s'annule plus": "Ce bon a déjà servi : il ne s'annule plus.",
+  "caisse: bon cadeau deja utilise, il ne s'annule plus": "Ce bon a déjà été utilisé. Vous ne pouvez plus l’annuler.",
   'caisse: bon cadeau epuise ou annule': 'Ce bon est épuisé ou annulé : sa validité ne change plus.',
   // Hors caisse (20261206_bons_cadeaux_hors_caisse).
-  'bons: la maison encaisse avec la caisse Jouanet': "Cette maison encaisse avec la Caisse Jouanet : les bons s'y vendent et s'y dépensent à l'encaissement.",
-  'bons: reference du ticket obligatoire': 'Le numéro du ticket de la caisse de la maison est obligatoire.',
+  'bons: la maison encaisse avec la caisse Jouanet': "Dans la Caisse Jouanet, vendez les bons ou acceptez-les en paiement.",
+  'bons: reference du ticket obligatoire': 'Saisissez le numéro du ticket de la caisse de votre établissement.',
   'bons: reference du ticket trop longue': 'Le numéro du ticket tient en 40 caractères.',
-  "bons: seule une utilisation hors caisse s'annule ici": "Seul un débit fait hors caisse s'annule ici. Un bon posé sur un ticket se rend en annulant le ticket.",
+  "bons: seule une utilisation hors caisse s'annule ici": "Annulez ici les débits hors caisse. Pour recréditer un bon utilisé en caisse, annulez le ticket.",
   'bons: utilisation deja annulee': 'Ce débit est déjà annulé.',
 };

@@ -247,7 +247,7 @@ const SopList = ({ sops, sopTemplates = [], executions = [], user, canManage, et
   // ─── Mode sélection : suppression et ajout aux templates en lot ───
   const bulkDelete = async () => {
     if (sel.count === 0) return;
-    if (!confirmLegacy(sel.count > 1 ? `Supprimer ${sel.count} SOP ?` : 'Supprimer cette SOP ?')) return;
+    if (!confirmLegacy(sel.count > 1 ? `Voulez-vous supprimer ${sel.count} SOP ?` : 'Voulez-vous supprimer cette SOP ?')) return;
     setBulkBusy(true);
     let ok = 0;
     for (const id of Array.from(sel.ids)) {
@@ -344,7 +344,7 @@ const SopList = ({ sops, sopTemplates = [], executions = [], user, canManage, et
         .toLocaleTimeString('fr-CH', { hour: '2-digit', minute: '2-digit' });
       const op = alreadyDone.operateurNom || 'Quelqu\'un';
       if (!confirmLegacy(
-        `Cette procédure quotidienne a déjà été validée aujourd'hui à ${heure} par ${op}.\n\nVoulez-vous vraiment la relancer ?`
+        `Cette procédure quotidienne a déjà été validée aujourd’hui à ${heure} par ${op}.\n\nVoulez-vous la relancer ?`
       )) return;
     }
     onStart(sop);
@@ -480,8 +480,8 @@ const SopList = ({ sops, sopTemplates = [], executions = [], user, canManage, et
                     {sop.description && <div style={ss.sopCardDesc}>{sop.description}</div>}
                     {versInventaire && /inventaire/i.test(sop.titre || '') && (
                       <div style={ss.sopCardDesc} data-sop-renvoi="inventaire">
-                        <span>Le comptage se fait dans le module Inventaire.</span>{' '}
-                        <button type="button" className="touch-target" style={ss.lienRenvoi} onClick={() => navigateToPage('inventaire')}>Ouvrir l'inventaire</button>
+                        <span>Vous pouvez compter vos produits dans le module Inventaire.</span>{' '}
+                        <button type="button" className="touch-target" style={ss.lienRenvoi} onClick={() => navigateToPage('inventaire')}>Ouvrir l’inventaire</button>
                       </div>
                     )}
                     <div style={ss.sopCardPied}>
@@ -513,7 +513,7 @@ const SopList = ({ sops, sopTemplates = [], executions = [], user, canManage, et
                           style={ss.sopCardLancer}
                           onClick={() => handleStart(sop)}
                           title={doneToday && sop.frequence === 'quotidien'
-                              ? "Relancer (déjà validée aujourd'hui)"
+                              ? "Relancer (déjà validée aujourd’hui)"
                               : "Lancer la checklist"}
                         ><Play size={16} strokeWidth={2} aria-hidden="true" /><span>{doneToday && sop.frequence === 'quotidien' ? 'Relancer' : 'Lancer'}</span></Btn>
                       )}
@@ -577,7 +577,7 @@ const SopChecklist = ({ execution, sop, user, etablissement, onBack }) => {
 
   if (!sop) return (
     <div style={{ padding: 40, textAlign: 'center', color: 'var(--text2)' }}>
-      SOP introuvable. <Btn onClick={onBack}>Retour</Btn>
+      Nous n’avons pas retrouvé cette SOP. <Btn onClick={onBack}>Retour</Btn>
     </div>
   );
 
@@ -605,8 +605,8 @@ const SopChecklist = ({ execution, sop, user, etablissement, onBack }) => {
 
   const finish = async (statut) => {
     if (busy) return;
-    if (statut === 'abandonnee' && !confirmLegacy('Abandonner cette exécution ? Les cases cochées seront conservées dans l\'historique.')) return;
-    if (statut === 'terminee' && checkedSteps < totalSteps && !confirmLegacy(`Étapes non cochées : ${totalSteps - checkedSteps}. Valider quand même ?`)) return;
+    if (statut === 'abandonnee' && !confirmLegacy('Voulez-vous abandonner cette exécution ? Les cases cochées seront conservées dans l’historique.')) return;
+    if (statut === 'terminee' && checkedSteps < totalSteps && !confirmLegacy(`Étapes non cochées : ${totalSteps - checkedSteps}. Voulez-vous valider quand même ?`)) return;
     setBusy(true);
     try {
       await legacySB.db.finishSopExecution(execution.id, {
@@ -768,7 +768,7 @@ const SopHistory = ({ executions, sops, user, canManage, etablissement }) => {
   const exportExecutionPDF = async (exec) => {
     const sop = sopMap[exec.sopId];
     if (!sop) {
-      notifyLegacy('SOP introuvable pour cette exécution : le document ne peut pas être reconstitué.', 'error');
+      notifyLegacy('La SOP utilisée est introuvable. Nous ne pouvons pas reconstituer ce document.', 'error');
       return;
     }
     if (pdfBusyId) return;
@@ -841,8 +841,8 @@ const SopHistory = ({ executions, sops, user, canManage, etablissement }) => {
 
   if (sorted.length === 0) return (
     <div style={ss.empty}>
-      <div style={{ fontSize: 'var(--t3)', fontWeight: 'var(--g3)', marginTop: 10 }}>Aucune exécution enregistrée</div>
-      <div style={{ fontSize: 'var(--t2)', color: 'var(--text2)', marginTop: 4 }}>Les checklists validées s&apos;affichent ici.</div>
+      <div style={{ fontSize: 'var(--t3)', fontWeight: 'var(--g3)', marginTop: 10 }}>Aucune exécution n’a été enregistrée.</div>
+      <div style={{ fontSize: 'var(--t2)', color: 'var(--text2)', marginTop: 4 }}>Vous retrouverez ici vos checklists une fois que vous les aurez validées.</div>
     </div>
   );
 
@@ -950,7 +950,7 @@ const SopTemplatesModal = ({ etabId, existingSops, dbTemplates = [], onClose }) 
 
   const removeTemplate = async (tpl) => {
     if (!confirmLegacy(
-      `Retirer « ${tpl.titre} » de la bibliothèque ?\n\n` +
+      `Voulez-vous retirer « ${tpl.titre} » de la bibliothèque ?\n\n` +
       'Les SOP déjà importées restent dans leurs établissements.'
     )) return;
     try {
@@ -965,7 +965,7 @@ const SopTemplatesModal = ({ etabId, existingSops, dbTemplates = [], onClose }) 
   const removeSelected = async () => {
     if (!selectedDbItems.length) return;
     if (!confirmLegacy(
-      `Retirer ${selectedDbItems.length > 1 ? `${selectedDbItems.length} SOP` : 'cette SOP'} de la bibliothèque ?\n\n` +
+      `Voulez-vous retirer ${selectedDbItems.length > 1 ? `${selectedDbItems.length} SOP` : 'cette SOP'} de la bibliothèque ?\n\n` +
       'Les SOP déjà importées restent dans leurs établissements.'
     )) return;
     setBusy(true);
@@ -1029,7 +1029,7 @@ const SopTemplatesModal = ({ etabId, existingSops, dbTemplates = [], onClose }) 
     <Fenetre
       id="sop-templates"
       titre="Bibliothèque de SOP"
-      sousTitre="Importez des SOP dans cet établissement. Pour en partager une, touchez « Gérer », puis « Ajouter à la bibliothèque »."
+      sousTitre="Importez vos SOP ici. Pour en partager une, touchez « Gérer », puis « Ajouter à la bibliothèque »."
       onClose={onClose}
       largeur={640}
       pied={(
@@ -1117,7 +1117,7 @@ const SopEditor = ({ sop, etabId, onBack, onSaved }) => {
   };
 
   const save = async () => {
-    if (!data.titre?.trim()) { alertLegacy('Titre obligatoire.'); return; }
+    if (!data.titre?.trim()) { alertLegacy('Indiquez le titre pour continuer.'); return; }
     const totalSteps = (data.sections || []).reduce((s, sec) => s + (sec.etapes || []).length, 0);
     if (totalSteps === 0) { alertLegacy('Ajoutez au moins une étape.'); return; }
     setSaving(true);
@@ -1132,7 +1132,7 @@ const SopEditor = ({ sop, etabId, onBack, onSaved }) => {
 
   const deleteSop = async () => {
     if (!data.id) return;
-    if (!confirmLegacy(`Supprimer la SOP "${data.titre}" ? L'historique d'exécution sera également supprimé.`)) return;
+    if (!confirmLegacy(`Voulez-vous supprimer la SOP "${data.titre}" ? L’historique d’exécution sera également supprimé.`)) return;
     try {
       await legacySB.db.deleteSop(data.id);
       onBack();
@@ -1143,7 +1143,7 @@ const SopEditor = ({ sop, etabId, onBack, onSaved }) => {
     try {
       const { url } = await legacySB.db.uploadRecettePhoto({ etabId, type: 'sop', id: etape.id, file });
       updateEtape(sIdx, eIdx, { photoUrl: url });
-    } catch (err) { notifyLegacy('Envoi du fichier impossible. ' + messageErreur(err, 'sop'), 'error'); }
+    } catch (err) { notifyLegacy(`Nous n’avons pas pu envoyer votre fichier. ${messageErreur(err, 'sop')}`, 'error'); }
   };
   const seule = (data.sections || []).length <= 1;
 
@@ -1226,14 +1226,14 @@ const SopEditor = ({ sop, etabId, onBack, onSaved }) => {
                   rows={rangsPour(etape.label, etroit ? 28 : 50)}
                   value={etape.label || ''}
                   onChange={e => updateEtape(sIdx, eIdx, { label: e.target.value })}
-                  placeholder="Décrivez l'étape…"
+                  placeholder="Décrivez l’étape…"
                 />
                 {/* Photo de référence de l'étape (une table dressée, par
                     exemple) : elle s'ouvre à la demande dans la checklist. */}
                 {!etape.photoUrl && (
                   <span className="sop-photo"><PhotoUploader picto onUpload={(file) => envoyerPhoto(sIdx, eIdx, etape, file)} /></span>
                 )}
-                <button type="button" className="picto" onClick={() => removeEtape(sIdx, eIdx)} title="Supprimer l'étape" aria-label="Supprimer l'étape">
+                <button type="button" className="picto" onClick={() => removeEtape(sIdx, eIdx)} title="Supprimer l’étape" aria-label="Supprimer l’étape">
                   <X size={18} strokeWidth={1.75} aria-hidden="true" />
                 </button>
                 <textarea

@@ -38,7 +38,7 @@ test('couverture : complète seulement quand chaque texte est traduit', () => {
   const vide = couverture(textes, new Map());
   assert.equal(vide.complete, false);
   assert.equal(vide.traduits, 0);
-  assert.equal(phraseCouverture(vide), 'Aucun des 7 textes n\'est traduit.');
+  assert.equal(phraseCouverture(vide), 'Sur les 7 textes, aucun n’est encore traduit.');
   const presque = new Map(textes.slice(0, 6).map((t) => [t, `EN ${t}`]));
   presque.set('50 g', '   ');
   const p = couverture(textes, presque);
@@ -48,11 +48,11 @@ test('couverture : complète seulement quand chaque texte est traduit', () => {
   assert.equal(tout.complete, true);
   assert.equal(phraseCouverture(tout), 'Les 7 textes sont traduits.');
   assert.equal(couverture([], new Map()).complete, false, 'rien à montrer : jamais complète');
-  assert.equal(phraseCouverture(couverture([], null)), 'Aucun texte à traduire.');
+  assert.equal(phraseCouverture(couverture([], null)), 'Vous n’avez aucun texte à traduire.');
 });
 
 test('compte des textes traduits : singulier pour 0 et 1, pluriel à partir de 2', () => {
-  assert.equal(phraseCouverture({ total: 36, traduits: 0 }), 'Aucun des 36 textes n\'est traduit.');
+  assert.equal(phraseCouverture({ total: 36, traduits: 0 }), 'Sur les 36 textes, aucun n’est encore traduit.');
   assert.equal(phraseCouverture({ total: 36, traduits: 1 }), '1 texte traduit sur 36.');
   assert.equal(phraseCouverture({ total: 36, traduits: 2 }), '2 textes traduits sur 36.');
 });

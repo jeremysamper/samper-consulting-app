@@ -66,7 +66,7 @@ function OrdreForm({ ordre, prerempli, chambres, equipements, demandes, equipe, 
   const demandesTechnique = demandes.filter((d) => d.pole === 'technique' && (demandeOuverte(d) || d.id === f.demandeId));
   const enregistrer = async () => {
     setErreur('');
-    if (!f.titre.trim()) { setErreur('Le titre est obligatoire.'); return; }
+    if (!f.titre.trim()) { setErreur('Indiquez le titre pour continuer.'); return; }
     setEnCours(true);
     const valeurs = {
       titre: f.titre.trim(), detail: f.detail.trim() || null, categorie: f.categorie, priorite: f.priorite,
@@ -77,7 +77,7 @@ function OrdreForm({ ordre, prerempli, chambres, equipements, demandes, equipe, 
     const res = ordre ? await ordres.modifier(ordre.id, valeurs) : await ordres.inserer(valeurs);
     setEnCours(false);
     if (res.error) { setErreur(res.error); return; }
-    notify(ordre ? 'Ordre modifié.' : 'Ordre de travail ouvert.', 'success');
+    notify(ordre ? 'L’ordre a été modifié.' : 'Ordre de travail ouvert.', 'success');
     onClose();
   };
   return (
@@ -128,7 +128,7 @@ function OrdreForm({ ordre, prerempli, chambres, equipements, demandes, equipe, 
           </Champ>
         )}
         {demandesTechnique.length > 0 && (
-          <Champ label="Demande d'origine">
+          <Champ label="Demande d’origine">
             <select style={h.saisie} value={f.demandeId} onChange={champ('demandeId')}>
               <option value="">{'Aucune'}</option>
               {demandesTechnique.map((d) => <option data-no-translate="" key={d.id} value={d.id}>{d.titre}</option>)}
@@ -166,7 +166,7 @@ function OrdreFiche({ ordre: o, chambres, equipements, plans, moi, peutGerer, pe
       statut: 'termine', temps_minutes: String(fin.temps).trim() === '' ? null : Math.max(0, parseInt(fin.temps, 10) || 0),
       cout: String(fin.cout).trim() === '' ? null : Math.max(0, Number(String(fin.cout).replace(',', '.')) || 0),
       pieces: fin.pieces.trim() || null, compte_rendu: fin.compteRendu.trim() || null,
-    }, 'Ordre terminé.');
+    }, 'L’ordre a été terminé.');
     if (r.error) return;
     if (chambre && chambre.statutMenage === 'hors_service' && fin.remettre && peutRemettre) await onRemettreChambre(chambre);
     // Le plan préventif est daté par la base : on relit sans attendre le realtime.
@@ -198,13 +198,13 @@ function OrdreFiche({ ordre: o, chambres, equipements, plans, moi, peutGerer, pe
             id="ordre-gerer" label="Gérer" titre="Gérer l'ordre" sousTitre={<span data-no-translate="">{o.titre}</span>} style={{ ...st.secondaire, marginRight: 'auto' }} disabled={enCours}
             sections={[{
               items: [
-                peutAvancer && ordreOuvert(o) && { titre: 'Annuler l\'ordre', detail: 'Gardé dans l\'historique', onClick: () => changer({ statut: 'annule' }, 'Ordre annulé.').then((r) => { if (!r.error) onClose(); }) },
-                peutGerer && ordreOuvert(o) && { titre: 'Supprimer l\'ordre', detail: 'Supprimé de la liste et de l\'historique', danger: true, onClick: async () => { const r = await ordres.supprimer(o.id); if (r.error) setErreur(r.error); else { notify('Ordre supprimé.', 'success'); onClose(); } } },
+                peutAvancer && ordreOuvert(o) && { titre: 'Annuler l’ordre', detail: 'Gardé dans l’historique', onClick: () => changer({ statut: 'annule' }, 'L’ordre a été annulé.').then((r) => { if (!r.error) onClose(); }) },
+                peutGerer && ordreOuvert(o) && { titre: 'Supprimer l’ordre', detail: 'Supprimé de la liste et de l’historique', danger: true, onClick: async () => { const r = await ordres.supprimer(o.id); if (r.error) setErreur(r.error); else { notify('L’ordre a été supprimé.', 'success'); onClose(); } } },
               ],
             }]}
           />
           {(peutGerer || (o.createdBy === moi && (o.statut === 'ouvert' || o.statut === 'planifie'))) && <button type="button" style={st.secondaire} onClick={() => onModifier(o)}>Modifier</button>}
-          {!o.assigneA && ordreOuvert(o) && <button type="button" style={st.primaire} onClick={() => changer({ assigne_a: moi, statut: 'en_cours' }, 'Ordre pris.')} disabled={enCours}>Prendre l&apos;ordre</button>}
+          {!o.assigneA && ordreOuvert(o) && <button type="button" style={st.primaire} onClick={() => changer({ assigne_a: moi, statut: 'en_cours' }, 'Ordre pris.')} disabled={enCours}>Prendre l’ordre</button>}
           {o.assigneA && o.statut !== 'en_cours' && ordreOuvert(o) && peutAvancer && <button type="button" style={st.primaire} onClick={() => changer({ statut: 'en_cours' }, 'Ordre en cours.')} disabled={enCours}>Commencer</button>}
         </>
       )}
@@ -259,7 +259,7 @@ function PlanForm({ plan, equipements, chambres, plans, onClose }) {
   const champ = (k) => (ev) => setF((p) => ({ ...p, [k]: ev.target.value }));
   const enregistrer = async () => {
     setErreur('');
-    if (!f.titre.trim()) { setErreur('Le titre est obligatoire.'); return; }
+    if (!f.titre.trim()) { setErreur('Indiquez le titre pour continuer.'); return; }
     const periode = parseInt(f.periodiciteJours, 10);
     if (!(periode >= 1)) { setErreur('La périodicité est un nombre de jours.'); return; }
     setEnCours(true);
@@ -267,7 +267,7 @@ function PlanForm({ plan, equipements, chambres, plans, onClose }) {
     const res = plan ? await plans.modifier(plan.id, valeurs) : await plans.inserer(valeurs);
     setEnCours(false);
     if (res.error) { setErreur(res.error); return; }
-    notify(plan ? 'Plan modifié.' : 'Plan créé.', 'success');
+    notify(plan ? 'Le plan a été modifié.' : 'Le plan a été créé.', 'success');
     onClose();
   };
   return (
@@ -278,7 +278,7 @@ function PlanForm({ plan, equipements, chambres, plans, onClose }) {
       largeur={600}
       pied={(
         <>
-          {plan && <Btn variant="danger" style={{ marginRight: 'auto' }} onClick={async () => { const r = await plans.supprimer(plan.id); if (r.error) setErreur(r.error); else { notify('Plan supprimé.', 'success'); onClose(); } }}>Supprimer</Btn>}
+          {plan && <Btn variant="danger" style={{ marginRight: 'auto' }} onClick={async () => { const r = await plans.supprimer(plan.id); if (r.error) setErreur(r.error); else { notify('Le plan a été supprimé.', 'success'); onClose(); } }}>Supprimer</Btn>}
           <button type="button" style={st.secondaire} onClick={onClose}>Annuler</button>
           <button type="button" style={st.primaire} onClick={enregistrer} disabled={enCours}>{enCours ? 'Enregistrement…' : 'Enregistrer'}</button>
         </>
@@ -321,13 +321,13 @@ function EquipementForm({ equipement, chambres, equipements, onClose }) {
   const champ = (k) => (ev) => setF((p) => ({ ...p, [k]: ev.target.value }));
   const enregistrer = async () => {
     setErreur('');
-    if (!f.nom.trim()) { setErreur('Le nom est obligatoire.'); return; }
+    if (!f.nom.trim()) { setErreur('Indiquez le nom pour continuer.'); return; }
     setEnCours(true);
     const valeurs = { nom: f.nom.trim(), categorie: f.categorie, lieu: f.lieu.trim() || null, chambre_id: f.chambreId || null, numero_serie: f.numeroSerie.trim() || null, fournisseur: f.fournisseur.trim() || null, actif: !!f.actif, notes: f.notes.trim() || null };
     const res = equipement ? await equipements.modifier(equipement.id, valeurs) : await equipements.inserer(valeurs);
     setEnCours(false);
     if (res.error) { setErreur(res.error); return; }
-    notify(equipement ? 'Équipement modifié.' : 'Équipement créé.', 'success');
+    notify(equipement ? 'L’équipement a été modifié.' : 'L’équipement a été créé.', 'success');
     onClose();
   };
   return (
@@ -469,8 +469,8 @@ export default function Technique({ user, etablissement, ecranReglage = null, re
     if (error) {
       console.error('[Technique] remise en service', error);
       notify(String(error.code) === '42501'
-        ? "Remettre une chambre en service demande le droit Modifier de Technique, d'Étages ou d'Hébergement."
-        : "La chambre n'a pas pu être remise à faire. Réessayez.", 'error');
+        ? "Pour rouvrir une chambre, il faut le droit « Modifier » dans Technique, Étages ou Hébergement."
+        : "Nous n’avons pas pu remettre la chambre à l’état « à faire ». Réessayez dans un instant.", 'error');
       return;
     }
     notify('Chambre remise à faire.', 'success');
@@ -479,13 +479,13 @@ export default function Technique({ user, etablissement, ecranReglage = null, re
   const creerDepuisPlan = (p) => setForm({ ordre: null, prerempli: { titre: p.titre, detail: p.detail, categorie: p.categorie, equipementId: p.equipementId || '', chambreId: p.chambreId || '', lieu: p.lieu || '', planId: p.id, prevuLe: p.prochaineFois > aujourdhui ? p.prochaineFois : aujourdhui } });
 
   const tuiles = [
-    { id: 'ordres', libelle: 'Ordres de travail', Icone: ClipboardList, etat: <>{enNombre(ouverts.length, 'ordre ouvert', 'ordres ouverts', 'Aucun ordre ouvert')}{demandesSansOrdre.length > 0 && <>, {enNombre(demandesSansOrdre.length, 'demande sans ordre', 'demandes sans ordre')}</>}{ouverts.some((o) => o.priorite === 'urgente') && <span style={{ display: 'block', marginTop: 4 }}><Puce ton="danger">Urgent</Puce></span>}</>, onClick: () => { setVue('ouverts'); setEcran('ordres'); } },
+    { id: 'ordres', libelle: 'Ordres de travail', Icone: ClipboardList, etat: <>{enNombre(ouverts.length, 'ordre ouvert', 'ordres ouverts', 'Vous n’avez aucun ordre ouvert.')}{demandesSansOrdre.length > 0 && <>{ouverts.length ? ', ' : ' '}{enNombre(demandesSansOrdre.length, 'demande sans ordre', 'demandes sans ordre')}</>}{ouverts.some((o) => o.priorite === 'urgente') && <span style={{ display: 'block', marginTop: 4 }}><Puce ton="danger">Urgent</Puce></span>}</>, onClick: () => { setVue('ouverts'); setEcran('ordres'); } },
     { id: 'nouveau', libelle: 'Nouvel ordre', Icone: Plus, onClick: () => setForm({ ordre: null, prerempli: {} }) },
-    { id: 'preventif', libelle: 'Préventif', Icone: Repeat, etat: enNombre(plansDus.length, 'tâche à faire', 'tâches à faire', 'Aucune tâche à faire'), onClick: () => setEcran('preventif') },
+    { id: 'preventif', libelle: 'Préventif', Icone: Repeat, etat: enNombre(plansDus.length, 'tâche à faire', 'tâches à faire', 'Vous n’avez aucune tâche à faire.'), onClick: () => setEcran('preventif') },
     { id: 'hors_service', libelle: 'Chambres hors service', Icone: DoorClosed, etat: enNombre(horsService.length, 'chambre', 'chambres', 'Aucune chambre'), onClick: () => setEcran('hors_service') },
   ];
-  const etatLecture = ordres.status === 'absent' ? 'Le module Technique n\'est pas encore activé sur la base de données.'
-    : ordres.status === 'error' ? 'Les ordres de travail n\'ont pas pu être lus. Nouvel essai en cours…' : null;
+  const etatLecture = ordres.status === 'absent' ? 'Le module Technique n’est pas encore activé sur la base de données.'
+    : ordres.status === 'error' ? 'Nous n’avons pas pu récupérer les ordres de travail. Nouvel essai en cours…' : null;
 
   const ligneOrdre = (o) => (
     <button key={o.id} type="button" className="hotel-ligne" style={h.ligne} onClick={() => setFicheId(o.id)} data-ordre={o.id}>
@@ -509,7 +509,7 @@ export default function Technique({ user, etablissement, ecranReglage = null, re
 
   return (
     <section className="technique" style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0, maxWidth: '100%' }}>
-      {!etabId && <Vide>Aucun établissement sélectionné.</Vide>}
+      {!etabId && <Vide>Choisissez un établissement pour continuer.</Vide>}
       {etabId && ecran === ECRAN_ACCUEIL && (
         <PageHotel>
           {etatLecture && <Vide>{etatLecture}</Vide>}
@@ -587,7 +587,7 @@ export default function Technique({ user, etablissement, ecranReglage = null, re
               ? <GroupeListe titre="Ordres à faire">{liste.map(ligneOrdre)}</GroupeListe>
               : <Liste>{liste.map(ligneOrdre)}</Liste>}
           </div>
-          {!liste.length && <Vide>{vue === 'ouverts' ? 'Aucun ordre de travail à faire.' : 'Aucun ordre terminé ou annulé.'}</Vide>}
+          {!liste.length && <Vide>{vue === 'ouverts' ? 'Vous n’avez aucun ordre de travail à faire.' : 'Vous n’avez aucun ordre terminé ou annulé.'}</Vide>}
         </>
       )}
 
@@ -595,7 +595,7 @@ export default function Technique({ user, etablissement, ecranReglage = null, re
           réglages, sans les boutons de travail (voir ou créer l'ordre). */}
       {etabId && (ecran === 'preventif' || (enPlans && peutGerer)) && (
         <>
-          {plans.status === 'ready' && !plans.rows.length && <Vide>Aucun plan préventif pour l'instant.</Vide>}
+          {plans.status === 'ready' && !plans.rows.length && <Vide>Vous n’avez aucun plan préventif pour l’instant.</Vide>}
           <Liste>
             {plans.rows.map((p) => {
               const retard = planEnRetard(p, aujourdhui);
@@ -640,7 +640,7 @@ export default function Technique({ user, etablissement, ecranReglage = null, re
 
       {etabId && ecran === 'hors_service' && (
         <>
-          {!horsService.length && <Vide>Aucune chambre hors service.</Vide>}
+          {!horsService.length && <Vide>Vous n’avez aucune chambre hors service.</Vide>}
           <Liste>
             {horsService.map((c) => {
               const ordre = ouverts.find((o) => o.chambreId === c.id) || null;
@@ -665,7 +665,7 @@ export default function Technique({ user, etablissement, ecranReglage = null, re
 
       {etabId && ecran === 'equipements' && peutGerer && (
         <>
-          {equipements.status === 'ready' && !equipements.rows.length && <Vide>Aucun équipement pour l'instant.</Vide>}
+          {equipements.status === 'ready' && !equipements.rows.length && <Vide>Vous n’avez aucun équipement pour l’instant.</Vide>}
           <Liste>
             {equipements.rows.map((e) => (
               <button key={e.id} type="button" className="hotel-ligne" style={h.ligne} onClick={() => setEquipForm({ equipement: e })} data-equipement={e.id}>

@@ -100,7 +100,7 @@ export default function BlocDemandesQr({ etablissement, categories, categoriesRe
     setOccupe(false);
     if (j.error) { notify(j.error, 'error'); return; }
     setJetons(j.data);
-    notify('Nouveau QR prêt. Imprimez-le pour remplacer l\'ancien.', 'success');
+    notify('Votre nouveau QR code est prêt. Vous pouvez l’imprimer pour remplacer l’ancien.', 'success');
   }
 
   const imprimer = (zone) => pdfUtils.printElement(zone, 'QR des chambres', { noHeader: true });
@@ -109,7 +109,7 @@ export default function BlocDemandesQr({ etablissement, categories, categoriesRe
   if (etat === 'lecture') return <Ligne ancre="qr-chambres" titre="Demandes par QR dans la chambre" aide="Chargement des réglages" />;
   if (etat === 'echec') {
     return (
-      <Ligne ancre="qr-chambres" titre="Demandes par QR dans la chambre" aide="Les réglages des QR ne se lisent pas.">
+      <Ligne ancre="qr-chambres" titre="Demandes par QR dans la chambre" aide="Nous n’avons pas pu récupérer les réglages de vos QR codes.">
         <Btn onClick={lire}>Réessayer</Btn>
       </Ligne>
     );
@@ -121,10 +121,10 @@ export default function BlocDemandesQr({ etablissement, categories, categoriesRe
 
   return (
     <>
-      <Ligne ancre="qr-chambres" titre="Demandes par QR dans la chambre" aide="L'hôte scanne le QR de sa chambre et envoie sa demande, sans compte. Elle arrive ici, au bon pôle.">
+      <Ligne ancre="qr-chambres" titre="Demandes par QR dans la chambre" aide="Vos hôtes scannent le QR code de la chambre et écrivent sans créer de compte. Le pôle concerné reçoit la demande ici.">
         <Interrupteur checked={reglages.actif} disabled={occupe} label="Demandes par QR dans la chambre" onChange={() => ecrire({ actif: !reglages.actif })} />
       </Ligne>
-      <Ligne colonne titre="Demandes ouvertes aux hôtes" aide="Les autres restent réservées à l'équipe.">
+      <Ligne colonne titre="Demandes ouvertes aux hôtes" aide="Les autres restent réservées à l’équipe.">
         <div className="cases" role="group" aria-label="Demandes ouvertes aux hôtes">
           {categories.map((c) => (
             <label key={c.libelle}>
@@ -134,9 +134,9 @@ export default function BlocDemandesQr({ etablissement, categories, categoriesRe
           ))}
         </div>
         {reglages.actif && ouverts.size === 0 && (
-          <p className="phrase" data-ton="warning">Aucune demande ouverte : les QR renvoient vers la réception.</p>
+          <p className="phrase" data-ton="warning">Vous n’avez ouvert aucune demande aux hôtes. Les QR codes les orientent vers la réception.</p>
         )}
-        {!reglages.actif && <p className="phrase">Service éteint : les QR renvoient vers la réception.</p>}
+        {!reglages.actif && <p className="phrase">Le service est désactivé. Les QR codes orientent vos hôtes vers la réception.</p>}
       </Ligne>
       <section className="groupe">
         <div className="groupe-tete">
@@ -145,12 +145,12 @@ export default function BlocDemandesQr({ etablissement, categories, categoriesRe
         </div>
         {chambres.length === 0 ? (
           <div className="regl-gestes">
-            <p className="phrase">Aucune chambre active.</p>
+            <p className="phrase">Aucune chambre active. Vous pouvez régler vos chambres dans Hébergement.</p>
             <Btn onClick={() => ouvrirCompte('hebergement_chambres')}>Ouvrir les chambres</Btn>
           </div>
         ) : (
           <>
-            <p className="phrase" style={{ paddingTop: 0 }}>Un QR par chambre. Touchez une chambre pour l&apos;afficher.</p>
+            <p className="phrase" style={{ paddingTop: 0 }}>Chaque chambre a son QR code. Touchez une chambre pour voir le sien.</p>
             <div className="touches touches--libres" style={{ '--case': '104px' }}>
               {chambres.map((c) => (
                 <button key={c.id} type="button" data-chambre-ouvrir={c.numero} onClick={() => { setConfirmer(false); setOuverte(c); }}>
@@ -191,9 +191,9 @@ export default function BlocDemandesQr({ etablissement, categories, categoriesRe
           <div style={{ display: 'grid', justifyItems: 'center' }}>
             {jetons[ouverte.id]
               ? <QrLien texte={`${origine}/chambre/${jetons[ouverte.id]}`} taille={220} label="QR de la chambre" />
-              : <p className="phrase">Le QR se prépare…</p>}
+              : <p className="phrase">Nous préparons votre QR code…</p>}
           </div>
-          {confirmer && <p className="phrase" data-ton="warning" role="alert">L&apos;ancien QR ne fonctionnera plus. Remplacez-le dans la chambre.</p>}
+          {confirmer && <p className="phrase" data-ton="warning" role="alert">L’ancien QR code ne fonctionnera plus. Pensez à le remplacer dans la chambre.</p>}
         </Fenetre>
       )}
     </>
@@ -206,7 +206,7 @@ function Affiche({ chambre, maison, lien }) {
       <p style={s.carteNom} data-no-translate="">{maison}</p>
       <p style={s.carteChambre}><span>Chambre</span> <span data-no-translate="">{chambre.numero}</span></p>
       <QrLien texte={lien} taille={150} label="QR de la chambre" />
-      <p style={s.carteTexte}>Scannez pour demander quelque chose à l'équipe.</p>
+      <p style={s.carteTexte}>Besoin de quelque chose ? Scannez ce QR code pour écrire à notre équipe.</p>
       <p style={s.carteAutre} lang="en" data-no-translate="">Scan to ask the team for anything.</p>
       <p style={s.carteAutre} lang="de" data-no-translate="">Scannen Sie, um das Team um etwas zu bitten.</p>
     </section>

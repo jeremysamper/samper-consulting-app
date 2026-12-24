@@ -108,7 +108,7 @@ export default function Salle({ etablissement, peut, active, tete }) {
         )}
         <div className="paire">
           {(avecCaisse || avecResas) && (
-            <Carte titre="À faire maintenant" compte={faire.length || null} etat={etatService} onReessayer={reprendre} vide={faire.length ? null : 'Rien d\'urgent.'} data-accueil="a-faire">
+            <Carte titre="À faire maintenant" compte={faire.length || null} etat={etatService} onReessayer={reprendre} vide={faire.length ? null : 'Vous n’avez rien d’urgent à traiter.'} data-accueil="a-faire">
               <Liste>
                 {faire.slice(0, 8).map((x) => (x.type === 'retard' ? (
                   <Ligne key={x.cle} repere={heure(x.resa.heure_arrivee)} titre={<span data-no-translate="">{x.resa.nom}</span>}
@@ -123,7 +123,7 @@ export default function Salle({ etablissement, peut, active, tete }) {
           )}
           {avecResas && (
             <Carte titre="Réservations du service" compte={liste.length || null} etat={etatDesLectures(resas.status)} onReessayer={resas.reload}
-              vide={liste.length ? null : 'Aucune réservation à ce service.'} onOuvrir={ouvrirSi(peut('previsions'), () => allerA('previsions'))} libelleOuvrir="Ouvrir les réservations">
+              vide={liste.length ? null : 'Vous n’avez pas de réservation pour ce service.'} onOuvrir={ouvrirSi(peut('previsions'), () => allerA('previsions'))} libelleOuvrir="Ouvrir les réservations">
               <Liste>
                 {depliResas.vues.map((r) => (
                   <Ligne key={r.id} repere={heure(r.heure_arrivee)} titre={<span data-no-translate="">{r.nom}</span>}
@@ -139,7 +139,7 @@ export default function Salle({ etablissement, peut, active, tete }) {
 
         {(avecCaisse || avecResas) && (
           <Carte titre="Tables" etat={etatDesLectures(salle.status, tickets.status, resas.status)} onReessayer={reprendre} data-accueil="tables"
-            vide={vues.length ? null : 'Aucune table sur le plan de salle.'} onOuvrir={ouvrirSi(avecCaisse, () => allerA('caisse'))} libelleOuvrir="Ouvrir le plan de la caisse">
+            vide={vues.length ? null : 'Votre plan de salle ne contient encore aucune table.'} onOuvrir={ouvrirSi(avecCaisse, () => allerA('caisse'))} libelleOuvrir="Ouvrir le plan de la caisse">
             <div className="esp-tables">
               {vues.map((v) => {
                 const [ton, mot] = ETATS_TABLE[v.etat];

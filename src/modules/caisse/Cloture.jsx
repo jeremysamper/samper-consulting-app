@@ -93,7 +93,7 @@ export default function Cloture({ etablissementId, onDocument, onChange, termina
       }
       setBouclesFaits(poses);
       setFaite(data);
-      notify('Clôture enregistrée', 'success');
+      notify('La clôture a été enregistrée.', 'success');
       setFond(''); setComptees(''); setMotif(''); setEtape(1); setBoucles({});
       await Promise.all([charger(), onChange?.()]);
     } finally {
@@ -144,7 +144,7 @@ export default function Cloture({ etablissementId, onDocument, onChange, termina
               </div>
               {jour === etat.jour && (
                 <p style={st.aide}>
-                  <span style={st.num}>{etat.tickets_du_jour}</span> <span>tickets encaissés aujourd'hui.</span>
+                  <span style={st.num}>{etat.tickets_du_jour}</span> <span>tickets encaissés aujourd’hui.</span>
                 </p>
               )}
               {etat.ouverts > 0 ? (
@@ -153,12 +153,12 @@ export default function Cloture({ etablissementId, onDocument, onChange, termina
                   <p style={st.aide}>Encaissez-les ou annulez-les. Sinon, ils passent au lendemain.</p>
                 </div>
               ) : (
-                <p style={st.aide}>Aucun ticket ouvert : la caisse peut être clôturée.</p>
+                <p style={st.aide}>Tous vos tickets sont fermés. Vous pouvez clôturer la caisse.</p>
               )}
               {complementaire && (
                 <div style={st.alerte}>
                   <p style={st.ligneForte}>Ce jour est déjà clôturé.</p>
-                  <p style={st.aide}>Une clôture ne se modifie pas. Pour corriger un comptage, faites une clôture complémentaire.</p>
+                  <p style={st.aide}>Vous ne pouvez pas modifier une clôture. Pour corriger votre comptage, faites une clôture complémentaire.</p>
                 </div>
               )}
               {ventesGardees > 0 && (
@@ -167,7 +167,7 @@ export default function Cloture({ etablissementId, onDocument, onChange, termina
                     <span style={st.num}>{ventesGardees}</span>{' '}
                     <span>{ventesGardees > 1 ? 'ventes en espèces attendent sur cet appareil.' : 'vente en espèces attend sur cet appareil.'}</span>
                   </p>
-                  <p style={st.aide}>{ventesGardees > 1 ? 'La clôture se fait quand elles sont envoyées ou écartées.' : 'La clôture se fait quand elle est envoyée ou écartée.'}</p>
+                  <p style={st.aide}>{ventesGardees > 1 ? 'Vous pourrez clôturer la caisse dès que ces ventes auront été envoyées ou écartées.' : 'Vous pourrez clôturer la caisse dès que cette vente aura été envoyée ou écartée.'}</p>
                 </div>
               )}
               <div style={st.pied}>
@@ -178,7 +178,7 @@ export default function Cloture({ etablissementId, onDocument, onChange, termina
 
           {etape === 2 && (
             <div style={st.etapeCorps} data-cloture-etape="2">
-              <p style={st.aide}>Comptez les billets et les pièces, sans les pourboires. Le montant attendu s&apos;affiche après la clôture.</p>
+              <p style={st.aide}>Comptez les espèces hors pourboires. Vous verrez le montant attendu après la clôture.</p>
               <label style={st.champLabel}>
                 <span style={st.sousTitre}>Fond de caisse, CHF</span>
                 <Input value={fond} onChange={(e) => setFond(e.target.value)} placeholder="0.00" type="text" inputMode="decimal" style={st.champ} />
@@ -194,7 +194,7 @@ export default function Cloture({ etablissementId, onDocument, onChange, termina
                 </label>
               ))}
               {reels.length > 0 && (
-                <p style={st.aide}>Faites le bouclement du terminal et recopiez son total. L&apos;écart s&apos;affiche après la clôture.</p>
+                <p style={st.aide}>Faites le bouclement du terminal, puis recopiez son total. Vous verrez l’écart après la clôture.</p>
               )}
               {complementaire && (
                 <label style={st.champLabel}>
@@ -217,7 +217,7 @@ export default function Cloture({ etablissementId, onDocument, onChange, termina
               <p style={st.aide}>
                 <span>Fond de caisse</span> <span style={st.num}>{chf(nombre(fond) ?? 0)}</span><span>, espèces comptées</span> <span style={st.num}>{chf(nombre(comptees))}</span> <span>CHF.</span>
               </p>
-              <p style={st.aide}>La clôture est définitive. Elle enregistre les ventes, la TVA et l&apos;écart de caisse du jour.</p>
+              <p style={st.aide}>La clôture est définitive. Elle enregistre les ventes, la TVA et l’écart de caisse du jour.</p>
               <div style={st.pied}>
                 <Btn variant="ghost" onClick={() => setEtape(2)} style={st.btn44}>Retour</Btn>
                 <Btn variant="primary" disabled={enCours} onClick={figer} style={st.btnAction}>Figer la clôture</Btn>
@@ -285,7 +285,7 @@ function Resultat({ cloture, onDocument, onFermer, avecCartes = false, bouclemen
           clôture figée avant n'a pas la clé : rien ne s'affiche. */}
       {t.bons_cadeaux && (Number(t.bons_cadeaux.vendus?.nombre) > 0 || Number(t.bons_cadeaux.rendus?.nombre) > 0 || Number(t.bons_cadeaux.utilises?.nombre) > 0) && (
         <div style={st.bloc} data-cloture-bons="">
-          <div style={st.sousTitre}>Bons cadeaux, hors chiffre d'affaires</div>
+          <div style={st.sousTitre}>Bons cadeaux, hors chiffre d’affaires</div>
           {Number(t.bons_cadeaux.vendus?.nombre) > 0 && (
             <p style={st.aide}>
               <span style={st.num}>{t.bons_cadeaux.vendus.nombre}</span> <span>{Number(t.bons_cadeaux.vendus.nombre) > 1 ? 'bons vendus' : 'bon vendu'}</span><span> :</span> <span style={st.num}>{chf(t.bons_cadeaux.vendus.montant)}</span> <span>CHF</span>

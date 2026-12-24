@@ -10,7 +10,7 @@ export const APPEL_MAX_MS = 30 * 60 * 1000;
 
 export const LIBELLES_APPEL = {
   serveur: 'Appelle le serveur',
-  addition: "Demande l'addition",
+  addition: "Demande l’addition",
 };
 
 // Libellé court, sur la pastille de la table.

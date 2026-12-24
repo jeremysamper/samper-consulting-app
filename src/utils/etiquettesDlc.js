@@ -206,7 +206,7 @@ const dureeValide = (v) => {
 // erreur Postgres remontée telle quelle à la brigade.
 export function validerEtiquettePerso(form, { existantes = [], id = null } = {}) {
   const nom = String(form?.nom || '').trim();
-  if (!nom) return 'Donnez un nom à l\'étiquette.';
+  if (!nom) return 'Donnez un nom à l’étiquette.';
 
   const cle = normaliserNomPerso(nom);
   if (existantes.some(e => e.id !== id && normaliserNomPerso(e.nom) === cle)) {
@@ -214,15 +214,15 @@ export function validerEtiquettePerso(form, { existantes = [], id = null } = {})
   }
 
   if (!dureeValide(form?.dureeVieJours)) {
-    return 'La durée au froid positif doit être un nombre entier de jours supérieur à 0.';
+    return 'Pour la conservation au froid positif, indiquez un nombre entier de jours supérieur à 0.';
   }
   // congelable === false → dureeVieCongeleJours restera null : rien à valider.
   if (form?.congelable) {
     if (!dureeValide(form?.dureeVieCongeleJours)) {
-      return 'La durée au congélateur doit être un nombre entier de jours supérieur à 0.';
+      return 'Pour la conservation au congélateur, indiquez un nombre entier de jours supérieur à 0.';
     }
     if (!dureeValide(form?.dureeVieDecongeleJours)) {
-      return 'La durée après décongélation doit être un nombre entier de jours supérieur à 0.';
+      return 'Pour la conservation après décongélation, indiquez un nombre entier de jours supérieur à 0.';
     }
   }
   return null;
@@ -337,7 +337,7 @@ export function lignesEtiquette({ recette, modeId, dates }) {
     }
   }
 
-  lignes.push({ role: 'dlc', text: `À consommer jusqu'au ${formatDateFr(dlc)}`, bold: true });
+  lignes.push({ role: 'dlc', text: `À consommer jusqu’au ${formatDateFr(dlc)}`, bold: true });
 
   if (mode.avertissement) {
     lignes.push({ role: 'corps', segments: [

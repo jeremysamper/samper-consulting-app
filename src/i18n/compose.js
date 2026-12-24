@@ -16,7 +16,7 @@
 //            maison, la raison d'un refus) : « Accès à {n} pour {x} »
 // Fonctions pures, sans réseau ni DOM. Un texte non reconnu rend null.
 // ─────────────────────────────────────────────────────────────────
-import { DO_NOT_TRANSLATE, PLACE, aUnePlace, ditEnEntier, glossaryEntryCore, glossaryTable, isGlossaryReady, lookupGlossary } from './glossary.js';
+import { DO_NOT_TRANSLATE, PLACE, aUnePlace, ditEnEntier, glossaryEntryCore, glossaryTable, isGlossaryReady, lookupGlossary, memeApostrophe } from './glossary.js';
 import { LOCALES, dateEnClair, jourEtMois, moisEnClair, periodeEnClair } from './enClair.js';
 
 // ── Dates ─────────────────────────────────────────────────────────
@@ -94,7 +94,7 @@ const PLACES = { '#': 'ǂ', '{x}': 'ǁ', '{y}': 'ǃ', '{m}': 'ǀ', '{n}': 'ʘ' }
 const NOM = 'ǁǃ';
 /** Un modèle, chaque place écrite par sa lettre (aussi lu par scripts/check-glossary-parity.mjs). */
 export const tenir = (texte) => texte.replace(PLACE, (place) => PLACES[place]);
-const echapper = (texte) => texte.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const echapper = (texte) => texte.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/['’]/g, "['’]");
 // {x} : une majuscule, un chiffre, un téléphone ou une adresse. Entre guillemets, tout.
 const LIRE_NOM = '((?:[\\p{Lu}\\p{N}«+]|\\S+@)[^]*?)';
 // La fin d'une phrase et le début d'une autre, jamais une abréviation (« Dr. Martin »).
@@ -117,7 +117,7 @@ function modeles(langue) {
   for (const [fr, traduit] of Object.entries(glossaryTable(langue))) {
     if (!aUnePlace(fr)) continue;
     const { core, out: dit } = glossaryEntryCore(tenir(fr), tenir(traduit));
-    if (!/[ǁǃǀʘ]/.test(core)) { nombres.set(core, dit); continue; }
+    if (!/[ǁǃǀʘ]/.test(core)) { nombres.set(memeApostrophe(core), dit); continue; }
     const places = [];
     const source = core.split(/([ǂǁǃǀʘ])/).map((bout, i, tout) => {
       if (i % 2 === 0) return echapper(bout);
@@ -151,7 +151,7 @@ function traduireNombres(texte, langue) {
   const nombres = texte.match(NOMBRES);
   if (!nombres) return null;
   const { nombres: connus } = modeles(langue);
-  const cle = texte.replace(NOMBRES, 'ǂ');
+  const cle = memeApostrophe(texte.replace(NOMBRES, 'ǂ'));
   const enTete = connus.get(cle.slice(0, 1).toLowerCase() + cle.slice(1));
   // Un nombre en tête ou en queue se passe de modèle : « 19 couverts » est « couverts ».
   const modele = connus.get(cle) ?? (enTete ? majuscule(enTete) : lookupGlossary(texte.replace(NOMBRES, '#'), langue)?.replace(/#/g, 'ǂ'));

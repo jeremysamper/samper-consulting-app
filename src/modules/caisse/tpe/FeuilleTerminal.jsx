@@ -116,7 +116,7 @@ export default function FeuilleTerminal({
   const annuler = () => agir(() => tpe.annulerPaiement(id));
   const redemander = () => agir(() => tpe.statutPaiement(id));
   const trancher = (decision) => {
-    if (motif.trim().length < 3) { setErreur({ message: 'Un motif est obligatoire.', reseau: false }); return; }
+    if (motif.trim().length < 3) { setErreur({ message: 'Indiquez le motif pour continuer.', reseau: false }); return; }
     agir(() => tpe.trancherPaiement(id, decision, motif.trim()));
   };
 
@@ -147,7 +147,7 @@ export default function FeuilleTerminal({
         {(etape === 'envoi' || etape === 'attente') && !(erreur && !transaction) && (
           <div style={st.bloc}>
             <p style={st.ligneGrande} role="status">Présentez la carte sur le terminal</p>
-            <p style={st.aide}>{etape === 'envoi' ? 'Envoi du montant au terminal...' : 'Le terminal attend la carte. La caisse reçoit la réponse toute seule.'}</p>
+            <p style={st.aide}>{etape === 'envoi' ? 'Envoi du montant au terminal...' : 'Présentez la carte au terminal. La caisse recevra automatiquement la réponse.'}</p>
             <div style={st.pied}>
               <Btn variant="ghost" disabled={occupe || !id} onClick={annuler} style={st.btnAction}>Annuler</Btn>
             </div>
@@ -163,7 +163,7 @@ export default function FeuilleTerminal({
 
         {etape === 'accepte' && (
           <div style={{ ...encadreStyle('succes'), ...st.encart }}>
-            <p style={st.ligneGrande} role="status">Paiement accepté</p>
+            <p style={st.ligneGrande} role="status">Le paiement a été accepté.</p>
           </div>
         )}
 
@@ -172,7 +172,7 @@ export default function FeuilleTerminal({
             <div style={{ ...encadreStyle('erreur'), ...st.encart }}>
               <p style={st.ligneGrande} role="status">{titreFin(transaction)}</p>
               {transaction.message && <p style={st.aide} data-no-translate>{transaction.message}</p>}
-              <p style={st.aide}>Rien n'a été posé sur le ticket.</p>
+              <p style={st.aide}>Vous n’avez encore rien ajouté au ticket.</p>
             </div>
             <div style={st.pied}>
               <Btn variant="primary" onClick={onFermer} style={st.btnAction}>Revenir aux moyens de paiement</Btn>
@@ -184,7 +184,7 @@ export default function FeuilleTerminal({
           <div style={st.bloc}>
             <div style={{ ...encadreStyle('alerte'), ...st.encart }}>
               <p style={st.ligneGrande} role="status">Regardez le terminal</p>
-              <p style={st.aide}>Réponse du terminal non reçue. Vérifiez ce paiement avant d&apos;en lancer un autre.</p>
+              <p style={st.aide}>Réponse du terminal non reçue. Vérifiez ce paiement avant d’en lancer un autre.</p>
             </div>
             <div style={st.pied}>
               <Btn variant="primary" disabled={occupe} onClick={redemander} style={st.btnAction}>Redemander le statut</Btn>
@@ -192,10 +192,10 @@ export default function FeuilleTerminal({
             {peutTrancher ? (
               <div style={st.bloc} data-terminal-trancher="">
                 <div style={st.sousTitre}>Terminal sans réponse</div>
-                <p style={st.aide}>Lisez le reçu ou l&apos;écran du terminal. Votre choix est noté au Journal d&apos;activité.</p>
+                <p style={st.aide}>Lisez le reçu ou l’écran du terminal. Votre choix est noté au Journal d’activité.</p>
                 <Input value={motif} onChange={(e) => setMotif(e.target.value)} placeholder="Motif, par exemple : reçu du terminal vu" style={st.champ} />
                 <div style={st.pied}>
-                  <Btn variant="ghost" disabled={occupe} onClick={() => trancher('non_paye')} style={st.btnAction}>Le terminal n'a rien débité</Btn>
+                  <Btn variant="ghost" disabled={occupe} onClick={() => trancher('non_paye')} style={st.btnAction}>Le terminal n’a rien débité</Btn>
                   <Btn variant="primary" disabled={occupe} onClick={() => trancher('paye')} style={st.btnAction}>Le terminal a accepté</Btn>
                 </div>
               </div>

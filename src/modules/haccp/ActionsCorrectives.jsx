@@ -48,7 +48,7 @@ export function PlageTexte({ zone, phrase = false }) {
   if (p.cle === 'entre') return <>Doit être entre <Mesure valeur={p.min} /> et <Mesure valeur={p.max} unite={p.unite} /></>;
   if (p.cle === 'au_moins') return <>Doit être à <Mesure valeur={p.min} unite={p.unite} /> ou plus</>;
   if (p.cle === 'au_plus') return <>Doit être à <Mesure valeur={p.max} unite={p.unite} /> ou moins</>;
-  return <>Pas de limite réglée</>;
+  return <>Vous n’avez pas encore fixé de limite.</>;
 }
 
 export default function ActionsCorrectives({ zone, valeur, choix, onChoix, rappelPlage = false, desactive = false }) {
@@ -66,7 +66,7 @@ export default function ActionsCorrectives({ zone, valeur, choix, onChoix, rappe
         {verdict.mot}
         {rappelPlage && <span style={st.rappel}>. <PlageTexte zone={zone} phrase />.</span>}
       </div>
-      <div style={st.consigne}>Prévenez le chef, puis cochez l&apos;action faite.</div>
+      <div style={st.consigne}>Prévenez le chef, puis cochez l’action faite.</div>
       <div className="cases">
         {actions.map(a => (
           <label key={a}>

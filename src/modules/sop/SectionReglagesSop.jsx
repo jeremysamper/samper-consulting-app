@@ -97,9 +97,9 @@ export default function SectionReglagesSop({ etablissement }) {
 
   return (
     <div data-section-reglages="sop">
-      <p className="phrase">Fréquence, personnes et rappel de chaque procédure. Le contenu s&apos;écrit dans le module SOP.</p>
+      <p className="phrase">Choisissez la fréquence, les personnes et le rappel pour chaque procédure. Rédigez les consignes dans SOP.</p>
       <div className="bandes">
-        {sops.length === 0 && <p>Aucune procédure pour le moment.</p>}
+        {sops.length === 0 && <p>Vous n’avez aucune procédure pour le moment.</p>}
         {sops.map((s) => (
           <Rangee
             key={s.id} brut titre={s.titre} data-sop-reglage="" onClick={() => setEdition(s)}
@@ -111,7 +111,7 @@ export default function SectionReglagesSop({ etablissement }) {
                   ? s.roles_designes.map((r, i) => (
                     <React.Fragment key={r}>{i > 0 && ', '}<span>{ROLES.find((x) => x.id === r)?.label || r}</span></React.Fragment>
                   ))
-                  : <span>toute l'équipe</span>}
+                  : <span>toute l’équipe</span>}
                 {s.rappel_actif && <>{', '}<span>avec rappel</span></>}
                 {avecMenage && s.menage_checklist && <>{', '}<span>checklist de ménage</span></>}
               </>
@@ -148,7 +148,7 @@ function FenetreSop({ sop, avecMenage = false, categories = [], onClose, onSaved
   const optionsCategories = [...new Set([...categories, ...f.categories])].map((c) => ({ id: c, label: c }));
   const [enCours, setEnCours] = React.useState(false);
   const enregistrer = async () => {
-    if (f.rappelActif && f.moment === 'heure' && !/^\d{2}:\d{2}$/.test(f.heure)) { notify("Indiquez l'heure du rappel.", 'warning'); return; }
+    if (f.rappelActif && f.moment === 'heure' && !/^\d{2}:\d{2}$/.test(f.heure)) { notify("Indiquez l’heure du rappel.", 'warning'); return; }
     if (f.rappelActif && !f.jours.length) { notify('Choisissez au moins un jour de rappel.', 'warning'); return; }
     setEnCours(true);
     const menage = !avecMenage ? {} : {
@@ -177,10 +177,10 @@ function FenetreSop({ sop, avecMenage = false, categories = [], onClose, onSaved
     setEnCours(false);
     if (error) {
       console.error('[sops] réglage', error);
-      notify(String(error.code) === '42501' ? 'Ces réglages sont réservés à la direction de la maison.' : "Les réglages n'ont pas pu être enregistrés. Réessayez.", 'error');
+      notify(String(error.code) === '42501' ? 'Pour modifier ces réglages, adressez-vous à la direction de votre établissement.' : "Nous n’avons pas pu enregistrer les réglages. Réessayez dans un instant.", 'error');
       return;
     }
-    notify('Procédure réglée.', 'success');
+    notify('La procédure a été réglée.', 'success');
     onSaved();
   };
   return (
@@ -203,7 +203,7 @@ function FenetreSop({ sop, avecMenage = false, categories = [], onClose, onSaved
       <div style={fs.section}>
         <span style={fs.label}>Rôles</span>
         <ChoixMultiple label="Rôles" options={ROLES} valeurs={f.roles} onChange={(roles) => setF({ ...f, roles })} />
-        <span style={fs.remarque}>Aucun rôle choisi : toute l'équipe.</span>
+        <span style={fs.remarque}>Vous n’avez pas choisi de rôle. Toute l’équipe est concernée.</span>
       </div>
       <div style={fs.section}>
         <CaseReglage libelle="Rappeler la procédure" coche={f.rappelActif} onChange={(v) => setF({ ...f, rappelActif: v })} />
@@ -236,13 +236,13 @@ function FenetreSop({ sop, avecMenage = false, categories = [], onClose, onSaved
                 <div style={fs.section}>
                   <span style={fs.label}>Catégories de chambre</span>
                   <ChoixMultiple label="Catégories de chambre" options={optionsCategories} valeurs={f.categories} onChange={(v) => setF({ ...f, categories: v })} />
-                  <span style={fs.remarque}>Aucune catégorie choisie : toutes les chambres.</span>
+                  <span style={fs.remarque}>Vous n’avez pas choisi de catégorie. Toutes les chambres sont concernées.</span>
                 </div>
               )}
               <div style={fs.section}>
                 <span style={fs.label}>Types de ménage</span>
                 <ChoixMultiple label="Types de ménage" options={TYPES_MENAGE} valeurs={f.types} onChange={(v) => setF({ ...f, types: v })} />
-                <span style={fs.remarque}>Aucun type choisi : tous les ménages.</span>
+                <span style={fs.remarque}>Vous n’avez pas choisi de type. Tous les ménages sont concernés.</span>
               </div>
               <CaseReglage libelle="Double validation" coche={f.doubleValidation} onChange={(v) => setF({ ...f, doubleValidation: v })} />
               <span style={fs.remarque}>Contrôle validé par une deuxième personne.</span>

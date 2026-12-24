@@ -14,7 +14,7 @@ import { serieInventaire } from '../../inventaire/serieInventaire.js';
 export const familleInventaire = {
   id: 'inventaire',
   libelle: 'Inventaire',
-  journee: 'la date de l\'inventaire',
+  journee: 'Le calcul retient la date de votre inventaire.',
   calculer(donnees, tranches) {
     return serieInventaire(donnees.inventaires, tranches);
   },
@@ -22,12 +22,12 @@ export const familleInventaire = {
     {
       id: 'inventaire.stock', libelle: 'Valeur du stock', unite: 'chf', nature: 'stock',
       valeur: (p) => p.stock,
-      phrase: 'Dernier inventaire validé de chaque périmètre : quantités comptées fois prix unitaire.',
+      phrase: 'Par périmètre, prenez le dernier inventaire validé. Multipliez chaque quantité comptée par son prix unitaire.',
     },
     {
       id: 'inventaire.comptages', libelle: 'Inventaires validés', unite: 'nombre', nature: 'flux',
       valeur: (p) => (p.inventaires ? p.inventaires : null),
-      phrase: 'Nombre d\'inventaires validés, tous périmètres.',
+      phrase: 'Retrouvez tous vos inventaires validés, quel que soit leur périmètre.',
     },
   ],
 };

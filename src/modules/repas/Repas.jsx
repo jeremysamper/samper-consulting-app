@@ -98,7 +98,7 @@ function CommandeForm({ commande, sejours, chambres, roomService, aujourdhui, ca
     const res = commande ? await roomService.modifier(commande.id, valeurs) : await roomService.inserer(valeurs);
     setEnCours(false);
     if (res.error) { setErreur(res.error); return; }
-    notify(commande ? 'Commande modifiée.' : 'Commande prise.', 'success');
+    notify(commande ? 'Votre commande a été modifiée.' : 'Commande prise.', 'success');
     onClose();
   };
 
@@ -156,11 +156,11 @@ function CommandeForm({ commande, sejours, chambres, roomService, aujourdhui, ca
         <div style={h.sousTitre}>Articles</div>
         {f.articles.map((a, i) => (
           <div key={i} className="repas-article">
-            <input style={h.saisie} aria-label="Article" value={a.libelle} onChange={(ev) => majArticle(i, 'libelle', ev.target.value)} placeholder="Club sandwich, bouteille d'eau…" />
+            <input style={h.saisie} aria-label="Article" value={a.libelle} onChange={(ev) => majArticle(i, 'libelle', ev.target.value)} placeholder="Club sandwich, bouteille d’eau…" />
             <input type="number" min="1" inputMode="numeric" style={h.saisie} value={a.quantite} onChange={(ev) => majArticle(i, 'quantite', ev.target.value)} aria-label="Quantité" />
             <input type="number" min="0" step="0.05" inputMode="decimal" style={h.saisie} value={a.prix} onChange={(ev) => majArticle(i, 'prix', ev.target.value)} placeholder="CHF" aria-label="Prix" />
             {f.articles.length > 1 && (
-              <button type="button" className="picto" aria-label="Retirer l'article" title="Retirer l'article" onClick={() => setF((p) => ({ ...p, articles: p.articles.filter((_, j) => j !== i) }))}>
+              <button type="button" className="picto" aria-label="Retirer l’article" title="Retirer l’article" onClick={() => setF((p) => ({ ...p, articles: p.articles.filter((_, j) => j !== i) }))}>
                 <X size={18} strokeWidth={1.75} aria-hidden="true" />
               </button>
             )}
@@ -246,18 +246,18 @@ export default function Repas({ user, etablissement }) {
   const presentsCeSoir = nb(sejours.rows.filter((s) => (s.statut === 'en_maison' || s.statut === 'prevu') && s.arrivee <= aujourdhui && s.depart > aujourdhui));
   const dinentCeSoir = Math.min(presentsCeSoir, recapDuSoir.couverts);
   const tuiles = [
-    { id: 'cuisine', libelle: 'Récapitulatif cuisine', Icone: ChefHat, etat: <>{enNombre(recapDuSoir.couverts, 'couvert au dîner', 'couverts au dîner', 'Aucun couvert au dîner')}{recapDuSoir.couverts > 0 && <>, {enNombre(allergiquesDuSoir, 'personne allergique', 'personnes allergiques', 'aucune allergie déclarée')}</>}</>, onClick: () => setEcran('cuisine') },
+    { id: 'cuisine', libelle: 'Récapitulatif cuisine', Icone: ChefHat, etat: <>{enNombre(recapDuSoir.couverts, 'couvert au dîner', 'couverts au dîner', 'Vous n’avez aucun couvert au dîner.')}{recapDuSoir.couverts > 0 && <>{allergiquesDuSoir ? ', ' : '. '}{enNombre(allergiquesDuSoir, 'personne allergique', 'personnes allergiques', 'Vous n’avez aucune allergie déclarée.')}</>}</>, onClick: () => setEcran('cuisine') },
     { id: 'couverts', libelle: 'Couverts du jour', Icone: Croissant, etat: <>{REPAS.map((r, i) => { const n = nb(couvertsRepas(sejours.rows, aujourdhui, r.id)); return <React.Fragment key={r.id}>{i > 0 && <span>, </span>}<span>{n}</span> <span>{motRepas(r.id, n)}</span></React.Fragment>; })}</>, onClick: () => { setJour('aujourdhui'); setEcran('couverts'); } },
-    { id: 'room_service', libelle: 'Room service', Icone: BellRing, etat: <>{enNombre(ouvertes.length, 'commande à préparer', 'commandes à préparer', 'Aucune commande à préparer')}{reglagesRepas.room_service.heures && <>, <span>ouvert de</span> <PlageHoraire plage={reglagesRepas.room_service.heures} /></>}</>, onClick: () => setEcran('room_service') },
+    { id: 'room_service', libelle: 'Room service', Icone: BellRing, etat: <>{enNombre(ouvertes.length, 'commande à préparer', 'commandes à préparer', 'Vous n’avez aucune commande à préparer.')}{reglagesRepas.room_service.heures && <>{ouvertes.length ? ', ' : ' '}<span>{ouvertes.length ? 'ouvert de' : 'Ouvert de'}</span> <PlageHoraire plage={reglagesRepas.room_service.heures} /></>}</>, onClick: () => setEcran('room_service') },
     { id: 'nouvelle', libelle: 'Nouvelle commande', Icone: Plus, onClick: () => setForm({ commande: null }) },
   ];
 
-  const etatLecture = roomService.status === 'absent' ? 'Le room service n\'est pas encore activé sur la base de données.'
-    : sejours.status === 'error' ? 'Les séjours n\'ont pas pu être lus. Nouvel essai en cours…' : null;
+  const etatLecture = roomService.status === 'absent' ? 'Le room service n’est pas encore activé sur la base de données.'
+    : sejours.status === 'error' ? 'Nous n’avons pas pu récupérer les séjours. Nouvel essai en cours…' : null;
 
   return (
     <section className="repas" style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0, maxWidth: '100%' }}>
-      {!etabId && <Vide>Aucun établissement sélectionné.</Vide>}
+      {!etabId && <Vide>Choisissez un établissement pour continuer.</Vide>}
       {etabId && ecran === ECRAN_ACCUEIL && (
         <PageHotel>
           <div className="pile-tete">
@@ -269,7 +269,7 @@ export default function Repas({ user, etablissement }) {
             <BandeCouleurs data-hotel-couleurs="">
               <CarteCouleur
                 ton="soleil" titre="Couverts du jour" valeur={totalCouverts} unite={totalCouverts > 1 ? 'couverts' : 'couvert'}
-                vide={totalCouverts ? null : 'Personne ne mange à l\'hôtel aujourd\'hui.'}
+                vide={totalCouverts ? null : 'Personne ne mange à l’hôtel aujourd’hui.'}
                 barres={{ valeurs: couvertsDuJour, libelles: ['Matin', 'Midi', 'Soir'] }}
                 onOuvrir={() => { setJour('aujourdhui'); setEcran('couverts'); }} libelleOuvrir="Ouvrir les couverts"
               />
@@ -353,7 +353,7 @@ export default function Repas({ user, etablissement }) {
       {etabId && ecran === 'room_service' && (
         <>
           <SegmentedTabs tabs={[{ id: 'ouvertes', label: 'À préparer' }, { id: 'faites', label: 'Livrées et annulées' }]} active={vue} onChange={setVue} />
-          {!commandes.length && <Vide>{vue === 'ouvertes' ? 'Aucune commande à préparer.' : 'Aucune commande livrée ou annulée ces trois derniers jours.'}</Vide>}
+          {!commandes.length && <Vide>{vue === 'ouvertes' ? 'Vous n’avez aucune commande à préparer.' : 'Vous n’avez livré ni annulé de commande ces trois derniers jours.'}</Vide>}
           <Liste>
             {commandes.map((c) => {
               const s = sejourDe(c.sejourId);
@@ -361,11 +361,11 @@ export default function Repas({ user, etablissement }) {
               // (l'étape suivante de la commande) reste visible et le reste passe dans « Gérer ».
               const actions = [
                 c.statut === 'recue' && { titre: 'En cuisine', onClick: () => changer(c, { statut: 'en_cuisine' }, 'Commande en cuisine.') },
-                commandeOuverte(c) && { titre: 'Livrée', onClick: () => changer(c, { statut: 'livree' }, 'Commande livrée.') },
-                commandeOuverte(c) && { titre: 'Annuler', onClick: () => changer(c, { statut: 'annulee' }, 'Commande annulée.') },
+                commandeOuverte(c) && { titre: 'Livrée', onClick: () => changer(c, { statut: 'livree' }, 'Votre commande a été livrée.') },
+                commandeOuverte(c) && { titre: 'Annuler', onClick: () => changer(c, { statut: 'annulee' }, 'Votre commande a été annulée.') },
                 c.statut === 'livree' && !c.porteeSurNote && peutNoter && c.total > 0 && { titre: 'Porter sur la note', onClick: () => porterSurNote(c) },
                 peutGerer && commandeOuverte(c) && { titre: 'Modifier', onClick: () => setForm({ commande: c }) },
-                peutGerer && !commandeOuverte(c) && !c.porteeSurNote && { titre: 'Supprimer', danger: true, onClick: async () => { const r = await roomService.supprimer(c.id); if (r.error) setErreur(r.error); else notify('Commande supprimée.', 'success'); } },
+                peutGerer && !commandeOuverte(c) && !c.porteeSurNote && { titre: 'Supprimer', danger: true, onClick: async () => { const r = await roomService.supprimer(c.id); if (r.error) setErreur(r.error); else notify('Votre commande a été supprimée.', 'success'); } },
               ].filter(Boolean);
               const visibles = actions.length >= 3 ? actions.slice(0, 1) : actions;
               const auMenu = actions.length >= 3 ? actions.slice(1) : [];

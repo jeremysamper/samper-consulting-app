@@ -31,7 +31,7 @@ export const ANIMAUX = [
 export const RAISONS = {
   prix: 'Sans prix de vente',
   fiche: 'Sans fiche recette',
-  ventes: 'Aucune vente dans leur catégorie',
+  ventes: 'Vous n’avez aucune vente dans leur catégorie.',
   seul: 'Seuls dans leur catégorie',
 };
 

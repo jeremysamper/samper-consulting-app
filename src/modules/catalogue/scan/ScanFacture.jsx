@@ -27,7 +27,7 @@ const N = ({ children }) => <span data-no-translate="">{children}</span>;
 const PILES = [
   { id: 'reconnues', label: 'Reconnues',    hint: 'Ces produits sont dans votre catalogue. Vérifiez les prix, puis mettez-les à jour.' },
   { id: 'confirmer', label: 'À confirmer',  hint: 'Choisissez le bon produit. Votre choix est retenu pour les prochaines factures.' },
-  { id: 'nouveaux',  label: 'Nouveaux',     hint: 'Ces produits ne sont pas dans votre catalogue. Créez leur fiche s\'ils doivent y entrer.' },
+  { id: 'nouveaux',  label: 'Nouveaux',     hint: 'Ces produits ne sont pas dans votre catalogue. Créez leur fiche s’ils doivent y entrer.' },
   { id: 'ignorees',  label: 'Ignorées',     hint: 'Frais de port, consigne, TVA : rien à mettre à jour.' },
 ];
 
@@ -118,7 +118,7 @@ export default function ScanFacture({ etabId, fournisseurs, catalogue, legacySB,
       setAChanger(null);
       setPile(premiere ? premiere.id : 'reconnues');
       setEtape('revue');
-      if (!rapprochees.length) setErreur("Aucune ligne de produit lisible sur ces photos.");
+      if (!rapprochees.length) setErreur("Nous n’avons pas pu lire les lignes de produits sur ces photos.");
     } catch (e) {
       setErreur(messageErreur(e, 'lecture de facture'));
       setEtape('capture');
@@ -173,7 +173,7 @@ export default function ScanFacture({ etabId, fournisseurs, catalogue, legacySB,
       choisirProduit(ligne.id, produit);
       notifyLegacy(`« ${ligne.libelle} » créé au catalogue.`, 'success');
     } catch (e) {
-      notifyLegacy('Création impossible. ' + messageErreur(e, 'lecture de facture'), 'error');
+      notifyLegacy(`Nous n’avons pas pu terminer la création. ${messageErreur(e, 'lecture de facture')}`, 'error');
     }
   };
 
@@ -187,7 +187,7 @@ export default function ScanFacture({ etabId, fournisseurs, catalogue, legacySB,
       return;
     }
     const aAppliquer = lignes.filter(l => l.applique && estApplicable(l));
-    if (!aAppliquer.length) { notifyLegacy('Aucune ligne à appliquer.', 'info'); return; }
+    if (!aAppliquer.length) { notifyLegacy('Vous n’avez aucune ligne à appliquer.', 'info'); return; }
 
     abortRef.current = false;
     const scanId = 'scan-' + Date.now();
@@ -222,7 +222,7 @@ export default function ScanFacture({ etabId, fournisseurs, catalogue, legacySB,
       });
     } catch (e) {
       setProgress(null);
-      notifyLegacy('Enregistrement de la session impossible. ' + messageErreur(e, 'lecture de facture'), 'error');
+      notifyLegacy(`Nous n’avons pas pu enregistrer votre session. ${messageErreur(e, 'lecture de facture')}`, 'error');
       return;
     }
 
@@ -361,7 +361,7 @@ export default function ScanFacture({ etabId, fournisseurs, catalogue, legacySB,
 
       {etape === 'capture' && (
         <>
-          <p className="phrase">Un PDF, ou jusqu'à cinq photos de la même facture, page par page.</p>
+          <p className="phrase">Un PDF, ou jusqu’à cinq photos de la même facture, page par page.</p>
           <label style={st.section}>
             <span style={st.label}>Fournisseur</span>
             {choisirFournisseur('Le lire sur la facture')}
@@ -382,7 +382,7 @@ export default function ScanFacture({ etabId, fournisseurs, catalogue, legacySB,
       )}
 
       {etape === 'analyse' && (
-        <p className="phrase" role="status">La facture est en cours de lecture. Rien n'est encore écrit au catalogue.</p>
+        <p className="phrase" role="status">La facture est en cours de lecture. Rien n’est encore écrit au catalogue.</p>
       )}
 
       {etape === 'revue' && (
@@ -411,7 +411,7 @@ export default function ScanFacture({ etabId, fournisseurs, catalogue, legacySB,
           </datalist>
           <div className="fenetre-bandes">
             <div className="bandes">
-              {parPile[pile].length === 0 && <p>Aucune ligne ici.</p>}
+              {parPile[pile].length === 0 && <p>Vous n’avez aucune ligne ici.</p>}
               {parPile[pile].map(l => {
                 const impact = calculerImpact(l, l.produit);
                 const applicable = estApplicable(l);
@@ -438,7 +438,7 @@ export default function ScanFacture({ etabId, fournisseurs, catalogue, legacySB,
                       {impact?.verrouille && <Etat>Prix verrouillé : il ne changera pas.</Etat>}
                       {impact?.uniteDivergente && (
                         <Etat ton="warning">
-                          <span>La facture compte en</span> <N>{impact.uniteDivergente.document}</N>, <span>le produit en</span> <N>{impact.uniteDivergente.produit}</N>. <span>Corrigez l'unité du produit, ou choisissez-en un autre.</span>
+                          <span>La facture compte en</span> <N>{impact.uniteDivergente.document}</N>, <span>le produit en</span> <N>{impact.uniteDivergente.produit}</N>. <span>Corrigez l’unité du produit, ou choisissez-en un autre.</span>
                         </Etat>
                       )}
                       {l.applique && l.produit && doublons.ids.has(l.produit.id) && <Etat ton="danger">Une autre ligne cochée vise ce produit.</Etat>}

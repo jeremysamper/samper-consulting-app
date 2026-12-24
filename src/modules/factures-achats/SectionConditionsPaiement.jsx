@@ -64,8 +64,8 @@ export default function SectionConditionsPaiement({ user, etablissement, signale
       else error = ins.error;
     }
     setEnCours(false);
-    if (error) { console.error('[conditions de paiement] maison', error); notify("Le délai n'a pas pu être enregistré. Réessayez.", 'error'); return; }
-    notify('Délai enregistré.', 'success');
+    if (error) { console.error('[conditions de paiement] maison', error); notify("Nous n’avons pas pu enregistrer le délai. Réessayez dans un instant.", 'error'); return; }
+    notify('Le délai a été enregistré.', 'success');
     signaler?.();
     relire();
   };
@@ -77,7 +77,7 @@ export default function SectionConditionsPaiement({ user, etablissement, signale
     setEnCours(false);
     if (error) {
       console.error('[conditions de paiement] fournisseur', error);
-      notify(String(error.code) === '42501' ? 'Délai réglé par la direction.' : "Le délai n'a pas pu être enregistré. Réessayez.", 'error');
+      notify(String(error.code) === '42501' ? 'Délai réglé par la direction.' : "Nous n’avons pas pu enregistrer le délai. Réessayez dans un instant.", 'error');
       return;
     }
     relire();
@@ -89,8 +89,8 @@ export default function SectionConditionsPaiement({ user, etablissement, signale
         <ChampEntier label="Délai de paiement par défaut en jours" valeur={etat.delai} min={0} max={180} unite="jours" desactive={enCours}
           onValider={ecrireDelaiMaison} />
       </Ligne>
-      <Ligne colonne titre="Délai par fournisseur" aide="Laissez vide pour reprendre le délai de la maison.">
-        {etat.fournisseurs.length === 0 && <p style={stm.vide}>Aucun fournisseur pour le moment.</p>}
+      <Ligne colonne titre="Délai par fournisseur" aide="Laissez ce champ vide pour utiliser le délai de votre établissement.">
+        {etat.fournisseurs.length === 0 && <p style={stm.vide}>Vous n’avez aucun fournisseur pour le moment.</p>}
         <div style={st.fournisseurs}>
           {etat.fournisseurs.map((f) => (
             <div key={f.id} style={stm.ligne} data-fournisseur-delai="">

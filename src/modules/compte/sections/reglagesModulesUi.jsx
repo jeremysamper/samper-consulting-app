@@ -12,7 +12,7 @@ import '../reglages.css';
 
 export function EtatModule({ status }) {
   const texte = status === 'error'
-    ? 'Ces réglages ne se lisent pas pour le moment. Réessayez dans un instant.'
+    ? 'Nous n’arrivons pas à récupérer ces réglages. Réessayez dans un instant.'
     : 'Chargement…';
   return <p style={st.note}>{texte}</p>;
 }

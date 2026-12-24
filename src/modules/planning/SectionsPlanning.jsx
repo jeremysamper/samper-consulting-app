@@ -23,7 +23,7 @@ import { equipeDuPlanning, estDirectionPlanning, heuresContractuelles, peutEcrir
 // ─────────────────────────────────────────────────────────────────────────────
 
 const Attente = () => <p style={st.note}>Chargement…</p>;
-const Absent = () => <p style={st.note}>Ce réglage n'est pas encore activé sur la base de données.</p>;
+const Absent = () => <p style={st.note}>Ce réglage n’est pas encore activé sur la base de données.</p>;
 
 function useEquipe(etabId) {
   const groupesEtab = usePlanningGroupes(etabId);
@@ -48,7 +48,7 @@ export function SectionGroupes({ user, etablissement, signaler }) {
   const { groupesEtab, equipeEtab, equipe, roles } = useEquipe(etabId);
   if (!etabId) return null;
   if (groupesEtab.status === 'loading') return <Attente />;
-  if (groupesEtab.status === 'error') return <p style={st.note}>Catégories non lues. Nouvel essai en cours.</p>;
+  if (groupesEtab.status === 'error') return <p style={st.note}>Nous n’avons pas pu récupérer les catégories. Nouvel essai en cours.</p>;
   if (groupesEtab.status !== 'ready') return <Absent />;
   return (
     <GroupesModal

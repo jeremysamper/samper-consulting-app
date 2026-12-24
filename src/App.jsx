@@ -294,7 +294,7 @@ export default function App() {
       return;
     }
     oublierBonEnAttente();
-    notify('Ce bon cadeau se lit dans la Caisse ou dans Bons cadeaux, avec un compte qui y a accès.', 'info');
+    notify('Selon vos accès, ouvrez ce bon dans Caisse ou Bons cadeaux.', 'info');
   }, [auth.profile, etabCourant]);
 
   // Notification touchée : l'app bascule sur l'établissement de la réservation
@@ -352,14 +352,14 @@ export default function App() {
       // Page mémorisée pour la prochaine connexion sur cet appareil : l'accueil
       // de l'espace de départ, que la coque choisit pour la personne.
       setPage('accueil');
-      notify('Déconnexion effectuée.', 'info');
+      notify('Vous êtes déconnecté.', 'info');
       if (pendingPunches > 0) {
         notify(pendingPunches > 1
-          ? `${pendingPunches} pointages non synchronisés partiront à la prochaine connexion de ce compte.`
-          : 'Un pointage non synchronisé partira à la prochaine connexion de ce compte.', 'warning');
+          ? `Les ${pendingPunches} pointages en attente seront envoyés à la prochaine connexion de ce compte.`
+          : 'Le pointage en attente sera envoyé à la prochaine connexion de ce compte.', 'warning');
       }
     } catch (err) {
-      notify(messageErreur(err, 'déconnexion', 'La déconnexion a échoué. Réessayez.'), 'error');
+      notify(messageErreur(err, 'déconnexion', 'Nous n’avons pas pu vous déconnecter. Réessayez dans un instant.'), 'error');
     }
   }
 
@@ -376,9 +376,9 @@ export default function App() {
     try {
       await currentEtablissement.selectEtablissement(id);
       if (!purgeAvant) purgeEtabDataCaches();
-      notify('Établissement changé.', 'info');
+      notify('Vous avez changé d’établissement.', 'info');
     } catch (err) {
-      notify(messageErreur(err, 'établissement', "Impossible de changer d'établissement. Réessayez."), 'error');
+      notify(messageErreur(err, 'établissement', "Nous n’avons pas pu changer d’établissement. Réessayez dans un instant."), 'error');
     }
   }
 
@@ -505,7 +505,7 @@ function LegacyLoadError({ error }) {
   return (
     <main className="migration-page">
       <section className="migration-panel">
-        <h1>L'application n'a pas pu démarrer.</h1>
+        <h1>Nous n’avons pas réussi à démarrer Jouanet.</h1>
         <p className="intro">Rechargez la page.</p>
         <Btn variant="primary" onClick={() => window.location.reload()} style={{ marginTop: 20 }}>Recharger la page</Btn>
       </section>
@@ -518,7 +518,7 @@ function DisabledAccount({ onLogout }) {
     <main className="migration-page">
       <section className="migration-panel">
         <h1>Accès suspendu</h1>
-        <p className="intro">Votre compte est désactivé. Contactez votre consultant pour le réactiver.</p>
+        <p className="intro">Votre compte est désactivé. Contactez le support pour le réactiver.</p>
         <Btn variant="primary" onClick={onLogout} style={{ marginTop: 20 }}>Se déconnecter</Btn>
       </section>
     </main>

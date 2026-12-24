@@ -113,7 +113,7 @@ export async function rejouerFile({ elements, envoyer, retirer, garder, avertir 
       resultat = res?.data ?? null;
       error = res?.error || null;
     } catch (err) {
-      error = err || new Error('envoi impossible');
+      error = err || new Error('Nous n’avons pas pu terminer l’envoi.');
     }
     const issue = issueRejeu(resultat, error, el.attempts || 0);
     if (issue === 'reessayer') {
@@ -141,11 +141,11 @@ export async function rejouerFile({ elements, envoyer, retirer, garder, avertir 
 // ─── Textes ───
 
 export const PHRASE_GARDE = 'Gardé sur cet appareil. Il partira au retour du réseau.';
-export const PHRASE_IGNORE = 'Une chambre a été changée par quelqu\'un d\'autre pendant que vous étiez hors ligne. Le changement le plus récent est gardé.';
+export const PHRASE_IGNORE = 'Un collègue a modifié la chambre pendant votre déconnexion. Le dernier changement a été conservé.';
 
 export function phraseRefus(element) {
   const numero = element?.numero ? ` ${element.numero}` : '';
-  return `Chambre${numero} : le changement fait hors ligne n'a pas été enregistré. Refaites-le.`;
+  return `Chambre${numero} : le changement fait hors ligne n’a pas été enregistré. Refaites-le.`;
 }
 
 export function libelleBandeau(n) {

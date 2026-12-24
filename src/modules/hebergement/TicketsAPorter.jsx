@@ -48,7 +48,7 @@ export default function TicketsAPorter({ etabId, tickets, onPorte }) {
     if (!t) return;
     const { error } = await porterTicketSurNote(t.ticket_id, sejour.id);
     if (error) { notify(error, 'error'); reload(); return; }
-    notify('Le ticket est porté sur la note de la chambre.', 'success');
+    notify('Le ticket a bien été ajouté à la note de la chambre.', 'success');
     setVise(null);
     reload();
     onPorte?.();
@@ -58,14 +58,14 @@ export default function TicketsAPorter({ etabId, tickets, onPorte }) {
     return (
       <Vide>
         <span style={{ display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'flex-start' }}>
-          <span role="alert">Les tickets ne se lisent pas. Réessayez.</span>
+          <span role="alert">Nous n’avons pas pu récupérer vos tickets. Réessayez dans un instant.</span>
           <Btn variant="ghost" onClick={reload} style={{ minHeight: 44 }}>Réessayer</Btn>
         </span>
       </Vide>
     );
   }
   if (status !== 'ready') return <Vide>Chargement…</Vide>;
-  if (!rows.length) return <Vide>Aucun ticket à porter sur une note.</Vide>;
+  if (!rows.length) return <Vide>Vous n’avez aucun ticket à porter sur une note.</Vide>;
 
   return (
     <>

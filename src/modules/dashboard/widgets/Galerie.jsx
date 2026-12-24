@@ -15,7 +15,7 @@ import { estVisible, raccourcisAffiches } from './dispositionLogique.js';
 // traducteur prend l'un et l'autre dans le glossaire.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const SOUS_TITRES = { gestion: 'Visible par la direction seulement' };
+const SOUS_TITRES = { gestion: 'Seule la direction peut consulter cette information.' };
 
 export function Galerie({ ctx, poses, onAjouter, onClose }) {
   const familles = FAMILLES
@@ -115,7 +115,7 @@ export function ChoixRaccourcis({ modules, choisis, onChange, onClose }) {
     >
       <div className="fenetre-bandes tdb-galerie">
         <GroupeListe titre="Dans le widget">
-          {actuels.length ? actuels.map((id, i) => parId.get(id) && ligne(parId.get(id), true, i)) : <p>Aucun raccourci.</p>}
+          {actuels.length ? actuels.map((id, i) => parId.get(id) && ligne(parId.get(id), true, i)) : <p>Vous n’avez aucun raccourci.</p>}
         </GroupeListe>
         {autres.length > 0 && <GroupeListe titre="Autres modules">{autres.map((m) => ligne(m, false))}</GroupeListe>}
       </div>

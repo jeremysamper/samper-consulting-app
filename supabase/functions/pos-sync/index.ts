@@ -262,7 +262,7 @@ async function traiter(req: Request): Promise<Response> {
 
   if (connErr) return json({ error: `DB error: ${connErr.message}` }, 500);
   if (!connections || connections.length === 0) {
-    return json({ message: 'Aucune connexion active', synced: 0, errors: 0 });
+    return json({ message: 'Vous n’avez aucune connexion active.', synced: 0, errors: 0 });
   }
 
   console.log(`[pos-sync] Démarrage - ${connections.length} connexion(s) - date=${targetDate} dryRun=${globalDryRun}`);

@@ -108,7 +108,7 @@ export default function MenusGroupe({
             bouton « Composer » : l'enregistrement est un upsert, ouvrir un éditeur
             vide sur un menu qui existe en base l'écraserait. */}
         {menusStatus !== 'ready' && (
-          <p className="phrase">{menusStatus === 'error' ? 'Menus indisponibles pour le moment (connexion ?).' : 'Lecture en cours'}</p>
+          <p className="phrase">{menusStatus === 'error' ? 'Les menus ne sont pas disponibles pour le moment. Vérifiez votre connexion.' : 'Lecture en cours'}</p>
         )}
 
         {menusStatus === 'ready' && vue === 'relier' && canEditMenus && (
@@ -128,7 +128,7 @@ export default function MenusGroupe({
                 ))}
               </div>
             )}
-            {!cartes.length && <section className="bandeau"><p className="phrase">Aucun menu composé pour ce type de groupe.</p></section>}
+            {!cartes.length && <section className="bandeau"><p className="phrase">Vous n’avez pas encore composé de menu pour ce type de groupe.</p></section>}
             {canEditMenus && (prochainNumero || !complements) && (
               <div className="grp-ajouts">
                 {prochainNumero && (
@@ -144,7 +144,7 @@ export default function MenusGroupe({
               </div>
             )}
             <Precisions titre="Choix du client">
-              <p>Les choix du client se cochent dans la fiche de son groupe, onglet « Choix du client ».</p>
+              <p>Vous pouvez cocher les choix du client dans la fiche du groupe, sous « Choix du client ».</p>
             </Precisions>
           </>
         )}
@@ -192,7 +192,7 @@ function CarteMenu({ menu, saison, voirPrix, canEditMenus, onModifier, onImprime
         <h3>{complements ? 'Compléments' : `Menu n°${menu.numero}`}{menu.nom && !(complements && menu.nom === 'Compléments') ? <>, <span>{menu.nom}</span></> : null}</h3>
         {voirPrix && menu.prixPax != null && <span className="grp-carte-prix">{menu.prixPax} CHF<small> / pers.</small></span>}
       </header>
-      {!blocs.length && <p>Rien en {metaSaison(saison).label.toLowerCase()}.</p>}
+      {!blocs.length && <p>Vous n’avez rien de prévu en {metaSaison(saison).label.toLowerCase()}.</p>}
       {blocs.length > 0 && (
         <div className="grp-menu">
           {blocs.map((b) => (
@@ -339,7 +339,7 @@ function EditeurMenu({
       }, menu);
       if (error) { notify(error, 'error'); return; }
       notify(estComplements
-        ? `Compléments ${metaType(typeGroupe).label.toLowerCase()} enregistrés.`
+        ? `Les compléments ${metaType(typeGroupe).label.toLowerCase()} ont été enregistrés.`
         : `Menu ${metaType(typeGroupe).label.toLowerCase()} n°${numero} enregistré.`, 'success');
       onClose();
     } finally {
@@ -349,11 +349,11 @@ function EditeurMenu({
 
   async function supprimerMenu() {
     if (!menu) { onClose(); return; }
-    const ok = window.confirm(`Supprimer ${estComplements ? 'la carte des compléments' : `le menu n°${numero}`} (${metaType(typeGroupe).label.toLowerCase()}) ?\n\nLes groupes qui l'ont réservé garderont leur numéro de menu, sans contenu.`);
+    const ok = window.confirm(`Supprimer ${estComplements ? 'la carte des compléments' : `le menu n°${numero}`} (${metaType(typeGroupe).label.toLowerCase()}) ?\n\n${estComplements ? 'Les groupes concernés garderont le numéro du menu, sans son contenu.' : 'Les groupes concernés garderont son numéro, sans son contenu.'}`);
     if (!ok) return;
     const { error } = await onSupprimer(menu);
     if (error) { notify(error, 'error'); return; }
-    notify('Menu supprimé.', 'success');
+    notify('Le menu a été supprimé.', 'success');
     onClose();
   }
 
@@ -416,7 +416,7 @@ function EditeurMenu({
             <textarea
               id="menu-description" value={description} rows={2}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Facultatif : une ligne d'accroche, imprimée sous l'intitulé."
+              placeholder="Facultatif : une ligne d’accroche, imprimée sous l’intitulé."
               style={{ ...st.champ, resize: 'vertical' }}
             />
           </div>
@@ -488,7 +488,7 @@ function EditeurMenu({
                   ))}
                 </div>
               ) : (
-                <div style={st.aide}>Choisissez la saison Été ou Hiver pour cocher l'apéritif conseillé.</div>
+                <div style={st.aide}>Choisissez la saison Été ou Hiver pour cocher l’apéritif conseillé.</div>
               )}
             </div>
           )}
@@ -500,7 +500,7 @@ function EditeurMenu({
               <SegmentedTabs titre="Saison" tabs={FILTRES_SAISON} active={filtre} onChange={setFiltre} size="sm" />
             </div>
             {platsStatus === 'loading' && <div style={st.vide}>Lecture des plats en cours</div>}
-            {!lignesVisibles.length && <div style={st.vide}>Aucune ligne pour ce filtre.</div>}
+            {!lignesVisibles.length && <div style={st.vide}>Aucune ligne ne correspond à ce filtre.</div>}
             <div className="grp-composition">
               {lignesVisibles.map((l) => {
                 const reliee = ligneReliee({ platId: l.platId, recetteIds: l.recetteIds });
@@ -586,7 +586,7 @@ function EditeurMenu({
                         <input
                           type="text" value={l.note || ''} aria-label="Note pour la cuisine"
                           onChange={(e) => majLigne(l.id, { note: e.target.value })}
-                          placeholder="Note pour la cuisine : même base qu'au mariage à 95"
+                          placeholder="Note pour la cuisine : même base qu’au mariage à 95"
                           style={{ ...st.champ, minHeight: 44 }}
                         />
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 16px', alignItems: 'center' }}>

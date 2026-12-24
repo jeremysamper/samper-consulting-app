@@ -33,9 +33,9 @@ function Ligne({ user, etablissement, onPlusTard }) {
   if (!quoi) return null;
 
   return (
-    <div className="caisse-avis" data-caisse-avis-pret={quoi} role="region" aria-label="Être prévenu quand c'est prêt">
+    <div className="caisse-avis" data-caisse-avis-pret={quoi} role="region" aria-label="Être prévenu quand c’est prêt">
       <div style={st.texte}>
-        <span style={st.titre}>Être prévenu quand c&apos;est prêt</span>
+        <span style={st.titre}>Être prévenu quand c’est prêt</span>
         {quoi === 'activer'
           ? <span style={st.detail}>Une notification arrive ici quand vos plats sont prêts.</span>
           : <span style={st.detail}>{MESSAGE_IOS}</span>}

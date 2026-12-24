@@ -14,10 +14,10 @@ import { supabase } from './supabase.js';
 // ─────────────────────────────────────────────────────────────────────────────
 
 const MESSAGES = {
-  ACCES_REFUSE: 'Action réservée au consultant et au patron de l\'établissement.',
-  CLIENT_INTROUVABLE: 'Fiche introuvable sur vos établissements.',
-  TYPE_INCONNU: 'Type de fiche inconnu.',
-  EFFACEMENT_INCOMPLET: 'L\'effacement n\'a pas abouti : la fiche n\'a pas été modifiée.',
+  ACCES_REFUSE: 'Seuls le consultant et le patron de votre établissement peuvent effectuer cette action.',
+  CLIENT_INTROUVABLE: 'Nous n’avons retrouvé cette fiche dans aucun de vos établissements.',
+  TYPE_INCONNU: 'Nous n’avons pas reconnu ce type de fiche.',
+  EFFACEMENT_INCOMPLET: 'L’effacement n’a pas abouti : la fiche n’a pas été modifiée.',
 };
 
 function messageRpc(error) {
@@ -25,7 +25,7 @@ function messageRpc(error) {
   console.error('[personne] erreur RPC', error);
   const brut = String(error.message || '');
   const code = Object.keys(MESSAGES).find((c) => brut.includes(c));
-  return code ? MESSAGES[code] : 'Erreur technique. Réessayez ou contactez le support.';
+  return code ? MESSAGES[code] : 'Nous avons rencontré un problème technique. Vous pouvez réessayer ou contacter le support.';
 }
 
 async function appelerRpc(nom, type, clientId) {
@@ -53,10 +53,10 @@ export function telechargerExport(data, type) {
 
 // Texte de confirmation commun aux deux fiches : le geste ne se défait pas.
 export function confirmationEffacement(nom) {
-  return `Effacer les données de ${nom} ?\n\n`
-    + 'Le nom devient « Client effacé » ; coordonnées, notes et données de santé sont vidées '
-    + 'sur la fiche et sur ses lignes rattachées (rendez-vous, séances et bons, ou réservations et séjours). '
-    + 'Ses tickets de caisse restent pour la comptabilité, sans son nom. '
-    + 'Les lignes et les statistiques restent.\n\n'
-    + 'Ce geste répond à une demande d\'effacement et ne se défait pas.';
+  return `Effacer définitivement les données de ${nom} à sa demande ?\n\n`
+    + 'Le nom deviendra « Client effacé ». Coordonnées, notes et données de santé disparaîtront '
+    + 'de la fiche et des éléments liés. Cela inclut rendez-vous, séances, bons, réservations et séjours. '
+    + 'Les tickets restent en comptabilité sans le nom. '
+    + 'Les lignes et statistiques sont conservées.\n\n'
+    + 'Cette action est irréversible.';
 }

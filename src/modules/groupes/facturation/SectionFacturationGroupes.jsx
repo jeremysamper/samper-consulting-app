@@ -39,8 +39,8 @@ const DU_CATALOGUE = new Set(['prestations', 'categories', 'modeles']);
 function messageIban(valeur) {
   const iban = nettoyerIban(valeur);
   if (!iban) return '';
-  if (!ibanValide(iban)) return 'IBAN invalide (compte suisse ou liechtensteinois attendu).';
-  return estQrIban(iban) ? "C'est un QR-IBAN : la QR-facture exige alors une référence QR, non gérée ici. Indiquez l'IBAN ordinaire du compte." : '';
+  if (!ibanValide(iban)) return 'Vérifiez votre IBAN. Le compte doit être domicilié en Suisse ou au Liechtenstein.';
+  return estQrIban(iban) ? "Utilisez l’IBAN ordinaire du compte. Ce QR-IBAN exige une référence QR que Jouanet ne gère pas." : '';
 }
 
 export default function SectionFacturationGroupes({ user, etablissement }) {
@@ -75,14 +75,14 @@ export default function SectionFacturationGroupes({ user, etablissement }) {
     if (r.error) { notify(r.error, 'error'); return; }
     setEtat({ status: 'ready', valeurs: r.data });
     setForm(r.data);
-    notify('Identité de facturation enregistrée.', 'success');
+    notify('L’identité de facturation a été enregistrée.', 'success');
   }
 
   return (
     <div style={{ ...ui.liste, maxWidth: 820 }} data-section-reglages="groupes_facturation">
       <SegmentedTabs tabs={PARTIES} active={partie} onChange={setPartie} titre="Devis et factures des groupes" />
       {partie === 'identite' && etat.status === 'loading' && <p className="phrase">Chargement…</p>}
-      {partie === 'identite' && etat.status === 'error' && <p className="phrase" data-ton="danger" role="alert">{etat.message || "Les réglages n'ont pas pu être lus."}</p>}
+      {partie === 'identite' && etat.status === 'error' && <p className="phrase" data-ton="danger" role="alert">{etat.message || "Nous n’avons pas pu récupérer les réglages."}</p>}
       {partie === 'identite' && etat.status === 'ready' && (
         <Identite form={form} peutEcrire={peutEcrire} set={(cle, v) => setForm((p) => ({ ...p, [cle]: v }))} />
       )}
@@ -117,7 +117,7 @@ function Identite({ form, set, peutEcrire }) {
   const large = (n) => ({ gridColumn: `span ${n}` });
   return (
     <>
-      {!peutEcrire && <p className="phrase">Modification réservée au consultant et au patron.</p>}
+      {!peutEcrire && <p className="phrase">Le consultant et le patron sont les seuls à pouvoir modifier ce réglage.</p>}
       <section className="groupe">
         <div className="groupe-tete"><h2 className="groupe-titre">Émetteur des devis et factures</h2></div>
         <div className="fac-adresse">
@@ -136,7 +136,7 @@ function Identite({ form, set, peutEcrire }) {
 
       <section className="groupe">
         <div className="groupe-tete"><h2 className="groupe-titre">Paiement et TVA</h2></div>
-        <Ligne colonne titre="IBAN du compte qui reçoit les paiements" aide="Repris dans la QR-facture.">
+        <Ligne colonne titre="IBAN du compte qui reçoit les paiements" aide="Vous retrouverez cette information sur la QR-facture.">
           <input
             style={{ ...st.champ, maxWidth: 360, borderColor: refusIban ? 'var(--danger-bd)' : 'var(--champ-bord)' }} data-no-translate=""
             aria-label="IBAN du compte qui reçoit les paiements" aria-invalid={Boolean(refusIban)}
@@ -146,9 +146,9 @@ function Identite({ form, set, peutEcrire }) {
           {refusIban && <p className="phrase" data-ton="danger" role="alert">{refusIban}</p>}
         </Ligne>
         <Ligne titre="Délai de paiement">{nombre('delaiPaiementJours', 'Délai de paiement, en jours', 'jours')}</Ligne>
-        <Ligne titre="Validité d'un devis">{nombre('validiteDevisJours', "Validité d'un devis, en jours", 'jours')}</Ligne>
-        <Ligne titre="Acompte proposé" aide="Repris à la création d'un devis, où il se change.">{nombre('acomptePct', 'Acompte proposé, en %', '%', false)}</Ligne>
-        <Ligne titre="Assujetti à la TVA" aide="La TVA incluse s'affiche alors par taux.">
+        <Ligne titre="Validité d'un devis">{nombre('validiteDevisJours', "Validité d’un devis, en jours", 'jours')}</Ligne>
+        <Ligne titre="Acompte proposé" aide="Vous retrouverez cet élément sur chaque nouveau devis et pourrez le modifier.">{nombre('acomptePct', 'Acompte proposé, en %', '%', false)}</Ligne>
+        <Ligne titre="Assujetti à la TVA" aide="Vous pourrez alors consulter la TVA incluse pour chaque taux.">
           <Interrupteur checked={Boolean(form.assujettiTva)} disabled={!peutEcrire} label="Assujetti à la TVA" onChange={() => set('assujettiTva', !form.assujettiTva)} />
         </Ligne>
         {form.assujettiTva && (
@@ -163,7 +163,7 @@ function Identite({ form, set, peutEcrire }) {
         <Champ label="Conditions générales, reprises sur chaque devis">
           <textarea
             style={sf.zone} rows={4} value={form.conditions ?? ''} disabled={!peutEcrire} onChange={(e) => set('conditions', e.target.value)}
-            placeholder="Par exemple : acompte de 30 % à la confirmation, nombre définitif 7 jours avant, annulation gratuite jusqu'à 30 jours avant."
+            placeholder="Exemple · 30 % à la confirmation. Effectif final 7 jours avant. Annulation gratuite jusqu’à 30 jours avant."
           />
         </Champ>
         <Champ label="Mention au bas des factures">
@@ -200,7 +200,7 @@ function MessagesTypes() {
     setMails((p) => ({ ...p, [type]: suivant }));
     Promise.resolve(db?.setUserSetting?.(CLES_MAILS[type], suivant)).catch((err) => {
       console.warn('[Groupes] message type', err);
-      notify("Le message type n'a pas pu être enregistré.", 'error');
+      notify("Nous n’avons pas pu enregistrer le message type.", 'error');
     });
   };
   const remettre = () => {
@@ -234,7 +234,7 @@ function MessagesTypes() {
         />
       </Champ>
       <div>
-        <p className="phrase" style={{ paddingTop: 0 }}>Mots remplis automatiquement à l&apos;envoi. Touchez-en un pour l&apos;ajouter au texte.</p>
+        <p className="phrase" style={{ paddingTop: 0 }}>Mots remplis automatiquement à l’envoi. Touchez-en un pour l’ajouter au texte.</p>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0 6px', marginLeft: -8 }} data-no-translate="">
           {VARIABLES_MAIL.map((v) => <Btn key={v} style={{ marginInline: 0 }} onClick={() => inserer(v)}>{`{{${v}}}`}</Btn>)}
         </div>
@@ -242,13 +242,13 @@ function MessagesTypes() {
       <div className="regl-gestes">
         {confirmer ? (
           <>
-            <p className="phrase" data-ton="warning" role="alert">Votre texte sera remplacé par le texte d&apos;origine.</p>
+            <p className="phrase" data-ton="warning" role="alert">Votre texte sera remplacé par le texte d’origine.</p>
             <Btn onClick={() => setConfirmer(false)}>Garder mon texte</Btn>
             <Btn variant="danger" onClick={remettre}>Remplacer</Btn>
           </>
         ) : (
           <>
-            <p className="phrase">Chaque changement s&apos;enregistre tout de suite.</p>
+            <p className="phrase">Jouanet enregistre chacune de vos modifications au fur et à mesure.</p>
             {!origine && <Btn onClick={() => setConfirmer(true)}>Reprendre le texte d&apos;origine</Btn>}
           </>
         )}

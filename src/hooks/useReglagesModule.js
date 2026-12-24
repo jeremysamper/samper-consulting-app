@@ -50,7 +50,7 @@ async function lire(etabId, module, { force = false } = {}) {
 // messages, même cache. Le crochet passe la config de son cache, la reprise
 // celle qu'elle vient de relire.
 export async function ecrireConfigModule(etabId, module, changes, configAvant) {
-  if (!etabId) return { error: 'Aucun établissement choisi.' };
+  if (!etabId) return { error: 'Choisissez l’établissement que vous souhaitez utiliser.' };
   const config = fusionnerConfig(configAvant, changes);
   const { data, error } = await supabase.from('reglages_modules')
     .upsert({ etablissement_id: etabId, module, config }, { onConflict: 'etablissement_id,module' })
@@ -59,8 +59,8 @@ export async function ecrireConfigModule(etabId, module, changes, configAvant) {
     console.error('[reglages_modules] écriture', module, error);
     return {
       error: String(error.code) === '42501'
-        ? 'Ce réglage est réservé à la direction de la maison.'
-        : "L'enregistrement a échoué. Réessayez.",
+        ? 'Pour modifier ce réglage, adressez-vous à la direction de votre établissement.'
+        : "Vos modifications n’ont pas été enregistrées. Réessayez dans un instant.",
     };
   }
   const r = { config: data?.config ?? config, status: 'ready', at: Date.now() };

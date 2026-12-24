@@ -99,7 +99,7 @@ async function empreintePin(poivre: string, userId: string, pin: string): Promis
 async function rpc(nom: string, args: Record<string, unknown>): Promise<Reponse> {
   const { data, error } = await admin().rpc(nom, args);
   if (error || !data || typeof data !== 'object') {
-    throw new ErreurServeur(`${nom} : ${error?.code ?? ''} ${error?.message ?? 'réponse vide'}`);
+    throw new ErreurServeur(`${nom} : ${error?.code ?? ''} ${error?.message ?? 'Nous n’avons reçu aucune réponse.'}`);
   }
   return data as Reponse;
 }

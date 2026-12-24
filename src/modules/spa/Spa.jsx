@@ -174,19 +174,19 @@ export default function Spa({ user, etablissement }) {
   async function archiver(client, archive) {
     const { error } = await clients.modifier(client.id, { archive });
     if (error) { notify(error, 'error'); return; }
-    notify(archive ? 'Fiche archivée : elle reste dans le filtre « Archivés ».' : 'Fiche réactivée.', 'success');
+    notify(archive ? 'Fiche archivée : elle reste dans le filtre « Archivés ».' : 'La fiche a été réactivée.', 'success');
   }
 
   async function supprimerClient(client) {
     const ok = window.confirm(
-      `Supprimer définitivement la fiche de ${nomClient(client)} ?\n\n`
-      + 'Ses rendez-vous, comptes rendus de séance, bons cadeaux et e-mails envoyés seront effacés avec elle '
-      + '(demande d\'effacement du client). Pour simplement la ranger, utilisez « Archiver ».'
+      `Effacer définitivement la fiche de ${nomClient(client)} à sa demande ?\n\n`
+      + 'Les rendez-vous, comptes rendus, bons cadeaux et e-mails envoyés seront aussi supprimés. '
+      + 'Pour les conserver, choisissez « Archiver ».'
     );
     if (!ok) return;
     const { error } = await clients.supprimer(client.id);
     if (error) { notify(error, 'error'); return; }
-    notify('Fiche client supprimée.', 'success');
+    notify('La fiche client a été supprimée.', 'success');
     setFicheId(null);
     reservations.reload();
     seances.reload();
@@ -228,22 +228,22 @@ export default function Spa({ user, etablissement }) {
   // est prévenu par e-mail (si l'envoi est branché).
   async function traiterDemande(r, evenement) {
     const client = clientsParId.get(r.clientId);
-    if (evenement === 'refus' && !window.confirm(`Refuser la demande de ${nomClient(client)} pour le ${dateLongue(r.dateRdv)} à ${r.heureDebut} ?
+    if (evenement === 'refus' && !window.confirm(`Voulez-vous refuser la demande de ${nomClient(client)} pour le ${dateLongue(r.dateRdv)} à ${r.heureDebut} ?
 
 Le client sera prévenu par e-mail.`)) return;
     const statut = evenement === 'confirmation' ? 'confirmee' : 'annulee';
     const { error } = await reservations.modifier(r.id, { statut });
     if (error) { notify(error, 'error'); return; }
     const { data } = await appelerMailer('rdv_statut', { etablissementId: etabId, reservationId: r.id, evenement });
-    const base = evenement === 'confirmation' ? 'Rendez-vous confirmé.' : 'Demande refusée.';
+    const base = evenement === 'confirmation' ? 'Rendez-vous confirmé.' : 'Votre demande a été refusée.';
     if (data?.envoye) notify(`${base} Le client a reçu un e-mail.`, 'success');
-    else if (data?.raison === 'non_configure') notify(`${base} Pas d'e-mail envoyé : l'envoi n'est pas encore branché, pensez à prévenir le client.`, 'warning');
-    else notify(`${base} L'e-mail au client n'a pas pu partir : pensez à le prévenir.`, 'warning');
+    else if (data?.raison === 'non_configure') notify(`${base} Messagerie non connectée. Aucun e-mail envoyé. Pensez à prévenir le client.`, 'warning');
+    else notify(`${base} Nous n’avons pas pu envoyer l’e-mail au client : pensez à le prévenir.`, 'warning');
     setRdvOuvertId(null);
   }
 
   async function changerStatut(r, statut) {
-    if (statut === 'annulee' && !window.confirm(`Annuler le rendez-vous de ${nomClient(clientsParId.get(r.clientId))} le ${dateLongue(r.dateRdv)} à ${r.heureDebut} ?`)) return;
+    if (statut === 'annulee' && !window.confirm(`Voulez-vous annuler le rendez-vous de ${nomClient(clientsParId.get(r.clientId))} le ${dateLongue(r.dateRdv)} à ${r.heureDebut} ?`)) return;
     const { error } = await reservations.modifier(r.id, { statut });
     if (error) { notify(error, 'error'); return; }
     const messages = {
@@ -263,7 +263,7 @@ Le client sera prévenu par e-mail.`)) return;
     if (res.error) return res;
     if (finSeance.statut !== 'terminee') {
       const { error } = await reservations.modifier(finSeance.id, { statut: 'terminee' });
-      if (error) return { error: `Compte rendu enregistré, mais le rendez-vous n'a pas pu passer à « terminé » : ${error}` };
+      if (error) return { error: `Compte rendu enregistré, mais le rendez-vous n’a pas pu passer à « terminé » : ${error}` };
     }
     setRdvOuvertId(null);
     return res;
@@ -271,7 +271,7 @@ Le client sera prévenu par e-mail.`)) return;
 
   const reserver = (extra = {}) => setRdvForm({ date: onglet === 'agenda' ? date : aujourdhui, ...extra });
 
-  if (!etabId) return <Encart ton="alerte">Aucun établissement sélectionné.</Encart>;
+  if (!etabId) return <Encart ton="alerte">Choisissez un établissement pour continuer.</Encart>;
 
   const onglets = [
     { id: 'agenda', label: 'Agenda' },
@@ -317,13 +317,13 @@ Le client sera prévenu par e-mail.`)) return;
           )}
         </div>
 
-        {absent && <Encart ton="alerte">Le module Spa n'est pas encore activé pour cet établissement.</Encart>}
+        {absent && <Encart ton="alerte">Votre établissement n’a pas encore activé le module Spa.</Encart>}
 
         {!absent && onglet === 'agenda' && reservations.status === 'ready' && (
           <BandeCouleurs>
             <CarteCouleur
               ton="soleil" titre="Soins réservés" sous="Sept prochains jours" valeur={journee.total} unite={pluriel(journee.total, 'soin', 'soins')}
-              vide={journee.total ? null : 'Aucun soin réservé dans les sept prochains jours.'}
+              vide={journee.total ? null : 'Vous n’avez aucun soin réservé dans les sept prochains jours.'}
               barres={{ valeurs: journee.parJour, libelles: semaine.map((d) => jourAbrege(d, aujourdhui)), fort: 0 }}
             />
             <CarteCouleur
@@ -335,13 +335,13 @@ Le client sera prévenu par e-mail.`)) return;
                 droite: minutes(r.heureDebut) <= maintenant ? <span>En cours</span> : null,
               })) : null}
             >
-              {!journee.suite.length && <p className="couleur-sous">Plus de soin prévu aujourd'hui.</p>}
+              {!journee.suite.length && <p className="couleur-sous">Plus de soin prévu aujourd’hui.</p>}
               {reperes}
             </CarteCouleur>
             <CarteCouleur
               ton="ciel" titre="Soins du jour" sous={journee.minutes ? <><span data-no-translate>{dureeLisible(journee.minutes)}</span> <span>en cabine</span></> : null}
               valeur={journee.duJour.length} unite={pluriel(journee.duJour.length, "soin aujourd'hui", "soins aujourd'hui")}
-              vide={journee.duJour.length ? null : "Aucun soin prévu aujourd'hui."}
+              vide={journee.duJour.length ? null : "Vous n’avez aucun soin prévu aujourd’hui."}
               arc={{ total: journee.duJour.length, parts: [
                 { id: 'finis', valeur: journee.finis, mot: pluriel(journee.finis, 'terminé', 'terminés'), couleur: 'var(--serie-1)' },
                 { id: 'demandes', valeur: journee.aConfirmer, mot: 'à confirmer', couleur: 'var(--warning-strong)' },

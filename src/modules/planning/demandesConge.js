@@ -42,9 +42,9 @@ const chevauche = (a, debut, fin) => a.dateDebut <= fin && a.dateFin >= debut;
 export function verifierDemande({ motif, dateDebut, dateFin, aujourdhui, userId, lignes = [] }) {
   if (!MOTIFS_DEMANDE.includes(motif)) return 'Choisissez un motif.';
   if (!dateDebut || !dateFin) return 'Indiquez les dates.';
-  if (dateDebut < aujourdhui) return 'Un congé se demande pour aujourd\'hui ou plus tard.';
-  if (dateFin < dateDebut) return 'La date de fin doit être le même jour ou après la date de début.';
-  if (joursEntre(dateDebut, dateFin).length > DUREE_MAX_JOURS) return 'Une demande couvre un an au plus.';
+  if (dateDebut < aujourdhui) return 'Vous pouvez demander un congé pour aujourd’hui ou une date à venir.';
+  if (dateFin < dateDebut) return 'Pour la fin, choisissez la date de début ou une date ultérieure.';
+  if (joursEntre(dateDebut, dateFin).length > DUREE_MAX_JOURS) return 'Vous pouvez faire une demande pour une période d’un an maximum.';
   const deja = lignes.find((a) => a.userId === userId && a.statut !== 'refusee' && chevauche(a, dateDebut, dateFin));
   if (deja) {
     return deja.statut === 'demande'

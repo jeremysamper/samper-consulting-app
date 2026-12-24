@@ -27,7 +27,7 @@ function ForfaitForm({ forfait, forfaits, droits, onClose }) {
 
   const enregistrer = async () => {
     setErreur('');
-    if (!f.nom.trim()) { setErreur('Le nom du forfait est obligatoire.'); return; }
+    if (!f.nom.trim()) { setErreur('Indiquez le nom du forfait pour continuer.'); return; }
     setEnCours(true);
     const valeurs = { nom: f.nom.trim(), description: f.description.trim() || null, prix_par_nuit: Number(String(f.prixParNuit).replace(',', '.')) || 0, actif: !!f.actif, ordre: parseInt(f.ordre, 10) || 0 };
     const res = forfait ? await forfaits.modifier(forfait.id, valeurs) : await forfaits.inserer(valeurs);
@@ -38,7 +38,7 @@ function ForfaitForm({ forfait, forfaits, droits, onClose }) {
   };
   const ajouterDroit = async () => {
     setErreur('');
-    if (!d.libelle.trim()) { setErreur('Le libellé du droit est obligatoire.'); return; }
+    if (!d.libelle.trim()) { setErreur('Indiquez le libellé du droit pour continuer.'); return; }
     setEnCours(true);
     const r = await droits.inserer({
       forfait_id: forfait.id, libelle: d.libelle.trim(), categorie: d.categorie,
@@ -48,7 +48,7 @@ function ForfaitForm({ forfait, forfaits, droits, onClose }) {
     });
     setEnCours(false);
     if (r.error) { setErreur(r.error); return; }
-    notify('Droit ajouté.', 'success');
+    notify('Le droit a été ajouté.', 'success');
     setD(droitVide());
   };
 
@@ -81,7 +81,7 @@ function ForfaitForm({ forfait, forfaits, droits, onClose }) {
       {forfait && (
         <div>
           <div style={h.sousTitre}>Droits du forfait</div>
-          {!mesDroits.length && <div style={h.detail}>Aucun droit pour l'instant : ajoutez ce que la formule donne.</div>}
+          {!mesDroits.length && <div style={h.detail}>Vous n’avez pas encore défini de droits. Ajoutez les prestations comprises dans la formule.</div>}
           {mesDroits.map((x) => (
             <Rangee
               key={x.id} brut titre={x.libelle}
@@ -95,7 +95,7 @@ function ForfaitForm({ forfait, forfaits, droits, onClose }) {
                 </>
               )}
               geste={(
-                <button type="button" className="picto picto--danger" aria-label="Retirer le droit" title="Retirer le droit" onClick={async () => { const r = await droits.supprimer(x.id); if (r.error) setErreur(r.error); else notify('Droit retiré.', 'success'); }}>
+                <button type="button" className="picto picto--danger" aria-label="Retirer le droit" title="Retirer le droit" onClick={async () => { const r = await droits.supprimer(x.id); if (r.error) setErreur(r.error); else notify('Le droit a été retiré.', 'success'); }}>
                   <X size={18} strokeWidth={1.75} aria-hidden="true" />
                 </button>
               )}
@@ -108,8 +108,8 @@ function ForfaitForm({ forfait, forfaits, droits, onClose }) {
                 {CATEGORIES_DROIT.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
               </select>
             </Champ>
-            <Champ label="Quantité par séjour (vide = sans limite)"><input type="number" min="1" inputMode="numeric" style={h.saisie} value={d.quantiteParSejour} onChange={champD('quantiteParSejour')} /></Champ>
-            <Champ label="Quantité par jour (vide = sans limite)"><input type="number" min="1" inputMode="numeric" style={h.saisie} value={d.quantiteParJour} onChange={champD('quantiteParJour')} /></Champ>
+            <Champ label="Quantité par séjour (laissez vide pour ne pas fixer de limite)"><input type="number" min="1" inputMode="numeric" style={h.saisie} value={d.quantiteParSejour} onChange={champD('quantiteParSejour')} /></Champ>
+            <Champ label="Quantité par jour (laissez vide pour ne pas fixer de limite)"><input type="number" min="1" inputMode="numeric" style={h.saisie} value={d.quantiteParJour} onChange={champD('quantiteParJour')} /></Champ>
           </div>
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 8 }}>
             <Btn onClick={ajouterDroit} disabled={enCours}>Ajouter le droit</Btn>
@@ -133,8 +133,8 @@ export default function ForfaitsGestion({ forfaits, droits }) {
           <span>Nouveau forfait</span>
         </Btn>
       </div>
-      {forfaits.status === 'absent' && <Vide>Forfaits indisponibles pour le moment.</Vide>}
-      {forfaits.status === 'ready' && !forfaits.rows.length && <Vide>Aucun forfait. Un forfait regroupe les boissons, les repas, le spa et les activités du séjour.</Vide>}
+      {forfaits.status === 'absent' && <Vide>Les forfaits ne sont pas disponibles pour le moment.</Vide>}
+      {forfaits.status === 'ready' && !forfaits.rows.length && <Vide>Créez un premier forfait pour regrouper boissons, repas, spa et activités du séjour.</Vide>}
       {forfaits.rows.length > 0 && (
         <Liste>
           {forfaits.rows.map((f) => (

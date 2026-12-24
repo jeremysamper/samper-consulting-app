@@ -28,13 +28,13 @@ export default function OngletReglages({ etabId, user, etat, etablissement }) {
 
   const basculer = async () => {
     const suivant = !actif;
-    if (suivant && !window.confirm("Allumer les points pour cet établissement ? Les gestes faits à partir de maintenant rapportent des points ; rien n'est crédité pour le passé.")) return;
+    if (suivant && !window.confirm("Activer les points ici ? Seules les actions à venir rapporteront des points.")) return;
     setEnvoi(true);
     try {
       await pointsService.regler(etabId, { actif: suivant });
       await rafraichirPointsEtat(etabId, user.id);
       setActif(suivant);
-      notify(suivant ? 'Points allumés pour cet établissement.' : 'Points éteints : plus rien ne se gagne, les soldes restent.', 'success');
+      notify(suivant ? 'Les points sont activés dans votre établissement.' : 'Vous avez désactivé les points. Vos clients conservent leur solde et ne gagnent plus de nouveaux points.', 'success');
     } catch (err) {
       notify(messageErreurPoints(err), 'error');
     } finally {
@@ -56,7 +56,7 @@ export default function OngletReglages({ etabId, user, etat, etablissement }) {
       await pointsService.regler(etabId, { roles, bareme });
       await pointsService.reglerPlafonds(etabId, jour, mois);
       await rafraichirPointsEtat(etabId, user.id);
-      notify('Réglages enregistrés.', 'success');
+      notify('Vos réglages ont été enregistrés.', 'success');
     } catch (err) {
       notify(messageErreurPoints(err), 'error');
     } finally {
@@ -77,12 +77,12 @@ export default function OngletReglages({ etabId, user, etat, etablissement }) {
     <div style={ui.liste}>
       <Ligne
         titre="Points de l'équipe"
-        aide="Éteints, le module disparaît pour l'équipe. Les soldes et les commandes sont gardés."
+        aide="Si vous désactivez les points, l’équipe ne verra plus le module. Les soldes et les commandes restent enregistrés."
       >
         <Interrupteur checked={actif} disabled={envoi} onChange={basculer} label="Allumer les points" />
       </Ligne>
 
-      <Ligne colonne titre="Participants" aide="La direction ne gagne pas de points. Pour retirer une personne, ouvrez l'onglet Équipe du module.">
+      <Ligne colonne titre="Participants" aide="La direction ne gagne pas de points. Pour retirer une personne, ouvrez l’onglet Équipe du module.">
         <div className="cases">
           {ROLES_PARTICIPANTS.map((r) => (
             <label key={r}>

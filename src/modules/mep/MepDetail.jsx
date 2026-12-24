@@ -71,7 +71,7 @@ const MepDetail = ({ listeId, listeMeta, user, etablissement, canEdit, onBack, o
       await legacySB.db.setMepItemFait(item.id, !item.fait, user?.id || null);
     } catch (err) {
       setItems(prev => prev.map(i => i.id === item.id ? { ...i, fait: item.fait } : i));
-      notifyLegacy(messageErreur(err, 'mise en place', 'Mise à jour impossible.'), 'error');
+      notifyLegacy(messageErreur(err, 'mise en place', 'Nous n’avons pas pu terminer la mise à jour.'), 'error');
     }
     setBusyId(null);
   };
@@ -170,7 +170,7 @@ const MepDetail = ({ listeId, listeMeta, user, etablissement, canEdit, onBack, o
           </>
         )}
       >
-        {loading ? <p className="phrase">Chargement des préparations…</p>
+        {loading ? <p className="phrase">Nous chargeons les préparations…</p>
           : items.length === 0 ? (
             <div className="pile-tete">
               <p className="phrase">Cette liste est vide.</p>

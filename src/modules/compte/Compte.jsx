@@ -113,7 +113,7 @@ function parentDefilant(el) {
 // Rappels avant de modifier : la portée dit qui est concerné, le rappel dit
 // où le réglage se voit.
 const RAPPELS = {
-  logo: "Affiché dans le menu, sur la page d'accueil et sur les factures.",
+  logo: "Affiché dans le menu, sur la page d’accueil et sur les factures.",
 };
 
 let compteurOuvertures = 0;
@@ -589,12 +589,12 @@ function EtatReglage({ etat }) {
 function Portee({ portee, maison }) {
   const nom = maison ? <span data-no-translate="">{maison}</span> : null;
   let texte;
-  if (portee.portee === 'appareil') texte = <span>{"S'applique à cet appareil."}</span>;
+  if (portee.portee === 'appareil') texte = <span>{"S’applique à cet appareil."}</span>;
   else if (portee.portee === 'personne') {
     texte = portee.id === 'menu_perso'
       ? <><span>Pour vous seul, dans</span> {nom}.</>
       : <span>Pour vous seul.</span>;
-  } else texte = nom ? <><span>{"Pour toute l'équipe de"}</span> {nom}.</> : <span>{"Pour toute l'équipe."}</span>;
+  } else texte = nom ? <><span>{"Pour toute l’équipe de"}</span> {nom}.</> : <span>{"Pour toute l’équipe."}</span>;
   return <p data-portee={portee.portee}>{texte}</p>;
 }
 
@@ -676,7 +676,7 @@ function Resultats({ requete, groupes, phraseVide = null, etats, ouvrir, effacer
             <p className="phrase" data-sans-reglage="">{phraseVide}</p>
           ) : (
             <p className="phrase">
-              <span>Aucun réglage ne correspond à</span>
+              <span>Nous n’avons trouvé aucun réglage correspondant à</span>
               {' « '}<span data-no-translate="">{requete.trim()}</span>{' ».'}
             </p>
           )}
@@ -732,11 +732,11 @@ function ChoixCarte({ d, etablissement, user }) {
           : "Choisissez la carte à partager."}
       </p>
       {status === 'error' && !cartes.length && (
-        <div className="regl-gestes"><span className="phrase" data-ton="danger">Les cartes ne se lisent pas.</span><Btn onClick={reload}>Réessayer</Btn></div>
+        <div className="regl-gestes"><span className="phrase" data-ton="danger">Nous n’avons pas pu afficher vos cartes.</span><Btn onClick={reload}>Réessayer</Btn></div>
       )}
       {status === 'loading' && !cartes.length && <p className="phrase">Chargement…</p>}
       {status === 'ready' && !cartes.length && (
-        <div className="regl-gestes"><span className="phrase">{'Aucune carte dans cet établissement.'}</span><Btn onClick={() => navigateToPage('cartes')}>Ouvrir Cartes & Recettes</Btn></div>
+        <div className="regl-gestes"><span className="phrase">{'Vous n’avez aucune carte dans cet établissement.'}</span><Btn onClick={() => navigateToPage('cartes')}>Ouvrir Cartes & Recettes</Btn></div>
       )}
       {cartes.length > 0 && (
         <div className="bandes">

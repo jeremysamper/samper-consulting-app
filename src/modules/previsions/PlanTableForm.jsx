@@ -78,12 +78,12 @@ export default function PlanTableForm({
 
   async function enregistrer() {
     if (!nom.trim()) {
-      notify('Le nom de la table est obligatoire.', 'error');
+      notify('Indiquez le nom de la table pour continuer.', 'error');
       jouer(nomRef.current, 'secousse');
       nomRef.current?.focus();
       return;
     }
-    if (places < 1 || places > 40) { notify('Le nombre de places doit être entre 1 et 40.', 'error'); return; }
+    if (places < 1 || places > 40) { notify('Indiquez le nombre de places, entre 1 et 40.', 'error'); return; }
     if (salles.length > 0 && !salleId) { notify('Choisissez une salle.', 'error'); return; }
 
     setLoading(true);
@@ -125,7 +125,7 @@ export default function PlanTableForm({
     try {
       const ok = await onDelete(table.id);
       if (ok) {
-        notify(`Table ${table.nom} supprimée`, 'info');
+        notify(`La table ${table.nom} a été supprimée.`, 'info');
         if (ouvertRef.current) onClose();
       }
     } finally {
@@ -144,11 +144,12 @@ export default function PlanTableForm({
           <p className="phrase resa-pied-phrase" data-ton="danger" role="alert">
             {nbOccupants > 0 ? (
               <>
-                <span data-no-translate="">{nbOccupants}</span>{' '}
-                <span>{nbOccupants > 1 ? 'réservations sont placées sur cette table.' : 'réservation est placée sur cette table.'}</span>{' '}
-                <span>La supprimer quand même ?</span>
+                <span>Vous avez placé</span>{' '}
+                      <span data-no-translate="">{nbOccupants}</span>{' '}
+                <span>{nbOccupants > 1 ? 'réservations sur cette table.' : 'réservation sur cette table.'}</span>{' '}
+                <span>Voulez-vous tout de même supprimer la table ?</span>
               </>
-            ) : 'Supprimer cette table du plan ?'}
+            ) : 'Voulez-vous supprimer cette table du plan ?'}
           </p>
           <Btn onClick={() => setConfirmSuppr(false)}>Garder la table</Btn>
           <Btn variant="danger" disabled={loading} onClick={supprimer}>Supprimer la table</Btn>
@@ -200,7 +201,7 @@ export default function PlanTableForm({
           )}
         </div>
 
-        {salles.length === 0 && <p className="phrase">Aucune salle. Créez-en une avec « Salles ».</p>}
+        {salles.length === 0 && <p className="phrase">Vous n’avez pas encore de salle. Pour créer la première, ouvrez « Salles ».</p>}
         {salles.length > 1 && (
           <label>
             <span style={st.label}>Salle</span>

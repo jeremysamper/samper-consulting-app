@@ -86,12 +86,12 @@ export default function SejourGroupeForm({
   const enregistrer = async () => {
     if (verrou.current) return;
     setErreur('');
-    if (!c.nomGroupe.trim()) { setErreur('Le nom du groupe est obligatoire.'); return; }
-    if (!datesValides) { setErreur('Le départ doit suivre l\'arrivée d\'au moins une nuit.'); return; }
+    if (!c.nomGroupe.trim()) { setErreur('Indiquez le nom du groupe pour continuer.'); return; }
+    if (!datesValides) { setErreur('Le départ doit suivre l’arrivée d’au moins une nuit.'); return; }
     const prix = prixDeCommun(c);
-    if (prix != null && !(prix >= 0)) { setErreur('Le prix par nuit convenu doit être un montant positif.'); return; }
+    if (prix != null && !(prix >= 0)) { setErreur('Indiquez un prix positif pour la nuit, selon le tarif convenu.'); return; }
     if (lignes.length < MIN_CHAMBRES || lignes.length > MAX_CHAMBRES) { setErreur('Choisissez entre 2 et 20 chambres.'); return; }
-    if (Object.keys(erreurs).length) { setErreur('Corrigez les lignes signalées avant d\'enregistrer.'); return; }
+    if (Object.keys(erreurs).length) { setErreur('Corrigez les lignes signalées avant d’enregistrer.'); return; }
     verrou.current = true;
     setEnCours(true);
     let res;
@@ -177,7 +177,7 @@ export default function SejourGroupeForm({
                     style={{ ...h.saisie, ...g.haut, ...(err ? g.bordErreur : null) }}
                     value={l.chambreId} onChange={(e) => changerLigne(l.cle, 'chambreId', e.target.value)}
                   >
-                    <option value="">Pas encore affectée</option>
+                    <option value="">Vous n’avez pas encore attribué de chambre.</option>
                     {datesValides && chambresTriees.map((x) => {
                       const prise = !!sejourQuiGene(occupes, x.id, c);
                       const ailleurs = lignes.some((o) => o.cle !== l.cle && o.chambreId === x.id);
@@ -218,13 +218,13 @@ export default function SejourGroupeForm({
         <button type="button" style={st.secondaire} onClick={proposer} disabled={!lectureComplete || !datesValides}>Proposer les chambres</button>
         <div style={h.detail} data-etat-chambres="">
           {!lectureComplete
-            ? <span>Les chambres libres n'ont pas pu être lues. Affectez les chambres depuis chaque fiche.</span>
+            ? <span>Nous n’avons pas pu récupérer les chambres libres. Affectez les chambres depuis chaque fiche.</span>
             : (
               <>
                 <span data-no-translate>{libres}</span> <span>{libres > 1 ? 'chambres libres sur ces nuits.' : 'chambre libre sur ces nuits.'}</span>
                 {manque > 0 && (
                   <>
-                    {' '}<span>Il manque</span> <span data-no-translate>{manque}</span> <span>{manque === 1 ? 'chambre. Affectez-la ensuite depuis la fiche.' : 'chambres. Affectez-les ensuite depuis la fiche.'}</span>
+                    {' '}<span>Il vous manque</span> <span data-no-translate>{manque}</span> <span>{manque === 1 ? 'chambre. Vous pourrez l’attribuer ensuite depuis la fiche.' : 'chambres. Vous pourrez les attribuer ensuite depuis la fiche.'}</span>
                   </>
                 )}
               </>

@@ -24,8 +24,8 @@ export default function MesHoraires({ jours, aujourdhui, echec, onOuvrir }) {
       sousTitre="Sept prochains jours"
       action={<LienModule onClick={onOuvrir}>Voir mon planning</LienModule>}
     >
-      {echec ? <Vide>Le planning n&apos;a pas pu être lu pour l&apos;instant.</Vide>
-        : rien ? <Vide>Aucun service prévu dans les sept prochains jours.</Vide> : (
+      {echec ? <Vide>Nous n’avons pas pu récupérer le planning pour l’instant.</Vide>
+        : rien ? <Vide>Vous n’avez aucun service prévu dans les sept prochains jours.</Vide> : (
           <ol className="tdb-horaires">
             {jours.map((j) => <Jour key={j.date} j={j} aujourdhui={aujourdhui} />)}
           </ol>
@@ -56,7 +56,7 @@ function Jour({ j, aujourdhui }) {
           </span>
         )))}
       {motif && <span className="tdb-horaire-motif">{motif.label}</span>}
-      {!j.shifts.length && !motif && <span className="tdb-horaire-rien tdb-horaire-vide">Rien de prévu</span>}
+      {!j.shifts.length && !motif && <span className="tdb-horaire-rien tdb-horaire-vide">Vous n’avez rien de prévu.</span>}
     </li>
   );
 }

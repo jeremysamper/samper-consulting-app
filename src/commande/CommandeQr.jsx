@@ -206,7 +206,7 @@ export default function CommandeQr() {
         />
 
         {etat === 'chargement' && (
-          <div className="pub-liste" aria-busy="true" aria-label="Chargement de la carte">
+          <div className="pub-liste" aria-busy="true" aria-label="Nous chargeons la carte…">
             {[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="pub-ligne"><div className="pub-attente cq-attente" style={{ animationDelay: `${i * 60}ms` }} /></div>)}
           </div>
         )}
@@ -215,7 +215,7 @@ export default function CommandeQr() {
 
         {etat === 'erreur' && (
           <div className="pub-bande pub-entre">
-            <p className="pub-phrase">La carte ne se charge pas. Vérifiez la connexion.</p>
+            <p className="pub-phrase">Nous n’arrivons pas à afficher la carte. Vérifiez votre connexion.</p>
             <div className="pub-gestes">
               <button type="button" className="pub-plein" onClick={() => { setEtat('chargement'); charger(); }}>Réessayer</button>
             </div>
@@ -224,16 +224,16 @@ export default function CommandeQr() {
 
         {etat === 'ferme' && (
           <div className="pub-bande pub-entre">
-            <h2 className="pub-titre">La commande en ligne est fermée pour le moment.</h2>
+            <h2 className="pub-titre">Vous ne pouvez pas commander en ligne pour le moment.</h2>
             {(carte?.plages || []).length > 0 && (
               <>
-                <p className="pub-phrase">Elle est ouverte chaque jour{FINE}:</p>
+                <p className="pub-phrase">Vous pouvez commander chaque jour aux horaires suivants.</p>
                 <ul className="cq-plages">
                   {carte.plages.map((p) => <li key={`${p.de}-${p.a}`}>{libellePlage(p)}</li>)}
                 </ul>
               </>
             )}
-            <p className="pub-phrase">Le personnel prend volontiers votre commande.</p>
+            <p className="pub-phrase">Notre équipe prendra volontiers votre commande.</p>
           </div>
         )}
 
@@ -251,7 +251,7 @@ export default function CommandeQr() {
               </nav>
             )}
             {produits.length === 0 && (
-              <p className="pub-bande pub-phrase pub-entre">Aucune boisson n'est proposée en ligne pour le moment. Le personnel prend volontiers votre commande.</p>
+              <p className="pub-bande pub-phrase pub-entre">Nous ne proposons pas de boissons en ligne pour le moment. Notre équipe prendra volontiers votre commande.</p>
             )}
             {(carte.categories || []).map((c) => {
               const liste = parCategorie.get(c.id) || [];
@@ -350,7 +350,7 @@ export default function CommandeQr() {
             <section className="pub-bande" aria-labelledby="cq-ou-titre">
               <h2 id="cq-ou-titre" className="pub-titre">{tableConnue ? libelleTable(carte.table) : <>Où êtes-vous{FINE}?</>}</h2>
               {!tableConnue && (
-                <div className="pub-touches cq-ou" style={{ '--n': 2 }} role="group" aria-label="Où êtes-vous">
+                <div className="pub-touches cq-ou" style={{ '--n': 2 }} role="group" aria-label="Où êtes-vous ?">
                   <button type="button" className="pub-touche" aria-pressed={!auBar} onClick={() => { setAuBar(false); corrige('cq-table'); }}>À une table</button>
                   <button type="button" className="pub-touche" aria-pressed={auBar} onClick={() => { setAuBar(true); corrige('cq-table'); }}>Au bar</button>
                 </div>
@@ -366,7 +366,7 @@ export default function CommandeQr() {
                       maxLength={LIMITES.table}
                       autoComplete="off"
                       enterKeyHint="next"
-                      placeholder="Écrit sur la table"
+                      placeholder="Le numéro est inscrit sur votre table."
                       {...refuse('cq-table', refusDe('cq-table'))}
                     />
                   </Champ>
@@ -380,16 +380,16 @@ export default function CommandeQr() {
                     maxLength={LIMITES.prenom}
                     autoComplete="given-name"
                     enterKeyHint="send"
-                    placeholder="Pour vous retrouver"
+                    placeholder="Comment pouvons-nous vous retrouver ?"
                     {...refuse('cq-prenom', refusDe('cq-prenom'))}
                   />
                 </Champ>
               </div>
             </section>
 
-            <section className="pub-bande pub-bande--doux" aria-label="Avant d'envoyer">
-              <p>L'équipe confirme votre commande au bar avant de la préparer. Une pièce d'identité peut vous être demandée pour l'alcool.</p>
-              <p className="cq-payer">Vous payez à table ou au comptoir, comme d'habitude.</p>
+            <section className="pub-bande pub-bande--doux" aria-label="Avant d’envoyer votre commande">
+              <p>Le bar confirmera votre commande avant de la préparer. Pour l’alcool, une pièce d’identité pourra vous être demandée.</p>
+              <p className="cq-payer">Vous pourrez régler à table ou au comptoir, comme d’habitude.</p>
               {erreur && !fautif && <p key={erreur} className="pub-refus pub-entre" role="alert">{erreur}</p>}
               <div className="pub-gestes">
                 <button type="button" className="pub-plein" onClick={envoyer} disabled={envoi || lignes.length === 0}>
@@ -405,10 +405,10 @@ export default function CommandeQr() {
           <section className="pub-bande pub-entre" aria-live="polite">
             <div className="pub-envoye"><Coche /><h2>Commande envoyée</h2></div>
             <p>
-              Merci {resultat.prenom}. L'équipe confirme votre commande au bar
-              {resultat.table ? `, pour la table ${resultat.table}` : ''}.
+              Merci {resultat.prenom}. Notre équipe confirmera votre commande au bar
+              {resultat.table ? ` pour la table ${resultat.table}` : ''}.
             </p>
-            <p className="pub-phrase">{articles(resultat.articles)}, {chf(resultat.total)} CHF, à payer à table ou au comptoir.</p>
+            <p className="pub-phrase">{articles(resultat.articles)}, vous pouvez régler les {chf(resultat.total)} CHF à table ou au comptoir.</p>
             <div className="pub-gestes">
               <button type="button" className="pub-texte" onClick={() => { setEtape('carte'); setResultat(null); charger(); }}>Commander autre chose</button>
             </div>

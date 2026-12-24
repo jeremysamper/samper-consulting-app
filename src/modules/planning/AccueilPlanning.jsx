@@ -59,16 +59,16 @@ export default function AccueilPlanning({ jour, prochain, equipe, semaine, etats
     },
     jour && {
       id: 'horaires', Icone: CalendarClock, libelle: 'Mes horaires', onClick: onHoraires,
-      etat: prochain ? <>Prochain service : <span>{jourCH(prochain.date)}</span>, <span>{prochain.debut}</span></> : <>Aucun service prévu</>,
+      etat: prochain ? <>Prochain service : <span>{jourCH(prochain.date)}</span>, <span>{prochain.debut}</span></> : <>Vous n’avez aucun service prévu.</>,
     },
     {
       id: 'equipe', Icone: Users, libelle: 'Équipe du jour', onClick: onEquipe,
       // Les chiffres du service sont sur la carte : la tuile mène à la liste.
-      etat: equipe.total ? <>Présents et pointages</> : <>Aucun horaire aujourd'hui</>,
+      etat: equipe.total ? <>Présents et pointages</> : <>Vous n’avez aucun horaire aujourd’hui.</>,
     },
     {
       id: 'planning', Icone: CalendarDays, libelle: canWrite ? 'Faire le planning' : 'Semaine de l\'équipe', onClick: onPlanning,
-      etat: semaine ? <><span>{semaine}</span> {semaine > 1 ? 'horaires cette semaine' : 'horaire cette semaine'}</> : <>aucun horaire cette semaine</>,
+      etat: semaine ? <><span>{semaine}</span> {semaine > 1 ? 'horaires cette semaine' : 'horaire cette semaine'}</> : <>Vous n’avez aucun horaire cette semaine.</>,
     },
     {
       id: 'gerer', Icone: Settings2, libelle: 'Gérer', onClick: () => setGererOuvert(true), visible: canWrite && choix.length > 0,
@@ -83,7 +83,7 @@ export default function AccueilPlanning({ jour, prochain, equipe, semaine, etats
           // Établissement neuf (lot A2) : sans équipe, « Faire le planning »
           // ouvre une grille vide. L'écran dit d'abord ce qui manque.
           <Panneau style={{ marginBottom: 24 }}>
-            <p style={st.vide} data-planning-sans-equipe="">Aucun compte d&apos;équipe. Envoyez à votre consultant la liste des personnes et leur rôle.</p>
+            <p style={st.vide} data-planning-sans-equipe="">Pour créer les comptes, envoyez à votre consultant les noms et rôles de votre équipe.</p>
           </Panneau>
         )}
         {/* Remplacer un absent (lot RH-R1) : propositions reçues, demandes suivies. */}

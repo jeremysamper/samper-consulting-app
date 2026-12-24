@@ -45,7 +45,7 @@ const LISTE = [
   ['privatisation', 'Privatisation du restaurant', 'forfait', null],
   ['privatisation', "Privatisation d'une salle", 'forfait', null],
   ['privatisation', 'Privatisation de la terrasse', 'forfait', null],
-  ['privatisation', "Privatisation de l'établissement", 'forfait', null],
+  ['privatisation', "Privatisation de l’établissement", 'forfait', null],
   ['privatisation', 'Frais de mise à disposition', 'forfait', null],
   ['privatisation', 'Prolongation horaire', 'heure', null],
   ['privatisation', 'Supplément horaire', 'heure', null],

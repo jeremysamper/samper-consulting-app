@@ -53,7 +53,7 @@ async function relireBrut(etabId) {
   const { data, error } = await supabase.from('reglages_maison').select('menu').eq('etablissement_id', etabId).maybeSingle();
   if (error) {
     console.error('[menu] relecture avant écriture', error);
-    return { error: "L'enregistrement a échoué. Réessayez." };
+    return { error: "Vos modifications n’ont pas été enregistrées. Réessayez dans un instant." };
   }
   return { brut: data?.menu || null, error: null };
 }
@@ -155,7 +155,7 @@ export function useMenuConfig({ etabId, userId }) {
 
   // Écrit la colonne menu à partir de sa valeur en base, relue à l'instant.
   const ecrireMaison = React.useCallback(async (transformer) => {
-    if (!etabId) return { error: 'Aucun établissement choisi.' };
+    if (!etabId) return { error: 'Choisissez l’établissement que vous souhaitez utiliser.' };
     const relu = await relireBrut(etabId);
     if (relu.error) return { error: relu.error };
     const valeur = transformer(relu.brut);
@@ -177,15 +177,15 @@ export function useMenuConfig({ etabId, userId }) {
   // Espaces de la personne, pour elle seule dans cet établissement ; null :
   // elle suit de nouveau l'établissement.
   const enregistrerEspacesPerso = React.useCallback(async (config) => {
-    if (!userId || !etabId) return { error: 'Aucun établissement choisi.' };
+    if (!userId || !etabId) return { error: 'Choisissez l’établissement que vous souhaitez utiliser.' };
     const db = dbService.getDb();
-    if (!db?.setUserSetting) return { error: 'Connexion indisponible. Réessayez.' };
+    if (!db?.setUserSetting) return { error: 'Vous ne pouvez pas vous connecter pour le moment. Réessayez plus tard.' };
     const valeur = config ? lireEspaces(config) : null;
     try {
       await db.setUserSetting(CLE_ESPACES_PERSO(etabId), valeur || {});
     } catch (e) {
       console.error('[menu] écriture des espaces de la personne', e);
-      return { error: "L'enregistrement a échoué. Réessayez." };
+      return { error: "Vos modifications n’ont pas été enregistrées. Réessayez dans un instant." };
     }
     writeJson(LOCAL_ESPACES(userId, etabId), valeur);
     setPersoEspaces(valeur);

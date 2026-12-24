@@ -91,7 +91,7 @@ export function TriAllergenes({ fiches, allergenesDe, choisis, lueId = null, onO
   return (
     <>
       <div className="al-listes" aria-live="polite">
-        <Groupe {...groupe('non', tri.non)} titre={<Choisis mot="Avec" lien="ou" ids={ids} />} vide={ids.length > 1 ? 'Aucune fiche ne déclare ces allergènes.' : 'Aucune fiche ne déclare cet allergène.'} />
+        <Groupe {...groupe('non', tri.non)} titre={<Choisis mot="Avec" lien="ou" ids={ids} />} vide={ids.length > 1 ? 'Aucune de vos fiches ne mentionne ces allergènes.' : 'Aucune de vos fiches ne mentionne cet allergène.'} />
         {tri.sans.length > 0 && <Groupe {...groupe('sans', tri.sans)} titre={<Choisis mot="Sans" lien="ni" ids={ids} />} />}
         {tri.aVerifier.length > 0 && <Groupe {...groupe('verifier', tri.aVerifier)} titre="À demander en cuisine" />}
       </div>

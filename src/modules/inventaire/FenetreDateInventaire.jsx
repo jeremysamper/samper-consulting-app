@@ -39,12 +39,12 @@ export default function FenetreDateInventaire({ mode, date, aujourdhui, onEnregi
         pied={(
           <>
             <Btn onClick={onClose} disabled={busy}>Garder cette date</Btn>
-            <Btn variant="primary" onClick={() => enregistrer(aujourdhui)} disabled={busy}>Dater d'aujourd'hui</Btn>
+            <Btn variant="primary" onClick={() => enregistrer(aujourdhui)} disabled={busy}>Dater d’aujourd’hui</Btn>
           </>
         )}
       >
         <p style={styles.phrase}>
-          <span>Cet inventaire date du</span> <N>{dateCH(date)}</N>. <span>Voulez-vous le dater d'aujourd'hui ?</span>
+          <span>Cet inventaire date du</span> <N>{dateCH(date)}</N>. <span>Voulez-vous le dater d’aujourd’hui ?</span>
         </p>
       </Fenetre>
     );

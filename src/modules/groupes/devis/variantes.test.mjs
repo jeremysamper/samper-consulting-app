@@ -203,7 +203,7 @@ test('PDF du cas 4 : options hors total avec leur montant, aucune note interne, 
   assert.ok(texte.includes('Options proposées, non comprises dans le total'));
   assert.ok(texte.includes('Parking réservé pour vos invités.'));
   assert.ok(texte.includes('Annulation gratuite'));
-  assert.ok(texte.includes("Ce devis est valable jusqu'au 10.02.2027."));
+  assert.ok(texte.includes("Ce devis est valable jusqu’au 10.02.2027."));
   assert.ok(!/NOTE INTERNE/.test(JSON.stringify(p)), 'les notes internes ne sortent jamais');
 });
 

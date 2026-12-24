@@ -19,7 +19,7 @@ import { Champ, sf } from './ui.jsx';
 
 const MODES = [
   { v: 'une_fois', label: 'En une fois', detail: 'Une facture du montant du devis.' },
-  { v: 'acompte_solde', label: 'Acompte puis solde', detail: "Un acompte maintenant, le solde après l'événement." },
+  { v: 'acompte_solde', label: 'Acompte puis solde', detail: "Un acompte maintenant, le solde après l’événement." },
   { v: 'echeances', label: 'En plusieurs échéances', detail: 'Montants ou pourcentages. La dernière échéance prend le reste.' },
 ];
 
@@ -123,7 +123,7 @@ export default function PlanFacturation({ devis, ctx, onClose, onCree }) {
           </div>
         ) : soldeSeul ? (
           <div style={sf.encart('info')}>
-            Déjà facturé <span data-no-translate>CHF {chf(suivi.facture + suivi.prevu)}</span>. La facture de solde reprend le devis moins les acomptes. Vous pouvez l&apos;ajuster avant de l&apos;émettre.
+            Vous avez déjà facturé <span data-no-translate>CHF {chf(suivi.facture + suivi.prevu)}</span>. Le solde déduit les acomptes du devis. Ajustez-le avant d’émettre la facture.
           </div>
         ) : (
           <Options nom="mode-facturation" valeur={mode} onChange={setMode} options={MODES} />
@@ -131,7 +131,7 @@ export default function PlanFacturation({ devis, ctx, onClose, onCree }) {
 
         {modePrix(devis.prixMode) === 'ht' && (
           <div style={sf.remarque}>
-            Montants TVA comprise. Arrondi possible d&apos;un centime par taux.
+            Montants TVA comprise. Arrondi possible d’un centime par taux.
           </div>
         )}
 
@@ -155,7 +155,7 @@ export default function PlanFacturation({ devis, ctx, onClose, onCree }) {
                   <input style={sf.nombre} inputMode="decimal" value={p.montant || ''}
                     onChange={(e) => setParts((l) => l.map((x, k) => (k === i ? { ...x, montant: e.target.value } : x)))} />
                 </Champ>
-                <button type="button" style={sf.suppr} aria-label={`Retirer l'échéance ${i + 1}`} onClick={() => setParts((l) => l.filter((_, k) => k !== i))}>×</button>
+                <button type="button" style={sf.suppr} aria-label={`Retirer l’échéance ${i + 1}`} onClick={() => setParts((l) => l.filter((_, k) => k !== i))}>×</button>
               </div>
             )))}
             <button type="button" style={{ ...st.secondaire, alignSelf: 'flex-start' }} onClick={() => setParts((l) => [...l.slice(0, -1), { pct: '', montant: '' }, l[l.length - 1]])}>

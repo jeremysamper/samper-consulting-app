@@ -39,17 +39,17 @@ export default function SectionFormules({ etablissementId, formules, lectureEcho
 
   async function archiver(f) {
     if (occupe) return;
-    if (!window.confirm(`Archiver la formule « ${f.nom} » ? Elle ne sera plus proposée à la caisse. Les tickets déjà posés ne changent pas.`)) return;
+    if (!window.confirm(`Archiver « ${f.nom} » ? La formule quittera la caisse. Les tickets en cours resteront inchangés.`)) return;
     setOccupe(true);
     const { error } = await caisse.archiverFormule(f.id);
     setOccupe(false);
     if (error) { notify(error, 'error'); return; }
-    notify('Formule archivée.', 'success');
+    notify('La formule a été archivée.', 'success');
     onChange?.();
   }
 
   if (lectureEchouee) {
-    return <p className="phrase" data-ton="danger">Les formules n'ont pas pu être lues. Rechargez la page pour réessayer.</p>;
+    return <p className="phrase" data-ton="danger">Nous n’avons pas pu récupérer les formules. Rechargez la page pour réessayer.</p>;
   }
 
   return (
@@ -57,14 +57,14 @@ export default function SectionFormules({ etablissementId, formules, lectureEcho
       <div className="pile-tete">
         <p className="phrase" style={{ flex: '1 1 320px' }}>
           {pleine
-            ? <><span>La maison a déjà</span> <span data-no-translate="">{FORMULES_ACTIVES_MAX}</span> <span>formules en vente. Archivez-en une pour en créer une autre.</span></>
+            ? <><span>Vous proposez déjà</span> <span data-no-translate="">{FORMULES_ACTIVES_MAX}</span> <span>formules. Pour en créer une nouvelle, archivez l’une des formules actuelles.</span></>
             : 'Prix fixe, un produit au choix par étape.'}
         </p>
         <Btn variant="primary" onClick={() => setEdition('nouvelle')} disabled={pleine}>Nouvelle formule</Btn>
       </div>
 
       <div className="bandes">
-        {actives.length === 0 && <p>Aucune formule pour l'instant.</p>}
+        {actives.length === 0 && <p>Vous n’avez aucune formule pour l’instant.</p>}
         {actives.map(({ lue }) => (
           <Rangee
             key={lue.id} brut titre={lue.nom} data-formule-reglage="" onClick={() => setEdition(lue)}
@@ -156,7 +156,7 @@ function FenetreFormule({ etablissementId, formule, rangement, reglages, onClose
     verrou.current = false;
     setEnCours(false);
     if (error) { notify(error, 'error'); return; }
-    notify(formule ? 'Formule enregistrée.' : 'Formule créée.', 'success');
+    notify(formule ? 'La formule a été enregistrée.' : 'La formule a été créée.', 'success');
     onEnregistree();
   }
 

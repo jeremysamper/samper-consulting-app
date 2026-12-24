@@ -55,14 +55,14 @@ export default function SectionPourboires({ reglages, regler, groupes = [], stat
     setRefus(null);
   }, [cleRegle, cleGroupes]);
 
-  if (statutGroupes === 'loading') return <p className="phrase">Lecture des catégories de l'équipe…</p>;
+  if (statutGroupes === 'loading') return <p className="phrase">Nous récupérons les catégories de votre équipe…</p>;
   if (statutGroupes === 'error') {
-    return <p className="phrase" data-ton="danger">Catégories de l&apos;équipe non lues. Réessayez plus tard.</p>;
+    return <p className="phrase" data-ton="danger">Nous n’avons pas pu récupérer les catégories de l’équipe. Réessayez plus tard.</p>;
   }
   if (statutGroupes === 'absent' || !groupes.length) {
     return (
       <div>
-        <p className="phrase">Créez d&apos;abord les catégories de l&apos;équipe, par exemple Salle et Cuisine : Réglages, Établissement et équipe, Catégories de l&apos;équipe.</p>
+        <p className="phrase">Créez d’abord vos catégories, par exemple Salle et Cuisine. Ouvrez Réglages › Établissement et équipe › Catégories de l’équipe.</p>
       </div>
     );
   }
@@ -87,7 +87,7 @@ export default function SectionPourboires({ reglages, regler, groupes = [], stat
     setEnCours(true);
     try {
       const ok = await regler({ pourboires: versConfigPourboires(candidat) });
-      if (ok) notify('Règle de partage enregistrée.', 'success');
+      if (ok) notify('La règle de partage a été enregistrée.', 'success');
     } finally {
       occupe.current = false;
       setEnCours(false);
@@ -100,7 +100,7 @@ export default function SectionPourboires({ reglages, regler, groupes = [], stat
     setEnCours(true);
     try {
       const ok = await regler({ pourboires: null });
-      if (ok) notify('Règle de partage retirée.', 'success');
+      if (ok) notify('La règle de partage a été retirée.', 'success');
     } finally {
       occupe.current = false;
       setEnCours(false);
@@ -110,8 +110,8 @@ export default function SectionPourboires({ reglages, regler, groupes = [], stat
   return (
     <div style={ui.liste} data-reglage-pourboires="">
       <p className="phrase">
-        <span>Le partage se lit dans les rapports de la caisse, onglet Pourboires. Il reste hors chiffre d&apos;affaires.</span>
-        {!regle && <>{' '}<span>Aucune règle n'est réglée : le rapport ne propose aucun partage.</span></>}
+        <span>Consultez le partage dans les rapports de caisse, sous « Pourboires ». Il est exclu du chiffre d’affaires.</span>
+        {!regle && <>{' '}<span>Vous n’avez pas défini de règle. Le rapport ne propose donc pas de partage.</span></>}
       </p>
 
       <Ligne colonne titre="Partage des pourboires" aide={PHRASES_REGLE[brouillon.mode]}>

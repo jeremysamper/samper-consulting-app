@@ -20,7 +20,7 @@ const ConsultantToolsGate = (props) => {
   if (props.user?.role !== 'consultant') {
     return (
       <section className="module-placeholder">
-        <p>Vous n&apos;avez pas accès à ce module. Votre consultant peut l&apos;ouvrir pour votre rôle.</p>
+        <p>Votre rôle ne donne pas accès à ce module. Votre consultant peut le modifier.</p>
       </section>
     );
   }

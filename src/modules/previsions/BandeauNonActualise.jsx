@@ -37,7 +37,7 @@ export default function BandeauNonActualise({ onRetry }) {
   return (
     <div role="status" className="bandeau-alerte">
       <span style={{ flex: '1 1 200px', minWidth: 0 }}>
-        Actualisation impossible : dernière version reçue affichée.
+        Nous n’avons pas pu actualiser les données : dernière version reçue affichée.
       </span>
       <Btn onClick={reessayer} disabled={enCours}>
         {enCours ? 'Actualisation…' : 'Réessayer'}

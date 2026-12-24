@@ -37,7 +37,7 @@ function etatDuPlat(article, etatDe, boutons, jour) {
   const e = etatDe.get(article.id);
   if (e?.masque === true) return { cle: 'retire', ton: 'danger', texte: 'Retiré de la carte' };
   const main = Boolean(e?.epuise_le) && String(e.epuise_le).slice(0, 10) === jour;
-  if (main) return { cle: 'epuise', ton: 'warning', texte: 'Épuisé aujourd\'hui' };
+  if (main) return { cle: 'epuise', ton: 'warning', texte: 'Épuisé aujourd’hui' };
   if (epuiseParCaisse(article.plat_id, boutons, jour)) return { cle: 'epuise', ton: 'warning', texte: 'Épuisé en caisse' };
   return null;
 }
@@ -124,10 +124,10 @@ export default function CarteDigitale({ etabId, user, platsMaison, recettesActiv
       />
       <div style={{ paddingTop: 12 }}><SegmentedTabs tabs={ONGLETS} active={onglet} onChange={setOnglet} /></div>
 
-      {donnees.statut === 'chargement' && <p className="phrase">Chargement de la carte digitale…</p>}
+      {donnees.statut === 'chargement' && <p className="phrase">Nous chargeons la carte digitale…</p>}
       {donnees.statut === 'erreur' && (
         <div className="pile-tete">
-          <p className="phrase" data-ton="danger" role="alert" style={{ flex: '1 1 260px' }}>{service.messageErreur(donnees.erreur, 'La carte digitale ne s\'est pas chargée.')}</p>
+          <p className="phrase" data-ton="danger" role="alert" style={{ flex: '1 1 260px' }}>{service.messageErreur(donnees.erreur, 'La carte digitale ne s’est pas chargée.')}</p>
           <Btn onClick={charger}>Réessayer</Btn>
         </div>
       )}
@@ -169,18 +169,20 @@ export default function CarteDigitale({ etabId, user, platsMaison, recettesActiv
         <FenetreSuggestion etabId={etabId} suggestion={fenetre.suggestion} onFait={charger} onClose={fermer} />
       )}
       {fenetre?.type === 'dupliquer' && (
-        <GesteConfirme titre="Dupliquer la version ?" texte="Crée un brouillon avec les mêmes volets et les mêmes articles." libelle="Dupliquer"
-          geste={() => service.dupliquer(fenetre.version.id, `${fenetre.version.titre} (copie)`.slice(0, 120))} fait="Brouillon créé."
+        // titre-libre : formulation validée par Jérémy, 24.12.2026.
+        <GesteConfirme titre="Voulez-vous dupliquer la version ?" texte="Vous pouvez créer un brouillon en conservant les mêmes volets et les mêmes articles." libelle="Dupliquer"
+          geste={() => service.dupliquer(fenetre.version.id, `${fenetre.version.titre} (copie)`.slice(0, 120))} fait="Votre brouillon a été créé."
           onFait={(r) => { charger(); if (r.data) setOuverte(r.data); }} onClose={fermer} />
       )}
       {fenetre?.type === 'supprimer' && (
-        <GesteConfirme titre="Supprimer le brouillon ?" texte="Les versions en ligne et archivées ne changent pas." libelle="Supprimer" danger
-          geste={() => service.supprimerVersion(fenetre.version.id)} fait="Brouillon supprimé." onFait={charger} onClose={fermer} />
+        // titre-libre : formulation validée par Jérémy, 24.12.2026.
+        <GesteConfirme titre="Voulez-vous supprimer le brouillon ?" texte="Les versions en ligne et archivées ne changent pas." libelle="Supprimer" danger
+          geste={() => service.supprimerVersion(fenetre.version.id)} fait="Votre brouillon a été supprimé." onFait={charger} onClose={fermer} />
       )}
       {fenetre?.type === 'restaurer' && (
-        <FenetreDate id="carte-digitale-restaurer" titre="Restaurer cette version" sousTitre="Une copie se publie ; l'archive reste telle quelle."
+        <FenetreDate id="carte-digitale-restaurer" titre="Restaurer cette version" sousTitre="Vous publierez une copie. La version archivée restera intacte."
           action={(le) => service.restaurer(fenetre.version.id, le)}
-          messageFait={(mode) => (mode === 'maintenant' ? 'La version restaurée est en ligne.' : 'Restauration programmée.')}
+          messageFait={(mode) => (mode === 'maintenant' ? 'La version restaurée est en ligne.' : 'La restauration a été programmée.')}
           onFait={charger} onClose={fermer} />
       )}
     </div>
@@ -189,7 +191,7 @@ export default function CarteDigitale({ etabId, user, platsMaison, recettesActiv
 function Versions({ versions, noms, peutGerer, onOuvrir, onGeste }) {
   const liste = trierVersions(versions);
   if (!liste.length) {
-    return <p className="phrase">{peutGerer ? 'Aucune version. Créez la première avec « Nouvelle version ».' : 'Aucune version pour le moment.'}</p>;
+    return <p className="phrase">{peutGerer ? 'Vous n’avez pas encore de version. Pour créer la première, choisissez « Nouvelle version ».' : 'Vous n’avez aucune version pour le moment.'}</p>;
   }
   return (
     <GroupeListe style={{ paddingTop: 14 }}>
@@ -237,7 +239,7 @@ function Aujourdhui({ enLigne, etats, boutons, caisseLue, suggestions, jour, peu
               key={s.id}
               brut
               titre={s.titre}
-              detail={<><span>{suggestionDuJour(s, jour) ? 'Affichée aujourd\'hui' : 'À venir'}</span>, <Dates du={s.du} au={s.au} /></>}
+              detail={<><span>{suggestionDuJour(s, jour) ? 'Affichée aujourd’hui' : 'À venir'}</span>, <Dates du={s.du} au={s.au} /></>}
               droite={s.prix_chf != null ? <span data-no-translate="">{prixTexte(Number(s.prix_chf))}</span> : null}
               onClick={peutGerer ? () => onSuggestion(s) : null}
             />
@@ -245,21 +247,21 @@ function Aujourdhui({ enLigne, etats, boutons, caisseLue, suggestions, jour, peu
         </GroupeListe>
       )}
 
-      {enLigne.statut === 'chargement' && <p className="phrase">Chargement de la carte en ligne…</p>}
+      {enLigne.statut === 'chargement' && <p className="phrase">Nous chargeons la carte en ligne…</p>}
       {enLigne.statut === 'erreur' && (
         <div className="pile-tete" style={{ paddingTop: 18 }}>
-          <p className="phrase" data-ton="danger" role="alert" style={{ flex: '1 1 260px' }}>{service.messageErreur(enLigne.erreur, 'La carte en ligne ne s\'est pas chargée.')}</p>
+          <p className="phrase" data-ton="danger" role="alert" style={{ flex: '1 1 260px' }}>{service.messageErreur(enLigne.erreur, 'La carte en ligne ne s’est pas chargée.')}</p>
           <Btn onClick={onRecharger}>Réessayer</Btn>
         </div>
       )}
       {enLigne.statut === 'aucune' && (
         <div className="pile-tete" style={{ paddingTop: 18 }}>
-          <p className="phrase" style={{ flex: '1 1 260px' }}>Aucune carte n'est en ligne pour le moment.</p>
+          <p className="phrase" style={{ flex: '1 1 260px' }}>Vous n’avez pas de carte en ligne pour le moment.</p>
           <Btn onClick={onVersions}>Voir les versions</Btn>
         </div>
       )}
       {!caisseLue && enLigne.statut === 'pret' && (
-        <Encadre ton="alerte" style={{ marginTop: 18 }}>Caisse non lue. Les plats épuisés en caisse ne sont pas indiqués ici.</Encadre>
+        <Encadre ton="alerte" style={{ marginTop: 18 }}>Nous n’avons pas pu récupérer la caisse. Les plats épuisés en caisse ne sont pas indiqués ici.</Encadre>
       )}
 
       {volets.map((volet, iv) => (
@@ -270,7 +272,7 @@ function Aujourdhui({ enLigne, etats, boutons, caisseLue, suggestions, jour, peu
             {iv === 0 && <p className="phrase" style={{ paddingBlock: 0 }}>Touchez un plat pour le dire épuisé ou le retirer.</p>}
           </div>
           {volet.du && (
-            <p className="cd-dates"><span>{voletVisible(volet, jour) ? 'Affiché' : 'Pas affiché aujourd\'hui'}</span>, <Dates du={volet.du} au={volet.au} /></p>
+            <p className="cd-dates"><span>{voletVisible(volet, jour) ? 'Affiché' : 'Pas affiché aujourd’hui'}</span>, <Dates du={volet.du} au={volet.au} /></p>
           )}
           {volet.rubriques.map((r) => (
             <section key={r.id}>

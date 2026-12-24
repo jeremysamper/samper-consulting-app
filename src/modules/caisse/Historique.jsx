@@ -88,7 +88,7 @@ export default function Historique({ etablissementId, reglages, peutAnnuler = fa
         </div>
       )}
       {!erreur && charge && !tickets.length && (
-        <p style={st.vide}>{parNumero ? 'Aucun ticket ne porte ce numéro.' : 'Aucun ticket encaissé ce jour-là.'}</p>
+        <p style={st.vide}>{parNumero ? 'Nous n’avons trouvé aucun ticket portant ce numéro.' : 'Vous n’avez aucun ticket encaissé ce jour-là.'}</p>
       )}
       {!parNumero && tickets.length > 0 && (
         <p style={st.resume}>
@@ -118,10 +118,10 @@ export default function Historique({ etablissementId, reglages, peutAnnuler = fa
 
       {peutControler && (
         <div style={st.controle}>
-          <Btn variant="ghost" onClick={controler} style={st.btn44}>Contrôler l'intégrité de la caisse</Btn>
+          <Btn variant="ghost" onClick={controler} style={st.btn44}>Contrôler l’intégrité de la caisse</Btn>
           {controle && (
             <div style={st.controleCorps} data-caisse-controle={controle.ok ? 'ok' : 'defaut'}>
-              <p style={st.ligneForte}>{controle.ok ? 'Chaîne intacte : aucune pièce modifiée depuis son scellement.' : 'La chaîne est rompue : une pièce a été modifiée ou manque.'}</p>
+              <p style={st.ligneForte}>{controle.ok ? 'Vous pouvez vérifier que la chaîne est intacte. Aucune pièce n’a été modifiée depuis son scellement.' : 'La chaîne est rompue : une pièce a été modifiée ou manque.'}</p>
               <p style={st.vide}>
                 <span style={st.num}>{controle.tickets}</span> <span>tickets,</span> <span style={st.num}>{controle.annulations}</span> <span>annulations,</span> <span style={st.num}>{controle.clotures}</span> <span>clôtures contrôlés.</span>
               </p>
@@ -167,12 +167,12 @@ function FicheTicket({ id, peutAnnuler, terminaux = [], onQuittance, onChange, o
 
   async function annuler() {
     if (enCours) return;
-    if (motif.trim().length < 3) { notify('Un motif est obligatoire.', 'warning'); return; }
+    if (motif.trim().length < 3) { notify('Indiquez le motif pour continuer.', 'warning'); return; }
     setEnCours(true);
     try {
       const { error } = await caisse.annulerTicket(id, motif.trim());
       if (error) { notify(error, 'error'); return; }
-      notify('Ticket annulé. Il garde son numéro et reste dans la caisse.', 'success');
+      notify('Le ticket est annulé. Vous pouvez toujours le retrouver en caisse avec son numéro d’origine.', 'success');
       setAnnulation(false);
       await Promise.all([lire(), onChange?.()]);
     } finally {
@@ -188,7 +188,7 @@ function FicheTicket({ id, peutAnnuler, terminaux = [], onQuittance, onChange, o
       const { data, error } = await tpe.rembourserPaiement(transaction.id);
       if (error) { notify(error, 'error'); return; }
       if (data.transaction.rembourse_statut === 'fait') notify('Paiement remboursé sur le terminal', 'success');
-      else notify('Le remboursement a échoué : il reste à faire sur le terminal.', 'warning');
+      else notify('Nous n’avons pas pu effectuer le remboursement. Vous devez encore le faire sur le terminal.', 'warning');
       await lire();
     } finally {
       setEnCours(false);
@@ -268,13 +268,13 @@ function FicheTicket({ id, peutAnnuler, terminaux = [], onQuittance, onChange, o
                         <p style={st.ligneForte}>Remboursement à faire sur le terminal</p>
                         {p.transaction.rembourse_statut === 'echec' && (
                           <p style={st.vide}>
-                            <span>La dernière demande a échoué.</span>
+                            <span>Nous n’avons pas pu traiter votre dernière demande.</span>
                             {p.transaction.rembourse_message && <>{' '}<span data-no-translate>{p.transaction.rembourse_message}</span></>}
                           </p>
                         )}
                         {peutAnnuler
                           ? <div><Btn variant="primary" disabled={enCours} onClick={() => rembourser(p.transaction)} style={st.btn44}>Rembourser sur le terminal</Btn></div>
-                          : <p style={st.vide}>Le remboursement se fait par un consultant ou un patron.</p>}
+                          : <p style={st.vide}>Pour ce remboursement, adressez-vous au consultant ou au patron.</p>}
                       </>
                     )}
                   </div>
@@ -290,11 +290,11 @@ function FicheTicket({ id, peutAnnuler, terminaux = [], onQuittance, onChange, o
             )}
             {annulation ? (
               <div style={st.bloc} data-caisse-annulation="">
-                <p style={st.vide}>Le ticket reste dans l&apos;historique. L&apos;annulation compte dans la clôture du jour.</p>
+                <p style={st.vide}>Le ticket reste dans l’historique. L’annulation compte dans la clôture du jour.</p>
                 {ticket.paiements.some((p) => p.tpe_transaction_id) && (
-                  <p style={st.vide}>La carte n&apos;est pas encore remboursée. Le remboursement sur le terminal est proposé ensuite.</p>
+                  <p style={st.vide}>Le remboursement sur la carte reste à faire. Lancez-le sur le terminal.</p>
                 )}
-                <Input value={motif} onChange={(e) => setMotif(e.target.value)} placeholder="Motif de l'annulation" style={st.champ} />
+                <Input value={motif} onChange={(e) => setMotif(e.target.value)} placeholder="Motif de l’annulation" style={st.champ} />
                 <div style={st.pied}>
                   <Btn variant="ghost" onClick={() => setAnnulation(false)} style={st.btn44}>Ne pas annuler</Btn>
                   <Btn variant="danger" disabled={enCours} onClick={annuler} style={st.btn44}>Annuler ce ticket</Btn>

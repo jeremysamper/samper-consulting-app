@@ -79,7 +79,7 @@ export function actionsPointage({
         notifyLegacy('Pointage enregistré : il sera synchronisé au retour du réseau', 'warning');
       }
     } catch (err) {
-      notifyLegacy(estRefusBorne(err) ? MESSAGE_BORNE : `Pointage (${label}) non enregistré. ` + messageErreur(err, 'pointage'), estRefusBorne(err) ? 'info' : 'error');
+      notifyLegacy(estRefusBorne(err) ? MESSAGE_BORNE : `Nous n’avons pas pu enregistrer le pointage (${label}). ${messageErreur(err, 'pointage')}`, estRefusBorne(err) ? 'info' : 'error');
     } finally {
       punchEnCoursRef.current.delete(cle);
     }
@@ -114,7 +114,7 @@ export function actionsPointage({
         }
       } catch (err) {
         setPlanning(prev => prev.filter(s => s.id !== provisoire.id));
-        notifyLegacy(estRefusBorne(err) ? MESSAGE_BORNE : 'Pointage (arrivée) non enregistré. ' + messageErreur(err, 'pointage'), estRefusBorne(err) ? 'info' : 'error');
+        notifyLegacy(estRefusBorne(err) ? MESSAGE_BORNE : `Nous n’avons pas pu enregistrer le pointage (arrivée). ${messageErreur(err, 'pointage')}`, estRefusBorne(err) ? 'info' : 'error');
       }
     } finally {
       horsPlanningEnCoursRef.current = false;
@@ -122,7 +122,7 @@ export function actionsPointage({
   };
 
   const resetPointage = async (shift) => {
-    if (!confirmLegacy("Effacer ce pointage ? Les heures d'arrivée et de départ sont retirées.")) return;
+    if (!confirmLegacy("Voulez-vous effacer ce pointage ? Les heures d’arrivée et de départ sont retirées.")) return;
     if (legacySB) {
       try {
         const row = await legacySB.db.updateShift(shift.id, { pointageDebut: null, pointageFin: null });

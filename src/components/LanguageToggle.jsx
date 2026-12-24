@@ -3,8 +3,7 @@ import { Check, ChevronDown, Globe } from 'lucide-react';
 import { useLanguage } from '../hooks/useLanguage.js';
 import { notify } from './toast/index.js';
 
-const DEGRADED_MSG = 'Traduction partielle : le service de traduction est injoignable. '
-  + "Seuls les libellés courants sont traduits, le contenu des fiches reste en français.";
+const DEGRADED_MSG = 'Service de traduction indisponible. Les libellés courants sont traduits. Les fiches restent en français.';
 
 // Chaque mode s'annonce dans sa propre langue : un cuisinier hispanophone doit
 // reconnaître « Español », un germanophone « Deutsch », un italophone
@@ -58,7 +57,7 @@ export default function LanguageToggle({ compact = false, enMot = false, versLeH
   }
 
   return (
-    <div className="mots" data-no-translate="" role="group" aria-label="Langue d'affichage">
+    <div className="mots" data-no-translate="" role="group" aria-label="Langue d’affichage">
       {MODES_LANGUE.map((mode) => {
         const active = mode.id === lang;
         return (
@@ -116,7 +115,7 @@ function CompactPicker({ current, translating, degraded, onPick, titleFor, enMot
         onClick={(e) => { e.stopPropagation(); setOpen((v) => !v); }}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={`Langue d'affichage : ${current.label}`}
+        aria-label={`Langue d’affichage : ${current.label}`}
         title={titleFor(current)}
       >
         {enMot && <Globe size={19} strokeWidth={1.75} aria-hidden="true" />}
@@ -125,7 +124,7 @@ function CompactPicker({ current, translating, degraded, onPick, titleFor, enMot
         {translating && <span style={s.dot} />}
       </button>
       {open && (
-        <div style={versLeHaut ? { ...s.menu, ...s.menuHaut } : s.menu} role="menu" aria-label="Langue d'affichage">
+        <div style={versLeHaut ? { ...s.menu, ...s.menuHaut } : s.menu} role="menu" aria-label="Langue d’affichage">
           {MODES_LANGUE.map((mode) => {
             const active = mode.id === current.id;
             return (

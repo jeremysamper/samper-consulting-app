@@ -183,7 +183,7 @@ export function coutRecette(recette, refs) {
 // Coût matière d'une fiche ramené à l'unité de comptage de la ligne.
 // Renvoie { prix, detail, estime } ; prix null si rien de chiffrable.
 export function coutUnitaireRecette(recette, unite, refs) {
-  if (!recette) return { prix: null, detail: 'fiche introuvable', estime: false };
+  if (!recette) return { prix: null, detail: 'Nous n’avons pas retrouvé cette fiche.', estime: false };
   const { cout, estimes, figes, sansPrix } = coutRecette(recette, refs);
   const precisions = [];
   if (estimes) precisions.push(`${estimes} prix estimé${estimes > 1 ? 's' : ''} par le nom`);
@@ -193,13 +193,13 @@ export function coutUnitaireRecette(recette, unite, refs) {
 
   if (parPoids(u)) {
     const { grammes, horsPoids } = masseRecette(recette);
-    if (grammes <= 0) return { prix: null, detail: 'poids des ingrédients inconnu', estime: false };
+    if (grammes <= 0) return { prix: null, detail: 'Nous n’avons pas pu déterminer le poids des ingrédients.', estime: false };
     if (horsPoids) precisions.push(`${horsPoids} ingrédient${horsPoids > 1 ? 's' : ''} à la pièce hors poids`);
     const parGramme = cout / grammes;
     return { prix: u === 'kg' || u === 'l' ? parGramme * 1000 : parGramme, detail: precisions.join(', '), estime: estimes > 0 || figes > 0 };
   }
   const portions = Number(recette.portions) || 0;
-  if (portions <= 0) return { prix: null, detail: 'nombre de portions inconnu', estime: false };
+  if (portions <= 0) return { prix: null, detail: 'Nous n’avons pas pu déterminer le nombre de portions.', estime: false };
   return { prix: cout / portions, detail: precisions.join(', '), estime: estimes > 0 || figes > 0 };
 }
 

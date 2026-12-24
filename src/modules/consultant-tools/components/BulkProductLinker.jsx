@@ -31,7 +31,7 @@ const CHUNK = 40; // groupes rapprochés par tick, pour ne pas geler l'interface
 const PILES = [
   { id: 'auto',   label: 'Trouvés',          hint: 'Produits trouvés au catalogue. Décochez les erreurs.' },
   { id: 'ambigu', label: 'À choisir',        hint: 'Produits au nom proche. Choisissez le bon.' },
-  { id: 'aucun',  label: 'Introuvables',     hint: 'Aucun produit proche au catalogue. Cherchez-le ou créez-le.' },
+  { id: 'aucun',  label: 'Introuvables',     hint: 'Aucun produit similaire dans le catalogue. Recherchez le produit ou créez-le.' },
   { id: 'exclu',  label: 'Sel, poivre, eau', hint: 'Produit inutile, sauf pour suivre leur prix.' },
 ];
 
@@ -196,7 +196,7 @@ export default function BulkProductLinker({ recettes, catalogue, catalogueEtat =
       setDecision(g.key, produit);
       notify(`« ${g.nom} » créé au catalogue.`, 'success');
     } catch (err) {
-      notify('Création impossible. ' + messageErreur(err, 'liaison des produits'), 'error');
+      notify(`Nous n’avons pas pu terminer la création. ${messageErreur(err, 'liaison des produits')}`, 'error');
     }
   };
 
@@ -206,7 +206,7 @@ export default function BulkProductLinker({ recettes, catalogue, catalogueEtat =
   const appliquer = async () => {
     if (!legacySB || !decisions.size) return;
     const writes = planLinkWrites(recettes, groups, decisions, catalogueComplet);
-    if (!writes.length) { notify('Rien à appliquer.', 'info'); return; }
+    if (!writes.length) { notify('Vous n’avez aucun changement à appliquer.', 'info'); return; }
 
     abortRef.current = false;
     setProgress({ done: 0, total: writes.length, lignes: 0, echecs: 0 });
@@ -262,7 +262,7 @@ export default function BulkProductLinker({ recettes, catalogue, catalogueEtat =
   return (
     <Fenetre id="lier-ingredients" titre="Relier les ingrédients au catalogue" sousTitre="Leur prix suivra ensuite celui du catalogue." onClose={onClose} largeur={820} pied={pied}>
       {catalogueEtat !== 'pret' ? (
-        <p className="phrase" role="status">{catalogueEtat === 'erreur' ? "Le catalogue n'a pas pu être lu." : 'Chargement…'}</p>
+        <p className="phrase" role="status">{catalogueEtat === 'erreur' ? "Nous n’avons pas pu récupérer le catalogue." : 'Chargement…'}</p>
       ) : enCalcul ? (
         <div className="imp-avance" role="status">
           <Anneau part={scan.total ? scan.done / scan.total : 0} taille={56} />
@@ -290,7 +290,7 @@ export default function BulkProductLinker({ recettes, catalogue, catalogueEtat =
 
           <div className="fenetre-bandes">
             <div className="bandes">
-              {visibles.length === 0 && <p>{search ? 'Aucun ingrédient ne correspond.' : 'Aucun ingrédient ici.'}</p>}
+              {visibles.length === 0 && <p>{search ? 'Nous n’avons trouvé aucun ingrédient correspondant à votre recherche.' : 'Vous n’avez pas encore ajouté d’ingrédient ici.'}</p>}
               {visibles.map(g => {
                 const choisi = decisions.get(g.key) || null;
                 const suggestions = (g.suggestions || []).filter(s => s.product);
@@ -313,7 +313,7 @@ export default function BulkProductLinker({ recettes, catalogue, catalogueEtat =
                       <span className="rangee-detail"><span>dans</span> <N>{g.nbRecettes}</N> <span>{g.nbRecettes > 1 ? 'recettes' : 'recette'}</span></span>
                       {g.statut === 'aucun' && !produit && (
                         <span className="rangee-detail">
-                          {prixRepris > 0 ? <><span>Vos recettes le comptent à</span> <N>{prixAffiche(prixRepris, unite)}</N>.</> : <span>Aucun prix dans vos recettes.</span>}
+                          {prixRepris > 0 ? <><span>Vos recettes le comptent à</span> <N>{prixAffiche(prixRepris, unite)}</N>.</> : <span>Vous n’avez pas encore renseigné les prix dans vos recettes.</span>}
                         </span>
                       )}
                       <div className="scan-choix">

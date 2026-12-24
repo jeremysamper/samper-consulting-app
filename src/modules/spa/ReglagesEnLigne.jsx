@@ -77,7 +77,7 @@ export default function ReglagesEnLigne({ etablissement, soins, praticiens, onMo
     [praticiens, form?.praticiensEnLigne]
   );
 
-  if (status === 'absent') return <Encart ton="alerte">Cette partie n'est pas encore activée.</Encart>;
+  if (status === 'absent') return <Encart ton="alerte">Vous n’avez pas encore accès à cette fonction.</Encart>;
   if (!form) return <p className="spa-note">Chargement…</p>;
 
   const set = (cle, valeur) => setForm((p) => ({ ...p, [cle]: valeur }));
@@ -87,7 +87,7 @@ export default function ReglagesEnLigne({ etablissement, soins, praticiens, onMo
   const checklist = [
     { ok: slugValide, texte: 'Une adresse de réservation' },
     { ok: form.praticiensEnLigne.length > 0, texte: 'Au moins un praticien ouvert en ligne' },
-    { ok: joursOuverts > 0, texte: 'Au moins un jour d\'ouverture' },
+    { ok: joursOuverts > 0, texte: 'Au moins un jour d’ouverture' },
     { ok: soinsEnLigne > 0, texte: 'Au moins un soin réservable en ligne' },
   ];
   const pret = checklist.every((c) => c.ok);
@@ -127,13 +127,13 @@ export default function ReglagesEnLigne({ etablissement, soins, praticiens, onMo
   }
 
   async function sauver(activer = form.enLigneActif) {
-    if (!slugValide) { notify('Adresse invalide : lettres minuscules, chiffres et tirets (3 à 40 caractères).', 'error'); return; }
-    if (activer && !pret) { notify('Complétez la liste avant d\'ouvrir la réservation en ligne.', 'error'); return; }
+    if (!slugValide) { notify('Utilisez 3 à 40 caractères pour l’adresse. Minuscules, chiffres et tirets sont acceptés.', 'error'); return; }
+    if (activer && !pret) { notify('Complétez la liste avant d’ouvrir la réservation en ligne.', 'error'); return; }
     setEnCours(true);
     try {
       const { error } = await enregistrer({ ...form, enLigneActif: activer }, 'en_ligne');
       if (error) { notify(error, 'error'); return; }
-      notify(activer ? 'Réservation en ligne ouverte.' : 'Réglages enregistrés.', 'success');
+      notify(activer ? 'Réservation en ligne ouverte.' : 'Vos réglages ont été enregistrés.', 'success');
     } finally {
       setEnCours(false);
     }
@@ -144,7 +144,7 @@ export default function ReglagesEnLigne({ etablissement, soins, praticiens, onMo
       await navigator.clipboard.writeText(texte);
       notify(message, 'success');
     } catch {
-      notify('Copie impossible : sélectionnez le texte et copiez-le à la main.', 'warning');
+      notify('Nous n’avons pas pu copier le texte. Vous pouvez le sélectionner et le copier vous-même.', 'warning');
     }
   }
 
@@ -161,7 +161,7 @@ export default function ReglagesEnLigne({ etablissement, soins, praticiens, onMo
           <Etat ton={publie ? 'success' : undefined}>{publie ? 'Réservation en ligne ouverte' : 'Réservation en ligne fermée'}</Etat>
           <p className="spa-note">
             {publie
-              ? <><span>Demandes à confirmer dans l&apos;agenda. Votre page :</span> <a href={apercu} target="_blank" rel="noreferrer" style={{ color: 'var(--lien)', fontWeight: 'var(--g3)' }} data-no-translate>{lienPage.replace('https://', '')}</a></>
+              ? <><span>Demandes à confirmer dans l’agenda. Votre page :</span> <a href={apercu} target="_blank" rel="noreferrer" style={{ color: 'var(--lien)', fontWeight: 'var(--g3)' }} data-no-translate>{lienPage.replace('https://', '')}</a></>
               : 'Choisissez les horaires, les praticiens et les soins, puis touchez « Ouvrir la réservation ».'}
           </p>
           {!publie && (
@@ -248,7 +248,7 @@ export default function ReglagesEnLigne({ etablissement, soins, praticiens, onMo
           <section>
             <TitreSection>Praticiens ouverts en ligne</TitreSection>
             <p className="spa-note" style={{ marginBottom: 6 }}>
-              Un horaire est proposé tant qu&apos;un praticien est libre. Le praticien reste modifiable ensuite.
+              Un horaire est proposé tant qu’un praticien est libre. Le praticien reste modifiable ensuite.
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', marginBottom: 10 }}>
               {praticiensConnus.map((x) => {
@@ -298,7 +298,7 @@ export default function ReglagesEnLigne({ etablissement, soins, praticiens, onMo
               </Champ>
             </div>
             <div style={{ marginTop: 14 }}>
-              <Champ label="Message d'accueil" htmlFor="en-ligne-message" aide="Affiché en haut de la page de réservation.">
+              <Champ label="Message d’accueil" htmlFor="en-ligne-message" aide="Affiché en haut de la page de réservation.">
                 <textarea id="en-ligne-message" style={{ ...st.zone, minHeight: 64 }} value={form.messageEnLigne} placeholder="Choisissez votre soin et votre moment, nous vous confirmons le rendez-vous par e-mail." onChange={(e) => set('messageEnLigne', e.target.value)} />
               </Champ>
             </div>
@@ -313,7 +313,7 @@ export default function ReglagesEnLigne({ etablissement, soins, praticiens, onMo
         <div className="spa-liaisons">
           <section>
             <TitreSection>Soins proposés en ligne</TitreSection>
-            {!soinsActifs.length && <p className="spa-note">Aucun soin. Ajoutez-les dans l&apos;onglet Carte des soins.</p>}
+            {!soinsActifs.length && <p className="spa-note">Aucun soin pour le moment. Vous pouvez ajouter vos soins dans l’onglet Carte des soins.</p>}
             {soinsActifs.map((x) => (
               <label key={x.id} style={{ ...st.caseLabel, alignItems: 'center' }}>
                 <input type="checkbox" checked={x.enLigne} onChange={() => basculerSoin(x)} style={{ ...st.case, margin: 0 }} />
@@ -337,7 +337,7 @@ export default function ReglagesEnLigne({ etablissement, soins, praticiens, onMo
                 <div style={{ flex: '1 1 220px', minWidth: 0 }}>
                   <b style={{ display: 'block', fontSize: 'var(--t3)', fontWeight: 'var(--g3)', overflowWrap: 'anywhere' }} data-no-translate>{lienPage.replace('https://', '')}</b>
                   <div className="spa-liaison-gestes" style={{ paddingTop: 4 }}>
-                    <Btn onClick={() => copier(lienPage, 'Lien copié.')}>
+                    <Btn onClick={() => copier(lienPage, 'Le lien a été copié.')}>
                       <Copy size={17} strokeWidth={1.75} aria-hidden="true" /> <span>Copier le lien</span>
                     </Btn>
                     <a href={apercu} target="_blank" rel="noreferrer" className="spa-contact">
@@ -363,7 +363,7 @@ export default function ReglagesEnLigne({ etablissement, soins, praticiens, onMo
               <div className="spa-liaison-gestes" style={{ columnGap: 22 }}>
                 <a href={lienGmail(mailWebmaster)} target="_blank" rel="noreferrer" className="spa-contact">Préparer l'e-mail dans Gmail</a>
                 <a href={lienMailto(mailWebmaster)} className="spa-contact">Autre messagerie</a>
-                <Btn onClick={() => copier(guide, 'Lien du guide copié.')} style={{ marginInline: -8 }}>Copier le lien du guide</Btn>
+                <Btn onClick={() => copier(guide, 'Le lien du guide a été copié.')} style={{ marginInline: -8 }}>Copier le lien du guide</Btn>
               </div>
             </div>
 
@@ -382,7 +382,7 @@ export default function ReglagesEnLigne({ etablissement, soins, praticiens, onMo
                 </div>
                 <BlocCode
                   titre="Bouton « Réserver un soin »"
-                  texte="Ouvre la réservation sans quitter votre site."
+                  texte="Vos clients peuvent réserver sans quitter votre site."
                   code={codeBouton(form.slug, couleur)}
                   onCopier={copier}
                 />

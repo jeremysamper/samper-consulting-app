@@ -121,14 +121,14 @@ function validationsFiches() {
     validation(3, { titre: 'Ingrédient', aide: 'Un ingrédient par ligne, avec son nom simple : Beurre, Farine, Œufs.' }),
     validation(4, {
       titre: 'Quantité', aide: 'En chiffres seulement, pour la recette entière. Virgule ou point pour les décimales.',
-      type: 'decimal', operateur: 'greaterThanOrEqual', formule: '0', erreur: 'Un nombre, sans unité : l\'unité va dans la colonne suivante.',
+      type: 'decimal', operateur: 'greaterThanOrEqual', formule: '0', erreur: 'Un nombre, sans unité : l’unité va dans la colonne suivante.',
     }),
     validation(5, {
       titre: 'Unité', aide: 'Choisissez dans la liste : g, kg, ml, cl, dl, L, pièce, cs, cc, pincée.',
-      type: 'list', formule: `"${UNITES_MODELE.join(',')}"`, erreur: 'Unité hors liste. Elle sera signalée à vérifier dans l\'aperçu.', style: 'warning',
+      type: 'list', formule: `"${UNITES_MODELE.join(',')}"`, erreur: 'Unité hors liste. Elle sera signalée à vérifier dans l’aperçu.', style: 'warning',
     }),
-    validation(6, { titre: 'Allergènes de l\'ingrédient', aide: `Sur la ligne de l'ingrédient, séparés par une virgule. L'app les réunit pour la fiche. Mots : ${MOTS_ALLERGENES}.` }),
-    validation(7, { titre: 'Étape', aide: 'Une étape par ligne, dans l\'ordre. Elles peuvent partager les lignes des ingrédients.' }),
+    validation(6, { titre: 'Allergènes de l\'ingrédient', aide: `Sur la ligne de l’ingrédient, séparés par une virgule. L’application les réunit pour la fiche. Mots : ${MOTS_ALLERGENES}.` }),
+    validation(7, { titre: 'Étape', aide: 'Une étape par ligne, dans l’ordre. Elles peuvent partager les lignes des ingrédients.' }),
   ];
   return `<dataValidations count="${v.length}">${v.join('')}</dataValidations>`;
 }
@@ -141,7 +141,7 @@ const EXEMPLE = [
   EN_TETE,
   ['Crème anglaise vanille', 'Sauces', 10, 'Lait entier', 500, 'ml', 'lactose', 'Porter le lait à frémissement avec la vanille fendue et grattée. Infuser 10 min.'],
   ['', '', '', 'Jaunes d\'œufs', 120, 'g', 'oeufs', 'Blanchir les jaunes avec le sucre.'],
-  ['', '', '', 'Sucre', 100, 'g', '', 'Verser le lait chaud sur les jaunes, remettre en casserole et cuire à 83 °C en remuant.'],
+  ['', '', '', 'Sucre', 100, 'g', '', 'Versez le lait chaud sur les jaunes. Remettez en casserole et cuisez à 83 °C en remuant.'],
   ['', '', '', 'Gousse de vanille', 1, 'pièce', '', 'Chinoiser, refroidir rapidement et réserver au froid.'],
   [],
   ['Tarte fine aux pommes', 'Desserts', 8, 'Pâte feuilletée', 250, 'g', 'gluten, lactose', 'Abaisser la pâte à 2 mm, détailler 8 disques de 12 cm et les piquer.'],
@@ -154,14 +154,14 @@ const MODE_EMPLOI = [
   ['Importer des fiches recettes'],
   [''],
   ['1. Remplissez la feuille « Fiches ». La feuille « Exemple » montre deux fiches remplies.'],
-  ['2. Écrivez le nom de la fiche dans la colonne Recette, une seule fois. Chaque ligne sans nom appartient à la fiche du dessus.'],
+  ['2. Inscrivez le nom une fois dans la colonne Recette. Les lignes sans nom complètent la fiche précédente.'],
   ['3. Sur cette première ligne, choisissez aussi la catégorie et le nombre de portions.'],
-  ['4. Une ligne par ingrédient : son nom, la quantité en chiffres, l\'unité de la liste.'],
+  ['4. Une ligne par ingrédient : son nom, la quantité en chiffres, l’unité de la liste.'],
   ['5. Les quantités sont celles de la recette entière, pour le nombre de portions indiqué.'],
-  ['6. Allergènes : ceux de l\'ingrédient, sur sa ligne, séparés par une virgule. L\'app les réunit pour toute la fiche.'],
-  ['7. Étape : une étape par ligne, dans l\'ordre. Elles peuvent partager les lignes des ingrédients.'],
-  ['8. Pour une autre fiche, écrivez son nom sur une nouvelle ligne. Une ligne vide entre deux fiches est permise.'],
-  ['9. Dans l\'app : Cartes & Recettes, Gérer, Importer des fiches. Choisissez la carte où ranger les fiches, relisez l\'aperçu, puis importez.'],
+  ['6. Séparez les allergènes de chaque ingrédient par des virgules sur sa ligne. Jouanet les regroupe par fiche.'],
+  ['7. Étape : une étape par ligne, dans l’ordre. Elles peuvent partager les lignes des ingrédients.'],
+  ['8. Pour changer de fiche, inscrivez son nom sur une nouvelle ligne. Vous pouvez laisser une ligne vide entre les fiches.'],
+  ['9. Ouvrez Cartes & Recettes › Gérer › Importer des fiches. Choisissez la carte, vérifiez l’aperçu et importez.'],
   [''],
   ['Catégories'],
   [CATEGORIES_REC.join(', ')],
@@ -172,7 +172,7 @@ const MODE_EMPLOI = [
   ['Allergènes'],
   [MOTS_ALLERGENES],
   [''],
-  ['Les fiches arrivent en brouillon. Une fiche qui porte déjà le nom d\'une fiche de l\'établissement est signalée et décochée dans l\'aperçu.'],
+  ['Vos fiches arrivent en brouillon. Si un nom existe déjà, Jouanet le signale et décoche la fiche.'],
 ];
 const TITRES_MODE_EMPLOI = new Set([0, 12, 15, 18]);
 

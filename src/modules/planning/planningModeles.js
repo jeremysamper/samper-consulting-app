@@ -100,8 +100,8 @@ export const refusModele = (m) => {
   const nom = String(m?.nom || '').trim();
   const pour = nom ? `Pour « ${nom} »` : 'Pour un modèle sans nom';
   const segments = m?.segments || [];
-  if (segments.some(s => !s?.debut || !s?.fin)) return `${pour}, indiquez l'heure de début et l'heure de fin.`;
-  if (segments.some(s => dureeMinutes(s.debut, s.fin) === 0)) return `${pour}, le début et la fin sont à la même heure. Changez l'une des deux.`;
+  if (segments.some(s => !s?.debut || !s?.fin)) return `${pour}, indiquez l’heure de début et l’heure de fin.`;
+  if (segments.some(s => dureeMinutes(s.debut, s.fin) === 0)) return `${pour}, le début et la fin sont à la même heure. Changez l’une des deux.`;
   return null;
 };
 

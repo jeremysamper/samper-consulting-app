@@ -24,7 +24,7 @@ const st = {
 };
 
 const MESSAGES = {
-  ajoutee: ['Vue enregistrée.', 'success'],
+  ajoutee: ['Votre vue a été enregistrée.', 'success'],
   remplacee: ['Vue mise à jour : ce nom existait déjà.', 'success'],
   pleine: ['Vingt vues au plus. Supprimez-en une avant de continuer.', 'warning'],
   sans_nom: ['Donnez un nom à la vue.', 'warning'],
@@ -49,7 +49,7 @@ export default function VuesNommees({ vues, vue, ecrire, ouvrir, onClose }) {
       return true;
     } catch (e) {
       console.error('[statistiques] vues nommées', e);
-      notify('La liste des vues n\'a pas pu être enregistrée. Réessayez.', 'error');
+      notify('Nous n’avons pas pu enregistrer la liste des vues. Réessayez dans un instant.', 'error');
       return false;
     }
   };
@@ -72,7 +72,7 @@ export default function VuesNommees({ vues, vue, ecrire, ouvrir, onClose }) {
 
   const supprimer = async (v) => {
     const w = getBrowserWindow();
-    if (w && !w.confirm('Supprimer cette vue enregistrée ? Les chiffres ne sont pas touchés.')) return;
+    if (w && !w.confirm('Voulez-vous supprimer cette vue enregistrée ? Les chiffres ne sont pas touchés.')) return;
     setEnCours(v.id);
     await ecrireListe(retirerVueNommee(vues, v.id), null);
     setEnCours(null);
@@ -91,7 +91,7 @@ export default function VuesNommees({ vues, vue, ecrire, ouvrir, onClose }) {
         </div>
       </div>
       <div data-stat-vues="">
-        {!vues.length ? <p className="phrase">Aucune vue enregistrée.</p> : (
+        {!vues.length ? <p className="phrase">Aucune vue n’a été enregistrée.</p> : (
           <p className="phrase"><span data-no-translate>{vues.length}</span> <span>sur</span> <span data-no-translate>{MAX_VUES}</span></p>
         )}
         {vues.map((v) => (renomme?.id === v.id ? (

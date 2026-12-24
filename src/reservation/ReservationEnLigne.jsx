@@ -113,14 +113,14 @@ export default function ReservationEnLigne() {
         prevenirParent('envoyee');
         return;
       }
-      dire(corps.error || 'La demande n\'a pas pu être envoyée. Réessayez.');
+      dire(corps.error || 'Nous n’avons pas pu envoyer la demande. Réessayez dans un instant.');
       // L'heure vient d'être prise : retour au choix du moment.
       if (statut === 409) {
         setHeure(null);
         allerA('moment', true);
       }
     } catch {
-      dire('Connexion impossible. Vérifiez votre réseau et réessayez.');
+      dire('Nous n’avons pas pu établir la connexion. Vérifiez votre réseau et réessayez.');
     } finally {
       setEnvoi(false);
     }
@@ -145,7 +145,7 @@ export default function ReservationEnLigne() {
         {etatChargement !== 'pret' && (
           <AvantPage
             etat={etatChargement}
-            ferme="La réservation en ligne n'est pas ouverte pour le moment. Contactez directement le spa pour prendre rendez-vous."
+            ferme="La réservation en ligne est fermée pour le moment. Vous pouvez prendre rendez-vous directement auprès du spa."
             onFermer={fermer}
           />
         )}
@@ -179,16 +179,16 @@ export default function ReservationEnLigne() {
                 {date ? (
                   <>
                     <div className="pub-bande">
-                      <h2 className="pub-titre">Quel jour{FINE}?</h2>
+                      <h2 className="pub-titre">Quel jour souhaitez-vous venir{FINE}?</h2>
                       <BandeJours infos={infos} date={date} onChoisir={choisirJour} />
                     </div>
                     <div className="pub-bande pub-bande--doux">
-                      <h2 className="pub-titre">{jourLong(date)}, à quelle heure{FINE}?</h2>
+                      <h2 className="pub-titre">{jourLong(date)}, à quelle heure souhaitez-vous venir{FINE}?</h2>
                       <div aria-live="polite">
                         <Heures
                           etat={creneaux.cle === `${soin.id}|${date}` ? creneaux.etat : 'attente'}
                           attente="Recherche des heures libres"
-                          vide="Plus de créneau libre ce jour-là."
+                          vide="Il ne reste plus de créneau libre ce jour-là. Choisissez une autre date."
                           suivant={jourSuivant(infos, date)}
                           onJour={choisirJour}
                           onReessayer={() => chargerCreneaux(soin.id, date)}
@@ -205,7 +205,7 @@ export default function ReservationEnLigne() {
                     </div>
                   </>
                 ) : (
-                  <p className="pub-bande pub-phrase">Aucun jour n'est ouvert à la réservation en ligne pour le moment. Contactez directement le spa.</p>
+                  <p className="pub-bande pub-phrase">La réservation en ligne est fermée. Appelez le spa pour réserver.</p>
                 )}
               </section>
             )}
@@ -223,7 +223,7 @@ export default function ReservationEnLigne() {
                     prefixe="r"
                     form={form}
                     refusDe={refusDe}
-                    aides={{ email: 'La confirmation vous sera envoyée ici.' }}
+                    aides={{ email: 'Nous vous enverrons la confirmation à cette adresse.' }}
                     onChange={(cle, valeur, id) => { setForm({ ...form, [cle]: valeur }); corriger(id); }}
                   />
                 </div>
@@ -236,8 +236,8 @@ export default function ReservationEnLigne() {
                   <label htmlFor="r-accord" className="pub-accord soin-accord">
                     <input id="r-accord" type="checkbox" checked={form.consentement} onChange={(e) => setForm({ ...form, consentement: e.target.checked })} />
                     <span>
-                      J'accepte de recevoir les nouvelles du spa et une attention le jour de mon anniversaire.
-                      <span className="soin-detail">Facultatif. Désinscription possible depuis chaque e-mail.</span>
+                      J’accepte les actualités du spa et une attention pour mon anniversaire.
+                      <span className="soin-detail">Ce choix est facultatif. Chaque e-mail me permet de me désinscrire.</span>
                     </span>
                   </label>
                   {form.consentement && (
@@ -257,7 +257,7 @@ export default function ReservationEnLigne() {
                       {envoi ? 'Envoi…' : 'Envoyer ma demande'}
                     </button>
                     <p className="pub-note">
-                      Paiement sur place. Vos coordonnées servent à gérer votre rendez-vous avec <span data-no-translate>{maison?.nom}</span>{form.consentement ? ' et à vous envoyer ses nouvelles' : ''}. Elles ne sont transmises à personne.
+                      Vous paierez sur place. Vos coordonnées servent à gérer votre rendez-vous avec <span data-no-translate>{maison?.nom}</span>{form.consentement ? ' et à vous envoyer ses actualités' : ''}. Nous ne les partageons pas.
                     </p>
                   </div>
                 </div>
@@ -270,10 +270,10 @@ export default function ReservationEnLigne() {
                 <div className="pub-bande">
                   <div className="pub-envoye">
                     <Coche />
-                    <h2>Demande envoyée</h2>
+                    <h2>Votre demande a été envoyée.</h2>
                   </div>
                   <p className="pub-phrase">
-                    Merci {form.prenom.trim()}. Le spa vous confirmera le rendez-vous par e-mail, à <strong className="soin-adresse" data-no-translate>{form.email.trim()}</strong>.
+                    Merci {form.prenom.trim()}. Le spa vous confirmera votre rendez-vous par e-mail à l’adresse <strong className="soin-adresse" data-no-translate>{form.email.trim()}</strong>.
                   </p>
                 </div>
                 {/* Le rendez-vous demandé, tel que le spa le notera. */}
@@ -283,7 +283,7 @@ export default function ReservationEnLigne() {
                     ['jour', 'Le', jourLong(date)],
                     ['heure', 'À', heure],
                     ['duree', 'Durée', dureeLisible(soin.dureeMin)],
-                    ...(formatPrix(soin.prix) ? [['prix', 'À régler sur place', formatPrix(soin.prix)]] : []),
+                    ...(formatPrix(soin.prix) ? [['prix', 'Vous réglerez sur place.', formatPrix(soin.prix)]] : []),
                     ['nom', 'Au nom de', `${form.prenom.trim()} ${form.nom.trim()}`, true],
                   ].map(([cle, libelle, valeur, brut]) => (
                     <div key={cle} className="pub-ligne">
@@ -308,7 +308,7 @@ export default function ReservationEnLigne() {
 // Les soins par famille, une ligne sur deux : ce que c'est à gauche, le prix et
 // la durée à droite. La ligne entière se touche.
 function ChoixSoin({ soins, onChoisir }) {
-  if (!soins.length) return <p className="pub-bande pub-phrase">Aucun soin n'est proposé en ligne pour le moment. Contactez directement le spa.</p>;
+  if (!soins.length) return <p className="pub-bande pub-phrase">Aucun soin n’est disponible en ligne pour le moment. Contactez le spa pour réserver.</p>;
   const familles = [...new Set(soins.map((x) => x.categorie || ''))];
   return (
     <section className="pub-entre" aria-label="Choisir un soin">

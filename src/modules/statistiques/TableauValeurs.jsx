@@ -95,7 +95,7 @@ export default function TableauValeurs({ tableau, libelleComparaison }) {
       {arrondis.map((a) => (
         <div key={a.id} style={st.note} data-stat-arrondi="">
           <span>Arrondi par taux :</span> <NomSerie s={a} /><span>, la somme des lignes diffère du total de</span>{' '}
-          <span data-no-translate style={{ fontFamily: 'var(--font-num)' }}>{nombreDe(Math.abs(a.ecart), a.unite)}</span>. <span>Le total est celui de l'écran d'origine.</span>
+          <span data-no-translate style={{ fontFamily: 'var(--font-num)' }}>{nombreDe(Math.abs(a.ecart), a.unite)}</span>. <span>Le total est celui de l’écran d’origine.</span>
         </div>
       ))}
     </div>

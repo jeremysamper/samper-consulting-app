@@ -63,7 +63,7 @@ function ActiviteForm({ activite, equipe, activites, aujourdhui, onClose }) {
   const champ = (k) => (ev) => setF((p) => ({ ...p, [k]: ev.target.value }));
   const enregistrer = async () => {
     setErreur('');
-    if (!f.titre.trim()) { setErreur('Le titre est obligatoire.'); return; }
+    if (!f.titre.trim()) { setErreur('Indiquez le titre pour continuer.'); return; }
     if (!f.jour || !f.debut || !f.fin || f.fin <= f.debut) { setErreur('La fin doit suivre le début.'); return; }
     setEnCours(true);
     const valeurs = {
@@ -84,7 +84,7 @@ function ActiviteForm({ activite, equipe, activites, aujourdhui, onClose }) {
     }
     setEnCours(false);
     if (res.error) { setErreur(res.error); return; }
-    notify(activite ? 'Activité modifiée.' : decalages.length > 1 ? `${decalages.length} activités créées.` : 'Activité créée.', 'success');
+    notify(activite ? 'L’activité a été modifiée.' : decalages.length > 1 ? `${decalages.length} activités créées.` : 'L’activité a été créée.', 'success');
     onClose();
   };
   return (
@@ -106,7 +106,7 @@ function ActiviteForm({ activite, equipe, activites, aujourdhui, onClose }) {
         <Champ label="Lieu"><input style={h.saisie} value={f.lieu} onChange={champ('lieu')} placeholder="Terrasse, spa, départ réception…" /></Champ>
         <Champ label="Début"><input type="time" style={h.saisie} value={f.debut} onChange={champ('debut')} /></Champ>
         <Champ label="Fin"><input type="time" style={h.saisie} value={f.fin} onChange={champ('fin')} /></Champ>
-        <Champ label="Places (vide = sans limite)"><input type="number" min="1" inputMode="numeric" style={h.saisie} value={f.places} onChange={champ('places')} /></Champ>
+        <Champ label="Nombre de places (laissez vide si vous ne fixez pas de limite)"><input type="number" min="1" inputMode="numeric" style={h.saisie} value={f.places} onChange={champ('places')} /></Champ>
         <Champ label="Prix par personne (CHF, 0 = inclus)"><input type="number" min="0" step="0.05" inputMode="decimal" style={h.saisie} value={f.prix} onChange={champ('prix')} /></Champ>
         {!activite && (
           <Champ label="Répéter">
@@ -125,7 +125,7 @@ function ActiviteForm({ activite, equipe, activites, aujourdhui, onClose }) {
       </div>
       <Case checked={!!f.inclusForfait} onChange={(ev) => setF((p) => ({ ...p, inclusForfait: ev.target.checked }))}>Incluse dans les forfaits</Case>
       {activite && (
-        <Case checked={!!f.annulee} onChange={(ev) => setF((p) => ({ ...p, annulee: ev.target.checked }))}>Activité annulée</Case>
+        <Case checked={!!f.annulee} onChange={(ev) => setF((p) => ({ ...p, annulee: ev.target.checked }))}>L’activité a été annulée.</Case>
       )}
       {erreur && <div style={h.erreur} role="alert">{erreur}</div>}
     </Fenetre>
@@ -179,7 +179,7 @@ function ActiviteFiche({ activite: a, sejours, inscriptions, chambres, peutGerer
       </div>
       {a.description && <div style={{ fontSize: 14, color: 'var(--text)', lineHeight: 1.45 }} data-no-translate>{a.description}</div>}
 
-      {!mesInscriptions.length && <p className="phrase">Personne n'est encore inscrit.</p>}
+      {!mesInscriptions.length && <p className="phrase">Personne n’est encore inscrit.</p>}
       {mesInscriptions.length > 0 && (
         <GroupeListe className="fenetre-bandes" titre="Inscrits">
           {mesInscriptions.map((i) => (
@@ -189,14 +189,14 @@ function ActiviteFiche({ activite: a, sejours, inscriptions, chambres, peutGerer
               droite={i.statut === 'inscrit' ? null : <Puce ton={tonDe(STATUTS_INSCRIPTION, i.statut)}>{libelleDe(STATUTS_INSCRIPTION, i.statut)}</Puce>}
               geste={(
                 <>
-                  {i.statut === 'inscrit' && <Btn variant="success" onClick={() => lancer(() => inscriptions.modifier(i.id, { statut: 'present' }), 'Présence notée.')} disabled={enCours}>Présent</Btn>}
+                  {i.statut === 'inscrit' && <Btn variant="success" onClick={() => lancer(() => inscriptions.modifier(i.id, { statut: 'present' }), 'Votre présence a été notée.')} disabled={enCours}>Présent</Btn>}
                   {i.statut !== 'annule' && (
-                    <button type="button" className="picto" aria-label="Annuler l'inscription" title="Annuler l'inscription" disabled={enCours} onClick={() => lancer(() => inscriptions.modifier(i.id, { statut: 'annule' }), 'Inscription annulée.')}>
+                    <button type="button" className="picto" aria-label="Annuler l’inscription" title="Annuler l’inscription" disabled={enCours} onClick={() => lancer(() => inscriptions.modifier(i.id, { statut: 'annule' }), 'Votre inscription a été annulée.')}>
                       <X size={18} strokeWidth={1.75} aria-hidden="true" />
                     </button>
                   )}
                   {i.statut === 'annule' && peutGerer && (
-                    <button type="button" className="picto picto--danger" aria-label="Supprimer l'inscription" title="Supprimer l'inscription" disabled={enCours} onClick={() => lancer(() => inscriptions.supprimer(i.id), 'Inscription supprimée.')}>
+                    <button type="button" className="picto picto--danger" aria-label="Supprimer l’inscription" title="Supprimer l’inscription" disabled={enCours} onClick={() => lancer(() => inscriptions.supprimer(i.id), 'Votre inscription a été supprimée.')}>
                       <Trash2 size={18} strokeWidth={1.75} aria-hidden="true" />
                     </button>
                   )}
@@ -259,11 +259,11 @@ function Pointage({ sejours, chambres, forfaits, droits, consommations, activite
     <div className="pile" data-pointage-activites="">
       <div className="pile-tete">
         <ChampRecherche
-          value={texte} onChange={(v) => { setTexte(v); setSejourId(null); }} placeholder="Numéro de bracelet ou nom de l'hôte" autoFocus
+          value={texte} onChange={(v) => { setTexte(v); setSejourId(null); }} placeholder="Numéro de bracelet ou nom de l’hôte" autoFocus
           style={{ flex: '1 1 260px', maxWidth: 440 }}
         />
       </div>
-      {!sejour && !proposes.length && <Vide>{texte ? 'Aucun séjour actif ne correspond.' : 'Aucun séjour en cours. Cherchez par bracelet ou par nom.'}</Vide>}
+      {!sejour && !proposes.length && <Vide>{texte ? 'Nous n’avons trouvé aucun séjour en cours qui corresponde à votre recherche.' : 'Aucun séjour en cours. Vous pouvez rechercher un hôte par son bracelet ou par son nom.'}</Vide>}
       {!sejour && proposes.length > 0 && (
         <GroupeListe titre={<Compte titre={texte ? 'Séjours trouvés' : 'En maison'} n={proposes.length} />}>
           {proposes.slice(0, 60).map((s) => (
@@ -299,7 +299,7 @@ function Pointage({ sejours, chambres, forfaits, droits, consommations, activite
             </div>
             {erreur && <p className="phrase" data-ton="danger" role="alert">{erreur}</p>}
           </section>
-          {forfait && !etats.length && <Vide>Ce forfait n'a pas encore de droits.</Vide>}
+          {forfait && !etats.length && <Vide>Ce forfait n’a pas encore de droits.</Vide>}
           {forfait && etats.length > 0 && (
             <GroupeListe titre="Droits du forfait">
               {etats.map((e) => (
@@ -309,8 +309,8 @@ function Pointage({ sejours, chambres, forfaits, droits, consommations, activite
                     <>
                       <span>{libelleDe(CATEGORIES_DROIT, e.droit.categorie)}</span>
                       {e.droit.quantiteParSejour != null && <>, <span data-no-translate>{e.surSejour} / {e.droit.quantiteParSejour}</span> <span>sur le séjour</span></>}
-                      {e.droit.quantiteParJour != null && <>, <span data-no-translate>{e.surJour} / {e.droit.quantiteParJour}</span> <span>aujourd'hui</span></>}
-                      {e.droit.quantiteParSejour == null && e.droit.quantiteParJour == null && <>, <span>sans limite</span>{e.surJour ? <>, <span data-no-translate>{e.surJour}</span> <span>aujourd'hui</span></> : null}</>}
+                      {e.droit.quantiteParJour != null && <>, <span data-no-translate>{e.surJour} / {e.droit.quantiteParJour}</span> <span>aujourd’hui</span></>}
+                      {e.droit.quantiteParSejour == null && e.droit.quantiteParJour == null && <>, <span>sans limite</span>{e.surJour ? <>, <span data-no-translate>{e.surJour}</span> <span>aujourd’hui</span></> : null}</>}
                     </>
                   )}
                   droite={e.epuise ? <Puce ton="danger">Épuisé</Puce> : null}
@@ -331,7 +331,7 @@ function Pointage({ sejours, chambres, forfaits, droits, consommations, activite
               ))}
             </GroupeListe>
           )}
-          {!miennes.length && <Vide>Aucune activité pointée aujourd&apos;hui.</Vide>}
+          {!miennes.length && <Vide>Aucune activité n’a été pointée aujourd’hui.</Vide>}
           {miennes.length > 0 && (
             <GroupeListe titre={<Compte titre="Pointé aujourd'hui" n={miennes.length} />}>
               {miennes.map((c) => (
@@ -339,7 +339,7 @@ function Pointage({ sejours, chambres, forfaits, droits, consommations, activite
                   key={c.id} brut titre={`${c.libelle}${c.quantite !== 1 ? ` x ${c.quantite}` : ''}`} data-consommation={c.id}
                   detail={<span data-no-translate>{[heureZurich(c.at), nomPersonne(c.par)].filter(Boolean).join(', ')}</span>}
                   geste={peutGerer ? (
-                    <button type="button" className="picto picto--danger" aria-label="Retirer ce pointage" title="Retirer ce pointage" onClick={async () => { const r = await consommations.supprimer(c.id); if (r.error) setErreur(r.error); else notify('Consommation retirée.', 'success'); }}>
+                    <button type="button" className="picto picto--danger" aria-label="Retirer ce pointage" title="Retirer ce pointage" onClick={async () => { const r = await consommations.supprimer(c.id); if (r.error) setErreur(r.error); else notify('La consommation a été retirée.', 'success'); }}>
                       <Trash2 size={18} strokeWidth={1.75} aria-hidden="true" />
                     </button>
                   ) : null}
@@ -398,9 +398,9 @@ export default function Activites({ user, etablissement }) {
   const loupe = <SearchToggle value={recherche} onChange={setRecherche} placeholder="Titre, lieu…" />;
 
   const tuiles = [
-    { id: 'programme', libelle: 'Programme', Icone: CalendarDays, etat: <>{enNombre(duJour.length, 'activité aujourd\'hui', 'activités aujourd\'hui', 'Aucune activité aujourd\'hui')}{duJour.length > 0 && <>, {enNombre(inscritsDuJour, 'inscrit', 'inscrits', 'aucun inscrit')}</>}</>, onClick: () => { setJour(aujourdhui); setEcran('programme'); } },
+    { id: 'programme', libelle: 'Programme', Icone: CalendarDays, etat: <>{enNombre(duJour.length, 'activité aujourd\'hui', 'activités aujourd\'hui', 'Vous n’avez aucune activité aujourd’hui.')}{duJour.length > 0 && <>{inscritsDuJour ? ', ' : '. '}{enNombre(inscritsDuJour, 'inscrit', 'inscrits', 'Vous n’avez aucun inscrit.')}</>}</>, onClick: () => { setJour(aujourdhui); setEcran('programme'); } },
     { id: 'nouvelle', libelle: 'Nouvelle activité', Icone: Plus, visible: peutGerer, onClick: () => setForm({ activite: null }) },
-    { id: 'pointage', libelle: 'Pointer une consommation', Icone: ScanLine, etat: enNombre(pointagesDuJour, 'pointage aujourd\'hui', 'pointages aujourd\'hui', 'Aucun pointage aujourd\'hui'), onClick: () => setEcran('pointage') },
+    { id: 'pointage', libelle: 'Pointer une consommation', Icone: ScanLine, etat: enNombre(pointagesDuJour, 'pointage aujourd\'hui', 'pointages aujourd\'hui', 'Vous n’avez aucun pointage aujourd’hui.'), onClick: () => setEcran('pointage') },
   ];
 
   const ligneActivite = (a, quand = null) => {
@@ -423,11 +423,11 @@ export default function Activites({ user, etablissement }) {
   };
 
   const etatLecture = activites.status === 'absent' ? 'Les activités ne sont pas encore activées sur la base de données.'
-    : activites.status === 'error' ? 'Les activités n\'ont pas pu être lues. Nouvel essai en cours…' : null;
+    : activites.status === 'error' ? 'Nous n’avons pas pu récupérer les activités. Nouvel essai en cours…' : null;
 
   return (
     <section className="activites" style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0, maxWidth: '100%' }}>
-      {!etabId && <Vide>Aucun établissement sélectionné.</Vide>}
+      {!etabId && <Vide>Choisissez un établissement pour continuer.</Vide>}
       {etabId && ecran === ECRAN_ACCUEIL && (
         <PageHotel>
           <div className="pile-tete"><OngletsHotel page="activites" user={user} etablissement={etablissement} /></div>
@@ -435,12 +435,12 @@ export default function Activites({ user, etablissement }) {
             <BandeCouleurs data-hotel-couleurs="">
               <CarteCouleur
                 ton="soleil" titre="Inscrits" sous="Sept prochains jours" valeur={inscritsSemaine} unite={inscritsSemaine > 1 ? 'inscrits' : 'inscrit'}
-                vide={inscritsSemaine ? null : 'Aucun inscrit dans les sept prochains jours.'}
+                vide={inscritsSemaine ? null : 'Vous n’avez aucun inscrit dans les sept prochains jours.'}
                 barres={{ valeurs: inscritsParJour, libelles: semaine.map((d) => jourAbrege(d, aujourdhui)), fort: 0 }}
                 onOuvrir={() => setEcran('programme')} libelleOuvrir="Ouvrir le programme"
               />
               <CarteCouleur
-                titre="Aujourd'hui" vide={duJour.length ? null : 'Aucune activité aujourd\'hui.'} onOuvrir={() => setEcran('programme')} libelleOuvrir="Ouvrir le programme"
+                titre="Aujourd'hui" vide={duJour.length ? null : 'Vous n’avez aucune activité aujourd’hui.'} onOuvrir={() => setEcran('programme')} libelleOuvrir="Ouvrir le programme"
                 lignes={duJour.slice(0, 4).map((a) => ({
                   id: a.id, titre: <span data-no-translate>{a.titre}</span>,
                   detail: <span data-no-translate>{heureZurich(a.debut)}{a.lieu ? `, ${a.lieu}` : ''}</span>,
@@ -491,7 +491,7 @@ export default function Activites({ user, etablissement }) {
           >
             {!telephone && loupe}
           </NavPeriode>
-          {choisies.length ? <Liste>{choisies.map((a) => ligneActivite(a))}</Liste> : <Vide>Aucune activité ce jour.</Vide>}
+          {choisies.length ? <Liste>{choisies.map((a) => ligneActivite(a))}</Liste> : <Vide>Vous n’avez pas d’activité prévue à cette date.</Vide>}
           {aVenir.length > 0 && (
             <>
               <div style={h.sousTitre}>Sept prochains jours</div>

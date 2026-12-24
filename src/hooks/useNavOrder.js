@@ -72,7 +72,7 @@ export function useNavOrder() {
 
   const save = React.useCallback(async (nextOrder) => {
     const db = dbService.getDb();
-    if (!db?.setSetting) throw new Error('Connexion indisponible');
+    if (!db?.setSetting) throw new Error('La connexion n’est pas disponible pour le moment.');
     const clean = parseNavOrder(nextOrder);
     await db.setSetting(SETTING_KEY, clean ? JSON.stringify(clean) : '');
     setOrder(clean);

@@ -36,7 +36,7 @@ const ALLERGIES = {
   demain: { midi: 'Allergies de demain midi', soir: 'Allergies de demain soir' },
 };
 const ECHEANCES = {
-  retard: ['danger', 'En retard'], aujourdhui: ['alerte', "Pour aujourd'hui"], demain: ['info', 'Pour demain'],
+  retard: ['danger', 'En retard'], aujourdhui: ['alerte', "Pour aujourd’hui"], demain: ['info', 'Pour demain'],
 };
 const dateLongue = (iso) => new Intl.DateTimeFormat('fr-CH', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${iso}T12:00:00Z`));
 
@@ -101,7 +101,7 @@ export default function Cuisine({ user, etablissement, peut, active, tete }) {
     } catch (err) {
       enRoute.current.delete(item.id);
       setGestes(({ [item.id]: _, ...reste }) => reste);
-      notify(messageErreur(err, 'mise en place', 'Mise à jour impossible.'), 'error');
+      notify(messageErreur(err, 'mise en place', 'Nous n’avons pas pu terminer la mise à jour.'), 'error');
     }
   };
   const postes = React.useMemo(() => miseEnPlaceParPoste(
@@ -136,7 +136,7 @@ export default function Cuisine({ user, etablissement, peut, active, tete }) {
 
   const cartePasse = avecPasse && (
     <Carte titre="Au passe" className="esp-bons" compte={bons.length || null} etat={etatDesLectures(passe.status)} onReessayer={passe.reload}
-      vide={bons.length ? null : 'Aucun bon en cours.'} onOuvrir={() => allerA('kds')} libelleOuvrir="Ouvrir le passe">
+      vide={bons.length ? null : 'Vous n’avez aucun bon en cours.'} onOuvrir={() => allerA('kds')} libelleOuvrir="Ouvrir le passe">
       <Liste>
         {bons.slice(0, 8).map((b) => (
           <Ligne key={b.cle} titre={<><span>Table</span> <span data-no-translate="">{b.tableNo || '-'}</span></>}
@@ -167,17 +167,17 @@ export default function Cuisine({ user, etablissement, peut, active, tete }) {
 
       <div className="bandeaux">
         {(avecResas || avecGroupes || avecPensions) && (etatCouverts === 'erreur' ? (
-          <Carte titre="Nombre de couverts" etat="erreur" echec="Les couverts n'ont pas pu être lus." data-accueil="couverts"
+          <Carte titre="Nombre de couverts" etat="erreur" echec="Nous n’avons pas pu récupérer le nombre de couverts." data-accueil="couverts"
             onReessayer={() => { resas.reload(); groupes.reload(); recap.reload?.(); }} />
         ) : (
           <BandeauChiffres aria-label="Nombre de couverts" data-accueil="couverts" chiffres={chiffres} enLecture={compteEnLecture}
-            note={avecPensions && !pensionsLues && !compteEnLecture ? 'Les hôtes en pension ne sont pas comptés ici.' : null} />
+            note={avecPensions && !pensionsLues && !compteEnLecture ? 'Les hôtes en pension ne sont pas inclus dans ce total.' : null} />
         ))}
         {(voitGroupes || allergies.length > 0) && (
           <div className="paire">
             {voitGroupes && (
               <Carte titre="Groupes attendus" compte={couverts.nbGroupes || null} etat={etatDesLectures(groupes.status)} onReessayer={groupes.reload}
-                vide={couverts.listeGroupes.length ? null : 'Aucun groupe à ce service.'} onOuvrir={() => allerA('groupes')} libelleOuvrir="Ouvrir les groupes">
+                vide={couverts.listeGroupes.length ? null : 'Vous n’attendez aucun groupe pour ce service.'} onOuvrir={() => allerA('groupes')} libelleOuvrir="Ouvrir les groupes">
                 <Liste>
                   {couverts.listeGroupes.map((g) => (
                     <Ligne key={g.id} repere={g.heure || '-'} titre={<span data-no-translate="">{g.nom}</span>}
@@ -191,7 +191,7 @@ export default function Cuisine({ user, etablissement, peut, active, tete }) {
               </Carte>
             )}
             {allergies.length > 0 && (
-              <Carte titre={ALLERGIES[quand][service]} compte={allergies.length} onOuvrir={ouvrirSi(peut('repas'), () => allerA('repas'))} libelleOuvrir="Ouvrir les repas de l'hôtel" data-accueil="allergies">
+              <Carte titre={ALLERGIES[quand][service]} compte={allergies.length} onOuvrir={ouvrirSi(peut('repas'), () => allerA('repas'))} libelleOuvrir="Ouvrir les repas de l’hôtel" data-accueil="allergies">
                 <Liste>
                   {allergies.map((a) => (
                     <Ligne key={a.id} titre={a.label} detail={a.lignes.some((l) => l.numero) ? <><span>Chambres :</span> <span data-no-translate="">{a.lignes.map((l) => l.numero).filter(Boolean).join(', ')}</span></> : null}
@@ -204,9 +204,9 @@ export default function Cuisine({ user, etablissement, peut, active, tete }) {
         )}
         {avecMep && (
           <Carte titre="Mise en place" etat={etatDesLectures(mep.status)} onReessayer={mep.reload} data-accueil="mise-en-place"
-            vide={postes.length ? null : 'Aucune liste de mise en place pour ce jour.'} onOuvrir={() => allerA('mep')} libelleOuvrir="Ouvrir la mise en place">
+            vide={postes.length ? null : 'Vous n’avez pas encore de liste de mise en place pour ce jour.'} onOuvrir={() => allerA('mep')} libelleOuvrir="Ouvrir la mise en place">
             <p className="esp-muet" data-mep-reste="" style={{ marginBottom: 12 }}>
-              {reste > 0 ? <><span>Reste à faire :</span> <Nombre>{reste}</Nombre></> : 'Tout est prêt.'}
+              {reste > 0 ? <><span>Il vous reste à faire</span> <Nombre>{reste}</Nombre></> : 'Tout est prêt.'}
             </p>
             <div className="esp-postes">
               {postes.map((p) => (
@@ -222,7 +222,7 @@ export default function Cuisine({ user, etablissement, peut, active, tete }) {
                         <button type="button" className="esp-liste-nom" onClick={() => allerA('mep', { listeId: l.id })}>
                           <span>{l.nom}</span>{e && <Etat ton={e[0]}>{e[1]}</Etat>}
                         </button>
-                        {!l.items.length && <p className="esp-muet">Aucune préparation dans cette liste.</p>}
+                        {!l.items.length && <p className="esp-muet">Votre liste ne contient encore aucune préparation.</p>}
                         <Liste>
                           {l.items.map((i) => (
                             <LignePreparation key={i.id} item={i} modifiable={peutEcrire}
@@ -252,7 +252,7 @@ function LignePreparation({ item, modifiable, onCocher, onQuantite }) {
     setSaisie(null);
     if (saisie == null) return;
     const n = texte === '' ? null : Number(texte);
-    if (n != null && (!Number.isFinite(n) || n < 0)) { notify('Quantité non valable.', 'warning'); return; }
+    if (n != null && (!Number.isFinite(n) || n < 0)) { notify('Vérifiez la quantité saisie.', 'warning'); return; }
     if (n !== (item.quantite ?? null)) onQuantite(n);
   };
   return (

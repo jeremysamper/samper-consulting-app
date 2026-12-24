@@ -62,7 +62,7 @@ export const libelleGenre = (g) => GENRES_JOURNAL[g] || g;
 function feuilleSynthese(r, { noShow = null } = {}) {
   const s = r.synthese;
   const rangs = [
-    rang(['Chiffre d\'affaires TVA comprise', s.ttc, 'ventes moins annulations'], true),
+    rang(['Chiffre d’affaires TVA comprise', s.ttc, 'ventes moins annulations'], true),
     rang(['Chiffre d\'affaires hors TVA', s.ht, '']),
     rang(['TVA', s.tva, '']),
     ...s.parTaux.map((t) => rang([`   dont ${String(t.taux).replace('.', ',')} %`, t.ttc, `hors TVA ${t.ht.toFixed(2)}, TVA ${t.tva.toFixed(2)}`])),
@@ -82,7 +82,7 @@ function feuilleSynthese(r, { noShow = null } = {}) {
     dateCH(j.jour), j.ttc,
     j.provisoire ? 'provisoire : jour non clôturé' : `clôture n° ${j.cloture.numero}`,
   ])));
-  if (r.provisoire) rangs.push(vide(), rang([`Rapport provisoire : ${nb(r.provisoires.length, 'jour n\'est pas clôturé', 'jours ne sont pas clôturés')} (${r.provisoires.map(dateCH).join(', ')}).`, null, null], true));
+  if (r.provisoire) rangs.push(vide(), rang([`Rapport provisoire : ${nb(r.provisoires.length, 'jour n’est pas clôturé', 'jours ne sont pas clôturés')} (${r.provisoires.map(dateCH).join(', ')}).`, null, null], true));
   return { id: 'synthese', nom: 'Synthèse', fichier: 'synthese.csv', colonnes: [T('Rubrique', 44), M('Valeur', 16), T('Détail', 60)], rangs };
 }
 
@@ -90,7 +90,7 @@ function feuilleMoyens(r) {
   const m = r.moyens;
   const rangs = m.lignes.map((l) => rang([l.nom, l.nombre, l.ventes, l.annulations ? -l.annulations : 0, l.net, l.pourboires]));
   rangs.push(rang(['Total', null, null, null, m.net, m.pourboires], true));
-  rangs.push(vide(), rang(['Écarts d\'arrondi aux 5 centimes', null, null, null, m.arrondis, null]));
+  rangs.push(vide(), rang(['Écarts d’arrondi aux 5 centimes', null, null, null, m.arrondis, null]));
   if (r.ecartsCaisse) {
     rangs.push(vide(), rang(['Écarts de caisse des clôtures', null, null, null, r.ecartsCaisse.total, null], true));
     r.ecartsCaisse.lignes.forEach((e) => rangs.push(rang([
@@ -163,7 +163,7 @@ function feuilleServices(r) {
   rangs.push(rang(['Total', nb(r.services.length, 'service', 'services'), s.tickets, s.annulations, s.couverts, s.ttc, null, null], true));
   return {
     id: 'services', nom: 'Services', fichier: 'services.csv',
-    colonnes: [T('Date', 11), T('Service', 9), M('Tickets', 9), M('Annulations', 11), M('Couverts', 9), M('Chiffre TTC'), M('Durée moyenne d\'une table (min)', 14), T('État', 11)],
+    colonnes: [T('Date', 11), T('Service', 9), M('Tickets', 9), M('Annulations', 11), M('Couverts', 9), M('Chiffre TTC'), M('Durée moyenne d’une table (min)', 14), T('État', 11)],
     rangs,
   };
 }
@@ -414,15 +414,15 @@ export function feuillesDossier({ donnees, rapport }) {
 // Le résultat du contrôle de la chaîne d'intégrité, en clair.
 export function texteIntegrite(chaine, { etablissement = '', date = new Date() } = {}) {
   const lignes = [
-    `Contrôle de la chaîne d'intégrité de la caisse${etablissement ? `, ${etablissement}` : ''}`,
-    `Contrôle lancé le ${dateHeureCH(chaine?.verifie_at || date.toISOString())} (heure de Zurich), à la date de l'export.`,
+    `Contrôle de la chaîne d’intégrité de la caisse${etablissement ? `, ${etablissement}` : ''}`,
+    `Contrôle lancé le ${dateHeureCH(chaine?.verifie_at || date.toISOString())} (heure de Zurich), à la date de l’export.`,
     '',
   ];
   if (!chaine) {
-    lignes.push('Le contrôle n\'a pas pu être lancé : résultat absent de ce dossier.');
+    lignes.push('Nous n’avons pas pu lancer le contrôle : résultat absent de ce dossier.');
   } else {
     lignes.push(
-      chaine.ok ? 'Résultat : chaîne intacte. Aucune pièce n\'a été modifiée depuis son scellement.' : 'Résultat : la chaîne est rompue. Une pièce a été modifiée ou manque.',
+      chaine.ok ? 'Résultat : chaîne intacte. Aucune pièce n’a été modifiée depuis son scellement.' : 'Résultat : la chaîne est rompue. Une pièce a été modifiée ou manque.',
       `Maillons contrôlés : ${chaine.maillons ?? ''}`,
       `Tickets numérotés : ${chaine.tickets ?? ''}`,
       `Annulations : ${chaine.annulations ?? ''}`,
@@ -431,7 +431,7 @@ export function texteIntegrite(chaine, { etablissement = '', date = new Date() }
     );
     (chaine.defauts || []).forEach((d) => lignes.push(`Défaut : ${[d.piece, d.raison].filter(Boolean).join(' : ')}`));
   }
-  lignes.push('', 'Le contrôle porte sur toute la caisse de l\'établissement, pas seulement sur la période exportée.');
+  lignes.push('', 'Le contrôle couvre toute la caisse, y compris les jours hors de la période exportée.');
   return `${lignes.join('\r\n')}\r\n`;
 }
 
@@ -444,23 +444,23 @@ export function texteLisezMoi({ rapport, etablissement = '', date = new Date() }
     `Période : du ${dateCH(p.debut)} au ${dateCH(p.fin)}. Dossier produit le ${dateHeureCH(date.toISOString())} (heure de Zurich).`,
     '',
     'Contenu',
-    '- journal-des-ventes.csv : par jour clôturé et par taux de TVA, ventes, annulations et net (TTC, hors TVA, TVA).',
+    '- journal-des-ventes.csv · Ventes, annulations et net par jour clôturé et taux de TVA. Détail TTC, hors TVA et TVA.',
     '- encaissements.csv : par jour clôturé et par moyen de paiement, pourboires à part.',
-    '- clotures.csv : chaque clôture de caisse, avec le comptage des espèces, l\'écart de caisse et son empreinte.',
+    '- clotures.csv · Chaque clôture avec le comptage des espèces, l’écart et l’empreinte.',
     '- journal-des-tickets.csv : chaque ticket numéroté (numéro, date, total, taux, moyen, état).',
     '- annulations.csv : chaque annulation, avec son auteur et son motif.',
-    ...(rapport.bons ? ["- bons-cadeaux.csv : bons vendus, dépensés et remboursés, au jour d'exploitation, et leur solde en circulation à la fin."] : []),
-    '- integrite.txt : le résultat du contrôle de la chaîne d\'intégrité à la date de l\'export.',
+    ...(rapport.bons ? ['- bons-cadeaux.csv · Ventes, utilisations et remboursements par jour d’exploitation. Solde en circulation en fin de période.'] : []),
+    '- integrite.txt : le résultat du contrôle de la chaîne d’intégrité à la date de l’export.',
     '- dossier-caisse.xlsx : les mêmes tableaux dans un classeur.',
     '- synthese.pdf : la synthèse de la période.',
     '',
     'Règles',
-    '- Montants en francs suisses, TVA comprise sauf mention. La TVA d\'un taux est la somme des TVA de chaque ticket, arrondie au centime par ticket.',
-    '- Une annulation est une écriture inverse dans la clôture du jour de l\'annulation ; le ticket garde son numéro.',
-    '- Une clôture complémentaire recompte les espèces d\'un jour : elle ne s\'additionne jamais aux ventes.',
-    '- Les tickets du mode test n\'ont pas de numéro et ne figurent nulle part dans ce dossier.',
-    '- Les pourboires sont saisis à part : ni dans le chiffre d\'affaires, ni dans la base de TVA.',
-    ...(rapport.bons ? ["- La vente d'un bon cadeau n'est pas un ticket : c'est une dette de la maison, hors chiffre d'affaires. Un bon qui paie un ticket figure dans encaissements.csv sous « Bon cadeau », et la TVA est celle du ticket."] : []),
+    '- Montants en francs suisses, TVA comprise sauf indication contraire. Pour chaque taux, la TVA est arrondie au centime par ticket, puis additionnée.',
+    '- L’annulation inverse l’écriture dans la clôture du jour où vous annulez. Le ticket garde son numéro.',
+    '- Une clôture complémentaire recompte les espèces du jour sans augmenter les ventes.',
+    '- Les tickets de test n’ont pas de numéro et sont exclus du dossier.',
+    '- Les pourboires sont séparés du chiffre d’affaires et de la base de TVA.',
+    ...(rapport.bons ? ['- À la vente, le bon cadeau crée une dette, hors chiffre d’affaires et sans ticket. À l’utilisation, retrouvez-le sous « Bon cadeau » dans encaissements.csv. La TVA du ticket s’applique.'] : []),
     '',
   ];
   if (rapport.provisoire) {
@@ -469,22 +469,22 @@ export function texteLisezMoi({ rapport, etablissement = '', date = new Date() }
     lignes.push('Tous les jours de vente de la période sont clôturés.', '');
   }
   if (ecarts.length) {
-    lignes.push('Attention : le net recalculé depuis les tickets diffère du net figé par la clôture pour les jours suivants.');
+    lignes.push('Pour les jours suivants, le net des tickets diffère du montant arrêté à la clôture.');
     ecarts.forEach((j) => lignes.push(`- ${dateCH(j.jour)} : écart de ${j.ecartCloture.toFixed(2)}`));
     lignes.push('');
   }
   if (saisis.length) {
-    lignes.push('Jours où la Comptabilité de l\'app retient une saisie à la main à la place du chiffre de la caisse :');
+    lignes.push('Jours où Comptabilité utilise votre saisie manuelle au lieu du montant en caisse');
     saisis.forEach((j) => lignes.push(`- ${dateCH(j.jour)} : saisi ${nombre(j.comptabiliteTtc).toFixed(2)}, caisse ${j.ttc.toFixed(2)}`));
     lignes.push('');
   }
   lignes.push(
-    `${rapport.bons ? 'Trois points ne sont pas confirmés' : 'Deux points ne sont pas confirmés'} par un texte fédéral lu pour ce dossier et restent à valider par la fiduciaire :`,
-    '- le traitement TVA des pourboires (ici hors chiffre d\'affaires et hors base de TVA) ;',
-    ...(rapport.bons ? ['- le traitement des bons cadeaux (ici une dette à la vente, la TVA due quand le bon paie un ticket) ;'] : []),
-    '- l\'arrondi aux 5 centimes des paiements en espèces (ici porté à part, en écart d\'arrondi).',
+    `Les textes fédéraux consultés ne confirment pas ces ${rapport.bons ? 'trois' : 'deux'} points. Faites-les valider par la fiduciaire.`,
+    '- le traitement TVA des pourboires (ici hors chiffre d’affaires et hors base de TVA) ;',
+    ...(rapport.bons ? ['- Les bons cadeaux sont ici traités comme une dette à la vente. La TVA intervient au paiement du ticket avec le bon.'] : []),
+    '- l’arrondi aux 5 centimes des paiements en espèces (ici porté à part, en écart d’arrondi).',
     '',
-    'Ce dossier prépare les chiffres et les pièces. Il ne tient pas les comptes et n\'établit pas le décompte TVA officiel.',
+    'Ce dossier rassemble les chiffres et les pièces. La tenue des comptes et le décompte officiel de TVA restent à faire.',
   );
   return `${lignes.join('\r\n')}\r\n`;
 }

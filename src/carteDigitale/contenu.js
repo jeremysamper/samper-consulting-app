@@ -163,12 +163,12 @@ export function validerContenu(contenu) {
   const err = (chemin, message) => erreurs.push({ chemin, message });
 
   if (!estObjet(contenu)) {
-    err('', 'Le contenu de la carte est illisible.');
+    err('', 'Nous n’avons pas pu lire ce contenu de la carte.');
     return { ok: false, erreurs };
   }
-  clesEnTrop(contenu, CLES.racine).forEach((k) => err(k, `Champ inconnu « ${k} » : il n'a pas sa place dans une carte.`));
+  clesEnTrop(contenu, CLES.racine).forEach((k) => err(k, `Champ inconnu « ${k} » : il n’a pas sa place dans une carte.`));
   if (!Array.isArray(contenu.volets)) {
-    err('volets', 'La carte n\'a pas de liste de volets.');
+    err('volets', 'La carte n’a pas de liste de volets.');
     return { ok: false, erreurs };
   }
   if (contenu.volets.length > LIMITES.volets) err('volets', `Une carte compte ${LIMITES.volets} volets au plus.`);
@@ -213,7 +213,7 @@ export function validerContenu(contenu) {
         if (article.plat_id !== null && article.plat_id !== undefined && (typeof article.plat_id !== 'string' || !article.plat_id || longueur(article.plat_id) > 200)) {
           err(`${ca}.plat_id`, `${ica} : le plat lié est invalide.`);
         }
-        if (!nonBlanc(article.nom)) err(`${ca}.nom`, `${ica} : donnez un nom à l'article.`);
+        if (!nonBlanc(article.nom)) err(`${ca}.nom`, `${ica} : donnez un nom à l’article.`);
         else if (longueur(article.nom) > LIMITES.nom) err(`${ca}.nom`, `${ica} : le nom dépasse ${LIMITES.nom} caractères.`);
         if (article.description !== null && article.description !== undefined) {
           if (typeof article.description !== 'string') err(`${ca}.description`, `${ica} : la description est illisible.`);
@@ -229,11 +229,11 @@ export function validerContenu(contenu) {
             clesManquantes(p, CLES.prix).forEach((k) => err(`${cp}.${k}`, `${ica} : prix ${ip + 1}, le champ « ${k} » manque.`));
             if (typeof p.libelle !== 'string') err(`${cp}.libelle`, `${ica} : prix ${ip + 1}, le libellé est illisible.`);
             else if (longueur(p.libelle) > LIMITES.libelle) err(`${cp}.libelle`, `${ica} : prix ${ip + 1}, le libellé dépasse ${LIMITES.libelle} caractères.`);
-            if (!chfValide(p.chf)) err(`${cp}.chf`, `${ica} : prix ${ip + 1}, montant refusé (de 0 à 10 000 CHF, deux décimales au plus).`);
+            if (!chfValide(p.chf)) err(`${cp}.chf`, `${ica} coûte actuellement ${p.chf ?? '?'}. Saisissez un prix de 0 à 10 000 CHF avec deux décimales au maximum.`);
           });
         }
         if (article.photo !== null && article.photo !== undefined && !photoValide(article.photo)) {
-          err(`${ca}.photo`, `${ica} : la photo doit être une adresse https sans espace ni accent, de ${LIMITES.photo} caractères au plus.`);
+          err(`${ca}.photo`, `${ica} Utilisez un lien photo https sans espace ni accent. Limite de ${LIMITES.photo} caractères.`);
         }
         if (!Array.isArray(article.regimes)) err(`${ca}.regimes`, `${ica} : la liste des régimes manque.`);
         else if (article.regimes.some((r) => !REGIMES.includes(r)) || new Set(article.regimes).size !== article.regimes.length) {

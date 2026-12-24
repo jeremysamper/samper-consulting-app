@@ -53,7 +53,7 @@ serve(async (req) => {
       .maybeSingle();
     if (profErr) {
       console.error("[create-user] lecture profil appelant", profErr.message);
-      return json({ error: "Lecture du profil impossible" }, 500);
+      return json({ error: "Nous n’avons pas pu afficher votre profil." }, 500);
     }
     if (!callerProfile || callerProfile.role !== "consultant" || callerProfile.actif === false) {
       return json({ error: "Only consultants can create users" }, 403);
@@ -92,7 +92,7 @@ serve(async (req) => {
     if (majErr) {
       console.error("[create-user] profil incomplet", newUser.user.id, majErr.message);
       return json({
-        error: "Compte créé, mais son profil n'a pas pu être complété : poser son rôle et ses établissements dans Rôles & accès.",
+        error: "Le compte est créé. Pour terminer son profil, précisez son rôle et ses établissements dans Rôles & accès.",
         user_id: newUser.user.id,
       }, 500);
     }
@@ -100,6 +100,6 @@ serve(async (req) => {
     return json({ success: true, user_id: newUser.user.id, email });
   } catch (err) {
     console.error("[create-user] erreur inattendue", (err as Error)?.message || String(err));
-    return json({ error: "Erreur inattendue" }, 500);
+    return json({ error: "Nous avons rencontré un problème inattendu." }, 500);
   }
 });

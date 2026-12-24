@@ -164,9 +164,9 @@ export function renderDossierControle(doc, d, options = {}) {
     // ─── Actions correctives ───
     section('actions', 'Actions correctives');
     if (!r.actions.length) {
-      paragraphe('Aucun relevé hors plage sur la période.');
+      paragraphe('Sur cette période, aucun relevé ne sort de la plage définie.');
     } else {
-      paragraphe('Relevés hors plage et actions notées par l\'équipe.');
+      paragraphe('Relevés hors plage et actions notées par l’équipe.');
       tableau([
         { label: 'Date', x: x(2.5), w: 17, valeur: l => l.date },
         { label: 'Heure', x: x(21), w: 10, valeur: l => l.heure },
@@ -185,7 +185,7 @@ export function renderDossierControle(doc, d, options = {}) {
     paragraphe(`${c.total} contrôle${c.total > 1 ? 's' : ''} enregistré${c.total > 1 ? 's' : ''} sur la période : ${c.conformes} conforme${c.conformes > 1 ? 's' : ''}, ${c.problemes} avec un problème signalé.`);
     if (c.couvertureDepuis) {
       const [a, m, j] = c.couvertureDepuis.split('-');
-      paragraphe(`L'app n'a pu lire que les contrôles à partir du ${j}.${m}.${a}. Ceux d'avant cette date ne figurent pas dans ce dossier.`, { couleur: PDF.alert });
+      paragraphe(`Seuls les contrôles depuis le ${j}.${m}.${a} ont pu être lus et inclus dans le dossier.`, { couleur: PDF.alert });
     }
     bloc('Synthèse par contrôle');
     tableau([
@@ -207,9 +207,9 @@ export function renderDossierControle(doc, d, options = {}) {
     // ─── Problèmes signalés ───
     section('problemes', 'Problèmes signalés');
     if (!c.signales.length) {
-      paragraphe('Aucun problème signalé lors des contrôles de la période.');
+      paragraphe('Aucun problème n’a été signalé pendant les contrôles de cette période.');
     } else {
-      paragraphe('Contrôles avec un problème signalé et la note de l\'équipe.');
+      paragraphe('Contrôles avec un problème signalé et la note de l’équipe.');
       tableau([
         { label: 'Date', x: x(2.5), w: 17, valeur: l => l.date },
         { label: 'Heure', x: x(21), w: 10, valeur: l => l.heure },
@@ -223,7 +223,7 @@ export function renderDossierControle(doc, d, options = {}) {
   // ─── Traçabilité ───
   if (d.tracabilite.length) {
     section('tracabilite', 'Traçabilité des produits reçus');
-    paragraphe('Étiquettes photographiées à la réception ou à l\'ouverture des produits. Les photos sont dans l\'app, module HACCP.');
+    paragraphe('Retrouvez les photos des étiquettes dans HACCP. Elles datent de la réception ou de l’ouverture des produits.');
     tableau([
       { label: 'Date', x: x(2.5), w: 17, valeur: l => l.date },
       { label: 'Produit', x: x(21), w: 60, valeur: l => l.produit },
@@ -236,10 +236,10 @@ export function renderDossierControle(doc, d, options = {}) {
   if (d.dlc.lignes.length) {
     const dd = d.dlc.dureeDefaut || {};
     section('dlc', 'Étiquettes DLC : durées de vie');
-    paragraphe('Durées utilisées pour la date limite de chaque étiquette. Un tiret : la préparation n\'est pas surgelée.');
+    paragraphe('Durées utilisées pour la date limite de chaque étiquette. Un tiret : la préparation n’est pas surgelée.');
     if (d.dlc.parDefaut > 0) {
       const n = d.dlc.parDefaut;
-      paragraphe(`${n} autre${n > 1 ? 's' : ''} fiche${n > 1 ? 's' : ''} n'${n > 1 ? 'ont' : 'a'} pas de durée saisie : l'app y applique ${jours(dd.frais)} au frais et ${jours(dd.decongele)} après décongélation.`);
+      paragraphe(`Durée absente sur ${n} autre${n > 1 ? 's' : ''} fiche${n > 1 ? 's' : ''}. Jouanet applique ${jours(dd.frais)} au frais et ${jours(dd.decongele)} après décongélation.`);
     }
     tableau([
       { label: 'Préparation', x: x(2.5), w: 62, valeur: l => l.nom },
@@ -251,8 +251,8 @@ export function renderDossierControle(doc, d, options = {}) {
   }
 
   // ─── À fournir par l'établissement ───
-  section('a_fournir', 'À fournir par l\'établissement');
-  paragraphe('Documents à joindre à ce dossier ou à montrer à l\'inspecteur.');
+  section('a_fournir', 'À fournir par l’établissement');
+  paragraphe('Vous pouvez joindre ces documents au dossier ou les présenter à l’inspecteur.');
   y += 2;
   d.aFournir.forEach((item) => {
     police('data', BRAND.size.body, PDF.ink);
@@ -309,7 +309,7 @@ export function renderDossierControle(doc, d, options = {}) {
   });
   y += 6;
   police('data', BRAND.size.note, PDF.stone);
-  doc.splitTextToSize(texte('Ce dossier contient les enregistrements saisis dans l\'app sur la période. La dernière rubrique liste les documents à fournir en plus.'), contentW).forEach((l) => {
+  doc.splitTextToSize(texte('Ce dossier regroupe vos saisies sur la période. Les pièces à joindre figurent en fin de dossier.'), contentW).forEach((l) => {
     doc.text(l, M, y);
     y += LIGNE_H;
   });

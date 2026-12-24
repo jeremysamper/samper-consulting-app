@@ -47,7 +47,7 @@ test('page : sans script, masqué retiré, volet daté hors du jour retiré, ép
   assert.doesNotMatch(html, /Plat caché/);
   assert.doesNotMatch(html, /Bûche|Menu de Noël/);
   assert.match(html, /<li class="a ep">.*?Langoustines rôties/s);
-  assert.match(html, /Moitié-moitié<\/h3>.*?Épuisé aujourd&#39;hui/s, 'épuisé par la caisse');
+  assert.match(html, /Moitié-moitié<\/h3>.*?Épuisé aujourd’hui/s, 'épuisé par la caisse');
   assert.match(html, /<span class="pl">3 pièces<\/span> <span class="pc">38.00<\/span>/);
   assert.match(html, /Végétarien/);
   assert.match(html, /<p class="k">Carte d&#39;hiver<\/p><h1>Maison A<\/h1><p class="j">Mercredi 16 décembre<\/p>/);
@@ -59,8 +59,8 @@ test('allergènes : depuis les fiches, recette archivée écartée, sans fiche, 
   assert.equal(parPlat.get('p4').sansFiche, true, 'plat sans recette');
   assert.equal(parPlat.get('p1').sansFiche, false);
   const fr = pageCarte(lecture());
-  assert.match(fr, /Velouté de courge.*?<summary>Allergènes<\/summary><p>Aucun allergène déclaré sur nos fiches.<\/p>/s);
-  assert.match(fr, /Moitié-moitié.*?<summary>Allergènes<\/summary><p>Demandez à l&#39;équipe avant de commander.<\/p>/s);
+  assert.match(fr, /Velouté de courge.*?<summary>Allergènes<\/summary><p>Nos fiches ne mentionnent aucun allergène.<\/p>/s);
+  assert.match(fr, /Moitié-moitié.*?<summary>Allergènes<\/summary><p>Avant de commander, posez la question à notre équipe.<\/p>/s);
   assert.match(fr, /Civet de chevreuil.*?Gluten, Céleri, moutarde-maison/s, 'valeur libre gardée telle quelle');
   const en = pageCarte(lecture({ langue: 'en', traductions: tout }), { langue: 'en' });
   assert.match(en, /<html lang="en">/);

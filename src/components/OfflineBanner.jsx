@@ -42,10 +42,10 @@ export default function OfflineBanner() {
   const version = useSyncExternalStore(suivreVersion, lireVersion, lireVersion);
 
   const punchLabel = `${pending} pointage${pending > 1 ? 's' : ''} en attente de synchronisation`;
-  const saisieLabel = `${saisies} quantité${saisies > 1 ? 's' : ''} d'inventaire en attente de synchronisation`;
+  const saisieLabel = `${saisies} quantité${saisies > 1 ? 's' : ''} d’inventaire en attente de synchronisation`;
   const releveLabel = `${relevesHaccp} relevé${relevesHaccp > 1 ? 's' : ''} HACCP en attente de synchronisation`;
-  const venteLabel = `${ventes} vente${ventes > 1 ? 's' : ''} en espèces en attente d'envoi`;
-  const demandeLabel = `${demandes} demande${demandes > 1 ? 's' : ''} de groupe en attente d'envoi`;
+  const venteLabel = `${ventes} vente${ventes > 1 ? 's' : ''} en espèces en attente d’envoi`;
+  const demandeLabel = `${demandes} demande${demandes > 1 ? 's' : ''} de groupe en attente d’envoi`;
   // Les files coexistent : on annonce ce qui attend réellement plutôt
   // qu'un compteur agrégé, qui ne dirait pas à qui s'adresser en cas de blocage.
   const enAttente = [
@@ -72,7 +72,7 @@ export default function OfflineBanner() {
   if (version.urgence && version.prete) {
     return (
       <BandeCoque gestes={<Btn onClick={installerVersion}>Installer maintenant</Btn>}>
-        Correction importante prête. Elle s&apos;installe dès que l&apos;écran est inutilisé.
+        Une correction importante est prête. Elle sera installée dès que vous n’utiliserez plus cet écran.
       </BandeCoque>
     );
   }

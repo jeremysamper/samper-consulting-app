@@ -59,7 +59,7 @@ export function AvantPage({ etat, ferme, onFermer }) {
       <div className="pub-bande pub-entre">
         {etat === 'ferme' ? <p className="pub-phrase">{ferme}</p> : (
           <>
-            <p className="pub-phrase">La réservation n'a pas pu se charger. Vérifiez votre connexion.</p>
+            <p className="pub-phrase">Nous n’avons pas pu afficher votre réservation. Vérifiez votre connexion.</p>
             <div className="pub-gestes">
               <button type="button" className="pub-plein" onClick={() => window.location.reload()}>Réessayer</button>
             </div>
@@ -154,7 +154,7 @@ export function Heures({ etat, attente, vide, suivant, onJour, onReessayer, chil
   if (etat === 'pret') return children;
   return (
     <div className="pub-recap pub-entre">
-      <p className="pub-phrase">{etat === 'echec' ? 'Les heures n\'ont pas pu se charger. Vérifiez votre connexion.' : vide}</p>
+      <p className="pub-phrase">{etat === 'echec' ? 'Nous n’avons pas pu afficher les horaires disponibles. Vérifiez votre connexion.' : vide}</p>
       {etat === 'echec' && <button type="button" className="pub-texte" onClick={onReessayer}>Réessayer</button>}
       {etat === 'vide' && suivant && <button type="button" className="pub-texte" onClick={() => onJour(suivant)}>Voir le jour suivant</button>}
     </div>

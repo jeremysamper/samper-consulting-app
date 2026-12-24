@@ -36,7 +36,7 @@ function EcartFiche({ f }) {
   const cout = f.deltaPct != null
     ? <><span>coût matière</span> <span style={st.chiffre}>{`${f.deltaPct > 0 ? '+' : ''}${nf(f.deltaPct, 0, 1)} %`}</span></>
     : null;
-  if (f.deltaParPortion == null) return cout || <span>l'écart ne peut pas être calculé</span>;
+  if (f.deltaParPortion == null) return cout || <span>l’écart ne peut pas être calculé</span>;
   return (
     <>
       {Math.abs(f.deltaParPortion) < 0.005
@@ -52,7 +52,7 @@ function FichesTouchees({ effet }) {
   const r = resumerEffet(effet, FICHES_PAR_HAUSSE);
   if (!r) return null;
   if (r.cas === 'non-relie') return <span style={st.detail}>Article non relié au catalogue. Effet sur les fiches non calculé.</span>;
-  if (r.cas === 'aucune') return <span style={st.detail}>Aucune fiche n'utilise ce produit.</span>;
+  if (r.cas === 'aucune') return <span style={st.detail}>Vous n’utilisez ce produit dans aucune fiche.</span>;
   if (r.cas === 'autre-prix') {
     return (
       <span style={st.detail}>
@@ -91,7 +91,7 @@ function Ligne({ h, action, fiches }) {
           </span>
           <span style={st.detail}>
             <span>de</span> <span style={st.chiffre}>{prixTexte(h.prixAvant)}</span> <span>à</span> <span style={st.chiffre}>{prixTexte(h.prix)}</span> <Unite u={h.unite} />
-            <span>, prix d'avant du</span> <span>{dateCH(h.dateAvant)}</span>
+            <span>, prix d’avant du</span> <span>{dateCH(h.dateAvant)}</span>
           </span>
           <span style={st.detail}>
             <span style={st.chiffre}>{`+${prixTexte(h.ecartUnite)}`}</span> <Unite u={h.unite} />
@@ -118,15 +118,15 @@ export default function HaussesPrix({ hausses, etabId = null, voitFiches = false
 
   if (etat === 'loading') return <p className="phrase">Chargement…</p>;
   if (etat === 'absente') return <p className="phrase">Les hausses de prix ne sont pas encore activées sur la base de données.</p>;
-  if (etat === 'error') return <p className="phrase" data-ton="danger" role="alert">Les hausses de prix n'ont pas pu être lues. Réessayez dans un instant.</p>;
+  if (etat === 'error') return <p className="phrase" data-ton="danger" role="alert">Nous n’avons pas pu récupérer les hausses de prix. Réessayez dans un instant.</p>;
 
   return (
     <div className="pile">
       {voitFiches && lecture.etat === 'erreur' && (
-        <p className="phrase" data-ton="danger" role="alert">Les fiches touchées n'ont pas pu être lues. Réessayez dans un instant.</p>
+        <p className="phrase" data-ton="danger" role="alert">Nous n’avons pas pu récupérer les fiches touchées. Réessayez dans un instant.</p>
       )}
       <GroupeListe titre={<Compte titre="À voir" n={aVoir.length} />}>
-        {aVoir.length === 0 && <p>Aucune hausse à voir.</p>}
+        {aVoir.length === 0 && <p>Vous n’avez aucune hausse à voir.</p>}
         {aVoir.map((h) => (
           <Ligne key={h.cle} h={h} fiches={fiches(h)} action={<Btn onClick={() => marquerVue(h.cle)}>Marquer comme vu</Btn>} />
         ))}
@@ -140,11 +140,11 @@ export default function HaussesPrix({ hausses, etabId = null, voitFiches = false
       )}
       <Precisions titre="Calcul des hausses">
         <p>
-          <span>Prix à l&apos;unité comparé au prix précédent du même article, chez le même fournisseur. Factures et bons de livraison des</span>
+          <span>Comparez le prix unitaire au précédent chez ce fournisseur. Le calcul utilise les factures et bons de livraison des</span>
           {' '}<span data-no-translate="">{fenetreJours}</span> <span>derniers jours.</span>
         </p>
         <p>
-          <span>L'alerte part dès</span> <span data-no-translate="">{`+${nf(seuil, 0, 1)} %`}</span><span>.</span>
+          <span>L’alerte part dès</span> <span data-no-translate="">{`+${nf(seuil, 0, 1)} %`}</span><span>.</span>
         </p>
       </Precisions>
     </div>

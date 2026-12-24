@@ -51,7 +51,7 @@ export default function SectionReglagesGroupes({ etablissement }) {
         <ChampEntier label="Délai d'alerte en jours" valeur={reglages.delai_alerte_jours} min={1} max={60} unite="jours" desactive={enCours}
           onValider={(n) => ecrire({ delai_alerte_jours: n })} />
       </Ligne>
-      <Ligne colonne titre="États de préparation" aide="Mot affiché pour chaque état. L'étape « Lu » est facultative.">
+      <Ligne colonne titre="États de préparation" aide="Mot affiché pour chaque état. L’étape « Lu » est facultative.">
         <div style={st.statuts}>
           {['a_lire', 'lu', 'pret'].map((id) => (
             <div key={id} style={st.statut}>
@@ -84,7 +84,7 @@ export default function SectionReglagesGroupes({ etablissement }) {
           }}
         />
       </Ligne>
-      <Ligne colonne titre="Réponses aux clients" aide="Affichées pendant l'appel et ajoutées aux messages quand le client pose la question.">
+      <Ligne colonne titre="Réponses aux clients" aide="Affichées pendant l’appel et ajoutées aux messages quand le client pose la question.">
         <Reponses
           reponses={reglages.reponses} desactive={enCours}
           onEcrire={(id, texte) => ecrire({ reponses: { ...reglages.reponses, [id]: texte || undefined } })}

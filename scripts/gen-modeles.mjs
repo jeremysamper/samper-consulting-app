@@ -68,11 +68,11 @@ ecrire('modele-recettes.xlsx', [
   ], [30, 6, 70])],
   ['Aide', feuille([
     ['Comment remplir ce modèle'],
-    ['Une ligne par recette dans Recettes, une ligne par ingrédient dans Ingrédients, une ligne par étape dans Étapes.'],
-    ['Le titre relie les trois feuilles : il doit être écrit de la même façon partout.'],
+    ['Dans chaque feuille, réservez une ligne par élément. Recettes · une recette. Ingrédients · un ingrédient. Étapes · une étape.'],
+    ['Utilisez exactement le même titre sur les trois feuilles pour les relier.'],
     ['Catégories : Entrées, Plats, Desserts, Fromages, Sauces, Fonds, Amuse-bouches, Garnitures.'],
     ['Unités : g, kg, ml, L, pcs, cs (cuillère à soupe), cc (cuillère à café), pincée.'],
-    ['Allergènes : gluten, lactose, oeufs, poissons, crustaces, fruits_coque, sulfites, arachides, soja, celeri, moutarde, sesame, mollusques, lupin.'],
+    ['Codes allergènes · gluten, lactose, oeufs, poissons, crustaces, fruits_coque, sulfites, arachides, soja, celeri, moutarde, sesame, mollusques, lupin.'],
     ['Les colonnes sont lues dans cet ordre : ne pas en ajouter ni en retirer.'],
   ], [110])],
 ]);

@@ -102,9 +102,10 @@ export async function evalPointage(
       dedupeKey: `shift:${s.id}`,
       title:     `Pointage manquant - ${name}`,
       message:
-        `${name} n'a pas pointé son arrivée` +
-        (debut ? ` (shift de ${debut}${poste})` : '') +
-        ` - plus de ${delay_minutes} min après le début du shift.`,
+        `${name} n’a pas pointé son arrivée` +
+        (debut
+          ? ` pour le service de ${debut}${poste}. Le début du service remonte à plus de ${delay_minutes} min.`
+          : `. Son service a commencé il y a plus de ${delay_minutes} min.`),
       linkModule: 'planning',
       // L'employé concerné voit SA seule alerte, quel que soit son rôle.
       targetUserIds: notify_employee && s.user_id ? [s.user_id] : [],

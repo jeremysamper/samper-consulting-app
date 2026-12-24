@@ -15,9 +15,9 @@ function messageEchange(error) {
   const m = String(error.message || '');
   // Les gardes en base écrivent leur raison en français : on la montre telle quelle.
   if (/[A-Za-zÀ-ÿ]/.test(m) && error.code && ['42501', '22023', 'P0002', '23505'].includes(String(error.code))) {
-    return String(error.code) === '23505' ? 'Cet horaire est déjà proposé à l\'échange.' : m;
+    return String(error.code) === '23505' ? 'Cet horaire est déjà proposé à l’échange.' : m;
   }
-  return 'L\'échange n\'a pas pu être enregistré. Réessayez.';
+  return 'Nous n’avons pas pu enregistrer l’échange. Réessayez dans un instant.';
 }
 
 export function useEchanges(etabId) {

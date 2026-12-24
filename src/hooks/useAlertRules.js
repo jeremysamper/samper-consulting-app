@@ -40,7 +40,7 @@ export function useAlertRules(etablissementId) {
         if (!mounted) return;
         if (fetchErr) {
           console.error('[useAlertRules] fetch', fetchErr);
-          setError('Erreur chargement des règles d\'alerte.');
+          setError('Nous n’avons pas pu afficher vos règles d’alerte.');
         } else {
           setRules(data || []);
         }
@@ -54,7 +54,7 @@ export function useAlertRules(etablissementId) {
   const createRule = useCallback(async (ruleData) => {
     const { data: { session }, error: authErr } = await supabase.auth.getSession();
     const user = session?.user ?? null; // session locale (0 réseau), l'id suffit, la RLS impose created_by côté serveur
-    if (authErr || !user) return { data: null, error: 'Utilisateur non authentifié.' };
+    if (authErr || !user) return { data: null, error: 'Connectez-vous pour accéder à vos alertes.' };
 
     const { data, error: insertErr } = await supabase
       .from('alert_rules')
@@ -68,7 +68,7 @@ export function useAlertRules(etablissementId) {
 
     if (insertErr) {
       console.error('[useAlertRules] createRule', insertErr);
-      return { data: null, error: 'Erreur lors de la création de la règle.' };
+      return { data: null, error: 'Nous n’avons pas pu créer votre règle d’alerte.' };
     }
 
     setRules((prev) => [data, ...prev]);
@@ -86,7 +86,7 @@ export function useAlertRules(etablissementId) {
 
     if (updateErr) {
       console.error('[useAlertRules] updateRule', updateErr);
-      return { data: null, error: 'Erreur lors de la mise à jour de la règle.' };
+      return { data: null, error: 'Nous n’avons pas pu mettre à jour votre règle d’alerte.' };
     }
 
     setRules((prev) => prev.map((r) => (r.id === id ? data : r)));
@@ -102,7 +102,7 @@ export function useAlertRules(etablissementId) {
 
     if (deleteErr) {
       console.error('[useAlertRules] deleteRule', deleteErr);
-      return { error: 'Erreur lors de la suppression de la règle.' };
+      return { error: 'Nous n’avons pas pu supprimer votre règle d’alerte.' };
     }
 
     setRules((prev) => prev.filter((r) => r.id !== id));
@@ -113,7 +113,7 @@ export function useAlertRules(etablissementId) {
   // Inverse is_active pour la règle donnée.
   const toggleActive = useCallback(async (id) => {
     const rule = rules.find((r) => r.id === id);
-    if (!rule) return { data: null, error: 'Règle introuvable.' };
+    if (!rule) return { data: null, error: 'Nous n’avons pas retrouvé cette règle.' };
 
     const { data, error: updateErr } = await supabase
       .from('alert_rules')
@@ -124,7 +124,7 @@ export function useAlertRules(etablissementId) {
 
     if (updateErr) {
       console.error('[useAlertRules] toggleActive', updateErr);
-      return { data: null, error: 'Erreur lors de l\'activation/désactivation.' };
+      return { data: null, error: 'Nous n’avons pas pu changer l’état de cette règle. Réessayez dans un instant.' };
     }
 
     setRules((prev) => prev.map((r) => (r.id === id ? data : r)));

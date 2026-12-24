@@ -127,7 +127,7 @@ export default function FicheEditeur({
     } catch (err) {
       console.error('[FicheEditeur upsertRecette]', err);
       setSaveStatus('error');
-      setSaveError(messageErreur(err, 'recettes', 'Synchronisation impossible.'));
+      setSaveError(messageErreur(err, 'recettes', 'Nous n’avons pas pu synchroniser vos données.'));
       // Le brouillon local reste : nouvel essai au retour du réseau.
     }
   }, [legacySB]);
@@ -262,7 +262,7 @@ export default function FicheEditeur({
 
   if (!fiche) {
     return (
-      <EcranTache titre="Fiche introuvable" etat={<>supprimée ou déplacée</>} onRetour={onFermer} />
+      <EcranTache titre="Nous n’avons pas retrouvé cette fiche." etat={<>supprimée ou déplacée</>} onRetour={onFermer} />
     );
   }
 
@@ -459,26 +459,26 @@ export default function FicheEditeur({
       const actuels = ficheRef.current.allergenesIds || [];
       const ajoutes = trouves.filter(id => !actuels.includes(id));
       if (ajoutes.length) maj({ allergenesIds: [...new Set([...actuels, ...trouves])] });
-      let msg = ajoutes.length ? `Allergènes ajoutés : ${ajoutes.map(libelle).join(', ')}.` : 'Aucun nouvel allergène détecté.';
+      let msg = ajoutes.length ? `Allergènes ajoutés : ${ajoutes.map(libelle).join(', ')}.` : 'Nous n’avons détecté aucun nouvel allergène.';
       if (douteux.length) msg += ` À vérifier : ${douteux.map(libelle).join(', ')}.`;
       notifyLegacy(msg, ajoutes.length ? 'success' : 'info');
     } catch (err) {
-      notifyLegacy('Détection impossible. ' + messageErreur(err, 'recettes'), 'error');
+      notifyLegacy(`Nous n’avons pas pu terminer la détection. ${messageErreur(err, 'recettes')}`, 'error');
     } finally {
       setIaAllergenes(false);
     }
   };
 
   const genererHaccp = async () => {
-    if (!ingredients.length) { notifyLegacy('Ajoutez des ingrédients avant de générer l\'analyse HACCP.', 'info'); return; }
+    if (!ingredients.length) { notifyLegacy('Ajoutez des ingrédients avant de générer l’analyse HACCP.', 'info'); return; }
     setIaHaccp(true);
     try {
       const { generateHaccp } = await import('../../../services/aiService.js');
       const res = await generateHaccp(ficheRef.current);
-      if (!res.points.length && !res.conservation && !res.remarques) notifyLegacy('Aucune analyse HACCP produite. Réessayez.', 'info');
+      if (!res.points.length && !res.conservation && !res.remarques) notifyLegacy('Nous n’avons pas pu produire l’analyse HACCP. Réessayez dans un instant.', 'info');
       else setHaccp(res);
     } catch (err) {
-      notifyLegacy('Génération HACCP impossible. ' + messageErreur(err, 'recettes'), 'error');
+      notifyLegacy(`Nous n’avons pas pu préparer l’analyse HACCP. ${messageErreur(err, 'recettes')}`, 'error');
     } finally {
       setIaHaccp(false);
     }
@@ -486,7 +486,7 @@ export default function FicheEditeur({
 
   const insererHaccp = () => {
     if (!haccp) return;
-    const lignes = ['Analyse HACCP (générée automatiquement, à valider par un responsable)'];
+    const lignes = ['L’analyse HACCP est générée automatiquement. Un responsable doit la valider.'];
     (haccp.points || []).forEach(p => {
       lignes.push(`${p.etape || '-'} : ${p.danger || '-'} [${p.type || '-'}]${p.ccp ? ' (CCP)' : ''}`);
       if (p.mesure) lignes.push(`  Maîtrise : ${p.mesure}`);
@@ -498,20 +498,20 @@ export default function FicheEditeur({
     const bloc = lignes.join('\n');
     const notes = ficheRef.current.notesConsultant || '';
     maj({ notesConsultant: notes ? `${notes}\n\n${bloc}` : bloc });
-    notifyLegacy('Analyse HACCP insérée dans les notes du consultant.', 'success');
+    notifyLegacy('Vous retrouverez l’analyse HACCP dans les notes du consultant.', 'success');
     setHaccp(null);
   };
 
   const suggerer = async () => {
-    if (!String(fiche.nom || '').trim()) { notifyLegacy('Donnez d\'abord un nom à la fiche.', 'info'); return; }
+    if (!String(fiche.nom || '').trim()) { notifyLegacy('Donnez d’abord un nom à la fiche.', 'info'); return; }
     setIaSuggestions(true);
     try {
       const { suggestRecipe } = await import('../../../services/aiService.js');
       const res = await suggestRecipe(ficheRef.current, catalogue.map(p => p.nom));
-      if (!res.ingredients.length && !res.etapes.length) notifyLegacy('Aucune suggestion : la fiche semble complète.', 'info');
+      if (!res.ingredients.length && !res.etapes.length) notifyLegacy('Votre fiche semble complète. Nous n’avons pas d’autre suggestion.', 'info');
       else setSuggestions(res);
     } catch (err) {
-      notifyLegacy('Suggestions impossibles. ' + messageErreur(err, 'recettes'), 'error');
+      notifyLegacy(`Nous n’avons pas pu vous proposer de suggestions. ${messageErreur(err, 'recettes')}`, 'error');
     } finally {
       setIaSuggestions(false);
     }
@@ -533,7 +533,7 @@ export default function FicheEditeur({
       maj({ statut });
       reloadCartes?.();
     } catch (err) {
-      notifyLegacy('Synchronisation de la carte impossible. ' + messageErreur(err, 'recettes'), 'error');
+      notifyLegacy(`Nous n’avons pas pu synchroniser votre carte. ${messageErreur(err, 'recettes')}`, 'error');
     }
   };
 
@@ -575,7 +575,7 @@ export default function FicheEditeur({
       setTimeout(() => quandRetoursArrives(() => onSupprimee?.(id)), 0);
     } catch (err) {
       setOccupe(false);
-      notifyLegacy('Suppression impossible. ' + messageErreur(err, 'recettes'), 'error');
+      notifyLegacy(`Nous n’avons pas pu terminer la suppression. ${messageErreur(err, 'recettes')}`, 'error');
     }
   };
 
@@ -586,7 +586,7 @@ export default function FicheEditeur({
   const etat = iaHaccp ? 'Analyse HACCP en cours…'
     : iaSuggestions ? 'Recherche de suggestions…'
       : saveStatus === 'saving' ? 'Enregistrement…'
-        : saveStatus === 'error' ? <span style={{ color: 'var(--danger-text)' }}>{saveError || 'Enregistrement impossible.'}</span>
+        : saveStatus === 'error' ? <span style={{ color: 'var(--danger-text)' }}>{saveError || 'Vos modifications n’ont pas été enregistrées.'}</span>
           : saveStatus === 'saved' ? 'Enregistré'
             : archivee ? 'Fiche archivée' : 'Enregistrée au fil de la saisie';
 
@@ -606,7 +606,7 @@ export default function FicheEditeur({
               sousTitre={fiche.nom}
               sections={[
                 { items: [
-                  { titre: platsDeLaFiche.length ? `Rattacher à un plat (déjà dans ${platsDeLaFiche.length})` : 'Rattacher à un plat', detail: 'La fiche entre dans la composition d\'un plat.', onClick: () => setRattacher(true) },
+                  { titre: platsDeLaFiche.length ? `Rattacher à un plat (déjà dans ${platsDeLaFiche.length})` : 'Rattacher à un plat', detail: 'La fiche entre dans la composition d’un plat.', onClick: () => setRattacher(true) },
                   archivee
                     ? { titre: 'Désarchiver', detail: 'La fiche repasse en brouillon.', onClick: () => maj({ statut: 'brouillon' }) }
                     : { titre: 'Archiver', detail: 'Sort la fiche de la bibliothèque et des plats, sans la supprimer.', onClick: () => maj({ statut: 'archivée' }) },
@@ -635,7 +635,7 @@ export default function FicheEditeur({
       )}
       {fiche.masquee === true && (
         <div className="bandeau-alerte no-print">
-          <span>Recette cachée dans Cartes & Recettes. Elle reste utilisée pour la mise en place, la commande, les étiquettes et les allergènes.</span>
+          <span>Recette masquée dans Cartes & Recettes. Elle sert toujours à la mise en place, aux commandes, aux étiquettes et aux allergènes.</span>
         </div>
       )}
 
@@ -660,7 +660,7 @@ export default function FicheEditeur({
               try {
                 const { url } = await legacySB.db.uploadRecettePhoto({ etabId, type: 'recette', id: fiche.id, file });
                 maj({ photoUrl: url });
-              } catch (err) { notifyLegacy('Envoi du fichier impossible. ' + messageErreur(err, 'recettes'), 'error'); }
+              } catch (err) { notifyLegacy(`Nous n’avons pas pu envoyer votre fichier. ${messageErreur(err, 'recettes')}`, 'error'); }
             }}
             onRemove={() => maj({ photoUrl: null })}
           />
@@ -693,7 +693,7 @@ export default function FicheEditeur({
                       enterKeyHint="next"
                       autoComplete="off"
                       placeholder="Ingrédient"
-                      aria-label="Nom de l'ingrédient"
+                      aria-label="Nom de l’ingrédient"
                     />
                     {!lie && ing.needsReview && <Etat ton="warning">produit à confirmer</Etat>}
                     {sugg.length > 0 && (
@@ -739,7 +739,7 @@ export default function FicheEditeur({
                       <button type="button" className="picto" data-catalogue="" data-lie={lie ? '' : undefined} title={lie ? 'Relié au catalogue' : 'Relier au catalogue'} aria-label={lie ? 'Relié au catalogue' : 'Relier au catalogue'} onClick={() => ouvrirCatalogue(ing)}>
                         {lie ? <Link2 size={18} strokeWidth={1.75} aria-hidden="true" /> : <Unlink2 size={18} strokeWidth={1.75} aria-hidden="true" />}
                       </button>
-                      <button type="button" className="picto" title="Retirer" aria-label="Retirer l'ingrédient" onClick={() => retirerLigne(idx)}>
+                      <button type="button" className="picto" title="Retirer" aria-label="Retirer l’ingrédient" onClick={() => retirerLigne(idx)}>
                         <X size={18} strokeWidth={1.75} aria-hidden="true" />
                       </button>
                     </>
@@ -771,10 +771,10 @@ export default function FicheEditeur({
                       rows={rangsPour(texte, isMobile ? 30 : 52, 1)}
                       value={texte || ''}
                       onCommit={v => { if (v !== texte) majEtape(rang, v); }}
-                      placeholder="Décrivez l'étape…"
+                      placeholder="Décrivez l’étape…"
                       aria-label="Étape"
                     />
-                    <button type="button" className="picto" title="Retirer" aria-label="Retirer l'étape" onClick={() => retirerEtape(rang)}>
+                    <button type="button" className="picto" title="Retirer" aria-label="Retirer l’étape" onClick={() => retirerEtape(rang)}>
                       <X size={18} strokeWidth={1.75} aria-hidden="true" />
                     </button>
                   </div>
@@ -794,7 +794,7 @@ export default function FicheEditeur({
           <ChoixAllergenes choisis={fiche.allergenesIds} onBasculer={basculerAllergene} />
           {inconnus.length > 0 && (
             <>
-              <p className="phrase" data-ton="warning">Mots d&apos;un ancien import, absents de la liste des allergènes.</p>
+              <p className="phrase" data-ton="warning">Mots d’un ancien import, absents de la liste des allergènes.</p>
               {inconnus.map(v => {
                 const { ids } = normalizeAllergenes([v]);
                 const restant = (fiche.allergenesIds || []).filter(a => a !== v);
@@ -853,7 +853,7 @@ export default function FicheEditeur({
           <div className="fed-bande-tete"><h2 className="groupe-titre">Dressage et conservation</h2></div>
           <div className="fed-deux">
             <label style={fst.section}><span style={fst.label}>Dressage</span>
-              <DebouncedField as="textarea" value={fiche.dressage || ''} onCommit={v => { if (v !== (fiche.dressage || '')) maj({ dressage: v }); }} placeholder="Comment dresser l'assiette" rows={3} style={{ ...fst.champ, resize: 'vertical' }} />
+              <DebouncedField as="textarea" value={fiche.dressage || ''} onCommit={v => { if (v !== (fiche.dressage || '')) maj({ dressage: v }); }} placeholder="Comment dresser l’assiette" rows={3} style={{ ...fst.champ, resize: 'vertical' }} />
             </label>
             <label style={fst.section}><span style={fst.label}>Conservation</span>
               <DebouncedField as="textarea" value={fiche.conservation || ''} onCommit={v => { if (v !== (fiche.conservation || '')) maj({ conservation: v }); }} placeholder="Durée, température, conditionnement" rows={3} style={{ ...fst.champ, resize: 'vertical' }} />
@@ -865,7 +865,7 @@ export default function FicheEditeur({
           <section className="fed-bande">
             <div className="fed-bande-tete"><h2 className="groupe-titre">Notes du consultant</h2></div>
             {isConsultant ? (
-              <DebouncedField as="textarea" value={fiche.notesConsultant || ''} onCommit={v => { if (v !== (fiche.notesConsultant || '')) maj({ notesConsultant: v }); }} placeholder="Conseils techniques, points d'attention, tours de main" rows={4} aria-label="Notes du consultant" style={{ ...fst.champ, resize: 'vertical' }} />
+              <DebouncedField as="textarea" value={fiche.notesConsultant || ''} onCommit={v => { if (v !== (fiche.notesConsultant || '')) maj({ notesConsultant: v }); }} placeholder="Conseils techniques, points d’attention, tours de main" rows={4} aria-label="Notes du consultant" style={{ ...fst.champ, resize: 'vertical' }} />
             ) : (
               <p className="phrase" style={{ paddingTop: 0, color: 'var(--text)', whiteSpace: 'pre-wrap' }}>{fiche.notesConsultant}</p>
             )}
@@ -898,7 +898,7 @@ export default function FicheEditeur({
           plats={plats}
           cartes={cartes}
           initialSelected={platsDeLaFiche.map(p => p.id)}
-          emptyHint="Aucun plat. Touchez « Ajouter », puis « Ajouter un plat »."
+          emptyHint="Aucun plat pour le moment. Pour créer le premier, touchez « Ajouter », puis « Ajouter un plat »."
           busy={occupe}
           onConfirm={appliquerPlats}
           onClose={() => setRattacher(false)}
@@ -907,7 +907,8 @@ export default function FicheEditeur({
       {supprimer && (
         <Fenetre
           id="fiche-supprimer"
-          titre="Supprimer cette recette ?"
+          // titre-libre : formulation validée par Jérémy, 24.12.2026.
+          titre="Voulez-vous supprimer cette recette ?"
           sousTitre={fiche.nom}
           onClose={() => setSupprimer(false)}
           pied={(
@@ -944,7 +945,7 @@ export default function FicheEditeur({
           )}
         >
           <p className="phrase" data-ton="warning" style={{ paddingTop: 0 }}>Écrit par une IA. À relire par un responsable avant usage.</p>
-          {(haccp.points || []).length === 0 && <p className="phrase">Aucun point à surveiller n'a été trouvé.</p>}
+          {(haccp.points || []).length === 0 && <p className="phrase">Nous n’avons repéré aucun point à surveiller.</p>}
           {(haccp.points || []).length > 0 && (
             <div className="fenetre-bandes">
               <div className="bandes">
@@ -976,7 +977,7 @@ export default function FicheEditeur({
               titre={<Compte titre="Ingrédients" n={suggestions.ingredients.length} />}
               outils={suggestions.ingredients.length > 1 && <Btn onClick={() => ajouterIngredientsSuggeres(suggestions.ingredients)}>Tout ajouter</Btn>}
             >
-              {suggestions.ingredients.length === 0 && <p>Rien de plus à proposer.</p>}
+              {suggestions.ingredients.length === 0 && <p>Nous n’avons pas d’autre suggestion pour le moment.</p>}
               {suggestions.ingredients.map((ing, i) => (
                 <Rangee key={i} titre={ing.nom} detail={ing.quantite ? <><N>{ing.quantite}</N> <span>{ing.unite}</span></> : null} geste={<Btn onClick={() => ajouterIngredientsSuggeres([ing])}>Ajouter</Btn>} />
               ))}
@@ -985,7 +986,7 @@ export default function FicheEditeur({
               titre={<Compte titre="Étapes" n={suggestions.etapes.length} />}
               outils={suggestions.etapes.length > 1 && <Btn onClick={() => ajouterEtapesSuggerees(suggestions.etapes)}>Tout ajouter</Btn>}
             >
-              {suggestions.etapes.length === 0 && <p>Rien de plus à proposer.</p>}
+              {suggestions.etapes.length === 0 && <p>Nous n’avons pas d’autre suggestion pour le moment.</p>}
               {suggestions.etapes.map((e, i) => (
                 <Rangee key={i} titre={<span style={{ fontWeight: 'var(--g1)' }}>{e}</span>} geste={<Btn onClick={() => ajouterEtapesSuggerees([e])}>Ajouter</Btn>} />
               ))}

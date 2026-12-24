@@ -80,7 +80,7 @@ export function creerCoeur({ db, adaptateurs, maintenant = () => Date.now(), jou
     // sert au jumelage, part au coffre, et n'est jamais rendue.
     async terminal_relier(uid, c) {
       const adaptateur = adaptateurs[c.prestataire];
-      if (!adaptateur) return refus(400, 'Ce prestataire de terminal n\'est pas disponible.');
+      if (!adaptateur) return refus(400, 'Vous ne pouvez pas utiliser ce prestataire de terminal pour le moment.');
       const acces = await db.acces(uid, c.etablissement_id);
       if (!DIRECTION.includes(acces?.role)) return refus(403, 'caisse: acces refuse');
       const secret = {};
@@ -96,10 +96,10 @@ export function creerCoeur({ db, adaptateurs, maintenant = () => Date.now(), jou
         jumelage = await adaptateur.jumeler({ secret, numeroSerie: c.numero_serie, code: c.code, nom: c.nom });
       } catch (e) {
         journal('jumelage_injoignable', { adaptateur: adaptateur.id, genre: e?.name || 'Error' });
-        return refus(502, 'Le prestataire ne répond pas. Réessayez.');
+        return refus(502, 'Le prestataire ne répond pas. Réessayez dans un instant.');
       }
       if (jumelage?.fait !== true) {
-        return refus(400, textePropre(jumelage?.message, 160) || 'Le terminal a refusé le jumelage.');
+        return refus(400, textePropre(jumelage?.message, 160) || 'Le terminal n’a pas accepté le jumelage.');
       }
       const cle = String(adaptateur.cleDe?.(secret) || '');
       let terminal;
@@ -170,7 +170,7 @@ export function creerCoeur({ db, adaptateurs, maintenant = () => Date.now(), jou
       }
       if (!t || !t.adaptateur || !t.secret) {
         // Rien n'est parti vers un terminal : la tentative est close, sans doute possible.
-        transaction = await db.noter(transaction.id, 'refuse', { message: 'Terminal indisponible : le relier à nouveau dans les Réglages.' });
+        transaction = await db.noter(transaction.id, 'refuse', { message: 'Votre terminal n’est pas disponible. Vous pouvez le relier à nouveau dans Réglages.' });
         return rendre(200, { transaction: vueTransaction(transaction) });
       }
       const resultat = await interroger(t.adaptateur, 'demarrer', { secret: t.secret, numeroSerie: t.terminal.numero_serie, transaction });
@@ -233,7 +233,7 @@ export function creerCoeur({ db, adaptateurs, maintenant = () => Date.now(), jou
       let reponse;
       try {
         const t = await terminalEtCle(uid, transaction.terminal_id);
-        if (!t.adaptateur || !t.secret) throw new Error('terminal indisponible');
+        if (!t.adaptateur || !t.secret) throw new Error('Le terminal n’est pas disponible pour le moment.');
         reponse = remboursementPropre(await t.adaptateur.rembourser({
           secret: t.secret, numeroSerie: t.terminal.numero_serie, transaction, memeJour: d.meme_jour === true,
         }));
@@ -250,12 +250,12 @@ export function creerCoeur({ db, adaptateurs, maintenant = () => Date.now(), jou
   const IDS = ['ticket_id', 'terminal_id', 'transaction_id', 'reference'];
 
   async function traiter(uid, corps) {
-    if (!uid) return refus(401, 'Non authentifié.');
+    if (!uid) return refus(401, 'Connectez-vous pour continuer.');
     const c = corps && typeof corps === 'object' && !Array.isArray(corps) ? corps : {};
     const action = typeof c.action === 'string' && Object.prototype.hasOwnProperty.call(actions, c.action) ? c.action : null;
-    if (!action) return refus(400, 'Action inconnue.');
+    if (!action) return refus(400, 'Nous n’avons pas reconnu cette action.');
     for (const cle of IDS) {
-      if (c[cle] != null && !UUID.test(String(c[cle]))) return refus(400, 'Identifiant invalide.');
+      if (c[cle] != null && !UUID.test(String(c[cle]))) return refus(400, 'Vérifiez l’identifiant.');
     }
     try {
       return await actions[action](uid, c);
@@ -263,7 +263,7 @@ export function creerCoeur({ db, adaptateurs, maintenant = () => Date.now(), jou
       const connu = erreurBase(e);
       if (connu) return connu;
       journal('erreur', { action, genre: e?.name || 'Error', code: String(e?.code || '') });
-      return refus(500, 'Erreur technique. Réessayez.');
+      return refus(500, 'Nous avons rencontré un problème technique. Réessayez dans un instant.');
     }
   }
 
@@ -275,9 +275,9 @@ export function creerCoeur({ db, adaptateurs, maintenant = () => Date.now(), jou
 //   lireUtilisateur(autorisation) -> identifiant de la personne, ou null.
 export async function gererRequete(demande, { coeur, lireUtilisateur }) {
   if (demande.methode !== 'POST') return refus(405, 'Méthode non admise.');
-  if (!demande.autorisation || !/^Bearer\s+\S+/.test(demande.autorisation)) return refus(401, 'Non authentifié.');
+  if (!demande.autorisation || !/^Bearer\s+\S+/.test(demande.autorisation)) return refus(401, 'Connectez-vous pour continuer.');
   let uid = null;
   try { uid = await lireUtilisateur(demande.autorisation); } catch { uid = null; }
-  if (!uid) return refus(401, 'Non authentifié.');
+  if (!uid) return refus(401, 'Connectez-vous pour continuer.');
   return coeur.traiter(uid, demande.corps);
 }

@@ -50,7 +50,7 @@ test('D7 : retour en TTC, prix reconvertis au centime, à un centime près de l\
 test('D7 : refusé tant qu\'une ligne est « TVA à choisir », avec la raison', () => {
   const c = G.normaliser({ blocs: [{ id: 'b1', type: 'lignes', titre: 'Repas', lignes: [ligne('l1', 'Menu', 10, 50)] }] });
   const r = G.convertirMode(c, 'ht', ctx);
-  assert.match(r.erreur, /sans taux de TVA/);
+  assert.match(r.erreur, /Il manque le taux de TVA/);
   assert.equal(r.contenu, undefined);
 });
 
@@ -159,7 +159,7 @@ test('D9 : un composant sans taux bloque le changement de mode ; un forfait comp
     composants: [{ id: 'c1', libelle: 'Repas', part: { type: 'montant', valeur: 108.1 }, tvaCode: null, tvaTaux: null }],
   };
   const c = G.normaliser({ blocs: [forfait] });
-  assert.match(G.convertirMode(c, 'ht', ctx).erreur, /sans taux/);
+  assert.match(G.convertirMode(c, 'ht', ctx).erreur, /Il manque le taux de TVA/);
   const avec = G.choisirTauxComposant(c, 'f1', 'c1', 'code:CH-NORMAL', ctx);
   const r = G.convertirMode(avec, 'ht', ctx);
   assert.equal(r.contenu.blocs[0].prix.montant, 100);

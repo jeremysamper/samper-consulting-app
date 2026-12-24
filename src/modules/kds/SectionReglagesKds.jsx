@@ -34,20 +34,20 @@ export default function SectionReglagesKds({ etablissement }) {
 
   return (
     <div style={ui.liste} data-section-reglages="kds">
-      <Ligne colonne titre="Son" aide="Un bip court sur l'écran du passe quand un bon arrive.">
+      <Ligne colonne titre="Son" aide="Un bip court sur l’écran du passe quand un bon arrive.">
         <CaseReglage libelle="Sonner à l'arrivée d'un bon" coche={reglages.son} desactive={enCours} onChange={(son) => ecrire({ son })} />
       </Ligne>
-      <Ligne titre="Bon en attente depuis" aide="Le chrono du bon passe à l'orange après ce temps.">
+      <Ligne titre="Bon en attente depuis" aide="Le chrono du bon passe à l’orange après ce temps.">
         <ChampEntier label="Alerte en minutes" valeur={reglages.attention_minutes} min={1} max={119} unite="min" desactive={enCours}
           onValider={(n) => {
-            if (n >= reglages.retard_minutes) { notify("L'alerte vient avant le retard.", 'warning'); return; }
+            if (n >= reglages.retard_minutes) { notify("L’alerte vient avant le retard.", 'warning'); return; }
             ecrire({ attention_minutes: n });
           }} />
       </Ligne>
       <Ligne titre="Bon en retard depuis" aide="Le chrono du bon passe au rouge après ce temps.">
         <ChampEntier label="Retard en minutes" valeur={reglages.retard_minutes} min={2} max={120} unite="min" desactive={enCours}
           onValider={(n) => {
-            if (n <= reglages.attention_minutes) { notify("Le retard vient après l'alerte.", 'warning'); return; }
+            if (n <= reglages.attention_minutes) { notify("Le retard vient après l’alerte.", 'warning'); return; }
             ecrire({ retard_minutes: n });
           }} />
       </Ligne>

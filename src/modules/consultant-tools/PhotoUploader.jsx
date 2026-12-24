@@ -43,7 +43,7 @@ export default function PhotoUploader({ photoUrl, onUpload, onRemove, size = 100
 
     // ─── Validation taille ───
     if (original.size > MAX_FILE_SIZE_MB * 1024 * 1024) {
-      notifyLegacy(`Image trop volumineuse (${(original.size / 1024 / 1024).toFixed(1)} Mo). Limite : ${MAX_FILE_SIZE_MB} Mo.`, 'error');
+      notifyLegacy(`Votre image fait ${(original.size / 1024 / 1024).toFixed(1)} Mo. Choisissez une image de ${MAX_FILE_SIZE_MB} Mo maximum.`, 'error');
       if (fileRef.current) fileRef.current.value = '';
       return;
     }
@@ -61,7 +61,7 @@ export default function PhotoUploader({ photoUrl, onUpload, onRemove, size = 100
           file = await convertHeicToJpeg(file);
         } catch (err) {
           console.error('[PhotoUploader] HEIC conversion failed', err);
-          notifyLegacy('Impossible de convertir cette photo HEIC. Réessayez avec un format JPG/PNG.', 'error');
+          notifyLegacy('Nous n’avons pas pu convertir cette photo HEIC. Essayez avec une image JPG ou PNG.', 'error');
           return;
         }
       }
@@ -84,7 +84,7 @@ export default function PhotoUploader({ photoUrl, onUpload, onRemove, size = 100
       await onUpload(file);
     } catch (err) {
       console.error('[PhotoUploader] upload error', err);
-      notifyLegacy('Traitement de la photo impossible. ' + messageErreur(err, 'photo'), 'error');
+      notifyLegacy(`Nous n’avons pas pu traiter votre photo. ${messageErreur(err, 'photo')}`, 'error');
     } finally {
       setBusy(false);
       setBusyLabel('');

@@ -31,7 +31,7 @@ async function traiter(req: Request): Promise<Response> {
   if (req.method !== 'POST') return json({ error: 'POST requis' }, 405);
 
   const authHeader = req.headers.get('Authorization') ?? '';
-  if (!authHeader) return json({ error: 'Non authentifie' }, 401);
+  if (!authHeader) return json({ error: 'Connectez-vous pour continuer.' }, 401);
 
   const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
   const ANON = Deno.env.get('SUPABASE_ANON_KEY')!;
@@ -43,7 +43,7 @@ async function traiter(req: Request): Promise<Response> {
     auth: { persistSession: false, autoRefreshToken: false },
   });
   const { data: { user }, error: uErr } = await userClient.auth.getUser();
-  if (uErr || !user) return json({ error: 'Session invalide ou expiree. Reconnectez-vous.' }, 401);
+  if (uErr || !user) return json({ error: 'Votre session n’est plus valide ou a expiré. Reconnectez-vous pour continuer.' }, 401);
 
   // 2) Lire le formulaire multipart
   let form: FormData;
@@ -52,22 +52,22 @@ async function traiter(req: Request): Promise<Response> {
   const etabId = String(form.get('etabId') ?? '').trim();
   const type = String(form.get('type') ?? 'plat').trim();
   const id = String(form.get('id') ?? '').trim();
-  if (!(file instanceof File)) return json({ error: 'Fichier manquant' }, 400);
-  if (!etabId) return json({ error: 'Etablissement manquant' }, 400);
+  if (!(file instanceof File)) return json({ error: 'Choisissez le fichier à utiliser.' }, 400);
+  if (!etabId) return json({ error: 'Choisissez un établissement pour continuer.' }, 400);
 
   const mime = file.type || 'image/jpeg';
-  if (!ALLOWED_MIME.includes(mime)) return json({ error: `Format non supporte (${mime})` }, 400);
-  if (file.size > 8 * 1024 * 1024) return json({ error: 'Image trop volumineuse (> 8 Mo)' }, 400);
+  if (!ALLOWED_MIME.includes(mime)) return json({ error: `Nous ne prenons pas en charge ce format (${mime}). Choisissez un autre fichier.` }, 400);
+  if (file.size > 8 * 1024 * 1024) return json({ error: 'Choisissez une image de 8 Mo maximum.' }, 400);
 
   const admin = createClient(SUPABASE_URL, SERVICE, { auth: { persistSession: false } });
 
   // 3) Verifier l'acces de l'utilisateur a l'etablissement
   const { data: profile, error: pErr } = await admin
     .from('profiles').select('etablissement_ids, actif').eq('id', user.id).maybeSingle();
-  if (pErr) return json({ error: `Profil illisible : ${pErr.message}` }, 500);
-  if (profile?.actif === false) return json({ error: 'Compte desactive' }, 403);
+  if (pErr) return json({ error: `Nous n’avons pas pu ouvrir votre profil. ${pErr.message}` }, 500);
+  if (profile?.actif === false) return json({ error: 'Votre compte est désactivé. Contactez votre responsable.' }, 403);
   const etabs: string[] = Array.isArray(profile?.etablissement_ids) ? profile!.etablissement_ids : [];
-  if (!etabs.includes(etabId)) return json({ error: 'Acces refuse pour cet etablissement' }, 403);
+  if (!etabs.includes(etabId)) return json({ error: 'Vous n’avez pas accès à cet établissement.' }, 403);
 
   // 4) Upload via service role (bypass RLS storage)
   const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
@@ -76,7 +76,7 @@ async function traiter(req: Request): Promise<Response> {
   const { error: upErr } = await admin.storage.from('recette-photos').upload(path, bytes, {
     contentType: mime, cacheControl: '31536000', upsert: true,
   });
-  if (upErr) return json({ error: `Upload echoue : ${upErr.message}` }, 500);
+  if (upErr) return json({ error: `Nous n’avons pas pu importer votre fichier. ${upErr.message}` }, 500);
 
   const { data } = admin.storage.from('recette-photos').getPublicUrl(path);
   return json({ path, url: data.publicUrl });

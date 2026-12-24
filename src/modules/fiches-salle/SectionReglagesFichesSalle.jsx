@@ -56,7 +56,7 @@ export default function SectionReglagesFichesSalle({ etablissement }) {
           }}
         />
       </Ligne>
-      <Ligne colonne titre="Brouillons" aide="Une fiche en brouillon n'est pas encore relue.">
+      <Ligne colonne titre="Brouillons" aide="Une fiche en brouillon attend encore votre relecture.">
         <CaseReglage libelle="Montrer les brouillons à la salle" aide="Ils portent la mention « Brouillon »." coche={reglages.brouillons_visibles_salle} desactive={enCours}
           onChange={(v) => ecrire({ brouillons_visibles_salle: v })} />
       </Ligne>

@@ -63,7 +63,7 @@ export function CarteEquipe({ shifts, aujourdhui, maintenant, onOuvrir }) {
         <div style={s.tete}>
           <div style={{ minWidth: 0, flex: '1 1 auto' }}>
             <h2 style={{ ...sv.titre, ...s.titre }}>Équipe du jour</h2>
-            <span style={{ ...sv.libelle, display: 'block', marginTop: 2 }}>Personne au planning aujourd&apos;hui</span>
+            <span style={{ ...sv.libelle, display: 'block', marginTop: 2 }}>Personne au planning aujourd’hui</span>
           </div>
           <BoutonFleche onClick={onOuvrir} libelle="Ouvrir le planning" />
         </div>
@@ -155,7 +155,7 @@ export function CarteCouverts({ couverts, aujourdhui, onOuvrir, compacte = false
         <div style={s.tete}>
           <div style={{ minWidth: 0, flex: '1 1 auto' }}>
             <h2 style={{ ...sv.titre, ...s.titre }}>Réservations</h2>
-            <span style={{ ...sv.libelle, display: 'block', marginTop: 2 }}>Aucune réservation aujourd&apos;hui</span>
+            <span style={{ ...sv.libelle, display: 'block', marginTop: 2 }}>Vous n’avez pas de réservation aujourd’hui.</span>
           </div>
           <BoutonFleche onClick={onOuvrir} libelle="Voir les réservations" />
         </div>
@@ -180,7 +180,7 @@ export function CarteCouverts({ couverts, aujourdhui, onOuvrir, compacte = false
             <span style={{ ...st.libelle, display: 'block', marginTop: 4 }}>{total === 1 ? "couvert aujourd'hui" : "couverts aujourd'hui"}</span>
           </>
         ) : (
-          <span style={{ ...st.libelle, display: 'block' }}>Aucune réservation aujourd&apos;hui</span>
+          <span style={{ ...st.libelle, display: 'block' }}>Vous n’avez pas de réservation aujourd’hui.</span>
         )}
       </Arc>
       </div>
@@ -216,7 +216,7 @@ export function CarteGroupes({ groupes, aujourdhui, lignes = 3, onOuvrir }) {
         </div>
         <BoutonFleche onClick={onOuvrir} libelle="Voir les groupes" />
       </div>
-      {!liste.length ? <p style={{ ...st.libelle, margin: 0, fontSize: 'var(--t2)' }}>Aucun groupe dans les quatre prochaines semaines.</p> : (
+      {!liste.length ? <p style={{ ...st.libelle, margin: 0, fontSize: 'var(--t2)' }}>Vous n’avez aucun groupe dans les quatre prochaines semaines.</p> : (
         <>
           <p style={s.ligneChiffre}>
             <span style={st.chiffre} data-no-translate>{liste.length}</span>

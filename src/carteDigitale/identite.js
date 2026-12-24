@@ -102,9 +102,9 @@ export function contraste(a, b) {
 export function refusIdentite(v) {
   const refus = [];
   if (!identiteValide(v)) return ['Choisissez une police et trois couleurs au format #rrggbb.'];
-  if (!PAIRES[v.police]) refus.push("Cette police n'est pas au catalogue.");
-  if (contraste(v.encre, v.papier) < CONTRASTE_MIN) refus.push("L'encre se lit mal sur le papier : il faut un contraste de 4,5 pour 1 au moins.");
-  if (contraste(v.accent, v.papier) < CONTRASTE_MIN) refus.push("L'accent se lit mal sur le papier : il faut un contraste de 4,5 pour 1 au moins.");
+  if (!PAIRES[v.police]) refus.push("Cette police n’est pas au catalogue.");
+  if (contraste(v.encre, v.papier) < CONTRASTE_MIN) refus.push("Pour l’impression, choisissez une encre offrant un contraste d’au moins 4,5 pour 1.");
+  if (contraste(v.accent, v.papier) < CONTRASTE_MIN) refus.push("Sur papier, gardez un contraste d’au moins 4,5 pour 1 pour la couleur d’accent.");
   return refus;
 }
 

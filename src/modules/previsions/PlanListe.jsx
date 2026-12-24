@@ -142,7 +142,7 @@ export default function PlanListe({
   return (
     <>
       {retraitPossible && <p className="plan-retrait">Lâchez ici pour retirer du plan</p>}
-      {resas.length === 0 && <p className="phrase plan-liste-vide">Aucune réservation sur ce service.</p>}
+      {resas.length === 0 && <p className="phrase plan-liste-vide">Vous n’avez aucune réservation sur ce service.</p>}
       {resas.length > 0 && (
         <div className="plan-liste-tete">
           <SegmentedTabs size="sm" tabs={ORDRES} active={ordre} onChange={changerOrdre} deroulant={false} />

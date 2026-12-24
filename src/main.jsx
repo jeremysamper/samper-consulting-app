@@ -61,8 +61,8 @@ class RootErrorBoundary extends React.Component {
       return (
         <main className="migration-page">
           <section className="migration-panel">
-            <h1>L'application a rencontré une erreur.</h1>
-            <p className="intro">Rechargez la page. Si le problème revient, prévenez votre consultant.</p>
+            <h1>Jouanet a rencontré un problème.</h1>
+            <p className="intro">Rechargez la page. Si le problème persiste, contactez le support.</p>
             <button type="button" className="ui-btn ui-btn--primary migration-bouton" onClick={rechargerApp}>Recharger la page</button>
           </section>
         </main>

@@ -15,6 +15,6 @@ export default function SectionReglagesPoints({ user, etablissement }) {
   const etat = usePointsEtat(etabId, user?.id, { gereFront: canManageModule(user?.role, 'points'), role: user?.role });
   if (!etabId) return null;
   if (!etat.pret) return <p className="phrase">Chargement…</p>;
-  if (!etat.gere) return <p className="phrase">Les points se règlent par la direction de la maison.</p>;
+  if (!etat.gere) return <p className="phrase">La direction de votre établissement peut régler les points.</p>;
   return <OngletReglages etabId={etabId} user={user} etat={etat} etablissement={etablissement} />;
 }

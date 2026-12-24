@@ -70,24 +70,24 @@ export async function evalDemandesEnLigne(
     soins ? `${soins} soin${soins > 1 ? 's' : ''}` : '',
   ].filter(Boolean).join(', ');
   const phrases = [
-    `Dernières 24 heures : ${total} demande${total > 1 ? 's' : ''} de réservation en ligne sans suite (${detail}).`,
+    `En 24 heures, ${total} demande${total > 1 ? 's' : ''} de réservation en ligne ${total > 1 ? 'sont restées' : 'est restée'} sans réponse (${detail}).`,
   ];
   if (echecs) {
     phrases.push(echecs > 1
-      ? `${echecs} ont échoué sur une erreur du serveur : les visiteurs ont vu un message d'erreur et aucune réservation n'a été posée.`
-      : `1 a échoué sur une erreur du serveur : le visiteur a vu un message d'erreur et aucune réservation n'a été posée.`);
+      ? `Le serveur a signalé une erreur pour ${echecs} demandes. Ces réservations n’ont pas été enregistrées.`
+      : `Pour 1 demande, le serveur a signalé une erreur au visiteur. La réservation n’a pas été enregistrée.`);
   }
   if (sansIssue) {
     phrases.push(sansIssue > 1
-      ? `${sansIssue} n'ont pas d'issue notée : la réservation a pu être posée ou non.`
-      : `1 n'a pas d'issue notée : la réservation a pu être posée ou non.`);
+      ? `Pour ${sansIssue} demandes, nous ne savons pas si la réservation a bien été enregistrée.`
+      : `Pour 1 demande, nous ne savons pas si la réservation a bien été enregistrée.`);
   }
 
   return {
     shouldFire: true,
     items: [{
       dedupeKey: `jour:${aujourdhuiZurich(maintenant)}`,
-      title: `${total} demande${total > 1 ? 's' : ''} en ligne sans suite`,
+      title: `${total} demande${total > 1 ? 's' : ''} en ligne sans réponse`,
       message: phrases.join(' '),
       linkModule: tables > 0 ? 'previsions' : 'spa',
     }],

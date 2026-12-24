@@ -67,7 +67,7 @@ export default function ReglagesBornes({ etablissement, pointage, enregistrer })
     .slice().sort((a, b) => nomDe(a).localeCompare(nomDe(b))), [etabId]);
 
   const choisirBorneSeulement = (oui) => {
-    if (oui && !actives.length) { notify("Déclarez d'abord une borne : sans elle, personne ne pourrait pointer.", 'warning'); return; }
+    if (oui && !actives.length) { notify("Déclarez d’abord une borne : sans elle, personne ne pourrait pointer.", 'warning'); return; }
     enregistrer({ ...pointage, borneSeulement: oui });
   };
 
@@ -84,7 +84,7 @@ export default function ReglagesBornes({ etablissement, pointage, enregistrer })
       notify('Cet appareil est déclaré comme borne.', 'success');
       await charger();
     } catch (err) {
-      notify(err?.message || 'La déclaration a échoué. Réessayez.', 'error');
+      notify(err?.message || 'Nous n’avons pas pu terminer la déclaration. Réessayez dans un instant.', 'error');
     } finally {
       setEnvoi(false);
     }
@@ -94,11 +94,11 @@ export default function ReglagesBornes({ etablissement, pointage, enregistrer })
     try {
       await revoquerBorne(b.id);
       if (ici?.id === b.id) { oublierBorne(); setIci(null); }
-      notify('Borne révoquée.', 'success');
+      notify('La borne a été révoquée.', 'success');
       setARevoquer(null);
       await charger();
     } catch (err) {
-      notify(err?.message || 'La révocation a échoué. Réessayez.', 'error');
+      notify(err?.message || 'Nous n’avons pas pu terminer la révocation. Réessayez dans un instant.', 'error');
     }
   };
 
@@ -109,7 +109,7 @@ export default function ReglagesBornes({ etablissement, pointage, enregistrer })
       setAReinitialiser(null);
       await charger();
     } catch (err) {
-      notify(err?.message || 'La réinitialisation a échoué. Réessayez.', 'error');
+      notify(err?.message || 'Nous n’avons pas pu terminer la réinitialisation. Réessayez dans un instant.', 'error');
     }
   };
 
@@ -127,7 +127,7 @@ export default function ReglagesBornes({ etablissement, pointage, enregistrer })
         outils={!iciDansCetEtab && <Btn onClick={() => setNom('')}>Déclarer cet appareil</Btn>}
       >
         {bornes === null && <p>Chargement…</p>}
-        {bornes && !bornes.length && <p>Aucune borne déclarée.</p>}
+        {bornes && !bornes.length && <p>Aucune borne n’a été déclarée.</p>}
         {(bornes || []).map((b) => {
           const celuiCi = ici?.id === b.id && !b.revoquee_le;
           return (
@@ -164,13 +164,13 @@ export default function ReglagesBornes({ etablissement, pointage, enregistrer })
 
       <GroupeListe titre="Codes personnels" data-codes="">
         {codes === null && <p>Chargement…</p>}
-        {codes && !equipe.length && <p>Personne dans l&apos;équipe de cet établissement.</p>}
+        {codes && !equipe.length && <p>Personne dans l’équipe de cet établissement.</p>}
         {codes && equipe.map((u) => {
           const maj = codes.get(u.id);
           return (
             <Rangee
               key={u.id} titre={nomDe(u)} brut
-              detail={maj ? <><span>Code choisi le</span> <span data-no-translate="">{jour(maj)}</span></> : 'Pas encore de code'}
+              detail={maj ? <><span>Code choisi le</span> <span data-no-translate="">{jour(maj)}</span></> : 'Vous n’avez pas encore de code.'}
               geste={maj ? (
                 <GesteConfirme
                   libelle="Réinitialiser" confirmer="Réinitialiser le code" ouvert={aReinitialiser === u.id}
@@ -182,8 +182,8 @@ export default function ReglagesBornes({ etablissement, pointage, enregistrer })
         })}
       </GroupeListe>
       <Precisions titre="Borne et codes">
-        <p>Tablette posée à l&apos;entrée du personnel. Ouvrez cette page sur la tablette, puis déclarez-la.</p>
-        <p>Chacun choisit son code dans Réglages, Mon compte. Après une réinitialisation, un nouveau code est à choisir.</p>
+        <p>Tablette posée à l’entrée du personnel. Ouvrez cette page sur la tablette, puis déclarez-la.</p>
+        <p>Choisissez votre code dans Réglages › Mon compte. Après réinitialisation, choisissez-en un nouveau.</p>
       </Precisions>
 
       {nom !== null && (

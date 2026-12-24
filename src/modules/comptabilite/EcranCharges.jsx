@@ -60,7 +60,7 @@ export default function EcranCharges({ etabId, charges, aujourdhui, peutEcrire, 
         : null}
     >
       {absente ? <EtatAbsent /> : charges.status === 'loading' ? <p className="phrase">Chargement…</p>
-        : charges.status === 'error' ? <p className="phrase" data-ton="danger">Lecture des charges impossible pour l'instant. Nouvel essai en cours.</p>
+        : charges.status === 'error' ? <p className="phrase" data-ton="danger">Nous n’avons pas pu récupérer les charges pour l’instant. Nouvel essai en cours.</p>
           : (
             <div className="pile">
               <BandeauGestes
@@ -71,7 +71,7 @@ export default function EcranCharges({ etabId, charges, aujourdhui, peutEcrire, 
                   detail: <><span>Possible doublon avec une charge fixe :</span> <span>facture du</span> <span>{dateCH(d.facture.dateDocument)}</span></>,
                 }))}
               />
-              {!lignes.length && <p className="phrase">Aucune charge. Saisissez par exemple un loyer ou une assurance, répartis ensuite par mois.</p>}
+              {!lignes.length && <p className="phrase">Ajoutez une première charge, comme le loyer ou une assurance. Jouanet la répartira par mois.</p>}
               <div className="bandes" data-charges="">
                 {lignes.map((c) => {
                   const terminee = c.fin && c.fin < aujourdhui;
@@ -82,7 +82,7 @@ export default function EcranCharges({ etabId, charges, aujourdhui, peutEcrire, 
                         <>
                           {c.tvaTaux ? <><span>TVA</span> <span>{tauxTexte(c.tvaTaux)}</span></> : <span>sans TVA</span>}
                           {c.debut > aujourdhui && <>, <span>dès le</span> <span>{dateCH(c.debut)}</span></>}
-                          {c.fin && <>, <span>{terminee ? 'arrêtée le' : 'jusqu\'au'}</span> <span>{dateCH(c.fin)}</span></>}
+                          {c.fin && <>, <span>{terminee ? 'arrêtée le' : 'jusqu’au'}</span> <span>{dateCH(c.fin)}</span></>}
                           {c.fournisseur && <>, <span data-no-translate>{c.fournisseur}</span></>}
                         </>
                       )}
@@ -141,17 +141,18 @@ export default function EcranCharges({ etabId, charges, aujourdhui, peutEcrire, 
       {fenetre?.mode === 'supprimer' && (
         <Fenetre
           id="compta-charge-supprimer"
-          titre="Supprimer cette charge ?"
+          // titre-libre : formulation validée par Jérémy, 24.12.2026.
+          titre="Voulez-vous supprimer cette charge ?"
           sousTitre={fenetre.charge.libelle}
           onClose={fermer}
           pied={(
             <>
               <button type="button" style={fs.secondaire} onClick={fermer} disabled={enCours}>Annuler</button>
-              <Btn variant="danger" disabled={enCours} onClick={() => agir(() => supprimerCharge(fenetre.charge.id), 'Charge supprimée.')} style={{ minHeight: 44 }}>Supprimer</Btn>
+              <Btn variant="danger" disabled={enCours} onClick={() => agir(() => supprimerCharge(fenetre.charge.id), 'La charge a été supprimée.')} style={{ minHeight: 44 }}>Supprimer</Btn>
             </>
           )}
         >
-          <p style={fs.apercu}>Elle sera aussi retirée des mois passés. Pour l&apos;arrêter seulement, indiquez une date de fin.</p>
+          <p style={fs.apercu}>Elle sera aussi retirée des mois passés. Pour l’arrêter seulement, indiquez une date de fin.</p>
         </Fenetre>
       )}
     </EcranTache>

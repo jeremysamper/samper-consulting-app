@@ -15,13 +15,13 @@ async function appeler(action, charge = {}) {
     if (error) {
       let message = null;
       try { message = (await error.context?.json?.())?.error || null; } catch { /* corps illisible */ }
-      return { data: null, error: message || "L'envoi est indisponible pour le moment." };
+      return { data: null, error: message || "Vous ne pouvez pas effectuer d’envoi pour le moment." };
     }
     if (data?.error) return { data: null, error: data.error };
     return { data, error: null };
   } catch (e) {
     console.error('[envoiDocuments]', action, e?.name || 'Error');
-    return { data: null, error: "L'envoi est indisponible pour le moment." };
+    return { data: null, error: "Vous ne pouvez pas effectuer d’envoi pour le moment." };
   }
 }
 

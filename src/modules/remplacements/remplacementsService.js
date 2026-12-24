@@ -25,8 +25,8 @@ export function messageRemplacement(error) {
   const m = String(error.message || '');
   if (code === '23505') return 'Une demande est déjà ouverte pour cet horaire.';
   if (CODES_LISIBLES.has(code) && /[A-Za-zÀ-ÿ]/.test(m)) return m;
-  if (RELATION_ABSENTE.has(code)) return 'Remplacer un absent n\'est pas encore installé.';
-  return 'La demande n\'a pas pu être enregistrée. Réessayez.';
+  if (RELATION_ABSENTE.has(code)) return 'Le remplacement des absents n’est pas encore installé dans votre établissement.';
+  return 'Nous n’avons pas pu enregistrer la demande. Réessayez dans un instant.';
 }
 
 const VIDE = { statut: 'absent', demandes: [], propositions: [] };

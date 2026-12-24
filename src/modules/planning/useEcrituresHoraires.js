@@ -112,9 +112,9 @@ export function useEcrituresHoraires({ bridge, setPlanning, existants, canWrite,
         crees = aCreer.map((s, i) => ({ ...s, id: 'sm' + Date.now() + '-' + i }));
       }
       ajouter(crees);
-      if (ignores && !silencieux) notifyLegacy('Une partie était déjà occupée : seul le créneau libre a été posé.', 'info');
+      if (ignores && !silencieux) notifyLegacy('Une partie de cet horaire était déjà occupée. Seul le créneau libre a été ajouté.', 'info');
     } catch (err) {
-      notifyLegacy('Enregistrement impossible. ' + messageErreur(err, 'planning'), 'error');
+      notifyLegacy(`Vos modifications n’ont pas été enregistrées. ${messageErreur(err, 'planning')}`, 'error');
     }
   };
 
@@ -133,7 +133,7 @@ export function useEcrituresHoraires({ bridge, setPlanning, existants, canWrite,
       .catch((err) => {
         remplacer(avant.id, avant);
         oublier(geste);
-        notifyLegacy('Déplacement impossible. ' + messageErreur(err, 'planning'), 'error');
+        notifyLegacy(`Nous n’avons pas pu terminer le déplacement. ${messageErreur(err, 'planning')}`, 'error');
       })
       .finally(() => marquer(avant.id, -1));
     return promesse;
@@ -154,7 +154,7 @@ export function useEcrituresHoraires({ bridge, setPlanning, existants, canWrite,
       .catch((err) => {
         retirer([copie.id]);
         oublier(geste);
-        notifyLegacy('Copie impossible. ' + messageErreur(err, 'planning'), 'error');
+        notifyLegacy(`Nous n’avons pas pu copier le contenu. ${messageErreur(err, 'planning')}`, 'error');
       })
       .finally(() => marquer(copie.id, -1));
     return promesse;
@@ -191,8 +191,8 @@ export function useEcrituresHoraires({ bridge, setPlanning, existants, canWrite,
   const annulerDeplacement = async (geste) => {
     const id = geste.avant.id;
     const courant = actuel(id);
-    if (!courant) { notifyLegacy('Cet horaire n\'existe plus.', 'warning'); oublier(geste); return false; }
-    if (estPointe(courant)) { notifyLegacy('Cet horaire vient d\'être pointé : il reste où il est.', 'warning'); oublier(geste); return false; }
+    if (!courant) { notifyLegacy('Cet horaire n’existe plus.', 'warning'); oublier(geste); return false; }
+    if (estPointe(courant)) { notifyLegacy('Cet horaire vient d’être pointé : il reste où il est.', 'warning'); oublier(geste); return false; }
     // Sa case de départ a pu recevoir un horaire entre-temps (autre appareil,
     // geste resté sans fermer le bandeau) : la même règle que le dépôt.
     const retour = { userId: geste.avant.userId, date: geste.avant.date };
@@ -213,7 +213,7 @@ export function useEcrituresHoraires({ bridge, setPlanning, existants, canWrite,
     } catch (err) {
       remplacer(id, courant);
       occuper(geste, false);
-      notifyLegacy('Annulation impossible. ' + messageErreur(err, 'planning'), 'error');
+      notifyLegacy('Nous n’avons pas pu annuler cette opération. ' + messageErreur(err, 'planning'), 'error');
       return false;
     } finally {
       marquer(id, -1);
@@ -223,8 +223,8 @@ export function useEcrituresHoraires({ bridge, setPlanning, existants, canWrite,
   const annulerCopie = async (geste) => {
     const id = geste.copie.id;
     const courant = actuel(id);
-    if (!courant) { notifyLegacy('Cet horaire n\'existe plus.', 'warning'); oublier(geste); return false; }
-    if (estPointe(courant)) { notifyLegacy('Cet horaire vient d\'être pointé : il reste où il est.', 'warning'); oublier(geste); return false; }
+    if (!courant) { notifyLegacy('Cet horaire n’existe plus.', 'warning'); oublier(geste); return false; }
+    if (estPointe(courant)) { notifyLegacy('Cet horaire vient d’être pointé : il reste où il est.', 'warning'); oublier(geste); return false; }
     retirer([id]);
     marquer(id, 1);
     try {
@@ -233,7 +233,7 @@ export function useEcrituresHoraires({ bridge, setPlanning, existants, canWrite,
     } catch (err) {
       ajouter([courant]);
       occuper(geste, false);
-      notifyLegacy('Annulation impossible. ' + messageErreur(err, 'planning'), 'error');
+      notifyLegacy('Nous n’avons pas pu annuler cette opération. ' + messageErreur(err, 'planning'), 'error');
       return false;
     } finally {
       marquer(id, -1);
@@ -256,7 +256,7 @@ export function useEcrituresHoraires({ bridge, setPlanning, existants, canWrite,
     } catch (err) {
       ajouter(partants);
       occuper(geste, false);
-      notifyLegacy('Annulation impossible. ' + messageErreur(err, 'planning'), 'error');
+      notifyLegacy('Nous n’avons pas pu annuler cette opération. ' + messageErreur(err, 'planning'), 'error');
       return false;
     }
     if (aRemettre.length < geste.remplaces.length) {
@@ -272,7 +272,7 @@ export function useEcrituresHoraires({ bridge, setPlanning, existants, canWrite,
       } catch (err) {
         retirer(aRemettre.map(r => r.id));
         oublier(geste);
-        notifyLegacy('Annulation impossible. ' + messageErreur(err, 'planning'), 'error');
+        notifyLegacy('Nous n’avons pas pu annuler cette opération. ' + messageErreur(err, 'planning'), 'error');
         return false;
       }
     }
@@ -351,7 +351,7 @@ export function useEcrituresHoraires({ bridge, setPlanning, existants, canWrite,
       if (efface) {
         try { await bridge.db.createShifts(remplaces); } catch { retirer(aSupprimer); }
       }
-      notifyLegacy('Duplication impossible. ' + messageErreur(err, 'planning'), 'error');
+      notifyLegacy(`Nous n’avons pas pu créer une copie. ${messageErreur(err, 'planning')}`, 'error');
       throw err;
     }
     setPlanning(prev => [...prev.filter(s => !aEffacer.has(s.id)), ...crees.filter(c => !prev.some(p => p.id === c.id))]);

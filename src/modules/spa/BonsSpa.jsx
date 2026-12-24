@@ -66,15 +66,15 @@ export default function BonsSpa({ bons, status, clientsParId, aujourdhui, onModi
         />
       </div>
 
-      {status === 'error' && <Encart ton="danger">Bons non lus. Vérifiez la connexion.</Encart>}
+      {status === 'error' && <Encart ton="danger">Nous n’avons pas pu récupérer les bons. Vérifiez votre connexion.</Encart>}
       {status === 'ready' && !bons.length && (
         <EtatVide
-          titre="Aucun bon pour l'instant"
-          texte="Pour offrir un bon, ouvrez la fiche du client. Les bons d'anniversaire s'activent dans les e-mails du Spa."
+          titre="Vous n’avez aucun bon pour l’instant."
+          texte="Offrez un bon depuis la fiche client. Pour les anniversaires, activez les bons dans les e-mails du spa."
         />
       )}
       {status === 'ready' && bons.length > 0 && !visibles.length && (
-        <EtatVide texte={cherche ? 'Aucun bon ne correspond à ce code.' : 'Aucun bon dans cette catégorie.'} />
+        <EtatVide texte={cherche ? 'Nous n’avons pas trouvé de bon pour ce code. Vérifiez les caractères saisis.' : 'Vous n’avez aucun bon dans cette catégorie.'} />
       )}
 
       {visibles.length > 0 && (

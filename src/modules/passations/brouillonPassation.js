@@ -127,11 +127,11 @@ export function brouillonPassation({ pertes = [], relevesHors = [], tachesRestan
         : '';
       lignes.push(`${quand} : ${couverts} couverts réservés en ${resas.length} réservation${resas.length > 1 ? 's' : ''}${detailGroupes}.`);
     } else {
-      lignes.push(`${quand} : aucune réservation pour l'instant.`);
+      lignes.push(`${quand} : aucune réservation pour l’instant.`);
     }
   }
 
   const sections = lignes.length;
-  if (!sections) lignes.push('Rien de particulier à signaler pour ce service.');
+  if (!sections) lignes.push('Vous n’avez rien de particulier à signaler pour ce service.');
   return { texte: lignes.join('\n'), sections };
 }

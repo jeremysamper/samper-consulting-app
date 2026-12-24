@@ -84,7 +84,7 @@ export default function TableServiceSheet({
           <span className="resa-details">
             {r.statut === 'arrive' && <span>Déjà arrivé</span>}
             {ailleurs.length > 0 && <span><span>Quitte la table</span> <N>{ailleurs.join(' + ')}</N></span>}
-            {r.nb_couverts > places && places > 0 && <span className="resa-serre">Trop de couverts pour cette table</span>}
+            {r.nb_couverts > places && places > 0 && <span className="resa-serre">Cette table n’a pas assez de places pour le nombre de couverts prévu.</span>}
           </span>
         )}
       />
@@ -148,7 +148,7 @@ export default function TableServiceSheet({
         {sansTable.length > 0 && <Rubrique titre="Sans table"><div className="bandes">{sansTable.map(candidate)}</div></Rubrique>}
         {placees.length > 0 && <Rubrique titre="Réservations placées"><div className="bandes">{placees.map(candidate)}</div></Rubrique>}
         {candidates.length === 0 && (
-          <p className="phrase">{recherche ? 'Aucune réservation ne correspond.' : 'Aucune autre réservation sur ce service.'}</p>
+          <p className="phrase">{recherche ? 'Nous n’avons trouvé aucune réservation qui corresponde à votre recherche.' : 'Vous n’avez aucune autre réservation sur ce service.'}</p>
         )}
       </>
     );

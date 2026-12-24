@@ -21,7 +21,7 @@ test('fenêtre des modèles : une fin avant le début est un service de nuit, ac
 });
 
 test('fenêtre des modèles : une fin égale au début reste refusée, sur chaque créneau', () => {
-  const egal = 'Pour « Nuit », le début et la fin sont à la même heure. Changez l\'une des deux.';
+  const egal = 'Pour « Nuit », le début et la fin sont à la même heure. Changez l’une des deux.';
   assert.equal(refusModele({ nom: 'Nuit', segments: [{ typeShift: 'soir', debut: '22:00', fin: '22:00', pause: 0 }] }), egal);
   assert.equal(refusModele({
     nom: 'Nuit',
@@ -31,9 +31,9 @@ test('fenêtre des modèles : une fin égale au début reste refusée, sur chaqu
 
 test('fenêtre des modèles : une heure vide reste refusée, nom ou pas', () => {
   assert.equal(refusModele({ nom: 'Soir', segments: [{ typeShift: 'soir', debut: '17:00', fin: '', pause: 0 }] }),
-    'Pour « Soir », indiquez l\'heure de début et l\'heure de fin.');
+    'Pour « Soir », indiquez l’heure de début et l’heure de fin.');
   assert.equal(refusModele({ nom: '  ', segments: [{ typeShift: 'soir', debut: '', fin: '23:00', pause: 0 }] }),
-    'Pour un modèle sans nom, indiquez l\'heure de début et l\'heure de fin.');
+    'Pour un modèle sans nom, indiquez l’heure de début et l’heure de fin.');
 });
 
 test('durée d\'un modèle de nuit : 4 h, pause déduite, comme un horaire saisi', () => {
@@ -87,7 +87,7 @@ test('démo : une fin égale au début est refusée (22023) et la liste d\'avant
   const ctx = demo();
   remplacer(ctx, [nuit]);
   const vide = { nom: 'Vide', segments: [{ typeShift: 'soir', debut: '22:00', fin: '22:00', pause: 0 }] };
-  assert.throws(() => remplacer(ctx, [vide]), (e) => e.code === '22023' && e.message === 'Créneau invalide dans « Vide »');
+  assert.throws(() => remplacer(ctx, [vide]), (e) => e.code === '22023' && e.message === 'Vérifiez le créneau indiqué dans « Vide ».');
   assert.deepEqual(ctx.db.planning_modeles.map(m => m.nom), ['Nuit']);
 });
 

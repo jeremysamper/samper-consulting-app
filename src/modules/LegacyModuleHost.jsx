@@ -173,7 +173,7 @@ export default function LegacyModuleHost({
     // bouton évite d'attendre le prochain palier.
     return (
       <section className="module-placeholder">
-        <p>{messageErreur(error, 'établissement', "L'établissement n'a pas pu être chargé.")}</p>
+        <p>{messageErreur(error, 'établissement', "Nous n’avons pas pu charger l’établissement.")}</p>
         {typeof onRetryEtablissement === 'function' && (
           <div>
             <Btn variant="primary" onClick={onRetryEtablissement}>Réessayer</Btn>
@@ -493,7 +493,7 @@ export default function LegacyModuleHost({
 function AccessDenied() {
   return (
     <section className="module-placeholder">
-      <p>Vous n'avez pas accès à ce module. Votre consultant peut l'ouvrir pour votre rôle.</p>
+      <p>Votre rôle ne donne pas accès à ce module. Votre consultant peut le modifier.</p>
     </section>
   );
 }
@@ -509,7 +509,7 @@ function ModuleInactif({ page, etablissement, user, setPage }) {
     return (
       <section className="module-placeholder">
         <div>
-          <p>Ce module est mis de côté pour l'instant.</p>
+          <p>Ce module est en pause pour le moment.</p>
           {canGoHome && (
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 12 }}>
               <Btn onClick={retourAccueil}>Retour à l'accueil</Btn>
@@ -523,10 +523,11 @@ function ModuleInactif({ page, etablissement, user, setPage }) {
     <section className="module-placeholder">
       <div>
         <p>
-          Ce module n'est pas activé pour {etablissement?.nom || 'cet établissement'}.
+          {user.role === 'consultant' ? 'Ce module est désactivé pour ' : 'Ce module n’est pas actif pour '}
+          {etablissement?.nom || 'cet établissement'}.
           {user.role === 'consultant'
-            ? ' Activez-le dans Réglages, Comptes, Établissement.'
-            : ' Votre consultant peut l\'activer.'}
+            ? ' Vous pouvez l’activer dans Réglages, puis Comptes et Établissement.'
+            : ' Votre consultant peut l’activer pour vous.'}
         </p>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 12 }}>
           {canGoHome && user.role === 'consultant' && (
@@ -544,7 +545,7 @@ function ModuleInactif({ page, etablissement, user, setPage }) {
 function ModulePlaceholder({ message }) {
   return (
     <section className="module-placeholder">
-      <p>{message || "Ce module n'est pas disponible pour le moment."}</p>
+      <p>{message || "Ce module n’est pas disponible pour le moment."}</p>
     </section>
   );
 }

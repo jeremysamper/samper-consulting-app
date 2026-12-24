@@ -35,10 +35,10 @@ const OCCUPATION = {
   recouche: 'Recouche : le client reste',
   depart: 'Départ aujourd\'hui',
   arrivee: 'Arrivée aujourd\'hui',
-  depart_arrivee: 'Départ puis arrivée aujourd\'hui',
+  depart_arrivee: 'Départ puis arrivée aujourd’hui',
   hors_service: 'Hors service',
 };
-const TECHNIQUE = { ok: 'Rien à signaler', signale: 'Intervention ouverte', hors_service: 'Hors service' };
+const TECHNIQUE = { ok: 'Vous n’avez rien à signaler.', signale: 'Intervention ouverte', hors_service: 'Hors service' };
 
 const Nombre = ({ children }) => <span data-no-translate>{children}</span>;
 const Espace = () => <span aria-hidden="true"> </span>;
@@ -120,7 +120,7 @@ export default function FicheChambre({
           vigilances={vigilances} lectures={lectures}
           onAjouter={peutGerer && onAjouterVigilance ? () => onAjouterVigilance(d) : null}
           onLever={peutGerer ? onLeverVigilance : null}
-          vide="Aucun point de vigilance pour cette chambre aujourd'hui."
+          vide="Vous n’avez aucun point de vigilance pour cette chambre aujourd’hui."
         />
       )}
       {onglet === 'synthese' && (
@@ -153,7 +153,7 @@ export default function FicheChambre({
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {sejoursDuJour.length
             ? <div className="bandes">{sejoursDuJour.map((s) => <ResumeSejour key={s.id} s={s} onOuvrir={onOuvrirSejour} />)}</div>
-            : <div style={vide}>Aucun séjour dans cette chambre aujourd'hui.</div>}
+            : <div style={vide}>Vous n’avez aucun séjour dans cette chambre aujourd’hui.</div>}
           {libre && peutGerer && (
             <div>
               <Btn variant="primary" onClick={() => onNouveauSejour({ chambreId: c.id, arrivee: jour, depart: zurichAjouterJours(jour, 1) })}>
@@ -181,7 +181,7 @@ export default function FicheChambre({
                 </div>
               ))}
             </div>
-          ) : <div style={vide}>Aucune demande pour cette chambre.</div>}
+          ) : <div style={vide}>Vous n’avez aucune demande pour cette chambre.</div>}
           {vers.demandes && <div><Btn variant="ghost" onClick={vers.demandes}>Ouvrir les demandes</Btn></div>}
         </div>
       )}
@@ -215,7 +215,7 @@ export default function FicheChambre({
           )}
           <div style={h.sousTitre}>Derniers changements</div>
           {journal.status === 'loading' && <div style={vide}>Chargement…</div>}
-          {journal.status === 'error' && <div style={vide}>Le journal n'a pas pu être lu. Nouvel essai en cours…</div>}
+          {journal.status === 'error' && <div style={vide}>Nous n’avons pas pu récupérer le journal. Nouvel essai en cours…</div>}
           {journal.status === 'ready' && (journalChambre.length ? (
             <div className="bandes">
               {journalChambre.map((x) => (
@@ -257,14 +257,14 @@ export default function FicheChambre({
                 </div>
               ))}
             </div>
-          ) : <div style={vide}>Aucune intervention technique pour cette chambre.</div>}
+          ) : <div style={vide}>Vous n’avez aucune intervention technique pour cette chambre.</div>}
           {vers.technique && <div><Btn variant="ghost" onClick={vers.technique}>Ouvrir la technique</Btn></div>}
         </div>
       )}
 
       {onglet === 'historique' && (passes.length ? (
         <div className="bandes">{passes.map((s) => <ResumeSejour key={s.id} s={s} onOuvrir={onOuvrirSejour} />)}</div>
-      ) : <div style={vide}>Aucun séjour passé dans cette chambre.</div>)}
+      ) : <div style={vide}>Vous n’avez aucun séjour passé dans cette chambre.</div>)}
     </Fenetre>
   );
 }

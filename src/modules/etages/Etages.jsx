@@ -66,7 +66,7 @@ const MESSAGES_GESTES = {
   commencer: 'ménage commencé', pause: 'en pause', reprendre: 'ménage repris', terminer: 'prête',
   valider: 'contrôle validé', refuser: 'à reprendre', annuler: 'intervention annulée',
 };
-const TITRES_MOTIF = { refuser: 'Faire reprendre la chambre', annuler: "Annuler l'intervention" };
+const TITRES_MOTIF = { refuser: 'Faire reprendre la chambre', annuler: "Annuler l’intervention" };
 // Lot 5 : gérer les contrôles (controles_peut_gerer en base). Le droit
 // Modifier d'Étages n'y suffit que pour ces rôles par défaut : la femme de
 // chambre remplit les contrôles qui lui sont confiés, sans les régler.
@@ -233,7 +233,7 @@ export default function Etages({ user, etablissement }) {
     }
     if (res.error) {
       setEnCours('');
-      const texte = res.error.code === 'local' ? 'Pas enregistré. Réessayez.' : messageErreur(res.error);
+      const texte = res.error.code === 'local' ? 'Vos modifications n’ont pas été enregistrées. Réessayez dans un instant.' : messageErreur(res.error);
       notify(texte, 'error');
       return { error: texte };
     }
@@ -254,7 +254,7 @@ export default function Etages({ user, etablissement }) {
     const statutHorsLigne = STATUT_HORS_LIGNE[geste];
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       if (statutHorsLigne) return ecrireStatut(c, statutHorsLigne, null, null);
-      notify('Pas de réseau : ce geste attend le retour de la connexion.', 'warning');
+      notify('Vous êtes hors ligne. Votre action sera prise en compte au retour de la connexion.', 'warning');
       return { error: 'hors ligne' };
     }
     verrouGeste.current = true;
@@ -272,16 +272,16 @@ export default function Etages({ user, etablissement }) {
       if (statutHorsLigne && (res.error.code === 'reseau' || /failed to fetch|network/i.test(String(res.error.message || '')))) {
         return ecrireStatut(c, statutHorsLigne, null, null);
       }
-      const texte = res.error.code === 'local' ? 'Pas enregistré. Réessayez.' : messageErreur(res.error);
+      const texte = res.error.code === 'local' ? 'Vos modifications n’ont pas été enregistrées. Réessayez dans un instant.' : messageErreur(res.error);
       notify(texte, 'error');
       return { error: texte };
     }
     await Promise.all([interventions.reload(), chambres.reload(), journal.reload()]);
     setEnCours('');
     if (res.resultat === 'conflit') {
-      notify(res.par ? `Chambre ${c.numero} : déjà changée par ${nomPersonne(res.par)}. L'écran est à jour.` : `Chambre ${c.numero} : déjà changée. L'écran est à jour.`, 'info');
+      notify(res.par ? `Chambre ${c.numero}. ${nomPersonne(res.par)} a déjà modifié son statut. Vous voyez la dernière version à l’écran.` : `Le statut de la chambre ${c.numero} a déjà changé. Vous voyez la dernière version à l’écran.`, 'info');
     } else if (res.resultat !== 'deja_recu') {
-      notify(`Chambre ${c.numero} : ${geste === 'terminer' && iv.controleRequis ? 'à contrôler' : MESSAGES_GESTES[geste]}.`, 'success');
+      notify(geste === 'terminer' && iv.controleRequis ? `Vous pouvez contrôler la chambre ${c.numero}.` : `Chambre ${c.numero} : ${MESSAGES_GESTES[geste]}.`, 'success');
     }
     return { error: null };
   };
@@ -290,7 +290,7 @@ export default function Etages({ user, etablissement }) {
     if (statut === 'hors_service') { setMotifPour(c); return; }
     ecrireStatut(c, statut, null, `Chambre ${c.numero} : ${libelleDe(STATUTS_MENAGE, statut).toLowerCase()}.`);
   };
-  const attribuer = (c, userId) => changer(c, { attribuee_a: userId || null }, userId ? `Chambre ${c.numero} attribuée.` : `Chambre ${c.numero} : attribution retirée.`);
+  const attribuer = (c, userId) => changer(c, { attribuee_a: userId || null }, userId ? `Vous avez attribué la chambre ${c.numero}.` : `Chambre ${c.numero} : attribution retirée.`);
   const basculerTurndown = async (c) => {
     const fait = turndownDe(c);
     setEnCours(c.id);
@@ -299,7 +299,7 @@ export default function Etages({ user, etablissement }) {
       : await turndown.inserer({ chambre_id: c.id, jour: aujourdhui, fait_par: user?.id || null });
     setEnCours('');
     if (res.error) notify(res.error, 'error');
-    else notify(fait ? `Chambre ${c.numero} : couverture annulée.` : `Chambre ${c.numero} : couverture faite.`, 'success');
+    else notify(fait ? `La couverture du soir a été annulée pour la chambre ${c.numero}.` : `La couverture du soir est faite dans la chambre ${c.numero}.`, 'success');
   };
 
   // Lot 5 : le contrôle d'une carte, celui né de l'intervention ouverte, sinon
@@ -324,12 +324,12 @@ export default function Etages({ user, etablissement }) {
   });
   const controleFiche = controlePour ? controles.rows.find((k) => k.id === controlePour) || null : null;
 
-  const etatLecture = chambres.status === 'absent' ? 'Le socle hôtel n\'est pas encore activé sur la base de données.'
-    : chambres.status === 'error' ? 'Les chambres n\'ont pas pu être lues. Nouvel essai en cours…' : null;
+  const etatLecture = chambres.status === 'absent' ? 'Le socle hôtel n’est pas encore activé sur la base de données.'
+    : chambres.status === 'error' ? 'Vos chambres sont indisponibles. Nous réessayons…' : null;
 
   return (
     <section className="etages" style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0, maxWidth: '100%' }}>
-      {!etabId && <Vide>Aucun établissement sélectionné.</Vide>}
+      {!etabId && <Vide>Choisissez un établissement pour continuer.</Vide>}
       {etabId && (
         <>
           <div className="module-actions">
@@ -368,7 +368,7 @@ export default function Etages({ user, etablissement }) {
 
       {etabId && onglet === 'chambres' && (
         <>
-          {chambres.status === 'ready' && !actives.length && <Vide>Aucune chambre active. Les chambres se créent dans Hébergement.</Vide>}
+          {chambres.status === 'ready' && !actives.length && <Vide>Aucune chambre active. Vous pouvez créer vos chambres dans Hébergement.</Vide>}
           {enTete.some(visible) && (
             <Groupe titre={<span>Arrivées du jour</span>}>
               {enTete.filter(visible).map((c) => <CarteChambre key={c.id} {...props(c)} />)}
@@ -396,7 +396,7 @@ export default function Etages({ user, etablissement }) {
             ton="soleil" titre="Tournée du jour"
             sousTitre={<>
               <span>{tourneeDuJour.length}</span> <span>{tourneeDuJour.length > 1 ? 'chambres à faire' : 'chambre à faire'}</span>, <span>environ</span> <span data-no-translate>{dureeLisible(totalMinutes(tourneeDuJour))}</span>.
-              {' '}<span>Les arrivées d'abord, puis les départs, puis les recouches.</span>
+              {' '}<span>Les arrivées d’abord, puis les départs, puis les recouches.</span>
             </>}
             outils={(
             <Btn variant="primary" onClick={prendreTournee} disabled={!!enCours} style={{ minHeight: 48, padding: '10px 16px', fontSize: 14 }}>
@@ -410,7 +410,7 @@ export default function Etages({ user, etablissement }) {
         </div>
       )}
       {etabId && onglet === 'tournee' && !maTournee.length && (!peutGerer || !tourneeDuJour.length) && (
-        <Vide>{peutGerer ? 'Toutes les chambres sont faites ou déjà prises.' : 'Aucune chambre ne vous est attribuée aujourd\'hui.'}</Vide>
+        <Vide>{peutGerer ? 'Vous n’avez plus de chambre à prendre. L’équipe a déjà terminé ou pris en charge toutes les chambres.' : 'Aucune chambre ne vous a été attribuée aujourd’hui.'}</Vide>
       )}
 
       {etabId && onglet === 'objets' && (
@@ -439,7 +439,7 @@ export default function Etages({ user, etablissement }) {
           chambre={motifGeste.chambre} geste={motifGeste.geste}
           onClose={() => setMotifGeste(null)}
           onValider={async (motif) => {
-            if (!motif) { notify('Un motif est demandé.', 'warning'); return; }
+            if (!motif) { notify('Indiquez le motif pour continuer.', 'warning'); return; }
             const res = await faireGeste(motifGeste.chambre, motifGeste.intervention, motifGeste.geste, motif);
             if (!res.error) setMotifGeste(null);
           }}
@@ -560,7 +560,7 @@ function CarteChambre({ chambre: c, sejour: s, aujourdhui, peutGerer, peutInspec
       {couleur?.sousTitre && <span style={h.detail}>{couleur.sousTitre}</span>}
       {iv?.consignes && <span style={h.detail}><span>Consigne :</span> {iv.consignes}</span>}
       {iv?.reprises > 0 && iv.motif && <span style={h.detail}><span>À reprendre :</span> {iv.motif}</span>}
-      {c.enAttente && <span style={h.detail} data-geste-attente="">En attente d'envoi</span>}
+      {c.enAttente && <span style={h.detail} data-geste-attente="">En attente d’envoi</span>}
       {c.statutMenage === 'hors_service' && c.horsServiceMotif && (
         <span style={h.detail}><span>Motif :</span> <span data-no-translate>{c.horsServiceMotif}</span></span>
       )}
@@ -618,7 +618,7 @@ function AttribuerChambre({ chambre, equipe, onChoisir, onClose }) {
         {equipe.map((p) => (
           <Choix key={p.id} titre={<span data-no-translate>{p.nom}</span>} actif={chambre.attribueeA === p.id} onClick={() => onChoisir(p.id)} />
         ))}
-        {chambre.attribueeA && <Choix titre="Personne" detail="La chambre n'est plus attribuée." onClick={() => onChoisir(null)} />}
+        {chambre.attribueeA && <Choix titre="Personne" detail="La chambre n’est plus attribuée." onClick={() => onChoisir(null)} />}
       </div>
     </Fenetre>
   );
@@ -630,7 +630,7 @@ function MotifHorsService({ chambre, onClose, onValider }) {
     <Fenetre
       id="chambre-hors-service"
       titre={<><span>Chambre</span> <span data-no-translate>{chambre.numero}</span> <span>hors service</span></>}
-      sousTitre="Le motif est visible par toute l'équipe."
+      sousTitre="Le motif est visible par toute l’équipe."
       onClose={onClose}
       pied={(
         <>
@@ -674,7 +674,7 @@ function Historique({ chambre, journal, onClose }) {
   return (
     <Fenetre id="chambre-historique" titre={<><span>Historique de la chambre</span> <span data-no-translate>{chambre.numero}</span></>} onClose={onClose} largeur={520}>
       {journal.status === 'loading' && <Vide>Chargement…</Vide>}
-      {journal.status !== 'loading' && !lignes.length && <Vide>Aucun changement de statut pour l'instant.</Vide>}
+      {journal.status !== 'loading' && !lignes.length && <Vide>Le statut n’a pas changé pour l’instant.</Vide>}
       {lignes.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           {lignes.map((l) => (
@@ -701,12 +701,12 @@ function MinibarChambre({ chambre, sejour, minibar, peutGerer, user, onClose }) 
   const lignes = minibar.rows.filter((m) => m.chambreId === chambre.id && (!sejour || m.sejourId === sejour.id || !m.sejourId)).slice(0, 50);
   const ajouter = async () => {
     setErreur('');
-    if (!article.trim()) { setErreur('Indiquez l\'article.'); return; }
+    if (!article.trim()) { setErreur('Indiquez l’article.'); return; }
     const res = await minibar.inserer({ chambre_id: chambre.id, sejour_id: sejour?.id || null, article: article.trim(), quantite: Math.max(1, quantite), par: user?.id || null });
     if (res.error) { setErreur(res.error); return; }
     setArticle('');
     setQuantite(1);
-    notify('Consommation notée.', 'success');
+    notify('La consommation a été notée.', 'success');
   };
   return (
     <Fenetre
@@ -728,7 +728,7 @@ function MinibarChambre({ chambre, sejour, minibar, peutGerer, user, onClose }) 
         </div>
       )}
       {erreur && <div style={h.erreur} role="alert">{erreur}</div>}
-      {!lignes.length && <Vide>Aucune consommation.</Vide>}
+      {!lignes.length && <Vide>Vous n’avez pas encore noté de consommation.</Vide>}
       {lignes.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           {lignes.map((m) => (
@@ -762,14 +762,14 @@ function LingeForm({ chambre, chambres, linge, user, aujourdhui, jeu = {}, onClo
   const enregistrer = async () => {
     setErreur('');
     const lignes = TYPES_LINGE.filter((t) => (quantites[t.id] || 0) > 0);
-    if (!lignes.length) { setErreur('Indiquez au moins une quantité.'); return; }
+    if (!lignes.length) { setErreur('Précisez la quantité pour au moins un article.'); return; }
     setEnCours(true);
     for (const t of lignes) {
       const res = await linge.inserer({ chambre_id: chambreId || null, jour: aujourdhui, sens, type: t.id, quantite: quantites[t.id], par: user?.id || null });
       if (res.error) { setEnCours(false); setErreur(res.error); return; }
     }
     setEnCours(false);
-    notify('Linge noté.', 'success');
+    notify('Votre mouvement de linge est enregistré.', 'success');
     onClose();
   };
   return (
@@ -829,7 +829,7 @@ function LingeDuJour({ linge, chambres, aujourdhui, peutGerer }) {
           </div>
         ))}
       </div>
-      {!duJour.length && <Vide>Aucun mouvement de linge aujourd'hui.</Vide>}
+      {!duJour.length && <Vide>Vous n’avez pas encore enregistré de mouvement de linge aujourd’hui.</Vide>}
       {duJour.length > 0 && (
         <GroupeListe titre={<Compte titre="Mouvements du jour" n={duJour.length} />}>
           {duJour.map((m) => (
@@ -842,7 +842,7 @@ function LingeDuJour({ linge, chambres, aujourdhui, peutGerer }) {
               )}
               droite={<span style={e.nombre} data-no-translate>{m.quantite}</span>}
               geste={peutGerer ? (
-                <button type="button" className="picto picto--danger" aria-label="Retirer ce mouvement" title="Retirer ce mouvement" onClick={async () => { const r = await linge.supprimer(m.id); if (r.error) notify(r.error, 'error'); else notify('Mouvement retiré.', 'success'); }}>
+                <button type="button" className="picto picto--danger" aria-label="Retirer ce mouvement" title="Retirer ce mouvement" onClick={async () => { const r = await linge.supprimer(m.id); if (r.error) notify(r.error, 'error'); else notify('Le mouvement a été retiré.', 'success'); }}>
                   <Trash2 size={18} strokeWidth={1.75} aria-hidden="true" />
                 </button>
               ) : null}
@@ -870,7 +870,7 @@ function ObjetsTrouves({ objets, chambres, sejours, peutGerer, onDeclarer, onOuv
           </Btn>
         )}
       </div>
-      {objets.status === 'ready' && !liste.length && <Vide>Aucun objet dans cette liste.</Vide>}
+      {objets.status === 'ready' && !liste.length && <Vide>Vous n’avez aucun objet dans cette liste.</Vide>}
       {liste.length > 0 && (
         <Liste>
           {liste.map((o) => (
@@ -904,7 +904,7 @@ function ObjetForm({ objet, chambres, sejours, objets, peutGerer, user, aujourdh
   const sejoursDeLaChambre = f.chambreId ? sejours.filter((s) => s.chambreId === f.chambreId && s.statut !== 'annule' && s.statut !== 'no_show').slice(0, 20) : [];
   const enregistrer = async (statut = f.statut) => {
     setErreur('');
-    if (!f.description.trim()) { setErreur('Décrivez l\'objet.'); return; }
+    if (!f.description.trim()) { setErreur('Décrivez l’objet.'); return; }
     const valeurs = {
       description: f.description.trim(), lieu: f.lieu.trim() || null, chambre_id: f.chambreId || null, sejour_id: f.sejourId || null,
       trouve_le: f.trouveLe || aujourdhui, statut, rendu_a: statut === 'rendu' ? (f.renduA.trim() || null) : null,
@@ -912,7 +912,7 @@ function ObjetForm({ objet, chambres, sejours, objets, peutGerer, user, aujourdh
     };
     const res = objet ? await objets.modifier(objet.id, valeurs) : await objets.inserer({ ...valeurs, par: user?.id || null });
     if (res.error) { setErreur(res.error); return; }
-    notify(statut === 'rendu' ? 'Objet rendu.' : statut === 'jete' ? 'Objet noté jeté.' : objet ? 'Objet modifié.' : 'Objet déclaré.', 'success');
+    notify(statut === 'rendu' ? 'Vous avez indiqué que l’objet a été rendu.' : statut === 'jete' ? 'Vous avez indiqué que l’objet a été jeté.' : objet ? 'Les informations sur l’objet ont été mises à jour.' : 'Votre déclaration a bien été enregistrée.', 'success');
     onClose();
   };
   return (
@@ -928,7 +928,7 @@ function ObjetForm({ objet, chambres, sejours, objets, peutGerer, user, aujourdh
               id={`objet-gerer-${objet.id}`} label="Gérer" titre="Objet trouvé" style={{ ...st.secondaire, marginRight: 'auto' }}
               sections={[{ items: [
                 { titre: 'Noter rendu', detail: 'À la personne et à la date écrites dans la fiche.', onClick: () => enregistrer('rendu') },
-                { titre: 'Noter jeté', detail: 'L\'objet quitte la liste à rendre.', onClick: () => enregistrer('jete') },
+                { titre: 'Noter jeté', detail: 'L’objet quitte la liste à rendre.', onClick: () => enregistrer('jete') },
               ] }]}
             />
           )}

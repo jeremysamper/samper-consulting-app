@@ -34,7 +34,7 @@ export default function HomeScreenIconBanner() {
 
   return (
     <BandeCoque gestes={<Btn onClick={acknowledge}>Fermer</Btn>}>
-      Nouveau nom, nouveau logo : <span data-no-translate="">Jouanet</span>. <span>Pour la nouvelle icône : supprimez l&apos;ancienne, ouvrez l&apos;app dans Safari, touchez « Partager », puis « Sur l&apos;écran d&apos;accueil ».</span>
+      <span data-no-translate="">Jouanet</span> <span>change de nom et de logo. Pour actualiser l’icône, retirez l’ancienne. Ouvrez Jouanet dans Safari, puis touchez « Partager » et « Sur l’écran d’accueil ».</span>
     </BandeCoque>
   );
 }

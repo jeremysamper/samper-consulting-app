@@ -23,13 +23,13 @@ export const ETATS_FILE = ['attente', 'refuse', 'deja_encaisse'];
 // Pourquoi rien ne s'encaisse sans réseau, en une phrase pour le bandeau.
 export const RAISONS_HORS_LIGNE = {
   eteint: null,
-  reglages: "Pas de réseau et réglages de la caisse non lus. Le ticket reste ouvert.",
-  test: "Pas de réseau : un ticket de test ne s'encaisse pas hors ligne.",
-  vide: "Pas de réseau : un ticket vide ne s'encaisse pas.",
-  moyen: "Pas de réseau : ce ticket a déjà un paiement hors espèces. Encaissez-le au retour de la connexion.",
-  legal: 'Pas de réseau : les coordonnées légales de la maison sont incomplètes. Le ticket reste ouvert.',
-  carte: "Pas de réseau : paiements par carte de ce ticket non lus. Encaissez-le au retour de la connexion.",
-  en_route: 'Pas de réseau : un paiement par carte est en cours. Encaissez ce ticket au retour de la connexion.',
+  reglages: "Vous êtes hors ligne et nous n’avons pas pu récupérer les réglages de la caisse. Votre ticket reste ouvert.",
+  test: "Vous êtes hors ligne. Pour encaisser un ticket de test, attendez le retour de la connexion.",
+  vide: "Vous êtes hors ligne. Vous ne pouvez pas encaisser un ticket vide.",
+  moyen: "Hors ligne. Ce ticket inclut un autre moyen de paiement que les espèces. Attendez la reconnexion pour encaisser.",
+  legal: 'Hors ligne. Les coordonnées légales de votre établissement sont incomplètes. Le ticket reste ouvert.',
+  carte: "Hors ligne. Les paiements par carte restent à vérifier. Attendez la reconnexion pour encaisser.",
+  en_route: 'Hors ligne. Un paiement par carte est en cours. Attendez la reconnexion pour encaisser.',
 };
 
 const refus = (code) => ({ ok: false, code, raison: RAISONS_HORS_LIGNE[code] });

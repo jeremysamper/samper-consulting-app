@@ -43,7 +43,7 @@ export default function LignesEditeur({ lignes, onChange, lectureSeule = false, 
           <span />
         </div>
       )}
-      {lignes.length === 0 && <div style={{ ...sf.remarque, padding: '10px 0' }}>Aucune ligne pour l'instant.</div>}
+      {lignes.length === 0 && <div style={{ ...sf.remarque, padding: '10px 0' }}>Vous n’avez aucune ligne pour l’instant.</div>}
       {lignes.map((l) => (lectureSeule ? (
         <div key={l.id} style={{ display: 'flex', gap: 12, alignItems: 'baseline', padding: '7px 0' }}>
           <span style={{ flex: '1 1 auto', minWidth: 0 }}>

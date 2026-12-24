@@ -31,7 +31,7 @@ const REGLAGES = {
   legal: { raison_sociale: 'Service à blanc', localite: 'Démo', numero_tva: 'CHE-123.456.788 TVA' },
 };
 
-const SANS_RESEAU = "Pas de réseau : rien n'est parti. La commande reste sur le ticket.";
+const SANS_RESEAU = "Vous êtes hors ligne. Nous n’avons rien envoyé et votre commande reste sur le ticket.";
 
 const baseNeuve = () => ({
   profiles: [{ id: UIDS.salle, role: 'serveur' }, { id: UIDS.cuisine, role: 'cuisinier' }],
@@ -73,7 +73,7 @@ export function creerServiceABlanc() {
       return r.ok === false ? r : { ok: true, ...r };
     } catch (e) {
       if (!(e instanceof ErreurRpc)) throw e;
-      return refus("La caisse a refusé ce geste. Relisez la table.");
+      return refus("La caisse n’a pas accepté cette action. Vérifiez à nouveau la table.");
     } finally { changer(); }
   };
   const ticketOuvert = (id) => db.caisse_tickets.find((t) => t.id === id && t.statut === 'ouvert');
@@ -147,7 +147,7 @@ export function creerServiceABlanc() {
     }),
     ajouter: (ticketId, platId) => parLaCaisse((ctx) => {
       const p = CARTE.find((x) => x.id === platId);
-      if (!p || !ticketOuvert(ticketId)) return refus("Ce ticket n'est plus ouvert.");
+      if (!p || !ticketOuvert(ticketId)) return refus("Ce ticket n’est plus ouvert.");
       const deja = lignesDe(ticketId).find((l) => l.plat_id === platId && l.statut === 'en_attente' && !l.note);
       if (deja) ctx.maj('caisse_lignes', deja, { quantite: deja.quantite + 1 });
       else {
@@ -173,7 +173,7 @@ export function creerServiceABlanc() {
     envoyer: (ticketId) => parLaCaisse((ctx) => ({ envoyees: executerRpc(ctx, 'caisse_envoyer_bon', { p_ticket_id: ticketId, p_suite: 1 }).envoyees })),
     transferer: (ticketId, tableId) => parLaCaisse((ctx) => {
       const t = ticketOuvert(ticketId);
-      if (!t) return refus("Ce ticket n'est plus ouvert.");
+      if (!t) return refus("Ce ticket n’est plus ouvert.");
       if (db.caisse_tickets.some((x) => x.statut === 'ouvert' && x.table_id === tableId && x.id !== ticketId)) return refus('Cette table a déjà un ticket ouvert.');
       ctx.maj('caisse_tickets', t, { table_id: tableId });
       suivreTransfert(ctx, t);
@@ -181,7 +181,7 @@ export function creerServiceABlanc() {
     }),
     encaisser(ticketId, moyen) {
       const affiche = this.vueCaisse().tickets.find((t) => t.id === ticketId);
-      if (!affiche || !affiche.lignes.length) return refus("Ce ticket n'a rien à régler.");
+      if (!affiche || !affiche.lignes.length) return refus("Vous n’avez rien à régler sur ce ticket.");
       const total = affiche.total;
       const paiements = [{ moyen, montant: total, recu: moyen === 'especes' ? total : null, pourboire: 0 }];
       if (!reseau) {
@@ -198,7 +198,7 @@ export function creerServiceABlanc() {
     // Le passe : prêt, ou rappelé en cuisine. Il garde son réseau.
     cocher(ligneId, pret) {
       const item = db.kds_order_items.find((i) => i.ls_line_key === `caisse:${ligneId}`);
-      if (!item) return refus("Ce plat n'est pas au passe.");
+      if (!item) return refus("Ce plat n’est pas au passe pour le moment.");
       executerRpc(contexte('cuisine'), 'kds_bump_item', { p_item_id: item.id, p_bumped: Boolean(pret) });
       changer();
       return { ok: true };
@@ -206,7 +206,7 @@ export function creerServiceABlanc() {
     // La salle confirme un plat servi, ou revient dessus. Rien ne l'exige.
     servir(ligneId, oui) {
       const l = ligneDe(ligneId);
-      if (!l || !l.pret_at || !ticketOuvert(l.ticket_id)) return refus("Ce plat n'est pas prêt.");
+      if (!l || !l.pret_at || !ticketOuvert(l.ticket_id)) return refus("La cuisine n’a pas encore terminé ce plat.");
       Object.assign(l, oui ? { statut: 'servi', servi_at: new Date().toISOString() } : { statut: 'envoye', servi_at: null });
       changer();
       return { ok: true };

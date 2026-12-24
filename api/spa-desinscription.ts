@@ -79,8 +79,8 @@ export default async function handler(req: Req, res: Res) {
   const jeton = lireJeton(req);
 
   if (!JETON.test(jeton)) {
-    return res.status(400).send(page('Lien invalide',
-      '<h1>Lien invalide</h1><p>Ce lien de désinscription est incomplet. Utilisez le lien présent au bas de l\'e-mail reçu.</p>'));
+    return res.status(400).send(page('Vérifiez le lien.',
+      '<h1>Vérifiez le lien.</h1><p>Ce lien de désinscription est incomplet. Utilisez le lien présent au bas de l’e-mail reçu.</p>'));
   }
 
   if (req.method === 'POST') {
@@ -88,21 +88,21 @@ export default async function handler(req: Req, res: Res) {
       const r = await desinscrire(jeton);
       if (!r.ok) {
         return res.status(404).send(page('Lien expiré',
-          '<h1>Lien expiré</h1><p>Ce lien n\'est plus valable. Si vous recevez encore nos e-mails, répondez simplement à l\'un d\'eux pour nous le signaler.</p>'));
+          '<h1>Lien expiré</h1><p>Ce lien a expiré. Vous recevez encore nos e-mails ? Répondez à l’un d’eux pour nous le signaler.</p>'));
       }
       const chez = r.etablissement ? ` de ${esc(r.etablissement)}` : '';
       return res.status(200).send(page('Désinscription confirmée',
-        `<h1>C'est fait</h1><p>Vous ne recevrez plus les nouvelles ni les attentions d'anniversaire${chez}. Vos rendez-vous ne sont pas concernés.</p>`));
+        `<h1>C’est fait</h1><p>Vous ne recevrez plus nos actualités ni nos attentions d’anniversaire${chez}. Vos rendez-vous restent inchangés.</p>`));
     } catch (err) {
       console.error('[spa-desinscription]', err);
       return res.status(502).send(page('Erreur',
-        '<h1>Un souci est survenu</h1><p>La désinscription n\'a pas pu être enregistrée. Merci de réessayer dans un instant.</p>'));
+        '<h1>Nous avons rencontré un problème.</h1><p>Nous n’avons pas pu enregistrer la désinscription. Merci de réessayer dans un instant.</p>'));
     }
   }
 
   return res.status(200).send(page('Se désinscrire', `
     <h1>Se désinscrire</h1>
-    <p>Vous ne recevrez plus nos nouvelles ni nos attentions d'anniversaire par e-mail.</p>
+    <p>Vous ne recevrez plus nos nouvelles ni nos attentions d’anniversaire par e-mail.</p>
     <form method="post" action="/api/spa-desinscription?t=${esc(encodeURIComponent(jeton))}">
       <button type="submit">Confirmer la désinscription</button>
     </form>`));

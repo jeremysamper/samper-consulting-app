@@ -87,7 +87,7 @@ export default function ControlesDuJour({
     <div className="haccp-controles" style={st.racine}>
       {aFaire.length > 0 && (
         <section className="bandeau haccp-controles-section" style={st.section}>
-          <div style={st.titre}>{aujourdhui ? <>À faire aujourd'hui</> : <>Pas fait</>}</div>
+          <div style={st.titre}>{aujourdhui ? <>À faire aujourd’hui</> : <>Pas fait</>}</div>
           <div className="deux-colonnes">
             {aFaire.map(({ tpl }) => (
               <div key={tpl.id} style={st.ligne}>
@@ -152,7 +152,7 @@ export default function ControlesDuJour({
         </section>
       )}
 
-      {!lignes.length && <div style={st.vide}>Rien à faire aujourd'hui</div>}
+      {!lignes.length && <div style={st.vide}>Vous n’avez rien à faire aujourd’hui.</div>}
     </div>
   );
 }
@@ -192,7 +192,7 @@ export function HistoriqueControles({ tpls, controls, today, canManage, onSuppri
   return (
     <div data-cadre="" style={hs.tableCard} className={etroit ? 'haccp-histo' : 'grid-table-scroll'}>
       <div className="haccp-tete-table" style={hs.tableCardHeader}>Tout l'historique</div>
-      {!tous.length && <div className="haccp-vide" style={hs.empty}>Aucun contrôle enregistré.</div>}
+      {!tous.length && <div className="haccp-vide" style={hs.empty}>Aucun contrôle n’a été enregistré.</div>}
       {!etroit && visibles.length > 0 && (
         <div className="grid-table-row" style={{ ...hs.relHead, gridTemplateColumns: colonnes }}>
           <span>Contrôle</span><span>Date</span><span>Heure</span><span>Par</span><span>Résultat</span><span>Notes</span>

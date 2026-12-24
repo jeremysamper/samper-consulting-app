@@ -47,7 +47,7 @@ async function appeler(compte: CompteSms, chemin: string, init: RequestInit = {}
       signal: AbortSignal.timeout(DELAI_MS),
     });
   } catch {
-    throw new ErreurSms('Le service SMS ne répond pas. Réessayez.');
+    throw new ErreurSms('Le service SMS ne répond pas. Réessayez dans un instant.');
   }
   const corps = await r.json().catch(() => null);
   if (!r.ok) {
@@ -114,9 +114,9 @@ export function texteSms(t: string) {
 
 export function messageSms(e: unknown) {
   if (e instanceof ErreurSms) {
-    if (e.identifiantsRefuses) return 'Identifiant ou mot de passe refusé : recopiez ceux affichés dans l\'appli du téléphone.';
+    if (e.identifiantsRefuses) return 'Recopiez l’identifiant et le mot de passe affichés dans l’application du téléphone.';
     if (!e.statut) return e.message;
-    return `Envoi refusé par le service SMS (${e.message}).`;
+    return `Le service SMS n’a pas accepté votre envoi (${e.message}).`;
   }
-  return 'Le service SMS n\'a pas répondu. Réessayez.';
+  return 'Le service SMS n’a pas répondu. Réessayez dans un instant.';
 }

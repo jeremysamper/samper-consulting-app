@@ -92,7 +92,7 @@ const RETRY_MAX_MS = 30000;
 // chargement, ou le nouvel essai programmé après un échec (réveil, réseau).
 const lectureEnCours = (status) => {
   if (status === 'ready') return null;
-  return status === 'error' ? <>indisponible, nouvel essai en cours</> : <>Chargement…</>;
+  return status === 'error' ? <>indisponible pour le moment. Nous réessayons.</> : <>Chargement…</>;
 };
 
 // Un nombre, un nom : jamais traduits.
@@ -178,7 +178,7 @@ const DuplicateRecetteModal = ({ recette, user, sourceEtab, onClose }) => {
 
   const handleDuplicate = async () => {
     if (selectedEtabIds.size === 0) { notifyLegacy('Sélectionnez au moins un établissement.', 'warning'); return; }
-    if (!legacySB) { notifyLegacy('Base de données indisponible.', 'error'); return; }
+    if (!legacySB) { notifyLegacy('La base de données n’est pas disponible pour le moment.', 'error'); return; }
 
     setSaving(true);
     const successes = [];
@@ -235,7 +235,7 @@ const DuplicateRecetteModal = ({ recette, user, sourceEtab, onClose }) => {
         successes.push({ etabId, etabNom: targetEtab?.nom, recetteId: saved?.id });
       } catch (err) {
         console.error('[DuplicateRecette] target', etabId, err);
-        failures.push({ etabId, etabNom: targetEtab?.nom, reason: messageErreur(err, 'recettes', 'Enregistrement impossible.') });
+        failures.push({ etabId, etabNom: targetEtab?.nom, reason: messageErreur(err, 'recettes', 'Vos modifications n’ont pas été enregistrées.') });
       }
     }
 
@@ -247,7 +247,7 @@ const DuplicateRecetteModal = ({ recette, user, sourceEtab, onClose }) => {
     }
     if (failures.length > 0) {
       const list = failures.map(f => `${f.etabNom} (${f.reason})`).join(' ; ');
-      notifyLegacy(`La copie a échoué : ${list}`, 'warning');
+      notifyLegacy(`Nous n’avons pas pu créer la copie : ${list}.`, 'warning');
     }
     if (successes.length > 0) onClose();
   };
@@ -272,9 +272,9 @@ const DuplicateRecetteModal = ({ recette, user, sourceEtab, onClose }) => {
         </>
       )}
     >
-      {loading && <p className="phrase" role="status">Lecture des établissements…</p>}
+      {loading && <p className="phrase" role="status">Nous récupérons la liste de vos établissements…</p>}
       {!loading && accessibleEtabs.length === 0 && (
-        <p className="phrase">Vous n'avez accès à aucun autre établissement.</p>
+        <p className="phrase">Vous n’avez accès à aucun autre établissement.</p>
       )}
       {!loading && accessibleEtabs.length > 0 && (
         <>
@@ -487,7 +487,7 @@ const ExportMultipleModal = ({ cartes, plats, recettes, etablissement, onClose }
 
   const handleExport = async () => {
     if (!count || busy) return;
-    if (!pdfUtils?.exportRecettesPdf) { notifyLegacy('Export PDF indisponible pour le moment.', 'error'); return; }
+    if (!pdfUtils?.exportRecettesPdf) { notifyLegacy('L’export PDF n’est pas disponible pour le moment.', 'error'); return; }
     // Fiches de production : jamais de food cost (cf. FicheRecette).
     const data = fichesFinales.map(r => buildRecettePdfData(r));
 
@@ -513,7 +513,7 @@ const ExportMultipleModal = ({ cartes, plats, recettes, etablissement, onClose }
   };
 
   const toutDecocher = () => { setSelCartes(new Set()); setSelPlats(new Set()); setSelRecettes(new Set()); };
-  const rienTrouve = q ? <p className="phrase">Rien ne correspond à « <N>{query.trim()}</N> ».</p> : null;
+  const rienTrouve = q ? <p className="phrase">Nous n’avons trouvé aucun résultat pour « <N>{query.trim()}</N> ». Essayez un autre terme.</p> : null;
   const onglet = (id, nom, n) => ({ id, label: n ? <>{nom} <N>{n}</N></> : nom });
 
   // La liste défile seule (.cocher) : les onglets, le champ et le pied de la
@@ -522,7 +522,7 @@ const ExportMultipleModal = ({ cartes, plats, recettes, etablissement, onClose }
     <Fenetre
       id="recettes-exporter"
       titre="Exporter des fiches"
-      sousTitre="Une fiche par page, dans un seul PDF"
+      sousTitre="Retrouvez vos fiches dans un seul PDF, à raison d’une fiche par page."
       onClose={onClose}
       largeur={620}
       pied={(
@@ -530,7 +530,7 @@ const ExportMultipleModal = ({ cartes, plats, recettes, etablissement, onClose }
           {hasSelection && <Btn onClick={toutDecocher} style={{ marginRight: 'auto' }}>Tout décocher</Btn>}
           <Btn onClick={onClose}>Annuler</Btn>
           <Btn variant="primary" onClick={handleExport} disabled={count === 0 || busy}>
-            {busy ? 'Préparation du PDF…' : count ? <span><span>Exporter</span> <N>{count}</N> <span>{count > 1 ? 'fiches' : 'fiche'}</span></span> : 'Exporter'}
+            {busy ? 'Nous préparons le PDF…' : count ? <span><span>Exporter</span> <N>{count}</N> <span>{count > 1 ? 'fiches' : 'fiche'}</span></span> : 'Exporter'}
           </Btn>
         </>
       )}
@@ -555,7 +555,7 @@ const ExportMultipleModal = ({ cartes, plats, recettes, etablissement, onClose }
       />
 
       <div className="cocher">
-        {tab === 'cartes' && cartesVisibles.length === 0 && (rienTrouve || <p className="phrase">Cet établissement n'a pas encore de carte.</p>)}
+        {tab === 'cartes' && cartesVisibles.length === 0 && (rienTrouve || <p className="phrase">Cet établissement n’a pas encore de carte.</p>)}
         {tab === 'cartes' && cartesVisibles.map(c => {
           const platsC = platsDeCarte.get(c.id) || [];
           const nFiches = fichesDeCarte(c.id);
@@ -587,7 +587,7 @@ const ExportMultipleModal = ({ cartes, plats, recettes, etablissement, onClose }
                             <b>{p.nom}</b>{' : '}
                             {recs.length
                               ? recs.map((r, i) => <React.Fragment key={r.id}>{i > 0 && ', '}<span>{r.nom}</span></React.Fragment>)
-                              : <span>aucune fiche</span>}
+                              : <span>Vous n’avez pas encore de fiche.</span>}
                           </div>
                         );
                       })}
@@ -599,7 +599,7 @@ const ExportMultipleModal = ({ cartes, plats, recettes, etablissement, onClose }
           );
         })}
 
-        {tab === 'plats' && platGroups.length === 0 && (rienTrouve || <p className="phrase">Aucun plat pour l'instant.</p>)}
+        {tab === 'plats' && platGroups.length === 0 && (rienTrouve || <p className="phrase">Vous n’avez pas encore de plat. Vous pouvez en créer un dans Cartes & Recettes.</p>)}
         {tab === 'plats' && platGroups.map(([cat, items]) => {
           const eligibles = items.filter(p => (recettesDuPlat.get(p.id) || []).length > 0);
           return (
@@ -627,7 +627,7 @@ const ExportMultipleModal = ({ cartes, plats, recettes, etablissement, onClose }
           );
         })}
 
-        {tab === 'recettes' && recetteGroups.length === 0 && (rienTrouve || <p className="phrase">Aucune recette pour l'instant.</p>)}
+        {tab === 'recettes' && recetteGroups.length === 0 && (rienTrouve || <p className="phrase">Aucune recette pour le moment. Vous pouvez créer votre première fiche dans Cartes & Recettes.</p>)}
         {tab === 'recettes' && recetteGroups.map(([cat, items]) => (
           <div key={cat}>
             <TeteACocher
@@ -699,7 +699,8 @@ const IngredientSearchModal = ({ recettes, recettesCachees = [], plats, onPick, 
     <Fenetre
       id="recettes-recherche-allergene"
       titre="Allergène ou ingrédient"
-      sousTitre="Dans quelles recettes il se trouve"
+      // titre-libre : formulation validée par Jérémy, 24.12.2026.
+      sousTitre="Les recettes dans lesquelles vous l’utilisez"
       onClose={onClose}
       largeur={640}
     >
@@ -718,7 +719,7 @@ const IngredientSearchModal = ({ recettes, recettesCachees = [], plats, onPick, 
             <div className="pile-tete">
               <p className="phrase" role="status" style={{ flex: '1 1 180px' }}>
                 {results.length === 0
-                  ? <><span>Aucune recette ne contient</span> <N>« {query.trim()} »</N></>
+                  ? <><span>Nous n’avons trouvé aucune recette contenant</span> <N>« {query.trim()} »</N>.</>
                   : <><N>{results.length}</N> <span>{results.length > 1 ? 'recettes contiennent' : 'recette contient'}</span> <N>« {query.trim()} »</N></>}
               </p>
               <Btn onClick={() => setQuery('')}>Allergènes</Btn>
@@ -1107,7 +1108,7 @@ const Recettes = ({ user, etablissement }) => {
       conservation: '',
     };
     setEdition({ id: r.id, nomEnMain: true });
-    if (!(await enregistrerNouvelle(r, 'Création impossible.'))) setEdition(null);
+    if (!(await enregistrerNouvelle(r, 'Nous n’avons pas pu terminer la création.'))) setEdition(null);
   };
 
   // Dupliquer : la copie (prix compris) s'ouvre dans l'éditeur, nom en main ;
@@ -1115,8 +1116,8 @@ const Recettes = ({ user, etablissement }) => {
   const dupliquerFiche = async (r) => {
     const copie = copieRecette(r, user.id);
     setEdition({ id: copie.id, nomEnMain: true });
-    if (await enregistrerNouvelle(copie, 'Duplication impossible.')) {
-      notifyLegacy(`Copie de « ${r.nom} » créée.`, 'success');
+    if (await enregistrerNouvelle(copie, 'Nous n’avons pas pu créer une copie.')) {
+      notifyLegacy(`La copie de « ${r.nom} » a été créée.`, 'success');
     } else {
       setEdition(null);
     }
@@ -1129,7 +1130,7 @@ const Recettes = ({ user, etablissement }) => {
       majRecetteLocale(next);
       notifyLegacy(`« ${r.nom} » restaurée en brouillon.`, 'success');
     } catch (err) {
-      notifyLegacy('Restauration impossible. ' + messageErreur(err, 'recettes'), 'error');
+      notifyLegacy(`Nous n’avons pas pu restaurer cet élément. ${messageErreur(err, 'recettes')}`, 'error');
     }
   };
 
@@ -1169,7 +1170,9 @@ const Recettes = ({ user, etablissement }) => {
   // Sélection de la bibliothèque : archiver, supprimer, rattacher à des plats.
   const archiverSelection = async () => {
     if (!selection.count) return;
-    if (!confirmLegacy(`${selection.count > 1 ? `Archiver ${selection.count} fiches` : 'Archiver la fiche'} ?\n\nUne fiche archivée sort de la bibliothèque et des plats, sans être supprimée. Vous la retrouvez dans « Archivées ».`)) return;
+    if (!confirmLegacy(selection.count > 1
+      ? `Archiver ${selection.count} fiches ?\n\nElles quitteront la bibliothèque et les plats. Retrouvez-les dans « Archivées ».`
+      : 'Archiver cette fiche ?\n\nElle quittera la bibliothèque et les plats. Retrouvez-la dans « Archivées ».')) return;
     setSelectionOccupee(true);
     const faites = new Set();
     let echecs = 0;
@@ -1195,8 +1198,8 @@ const Recettes = ({ user, etablissement }) => {
       return;
     }
     const question = gardees
-      ? `${aSupprimer.length > 1 ? `Supprimer ${aSupprimer.length} fiches` : 'Supprimer une fiche'} ? La suppression est définitive.\n\nFiches créées par une autre personne, gardées : ${gardees}.`
-      : `${aSupprimer.length > 1 ? `Supprimer ${aSupprimer.length} fiches` : 'Supprimer la fiche'} ? La suppression est définitive.`;
+      ? `${aSupprimer.length > 1 ? `Supprimer définitivement ${aSupprimer.length} fiches` : 'Supprimer définitivement cette fiche'} ?\n\nLes fiches des autres personnes seront conservées (${gardees}).`
+      : `${aSupprimer.length > 1 ? `Voulez-vous supprimer ${aSupprimer.length} fiches` : 'Voulez-vous supprimer la fiche'} ? Vous ne pourrez pas récupérer les éléments supprimés.`;
     if (!confirmLegacy(question)) return;
     setSelectionOccupee(true);
     const supprimees = new Set();
@@ -1210,7 +1213,9 @@ const Recettes = ({ user, etablissement }) => {
     reloadDataRef.current && reloadDataRef.current();
     const refusees = aSupprimer.length - supprimees.size;
     notifyLegacy(
-      `Fiches supprimées : ${supprimees.size}.` + (refusees ? ` Fiches non supprimées : ${refusees}. Seule la personne qui a créé une fiche peut la supprimer.` : ''),
+      refusees
+        ? `Vous avez supprimé ${supprimees.size} fiche${supprimees.size > 1 ? 's' : ''}. Il en reste ${refusees} que seul leur auteur peut supprimer.`
+        : `Fiches supprimées : ${supprimees.size}.`,
       refusees ? 'warning' : 'success',
     );
   };
@@ -1235,7 +1240,7 @@ const Recettes = ({ user, etablissement }) => {
     if (total) parts.push(`${total} rattachement${total > 1 ? 's' : ''}`);
     if (deja) parts.push(`${deja} déjà lié${deja > 1 ? 's' : ''}`);
     if (ko) parts.push(`${ko} en erreur`);
-    notifyLegacy(parts.join(', ') || 'Aucune fiche à rattacher.', ko ? 'warning' : 'success');
+    notifyLegacy(parts.join(', ') || 'Vous n’avez aucune fiche à rattacher.', ko ? 'warning' : 'success');
   };
 
   // Onglet carte actif (ou bibliothèque). On garde toujours un onglet valide.
@@ -1277,7 +1282,7 @@ const Recettes = ({ user, etablissement }) => {
     const demande = demandeCarteQr;
     setDemandeCarteQr(null);
     if (!canManageCartes) return;
-    if (!cartes.some(c => c.id === demande.carteId)) { notifyLegacy("Cette carte n'est plus disponible.", 'warning'); return; }
+    if (!cartes.some(c => c.id === demande.carteId)) { notifyLegacy("Cette carte n’est plus disponible.", 'warning'); return; }
     setActiveTab(demande.carteId);
     setDepartCarteQr(Array.isArray(demande.ancres) ? demande.ancres : null);
     setEcran('carte-qr');
@@ -1359,7 +1364,7 @@ const Recettes = ({ user, etablissement }) => {
             onRecharger={() => reloadDataRef.current && reloadDataRef.current()}
           />
         ) : (
-          <EcranTache titre="Fiche introuvable" etat={<>supprimée ou déplacée</>} onRetour={fermerEditeur} />
+          <EcranTache titre="Nous n’avons pas retrouvé cette fiche." etat={<>supprimée ou déplacée</>} onRetour={fermerEditeur} />
         )}
       </div>
     );
@@ -1501,7 +1506,7 @@ const Recettes = ({ user, etablissement }) => {
           plats={plats}
           cartes={cartes}
           confirmLabel={(n) => (n > 1 ? <span><span>Rattacher à</span> <N>{n}</N> <span>plats</span></span> : 'Rattacher')}
-          emptyHint="Aucun plat. Touchez « Ajouter », puis « Ajouter un plat »."
+          emptyHint="Aucun plat pour le moment. Pour créer le premier, touchez « Ajouter », puis « Ajouter un plat »."
           busy={selectionOccupee}
           onConfirm={(ids) => rattacherSelectionAuxPlats(plats.filter(p => ids.includes(p.id)))}
           onClose={() => setRattacherSelection(false)}
@@ -1619,13 +1624,13 @@ const Recettes = ({ user, etablissement }) => {
   ] }] : [];
   const sectionsGerer = [
     { titre: canManageCartes ? 'Outils' : undefined, items: [
-      canChiffrer && { titre: 'Chiffrage', detail: 'Coûts, prix de vente et marges', onClick: () => { setFicheChiffrage(null); setEcran('chiffrage'); } },
+      canChiffrer && { titre: 'Chiffrage', detail: 'Comparez vos coûts, vos prix de vente et vos marges.', onClick: () => { setFicheChiffrage(null); setEcran('chiffrage'); } },
       { titre: 'Allergènes', detail: 'Recherche par allergène ou ingrédient', onClick: () => setShowIngredientSearch(true) },
-      { titre: 'Exporter', detail: 'Carte, plats ou recettes en un seul PDF', onClick: () => setShowExportModal(true) },
+      { titre: 'Exporter', detail: 'Regroupez votre carte, vos plats ou vos recettes dans un seul PDF.', onClick: () => setShowExportModal(true) },
       canManageCartes && activeCarte && { titre: 'Imprimer pour le client', detail: 'Carte ou tableau des allergènes, en PDF', onClick: () => setShowCarteClient(true) },
       canManageCartes && activeCarte && { titre: 'Carte interactive', detail: 'Carte imprimée en ligne, fiche de chaque plat au toucher', onClick: () => setEcran('carte-qr') },
       { titre: 'Carte digitale', detail: 'Carte par QR code : versions, plats épuisés, suggestions', onClick: () => setEcran('carte-digitale') },
-      canEtiqueter && { titre: 'Étiquette', detail: "DLC d'une préparation", onClick: () => setEcran('etiquette') },
+      canEtiqueter && { titre: 'Étiquette', detail: "DLC d’une préparation", onClick: () => setEcran('etiquette') },
     ] },
     canManageCartes && { titre: 'Cartes', items: [
       canFiches && surLaCarte && { titre: 'Modifier les plats', detail: 'Nom, photo et fiches de chaque plat', onClick: () => { if (enSousRecettes) setOngletVoulu(null); setCrayons(true); } },
@@ -1639,7 +1644,7 @@ const Recettes = ({ user, etablissement }) => {
     canManageCartes && { titre: 'Fiches', items: [
       canFiches && { titre: 'Importer des fiches', detail: peutLireFichesParIA(user) ? 'Depuis une photo, un PDF ou le modèle Excel' : 'Depuis le modèle Excel', onClick: () => setShowImport(true) },
       canFiches && { titre: 'Sélectionner des fiches', detail: 'Rattacher à des plats, archiver ou supprimer', onClick: entrerSelection },
-      isConsultant && { titre: 'Détecter les allergènes', detail: 'Analyse des ingrédients, à vérifier ensuite', onClick: () => detectionRef.current?.lancer() },
+      isConsultant && { titre: 'Détecter les allergènes', detail: 'Une fois l’analyse terminée, vérifiez les ingrédients proposés.', onClick: () => detectionRef.current?.lancer() },
     ] },
     // La section des réglages du module, pour qui l'ouvre.
     peutRegler && { titre: 'Réglages', items: [
@@ -1741,12 +1746,12 @@ const Recettes = ({ user, etablissement }) => {
             // aboutie sur zéro carte : l'écran montre la bibliothèque (isLibrary).
             cartesStatus !== 'ready' ? (
               <PanneauEtat
-                titre={cartesStatus === 'loading' ? 'Chargement des cartes…' : 'Cartes indisponibles'}
+                titre={cartesStatus === 'loading' ? 'Nous chargeons les cartes…' : 'Les cartes ne sont pas disponibles pour le moment.'}
                 texte={cartesStatus === 'loading'
                   ? 'Les cartes de cet établissement arrivent.'
                   : (online
                     ? 'Connexion interrompue. Nouvel essai en cours.'
-                    : 'Hors ligne : les cartes s’afficheront au retour du réseau.')}
+                    : 'Les cartes seront de nouveau accessibles dès que vous serez en ligne.')}
                 onRetry={cartesStatus === 'error' ? retryAll : null}
               />
             ) : null
@@ -1755,18 +1760,18 @@ const Recettes = ({ user, etablissement }) => {
             // pour une carte vide.
             dataStatus !== 'ready' ? (
               <PanneauEtat
-                titre={dataStatus === 'loading' ? 'Chargement des plats…' : 'Plats indisponibles'}
+                titre={dataStatus === 'loading' ? 'Chargement des plats…' : 'Les plats ne sont pas disponibles pour le moment.'}
                 texte={dataStatus === 'loading'
                   ? `Les plats de « ${activeCarte.nom} » arrivent.`
                   : (online
                     ? 'Connexion interrompue. Nouvel essai en cours.'
-                    : 'Hors ligne : les plats s’afficheront au retour du réseau.')}
+                    : 'Vos plats seront de nouveau accessibles dès que vous serez en ligne.')}
                 onRetry={dataStatus === 'error' ? retryAll : null}
               />
             ) : (
               <PanneauEtat
                 titre={`Aucun plat sur « ${activeCarte.nom} »`}
-                texte={canFiches ? 'Ajoutez le premier plat de cette carte.' : 'Aucun plat sur cette carte pour le moment.'}
+                texte={canFiches ? 'Ajoutez le premier plat de cette carte.' : 'Votre carte ne contient encore aucun plat.'}
               >
                 {canFiches && <Btn onClick={() => setPlatEdite({ carteId: activeCarte.id })} style={{ marginLeft: -8 }}>Ajouter un plat</Btn>}
               </PanneauEtat>
@@ -1816,12 +1821,12 @@ const Recettes = ({ user, etablissement }) => {
             {biblioVide ? <div className="cf-marge">{
               dataStatus !== 'ready'
                 ? <PanneauEtat
-                    titre={dataStatus === 'loading' ? 'Chargement des recettes…' : 'Recettes indisponibles'}
+                    titre={dataStatus === 'loading' ? 'Nous chargeons les recettes…' : 'Les recettes ne sont pas disponibles pour le moment.'}
                     texte={dataStatus === 'loading'
                       ? 'La bibliothèque de cet établissement arrive.'
                       : (online
                         ? 'Connexion interrompue. Nouvel essai en cours.'
-                        : 'Hors ligne : les recettes s’afficheront au retour du réseau.')}
+                        : 'Vos recettes seront de nouveau accessibles dès que vous serez en ligne.')}
                     onRetry={dataStatus === 'error' ? retryAll : null}
                   />
                 : (
@@ -1830,10 +1835,10 @@ const Recettes = ({ user, etablissement }) => {
                   <PanneauEtat
                     data-vide-fiches=""
                     texte={!canFiches
-                      ? 'Aucune recette pour cet établissement.'
+                      ? 'Vous n’avez pas encore de recette pour cet établissement.'
                       : peutLireFichesParIA(user)
-                        ? "Aucune fiche. Photographiez vos fiches papier ou importez un fichier Excel."
-                        : "Aucune fiche. Importez le modèle Excel ou touchez « Ajouter », puis « Nouvelle fiche »."}
+                        ? "Vous n’avez pas encore de fiche. Vous pouvez photographier vos fiches papier ou importer un fichier Excel."
+                        : "Pour votre première fiche, importez le modèle Excel ou touchez « Ajouter », puis « Nouvelle fiche »."}
                   >
                     {canFiches && <Btn variant="primary" onClick={() => setShowImport(true)}>Importer des fiches</Btn>}
                   </PanneauEtat>

@@ -165,8 +165,8 @@ export function matchGroup(group, catalogue) {
 }
 
 // Ce que les deux écrans de liaison disent avant d'écrire.
-export const MOT_PRIX_NUL = "Produit sans prix au catalogue. Ajoutez d'abord son prix, sinon le coût des recettes tombe à zéro.";
-export const MOT_SANS_CONVERSION = "Certaines lignes ont une unité qui ne se convertit pas. Le prix du catalogue ne s'y appliquera pas.";
+export const MOT_PRIX_NUL = "Produit sans prix au catalogue. Ajoutez d’abord son prix, sinon le coût des recettes tombe à zéro.";
+export const MOT_SANS_CONVERSION = "Certaines unités sont incompatibles. Les lignes concernées garderont leur prix actuel.";
 
 // Le prix du catalogue peut-il s'appliquer à cette ligne ? Sans unité écrite,
 // oui : la ligne prend alors celle du produit.

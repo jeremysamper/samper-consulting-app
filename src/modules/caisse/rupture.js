@@ -82,9 +82,9 @@ export function libelleCompteRupture(n) {
 // (caisseService.js) et par messageErreur (commandeQrService.js).
 export function messagePortions(brut) {
   const texte = String(brut || '');
-  if (/^caisse: il ne reste plus de portion de ce produit/.test(texte)) return "Il n'en reste plus. Le produit passe en rupture.";
-  if (/^caisse: il ne reste qu'une portion de ce produit/.test(texte)) return "Il ne reste qu'une portion.";
+  if (/^caisse: il ne reste plus de portion de ce produit/.test(texte)) return "Il n’en reste plus. Le produit passe en rupture.";
+  if (/^caisse: il ne reste qu'une portion de ce produit/.test(texte)) return "Il ne reste qu’une portion.";
   const m = /^caisse: il ne reste que (\d+) portions? de ce produit/.exec(texte);
   if (!m) return null;
-  return Number(m[1]) === 1 ? "Il ne reste qu'une portion." : `Il ne reste que ${m[1]} portions.`;
+  return Number(m[1]) === 1 ? "Il ne reste qu’une portion." : `Il ne reste que ${m[1]} portions.`;
 }

@@ -98,12 +98,12 @@ export default function FacturationGroupes({ ctx, fenetres, memoire }) {
     })
     .sort((a, b) => String(b.datePaiement).localeCompare(String(a.datePaiement))), [facturation.paiements, facturesParId, correspond]);
   if (facturation.status === 'absent') {
-    return <p className="phrase" data-ton="warning">Devis et factures indisponibles pour le moment.</p>;
+    return <p className="phrase" data-ton="warning">Vous ne pouvez pas consulter vos devis et factures pour le moment.</p>;
   }
   if (facturation.status === 'error') {
     return (
       <div className="bandeau-alerte">
-        <span>Lecture des devis et factures impossible (connexion ?).</span>
+        <span>Nous n’avons pas pu récupérer les devis et factures. Vérifiez votre connexion.</span>
         <Btn onClick={facturation.reload}>Réessayer</Btn>
       </div>
     );
@@ -121,7 +121,7 @@ export default function FacturationGroupes({ ctx, fenetres, memoire }) {
         {identiteIncomplete && (
           <div className="bandeau-alerte">
             <span style={{ flex: '1 1 260px' }}>
-              Complétez l&apos;identité de facturation : raison sociale, adresse, IBAN et TVA.
+              Complétez l’identité de facturation : raison sociale, adresse, IBAN et TVA.
             </span>
             {['consultant', 'patron'].includes(ctx.user?.role) && <Btn onClick={() => ouvrirCompte('groupes_facturation')}>Ouvrir les réglages</Btn>}
           </div>
@@ -130,7 +130,7 @@ export default function FacturationGroupes({ ctx, fenetres, memoire }) {
         <BandeCouleurs>
           <CarteCouleur
             ton="soleil" titre="Encaissé" sous="Six derniers mois" valeur={chf(reperes.encaisseMois)} unite="CHF ce mois"
-            vide={encaisseEnTout > 0 ? null : 'Aucun paiement reçu ces six derniers mois.'}
+            vide={encaisseEnTout > 0 ? null : 'Aucun paiement n’a été reçu ces six derniers mois.'}
             barres={{
               valeurs: parMois.map((x) => Math.max(0, x.montant)), libelles: parMois.map((x) => MOIS_COURTS[Number(x.mois.slice(5)) - 1]),
               textes: parMois.map((x) => (x.montant ? rond(x.montant) : '')), fort: parMois.length - 1,
@@ -138,7 +138,7 @@ export default function FacturationGroupes({ ctx, fenetres, memoire }) {
             onOuvrir={() => setVue('paiements')} libelleOuvrir="Voir les paiements"
           />
           <CarteCouleur
-            titre="Devis en cours" vide={enCours.length ? null : 'Aucun devis en cours.'}
+            titre="Devis en cours" vide={enCours.length ? null : 'Vous n’avez aucun devis en cours.'}
             valeur={reperes.devisEnCours} unite={<>pour <span data-no-translate>{chf(reperes.montantDevisEnCours)}</span> CHF</>}
             lignes={enCours.slice(0, 3).map((d) => ({
               id: d.id, titre: <span data-no-translate>{d.clientNom}</span>, detail: objetDocument(d),
@@ -147,7 +147,7 @@ export default function FacturationGroupes({ ctx, fenetres, memoire }) {
             onOuvrir={voirDevis} libelleOuvrir="Voir les devis en cours"
           />
           <CarteCouleur
-            ton="ciel" titre="À encaisser" vide={reperes.aEncaisser > 0 ? null : 'Rien à encaisser.'}
+            ton="ciel" titre="À encaisser" vide={reperes.aEncaisser > 0 ? null : 'Vous n’avez rien à encaisser.'}
             valeur={chf(reperes.aEncaisser)} unite="CHF"
             arc={{ total: reperes.aEncaisser, parts: [
               { id: 'retard', valeur: reperes.enRetard, texte: chf(reperes.enRetard), mot: 'en retard', couleur: 'var(--danger-strong)' },
@@ -177,7 +177,7 @@ export default function FacturationGroupes({ ctx, fenetres, memoire }) {
             </>
           )}
         >
-          {vue === 'devis' && !devisVus.length && <p>Aucun devis dans cette vue.</p>}
+          {vue === 'devis' && !devisVus.length && <p>Vous n’avez aucun devis dans cette vue.</p>}
           {vue === 'devis' && devisVus.map((d) => {
             const e = etatDevis(d, aujourdhui);
             return (
@@ -189,7 +189,7 @@ export default function FacturationGroupes({ ctx, fenetres, memoire }) {
             );
           })}
 
-          {vue === 'factures' && !facturesVues.length && <p>Aucune facture dans cette vue.</p>}
+          {vue === 'factures' && !facturesVues.length && <p>Vous n’avez aucune facture dans cette vue.</p>}
           {vue === 'factures' && facturesVues.map(({ f, e }) => (
             <Rangee
               key={f.id} brut titre={f.clientNom} onClick={() => fenetres.ouvrirFacture(f)}
@@ -211,7 +211,7 @@ export default function FacturationGroupes({ ctx, fenetres, memoire }) {
             />
           ))}
 
-          {vue === 'paiements' && !paiementsVus.length && <p>Aucun paiement saisi.</p>}
+          {vue === 'paiements' && !paiementsVus.length && <p>Aucun paiement n’a été saisi.</p>}
           {vue === 'paiements' && paiementsVus.map((p) => {
             const f = facturesParId.get(p.factureId);
             return (

@@ -68,15 +68,15 @@ export function suivant(transaction, resultat, maintenant) {
     case 'approuve': {
       // Un accord ne vaut que pour le montant et la devise demandés.
       if (resultat.devise != null && resultat.devise !== (transaction.devise || 'CHF')) {
-        return incertain('Le terminal a répondu dans une autre devise.');
+        return incertain('Le terminal indique une autre devise. Vérifiez la devise du paiement.');
       }
       if (resultat.montantCentimes == null || resultat.montantCentimes !== enCentimes(transaction.montant)) {
-        return incertain('Le terminal a répondu pour un autre montant.');
+        return incertain('Le montant indiqué par le terminal diffère de celui que vous avez saisi.');
       }
       // Un accord sans identifiant du prestataire ne se pose pas : on ne
       // pourrait ni le retrouver ni le rembourser.
       if (!resultat.idPrestataire && !transaction.prestataire_id) {
-        return incertain('Accord du terminal sans identifiant.');
+        return incertain('Le terminal a accepté le paiement, mais il n’a pas transmis d’identifiant.');
       }
       const pourboire = resultat.pourboireCentimes == null
         ? Number(transaction.pourboire || 0)
@@ -89,16 +89,16 @@ export function suivant(transaction, resultat, maintenant) {
       return { statut: resultat.statut, champs: champs(resultat) };
     case 'en_cours':
       if (de === 'incertain') return null;
-      if (tard) return incertain('Le terminal ne répond pas.');
+      if (tard) return incertain('Nous n’arrivons pas à joindre le terminal.');
       if (de === 'demande') return { statut: 'en_cours', champs: champs(resultat) };
       return null;
     case 'injoignable':
       if (de === 'incertain') return null;
       // Au démarrage, une demande sans réponse est déjà un doute : le
       // terminal l'a peut-être reçue.
-      if (de === 'demande' || tard) return incertain('Le terminal ne répond pas.');
+      if (de === 'demande' || tard) return incertain('Nous n’arrivons pas à joindre le terminal.');
       return null;
     default:
-      return incertain('Réponse du terminal illisible.');
+      return incertain('Nous n’avons pas pu lire cette réponse du terminal.');
   }
 }

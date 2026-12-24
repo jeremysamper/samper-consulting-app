@@ -39,26 +39,26 @@ Deno.serve(async (req: Request) => {
     });
 
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
-  if (req.method !== 'POST') return json({ error: 'Méthode non autorisée' }, 405);
+  if (req.method !== 'POST') return json({ error: 'Vous ne pouvez pas utiliser cette méthode pour cette demande.' }, 405);
 
   try {
     const supabaseUrl = Deno.env.get('SUPABASE_URL');
     const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
     if (!supabaseUrl || !serviceRoleKey) {
       console.error('[delete-user] variables d\'environnement manquantes');
-      return json({ error: 'Configuration serveur incomplète' }, 500);
+      return json({ error: 'Le serveur n’est pas entièrement configuré. Contactez le support.' }, 500);
     }
 
     const authHeader = req.headers.get('Authorization') || '';
     const token = authHeader.replace(/^Bearer\s+/i, '').trim();
-    if (!token) return json({ error: 'Non authentifié' }, 401);
+    if (!token) return json({ error: 'Connectez-vous pour continuer.' }, 401);
 
     const admin = createClient(supabaseUrl, serviceRoleKey, {
       auth: { autoRefreshToken: false, persistSession: false },
     });
 
     const { data: { user: caller }, error: authErr } = await admin.auth.getUser(token);
-    if (authErr || !caller) return json({ error: 'Session invalide' }, 401);
+    if (authErr || !caller) return json({ error: 'Votre session n’est plus valide. Reconnectez-vous pour continuer.' }, 401);
 
     const { data: callerProfile, error: callerErr } = await admin
       .from('profiles')
@@ -67,10 +67,10 @@ Deno.serve(async (req: Request) => {
       .maybeSingle();
     if (callerErr) {
       console.error('[delete-user] lecture profil appelant', callerErr.message);
-      return json({ error: 'Lecture du profil impossible' }, 500);
+      return json({ error: 'Nous n’avons pas pu afficher votre profil.' }, 500);
     }
     if (!callerProfile || callerProfile.role !== 'consultant' || callerProfile.actif === false) {
-      return json({ error: 'Réservé au consultant' }, 403);
+      return json({ error: 'Seul le consultant a accès à cette fonction.' }, 403);
     }
 
     let body: { user_id?: unknown };
@@ -88,19 +88,19 @@ Deno.serve(async (req: Request) => {
       .maybeSingle();
     if (targetErr) {
       console.error('[delete-user] lecture profil cible', targetErr.message);
-      return json({ error: 'Lecture du profil cible impossible' }, 500);
+      return json({ error: 'Nous n’avons pas pu afficher le profil choisi.' }, 500);
     }
 
     const { data: authData, error: getAuthErr } = await admin.auth.admin.getUserById(userId);
     const targetAuth = getAuthErr ? null : authData?.user ?? null;
 
-    if (!targetProfile && !targetAuth) return json({ error: 'Compte introuvable' }, 404);
+    if (!targetProfile && !targetAuth) return json({ error: 'Nous n’avons pas retrouvé ce compte.' }, 404);
 
     const roleCible = targetProfile?.role
       ?? targetAuth?.app_metadata?.role
       ?? targetAuth?.user_metadata?.role;
     if (roleCible === 'consultant') {
-      return json({ error: 'Impossible de supprimer un compte consultant' }, 403);
+      return json({ error: 'Vous ne pouvez pas supprimer un compte consultant.' }, 403);
     }
 
     let profileDeleted = false;
@@ -110,12 +110,11 @@ Deno.serve(async (req: Request) => {
         console.error('[delete-user] suppression profil', delProfErr.code, delProfErr.message);
         if (delProfErr.code === '23503') {
           return json({
-            error: 'Ce compte est encore référencé (réservations, tâches, commandes KDS ou connexion caisse). '
-              + 'Désactivez-le plutôt que de le supprimer.',
+            error: 'Ce compte reste lié à des réservations, tâches, commandes KDS ou connexions en caisse. Désactivez-le pour garder ces liens.',
             code: 'referenced',
           }, 409);
         }
-        return json({ error: 'Suppression du profil impossible' }, 500);
+        return json({ error: 'Nous n’avons pas pu supprimer ce profil.' }, 500);
       }
       profileDeleted = true;
     }
@@ -126,8 +125,7 @@ Deno.serve(async (req: Request) => {
       if (delAuthErr) {
         console.error('[delete-user] suppression auth', delAuthErr.message);
         return json({
-          error: 'Profil supprimé, mais le compte de connexion n\'a pas pu l\'être : '
-            + 'à supprimer dans Supabase (Authentication).',
+          error: 'Profil supprimé. Supprimez aussi le compte de connexion dans Supabase › Authentication.',
           profile_deleted: profileDeleted,
           auth_deleted: false,
         }, 500);
@@ -139,6 +137,6 @@ Deno.serve(async (req: Request) => {
     return json({ success: true, user_id: userId, method: 'edge', profile_deleted: profileDeleted, auth_deleted: authDeleted });
   } catch (err) {
     console.error('[delete-user] erreur inattendue', (err as Error)?.message || String(err));
-    return json({ error: 'Erreur inattendue' }, 500);
+    return json({ error: 'Nous avons rencontré un problème inattendu.' }, 500);
   }
 });

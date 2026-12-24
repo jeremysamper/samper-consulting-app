@@ -43,10 +43,10 @@ export default function SectionReglagesCartes({ user, etablissement }) {
   const choisirAccueil = async (id) => {
     try {
       await choisir(id);
-      notify(id ? "Carte d'accueil enregistrée." : "Carte d'accueil retirée.", 'success');
+      notify(id ? "Votre carte d’accueil a été enregistrée." : "Votre carte d’accueil a été retirée.", 'success');
     } catch (e) {
       console.error('[carte d\'accueil]', e);
-      notify("La carte d'accueil n'a pas pu être enregistrée.", 'error');
+      notify("Nous n’avons pas pu enregistrer la carte d’accueil.", 'error');
     }
   };
   const agir = async (fn) => {
@@ -58,8 +58,8 @@ export default function SectionReglagesCartes({ user, etablissement }) {
 
   return (
     <div style={ui.liste} data-section-reglages="cartes">
-      <Ligne colonne titre="Ordre des cartes" aide="Ordre commun à toute l'équipe.">
-        {cartes.length === 0 && <p style={stm.vide}>Aucune carte pour l'instant.</p>}
+      <Ligne colonne titre="Ordre des cartes" aide="Ordre commun à toute l’équipe.">
+        {cartes.length === 0 && <p style={stm.vide}>Vous n’avez pas encore de carte. Vous pouvez en créer une dans Gérer.</p>}
         <ListeTriable
           key={reprises}
           items={cartes}
@@ -69,10 +69,10 @@ export default function SectionReglagesCartes({ user, etablissement }) {
           rendu={(c) => <Rangee titre={nomCarte(c)} droite={c.masquee === true ? <span style={{ color: 'var(--text2)' }}>cachée</span> : null} data-carte-ordre="" />}
         />
       </Ligne>
-      <Ligne titre="Carte d'accueil" aide="Carte affichée en premier. Réglage personnel.">
+      <Ligne titre="Carte d’accueil" aide="Carte affichée en premier. Réglage personnel.">
         <select
           value={cartes.some((c) => c.id === accueilId) ? accueilId : ''}
-          aria-label="Carte d'accueil"
+          aria-label="Carte d’accueil"
           onChange={(e) => choisirAccueil(e.target.value || null)}
           style={{ ...stm.champ, flex: '0 1 280px', width: 280 }}
         >
@@ -81,7 +81,7 @@ export default function SectionReglagesCartes({ user, etablissement }) {
         </select>
       </Ligne>
       {consultant && cartes.length > 0 && (
-        <Ligne colonne titre="Cartes cachées" aide="Vous seul voyez une carte cachée. Rien n'est supprimé.">
+        <Ligne colonne titre="Cartes cachées" aide="Vous seul voyez une carte cachée. Rien n’est supprimé.">
           {cartes.map((c) => (
             <LigneInterrupteur key={c.id} checked={c.masquee === true} disabled={enCours} onChange={() => agir(() => masquerCarte(c.id, c.masquee !== true))} label="Cacher cette carte">
               {nomCarte(c)}
@@ -90,7 +90,7 @@ export default function SectionReglagesCartes({ user, etablissement }) {
         </Ligne>
       )}
       <Ligne colonne titre="Cartes archivées" aide="Retirées de la liste. Leurs plats et leurs fiches sont gardés.">
-        {archivedCartes.length === 0 && <p style={stm.vide}>Aucune carte archivée.</p>}
+        {archivedCartes.length === 0 && <p style={stm.vide}>Vous n’avez aucune carte archivée.</p>}
         <div>
           {archivedCartes.map((c) => (
             <Rangee key={c.id} titre={nomCarte(c)} data-carte-archive="" geste={<Btn disabled={enCours} onClick={() => agir(() => archiveCarte(c.id, false))}>Restaurer</Btn>} />

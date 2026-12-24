@@ -58,7 +58,7 @@ export default function BulleVocale({ src, duree, onCharger, cible }) {
   return (
     <span style={sv.lecteur}>
       {illisible ? (
-        <span style={sv.illisible}>Lecture impossible sur cet appareil</span>
+        <span style={sv.illisible}>Vous ne pouvez pas lire ce contenu sur cet appareil.</span>
       ) : (
         <Btn
           variant="ghost"

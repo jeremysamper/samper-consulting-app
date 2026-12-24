@@ -6,15 +6,15 @@ const TABLE = 'reservations';
 
 const SUPABASE_ERROR_MESSAGES = {
   '23505': 'Cette réservation existe déjà.',
-  '23503': 'Établissement introuvable.',
-  '42501': "Vous n'avez pas les droits pour cette action.",
+  '23503': 'Nous n’avons pas retrouvé cet établissement.',
+  '42501': "Vous n’avez pas les droits pour cette action.",
 };
 
 function mapError(error) {
   if (!error) return null;
   console.error('[useReservations] erreur Supabase', error);
   return SUPABASE_ERROR_MESSAGES[String(error.code || '')]
-    || 'Erreur technique. Réessayez ou contactez le support.';
+    || 'Nous avons rencontré un problème technique. Vous pouvez réessayer ou contacter le support.';
 }
 
 /**

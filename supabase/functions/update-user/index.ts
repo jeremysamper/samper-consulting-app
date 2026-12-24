@@ -63,7 +63,7 @@ serve(async (req) => {
     if (profErr) {
       console.error("[update-user] lecture profil appelant", profErr.message);
       return new Response(
-        JSON.stringify({ error: "Lecture du profil impossible" }),
+        JSON.stringify({ error: "Nous n’avons pas pu afficher votre profil." }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -89,13 +89,13 @@ serve(async (req) => {
     }
     if (!email && !password) {
       return new Response(
-        JSON.stringify({ error: "Rien à modifier : fournir un e-mail et/ou un mot de passe." }),
+        JSON.stringify({ error: "Pour modifier ce compte, indiquez une adresse e-mail, un mot de passe ou les deux." }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
     if (password && password.length < 6) {
       return new Response(
-        JSON.stringify({ error: "Le mot de passe doit contenir au moins 6 caractères." }),
+        JSON.stringify({ error: "Choisissez un mot de passe d’au moins 6 caractères." }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -126,7 +126,7 @@ serve(async (req) => {
   } catch (err) {
     console.error("[update-user] erreur inattendue", (err as Error)?.message || String(err));
     return new Response(
-      JSON.stringify({ error: "Erreur inattendue" }),
+      JSON.stringify({ error: "Nous avons rencontré un problème inattendu." }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }

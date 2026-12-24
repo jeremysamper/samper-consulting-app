@@ -18,7 +18,7 @@ export default function FenetreEnvoi({ lignes, onClose, onPdf, onImprimer, onCop
       largeur={560}
       pied={confirme ? (
         <>
-          <span className="commande-envoi-question">Vider la commande ?</span>
+          <span className="commande-envoi-question">Voulez-vous vider la commande ?</span>
           <Btn onClick={() => setConfirme(false)}>Annuler</Btn>
           <Btn variant="danger" onClick={puis(onVider)}>Vider</Btn>
         </>

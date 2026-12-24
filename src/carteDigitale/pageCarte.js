@@ -39,7 +39,7 @@ export const PHRASES = {
   fr: {
     locale: 'fr-CH', carte: 'La carte', suggestions: 'Suggestions du moment', suggestionsCourt: 'Suggestions', rubriques: 'Rubriques',
     reserver: 'Réserver une table', site: 'Voir le site', langues: 'Langue de la carte',
-    vide: 'La carte du jour arrive. Demandez-la à l\'équipe.',
+    vide: 'La carte du jour arrive. Demandez-la à l’équipe.',
     repli: '',
     regimes: { vegetarien: 'Végétarien', vegetalien: 'Végétalien', sans_gluten: 'Sans gluten' },
   },

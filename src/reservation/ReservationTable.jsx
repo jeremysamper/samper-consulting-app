@@ -213,7 +213,7 @@ export default function ReservationTable() {
         prevenirParent('envoyee');
         return;
       }
-      dire(corps.error || 'La réservation n\'a pas pu être envoyée. Réessayez.');
+      dire(corps.error || 'Nous n’avons pas pu transmettre votre réservation. Réessayez dans un instant.');
       if (statut === 409 && corps.code === 'table_prise') {
         // La table vient d'être prise : le plan relu, une autre table ou
         // « peu importe ».
@@ -226,7 +226,7 @@ export default function ReservationTable() {
         allerA('moment', true);
       }
     } catch {
-      dire('Connexion impossible. Vérifiez votre réseau et réessayez.');
+      dire('Nous n’avons pas pu établir la connexion. Vérifiez votre réseau et réessayez.');
     } finally {
       setEnvoi(false);
     }
@@ -253,9 +253,9 @@ export default function ReservationTable() {
   const planPret = !plan.chargement && sallesPlan.length > 0 && !aucuneLibre;
   // Sans table à toucher, le restaurant place : la phrase le dit, le bouton continue.
   const phrasePlan = plan.chargement || planPret ? null
-    : plan.erreur ? 'Le plan n\'a pas pu se charger. Sans choix de votre part, le restaurant vous placera.'
-      : aucuneLibre ? 'Plus de table à choisir à cette heure pour ce nombre de personnes. Le restaurant vous placera.'
-        : plan.donnees ? 'Le choix de la table n\'est pas proposé pour ce moment. Le restaurant vous placera.' : null;
+    : plan.erreur ? 'Plan indisponible. Si vous ne choisissez pas de table, nous vous placerons à votre arrivée.'
+      : aucuneLibre ? 'Il ne reste plus de table à choisir en ligne pour votre groupe à cette heure. Nous vous placerons à votre arrivée.'
+        : plan.donnees ? 'À cette heure, vous ne pouvez pas choisir votre table en ligne. Notre équipe vous placera à votre arrivée.' : null;
   // Dix nombres au plus en touches, puis une liste : deux rangées au téléphone,
   // une seule dès 560 px.
   const nombres = Math.min(max, 10) + (max > 10 ? 1 : 0);
@@ -268,7 +268,7 @@ export default function ReservationTable() {
         {etatChargement !== 'pret' && (
           <AvantPage
             etat={etatChargement}
-            ferme="La réservation en ligne n'est pas ouverte pour le moment. Contactez directement le restaurant pour réserver."
+            ferme="Les réservations en ligne sont fermées pour le moment. Vous pouvez réserver directement auprès du restaurant."
             onFermer={fermer}
           />
         )}
@@ -292,7 +292,7 @@ export default function ReservationTable() {
 
             {/* ── 1. Combien et quand ── */}
             {etape === 'moment' && !date && (
-              <p className="pub-bande pub-phrase">Aucun jour n'est ouvert à la réservation en ligne pour le moment. Contactez directement le restaurant.</p>
+              <p className="pub-bande pub-phrase">La réservation en ligne est fermée. Appelez le restaurant pour réserver.</p>
             )}
             {etape === 'moment' && date && (
               <section key="moment" className="pub-entre">
@@ -318,23 +318,23 @@ export default function ReservationTable() {
                     )}
                   </div>
                   <p className="pub-note rt-groupe">
-                    Plus de {personnes(max)}{FINE}?{' '}
+                    Vous serez plus de {personnes(max)}{FINE}?{' '}
                     {tel ? <a href={lienTel(tel)}>Appelez-nous</a> : 'Contactez-nous'} pour un groupe.
                   </p>
                 </div>
 
                 <div className="pub-bande pub-bande--doux">
-                  <h2 className="pub-titre">Quel jour{FINE}?</h2>
+                  <h2 className="pub-titre">Quel jour souhaitez-vous venir{FINE}?</h2>
                   <BandeJours infos={infos} date={date} onChoisir={choisirJour} />
                 </div>
 
                 <div className="pub-bande">
-                  <h2 className="pub-titre">{jourLong(date)}, à quelle heure{FINE}?</h2>
+                  <h2 className="pub-titre">{jourLong(date)}, à quelle heure souhaitez-vous venir{FINE}?</h2>
                   <div aria-live="polite">
                     <Heures
                       etat={heuresLues ? creneaux.etat : 'attente'}
                       attente="Recherche des tables libres"
-                      vide={`Plus de table en ligne ce jour-là pour ${personnes(couverts)}.`}
+                      vide={`Il ne reste plus de table réservable en ligne ce jour-là pour ${personnes(couverts)}.`}
                       suivant={jourSuivant(infos, date)}
                       onJour={choisirJour}
                       onReessayer={() => chargerCreneaux(date, couverts)}
@@ -358,7 +358,7 @@ export default function ReservationTable() {
                               ))}
                             </div>
                           ) : (
-                            <p className="pub-note">{x.complet ? 'Complet' : 'Plus d\'heure disponible'}</p>
+                            <p className="pub-note">{x.complet ? 'Complet' : 'Il ne reste plus de créneau libre.'}</p>
                           )}
                         </div>
                       ))}
@@ -374,9 +374,9 @@ export default function ReservationTable() {
                 <Choix date={date} choix={choix} couverts={couverts} onChanger={() => allerA('moment')} />
                 <div className="pub-bande">
                   <h2 className="pub-titre pub-titre--serre">Où souhaitez-vous vous asseoir{FINE}?</h2>
-                  <p className="pub-note">{planPret || plan.chargement ? 'Touchez une table libre.' : phrasePlan}</p>
+                  <p className="pub-note">{planPret || plan.chargement ? 'Touchez la table libre qui vous convient.' : phrasePlan}</p>
                   <div aria-live="polite">
-                    {plan.chargement && <div aria-label="Chargement du plan" className="pub-attente rt-plan-attente" />}
+                    {plan.chargement && <div aria-label="Nous chargeons le plan de salle…" className="pub-attente rt-plan-attente" />}
                     {planPret && <PlanChoixTable key={plan.cle} salles={sallesPlan} choisie={table?.id || null} onChoisir={(t) => { effacer(); setTable(t); }} />}
                   </div>
                   <div className="pub-gestes">
@@ -408,9 +408,9 @@ export default function ReservationTable() {
                 </div>
 
                 <div className="pub-bande pub-bande--doux">
-                  <h2 className="pub-titre pub-titre--serre">Allergies à signaler <span className="pub-facultatif">(facultatif)</span></h2>
-                  <p className="pub-note">Touchez celles de votre table : le restaurant les verra avec votre réservation.</p>
-                  <ChoixAllergenes choisis={form.allergenes} onBasculer={basculerAllergene} libelle="Allergies à signaler" />
+                  <h2 className="pub-titre pub-titre--serre">Voulez-vous nous signaler des allergies{FINE}? <span className="pub-facultatif">(facultatif)</span></h2>
+                  <p className="pub-note">Sélectionnez les allergies des personnes à votre table. Le restaurant les recevra avec votre réservation.</p>
+                  <ChoixAllergenes choisis={form.allergenes} onBasculer={basculerAllergene} libelle="Avez-vous des allergies à nous signaler ?" />
                 </div>
 
                 {/* Questions de la maison (lot 18) : un toucher, choix unique.
@@ -446,7 +446,7 @@ export default function ReservationTable() {
                   <label htmlFor="t-actus" className="pub-accord rt-actus">
                     <input id="t-actus" type="checkbox" checked={form.actus} onChange={(e) => setForm({ ...form, actus: e.target.checked })} />
                     <span>
-                      J'accepte de recevoir les actualités et les bons cadeaux de <span data-no-translate>{infos.etablissement?.nom}</span> par e-mail. Désinscription possible à tout moment.
+                      J’accepte les actualités et bons cadeaux de <span data-no-translate>{infos.etablissement?.nom}</span> par e-mail. Je peux me désinscrire à tout moment.
                     </span>
                   </label>
 
@@ -459,7 +459,7 @@ export default function ReservationTable() {
                       {envoi ? 'Envoi…' : auto ? 'Réserver' : 'Envoyer ma demande'}
                     </button>
                     <p className="pub-note">
-                      Vos coordonnées servent à gérer votre réservation avec <span data-no-translate>{infos.etablissement?.nom}</span>{form.actus ? ' et à vous envoyer ses actualités' : ''}. Elles ne sont transmises à personne.
+                      Vos coordonnées servent à gérer votre réservation auprès de <span data-no-translate>{infos.etablissement?.nom}</span>{form.actus ? ' et à vous envoyer ses actualités' : ''}. Nous ne les partageons pas.
                     </p>
                   </div>
                 </div>
@@ -472,12 +472,12 @@ export default function ReservationTable() {
                 <div className="pub-bande">
                   <div className="pub-envoye">
                     <Coche />
-                    <h2>{resultat === 'confirmee' ? 'Table réservée' : 'Demande envoyée'}</h2>
+                    <h2>{resultat === 'confirmee' ? 'Table réservée' : 'Votre demande a été envoyée.'}</h2>
                   </div>
                   <p className="pub-phrase">
                     {resultat === 'confirmee'
-                      ? <>Merci {form.prenom.trim()}, votre réservation est bien prise en compte.</>
-                      : <>Merci {form.prenom.trim()}, votre demande de réservation est bien prise en compte.</>}
+                      ? <>Merci {form.prenom.trim()}, nous avons bien enregistré votre réservation.</>
+                      : <>Merci {form.prenom.trim()}, nous avons bien reçu votre demande de réservation.</>}
                   </p>
                 </div>
                 {/* Le bon de réservation, tel que le restaurant le notera. */}

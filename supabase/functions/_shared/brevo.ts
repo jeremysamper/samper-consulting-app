@@ -45,7 +45,7 @@ async function appeler(cle: string, chemin: string, methode = 'GET', corps?: unk
   } catch (e) {
     if (e instanceof ErreurBrevo) throw e;
     const delai = (e as Error)?.name === 'AbortError';
-    throw new ErreurBrevo(0, delai ? 'delai' : 'reseau', delai ? 'délai dépassé' : 'injoignable');
+    throw new ErreurBrevo(0, delai ? 'delai' : 'reseau', delai ? 'Nous n’avons pas reçu de réponse à temps.' : 'injoignable');
   } finally {
     clearTimeout(minuteur);
   }
@@ -107,7 +107,7 @@ export async function envoyerSms(
   s: { expediteur: string; numero: string; texte: string; etiquette?: string },
 ): Promise<{ messageId: string | null }> {
   const destinataire = numeroBrevo(s.numero);
-  if (!destinataire) throw new ErreurBrevo(400, 'numero', 'numéro de portable invalide');
+  if (!destinataire) throw new ErreurBrevo(400, 'numero', 'Vérifiez votre numéro de portable.');
   const j = await appeler(cle, '/transactionalSMS/send', 'POST', {
     sender: s.expediteur,
     recipient: destinataire,

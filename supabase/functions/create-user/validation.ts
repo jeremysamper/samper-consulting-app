@@ -35,22 +35,22 @@ export function validerCreation(corps: unknown, etabsAppelant: string[]): Verdic
   const prenom = texte(b.prenom);
   const nom = texte(b.nom);
   if (!email || !password || !prenom || !nom) {
-    return { ok: false, statut: 400, erreur: 'E-mail, mot de passe, prénom et nom sont requis.' };
+    return { ok: false, statut: 400, erreur: 'Renseignez l’adresse e-mail, le mot de passe, le prénom et le nom de la personne.' };
   }
 
   // Sans rôle, le compte est cuisinier, comme avant.
   const role = b.role === undefined || b.role === null || b.role === '' ? 'cuisinier' : b.role;
   if (typeof role !== 'string' || !ROLES.includes(role)) {
-    return { ok: false, statut: 400, erreur: 'Rôle inconnu.' };
+    return { ok: false, statut: 400, erreur: 'Nous n’avons pas reconnu ce rôle.' };
   }
 
   const ids = b.etablissement_ids === undefined || b.etablissement_ids === null ? [] : b.etablissement_ids;
   if (!Array.isArray(ids) || ids.some((id) => typeof id !== 'string' || id === '')) {
-    return { ok: false, statut: 400, erreur: 'Liste d\'établissements invalide.' };
+    return { ok: false, statut: 400, erreur: 'Vérifiez la liste d’établissements.' };
   }
   const hors = ids.filter((id) => !etabsAppelant.includes(id));
   if (hors.length) {
-    return { ok: false, statut: 403, erreur: 'Établissement hors de votre périmètre : ' + hors.join(', ') + '.' };
+    return { ok: false, statut: 403, erreur: `Vous n’avez pas accès à l’établissement « ${hors.join(', ')} ».` };
   }
 
   return {

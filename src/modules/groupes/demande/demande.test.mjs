@@ -85,9 +85,9 @@ test('ce que la brigade lira : clair, sans doublon, jamais un prix', () => {
   const texte = pourLaBrigade(lue('mariage 12 juin, entre 80 et 100 personnes, Mme Dupont, gâteau apporté, DJ, terrasse si beau temps, budget 90 francs par personne'));
   assert.equal(texte, 'Entre 80 et 100 personnes annoncées\nGâteau : apporté\nMusique : DJ\nTerrasse si beau temps');
   const surprise = pourLaBrigade(lue("50 ans de Paul, c'est une surprise, 40 personnes le 6 mars"));
-  assert.equal(surprise, "Surprise : ne rien dire avant l'arrivée\n50 ans de Paul");
+  assert.equal(surprise, "C’est une surprise. Gardez le secret jusqu’à l’arrivée.\n50 ans de Paul");
   // Le mot « surprise » jeté dans la note, et un âge que personne ne nomme.
-  assert.equal(pourLaBrigade(lue('anniversaire 70 ans, surprise, 25 personnes le 6 mars')), "Surprise : ne rien dire avant l'arrivée\nPour ses 70 ans");
+  assert.equal(pourLaBrigade(lue('anniversaire 70 ans, surprise, 25 personnes le 6 mars')), "C’est une surprise. Gardez le secret jusqu’à l’arrivée.\nPour ses 70 ans");
   assert.equal(pourLaBrigade(lue('car de 48 touristes, 11h45, départ impératif 13h30, le 4 mai')), 'Transport : en car\nDépart impératif 13h30');
   const seminaire = repondre(lue('séminaire 25 personnes, projecteur, 12 chambres'), 'facture', ['Raiffeisen, Sion']);
   assert.equal(pourLaBrigade(seminaire), 'Matériel : projecteur\nChambres : 12');
@@ -327,7 +327,7 @@ test('l’e-mail : ce qui est noté, la suite, ses questions, les nôtres', () =
   assert.equal(m.sujet, 'Mariage, samedi 12 juin 2027');
   assert.match(m.corps, /^Bonjour Madame Dupont,/);
   assert.match(m.corps, /Samedi 12 juin 2027, à 16 h 30\n80 personnes, dont 6 enfants/);
-  assert.match(m.corps, /jusqu'au 30 décembre/);
+  assert.match(m.corps, /jusqu’au 30 décembre/);
   assert.match(m.corps, /Avez-vous un parking \? 30 places gratuites\./);
   assert.match(m.corps, /Peut-on danser \? \[à compléter\]/);
   assert.match(m.corps, /\n1\. Que prévoyez-vous chez nous[^\n]+\n2\. La cérémonie a-t-elle lieu sur place \?/);
@@ -349,7 +349,7 @@ test('une surprise ne s’écrit pas', () => {
 test('le SMS tient en quelques phrases, dans sa langue', () => {
   const d = lue('mariage le 12 ou le 19 juin 2027, 80 personnes');
   assert.equal(ecrireSms(d, { suite: 'option', echeanceDate: '2026-12-30', etablissementNom: 'Le Rucher' }),
-    "Bonjour, merci pour votre demande : mariage, samedi 12 juin 2027 ou samedi 19 juin 2027, 80 personnes. Nous gardons ces dates pour vous jusqu'au 30 décembre. Il suffit de répondre à ce message pour choisir la vôtre. Le Rucher");
+    'Bonjour, merci pour votre demande : mariage, samedi 12 juin 2027 ou samedi 19 juin 2027, 80 personnes. Nous gardons ces dates pour vous jusqu’au 30 décembre. Il suffit de répondre à ce message pour choisir la vôtre. Le Rucher');
   const de = ecrireSms({ ...lue('Hochzeit 12. Juni 2027, 70 Personen'), langue: 'de' }, { suite: 'confirmee', etablissementNom: 'Le Rucher' });
   assert.equal(de, 'Guten Tag, vielen Dank für Ihre Anfrage: Hochzeit, Samstag, 12. Juni 2027, 70 Personen. Ihre Reservation ist bestätigt. Le Rucher');
   const visite = (langue) => ecrireSms({ ...lue('80 personnes'), langue }, { suite: 'rdv', echeanceDate: '2027-01-09', echeanceHeure: '10:00', etablissementNom: '' }).split('. ')[1];
@@ -364,7 +364,7 @@ test('le client a déjà sa réservation : un message court, sans questions', ()
   assert.equal(corps('groupe').sujet, 'Votre réservation, samedi 12 juin 2027');
   assert.match(corps('groupe').corps, /Voici le récapitulatif de votre réservation :[\s\S]*Dites-nous si quelque chose a changé\./);
   assert.match(corps('change').corps, /Votre réservation est à jour\./);
-  assert.match(corps('annulee').corps, /l'annulation de votre réservation :[\s\S]*une autre occasion\./);
+  assert.match(corps('annulee').corps, /l’annulation de votre réservation :[\s\S]*une autre occasion\./);
   assert.match(corps('reportee').corps, /le report de votre réservation :[\s\S]*la nouvelle date/);
   ['groupe', 'change', 'annulee', 'reportee'].forEach((suite) => {
     ['fr', 'en', 'de', 'it'].forEach((langue) => {

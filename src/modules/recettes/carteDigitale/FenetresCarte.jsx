@@ -75,12 +75,12 @@ export function FicheArticle({ article, plat, recettes, allergenes, prixFiche, l
   const maj = (champs) => setA((x) => ({ ...x, ...champs }));
   const prixLus = a.prix.map((p) => ({ libelle: p.libelle.trim(), chf: arrondiChf(p.chf) }));
   const erreurs = [];
-  if (!a.nom.trim()) erreurs.push('Donnez un nom à l\'article.');
-  if (longueur(a.nom) > LIMITES.nom) erreurs.push(`Le nom dépasse ${LIMITES.nom} caractères.`);
-  if (longueur(a.description || '') > LIMITES.description) erreurs.push(`La description dépasse ${LIMITES.description} caractères.`);
-  if (prixLus.some((p) => p.chf === null || !chfValide(p.chf))) erreurs.push('Un prix est refusé : de 0 à 10 000 CHF, deux décimales au plus.');
-  if (prixLus.some((p) => longueur(p.libelle) > LIMITES.libelle)) erreurs.push(`Le libellé d'un prix dépasse ${LIMITES.libelle} caractères.`);
-  if ((a.photo || '').trim() && !photoNormalisee(a.photo)) erreurs.push('La photo doit être une adresse qui commence par https://, de 500 caractères au plus.');
+  if (!a.nom.trim()) erreurs.push('Donnez un nom à l’article.');
+  if (longueur(a.nom) > LIMITES.nom) erreurs.push(`Limitez le nom à ${LIMITES.nom} caractères.`);
+  if (longueur(a.description || '') > LIMITES.description) erreurs.push(`Limitez la description à ${LIMITES.description} caractères.`);
+  if (prixLus.some((p) => p.chf === null || !chfValide(p.chf))) erreurs.push('Vérifiez le prix. Il doit être compris entre 0 et 10 000 CHF, avec deux décimales au maximum.');
+  if (prixLus.some((p) => longueur(p.libelle) > LIMITES.libelle)) erreurs.push(`Le libellé d’un prix dépasse ${LIMITES.libelle} caractères.`);
+  if ((a.photo || '').trim() && !photoNormalisee(a.photo)) erreurs.push('L’adresse de la photo doit commencer par https:// et compter au maximum 500 caractères.');
 
   const ids = allergenes?.ids || [];
   const contradictions = (a.regimes || []).map((r) => ({ r, contraires: allergenesContraires(r, ids) })).filter((x) => x.contraires.length);
@@ -101,8 +101,8 @@ export function FicheArticle({ article, plat, recettes, allergenes, prixFiche, l
   };
   const basculerRegime = (r) => maj({ regimes: (a.regimes || []).includes(r) ? a.regimes.filter((x) => x !== r) : [...(a.regimes || []), r] });
 
-  const allergenesTexte = !plat ? 'Article libre : aucun allergène n\'est connu. Le client sera invité à demander à l\'équipe.'
-    : allergenes?.sansFiche ? 'Ce plat n\'a pas de fiche recette : le client sera invité à demander à l\'équipe.'
+  const allergenesTexte = !plat ? 'Article libre : aucun allergène n’est connu. Le client sera invité à demander à l’équipe.'
+    : allergenes?.sansFiche ? 'Ce plat n’a pas de fiche recette : le client sera invité à demander à l’équipe.'
       : (ids.length || allergenes?.libres?.length) ? [...ids.map(labelAllergene), ...(allergenes.libres || [])].join(', ') : 'Aucun allergène déclaré sur les fiches.';
 
   return (
@@ -132,7 +132,7 @@ export function FicheArticle({ article, plat, recettes, allergenes, prixFiche, l
 
         <div style={fst.section}>
           <span style={fst.label}>Prix en CHF</span>
-          {a.prix.length === 0 && <span style={fst.remarque}>Aucun prix : l'article s'affiche sans montant.</span>}
+          {a.prix.length === 0 && <span style={fst.remarque}>Vous n’avez pas indiqué de prix. L’article s’affichera sans montant.</span>}
           {a.prix.map((p, i) => (
             <div key={i} className="cd-prix-ligne">
               <input style={fst.champ} placeholder="Libellé (75 cl, pour deux…)" value={p.libelle} disabled={lectureSeule} maxLength={LIMITES.libelle}
@@ -151,12 +151,14 @@ export function FicheArticle({ article, plat, recettes, allergenes, prixFiche, l
           )}
           {prixDiff && (
             <Encadre ton="alerte">
-              Le prix de la fiche est <span data-no-translate="">{prixFiche.length ? prixFiche.map((p) => `${p.libelle ? `${p.libelle} ` : ''}${prixTexte(p.chf)}`).join(', ') : 'vide'}</span>. Le prix affiché doit être le prix encaissé.
+              {prixFiche.length
+                ? <>Le prix indiqué sur la fiche est de <span data-no-translate="">{prixFiche.map((p) => `${p.libelle ? `${p.libelle} ` : ''}${prixTexte(p.chf)}`).join(', ')}</span>. Vérifiez que vos clients paient bien le prix affiché.</>
+                : 'Le prix manque sur la fiche. Indiquez le montant affiché au client.'}
             </Encadre>
           )}
         </div>
 
-        <Champ label="Photo" aide="Adresse https d'une image, facultative.">
+        <Champ label="Photo" aide="Si vous le souhaitez, ajoutez l’adresse HTTPS d’une image.">
           <input style={fst.champ} value={a.photo || ''} disabled={lectureSeule} maxLength={LIMITES.photo} onChange={(e) => maj({ photo: e.target.value })} placeholder="https://" data-no-translate="" />
         </Champ>
 
@@ -178,7 +180,7 @@ export function FicheArticle({ article, plat, recettes, allergenes, prixFiche, l
           {(a.regimes || []).length > 0 && !plat && <span style={fst.remarque}>Article sans fiche. Vérifiez le régime avec la cuisine.</span>}
           {contradictions.map(({ r, contraires }) => (
             <Encadre key={r} ton="erreur">
-              {LIBELLES_REGIMES[r]} : la fiche contient {contraires.map(labelAllergene).join(', ').toLowerCase()}. La publication sera refusée tant que ce régime reste coché.
+              {LIBELLES_REGIMES[r]} : la fiche de <span data-no-translate="">{plat?.nom || a.nom}</span> indique la présence de {contraires.map(labelAllergene).join(', ').toLowerCase()}. Vérifiez-la et décochez le régime incompatible pour publier.
             </Encadre>
           ))}
         </div>
@@ -209,7 +211,7 @@ export function FenetreVolet({ volet, nouveau = false, onAppliquer, onRetirer, o
       : date && (!jourValide(du) || !jourValide(au)) ? 'Choisissez les deux dates.'
         : date && au < du ? 'La date de fin précède la date de début.' : null;
   return (
-    <Fenetre id="carte-digitale-volet" titre={nouveau ? 'Nouveau volet' : 'Volet de la carte'} sousTitre="La carte, les vins, le brunch, un menu d'événement." onClose={onClose}
+    <Fenetre id="carte-digitale-volet" titre={nouveau ? 'Nouveau volet' : 'Volet de la carte'} sousTitre="La carte, les vins, le brunch, un menu d’événement." onClose={onClose}
       pied={<Pied onClose={onClose} libelle={nouveau ? 'Ajouter' : 'Appliquer'} desactive={Boolean(erreur)}
         valider={() => !erreur && onAppliquer({ ...volet, titre: titre.trim(), du: date ? du : null, au: date ? au : null })}
         danger={!nouveau && onRetirer ? <Retirer onClick={onRetirer}>Retirer le volet</Retirer> : null} />}>
@@ -263,7 +265,7 @@ export function FenetreAjoutPlats({ plats, dejaPoses, formats, onAjouter, onClos
         valider={() => onAjouter(actifs.filter((p) => choix.has(p.id)).map((p) => articleDuPlat(p, formats)))} />}>
       <ChampRecherche value={q} onChange={setQ} placeholder="Chercher un plat" libelle="Chercher un plat" style={{ flex: 'none', maxWidth: 'none' }} />
       <div className="cocher">
-        {vus.length === 0 && <p className="phrase">Aucun plat ne correspond.</p>}
+        {vus.length === 0 && <p className="phrase">Nous n’avons trouvé aucun plat qui corresponde à votre recherche.</p>}
         {vus.map((p) => (
           <LigneACocher
             key={p.id}
@@ -292,10 +294,10 @@ export function FenetreEcarts({ ecarts, lectureSeule, onReprendre, onClose }) {
   const basculer = (cle) => setChoix((s) => { const n = new Set(s); if (n.has(cle)) n.delete(cle); else n.add(cle); return n; });
   const tous = reprenables.length > 0 && reprenables.every((e) => choix.has(e.cle));
   return (
-    <Fenetre id="carte-digitale-ecarts" titre="Écarts avec les fiches" sousTitre={ecarts.length ? 'Changements sur les fiches depuis l\'ajout des articles.' : null} largeur={560} onClose={onClose}
+    <Fenetre id="carte-digitale-ecarts" titre="Écarts avec les fiches" sousTitre={ecarts.length ? 'Changements sur les fiches depuis l’ajout des articles.' : null} largeur={560} onClose={onClose}
       pied={lectureSeule || !reprenables.length ? <Btn onClick={onClose}>Fermer</Btn>
         : <Pied onClose={onClose} libelle={choix.size === reprenables.length ? 'Tout reprendre' : 'Reprendre la sélection'} desactive={!choix.size} valider={() => onReprendre([...choix])} />}>
-      {ecarts.length === 0 && <p className="phrase" style={{ paddingBlock: 0 }}>Aucun écart : la carte suit les fiches.</p>}
+      {ecarts.length === 0 && <p className="phrase" style={{ paddingBlock: 0 }}>Votre carte est à jour avec vos fiches.</p>}
       {lectureSeule && ecarts.length > 0 && <p className="phrase" style={{ paddingBlock: 0 }}>Version en ligne, non modifiable. Dupliquez-la pour corriger ces écarts.</p>}
       {ecarts.length > 0 && (
         <div className="cocher">
@@ -303,7 +305,7 @@ export function FenetreEcarts({ ecarts, lectureSeule, onReprendre, onClose }) {
             <TeteACocher titre="Écarts" n={reprenables.length} tout={{ coche: tous, basculer: () => setChoix(tous ? new Set() : new Set(reprenables.map((e) => e.cle))) }} />
           )}
           {ecarts.map((e) => {
-            const nom = <><span data-no-translate="">{e.nomArticle}</span>, <span>{e.champ === 'plat' ? 'le plat lié n\'existe plus ou n\'est plus actif' : CHAMPS_ECART[e.champ].toLowerCase()}</span></>;
+            const nom = <><span data-no-translate="">{e.nomArticle}</span>, <span>{e.champ === 'plat' ? 'le plat lié n’existe plus ou n’est plus actif' : CHAMPS_ECART[e.champ].toLowerCase()}</span></>;
             const detail = e.champ !== 'plat' && (
               <>Sur la carte : <span data-no-translate="">{valeurEcart(e.champ, e.avant)}</span>. Sur la fiche : <span data-no-translate="">{valeurEcart(e.champ, e.apres)}</span>.</>
             );
@@ -347,14 +349,14 @@ export function FenetreDate({ id, titre, sousTitre, modeInitial = 'maintenant', 
       pied={<Pied enCours={enCours} onClose={onClose} libelle={mode === 'maintenant' ? 'Mettre en ligne maintenant' : 'Programmer'} desactive={bloquants.length > 0 || !avenir} valider={valider} />}>
       <div style={fen.colonne}>
         {bloquants.length > 0 && (
-          <Encadre ton="erreur" titre="Publication impossible">
+          <Encadre ton="erreur" titre="Nous n’avons pas pu terminer la publication.">
             <span style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>{bloquants.map((b) => <span key={b}>{b}</span>)}</span>
           </Encadre>
         )}
         {permettreMaintenant && (
           <Choix nom="Quand" valeur={mode} onChange={setMode} options={[
             { v: 'maintenant', label: 'Maintenant', detail: 'La version remplace aussitôt celle en ligne.' },
-            { v: 'programmer', label: 'À une date et une heure', detail: 'Le changement se fait seul, à l\'heure de Zurich.' },
+            { v: 'programmer', label: 'À une date et une heure', detail: 'Le changement aura lieu automatiquement, à l’heure de Zurich.' },
           ]} />
         )}
         {mode === 'programmer' && (
@@ -400,11 +402,11 @@ export function FenetreCreer({ etabId, role, platsMaison, onCree, onClose }) {
       : contenuDepuisCartes({ cartes: sources.cartes, carteIds: ordre, plats: platsMaison, cartePlats: sources.cartePlats, formats: sources.formats, role });
     const r = await service.creerVersion({ etabId, titre: titre.trim(), contenu });
     if (r.erreur) {
-      notify(service.messageErreur(r.erreur, 'La version n\'a pas été créée. Réessayez.'), 'error');
+      notify(service.messageErreur(r.erreur, 'La version n’a pas été créée. Réessayez dans un instant.'), 'error');
       if (ouvert.current) setEnCours(false);
       return;
     }
-    notify('Brouillon créé.', 'success');
+    notify('Votre brouillon a été créé.', 'success');
     onCree(r.id, ouvert.current);
     if (ouvert.current) onClose();
   };
@@ -412,17 +414,17 @@ export function FenetreCreer({ etabId, role, platsMaison, onCree, onClose }) {
     <Fenetre id="carte-digitale-creer" titre="Nouvelle version" sousTitre="Brouillon invisible pour les clients avant la publication." largeur={500} onClose={onClose}
       pied={<Pied enCours={enCours} onClose={onClose} libelle="Créer le brouillon" desactive={!ok} valider={creer} />}>
       <div style={fen.colonne}>
-        <Champ label="Titre de la version"><input style={fst.champ} value={titre} maxLength={120} placeholder="Carte d'hiver" onChange={(e) => setTitre(e.target.value)} data-no-translate="" /></Champ>
+        <Champ label="Titre de la version"><input style={fst.champ} value={titre} maxLength={120} placeholder="Carte d’hiver" onChange={(e) => setTitre(e.target.value)} data-no-translate="" /></Champ>
         <Choix nom="Départ" valeur={source} onChange={setSource} options={[
           { v: 'cartes', label: 'Depuis des cartes de la maison', detail: 'Un volet par carte, une rubrique par catégorie.' },
-          { v: 'vide', label: 'Carte vide', detail: 'Un volet à remplir de plats et d\'articles.' },
+          { v: 'vide', label: 'Carte vide', detail: 'Un volet à remplir de plats et d’articles.' },
         ]} />
-        {source === 'cartes' && sources.etat === 'chargement' && <p className="phrase" style={{ paddingBlock: 0 }}>Chargement des cartes…</p>}
-        {source === 'cartes' && sources.etat === 'erreur' && <Erreur>Cartes non lues. Fermez et rouvrez la fenêtre.</Erreur>}
+        {source === 'cartes' && sources.etat === 'chargement' && <p className="phrase" style={{ paddingBlock: 0 }}>Nous chargeons les cartes…</p>}
+        {source === 'cartes' && sources.etat === 'erreur' && <Erreur>Nous n’avons pas pu récupérer les cartes. Fermez et rouvrez la fenêtre.</Erreur>}
         {source === 'cartes' && sources.etat === 'pret' && (
           <div style={fst.section}>
             <span style={fst.label}>Cartes à reprendre</span>
-            {sources.cartes.length === 0 && <p className="phrase" style={{ paddingBlock: 0 }}>La maison n'a pas encore de carte.</p>}
+            {sources.cartes.length === 0 && <p className="phrase" style={{ paddingBlock: 0 }}>Vous n’avez pas encore de carte pour cet établissement.</p>}
             <div className="cases">
               {sources.cartes.map((c) => (
                 <label key={c.id}>
@@ -451,8 +453,8 @@ export function FenetreSuggestion({ etabId, suggestion, onFait, onClose }) {
   const prixLu = prix.trim() ? arrondiChf(prix) : null;
   const jours = jourValide(du) && jourValide(au) ? (Date.parse(`${au}T12:00:00Z`) - Date.parse(`${du}T12:00:00Z`)) / 86400000 : -1;
   const erreur = !titre.trim() ? 'Donnez un titre.'
-    : description.length > 400 ? 'La description dépasse 400 caractères.'
-      : prix.trim() && !(prixLu > 0 && chfValide(prixLu)) ? 'Le prix doit être un montant positif.'
+    : description.length > 400 ? 'Raccourcissez votre description à 400 caractères maximum.'
+      : prix.trim() && !(prixLu > 0 && chfValide(prixLu)) ? 'Saisissez un prix positif.'
         : jours < 0 ? 'La date de fin précède la date de début.'
           : jours > 30 ? 'Une suggestion dure 31 jours au plus, premier et dernier jour compris.' : null;
   const ecrire = async (fn, fait) => {
@@ -470,15 +472,15 @@ export function FenetreSuggestion({ etabId, suggestion, onFait, onClose }) {
   };
   const enregistrer = () => !erreur && ecrire(() => service.enregistrerSuggestion(etabId, {
     id: s0.id, titre: titre.trim(), description: description.trim() || null, prix_chf: prixLu, plat_id: s0.plat_id ?? null, du, au, ordre: s0.ordre ?? 0,
-  }), 'Suggestion enregistrée.');
+  }), 'La suggestion a été enregistrée.');
   return (
     <Fenetre id="carte-digitale-suggestion" titre={s0.id ? 'Suggestion du moment' : 'Nouvelle suggestion'} sousTitre="En tête de la carte, entre deux jours, sans republier." onClose={onClose}
       pied={<Pied enCours={enCours} onClose={onClose} libelle="Enregistrer" desactive={Boolean(erreur)} valider={enregistrer}
-        danger={s0.id ? <Retirer disabled={enCours} onClick={() => ecrire(() => service.supprimerSuggestion(s0.id), 'Suggestion retirée.')}>Retirer</Retirer> : null} />}>
+        danger={s0.id ? <Retirer disabled={enCours} onClick={() => ecrire(() => service.supprimerSuggestion(s0.id), 'La suggestion a été retirée.')}>Retirer</Retirer> : null} />}>
       <div style={fen.colonne}>
         <Champ label="Titre"><input style={fst.champ} value={titre} maxLength={120} onChange={(e) => setTitre(e.target.value)} data-no-translate="" /></Champ>
         <Champ label="Description"><textarea style={{ ...fst.champ, minHeight: 64, resize: 'vertical' }} value={description} maxLength={400} onChange={(e) => setDescription(e.target.value)} data-no-translate="" /></Champ>
-        <Champ label="Prix en CHF" aide="Laissez vide pour une suggestion sans prix."><input style={{ ...fst.champ, maxWidth: 160 }} inputMode="decimal" value={prix} onChange={(e) => setPrix(e.target.value)} data-no-translate="" /></Champ>
+        <Champ label="Prix en CHF" aide="Laissez ce champ vide pour proposer une suggestion sans prix."><input style={{ ...fst.champ, maxWidth: 160 }} inputMode="decimal" value={prix} onChange={(e) => setPrix(e.target.value)} data-no-translate="" /></Champ>
         <div className="cd-deux">
           <Champ label="Du"><input type="date" style={fst.champ} value={du} onChange={(e) => setDu(e.target.value)} /></Champ>
           <Champ label="Au"><input type="date" style={fst.champ} value={au} onChange={(e) => setAu(e.target.value)} /></Champ>
@@ -501,18 +503,18 @@ export function FenetreEtat({ etabId, article, etat, caisse, jour, onFait, onClo
     setEnCours(true);
     const r = await service.poserEtat({ etabId, articleId: article.id, platId: article.plat_id, epuise: choix === 'epuise', masque: choix === 'masque' });
     if (r.erreur) {
-      notify(service.messageErreur(r.erreur, 'L\'état n\'a pas été posé. Réessayez.'), 'error');
+      notify(service.messageErreur(r.erreur, 'L’état n’a pas été posé. Réessayez dans un instant.'), 'error');
       if (ouvert.current) setEnCours(false);
       return;
     }
-    notify(choix === 'epuise' ? 'Épuisé pour aujourd\'hui.' : choix === 'masque' ? 'Retiré de la carte.' : 'De nouveau sur la carte.', 'success');
+    notify(choix === 'epuise' ? 'Épuisé pour aujourd’hui.' : choix === 'masque' ? 'Retiré de la carte.' : 'De nouveau sur la carte.', 'success');
     onFait();
     if (ouvert.current) onClose();
   };
   const choix = [
-    { v: 'vente', titre: 'Sur la carte', detail: 'Le plat se montre comme d\'habitude.' },
-    { v: 'epuise', titre: 'Épuisé pour aujourd\'hui', detail: 'Marqué « Épuisé » jusqu\'à minuit, puis de retour tout seul.' },
-    { v: 'masque', titre: 'Retiré de la carte', detail: 'Caché jusqu\'à ce que vous le remettiez.' },
+    { v: 'vente', titre: 'Sur la carte', detail: 'Vos clients voient le plat comme d’habitude.' },
+    { v: 'epuise', titre: 'Épuisé pour aujourd\'hui', detail: 'Le plat sera marqué « Épuisé » jusqu’à minuit, puis remis en vente automatiquement.' },
+    { v: 'masque', titre: 'Retiré de la carte', detail: 'Caché jusqu’à ce que vous le remettiez.' },
   ];
   return (
     <Fenetre id="carte-digitale-etat" brut titre={article.nom} onClose={onClose}

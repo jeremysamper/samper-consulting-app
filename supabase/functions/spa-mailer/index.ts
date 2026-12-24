@@ -294,7 +294,7 @@ const PARAMS_DEFAUT: Params = {
 };
 
 const SUJET_ANNIV = 'Joyeux anniversaire {prenom} : un cadeau vous attend';
-const MESSAGE_ANNIV = 'Bonjour {prenom},\n\nToute l\'équipe vous souhaite un très joyeux anniversaire.\n\nPour l\'occasion, nous avons le plaisir de vous offrir le bon ci-dessous. Il suffit de le présenter (ou de nous donner son code) lors de votre réservation.\n\nAu plaisir de vous accueillir très bientôt.';
+const MESSAGE_ANNIV = 'Joyeux anniversaire, {prenom} !\n\nToute l’équipe vous offre ce bon cadeau. Présentez-le ou donnez-nous son code à la réservation.\n\nÀ très bientôt !';
 
 function lienDesinscription(appUrl: string, token: string) {
   return `${appUrl}/api/spa-desinscription?t=${encodeURIComponent(token)}`;
@@ -329,7 +329,7 @@ function gabarit(opts: {
   recap?: Recap | null;
 }) {
   const { etab, params, titre, corps, bon, lienDesinscr, recap } = opts;
-  const signature = (params.signature || '').trim() || `L'équipe ${etab.nom}`;
+  const signature = (params.signature || '').trim() || `L’équipe ${etab.nom}`;
   const coordonnees = [etab.adresse, etab.tel, params.email_reponse || etab.email].filter(Boolean).map(esc).join('<br>');
   const carteBon = bon ? `
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 24px;border-collapse:separate;">
@@ -374,7 +374,7 @@ function texteBrut(corps: string, bon?: Bon | null, lien?: string | null) {
   const lignes = [corps.trim()];
   if (bon) {
     lignes.push('', `BON CADEAU : ${bon.valeur}`, `Code : ${bon.code}`);
-    if (bon.valable_jusqu) lignes.push(`Valable jusqu'au ${dateLongue(bon.valable_jusqu)}`);
+    if (bon.valable_jusqu) lignes.push(`Valable jusqu’au ${dateLongue(bon.valable_jusqu)}`);
   }
   if (lien) lignes.push('', `Se désinscrire : ${lien}`);
   return lignes.join('\n');
@@ -520,8 +520,8 @@ async function jetonAcces(sb: Admin, cfg: Cfg, boite: Boite, forcer = false): Pr
   const c = await r.json().catch(() => ({}));
   if (!r.ok || !c.access_token) {
     const message = c.error === 'invalid_grant'
-      ? 'La connexion à la boîte mail a expiré ou a été retirée : reconnectez-la.'
-      : `La boîte mail a refusé le renouvellement de la connexion (${c.error || r.status}).`;
+      ? 'L’accès à votre boîte mail a expiré ou a été retiré. Pour continuer, reconnectez-la.'
+      : `Nous n’avons pas pu renouveler la connexion à votre boîte mail (${c.error || r.status}).`;
     await marquerBoite(sb, boite.etablissement_id, { statut: 'erreur', derniere_erreur: message });
     boite.statut = 'erreur';
     throw new Error(message);
@@ -698,7 +698,7 @@ async function expedier(
     });
     return { ...r, canal: 'resend' };
   }
-  return { erreur: 'Aucune boîte mail connectée et aucun service d\'envoi configuré.', canal: null };
+  return { erreur: 'Pour envoyer vos messages, connectez une boîte mail ou configurez un service d’envoi.', canal: null };
 }
 
 // ── Lecture établissement + paramètres ────────────────────────────
@@ -760,13 +760,13 @@ async function debutConnexion(sb: Admin, cfg: Cfg, etabId: string, f: Fournisseu
 }
 
 async function finConnexion(sb: Admin, cfg: Cfg, etat: string, code: string, erreurFournisseur: string) {
-  if (!/^[A-Za-z0-9_-]{30,80}$/.test(etat)) return { erreur: 'Lien de connexion invalide. Recommencez depuis l\'app.' };
+  if (!/^[A-Za-z0-9_-]{30,80}$/.test(etat)) return { erreur: 'Ce lien de connexion n’est plus valable. Vous pouvez recommencer depuis l’application.' };
   // Usage unique : la ligne est supprimée en même temps qu'elle est lue.
   const { data: e } = await sb.from('spa_oauth_etats').delete().eq('etat', etat).select().maybeSingle();
-  if (!e || new Date(e.expire_at).getTime() < Date.now()) return { erreur: 'Le lien de connexion a expiré. Recommencez depuis l\'app.' };
-  if (erreurFournisseur || !code) return { erreur: 'Connexion annulée : aucune boîte n\'a été connectée.' };
+  if (!e || new Date(e.expire_at).getTime() < Date.now()) return { erreur: 'Votre lien de connexion a expiré. Vous pouvez en demander un nouveau depuis l’application.' };
+  if (erreurFournisseur || !code) return { erreur: 'La connexion a été annulée. Aucune boîte mail n’a été reliée à votre compte.' };
   const f = e.fournisseur as Fournisseur;
-  if (!connexionDispo(cfg, f)) return { erreur: 'Connexion non activée.' };
+  if (!connexionDispo(cfg, f)) return { erreur: 'La connexion n’est pas encore activée.' };
 
   const form = new URLSearchParams({
     code, client_id: cfg[f].id, client_secret: cfg[f].secret, redirect_uri: cfg.redirection,
@@ -777,11 +777,11 @@ async function finConnexion(sb: Admin, cfg: Cfg, etat: string, code: string, err
   const t = await r.json().catch(() => ({}));
   if (!r.ok || !t.access_token) {
     console.error('[spa-mailer] échange du code', f, t?.error, t?.error_description);
-    return { erreur: 'La connexion a été refusée. Réessayez, ou vérifiez que vous avez accepté les autorisations.' };
+    return { erreur: 'La connexion a été refusée. Vérifiez que vous avez accepté les autorisations, puis réessayez.' };
   }
-  if (!t.refresh_token) return { erreur: 'La boîte n\'a pas accordé d\'accès durable. Recommencez la connexion.' };
+  if (!t.refresh_token) return { erreur: 'Votre messagerie n’a pas autorisé l’accès permanent. Essayez de connecter à nouveau votre boîte mail.' };
   if (f === 'google' && !String(t.scope || '').includes('gmail.send')) {
-    return { erreur: 'Il faut cocher l\'autorisation « Envoyer des e-mails en votre nom ». Recommencez la connexion.' };
+    return { erreur: 'Recommencez la connexion et cochez « Envoyer des e-mails en votre nom ».' };
   }
 
   let adresse = '';
@@ -797,7 +797,7 @@ async function finConnexion(sb: Admin, cfg: Cfg, etat: string, code: string, err
     adresse = c.mail || c.userPrincipalName || '';
     nom = c.displayName || null;
   }
-  if (!adresse) return { erreur: 'Impossible de lire l\'adresse de la boîte. Réessayez.' };
+  if (!adresse) return { erreur: 'Nous n’avons pas pu lire votre adresse e-mail. Vous pouvez réessayer.' };
 
   // Une boîte Google remplacée par une AUTRE adresse : on révoque l'ancien
   // accès. Pas pour la même adresse : chez Google, révoquer l'ancien jeton
@@ -826,7 +826,7 @@ async function finConnexion(sb: Admin, cfg: Cfg, etat: string, code: string, err
   }, { onConflict: 'etablissement_id' });
   if (error) {
     console.error('[spa-mailer] enregistrement de la boîte', error);
-    return { erreur: 'La connexion n\'a pas pu être enregistrée. Réessayez.' };
+    return { erreur: 'Nous n’avons pas pu enregistrer la connexion. Réessayez dans un instant.' };
   }
   return { ok: true, adresse: adresse.toLowerCase(), fournisseur: f };
 }
@@ -849,16 +849,16 @@ async function creerBon(sb: Admin, etab: Etab, clientId: string, champs: {
     if (!error) return data;
     if (error.code !== '23505') throw error; // collision de code : on retire
   }
-  throw new Error('Impossible de générer un code de bon unique.');
+  throw new Error('Nous n’avons pas pu créer de code unique pour ce bon. Réessayez dans un instant.');
 }
 
 // ── Anniversaires d'un établissement ──────────────────────────────
 async function anniversairesEtab(sb: Admin, cfg: Cfg, etabId: string, forcer = false) {
   const lu = await lireEtab(sb, etabId);
-  if (!lu) return { etabId, erreur: 'établissement introuvable' };
+  if (!lu) return { etabId, erreur: 'Nous n’avons pas retrouvé cet établissement.' };
   const { etab, params } = lu;
   if (!params.anniversaire_actif && !forcer) return { etabId, ignore: 'envoi désactivé' };
-  if (!(await peutEnvoyer(sb, cfg, etabId))) return { etabId, ignore: 'aucun canal d\'envoi' };
+  if (!(await peutEnvoyer(sb, cfg, etabId))) return { etabId, ignore: 'Vous n’avez pas encore choisi de canal d’envoi.' };
 
   const aujourdhui = zurichToday();
   const annee = Number(aujourdhui.slice(0, 4));
@@ -1128,7 +1128,7 @@ async function mailRdv(sb: Admin, cfg: Cfg, etab: Etab, params: Params, dest: {
 
 async function actionPublique(req: Request, sb: Admin, cfg: Cfg, action: string, body: Record<string, unknown>) {
   const lu = await lireEnLigne(sb, String(body.slug || ''));
-  if (!lu) return json({ error: 'La réservation en ligne n\'est pas ouverte pour ce spa.' }, 404);
+  if (!lu) return json({ error: 'Ce spa ne prend pas encore de réservations en ligne. Vous pouvez le contacter directement.' }, 404);
   const { enLigne, etab, params } = lu;
 
   if (action === 'public_infos') {
@@ -1152,10 +1152,10 @@ async function actionPublique(req: Request, sb: Admin, cfg: Cfg, action: string,
 
   if (action === 'public_creneaux') {
     const date = String(body.date || '');
-    if (!DATE_OK.test(date)) return json({ error: 'Date invalide.' }, 400);
+    if (!DATE_OK.test(date)) return json({ error: 'Vérifiez la date.' }, 400);
     const { data: soin } = await sb.from('spa_soins').select('duree_min')
       .eq('id', String(body.soinId || '')).eq('etablissement_id', etab.id).eq('actif', true).eq('en_ligne', true).maybeSingle();
-    if (!soin) return json({ error: 'Soin introuvable.' }, 404);
+    if (!soin) return json({ error: 'Nous n’avons pas retrouvé ce soin.' }, 404);
     return json({ date, creneaux: await creneauxLibres(sb, enLigne, Number(soin.duree_min), date) });
   }
 
@@ -1179,25 +1179,25 @@ async function actionPublique(req: Request, sb: Admin, cfg: Cfg, action: string,
     return json({ ok: true });
   }
   if (!prenom || !nom) return json({ error: 'Indiquez votre prénom et votre nom.' }, 400);
-  if (!EMAIL_OK.test(email)) return json({ error: 'Votre adresse e-mail semble incorrecte.' }, 400);
-  if (telephone.replace(/\D/g, '').length < 6) return json({ error: 'Indiquez un numéro de téléphone.' }, 400);
+  if (!EMAIL_OK.test(email)) return json({ error: 'Vérifiez votre adresse e-mail. Elle semble incorrecte.' }, 400);
+  if (telephone.replace(/\D/g, '').length < 6) return json({ error: 'À quel numéro pouvons-nous vous joindre ?' }, 400);
   if (!DATE_OK.test(date) || !HEURE_OK.test(heure)) return json({ error: 'Choisissez un jour et une heure.' }, 400);
-  if (naissance && !DATE_OK.test(naissance)) return json({ error: 'Date de naissance invalide.' }, 400);
+  if (naissance && !DATE_OK.test(naissance)) return json({ error: 'Vérifiez la date de naissance.' }, 400);
 
   // Le créneau doit encore être proposé (délai minimal, horaires, horizon).
   const { data: soin } = await sb.from('spa_soins').select('id, nom, duree_min')
     .eq('id', String(body.soinId || '')).eq('etablissement_id', etab.id).eq('actif', true).eq('en_ligne', true).maybeSingle();
-  if (!soin) return json({ error: 'Ce soin n\'est plus proposé en ligne.' }, 404);
+  if (!soin) return json({ error: 'Vous ne pouvez plus réserver ce soin en ligne. Contactez le spa directement.' }, 404);
   const libres = await creneauxLibres(sb, enLigne, Number(soin.duree_min), date);
-  if (!libres.includes(heure)) return json({ error: 'Ce créneau vient d\'être pris. Choisissez-en un autre.', code: 'creneau_pris' }, 409);
+  if (!libres.includes(heure)) return json({ error: 'Quelqu’un vient de réserver ce créneau. Choisissez un autre horaire.', code: 'creneau_pris' }, 409);
 
   // Plafonds par adresse IP, par e-mail et par maison.
   const inscription = await inscrireDemande(sb, req, etab.id, 'spa', email);
   if (inscription.etat === 'erreur') {
-    return json({ error: 'La demande n\'a pas pu être enregistrée. Réessayez ou appelez le spa.' }, 500);
+    return json({ error: 'Nous n’avons pas pu enregistrer la demande. Réessayez ou appelez le spa.' }, 500);
   }
   if (inscription.etat !== 'ok') {
-    return json({ error: 'Trop de demandes en peu de temps. Merci d\'appeler directement le spa.' }, 429);
+    return json({ error: 'Nous avons reçu plusieurs demandes en peu de temps. Pour réserver, appelez directement le spa.' }, 429);
   }
 
   const r = await reserverAvecIssue(sb, inscription.id, 'spa_reserver_en_ligne', () => sb.rpc('spa_reserver_en_ligne', {
@@ -1206,16 +1206,16 @@ async function actionPublique(req: Request, sb: Admin, cfg: Cfg, action: string,
     p_date_naissance: naissance || null, p_consentement: consentement, p_message: message || null,
   }));
   if (!r) {
-    return json({ error: 'La demande n\'a pas pu être enregistrée. Réessayez ou appelez le spa.' }, 500);
+    return json({ error: 'Nous n’avons pas pu enregistrer la demande. Réessayez ou appelez le spa.' }, 500);
   }
   if (r.erreur) {
     const messages: Record<string, string> = {
-      creneau_pris: 'Ce créneau vient d\'être pris. Choisissez-en un autre.',
-      horaire: 'Ce créneau est en dehors des heures d\'ouverture.',
-      soin: 'Ce soin n\'est plus proposé en ligne.',
-      ferme: 'La réservation en ligne n\'est pas ouverte pour ce spa.',
+      creneau_pris: 'Quelqu’un vient de réserver ce créneau. Choisissez un autre horaire.',
+      horaire: 'Choisissez un créneau pendant les heures d’ouverture.',
+      soin: 'Vous ne pouvez plus réserver ce soin en ligne. Contactez le spa directement.',
+      ferme: 'Ce spa ne prend pas encore de réservations en ligne. Vous pouvez le contacter directement.',
     };
-    return json({ error: messages[r.erreur] || 'Créneau indisponible.', code: r.erreur }, 409);
+    return json({ error: messages[r.erreur] || 'Ce créneau n’est pas disponible pour le moment. Vous pouvez essayer un autre horaire.', code: r.erreur }, 409);
   }
 
   const quand = `${jourLong(date)} à ${heure}`;
@@ -1225,7 +1225,7 @@ async function actionPublique(req: Request, sb: Admin, cfg: Cfg, action: string,
   await mailRdv(sb, cfg, etab, params, {
     email, clientId: r.client_id,
     sujet: `Votre demande de rendez-vous du ${jourLong(date)}`,
-    corps: `Bonjour,\n\nNous avons bien reçu votre demande pour « ${soin.nom} » le ${quand}.\n\nNous vous confirmons le rendez-vous très vite par e-mail. Pour toute question, répondez simplement à ce message.\n\nÀ bientôt.`,
+    corps: `Bonjour, nous avons reçu votre demande pour « ${soin.nom} » le ${quand}.\n\nVous recevrez notre confirmation par e-mail. Une question ? Répondez à ce message.\n\nÀ bientôt !`,
   });
   // L'alerte au spa part de sa propre boîte vers sa propre adresse (ou de
   // Resend vers l'adresse de réponse) : elle arrive dans la boîte de réception.
@@ -1235,7 +1235,7 @@ async function actionPublique(req: Request, sb: Admin, cfg: Cfg, action: string,
     await mailRdv(sb, cfg, etab, { ...params, signature: 'Réservation en ligne' }, {
       email: alerte,
       sujet: `Nouvelle demande en ligne : ${soin.nom}, ${jourLong(date)} à ${heure}`,
-      corps: `${prenom} ${nom} demande « ${soin.nom} » le ${quand}.\n\nTéléphone : ${telephone}\nE-mail : ${email}${message ? `\n\nMessage : ${message}` : ''}\n\nLa demande attend votre confirmation dans l'agenda du spa.`,
+      corps: `${prenom} ${nom} demande « ${soin.nom} » le ${quand}.\n\nTél. ${telephone} · E-mail ${email}${message ? ` · Message ${message}` : ''}.\n\nÀ confirmer dans l’agenda du spa.`,
     });
   }
   return json({ ok: true, soin: soin.nom, date, heure });
@@ -1363,7 +1363,7 @@ function recapTable(etab: Etab, r: {
   const recap: Recap = [
     ['Établissement', etab.nom],
     ['Date', `${jourLong(r.date_service)} ${String(r.date_service).slice(0, 4)}`],
-    ['Heure d\'arrivée', String(r.heure_arrivee).slice(0, 5)],
+    ['Heure d’arrivée', String(r.heure_arrivee).slice(0, 5)],
   ];
   if (r.service && SERVICE_LIBELLE[r.service]) recap.push(['Service', SERVICE_LIBELLE[r.service]]);
   recap.push(['Nombre de personnes', String(Number(r.nb_couverts || 0))]);
@@ -1452,18 +1452,20 @@ function smsTable(etab: Etab, type: 'confirmation' | 'refus' | 'creation' | 'mod
   const nom = etab.nom.trim().slice(0, 40);
   const quand = `le ${jourLong(r.date_service)} à ${String(r.heure_arrivee).slice(0, 5)}`;
   const table = `une table pour ${personnes(Number(r.nb_couverts || 0))}`;
-  const imprevu = etab.tel ? ` En cas d'imprévu : ${etab.tel}.` : '';
+  const imprevu = etab.tel ? ` En cas d’imprévu : ${etab.tel}.` : '';
   if (type === 'refus') {
-    return `${nom} : désolés, nous ne pouvons pas vous recevoir ${quand}.${etab.tel ? ` Appelez-nous au ${etab.tel} pour trouver un autre moment.` : ''}`;
+    return etab.tel
+      ? `${nom}. Nous sommes désolés de ne pas pouvoir vous accueillir ${quand}. Appelez-nous au ${etab.tel} pour choisir un autre créneau.`
+      : `${nom}. Nous sommes désolés, nous ne pouvons pas vous accueillir ${quand}.`;
   }
   if (type === 'modification') return `${nom} : votre réservation est modifiée, ${table} ${quand}.${imprevu}`;
   if (type === 'creation') return `${nom} : votre réservation est notée, ${table} ${quand}.${imprevu}`;
-  return `${nom} : c'est confirmé, ${table} vous attend ${quand}.${imprevu}`;
+  return `${nom} : c’est confirmé, ${table} vous attend ${quand}.${imprevu}`;
 }
 
 async function actionTablePublique(req: Request, sb: Admin, cfg: Cfg, action: string, body: Record<string, unknown>) {
   const lu = await lireTableEnLigne(sb, String(body.slug || ''));
-  if (!lu) return json({ error: 'La réservation en ligne n\'est pas ouverte pour ce restaurant.' }, 404);
+  if (!lu) return json({ error: 'Ce restaurant ne prend pas encore de réservations en ligne. Vous pouvez le contacter directement.' }, 404);
   const { p, etab } = lu;
   const aujourdhui = zurichToday();
 
@@ -1490,12 +1492,12 @@ async function actionTablePublique(req: Request, sb: Admin, cfg: Cfg, action: st
 
   const couverts = Math.round(Number(body.couverts) || 0);
   if (couverts < 1 || couverts > p.max_couverts) {
-    return json({ error: `En ligne, jusqu'à ${personnes(p.max_couverts)}. Pour un groupe, appelez-nous.`, code: 'couverts' }, 400);
+    return json({ error: `Vous pouvez réserver en ligne jusqu’à ${personnes(p.max_couverts)}. Pour une réservation de groupe, appelez-nous.`, code: 'couverts' }, 400);
   }
 
   if (action === 'public_table_creneaux') {
     const date = String(body.date || '');
-    if (!DATE_OK.test(date)) return json({ error: 'Date invalide.' }, 400);
+    if (!DATE_OK.test(date)) return json({ error: 'Vérifiez la date.' }, 400);
     return json({ date, services: await creneauxTable(sb, p, date, couverts) });
   }
 
@@ -1519,8 +1521,8 @@ async function actionTablePublique(req: Request, sb: Admin, cfg: Cfg, action: st
   const dureeSaisie = Number(body.dureeSaisie || 0);
   if (String(body.siteWeb || '') || !(dureeSaisie >= 3000)) return json({ ok: true });
   if (!prenom || !nom) return json({ error: 'Indiquez votre prénom et votre nom.' }, 400);
-  if (!EMAIL_OK.test(email)) return json({ error: 'Votre adresse e-mail semble incorrecte.' }, 400);
-  if (telephone.replace(/\D/g, '').length < 6) return json({ error: 'Indiquez un numéro de téléphone.' }, 400);
+  if (!EMAIL_OK.test(email)) return json({ error: 'Vérifiez votre adresse e-mail. Elle semble incorrecte.' }, 400);
+  if (telephone.replace(/\D/g, '').length < 6) return json({ error: 'À quel numéro pouvons-nous vous joindre ?' }, 400);
   if (!DATE_OK.test(date) || !HEURE_OK.test(heure) || !SERVICES_TABLE.includes(service)) {
     return json({ error: 'Choisissez un jour et une heure.' }, 400);
   }
@@ -1528,16 +1530,16 @@ async function actionTablePublique(req: Request, sb: Admin, cfg: Cfg, action: st
   // L'heure doit encore être proposée (délai minimal, horizon, capacité).
   const ouverts = await creneauxTable(sb, p, date, couverts);
   if (!ouverts.find((x) => x.service === service)?.creneaux.includes(heure)) {
-    return json({ error: 'Cette heure vient d\'être prise. Choisissez-en une autre.', code: 'creneau_pris' }, 409);
+    return json({ error: 'Quelqu’un vient de réserver à cette heure. Choisissez un autre horaire.', code: 'creneau_pris' }, 409);
   }
 
   // Plafonds par adresse IP, par e-mail et par maison (journal partagé avec le spa).
   const inscription = await inscrireDemande(sb, req, etab.id, 'table', email);
   if (inscription.etat === 'erreur') {
-    return json({ error: 'La réservation n\'a pas pu être enregistrée. Réessayez ou appelez le restaurant.' }, 500);
+    return json({ error: 'Nous n’avons pas pu enregistrer la réservation. Réessayez ou appelez le restaurant.' }, 500);
   }
   if (inscription.etat !== 'ok') {
-    return json({ error: 'Trop de demandes en peu de temps. Merci d\'appeler directement le restaurant.' }, 429);
+    return json({ error: 'Nous avons reçu plusieurs demandes en peu de temps. Pour réserver, appelez directement le restaurant.' }, 429);
   }
 
   const r = await reserverAvecIssue(sb, inscription.id, 'resa_reserver_en_ligne', () => sb.rpc('resa_reserver_en_ligne', {
@@ -1548,21 +1550,21 @@ async function actionTablePublique(req: Request, sb: Admin, cfg: Cfg, action: st
     ...(table ? { p_table: table } : {}),
   }));
   if (!r) {
-    return json({ error: 'La réservation n\'a pas pu être enregistrée. Réessayez ou appelez le restaurant.' }, 500);
+    return json({ error: 'Nous n’avons pas pu enregistrer la réservation. Réessayez ou appelez le restaurant.' }, 500);
   }
   if (r.erreur) {
     const messages: Record<string, string> = {
-      creneau_pris: 'Cette heure vient d\'être prise. Choisissez-en une autre.',
-      complet: 'Ce service est complet. Choisissez un autre moment.',
-      demi_heure: 'Cette heure vient d\'être prise. Choisissez-en une autre.',
-      horaire: 'Cette heure est en dehors des heures de réservation.',
-      jour_ferme: 'Le restaurant est fermé ce jour-là.',
-      service_ferme: 'Ce service est fermé ce jour-là. Choisissez un autre moment.',
-      couverts: `En ligne, jusqu'à ${personnes(p.max_couverts)}. Pour un groupe, appelez-nous.`,
-      ferme: 'La réservation en ligne n\'est pas ouverte pour ce restaurant.',
-      table_prise: 'Cette table vient d\'être prise. Choisissez-en une autre, ou laissez le restaurant choisir.',
+      creneau_pris: 'Quelqu’un vient de réserver à cette heure. Choisissez un autre horaire.',
+      complet: 'Ce service est complet. Nous vous invitons à choisir un autre horaire.',
+      demi_heure: 'Quelqu’un vient de réserver à cette heure. Choisissez un autre horaire.',
+      horaire: 'Choisissez une heure comprise dans les horaires de réservation.',
+      jour_ferme: 'Nous sommes fermés ce jour-là.',
+      service_ferme: 'Nous n’assurons pas ce service ce jour-là. Choisissez un autre horaire.',
+      couverts: `Vous pouvez réserver en ligne jusqu’à ${personnes(p.max_couverts)}. Pour une réservation de groupe, appelez-nous.`,
+      ferme: 'Ce restaurant ne prend pas encore de réservations en ligne. Vous pouvez le contacter directement.',
+      table_prise: 'Cette table vient d’être réservée. Vous pouvez en choisir une autre ou nous laisser vous placer.',
     };
-    return json({ error: messages[r.erreur] || 'Heure indisponible.', code: r.erreur }, 409);
+    return json({ error: messages[r.erreur] || 'Cet horaire n’est pas disponible pour le moment. Vous pouvez en choisir un autre.', code: r.erreur }, 409);
   }
 
   await completerFicheClient(sb, String(r.reservation_id || ''), prenom, nom, email, consentement);
@@ -1580,12 +1582,12 @@ async function actionTablePublique(req: Request, sb: Admin, cfg: Cfg, action: st
     ? {
       email, recap,
       sujet: `Votre table du ${jourLong(date)} est réservée`,
-      corps: `Bonjour,\n\nC'est noté : une table pour ${personnes(couverts)} le ${quand}.\n\nEn cas d'empêchement ou de retard, prévenez-nous en répondant à ce message${etab.tel ? ` ou au ${etab.tel}` : ''}.\n\nÀ très bientôt.`,
+      corps: `Bonjour, votre table pour ${personnes(couverts)} le ${quand} est réservée.\n\nUn retard ou un empêchement ? ${etab.tel ? `Répondez à ce message ou appelez le ${etab.tel}.` : 'Prévenez-nous en répondant ici.'}\n\nÀ bientôt !`,
     }
     : {
       email, recap,
       sujet: `Votre demande de réservation du ${jourLong(date)}`,
-      corps: `Bonjour,\n\nNous avons bien reçu votre demande : une table pour ${personnes(couverts)} le ${quand}.\n\nNous vous confirmons la réservation très vite. Pour toute question, répondez simplement à ce message.\n\nÀ bientôt.`,
+      corps: `Bonjour, nous avons reçu votre demande pour ${personnes(couverts)} le ${quand}.\n\nNous vous dirons bientôt si une table est disponible. Une question ? Répondez à ce message.`,
     });
   // Confirmée d'office (mode automatique) : le SMS part tout de suite. Une
   // demande, elle, attend l'accord de l'équipe (resa_statut).
@@ -1599,7 +1601,7 @@ async function actionTablePublique(req: Request, sb: Admin, cfg: Cfg, action: st
       email: etab.email,
       signature: 'Réservation en ligne',
       sujet: `${confirmee ? 'Nouvelle réservation' : 'Nouvelle demande'} en ligne : ${personnes(couverts)}, ${quand}`,
-      corps: `${prenom} ${nom} ${confirmee ? 'a réservé' : 'demande'} une table pour ${personnes(couverts)} le ${quand}.${tableNom ? `\nTable souhaitée : ${tableNom}, déjà posée sur le plan ; vous pouvez la changer.` : ''}\n\nTéléphone : ${telephone}\nE-mail : ${email}${message ? `\n\nMessage : ${message}` : ''}\n\n${confirmee ? 'La réservation est déjà confirmée dans le module Réservations.' : 'La demande attend votre confirmation dans le module Réservations.'}`,
+      corps: `${prenom} ${nom} ${confirmee ? 'a réservé' : 'souhaite réserver'} pour ${personnes(couverts)} le ${quand}.${tableNom ? `\nTable ${tableNom} déjà placée sur le plan, modifiable.` : ''}\n\nTél. ${telephone} · E-mail ${email}${message ? ` · Message ${message}` : ''}.\n\n${confirmee ? 'Déjà confirmé dans Réservations.' : 'À confirmer dans Réservations.'}`,
     });
   }
   return json({ ok: true, statut: r.statut, date, heure, couverts, table: tableNom });
@@ -1662,7 +1664,7 @@ Deno.serve(async (req: Request) => appliquerCors(req, await traiter(req)));
 
 async function traiter(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
-  if (req.method !== 'POST') return json({ error: 'Méthode non autorisée' }, 405);
+  if (req.method !== 'POST') return json({ error: 'Vous ne pouvez pas utiliser cette méthode pour cette demande.' }, 405);
 
   let body: Record<string, unknown> = {};
   try { body = await req.json(); } catch { /* corps vide */ }
@@ -1674,7 +1676,7 @@ async function traiter(req: Request): Promise<Response> {
   // ── Désinscription : publique, par jeton ──
   if (action === 'desinscription') {
     const token = String(body.token || '');
-    if (!/^[0-9a-f-]{36}$/i.test(token)) return json({ error: 'Lien invalide.' }, 400);
+    if (!/^[0-9a-f-]{36}$/i.test(token)) return json({ error: 'Vérifiez le lien.' }, 400);
     let { data } = await sb.from('spa_clients')
       .update({ consentement_marketing: false })
       .eq('desinscription_token', token)
@@ -1688,7 +1690,7 @@ async function traiter(req: Request): Promise<Response> {
         .select('etablissement_id')
         .maybeSingle());
     }
-    if (!data) return json({ error: 'Lien invalide ou déjà utilisé.' }, 404);
+    if (!data) return json({ error: 'Ce lien n’est pas valide ou a déjà servi. Demandez un nouveau lien.' }, 404);
     const { data: etab } = await sb.from('etablissements').select('nom').eq('id', data.etablissement_id).maybeSingle();
     return json({ ok: true, etablissement: etab?.nom || null });
   }
@@ -1701,13 +1703,13 @@ async function traiter(req: Request): Promise<Response> {
 
   // ── Réservation d'une table en ligne : publique, par adresse (slug) ──
   if (action.startsWith('public_table_')) {
-    if (!['public_table_infos', 'public_table_creneaux', 'public_table_reserver'].includes(action)) return json({ error: 'Action inconnue.' }, 400);
+    if (!['public_table_infos', 'public_table_creneaux', 'public_table_reserver'].includes(action)) return json({ error: 'Nous n’avons pas reconnu cette action.' }, 400);
     return await sansException(action, 'le restaurant', () => actionTablePublique(req, sb, cfg, action, body));
   }
 
   // ── Réservation en ligne : publique, par adresse de réservation (slug) ──
   if (action.startsWith('public_')) {
-    if (!['public_infos', 'public_creneaux', 'public_reserver'].includes(action)) return json({ error: 'Action inconnue.' }, 400);
+    if (!['public_infos', 'public_creneaux', 'public_reserver'].includes(action)) return json({ error: 'Nous n’avons pas reconnu cette action.' }, 400);
     return await sansException(action, 'le spa', () => actionPublique(req, sb, cfg, action, body));
   }
 
@@ -1726,10 +1728,10 @@ async function traiter(req: Request): Promise<Response> {
 
   // ── Actions de l'équipe : session obligatoire ──
   const qui = await appelant(req, sb);
-  if (!qui) return json({ error: 'Session invalide.' }, 401);
+  if (!qui) return json({ error: 'Votre session n’est plus valide. Reconnectez-vous pour continuer.' }, 401);
 
   if (action === 'etat') {
-    if (!autorise(qui, etabId, ROLES_EQUIPE)) return json({ error: 'Accès refusé.' }, 403);
+    if (!autorise(qui, etabId, ROLES_EQUIPE)) return json({ error: 'Vous n’avez pas accès à cette page.' }, 403);
     const [boite, passerelle, brevo] = await Promise.all([lireBoite(sb, etabId), lirePasserelle(sb, etabId), lireBrevo(sb, etabId)]);
     return json({
       configure: cfg.resend || brevoEmailPret(brevo) || Boolean(boite && boite.statut === 'actif'),
@@ -1755,23 +1757,23 @@ async function traiter(req: Request): Promise<Response> {
   // n'est enregistré tant qu'un e-mail d'essai, envoyé à la boîte elle-même,
   // n'est pas parti : un mot de passe faux est refusé tout de suite.
   if (action === 'boite_smtp') {
-    if (!autorise(qui, etabId, ROLES_DIRECTION)) return json({ error: 'Accès refusé.' }, 403);
+    if (!autorise(qui, etabId, ROLES_DIRECTION)) return json({ error: 'Vous n’avez pas accès à cette page.' }, 403);
     const adresse = String(body.adresse || '').trim().toLowerCase();
     const motDePasse = String(body.motDePasse || '');
     const hote = String(body.hote || '').trim().toLowerCase() || HOTE_INFOMANIAK;
-    if (!EMAIL_OK.test(adresse) || adresse.length > 200) return json({ error: 'Adresse e-mail invalide.' }, 400);
-    if (!motDePasse || motDePasse.length > 200) return json({ error: 'Saisissez le mot de passe de l\'adresse e-mail.' }, 400);
-    if (!HOTE_OK.test(hote)) return json({ error: 'Serveur d\'envoi invalide (exemple : mail.infomaniak.com).' }, 400);
+    if (!EMAIL_OK.test(adresse) || adresse.length > 200) return json({ error: 'Vérifiez l’adresse e-mail.' }, 400);
+    if (!motDePasse || motDePasse.length > 200) return json({ error: 'Saisissez le mot de passe de l’adresse e-mail.' }, 400);
+    if (!HOTE_OK.test(hote)) return json({ error: 'Vérifiez l’adresse de votre serveur d’envoi, par exemple mail.infomaniak.com.' }, 400);
     const lu = await lireEtab(sb, etabId);
-    if (!lu) return json({ error: 'Établissement introuvable.' }, 404);
+    if (!lu) return json({ error: 'Nous n’avons pas retrouvé cet établissement.' }, 404);
     const nomEtab = lu.etab.nom.replace(/["<>]/g, '');
-    const corps = `Bonjour,\n\nC'est fait : les e-mails de ${nomEtab} (confirmations de réservation et leur récapitulatif) partiront désormais de cette adresse, et les réponses des clients arriveront ici.\n\nRien d'autre à faire.`;
+    const corps = `Bonjour, cette adresse enverra les confirmations et récapitulatifs de ${nomEtab}. Elle recevra aussi les réponses de vos clients.\n\nTout est prêt.`;
     try {
       await smtp({ hote, utilisateur: adresse, motDePasse }, {
         de: adresse, a: adresse,
         message: mimeBrut({
           de: `${motEncode(nomEtab)} <${adresse}>`, a: adresse,
-          objet: 'Votre adresse est reliée à l\'app Samper Consulting',
+          objet: 'Votre adresse est reliée à l’application Samper Consulting',
           html: gabarit({ etab: lu.etab, params: PARAMS_TABLE, titre: 'Adresse reliée', corps }),
           texte: texteBrut(corps),
         }),
@@ -1794,7 +1796,7 @@ async function traiter(req: Request): Promise<Response> {
     }, { onConflict: 'etablissement_id' });
     if (error) {
       console.error('[spa-mailer] enregistrement de la boîte SMTP', error);
-      return json({ error: 'L\'adresse n\'a pas pu être enregistrée. Réessayez.' }, 500);
+      return json({ error: 'Nous n’avons pas pu enregistrer l’adresse. Réessayez dans un instant.' }, 500);
     }
     return json({ ok: true, adresse });
   }
@@ -1802,11 +1804,11 @@ async function traiter(req: Request): Promise<Response> {
   // Téléphone Android du restaurant (SMS) : les identifiants sont essayés
   // avant d'être enregistrés, et au moins un téléphone doit être relié.
   if (action === 'sms_connexion') {
-    if (!autorise(qui, etabId, ROLES_DIRECTION)) return json({ error: 'Accès refusé.' }, 403);
+    if (!autorise(qui, etabId, ROLES_DIRECTION)) return json({ error: 'Vous n’avez pas accès à cette page.' }, 403);
     const identifiant = String(body.identifiant || '').trim();
     const motDePasse = String(body.motDePasse || '').trim();
     if (!identifiant || !motDePasse || identifiant.length > 200 || motDePasse.length > 200) {
-      return json({ error: 'Recopiez l\'identifiant et le mot de passe affichés dans l\'appli du téléphone.' }, 400);
+      return json({ error: 'Recopiez l’identifiant et le mot de passe affichés dans l’appli du téléphone.' }, 400);
     }
     let appareils;
     try {
@@ -1816,7 +1818,7 @@ async function traiter(req: Request): Promise<Response> {
       return json({ error: messageSms(e) }, 400);
     }
     if (!appareils.length) {
-      return json({ error: 'Identifiants acceptés, mais aucun téléphone n\'est relié : dans l\'appli, vérifiez que le serveur est « Online ».' }, 400);
+      return json({ error: 'Identifiants corrects. Pour relier le téléphone, vérifiez que le serveur affiche « Online » dans l’application.' }, 400);
     }
     const maintenant = new Date().toISOString();
     const { error } = await sb.from('sms_passerelles').upsert({
@@ -1826,27 +1828,27 @@ async function traiter(req: Request): Promise<Response> {
     }, { onConflict: 'etablissement_id' });
     if (error) {
       console.error('[spa-mailer] enregistrement de la passerelle SMS', error);
-      return json({ error: 'Le téléphone n\'a pas pu être enregistré. Réessayez.' }, 500);
+      return json({ error: 'Nous n’avons pas pu enregistrer le téléphone. Réessayez dans un instant.' }, 500);
     }
     return json({ ok: true, appareil: appareils[0].nom });
   }
 
   if (action === 'sms_deconnexion') {
-    if (!autorise(qui, etabId, ROLES_DIRECTION)) return json({ error: 'Accès refusé.' }, 403);
+    if (!autorise(qui, etabId, ROLES_DIRECTION)) return json({ error: 'Vous n’avez pas accès à cette page.' }, 403);
     await sb.from('sms_passerelles').delete().eq('etablissement_id', etabId);
     return json({ ok: true });
   }
 
   if (action === 'sms_test') {
-    if (!autorise(qui, etabId, ROLES_DIRECTION)) return json({ error: 'Accès refusé.' }, 403);
+    if (!autorise(qui, etabId, ROLES_DIRECTION)) return json({ error: 'Vous n’avez pas accès à cette page.' }, 403);
     const numero = normaliserMobile(String(body.numero || ''));
-    if (!numero) return json({ error: 'Numéro de portable invalide (exemple : 079 123 45 67).' }, 400);
+    if (!numero) return json({ error: 'Vérifiez le format de votre numéro de portable, par exemple 079 123 45 67.' }, 400);
     const p = await lirePasserelle(sb, etabId);
-    if (!p) return json({ error: 'Aucun téléphone n\'est relié.' }, 400);
+    if (!p) return json({ error: 'Vous n’avez relié aucun téléphone.' }, 400);
     const lu = await lireEtab(sb, etabId);
-    if (!lu) return json({ error: 'Établissement introuvable.' }, 404);
+    if (!lu) return json({ error: 'Nous n’avons pas retrouvé cet établissement.' }, 404);
     try {
-      await envoyerSms(await compteSms(p), numero, texteSms(`${lu.etab.nom.trim().slice(0, 40)} : SMS d'essai. Les confirmations de réservation partiront de ce numéro.`));
+      await envoyerSms(await compteSms(p), numero, texteSms(`${lu.etab.nom.trim().slice(0, 40)} SMS d’essai. Vos confirmations de réservation partiront de ce numéro.`));
     } catch (e) {
       const message = messageSms(e);
       await marquerPasserelle(sb, etabId, {
@@ -1860,22 +1862,22 @@ async function traiter(req: Request): Promise<Response> {
   }
 
   if (action === 'boite_debut') {
-    if (!autorise(qui, etabId, ROLES_DIRECTION)) return json({ error: 'Accès refusé.' }, 403);
+    if (!autorise(qui, etabId, ROLES_DIRECTION)) return json({ error: 'Vous n’avez pas accès à cette page.' }, 403);
     const f = String(body.fournisseur || '') as Fournisseur;
-    if (f !== 'google' && f !== 'microsoft') return json({ error: 'Fournisseur inconnu.' }, 400);
+    if (f !== 'google' && f !== 'microsoft') return json({ error: 'Nous n’avons pas reconnu ce fournisseur.' }, 400);
     if (!connexionDispo(cfg, f)) {
-      return json({ error: `La connexion ${f === 'google' ? 'Gmail' : 'Outlook'} n'est pas encore activée par Samper Consulting.` }, 503);
+      return json({ error: `Samper Consulting n’a pas encore activé la connexion à ${f === 'google' ? 'Gmail' : 'Outlook'}.` }, 503);
     }
     try {
       return json({ url: await debutConnexion(sb, cfg, etabId, f, qui.uid) });
     } catch (e) {
       console.error('[spa-mailer] début de connexion', e);
-      return json({ error: 'La connexion n\'a pas pu démarrer. Réessayez.' }, 500);
+      return json({ error: 'La connexion n’a pas pu démarrer. Réessayez dans un instant.' }, 500);
     }
   }
 
   if (action === 'boite_deconnexion') {
-    if (!autorise(qui, etabId, ROLES_DIRECTION)) return json({ error: 'Accès refusé.' }, 403);
+    if (!autorise(qui, etabId, ROLES_DIRECTION)) return json({ error: 'Vous n’avez pas accès à cette page.' }, 403);
     const boite = await lireBoite(sb, etabId);
     if (boite?.fournisseur === 'google') {
       try {
@@ -1890,12 +1892,12 @@ async function traiter(req: Request): Promise<Response> {
   // client. Le changement de statut est déjà fait par le front ; si aucun canal
   // d'envoi n'est branché, on le dit sans échouer.
   if (action === 'rdv_statut') {
-    if (!autorise(qui, etabId, ROLES_EQUIPE)) return json({ error: 'Accès refusé.' }, 403);
+    if (!autorise(qui, etabId, ROLES_EQUIPE)) return json({ error: 'Vous n’avez pas accès à cette page.' }, 403);
     const evenement = String(body.evenement || '');
     const { data: r } = await sb.from('spa_reservations')
       .select('id, client_id, soin_libelle, date_rdv, heure_debut, statut, origine')
       .eq('id', String(body.reservationId || '')).eq('etablissement_id', etabId).maybeSingle();
-    if (!r) return json({ error: 'Rendez-vous introuvable.' }, 404);
+    if (!r) return json({ error: 'Nous n’avons pas retrouvé ce rendez-vous.' }, 404);
     if (r.origine !== 'en_ligne') return json({ envoye: false, raison: 'hors_ligne' });
     const attendu = evenement === 'confirmation' ? 'confirmee' : evenement === 'refus' ? 'annulee' : null;
     if (!attendu || r.statut !== attendu) return json({ envoye: false, raison: 'statut' });
@@ -1903,7 +1905,7 @@ async function traiter(req: Request): Promise<Response> {
     const { data: c } = await sb.from('spa_clients').select('id, prenom, nom, email').eq('id', r.client_id).maybeSingle();
     if (!c?.email) return json({ envoye: false, raison: 'sans_email' });
     const lu = await lireEtab(sb, etabId);
-    if (!lu) return json({ error: 'Établissement introuvable.' }, 404);
+    if (!lu) return json({ error: 'Nous n’avons pas retrouvé cet établissement.' }, 404);
     const heure = String(r.heure_debut).slice(0, 5);
     const soin = r.soin_libelle || 'votre soin';
     const prenom = (c.prenom || c.nom || '').trim();
@@ -1911,12 +1913,12 @@ async function traiter(req: Request): Promise<Response> {
       ? await mailRdv(sb, cfg, lu.etab, lu.params, {
         email: c.email, clientId: c.id,
         sujet: `Votre rendez-vous du ${jourLong(r.date_rdv)} est confirmé`,
-        corps: `Bonjour ${prenom},\n\nC'est confirmé : nous vous attendons le ${jourLong(r.date_rdv)} à ${heure} pour « ${soin} ».\n\nMerci d'arriver quelques minutes en avance. En cas d'empêchement, prévenez-nous en répondant à ce message.\n\nÀ très bientôt.`,
+        corps: `Bonjour ${prenom}, rendez-vous confirmé le ${jourLong(r.date_rdv)} à ${heure} pour « ${soin} ».\n\nMerci d’arriver quelques minutes en avance. En cas d’empêchement, répondez à ce message.\n\nÀ bientôt !`,
       })
       : await mailRdv(sb, cfg, lu.etab, lu.params, {
         email: c.email, clientId: c.id,
         sujet: `Votre demande du ${jourLong(r.date_rdv)}`,
-        corps: `Bonjour ${prenom},\n\nNous sommes désolés : nous ne pouvons pas vous recevoir le ${jourLong(r.date_rdv)} à ${heure} pour « ${soin} ».\n\nRépondez à ce message ou appelez-nous pour convenir d'un autre moment.\n\nÀ bientôt.`,
+        corps: `Bonjour ${prenom}, nous sommes désolés, le ${jourLong(r.date_rdv)} à ${heure} est indisponible pour « ${soin} ».\n\nRépondez-nous ou appelez-nous pour choisir un autre créneau.`,
       });
     return json({ envoye: res.envoye, raison: res.envoye ? null : 'echec' });
   }
@@ -1934,18 +1936,18 @@ async function traiter(req: Request): Promise<Response> {
     const { data: r } = await sb.from('reservations')
       .select('id, etablissement_id, nom, email, telephone, date_service, service, heure_arrivee, nb_couverts, notes_libres, statut, origine')
       .eq('id', String(body.reservationId || '')).maybeSingle();
-    if (!r) return json({ error: 'Réservation introuvable.' }, 404);
+    if (!r) return json({ error: 'Nous n’avons pas retrouvé cette réservation.' }, 404);
     const etabResa = String(r.etablissement_id || '');
-    if (!autorise(qui, etabResa, ROLES_EQUIPE)) return json({ error: 'Accès refusé.' }, 403);
+    if (!autorise(qui, etabResa, ROLES_EQUIPE)) return json({ error: 'Vous n’avez pas accès à cette page.' }, 403);
     if (r.statut !== 'confirme') return json({ envoye: false, raison: 'statut' });
     const { data: etab } = await sb.from('etablissements').select('id, nom, adresse, tel, email').eq('id', etabResa).maybeSingle();
-    if (!etab) return json({ error: 'Établissement introuvable.' }, 404);
+    if (!etab) return json({ error: 'Nous n’avons pas retrouvé cet établissement.' }, 404);
     const modification = String(body.evenement || '') === 'modification';
     let mail: { envoye: boolean; raison: string | null } = { envoye: false, raison: 'sans_email' };
     if (r.email && !(await peutEnvoyer(sb, cfg, etabResa))) mail = { envoye: false, raison: 'non_configure' };
     else if (r.email) {
       const quand = `${jourLong(r.date_service)} à ${String(r.heure_arrivee).slice(0, 5)}`;
-      const table = `une table pour ${personnes(Number(r.nb_couverts || 0))}`;
+      const table = `Une table pour ${personnes(Number(r.nb_couverts || 0))}`;
       const contact = `répondant à ce message${(etab as Etab).tel ? ` ou au ${(etab as Etab).tel}` : ''}`;
       const res = await mailTable(sb, cfg, etab as Etab, {
         email: r.email,
@@ -1954,8 +1956,8 @@ async function traiter(req: Request): Promise<Response> {
           ? `Votre réservation du ${jourLong(r.date_service)} a été modifiée`
           : `Votre réservation du ${jourLong(r.date_service)} est confirmée`,
         corps: modification
-          ? `Bonjour ${r.nom},\n\nVotre réservation a bien été modifiée : ${table} le ${quand}.\n\nEn cas d'empêchement ou de retard, prévenez-nous en ${contact}.\n\nÀ très bientôt.`
-          : `Bonjour ${r.nom},\n\nMerci pour votre réservation : ${table} vous attend le ${quand}.\n\nEn cas d'empêchement ou de retard, prévenez-nous en ${contact}.\n\nÀ très bientôt.`,
+          ? `Bonjour ${r.nom}, votre réservation a été modifiée. ${table} vous attend le ${quand}.\n\nEn cas de retard ou d’empêchement, prévenez-nous en ${contact}.\n\nÀ bientôt !`
+          : `Bonjour ${r.nom}, merci pour votre réservation. ${table} vous attend le ${quand}.\n\nEn cas de retard ou d’empêchement, prévenez-nous en ${contact}.\n\nÀ bientôt !`,
       });
       mail = { envoye: res.envoye, raison: res.envoye ? null : 'echec' };
     }
@@ -1966,17 +1968,17 @@ async function traiter(req: Request): Promise<Response> {
   // Réservation de table venue du site, confirmée ou refusée dans le module
   // Réservations : même principe que rdv_statut.
   if (action === 'resa_statut') {
-    if (!autorise(qui, etabId, ROLES_EQUIPE)) return json({ error: 'Accès refusé.' }, 403);
+    if (!autorise(qui, etabId, ROLES_EQUIPE)) return json({ error: 'Vous n’avez pas accès à cette page.' }, 403);
     const evenement = String(body.evenement || '');
     const { data: r } = await sb.from('reservations')
       .select('id, nom, email, telephone, date_service, service, heure_arrivee, nb_couverts, notes_libres, statut, origine')
       .eq('id', String(body.reservationId || '')).eq('etablissement_id', etabId).maybeSingle();
-    if (!r) return json({ error: 'Réservation introuvable.' }, 404);
+    if (!r) return json({ error: 'Nous n’avons pas retrouvé cette réservation.' }, 404);
     if (r.origine !== 'en_ligne') return json({ envoye: false, raison: 'hors_ligne' });
     const attendu = evenement === 'confirmation' ? 'confirme' : evenement === 'refus' ? 'annule' : null;
     if (!attendu || r.statut !== attendu) return json({ envoye: false, raison: 'statut' });
     const { data: etab } = await sb.from('etablissements').select('id, nom, adresse, tel, email').eq('id', etabId).maybeSingle();
-    if (!etab) return json({ error: 'Établissement introuvable.' }, 404);
+    if (!etab) return json({ error: 'Nous n’avons pas retrouvé cet établissement.' }, 404);
     // E-mail et SMS tentés l'un après l'autre, comme pour resa_confirmation.
     let mail: { envoye: boolean; raison: string | null } = { envoye: false, raison: 'sans_email' };
     if (r.email && !(await peutEnvoyer(sb, cfg, etabId))) mail = { envoye: false, raison: 'non_configure' };
@@ -1988,12 +1990,12 @@ async function traiter(req: Request): Promise<Response> {
         ? await mailTable(sb, cfg, etab as Etab, {
           email: r.email, recap: recapTable(etab as Etab, r),
           sujet: `Votre table du ${jourLong(r.date_service)} est confirmée`,
-          corps: `Bonjour ${r.nom},\n\nC'est confirmé : ${table} vous attend le ${quand}.\n\nEn cas d'empêchement ou de retard, prévenez-nous en répondant à ce message.\n\nÀ très bientôt.`,
+          corps: `Bonjour ${r.nom}, votre table est réservée. U${table.slice(1)} vous attend le ${quand}.\n\nUn retard ou un empêchement ? Répondez à ce message.\n\nÀ bientôt !`,
         })
         : await mailTable(sb, cfg, etab as Etab, {
           email: r.email,
           sujet: `Votre demande de réservation du ${jourLong(r.date_service)}`,
-          corps: `Bonjour ${r.nom},\n\nNous sommes désolés : nous ne pouvons pas vous recevoir le ${quand} (${table}).\n\nRépondez à ce message ou appelez-nous pour convenir d'un autre moment.\n\nÀ bientôt.`,
+          corps: `Bonjour ${r.nom}, nous sommes désolés, nous ne pouvons pas vous accueillir le ${quand} (${table}).\n\nRépondez-nous ou appelez-nous pour choisir une autre date.`,
         });
       mail = { envoye: res.envoye, raison: res.envoye ? null : 'echec' };
     }
@@ -2002,27 +2004,27 @@ async function traiter(req: Request): Promise<Response> {
   }
 
   if (['anniversaires', 'test', 'campagne', 'bon'].includes(action) && !(await peutEnvoyer(sb, cfg, etabId))) {
-    return json({ error: 'Aucune boîte mail n\'est connectée : connectez celle du spa dans l\'onglet E-mails.' }, 503);
+    return json({ error: 'Vous n’avez pas encore connecté de boîte mail. Vous pouvez relier celle du spa dans l’onglet E-mails.' }, 503);
   }
 
   if (action === 'anniversaires') {
-    if (!autorise(qui, etabId, ROLES_DIRECTION)) return json({ error: 'Accès refusé.' }, 403);
+    if (!autorise(qui, etabId, ROLES_DIRECTION)) return json({ error: 'Vous n’avez pas accès à cette page.' }, 403);
     const r = await anniversairesEtab(sb, cfg, etabId);
     return json({ ok: true, ...r });
   }
 
   if (action === 'test') {
-    if (!autorise(qui, etabId, ROLES_DIRECTION)) return json({ error: 'Accès refusé.' }, 403);
-    if (!qui.email) return json({ error: "Ton compte n'a pas d'adresse e-mail." }, 400);
+    if (!autorise(qui, etabId, ROLES_DIRECTION)) return json({ error: 'Vous n’avez pas accès à cette page.' }, 403);
+    if (!qui.email) return json({ error: "Votre compte n’a pas d’adresse e-mail." }, 400);
     const lu = await lireEtab(sb, etabId);
-    if (!lu) return json({ error: 'Établissement introuvable.' }, 404);
+    if (!lu) return json({ error: 'Nous n’avons pas retrouvé cet établissement.' }, 404);
     const { etab } = lu;
     const params = { ...lu.params, ...(body.params && typeof body.params === 'object' ? body.params as Partial<Params> : {}) };
     const exemple = { prenom: 'Camille', nom: 'Exemple' };
     const anniv = body.type === 'anniversaire';
     const sujet = '[Essai] ' + personnaliser(anniv ? (params.anniversaire_sujet || SUJET_ANNIV) : String(body.sujet || ''), exemple);
     const corps = personnaliser(anniv ? (params.anniversaire_message || MESSAGE_ANNIV) : String(body.message || ''), exemple);
-    if (!corps.trim()) return json({ error: 'Le message est vide.' }, 400);
+    if (!corps.trim()) return json({ error: 'Écrivez votre message avant de l’envoyer.' }, 400);
     const bon = anniv
       ? { code: codeBon(etab.nom).replace(/-\w+$/, '-ESSAI'), valeur: params.bon_valeur, valable_jusqu: addDaysIso(zurichToday(), params.bon_validite_jours) }
       : null;
@@ -2037,17 +2039,17 @@ async function traiter(req: Request): Promise<Response> {
       etablissement_id: etabId, type: 'test', email: qui.email,
       statut: res.erreur ? 'echec' : 'envoye', erreur: res.erreur || null, provider_id: res.id || null,
     });
-    if (res.erreur) return json({ error: `Envoi refusé : ${res.erreur}` }, 502);
+    if (res.erreur) return json({ error: `Votre message n’a pas été accepté. ${res.erreur}` }, 502);
     return json({ ok: true, email: qui.email, canal: res.canal });
   }
 
   if (action === 'campagne') {
-    if (!autorise(qui, etabId, ROLES_DIRECTION)) return json({ error: 'Accès refusé.' }, 403);
+    if (!autorise(qui, etabId, ROLES_DIRECTION)) return json({ error: 'Vous n’avez pas accès à cette page.' }, 403);
     const sujetBrut = String(body.sujet || '').trim();
     const messageBrut = String(body.message || '').trim();
-    if (!sujetBrut || !messageBrut) return json({ error: 'Sujet et message sont obligatoires.' }, 400);
+    if (!sujetBrut || !messageBrut) return json({ error: 'Ajoutez un sujet et rédigez votre message avant de l’envoyer.' }, 400);
     const lu = await lireEtab(sb, etabId);
-    if (!lu) return json({ error: 'Établissement introuvable.' }, 404);
+    if (!lu) return json({ error: 'Nous n’avons pas retrouvé cet établissement.' }, 404);
     const { etab, params } = lu;
 
     const { data: clients, error } = await sb.from('spa_clients')
@@ -2056,23 +2058,23 @@ async function traiter(req: Request): Promise<Response> {
       .eq('consentement_marketing', true)
       .eq('archive', false)
       .not('email', 'is', null);
-    if (error) return json({ error: 'Lecture des clients impossible.' }, 500);
+    if (error) return json({ error: 'Nous n’avons pas pu récupérer les clients.' }, 500);
     const dest = (clients || []) as Client[];
-    if (!dest.length) return json({ error: "Aucun client n'a accepté de recevoir les nouvelles." }, 400);
+    if (!dest.length) return json({ error: "Aucun de vos clients n’a accepté de recevoir vos actualités." }, 400);
 
     const boite = await lireBoite(sb, etabId);
     const brevo = await lireBrevo(sb, etabId);
     const parBrevo = brevoEmailPret(brevo);
     const parBoite = !parBrevo && Boolean(boite && boite.statut === 'actif');
     if (parBoite && dest.length > PLAFOND_BOITE && !cfg.resend) {
-      return json({ error: `Une boîte mail limite les envois : ${PLAFOND_BOITE} destinataires au plus par actualité.` }, 400);
+      return json({ error: `Avec une boîte mail, vous pouvez envoyer chaque actualité à ${PLAFOND_BOITE} destinataires au maximum.` }, 400);
     }
 
     const { data: campagne, error: errC } = await sb.from('spa_campagnes').insert({
       etablissement_id: etabId, sujet: sujetBrut, message: messageBrut,
       nb_destinataires: dest.length, envoye_par: qui.uid,
     }).select('id').single();
-    if (errC) return json({ error: 'Enregistrement de la campagne impossible.' }, 500);
+    if (errC) return json({ error: 'Nous n’avons pas pu enregistrer votre campagne.' }, 500);
 
     const preparer = (c: Client) => {
       const lien = lienDesinscription(cfg.appUrl, c.desinscription_token);
@@ -2129,26 +2131,26 @@ async function traiter(req: Request): Promise<Response> {
   }
 
   if (action === 'bon') {
-    if (!autorise(qui, etabId, ['consultant', 'patron', 'hote'])) return json({ error: 'Accès refusé.' }, 403);
+    if (!autorise(qui, etabId, ['consultant', 'patron', 'hote'])) return json({ error: 'Vous n’avez pas accès à cette page.' }, 403);
     const clientId = String(body.clientId || '');
     const valeur = String(body.valeur || '').trim();
     const validiteJours = Math.max(1, Math.min(730, Math.round(Number(body.validiteJours) || 60)));
-    if (!valeur) return json({ error: 'Indique ce que le bon offre.' }, 400);
+    if (!valeur) return json({ error: 'Décrivez ce que la personne pourra recevoir avec ce bon.' }, 400);
     const lu = await lireEtab(sb, etabId);
-    if (!lu) return json({ error: 'Établissement introuvable.' }, 404);
+    if (!lu) return json({ error: 'Nous n’avons pas retrouvé cet établissement.' }, 404);
     const { etab, params } = lu;
     const { data: c } = await sb.from('spa_clients')
       .select('id, prenom, nom, email, date_naissance, consentement_marketing, desinscription_token, archive')
       .eq('id', clientId).eq('etablissement_id', etabId).maybeSingle();
-    if (!c) return json({ error: 'Client introuvable.' }, 404);
-    if (!c.email) return json({ error: "Ce client n'a pas d'adresse e-mail." }, 400);
+    if (!c) return json({ error: 'Nous n’avons pas retrouvé ce client.' }, 404);
+    if (!c.email) return json({ error: "Ce client n’a pas d’adresse e-mail." }, 400);
 
     const bon = await creerBon(sb, etab, c.id, {
       motif: 'cadeau', valeur, message: String(body.message || '').trim() || null, validiteJours, createdBy: qui.uid,
     });
     const sujet = personnaliser(String(body.sujet || '').trim() || 'Un bon cadeau pour vous, {prenom}', c);
     const corps = personnaliser(String(body.corps || '').trim()
-      || 'Bonjour {prenom},\n\nNous avons le plaisir de vous offrir le bon ci-dessous. Présentez-le, ou donnez-nous son code, lors de votre prochaine réservation.\n\nÀ très bientôt.', c);
+      || 'Bonjour {prenom}, voici votre bon cadeau.\n\nPrésentez-le ou donnez-nous son code à votre prochaine réservation.\n\nÀ bientôt !', c);
     const lien = c.consentement_marketing ? lienDesinscription(cfg.appUrl, c.desinscription_token) : null;
     const res = await expedier(sb, cfg, etab, params, {
       to: c.email,
@@ -2162,11 +2164,11 @@ async function traiter(req: Request): Promise<Response> {
     });
     if (res.erreur) {
       await sb.from('spa_bons').delete().eq('id', bon.id);
-      return json({ error: `Envoi refusé : ${res.erreur}` }, 502);
+      return json({ error: `Votre message n’a pas été accepté. ${res.erreur}` }, 502);
     }
     await sb.from('spa_bons').update({ envoye_at: new Date().toISOString() }).eq('id', bon.id);
     return json({ ok: true, code: bon.code });
   }
 
-  return json({ error: 'Action inconnue.' }, 400);
+  return json({ error: 'Nous n’avons pas reconnu cette action.' }, 400);
 }

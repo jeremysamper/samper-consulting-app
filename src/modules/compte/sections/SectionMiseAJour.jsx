@@ -51,7 +51,7 @@ export default function SectionMiseAJour({ user }) {
       await retelechargerApp();
     } catch (err) {
       console.warn('[Mise à jour] Téléchargement impossible', err);
-      notify("L'app n'a pas pu se télécharger. Vérifiez le réseau, puis recommencez.", 'error');
+      notify("Nous n’avons pas pu télécharger l’application. Vérifiez votre connexion et réessayez.", 'error');
       setReprise(false);
     }
   };
@@ -62,7 +62,7 @@ export default function SectionMiseAJour({ user }) {
       await demanderATous();
       setDemande('faite');
     } catch (err) {
-      notify(`Demande non envoyée. ${messageErreur(err, 'réglages')}`, 'error');
+      notify(`Nous n’avons pas pu envoyer la demande. ${messageErreur(err, 'réglages')}`, 'error');
       setDemande('repos');
     }
   };
@@ -77,7 +77,7 @@ export default function SectionMiseAJour({ user }) {
         )}
       </Rang>
       <Rang titre="Chaque nuit, à 4 h">
-        Mise à jour automatique quand personne n&apos;utilise l&apos;app. Un appareil éteint se met à jour à la réouverture.
+        Jouanet se met à jour dès que personne ne l’utilise. Appareil éteint ? La mise à jour attendra la prochaine ouverture.
       </Rang>
       {version.nom && (
         <Rang titre="Version installée">
@@ -103,9 +103,9 @@ export default function SectionMiseAJour({ user }) {
             <Btn onClick={() => setDemande('confirmer')} disabled={version.prete || version.phase !== 'repos' || demande === 'envoi'}>Demander</Btn>
           )}
         >
-          {version.prete && "Installez d'abord la nouvelle version sur cet appareil."}
-          {!version.prete && demande === 'faite' && "Demande envoyée. Les appareils inutilisés se mettent à jour sous dix minutes."}
-          {!version.prete && demande !== 'faite' && "Pour une correction urgente, dans tous les établissements. Un appareil en cours d'utilisation affiche d'abord un message."}
+          {version.prete && "Installez d’abord la nouvelle version sur cet appareil."}
+          {!version.prete && demande === 'faite' && "Votre demande a été envoyée. Les appareils inutilisés se mettront à jour dans les dix minutes."}
+          {!version.prete && demande !== 'faite' && "Correction urgente pour tous les établissements. Un message prévient les personnes connectées avant la mise à jour."}
         </Rang>
       )}
     </div>

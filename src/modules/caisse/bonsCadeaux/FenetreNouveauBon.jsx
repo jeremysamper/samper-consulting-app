@@ -95,7 +95,7 @@ export default function FenetreNouveauBon({ etablissementId, reglages, maison, h
             <span style={s.montant}><span>{chf(cree.montant_initial)}</span> <span style={s.devise}>CHF</span></span>
             <span style={s.detail}><span>pour</span> <span data-no-translate>{cree.nom}</span></span>
             <span style={s.detail}>{cree.valable_jusqu_au
-              ? <><span>Valable jusqu'au</span> <span style={s.num}>{dateCH(cree.valable_jusqu_au)}</span></>
+              ? <><span>Valable jusqu’au</span> <span style={s.num}>{dateCH(cree.valable_jusqu_au)}</span></>
               : <span>Sans limite de validité</span>}</span>
           </div>
         </div>
@@ -133,15 +133,15 @@ export default function FenetreNouveauBon({ etablissementId, reglages, maison, h
           <label style={fst.section}>
             <span style={fst.label}>Nom et prénom</span>
             <Input value={nom} onChange={(e) => setNom(e.target.value)} placeholder="Marie Dupont" autoComplete="off" maxLength={80} style={s.champ} />
-            {essai && !nomOk && <span style={s.erreur} role="alert">Le nom est obligatoire.</span>}
+            {essai && !nomOk && <span style={s.erreur} role="alert">Indiquez le nom pour continuer.</span>}
           </label>
           <label style={fst.section}>
             <span style={fst.label}>Téléphone</span>
             <Input value={tel} onChange={(e) => setTel(e.target.value)} placeholder="079 123 45 67" type="tel" inputMode="tel" autoComplete="off" style={s.champ} />
-            {essai && !telOk && <span style={s.erreur} role="alert">Numéro de téléphone invalide.</span>}
+            {essai && !telOk && <span style={s.erreur} role="alert">Vérifiez le numéro de téléphone.</span>}
           </label>
         </div>
-        <p style={{ ...s.aide, margin: '6px 0 14px' }}>Le téléphone permet de retrouver le bon s'il est perdu. Il n'est pas imprimé.</p>
+        <p style={{ ...s.aide, margin: '6px 0 14px' }}>Le téléphone permet de retrouver le bon s’il est perdu. Il n’est pas imprimé.</p>
         <label style={fst.section}>
           <span style={fst.label}>Mot sur le bon, facultatif</span>
           <Input value={message} onChange={(e) => setMessage(e.target.value.slice(0, 160))} placeholder="Joyeux anniversaire" style={s.champ} />
@@ -156,7 +156,7 @@ export default function FenetreNouveauBon({ etablissementId, reglages, maison, h
           ))}
         </div>
         <p style={s.aide}>{jusquau
-          ? <><span>Valable jusqu'au</span> <span style={s.num}>{dateCH(jusquau)}</span><span>.</span></>
+          ? <><span>Valable jusqu’au</span> <span style={s.num}>{dateCH(jusquau)}</span><span>.</span></>
           : <span>Le bon ne périme pas.</span>}</p>
       </section>
 
@@ -165,14 +165,14 @@ export default function FenetreNouveauBon({ etablissementId, reglages, maison, h
           <h3 style={fen.rubrique}>Encaissement</h3>
           <p style={{ ...s.aide, marginBottom: 12 }}>
             {montant != null
-              ? <><span>Encaissez d'abord</span> <span style={s.num}>{chf(montant)}</span> <span>CHF sur la caisse de la maison. Puis touchez le bouton : le bon est créé.</span></>
-              : <span>Choisissez d'abord le montant.</span>}
+              ? <><span>Encaissez</span> <span style={s.num}>{chf(montant)}</span> <span>CHF sur votre caisse, puis touchez le bouton pour créer le bon.</span></>
+              : <span>Choisissez d’abord le montant.</span>}
           </p>
           <label style={fst.section}>
-            <span style={fst.label}>Numéro du ticket de la caisse de la maison, facultatif</span>
+            <span style={fst.label}>Numéro du ticket de votre caisse, si vous l’avez</span>
             <Input value={ref} onChange={(e) => setRef(e.target.value.slice(0, 40))} placeholder="Par exemple 10452" autoComplete="off" style={s.champ} />
           </label>
-          <Btn variant="primary" disabled={enCours} onClick={() => encaisser(null)} style={{ width: '100%', minHeight: 52, marginTop: 14, justifyContent: 'center' }}>Encaissé sur la caisse de la maison</Btn>
+          <Btn variant="primary" disabled={enCours} onClick={() => encaisser(null)} style={{ width: '100%', minHeight: 52, marginTop: 14, justifyContent: 'center' }}>Encaissé sur la caisse de votre établissement</Btn>
         </section>
       ) : (
       <section data-bon-moyens="">
@@ -180,7 +180,7 @@ export default function FenetreNouveauBon({ etablissementId, reglages, maison, h
         <p style={{ ...s.aide, marginBottom: 12 }}>
           {montant != null
             ? <><span>Le bon de</span> <span style={s.num}>{chf(montant)}</span> <span>CHF est créé dès que vous touchez le moyen de paiement.</span></>
-            : <span>Choisissez d'abord le montant.</span>}
+            : <span>Choisissez d’abord le montant.</span>}
         </p>
         <div className="touches touches--libres">
           {moyens.map((m, i) => (

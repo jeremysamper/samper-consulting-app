@@ -49,7 +49,7 @@ export default function ReperesInventaire({ dernier, perimetreActif, perimetres,
       {valide ? (
         <CarteRepere data-repere="valide" Icone={CalendarCheck} texte={<>Dernier inventaire validé le <N>{dateCH(valide.date)}</N></>} />
       ) : (
-        <CarteRepere data-repere="valide" Icone={CalendarCheck} texte="Aucun inventaire validé" />
+        <CarteRepere data-repere="valide" Icone={CalendarCheck} texte="Vous n’avez pas encore d’inventaire validé." />
       )}
       <CarteRepere
         data-repere="perimetres"

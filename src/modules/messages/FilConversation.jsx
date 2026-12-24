@@ -54,8 +54,8 @@ export default function FilConversation({
       <div style={panneau ? sm.messagesPanneau : sm.messages} ref={filRef} role="log" aria-live="polite" aria-label="Conversation">
         {thread.length === 0 && (
           <p style={sm.filRole}>
-            <span>Aucun message pour l'instant. Écrivez le premier.</span><br />
-            <span>Vous serez deux à lire cette conversation.</span>
+            <span>Vous pouvez écrire le premier message.</span><br />
+            <span>Seuls vous et votre interlocuteur pourrez lire cette conversation.</span>
           </p>
         )}
         {thread.map((m) => {

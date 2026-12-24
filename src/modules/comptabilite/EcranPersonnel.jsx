@@ -16,7 +16,7 @@ import { Chf, pluriel } from './comptaUi.jsx';
 // une fiche de salaire : le pied de l'écran le dit.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const PIED = 'Estimation pour piloter : la fiche de salaire, l\'AVS, la LPP et l\'impôt à la source restent chez votre fiduciaire.';
+const PIED = 'Montant estimé. Votre fiduciaire gère la fiche de salaire, l’AVS, la LPP et l’impôt à la source.';
 
 const heuresTexte = (h) => (Math.round(h * 10) / 10).toLocaleString('fr-CH', { maximumFractionDigits: 1 });
 
@@ -72,10 +72,10 @@ export default function EcranPersonnel({ etabId, libelle, periode, aujourdhui, p
     <EcranTache titre="Personnel" etat={etatEcran} onRetour={onRetour}>
       {etat === 'absente' ? <EtatAbsent />
         : etat === 'loading' ? <p className="phrase">Chargement…</p>
-          : etat === 'error' || !personnel ? <p className="phrase" data-ton="danger">Lecture du personnel impossible pour l'instant. Nouvel essai en cours.</p>
+          : etat === 'error' || !personnel ? <p className="phrase" data-ton="danger">Nous n’avons pas pu récupérer les données du personnel. Nous réessayons.</p>
             : (
               <div className="pile">
-                {!lignes.length && <p className="phrase">Aucun contrat, salaire ni horaire sur cette période.</p>}
+                {!lignes.length && <p className="phrase">Nous n’avons trouvé ni contrat, ni salaire, ni horaire pour cette période.</p>}
                 {personnel.heuresNonChiffrees > 0 && (
                   <p className="phrase" data-ton="warning" data-non-chiffrees="">
                     <span>Sans salaire ni coût moyen :</span> <Heures h={personnel.heuresNonChiffrees} /> <span>non chiffrées</span>
@@ -90,7 +90,7 @@ export default function EcranPersonnel({ etabId, libelle, periode, aujourdhui, p
                         { titre: 'Modifier le salaire', detail: 'Montant, 13e salaire, dates.', onClick: () => ouvrir('modifier', { ...l, salaire }) },
                         salaire.fin
                           ? { titre: 'Saisir un nouveau salaire', detail: 'Après la fin du salaire précédent.', onClick: () => ouvrir('nouveau', { ...l, salaire }) }
-                          : { titre: 'Nouveau salaire dès une date', detail: 'L\'ancien reste pour les mois passés.', onClick: () => ouvrir('changer', { ...l, salaire }) },
+                          : { titre: 'Nouveau salaire dès une date', detail: 'L’ancien reste pour les mois passés.', onClick: () => ouvrir('changer', { ...l, salaire }) },
                       ];
                     const total = l.heures + l.heuresPrevues;
                     return (
@@ -113,7 +113,7 @@ export default function EcranPersonnel({ etabId, libelle, periode, aujourdhui, p
                   })}
                 </div>
                 <Precisions data-pied-personnel="">
-                  <p>Heures pointées. Sans pointage, les heures prévues sont comptées. Charges sociales et coût horaire moyen se règlent dans les Réglages.</p>
+                  <p>Le calcul utilise les heures pointées, sinon les heures prévues. Ajustez les charges sociales et le coût horaire moyen dans Réglages.</p>
                   <p>{PIED}</p>
                 </Precisions>
               </div>

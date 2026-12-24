@@ -30,7 +30,7 @@ export const QUESTIONS = [
   },
   {
     id: 'moments', types: ['mariage'], plusieurs: true, deroule: true, sujet: 'Déroulé',
-    fr: "Que prévoyez-vous chez nous : l'apéritif, le repas, la soirée, un brunch le lendemain ?",
+    fr: "Que prévoyez-vous chez nous : l’apéritif, le repas, la soirée, un brunch le lendemain ?",
     en: 'What would you like to have here: the aperitif, the meal, the evening party, a brunch the next day?',
     de: 'Was möchten Sie bei uns feiern: den Apéro, das Essen, den Abend, einen Brunch am nächsten Tag?',
     it: "Che cosa desiderate fare da noi: l'aperitivo, il pasto, la serata, un brunch il giorno dopo?",
@@ -43,7 +43,7 @@ export const QUESTIONS = [
   },
   {
     id: 'disposition', types: ['seminaire'], sujet: 'Disposition',
-    fr: 'Comment installer la salle ?', en: 'How should the room be set up?', de: 'Wie sollen wir den Raum einrichten?', it: 'Come dobbiamo disporre la sala?',
+    fr: 'Comment souhaitez-vous disposer les tables dans la salle ?', en: 'How should the room be set up?', de: 'Wie sollen wir den Raum einrichten?', it: 'Come dobbiamo disporre la sala?',
     reponses: [['En U', /\ben u\b|u-form|u-shape/], ['Théâtre', /theatre|theater/], ['Classe', /\bclasse\b|classroom|schulbestuhlung/], ['Îlots', /ilots?\b|cabaret/], ['Une grande table', /grande table|table de reunion|boardroom/]],
   },
   {
@@ -53,7 +53,7 @@ export const QUESTIONS = [
   },
   {
     id: 'pauses', types: ['seminaire'], plusieurs: true, deroule: true, sujet: 'Pauses',
-    fr: 'Quelles pauses prévoir ?', en: 'Which breaks should we plan?', de: 'Welche Pausen sollen wir einplanen?', it: 'Quali pause dobbiamo prevedere?',
+    fr: 'Quelles pauses souhaitez-vous prévoir ?', en: 'Which breaks should we plan?', de: 'Welche Pausen sollen wir einplanen?', it: 'Quali pause dobbiamo prevedere?',
     reponses: [["Café d'accueil", /cafe d'accueil|accueil cafe|welcome coffee|begrussungskaffee/], ['Le matin', /pause (?:du |le )?matin|deux pauses|2 pauses/], ["L'après-midi", /pause (?:de |l')?l?'?apres-midi|deux pauses|2 pauses/]],
   },
   {
@@ -63,12 +63,12 @@ export const QUESTIONS = [
   },
   {
     id: 'choix', types: ['groupe'], sujet: 'Menu',
-    fr: 'Le même menu pour tous, ou un choix ?', en: 'The same menu for everyone, or a choice?', de: 'Ein Menü für alle oder eine Auswahl?', it: 'Lo stesso menu per tutti o una scelta?',
+    fr: 'Voulez-vous le même menu pour tous ou plusieurs plats au choix ?', en: 'The same menu for everyone, or a choice?', de: 'Ein Menü für alle oder eine Auswahl?', it: 'Lo stesso menu per tutti o una scelta?',
     reponses: [['Le même pour tous', /menu unique|meme menu/], ['Au choix', /au choix|a la carte/]],
   },
   {
     id: 'gateau', types: ['anniversaire', 'mariage'], sujet: 'Gâteau',
-    fr: 'Le gâteau : préparé par nous, ou apporté ?', en: 'The cake: made by us, or brought by you?', de: 'Die Torte: von uns gemacht oder mitgebracht?', it: 'La torta: preparata da noi o portata da voi?',
+    fr: 'Préférez-vous apporter le gâteau ou nous confier sa préparation ?', en: 'The cake: made by us, or brought by you?', de: 'Die Torte: von uns gemacht oder mitgebracht?', it: 'La torta: preparata da noi o portata da voi?',
     reponses: [['Préparé par nous', /gateau (?:maison|a prevoir|chez nous)/], ['Apporté', /(?:apport|amen)[^.,\n]{0,16}(?:gateau|piece montee|dessert)|(?:gateau|piece montee|dessert)[^.,\n]{0,16}(?:apport|amen)/], ['Pas de gâteau', /(?:sans|pas de) gateau/]],
   },
   {
@@ -90,7 +90,7 @@ export const QUESTIONS = [
   },
   {
     id: 'addition', types: ['groupe', 'anniversaire'], sauf: DEUIL, sujet: 'Addition',
-    fr: 'Une seule addition, ou chacun la sienne ?', en: 'One bill, or separate bills?', de: 'Eine Rechnung für alle oder getrennt?', it: 'Un conto unico o conti separati?',
+    fr: 'Préférez-vous une seule addition ou une addition par personne ?', en: 'One bill, or separate bills?', de: 'Eine Rechnung für alle oder getrennt?', it: 'Un conto unico o conti separati?',
     reponses: [['Une seule', /une seule (?:addition|note|facture)/], ['Séparées', /(?:additions?|notes?) separees?|chacun (?:paie|paye|la sienne|sa part)/]],
   },
   {
@@ -105,16 +105,16 @@ export const QUESTIONS = [
   },
   {
     id: 'pluie', types: ['mariage', 'apero_dinatoire'], sujet: 'En cas de pluie',
-    fr: "Et s'il pleut : à l'intérieur, ou sous une tente ?", en: 'And if it rains: inside, or under a marquee?', de: 'Und wenn es regnet: drinnen oder unter einem Zelt?', it: "E se piove: all'interno o sotto un tendone?",
+    fr: "En cas de pluie, préférez-vous vous installer à l’intérieur ou sous une tente ?", en: 'And if it rains: inside, or under a marquee?', de: 'Und wenn es regnet: drinnen oder unter einem Zelt?', it: "E se piove: all'interno o sotto un tendone?",
     reponses: [["À l'intérieur", /repli|plan b/], ['Sous une tente', /\btente\b|marquee|\bzelt\b/]],
   },
   {
     id: 'fin', types: ['mariage', 'anniversaire', 'apero_dinatoire', 'seminaire'], champ: 'heureFin', sujet: 'Fin',
-    fr: "Jusqu'à quelle heure ?", en: 'Until what time?', de: 'Bis um wie viel Uhr?', it: 'Fino a che ora?',
+    fr: "Jusqu’à quelle heure ?", en: 'Until what time?', de: 'Bis um wie viel Uhr?', it: 'Fino a che ora?',
   },
   {
     id: 'musique', types: ['mariage', 'anniversaire'], sujet: 'Musique',
-    fr: 'Y aura-t-il de la musique : un DJ, des musiciens ?', en: 'Will there be music: a DJ, a band?', de: 'Gibt es Musik: einen DJ, eine Band?', it: 'Ci sarà musica: un DJ, dei musicisti?',
+    fr: 'Prévoyez-vous de la musique, avec un DJ ou des musiciens ?', en: 'Will there be music: a DJ, a band?', de: 'Gibt es Musik: einen DJ, eine Band?', it: 'Ci sarà musica: un DJ, dei musicisti?',
     reponses: [['DJ', /\bd\.?j\b/], ['Musiciens', /musicien|orchestre|\bband\b|groupe de musique/], ['Non', /(?:sans|pas de) musique/]],
   },
   {
@@ -255,16 +255,16 @@ export function reponsesEnClair(d) {
 export const SUJETS_MAISON = [
   { id: 'acompte', label: 'Acompte', exemple: 'Par exemple : un acompte de 30 % confirme la date.', motif: /acompte|arrhes|deposit|anzahlung|acconto|caparra/ },
   { id: 'nombre', label: 'Nombre définitif', exemple: 'Par exemple : à nous confirmer 5 jours avant.', motif: /nombre (?:definitif|final|exact)|confirmer le nombre|final number|endgultige|numero definitivo/ },
-  { id: 'annulation', label: "Conditions d'annulation", exemple: "Par exemple : sans frais jusqu'à 30 jours avant.", motif: /annul|cancel|stornier|stornio|absag|cancellazion|disdett/ },
+  { id: 'annulation', label: "Conditions d'annulation", exemple: "Par exemple : sans frais jusqu’à 30 jours avant.", motif: /annul|cancel|stornier|stornio|absag|cancellazion|disdett/ },
   { id: 'salle', label: 'Salle à part', exemple: 'Par exemple : la salle est privée dès 40 personnes.', motif: /salle (?:a part|privee|separee|rien que)|privatis|private room|eigene[nr]? (?:saal|raum)|separate[nr]? raum|sala (?:privata|separata)/ },
   { id: 'parking', label: 'Parking', exemple: 'Par exemple : 30 places gratuites devant la maison.', motif: /parking|garer|parkplatz|parkplatze|parken|parcheggi|stationn/ },
   { id: 'acces', label: 'Fauteuil roulant', exemple: 'Par exemple : accès de plain-pied, toilettes adaptées.', motif: /fauteuil|handicap|mobilite reduite|wheelchair|rollstuhl|sedia a rotelle/ },
   { id: 'chiens', label: 'Chiens', exemple: 'Par exemple : bienvenus en terrasse.', motif: /\bchiens?\b|animaux|\bdogs?\b|\bhunde?\b|\bcan[ei]\b/ },
   { id: 'gateau', label: 'Gâteau apporté', exemple: 'Par exemple : possible, 3 francs par personne pour le service.', motif: /gateau|piece montee|\bcake\b|torte|\btorta\b|kuchen/ },
   { id: 'vin', label: 'Vins apportés', exemple: 'Par exemple : 25 francs par bouteille ouverte.', motif: /droit de bouchon|(?:apporter|amener)[^.?\n]{0,24}(?:vins?|bouteilles?)|corkage|zapfengeld|eigenen wein|diritto di tappo/ },
-  { id: 'vegetarien', label: 'Menu végétarien', exemple: "Par exemple : chaque menu existe sans viande, à nous dire à l'avance.", motif: /vegetar|vegan|vegeta/ },
-  { id: 'enfants', label: 'Menu enfant', exemple: 'Par exemple : 18 francs jusqu\'à 12 ans.', motif: /menus? (?:pour )?(?:les )?enfants?|kids menu|children|kinder|bambin/ },
-  { id: 'musique', label: 'Musique et danse', exemple: "Par exemple : possible jusqu'à 1 heure.", motif: /musique|\bdj\b|danser|music|musik|musica|tanzen|ballare/ },
+  { id: 'vegetarien', label: 'Menu végétarien', exemple: "Par exemple : chaque menu existe sans viande, à nous dire à l’avance.", motif: /vegetar|vegan|vegeta/ },
+  { id: 'enfants', label: 'Menu enfant', exemple: 'Par exemple : 18 francs jusqu’à 12 ans.', motif: /menus? (?:pour )?(?:les )?enfants?|kids menu|children|kinder|bambin/ },
+  { id: 'musique', label: 'Musique et danse', exemple: "Par exemple : possible jusqu’à 1 heure.", motif: /musique|\bdj\b|danser|music|musik|musica|tanzen|ballare/ },
   { id: 'decoration', label: 'Décoration', exemple: 'Par exemple : accès à la salle dès 10 heures.', motif: /decor|fleurs|flowers|blumen|fiori|deko/ },
   { id: 'fin', label: 'Heure de fermeture', exemple: 'Par exemple : minuit, 2 heures avec autorisation.', motif: /jusqu'a quelle heure|until what time|how late|bis wann|fino a che ora/ },
   { id: 'dormir', label: 'Hébergement', exemple: 'Par exemple : 8 chambres sur place, un hôtel à 200 mètres.', motif: /dormir|loger|hebergement|accommodation|ubernacht|dormire|pernott/ },

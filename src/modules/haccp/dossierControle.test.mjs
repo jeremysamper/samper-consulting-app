@@ -43,7 +43,7 @@ test('période saisie : bornes contrôlées', () => {
   assert.equal(erreurPeriode('2026-08-21', TODAY, TODAY), null);
   assert.match(erreurPeriode('', TODAY, TODAY), /date de début/);
   assert.match(erreurPeriode('2026-11-20', '2026-11-19', TODAY), /avant la date de fin/);
-  assert.match(erreurPeriode('2026-11-19', '2026-11-25', TODAY), /après aujourd'hui/);
+  assert.match(erreurPeriode('2026-11-19', '2026-11-25', TODAY), /après aujourd’hui/);
 });
 
 test('dates et nombres à la suisse', () => {
@@ -79,7 +79,7 @@ test('relevés : seuls ceux de la période, triés, avec leur conformité', () =
   assert.equal(j18[0].valeur, '6,5 °C');
   assert.equal(j18[0].par, 'Marie Dupont');
   assert.equal(j18[1].resultat, 'Conforme');
-  assert.equal(d.releves.jours[0].lignes[0].resultat, 'Pas assez chaud');
+  assert.equal(d.releves.jours[0].lignes[0].resultat, 'La température est trop basse.');
 });
 
 test('synthèse par appareil : plage, compte, extrêmes', () => {
@@ -106,7 +106,7 @@ test('actions correctives : chaque relevé hors plage, avec ce qui a été fait 
 test('relevé sans hors plage : la rubrique des actions le dit, sans rien inventer', () => {
   const d = base({ releves: [rel('2026-11-18', '07:00', 'z1', 3, true)] });
   assert.equal(d.releves.actions.length, 0);
-  assert.equal(d.sections.find(s => s.id === 'actions').resume, 'Aucun relevé hors plage');
+  assert.equal(d.sections.find(s => s.id === 'actions').resume, 'Aucun relevé ne dépasse les limites fixées.');
 });
 
 test('contrôles : conformité, problèmes signalés et synthèse par contrôle', () => {
@@ -158,9 +158,9 @@ test('lecture en échec : jamais « aucune photo », la raison est donnée', () 
   const d = base({ tracabilite: [{ date: TODAY, produit: 'Saumon' }], lectures: { tracabilite: false, etiquettes: false } });
   assert.deepEqual(d.tracabilite, []);
   const trac = d.aFournir.find(a => a.titre === 'Traçabilité des produits reçus');
-  assert.match(trac.detail, /non lues/);
+  assert.match(trac.detail, /Les photos manquent au dossier/);
   assert.doesNotMatch(trac.detail, /Aucune photo/);
-  assert.match(d.aFournir.find(a => a.titre === 'Durées de vie des préparations').detail, /non lues/);
+  assert.match(d.aFournir.find(a => a.titre === 'Durées de vie des préparations').detail, /pas pu intégrer les fiches/);
 });
 
 test('traçabilité : photos de la période, triées, avec qui les a prises', () => {

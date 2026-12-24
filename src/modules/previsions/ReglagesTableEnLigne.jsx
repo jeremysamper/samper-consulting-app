@@ -120,8 +120,8 @@ export default function ReglagesTableEnLigne({ etablissement, consultant = false
     setSansAdresse(Boolean(etat) && !etat.resend && etat.boite?.statut !== 'actif');
   }, []);
 
-  if (status === 'absent') return <p className="phrase">La réservation en ligne n'est pas encore activée sur la base de données.</p>;
-  if (status === 'error') return <p className="phrase" data-ton="danger">Les réglages n'ont pas pu être lus. Réessayez dans un instant.</p>;
+  if (status === 'absent') return <p className="phrase">Votre établissement n’a pas encore activé la réservation en ligne dans sa base de données.</p>;
+  if (status === 'error') return <p className="phrase" data-ton="danger">Nous n’avons pas pu récupérer les réglages. Réessayez dans un instant.</p>;
   if (!form) return <p className="phrase">Chargement…</p>;
 
   const set = (cle, valeur) => setForm((p) => ({ ...p, [cle]: valeur }));
@@ -174,10 +174,10 @@ export default function ReglagesTableEnLigne({ etablissement, consultant = false
   const services = SERVICES.filter(([sid]) => sid !== 'brunch' || avecBrunch);
 
   async function sauver(activer = form.enLigneActif) {
-    if (!slugValide) { notify('Adresse invalide : lettres minuscules, chiffres et tirets (3 à 40 caractères).', 'error'); return; }
-    if (activer && !pret) { notify('Choisissez au moins un jour et un service avant d\'ouvrir la réservation.', 'error'); return; }
+    if (!slugValide) { notify('Utilisez 3 à 40 caractères pour l’adresse. Minuscules, chiffres et tirets sont acceptés.', 'error'); return; }
+    if (activer && !pret) { notify('Choisissez au moins un jour et un service avant d’ouvrir la réservation.', 'error'); return; }
     const incoherent = Object.values(horaires).some((j) => Object.values(j || {}).some((x) => x && x.de > x.a));
-    if (incoherent) { notify('Une heure de fin est avant l\'heure de début : corrigez les horaires.', 'error'); return; }
+    if (incoherent) { notify('Une heure de fin est avant l’heure de début : corrigez les horaires.', 'error'); return; }
     const erreurQuestions = form.questionsDispo === false ? null
       : (form.questionsEnLigne || []).map(erreurQuestion).find(Boolean);
     if (erreurQuestions) { notify(erreurQuestions, 'error'); return; }
@@ -189,7 +189,7 @@ export default function ReglagesTableEnLigne({ etablissement, consultant = false
       );
       const { error } = await enregistrer({ ...form, enLigneActif: activer }, joursFermesDe);
       if (error) { notify(error, 'error'); return; }
-      notify(activer && !publie ? 'Réservation en ligne ouverte.' : !activer && publie ? 'Réservation en ligne fermée.' : 'Réglages enregistrés.', 'success');
+      notify(activer && !publie ? 'Réservation en ligne ouverte.' : !activer && publie ? 'Réservation en ligne fermée.' : 'Vos réglages ont été enregistrés.', 'success');
     } finally {
       setEnCours(false);
     }
@@ -200,7 +200,7 @@ export default function ReglagesTableEnLigne({ etablissement, consultant = false
       await navigator.clipboard.writeText(texte);
       notify(message, 'success');
     } catch {
-      notify('Copie impossible : sélectionnez le texte et copiez-le à la main.', 'warning');
+      notify('Nous n’avons pas pu copier le texte. Vous pouvez le sélectionner et le copier vous-même.', 'warning');
     }
   }
 
@@ -253,7 +253,7 @@ export default function ReglagesTableEnLigne({ etablissement, consultant = false
         </Ligne>
         {sansAdresse && (
           <p className="phrase" data-ton="warning" style={{ paddingTop: 0 }}>
-            Vos clients ne reçoivent aucun e-mail. Reliez l&apos;adresse du restaurant en bas de cette page.
+            Vos clients ne reçoivent aucun e-mail. Reliez l’adresse du restaurant en bas de cette page.
           </p>
         )}
       </div>
@@ -265,7 +265,7 @@ export default function ReglagesTableEnLigne({ etablissement, consultant = false
           {!avecBrunch && <Btn onClick={() => setBrunchVoulu(true)}>Ajouter le brunch</Btn>}
         </div>
         <p className="phrase" style={{ paddingTop: 0 }}>
-          Touchez une case pour la régler. Ces heures valent aussi pour les réservations saisies par l&apos;équipe.
+          Touchez une case pour la régler. Ces heures valent aussi pour les réservations saisies par l’équipe.
         </p>
         <div className="resl-semaine" style={{ '--services': services.length }}>
           <div className="q-tete" aria-hidden="true">
@@ -319,11 +319,11 @@ export default function ReglagesTableEnLigne({ etablissement, consultant = false
           <Ligne titre="Maximum par service" aide="Réservations par téléphone comprises. Modifiable jour par jour dans le tableau.">
             <Nombre label="Maximum par service" min={1} max={2000} valeur={form.capaciteService} onChange={(v) => set('capaciteService', v)} />
           </Ligne>
-          <Ligne titre="Maximum par demi-heure" aide="Pour étaler les arrivées. Vide, il n'y a pas de limite.">
+          <Ligne titre="Maximum par demi-heure" aide="Pour étaler les arrivées. Vide, il n’y a pas de limite.">
             <Nombre label="Maximum par demi-heure" min={1} max={2000} valeur={form.capaciteDemiHeure ?? ''} onChange={(v) => set('capaciteDemiHeure', v === '' ? null : v)} />
           </Ligne>
           <RythmeDuService form={form} onChange={majRythme} />
-          <Ligne titre="Table la plus grande en ligne" aide="Au-delà, le client est invité à appeler.">
+          <Ligne titre="Table la plus grande en ligne" aide="Au-delà de cette limite, nous invitons le client à vous appeler.">
             <Nombre label="Table la plus grande en ligne" min={1} max={50} valeur={form.maxCouverts} onChange={(v) => set('maxCouverts', v)} />
           </Ligne>
         </div>
@@ -336,12 +336,12 @@ export default function ReglagesTableEnLigne({ etablissement, consultant = false
           <Ligne
             colonne titre="Confirmation"
             aide={form.mode === 'auto'
-              ? "Réservation immédiate tant qu'il reste des couverts."
+              ? "Réservation immédiate tant qu’il reste des couverts."
               : 'Vous confirmez chaque réservation. Le client reçoit la réponse par e-mail.'}
           >
             <ChoixPilules
               label="Confirmation" valeur={form.mode} onChange={(v) => set('mode', v)}
-              options={[{ id: 'demande', label: 'À confirmer par l\'équipe' }, { id: 'auto', label: 'Confirmée tout de suite' }]}
+              options={[{ id: 'demande', label: 'À confirmer par l’équipe' }, { id: 'auto', label: 'Confirmée tout de suite' }]}
             />
           </Ligne>
           {/* Choix de la table (lot L9), quand la base connaît le réglage. */}
@@ -354,27 +354,27 @@ export default function ReglagesTableEnLigne({ etablissement, consultant = false
               onSalles={(v) => set('sallesChoixTable', v)}
             />
           )}
-          <Ligne colonne titre="Délai minimal" aide="Entre la réservation et l'arrivée.">
+          <Ligne colonne titre="Délai minimal" aide="Entre la réservation et l’arrivée.">
             <ChoixPilules
               label="Délai minimal" valeur={Number(form.delaiMinHeures)} onChange={(v) => set('delaiMinHeures', v)}
               options={avecValeur(DELAIS, form.delaiMinHeures).map((h) => ({ id: h, label: h === 0 ? 'Aucun' : <>{nombre(h)} <span>h</span></> }))}
             />
           </Ligne>
-          <Ligne colonne titre="Réservable jusqu'à" aide="Le nombre de jours à l'avance.">
+          <Ligne colonne titre="Réservable jusqu'à" aide="Le nombre de jours à l’avance.">
             <ChoixPilules
               label="Réservable jusqu'à" valeur={Number(form.horizonJours)} onChange={(v) => set('horizonJours', v)}
               options={avecValeur(HORIZONS, form.horizonJours).map((j) => ({ id: j, label: <>{nombre(j)} <span>jours</span></> }))}
             />
           </Ligne>
-          <Ligne colonne titre="Heures proposées toutes les" aide="En ligne et dans la saisie d'une réservation.">
+          <Ligne colonne titre="Heures proposées toutes les" aide="En ligne et dans la saisie d’une réservation.">
             <ChoixPilules
               label="Heures proposées toutes les" valeur={Number(form.pasMinutes)} onChange={(v) => set('pasMinutes', v)}
               options={avecValeur(PAS, form.pasMinutes).map((m) => ({ id: m, label: m === 60 ? <>{nombre(1)} <span>heure</span></> : <>{nombre(m)} <span>minutes</span></> }))}
             />
           </Ligne>
-          <Ligne colonne titre="Message d'accueil" aide="Affiché en haut de la page de réservation.">
+          <Ligne colonne titre="Message d’accueil" aide="Affiché en haut de la page de réservation.">
             <textarea
-              aria-label="Message d'accueil" value={form.messageEnLigne} style={{ ...fst.champ, minHeight: 76, resize: 'vertical' }}
+              aria-label="Message d’accueil" value={form.messageEnLigne} style={{ ...fst.champ, minHeight: 76, resize: 'vertical' }}
               placeholder="Terrasse ouverte dès les beaux jours. Pour un groupe, appelez-nous."
               onChange={(e) => set('messageEnLigne', e.target.value)}
             />
@@ -415,7 +415,7 @@ export default function ReglagesTableEnLigne({ etablissement, consultant = false
               <div>
                 <b data-no-translate="">{lienCourt}</b>
                 <div className="regl-gestes">
-                  <Btn onClick={() => copier(lienPage, 'Lien copié.')}>Copier le lien</Btn>
+                  <Btn onClick={() => copier(lienPage, 'Le lien a été copié.')}>Copier le lien</Btn>
                   <a href={apercu} target="_blank" rel="noreferrer" className="lien-geste">Voir la page</a>
                 </div>
               </div>
@@ -435,7 +435,7 @@ export default function ReglagesTableEnLigne({ etablissement, consultant = false
               <span>Couleur du bouton</span>
               <input type="color" value={couleur} onChange={(e) => setCouleur(e.target.value)} />
             </label>
-            <BlocCode titre="Bouton « Réserver une table »" texte="Ouvre la réservation par-dessus le site, sans le quitter." code={codeBouton(form.slug, couleur)} onCopier={copier} />
+            <BlocCode titre="Bouton « Réserver une table »" texte="Vos clients réservent dans une fenêtre qui s’ouvre sur votre site." code={codeBouton(form.slug, couleur)} onCopier={copier} />
             <BlocCode titre="Réservation dans une page" texte="La réservation affichée directement dans une page du site." code={codeIntegre(form.slug, couleur)} onCopier={copier} />
           </div>
         </details>
@@ -506,7 +506,7 @@ function FenetreService({ edition, plage, couverts, parDefaut, onAppliquer, onCl
         </div>
       )}
       {incoherent && <p className="phrase" data-ton="danger" role="alert" style={{ padding: 0 }}>La dernière arrivée est avant la première.</p>}
-      {ouvert && <p style={fst.remarque}>Vide : nombre habituel. 0 : service fermé en ligne.</p>}
+      {ouvert && <p style={fst.remarque}>Laissez vide pour garder la capacité habituelle. Saisissez 0 pour fermer ce service en ligne.</p>}
       <PareilPour jour={edition.jour} valeurs={aussi} onChange={setAussi} />
     </Fenetre>
   );
@@ -525,8 +525,8 @@ function RythmeDuService({ form, onChange }) {
           <span>Couverts au plus par demi-heure, téléphone compris.</span>{' '}
           {form.capaciteDemiHeure
             ? <><span>Vide :</span> {nombre(form.capaciteDemiHeure)}.</>
-            : <span>Vide : pas de limite.</span>}{' '}
-          <span>À 0, rien n'est proposé en ligne.</span>
+            : <span>Vous pouvez laisser ce champ vide si vous ne souhaitez pas fixer de limite.</span>}{' '}
+          <span>À 0, rien n’est proposé en ligne.</span>
         </p>
         {services.map(({ sid, libelle, heures }) => (
           <div key={sid} role="group" aria-label={libelle}>
@@ -566,7 +566,7 @@ function BlocCode({ titre, texte, code, onCopier }) {
       <b>{titre}</b>
       <p>{texte}</p>
       <pre data-no-translate="">{code}</pre>
-      <div className="regl-gestes"><Btn onClick={() => onCopier(code, 'Code copié.')}>Copier</Btn></div>
+      <div className="regl-gestes"><Btn onClick={() => onCopier(code, 'Le code a été copié.')}>Copier</Btn></div>
     </div>
   );
 }

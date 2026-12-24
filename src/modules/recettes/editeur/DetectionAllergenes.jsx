@@ -26,8 +26,8 @@ export default function DetectionAllergenes({ recettes = [], onFini, commandesRe
 
   const lancer = async () => {
     const cibles = recettes.filter(r => r.statut !== 'archivée' && (r.ingredients || []).length > 0);
-    if (!cibles.length) { notifyLegacy('Aucune fiche avec des ingrédients à analyser.', 'info'); return; }
-    if (!confirmLegacy(`Détecter les allergènes de ${cibles.length > 1 ? `${cibles.length} fiches` : 'la fiche'} ?\n\nLes allergènes trouvés s'ajoutent. Aucun n'est retiré.`)) return;
+    if (!cibles.length) { notifyLegacy('Nous n’avons pas trouvé de fiche contenant des ingrédients à analyser.', 'info'); return; }
+    if (!confirmLegacy(`Rechercher les allergènes de ${cibles.length > 1 ? `${cibles.length} fiches` : 'cette fiche'} ?\n\nSeuls les nouveaux allergènes seront ajoutés.`)) return;
     annulerRef.current = false;
     setArret(false);
     setCachee(false);

@@ -33,14 +33,14 @@ export default function FenetreHoraire({
   // ce qui a changé depuis, jamais les heures pointées (saisieHoraire.js).
   const [ouverture] = React.useState(editForm);
   const deleteShift = async (id) => {
-    if (!canWrite || !confirmLegacy('Supprimer cet horaire ?')) return;
+    if (!canWrite || !confirmLegacy('Voulez-vous supprimer cet horaire ?')) return;
     if (legacySB) {
       try {
         await legacySB.db.deleteShift(id);
         // Optimistic update local (realtime fera aussi le refresh)
         setPlanning(prev => prev.filter(s => s.id !== id));
       } catch (err) {
-        notifyLegacy('Suppression impossible. ' + messageErreur(err, 'planning'), 'error');
+        notifyLegacy(`Nous n’avons pas pu terminer la suppression. ${messageErreur(err, 'planning')}`, 'error');
         return;
       }
     } else {
@@ -50,7 +50,7 @@ export default function FenetreHoraire({
   };
   const saveShift = async () => {
     if (!editForm.userId || !editForm.date || !editForm.debut || !editForm.fin) {
-      alertLegacy('Veuillez remplir employé, date, heure de début et heure de fin.');
+      alertLegacy('Choisissez l’employé et la date, puis indiquez les heures de début et de fin.');
       return;
     }
     // Un horaire existant : seuls les champs changés partent. Un pointage fait
@@ -83,7 +83,7 @@ export default function FenetreHoraire({
           setPlanning(prev => [...prev, mapped]);
         }
       } catch (err) {
-        notifyLegacy('Enregistrement impossible. ' + messageErreur(err, 'planning'), 'error');
+        notifyLegacy(`Vos modifications n’ont pas été enregistrées. ${messageErreur(err, 'planning')}`, 'error');
         return;
       }
     } else {
@@ -167,7 +167,7 @@ export default function FenetreHoraire({
           {controleSaisie?.absence && !controleSaisie.conflit && (
             <div style={pls.saisieAbsence} role="status" data-saisie-absence="">
               <span>{metaMotif(controleSaisie.absence.motif).label}</span>{' '}
-              <span>ce jour-là : l'horaire ira dans « À pourvoir ».</span>
+              <span>ce jour-là : l’horaire ira dans « À pourvoir ».</span>
             </div>
           )}
           {editForm.id && peutRemplacerShift(editForm) && (

@@ -54,7 +54,7 @@ test('synthèse d\'octobre : marge, résultat avant personnel, doublon et manque
   assert.equal(s.ratios.personnelPct, null);
   assert.equal(s.doublons.length, 1);
   assert.deepEqual(s.manques.map(m => m.id), ['jours', 'sansHt', 'sansTaux', 'doublons']);
-  assert.equal(s.manques[0].texte, '1 jour sans chiffre d\'affaires');
+  assert.equal(s.manques[0].texte, '1 jour sans chiffre d’affaires');
   assert.equal(s.manques[0].ecran, 'ventes');
 });
 

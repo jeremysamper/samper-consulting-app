@@ -75,7 +75,7 @@ export default function CataloguePicker({ catalogue = [], mode = 'ligne', recher
           autoFocus={!auDoigt}
           value={recherche}
           onChange={setRecherche}
-          placeholder="Nom d'un produit"
+          placeholder="Nom d’un produit"
           libelle="Chercher un produit"
           style={{ flex: '1 1 200px', maxWidth: 'none' }}
         />
@@ -92,7 +92,7 @@ export default function CataloguePicker({ catalogue = [], mode = 'ligne', recher
       </div>
       <div className="cocher">
         {visibles.length === 0 && (
-          <p className="phrase">{catalogue.length === 0 ? 'Catalogue vide. Ajoutez des produits dans le module Catalogue.' : 'Aucun produit ne porte ce nom.'}</p>
+          <p className="phrase">{catalogue.length === 0 ? 'Catalogue vide. Ajoutez des produits dans le module Catalogue.' : 'Nous n’avons pas trouvé de produit portant ce nom.'}</p>
         )}
         {visibles.map((p) => (multi ? (
           <LigneACocher key={p.id} nom={p.nom} detail={detailDe(p)} droite={p.uniteRef ? <N>{p.uniteRef}</N> : null} coche={choisis.has(p.id)} onBasculer={() => basculer(p.id)} />

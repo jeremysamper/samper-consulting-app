@@ -14,11 +14,11 @@ const SMS_CHIFFRES = /^[0-9]{1,15}$/;
 export function verifierCle(brut) {
   const cle = String(brut ?? '').trim();
   if (!cle) return { erreur: 'Collez la clé API de votre compte Brevo.' };
-  if (/\s/.test(cle)) return { erreur: "La clé ne doit pas contenir d'espace." };
+  if (/\s/.test(cle)) return { erreur: "Retirez les espaces de votre clé." };
   if (cle.startsWith('xsmtpsib-')) {
-    return { erreur: "C'est une clé SMTP. Il faut une clé API : dans Brevo, menu SMTP et API, onglet Clés API." };
+    return { erreur: "Vous avez saisi une clé SMTP. Copiez la clé API depuis Brevo › SMTP et API › Clés API." };
   }
-  if (cle.length < 20 || cle.length > 300) return { erreur: "Cette clé n'a pas la longueur d'une clé API Brevo." };
+  if (cle.length < 20 || cle.length > 300) return { erreur: "Vérifiez que vous avez copié votre clé API Brevo en entier. Sa longueur ne correspond pas au format attendu." };
   return { cle };
 }
 
@@ -60,11 +60,11 @@ export function nomPropre(brut, longueur = 70) {
 export function verifierReglages(demande, actifs) {
   const email = String(demande?.expediteurEmail ?? '').trim().toLowerCase();
   if (email && !actifs.some((s) => s.email === email)) {
-    return { erreur: "Cette adresse n'est pas un expéditeur validé dans votre compte Brevo." };
+    return { erreur: "Choisissez une adresse d’expéditeur validée dans votre compte Brevo." };
   }
   const sms = String(demande?.smsExpediteur ?? '').trim();
   if (sms && !SMS_LETTRES.test(sms) && !SMS_CHIFFRES.test(sms)) {
-    return { erreur: 'Nom des SMS : 11 lettres ou chiffres au plus, sans espace ni accent.' };
+    return { erreur: 'Pour le nom de vos SMS, utilisez jusqu’à 11 lettres ou chiffres, sans espace ni accent.' };
   }
   return {
     expediteurEmail: email || null,
@@ -102,15 +102,15 @@ export function creditsSms(plan) {
 export function messageBrevo({ statut, code, motif }) {
   const m = String(motif ?? '').slice(0, 200);
   if (!statut) {
-    return code === 'delai' ? "Brevo n'a pas répondu à temps. Réessayez." : "Brevo est injoignable pour l'instant. Réessayez.";
+    return code === 'delai' ? "Brevo n’a pas répondu à temps. Vous pouvez réessayer." : "Nous n’arrivons pas à joindre Brevo pour le moment. Réessayez plus tard.";
   }
-  if (statut === 401) return "Clé refusée par Brevo : vérifiez qu'elle est complète et toujours active.";
-  if (statut === 402 || code === 'not_enough_credits') return 'Plus assez de crédits dans le compte Brevo.';
+  if (statut === 401) return "Brevo n’a pas accepté votre clé. Vérifiez qu’elle est complète et toujours active.";
+  if (statut === 402 || code === 'not_enough_credits') return 'Vous n’avez plus assez de crédits sur votre compte Brevo pour cet envoi.';
   if (statut === 403 && /\bip\b/i.test(m)) {
-    return "Brevo bloque les envois depuis une adresse IP inconnue : dans Brevo, Sécurité, Adresses IP autorisées, désactivez le blocage.";
+    return "Brevo bloque cette adresse IP inconnue. Vérifiez les autorisations dans Brevo › Sécurité › Adresses IP autorisées.";
   }
-  if (statut === 403) return `Brevo refuse : ${m || 'accès refusé'}.`;
-  if (statut === 400) return `Brevo refuse la demande : ${m || 'demande invalide'}.`;
-  if (statut === 429) return 'Trop de demandes envoyées à Brevo. Réessayez dans une minute.';
+  if (statut === 403) return `Brevo a refusé l’envoi. ${m || 'Vous n’avez pas accès à cette fonction.'}`;
+  if (statut === 400) return `Brevo a refusé votre demande. ${m || 'Vérifiez la demande.'}`;
+  if (statut === 429) return 'Brevo a reçu trop de demandes en peu de temps. Réessayez dans une minute.';
   return `Brevo a répondu ${statut}${m ? ` : ${m}` : ''}.`;
 }

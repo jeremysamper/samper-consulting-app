@@ -25,7 +25,7 @@ export default function SectionApparence({ shellMode = 'ordinateur' }) {
       <Ligne colonne ancre="texte" titre="Taille du texte"><ChoixTexte /></Ligne>
       <Ligne colonne ancre="densite" titre="Densité" aide="La hauteur des lignes et des boutons."><ChoixDensite shellMode={shellMode} /></Ligne>
       <Ligne colonne ancre="couleur" titre="Couleur des actions" aide="Couleur du bouton principal et des choix."><ChoixTeinte /></Ligne>
-      <Ligne ancre="animations" titre="Réduire les animations" aide="Les écrans changent d'un coup, sans glissement."><BasculeAnimations /></Ligne>
+      <Ligne ancre="animations" titre="Réduire les animations" aide="Les écrans changent d’un coup, sans glissement."><BasculeAnimations /></Ligne>
       <Ligne ancre="contraste" titre="Contraste renforcé" aide="Les petits textes et les contours sont plus marqués."><BasculeContraste /></Ligne>
       <div style={ui.pied}>
         <Btn variant="ghost" onClick={reinitialiser} style={ui.btn44}>Réinitialiser l'apparence</Btn>

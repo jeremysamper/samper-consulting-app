@@ -115,12 +115,12 @@ export async function syncPendingEncaissements() {
       }
       if (issue === 'deja_encaisse') {
         await caisseQueue.put({ ...element, etat: 'deja_encaisse', motif: null, numero: numeroTicket(reponse) });
-        notify('Une vente gardée hors ligne était déjà encaissée. Vérifiez-la dans la Caisse, Tickets ouverts.', 'warning');
+        notify('Cette vente hors ligne a déjà été encaissée. Vérifiez-la dans Caisse › Tickets ouverts.', 'warning');
         continue;
       }
       // Refus de la caisse : la vente reste sur l'appareil, plus jamais renvoyée.
       await caisseQueue.put({ ...element, etat: 'refuse', motif: String(reponse?.motif || error?.message || ''), numero: null });
-      notify('Une vente gardée hors ligne a été refusée. Reprenez-la dans la Caisse, Tickets ouverts.', 'error');
+      notify('La caisse a refusé cette vente hors ligne. Reprenez-la dans Caisse › Tickets ouverts.', 'error');
     }
   } catch (err) {
     console.warn('[caisseSync] Rejeu interrompu', err);

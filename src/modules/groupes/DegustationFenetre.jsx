@@ -91,7 +91,7 @@ export default function DegustationFenetre({ etablissement, source, voirPrix = t
       const mail = mailPrecisionMenu({ source, date, service, etablissementNom: etablissement?.nom });
       const w = window.open(lienGmail(mail), '_blank');
       if (w) { w.opener = null; demandePreparee = true; } else {
-        notify("Le navigateur a bloqué l'ouverture de Gmail : autorisez les fenêtres pour cette page. La réservation note la demande à faire.", 'warning');
+        notify("Votre navigateur a bloqué Gmail. Autorisez les fenêtres. Un rappel reste dans la réservation.", 'warning');
       }
     }
     setEnCours(true);
@@ -100,11 +100,11 @@ export default function DegustationFenetre({ etablissement, source, voirPrix = t
         source, date, service, heure, formule, couverts, prix, retenus, remarque, demandePreparee, aujourdhui,
       });
       const { data: resa, error } = await reservations.create(ligne);
-      if (error || !resa) { notify(error || "La dégustation n'a pas été réservée. Réessayez.", 'error'); return; }
+      if (error || !resa) { notify(error || "La dégustation n’a pas été réservée. Réessayez dans un instant.", 'error'); return; }
       const { error: eTag } = await tags.bulkCreate(resa.id, [TAG_DEGUSTATION]);
       const quand = `${minuscule(dateComplete(date))} ${service === 'midi' ? 'à midi' : 'au soir'}`;
       notify(`Dégustation réservée le ${quand}, ${ligne.nb_couverts} couverts. Elle est dans Réservations.`, 'success');
-      if (eTag) notify("La réservation est enregistrée, sans l'étiquette « dégustation ».", 'warning');
+      if (eTag) notify("La réservation est enregistrée, sans l’étiquette « dégustation ».", 'warning');
       if (ouvert.current) onClose();
     } finally {
       if (ouvert.current) setEnCours(false);
@@ -130,9 +130,9 @@ export default function DegustationFenetre({ etablissement, source, voirPrix = t
     >
       {deja.length > 0 && (
         <div style={{ ...st.remarque, color: 'var(--warning-text)' }} data-degustation-deja="">
-          Déjà réservée pour ce client :{' '}
-          {deja.map((r) => `${minuscule(dateComplete(r.date_service))} ${r.service === 'midi' ? 'à midi' : 'au soir'}, ${r.nb_couverts} couverts`).join(' ; ')}.
-          {' '}Une nouvelle réservation s&apos;ajoute à celle-ci.
+          Vous avez déjà une réservation pour ce client (
+          {deja.map((r) => `${minuscule(dateComplete(r.date_service))} ${r.service === 'midi' ? 'à midi' : 'au soir'}, ${r.nb_couverts} couverts`).join(' ; ')}).
+          {' '}La nouvelle réservation s’ajoutera à la précédente.
         </div>
       )}
 
@@ -190,7 +190,7 @@ export default function DegustationFenetre({ etablissement, source, voirPrix = t
           <div style={{ ...encadreStyle('alerte'), display: 'flex', flexDirection: 'column', gap: 6 }} data-degustation-a-preciser="">
             <div style={encadreTitreStyle('alerte')}>Menu à préciser</div>
             <div style={st.remarque}>
-              Le client n&apos;a pas encore choisi&nbsp;: {aPreciser.map((r) => minuscule(r.label)).join(', ')}.
+              Le client n’a pas encore choisi&nbsp;: {aPreciser.map((r) => minuscule(r.label)).join(', ')}.
               {' '}La cuisine ne sait pas encore quoi préparer pour ces plats.
             </div>
             {source?.email ? (
@@ -202,7 +202,7 @@ export default function DegustationFenetre({ etablissement, source, voirPrix = t
               </label>
             ) : (
               <div style={st.remarque}>
-                Aucun e-mail. Demandez les choix par téléphone, un rappel est noté dans la réservation.
+                Aucune adresse e-mail. Appelez le client pour connaître ses choix. Un rappel figure dans la réservation.
               </div>
             )}
             {onCocherChoix && (
@@ -212,12 +212,14 @@ export default function DegustationFenetre({ etablissement, source, voirPrix = t
         )}
         {(source?.sections || []).length === 0 ? (
           <div style={st.remarque}>
-            {aPreciser.length ? 'Aucun plat choisi pour le moment.' : "Menu sans plat. Écrivez les plats à goûter dans la remarque."}
+            {aPreciser.length ? 'Aucun plat n’a été choisi pour le moment.' : "Menu sans plat. Écrivez les plats à goûter dans la remarque."}
           </div>
         ) : (
           <>
             <div style={st.remarque}>
-              {aPreciser.length ? 'Plats déjà choisis ou servis à tous. ' : ''}Décochez les plats à ne pas goûter. La cuisine lit cette liste dans la réservation.
+              {aPreciser.length
+            ? 'Ces plats sont déjà choisis ou servis à tous. Décochez ceux à exclure de la dégustation. La cuisine verra la liste dans la réservation.'
+            : 'Décochez les plats à ne pas goûter. La cuisine lit cette liste dans la réservation.'}
             </div>
             {source.sections.map((s) => (
               <div key={s.label} style={{ display: 'flex', flexDirection: 'column' }}>

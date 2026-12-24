@@ -29,7 +29,7 @@ export default function FenetreListe({ liste = null, etabId, user, onClose, onEn
         id: liste?.id, etablissementId: etabId, nom: nom.trim(), dateService: jour || null, createdBy: user?.id || null,
       }));
     } catch (erreur) {
-      notifyLegacy(messageErreur(erreur, 'mise en place', 'Enregistrement impossible.'), 'error');
+      notifyLegacy(messageErreur(erreur, 'mise en place', 'Vos modifications n’ont pas été enregistrées.'), 'error');
       setEnCours(false);
     }
   };

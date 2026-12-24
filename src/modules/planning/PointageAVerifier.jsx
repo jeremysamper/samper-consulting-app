@@ -14,7 +14,7 @@ import { PHRASE_PROPRE_POINTAGE, SUCCES_GARDE, garderPointage } from './gardePoi
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const LIBELLE_A_VERIFIER = 'Pointage à vérifier';
-export const PHRASE_MES_HORAIRES = "La direction va vérifier ce pointage. En attendant, votre solde compte l'horaire prévu.";
+export const PHRASE_MES_HORAIRES = "La direction va vérifier ce pointage. En attendant, votre solde compte l’horaire prévu.";
 
 const point = {
   display: 'inline-block', width: 8, height: 8, borderRadius: 'var(--r-full)', background: 'var(--warning-strong)', flexShrink: 0,
@@ -62,7 +62,7 @@ export function DetailAVerifier({ shift }) {
     <div data-pointage-a-verifier="" style={s.detail}>
       <p style={s.detailTitre}>Ce pointage est à vérifier :</p>
       <ul style={s.liste}>{raisons.map((r) => <li key={r.type}><TexteRaison r={r} /></li>)}</ul>
-      <p style={s.detailTexte}>En attendant, le solde compte l&apos;horaire prévu.</p>
+      <p style={s.detailTexte}>En attendant, le solde compte l’horaire prévu.</p>
     </div>
   );
 }

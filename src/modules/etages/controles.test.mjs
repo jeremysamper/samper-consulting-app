@@ -86,7 +86,7 @@ test('ce qui manque avant une décision', () => {
   assert.equal(manquesAvant(critique, 'conforme').length, 2, 'point critique et note');
   assert.deepEqual(manquesAvant(critique, 'conforme', 'Cheveux au lavabo'), ['Un point critique est non conforme : le contrôle ne peut pas être validé.']);
   assert.deepEqual(manquesAvant(ctrl({ points: pts('conforme', 'conforme'), photo_requise: true }), 'soumettre'), ['Ce contrôle demande une photo.']);
-  assert.deepEqual(manquesAvant(ctrl(), 'non_conforme'), ['Dites ce qui n\'est pas conforme dans la note.']);
+  assert.deepEqual(manquesAvant(ctrl(), 'non_conforme'), ['Dites ce qui n’est pas conforme dans la note.']);
   assert.deepEqual(manquesAvant(ctrl(), 'non_conforme', 'Poussière'), []);
 });
 

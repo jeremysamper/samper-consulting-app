@@ -23,11 +23,11 @@ export const OAUTH_ERRORS = {
   invalid_client:
     'Client ID ou Secret incorrect. Vérifiez les secrets Supabase (LS_CLIENT_ID et LS_CLIENT_SECRET).',
   invalid_redirect_uri:
-    "Redirect URI non autorisée. Vérifiez qu'elle est bien enregistrée dans le portail Lightspeed.",
+    "Adresse de redirection refusée. Vérifiez « Redirect URI » dans le portail Lightspeed.",
   access_denied:
-    'Autorisation refusée. Réessayez et acceptez les permissions demandées.',
+    'L’autorisation n’a pas été accordée. Pour vous connecter, réessayez et acceptez les permissions demandées.',
   invalid_scope:
-    'Scopes insuffisants. Vérifiez que financial-api, orders-api et offline_access sont activés dans le portail Lightspeed.',
+    'Autorisations manquantes. Dans Lightspeed, vérifiez les accès financial-api, orders-api et offline_access.',
 };
 
 /**
@@ -40,7 +40,7 @@ export const OAUTH_ERRORS = {
  */
 export async function callPosEdge(fnName, action, body = {}) {
   const { data: { session } } = await supabase.auth.getSession();
-  if (!session) throw new Error('Non authentifie');
+  if (!session) throw new Error('Connectez-vous pour continuer.');
 
   const { url } = getSupabaseConfig();
   // fetch borné : le poll du KDS tourne toutes les 15 s, un appel pendu au

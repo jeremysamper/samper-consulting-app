@@ -86,7 +86,7 @@ export default function SectionReglagesDemandes({ etablissement }) {
           <h2 className="groupe-titre"><Compte titre="Demandes courantes" n={liste.length} /></h2>
           <Btn ariaLabel="Ajouter une demande courante" disabled={enCours} onClick={() => setEdition({ source: null, v: VIDE })}>Ajouter</Btn>
         </div>
-        {liste.length === 0 && <p className="phrase">Aucune demande courante : le formulaire s&apos;ouvre vide.</p>}
+        {liste.length === 0 && <p className="phrase">Vous n’avez pas encore de demande courante. Le formulaire s’ouvrira vide.</p>}
         <ListeTriable
           items={liste} cle={(c) => c.libelle} desactive={liste.length < 2}
           onOrdonner={(ids) => ecrire(ids.map((id) => liste.find((c) => c.libelle === id)).filter(Boolean))}
@@ -104,10 +104,10 @@ export default function SectionReglagesDemandes({ etablissement }) {
           )}
         />
         <Precisions titre="Affichage des demandes">
-          <p>En haut du formulaire « Nouvelle demande ». Un toucher remplit le pôle, la priorité et l&apos;échéance.</p>
+          <p>En haut de « Nouvelle demande », touchez un raccourci. Le pôle, la priorité et l’échéance se remplissent.</p>
           {reglages.categoriesReglees && (confirmer ? (
             <div className="regl-gestes">
-              <p className="phrase" data-ton="warning" role="alert">Votre liste sera remplacée par les neuf demandes d&apos;origine.</p>
+              <p className="phrase" data-ton="warning" role="alert">Si vous confirmez, les neuf demandes d’origine remplaceront votre liste actuelle.</p>
               <Btn onClick={() => setConfirmer(false)}>Garder ma liste</Btn>
               <Btn variant="danger" disabled={enCours} onClick={async () => { setConfirmer(false); await ecrire(CATEGORIES_DEMANDE_DEFAUT); }}>Remplacer</Btn>
             </div>

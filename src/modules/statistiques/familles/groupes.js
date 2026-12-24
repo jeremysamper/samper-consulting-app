@@ -10,7 +10,7 @@ const sauf = (p, f) => (p.vide ? null : f(p));
 export const familleGroupes = {
   id: 'groupes',
   libelle: 'Groupes',
-  journee: 'la date de l\'événement',
+  journee: 'Le calcul retient la date de votre événement.',
   calculer(donnees, tranches) {
     return serieGroupes(donnees.groupes, tranches);
   },
@@ -18,17 +18,17 @@ export const familleGroupes = {
     {
       id: 'groupes.groupes', libelle: 'Groupes reçus', unite: 'nombre', nature: 'flux',
       valeur: (p) => sauf(p, (x) => x.groupes),
-      phrase: 'Groupes au jour de l\'événement, sans les annulés.',
+      phrase: 'Retrouvez vos groupes à la date de leur événement. Les groupes annulés sont exclus.',
     },
     {
       id: 'groupes.convives', libelle: 'Convives des groupes', unite: 'nombre', nature: 'flux',
       valeur: (p) => sauf(p, (x) => x.convives),
-      phrase: 'Personnes annoncées par les groupes, sans les annulés.',
+      phrase: 'Voyez combien de personnes vos groupes ont annoncées, hors groupes annulés.',
     },
     {
       id: 'groupes.annules', libelle: 'Groupes annulés', unite: 'nombre', nature: 'flux',
       valeur: (p) => sauf(p, (x) => x.annules),
-      phrase: 'Groupes annulés, à la date prévue de l\'événement.',
+      phrase: 'Retrouvez les groupes annulés à la date prévue de leur événement.',
     },
   ],
 };

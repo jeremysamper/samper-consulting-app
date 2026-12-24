@@ -145,7 +145,7 @@ export default function CarteTabBar({
                     onArchiveCarte && { titre: 'Archiver', detail: 'Retirée de la liste. Elle peut être restaurée.', onClick: archiver },
                     canHide && onHideCarte && (cachee
                       ? { titre: 'Montrer à l\'équipe', onClick: basculerCachee }
-                      : { titre: 'Cacher', detail: 'Visible par vous seul. Rien n\'est supprimé.', onClick: basculerCachee }),
+                      : { titre: 'Cacher', detail: 'Visible par vous seul. Rien n’est supprimé.', onClick: basculerCachee }),
                     { titre: 'Supprimer', danger: true, onClick: () => setASupprimer(true) },
                   ].filter(Boolean) }]}
                 />
@@ -158,14 +158,14 @@ export default function CarteTabBar({
           )}
         >
           <form id="carte-edition" onSubmit={(e) => { e.preventDefault(); enregistrer(); }} style={fen.colonne}>
-            {cachee && <p className="phrase" data-ton="warning" style={{ paddingBlock: 0 }}>Cette carte est cachée à l'équipe.</p>}
+            {cachee && <p className="phrase" data-ton="warning" style={{ paddingBlock: 0 }}>Cette carte est cachée à l’équipe.</p>}
             <label style={st.section}><span style={st.label}>Nom de la carte</span>
               <input
                 autoFocus={!carteEditee}
                 type="text"
                 style={st.champ}
                 value={form.nom}
-                placeholder="Carte d'été, Brunch, Banquets…"
+                placeholder="Carte d’été, Brunch, Banquets…"
                 onChange={(e) => setForm((f) => ({ ...f, nom: e.target.value }))}
               />
             </label>
@@ -183,7 +183,7 @@ export default function CarteTabBar({
 
       {archivesOuvertes && (
         <Fenetre id="cartes-archives" titre="Cartes archivées" onClose={() => setArchivesOuvertes(false)} pied={<Btn onClick={() => setArchivesOuvertes(false)}>Fermer</Btn>}>
-          {archivedCartes.length === 0 && <p className="phrase" style={{ paddingTop: 0 }}>Aucune carte archivée.</p>}
+          {archivedCartes.length === 0 && <p className="phrase" style={{ paddingTop: 0 }}>Vous n’avez aucune carte archivée.</p>}
           {archivedCartes.length > 0 && (
             <div className="fenetre-bandes">
               <div className="bandes">

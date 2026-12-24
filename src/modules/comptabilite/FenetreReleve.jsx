@@ -33,7 +33,7 @@ export default function FenetreReleve({ etabId, releve, nomFichier, lignesExista
     try {
       const r = await importerReleve(etabId, { ...releve, nomFichier }, releve.lignes);
       if (r.error) { notify(r.error, 'error'); return; }
-      notify(r.ajoutees ? 'Relevé importé.' : 'Ces lignes étaient déjà importées.', r.ajoutees ? 'success' : 'info');
+      notify(r.ajoutees ? 'Votre relevé a été importé.' : 'Ces lignes étaient déjà importées.', r.ajoutees ? 'success' : 'info');
       onImporte?.();
       onClose();
     } finally {
@@ -77,10 +77,10 @@ export default function FenetreReleve({ etabId, releve, nomFichier, lignesExista
       {!nouvelles && <p style={{ ...fs.remarque, color: 'var(--warning-text)' }}>Toutes les lignes de ce relevé sont déjà importées.</p>}
       {semblables > 0 && (
         <p style={{ ...fs.remarque, color: 'var(--warning-text)' }} data-semblables="">
-          <span>{semblables}</span> <span>{pluriel(semblables, 'ligne semble déjà importée (même date, même montant). Vérifiez avant l\'import.', 'lignes semblent déjà importées (même date, même montant). Vérifiez avant l\'import.')}</span>
+          <span>{semblables}</span> <span>{pluriel(semblables, 'ligne semble déjà importée (même date, même montant). Vérifiez avant l’import.', 'lignes semblent déjà importées (même date, même montant). Vérifiez avant l’import.')}</span>
         </p>
       )}
-      <p style={fs.remarque}>L&apos;import ne règle aucune facture. Vous validez ensuite chaque rapprochement.</p>
+      <p style={fs.remarque}>L’import ne règle aucune facture. Vous validez ensuite chaque rapprochement.</p>
     </Fenetre>
   );
 }

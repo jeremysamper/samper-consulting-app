@@ -41,17 +41,17 @@ export function verifierDemande({ a, cc, objet, message }) {
   const dest = lireAdresses(a);
   const copie = lireAdresses(cc);
   const invalides = [...dest.invalides, ...copie.invalides];
-  if (invalides.length) return { erreur: `Adresse e-mail non valable : ${invalides.join(', ')}` };
+  if (invalides.length) return { erreur: `Vérifiez cette adresse e-mail. ${invalides.join(', ')}` };
   if (!dest.valides.length) return { erreur: 'Indiquez au moins un destinataire.' };
   const ccSansDoublon = copie.valides.filter((x) => !dest.valides.includes(x));
   if (dest.valides.length + ccSansDoublon.length > DESTINATAIRES_MAX) {
-    return { erreur: `${DESTINATAIRES_MAX} destinataires au plus par envoi.` };
+    return { erreur: `Choisissez jusqu’à ${DESTINATAIRES_MAX} destinataires par envoi.` };
   }
   const objetPropre = String(objet ?? '').replace(/\s+/g, ' ').trim();
-  if (!objetPropre) return { erreur: "Indiquez l'objet du message." };
-  if (objetPropre.length > OBJET_MAX) return { erreur: `L'objet dépasse ${OBJET_MAX} caractères.` };
+  if (!objetPropre) return { erreur: "Indiquez l’objet du message." };
+  if (objetPropre.length > OBJET_MAX) return { erreur: `Raccourcissez l’objet de votre message à ${OBJET_MAX} caractères maximum.` };
   const messagePropre = String(message ?? '').replace(/\r\n/g, '\n').trim();
-  if (messagePropre.length > MESSAGE_MAX) return { erreur: 'Le message est trop long.' };
+  if (messagePropre.length > MESSAGE_MAX) return { erreur: 'Raccourcissez le message.' };
   return { a: dest.valides, cc: ccSansDoublon, objet: objetPropre, message: messagePropre };
 }
 
@@ -82,7 +82,7 @@ export function echapperHtml(texte) {
 export function construireCourriel({ expediteur, a, cc, objet, message, piece, lien, nomFichier }) {
   let texte = message || '';
   if (lien) {
-    const ajout = `Le document « ${nomFichier} » est à télécharger ici (lien valable ${LIEN_JOURS} jours) :\n${lien}`;
+    const ajout = `Vous pouvez télécharger votre document « ${nomFichier} » avec ce lien valable ${LIEN_JOURS} jours.\n${lien}`;
     texte = texte ? `${texte}\n\n${ajout}` : ajout;
   }
   const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.55">${echapperHtml(texte).replace(/\n/g, '<br>')}</div>`;

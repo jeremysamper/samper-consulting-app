@@ -60,7 +60,7 @@ export const RECETTES = [
     ing('courge', 2000), ing('oignon', 300), ing('beurre', 80), ing('creme', 300), ing('noisettes', 60), ing('sel', 15), ing('poivre', 2), ing('herbes', 10, 'Ciboulette'),
   ], [
     'Éplucher et épépiner la courge, la tailler en cubes de 2 cm. Émincer les oignons.',
-    'Faire suer les oignons au beurre sans coloration, ajouter la courge et mouiller à hauteur d\'eau. Cuire 25 minutes à frémissement.',
+    'Faites suer les oignons au beurre sans les colorer. Ajoutez la courge et de l’eau à hauteur. Laissez frémir 25 minutes.',
     'Mixer finement, crémer avec la moitié de la crème et rectifier l\'assaisonnement.',
     'Monter le reste de la crème mousseuse avec les noisettes torréfiées concassées.',
   ], { prix: 14, prep: 20, cuisson: 30, dressage: 'Assiette creuse chaude, une quenelle de crème de noisette au centre, ciboulette ciselée.', congelable: true, dlc: 3 }),
@@ -68,7 +68,7 @@ export const RECETTES = [
     ing('mache', 400), ing('salade-mesclun', 400), ing('chevre', 800), ing('pain-campagne', 2), ing('noix', 100), ing('pomme', 600), ing('huile-colza', 150), ing('vinaigre', 50), ing('moutarde', 20), ing('sel', 5),
   ], [
     'Laver et essorer les salades. Tailler les pommes en fins bâtonnets, citronner.',
-    'Couper le chèvre en rondelles de 80 g, les poser sur des tranches de pain de seigle.',
+    'Coupez le chèvre en rondelles de 80 g. Posez-les sur les tranches de pain de seigle.',
     'Monter la vinaigrette moutarde, colza et vinaigre.',
     'Gratiner les toasts 4 minutes à 220 °C au moment de l\'envoi.',
   ], { prix: 16, prep: 25, cuisson: 5, dressage: 'Salade assaisonnée en dôme, deux toasts de chèvre, noix et pomme sur le dessus.' }),

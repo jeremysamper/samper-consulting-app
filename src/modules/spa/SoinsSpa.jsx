@@ -37,13 +37,13 @@ export default function SoinsSpa({ soins, status, peutGerer, onInserer, onModifi
 
   return (
     <div>
-      {status === 'error' && <Encart ton="danger">Soins non lus. Vérifiez la connexion.</Encart>}
+      {status === 'error' && <Encart ton="danger">Nous n’avons pas pu récupérer les soins. Vérifiez votre connexion.</Encart>}
       {status === 'ready' && !soins.length && (
         <EtatVide
           titre="La carte des soins est vide"
           texte={peutGerer
             ? 'Ajoutez les soins avec leur durée.'
-            : 'Carte composée par la direction ou la réception.'}
+            : 'La direction ou la réception peut composer cette carte.'}
           action={peutGerer && (
             <Btn onClick={() => setEdition({})} style={{ marginLeft: -8 }}>
               <Plus size={18} strokeWidth={1.75} aria-hidden="true" /> <span>Premier soin</span>
@@ -110,14 +110,14 @@ function SoinForm({ soin, categories, onSave, onSupprimer, onClose }) {
   const set = (cle, valeur) => setForm((p) => ({ ...p, [cle]: valeur }));
 
   async function enregistrer() {
-    if (!form.nom.trim()) { notify('Le nom du soin est obligatoire.', 'error'); return; }
+    if (!form.nom.trim()) { notify('Indiquez le nom du soin pour continuer.', 'error'); return; }
     const d = Number(form.dureeMin);
-    if (!Number.isFinite(d) || d < 5 || d > 600) { notify('Durée invalide (5 à 600 minutes).', 'error'); return; }
+    if (!Number.isFinite(d) || d < 5 || d > 600) { notify('Choisissez une durée entre 5 et 600 minutes.', 'error'); return; }
     setEnCours(true);
     try {
       const { error } = await onSave(form);
       if (error) { notify(error, 'error'); return; }
-      notify(soin ? 'Soin modifié.' : 'Soin ajouté à la carte.', 'success');
+      notify(soin ? 'Le soin a été modifié.' : 'Soin ajouté à la carte.', 'success');
       onClose();
     } finally {
       setEnCours(false);
@@ -125,10 +125,10 @@ function SoinForm({ soin, categories, onSave, onSupprimer, onClose }) {
   }
 
   async function supprimer() {
-    if (!window.confirm(`Supprimer « ${soin.nom} » de la carte ? Les rendez-vous déjà pris gardent son nom.`)) return;
+    if (!window.confirm(`Voulez-vous supprimer « ${soin.nom} » de la carte ? Les rendez-vous déjà pris gardent son nom.`)) return;
     const { error } = await onSupprimer();
     if (error) { notify(error, 'error'); return; }
-    notify('Soin supprimé.', 'success');
+    notify('Le soin a été supprimé.', 'success');
     onClose();
   }
 

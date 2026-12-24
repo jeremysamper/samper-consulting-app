@@ -126,7 +126,7 @@ const Pertes = ({ user, etablissement }) => {
   const colonnesAction = canManage || peutValiderPertes;
 
   const supprimer = async (id) => {
-    if (!canManage || !confirmLegacy('Supprimer cette perte ?')) return;
+    if (!canManage || !confirmLegacy('Voulez-vous supprimer cette perte ?')) return;
     if (legacySB) {
       try { await legacySB.db.deletePerte(id); }
       catch (err) { notifyLegacy(messageErreur(err, 'pertes'), 'error'); return; }
@@ -137,7 +137,7 @@ const Pertes = ({ user, etablissement }) => {
   // ─── Mode sélection : suppression et export en lot ───
   const supprimerSelection = async () => {
     if (!canManage || sel.count === 0) return;
-    if (!confirmLegacy(sel.count > 1 ? `Supprimer ${sel.count} pertes ?` : 'Supprimer cette perte ?')) return;
+    if (!confirmLegacy(sel.count > 1 ? `Voulez-vous supprimer ${sel.count} pertes ?` : 'Voulez-vous supprimer cette perte ?')) return;
     setBulkBusy(true);
     const faites = new Set();
     for (const id of Array.from(sel.ids)) {
@@ -167,7 +167,7 @@ const Pertes = ({ user, etablissement }) => {
       await exportRowsToXlsx(`pertes-${todayStr}.xlsx`, 'Pertes', headers, data, [12, 28, 18, 16, 10, 10, 18, 18, 12, 30]);
       notifyLegacy(`Pertes exportées en Excel : ${rows.length}.`, 'success');
     } catch (err) {
-      notifyLegacy('Export impossible. ' + messageErreur(err, 'pertes'), 'error');
+      notifyLegacy(`Nous n’avons pas pu exporter vos données. ${messageErreur(err, 'pertes')}`, 'error');
     }
     setBulkBusy(false);
   };
@@ -212,7 +212,7 @@ const Pertes = ({ user, etablissement }) => {
   const { valeur: totalValeur, parCategorie } = totauxPertes(filtered);
 
   const handleSubmit = async () => {
-    if (!form.produit || !form.quantite || !form.valeurUnit) { alertLegacy('Veuillez remplir tous les champs obligatoires.'); return; }
+    if (!form.produit || !form.quantite || !form.valeurUnit) { alertLegacy('Il vous reste des champs obligatoires à remplir.'); return; }
     const newPerte = { id:`pt${Date.now()}`, ...form, etablissementId: etabId, quantite:parseFloat(form.quantite), valeurUnit:parseFloat(form.valeurUnit), declarePar:user.id, valide:false };
     if (legacySB) {
       try { await legacySB.db.upsertPerte(newPerte); }
@@ -238,7 +238,7 @@ const Pertes = ({ user, etablissement }) => {
 
   const printPertes = () => {
     if (!pdfUtils?.printElement) {
-      notifyLegacy('Export PDF indisponible pour le moment.', 'error');
+      notifyLegacy('L’export PDF n’est pas disponible pour le moment.', 'error');
       return;
     }
     pdfUtils.printElement('pertes-print', 'Registre des pertes', { etablissement });
@@ -246,14 +246,14 @@ const Pertes = ({ user, etablissement }) => {
 
   const exportPertes = () => {
     if (!pdfUtils?.exportElementToPdf) {
-      notifyLegacy('Export PDF indisponible pour le moment.', 'error');
+      notifyLegacy('L’export PDF n’est pas disponible pour le moment.', 'error');
       return;
     }
     pdfUtils.exportElementToPdf('pertes-print', 'pertes.pdf', { etablissement, title: 'Registre des pertes' });
   };
   const exportsRegistre = [
     { titre: 'Télécharger le PDF', detail: 'Le registre de la période affichée.', onClick: exportPertes },
-    { titre: 'Imprimer', detail: "Le même registre, envoyé à l'imprimante.", onClick: printPertes },
+    { titre: 'Imprimer', detail: "Le même registre, envoyé à l’imprimante.", onClick: printPertes },
   ];
 
   return (
@@ -344,7 +344,7 @@ const Pertes = ({ user, etablissement }) => {
           {colonnesAction && <span/>}
           {colonnesAction && <span/>}
         </div>
-        {filtered.length === 0 && <div style={{padding:'20px 18px', color:'var(--text2)', fontSize: 'var(--t2)'}}>Aucune perte pour ces critères.</div>}
+        {filtered.length === 0 && <div style={{padding:'20px 18px', color:'var(--text2)', fontSize: 'var(--t2)'}}>Nous n’avons trouvé aucune perte pour ces critères.</div>}
         {(filtered || []).map(p => {
           const emp = userDisplay(p.declarePar);
           const role = emp.role ? demoData.roles[emp.role] : null;

@@ -34,7 +34,7 @@ export default function ReservationsService({ reservations, jour, erreur, relire
         <button type="button" aria-pressed={toutes} onClick={() => setToutes(true)}>Toutes <span>{duJour.length}</span></button>
       </div>
       {erreur && <p role="status" className="service-etat">{erreur} <Btn onClick={relire}>Réessayer</Btn></p>}
-      {!erreur && !liste.length && <p className="service-etat">{toutes ? 'Aucune réservation aujourd’hui.' : 'Plus aucune réservation attendue aujourd’hui.'}</p>}
+      {!erreur && !liste.length && <p className="service-etat">{toutes ? 'Vous n’avez pas de réservation aujourd’hui.' : 'Plus aucune réservation attendue aujourd’hui.'}</p>}
       <ul className="service-liste service-reservations">
         {liste.map((r) => (
           <li key={r.id}>

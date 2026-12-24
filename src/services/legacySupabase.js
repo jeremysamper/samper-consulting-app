@@ -405,7 +405,7 @@ export function installLegacySupabase() {
       }
       const { data: { session } } = await client.auth.getSession();
       const user = session?.user; // session locale (0 réseau) - l'id suffit, la RLS impose user_id côté serveur
-      if (!user) throw new Error('Non authentifié');
+      if (!user) throw new Error('Connectez-vous pour continuer.');
       const { error } = await client
         .from('user_settings')
         .upsert({
@@ -649,10 +649,10 @@ export function installLegacySupabase() {
       // Les lignes supprimées sont relues : un DELETE refusé par la RLS ne lève
       // pas d'erreur, il touche 0 ligne, et l'écran annonçait alors un succès.
       const { data: supprimes, error: delErr } = await client.from('profiles').delete().eq('id', user_id).select('id');
-      if (delErr) throw new Error('Suppression impossible : ' + delErr.message);
-      if (!supprimes?.length) throw new Error("Le compte n'a pas été supprimé.");
+      if (delErr) throw new Error(`Nous n’avons pas pu terminer la suppression : ${delErr.message}.`);
+      if (!supprimes?.length) throw new Error("Le compte n’a pas été supprimé.");
 
-      return { success: true, method: 'db_fallback', message: "Profil retiré de l'application. Son compte de connexion existe encore, à supprimer dans Supabase (Authentication)." };
+      return { success: true, method: 'db_fallback', message: "Profil supprimé. Pour effacer aussi le compte, ouvrez « Authentication » dans Supabase." };
     },
 
     // Modifier l'e-mail et/ou le mot de passe d'un compte auth existant.
@@ -750,7 +750,7 @@ export function installLegacySupabase() {
         .select('id');
       if (error) throw error;
       // Un refus RLS ne leve pas d'erreur : il met a jour zero ligne.
-      if (!data || data.length === 0) throw new Error('Aucune recette modifiée (droits insuffisants ?)');
+      if (!data || data.length === 0) throw new Error('Aucune recette n’a été modifiée. Vérifiez que votre profil vous permet de le faire.');
       return data.length;
     },
 
@@ -764,7 +764,7 @@ export function installLegacySupabase() {
         .eq('id', id)
         .select('id');
       if (error) throw error;
-      if (!data || data.length === 0) throw new Error('Aucune recette modifiée (droits insuffisants ?)');
+      if (!data || data.length === 0) throw new Error('Aucune recette n’a été modifiée. Vérifiez que votre profil vous permet de le faire.');
     },
 
     // Relit les lignes juste avant d'écrire : seule la ligne visée change.
@@ -774,7 +774,7 @@ export function installLegacySupabase() {
       const ingredients = (row?.ingredients || []).map(i => (i && i.id === ingredientId ? { ...i, prixUnit: Number(prixUnit) || 0 } : i));
       const { data, error } = await client.from('recettes').update({ ingredients }).eq('id', id).select('id');
       if (error) throw error;
-      if (!data || data.length === 0) throw new Error('Aucune recette modifiée (droits insuffisants ?)');
+      if (!data || data.length === 0) throw new Error('Aucune recette n’a été modifiée. Vérifiez que votre profil vous permet de le faire.');
       return ingredients;
     },
 
@@ -791,7 +791,7 @@ export function installLegacySupabase() {
         .update({ ingredients: suite.ingredients, allergenes_ids: suite.allergenesIds || [] })
         .eq('id', id).select('id');
       if (error) throw error;
-      if (!data || data.length === 0) throw new Error('Aucune recette modifiée (droits insuffisants ?)');
+      if (!data || data.length === 0) throw new Error('Aucune recette n’a été modifiée. Vérifiez que votre profil vous permet de le faire.');
       return suite;
     },
 
@@ -800,7 +800,7 @@ export function installLegacySupabase() {
     async deleteRecette(id) {
       const { data, error } = await client.from('recettes').delete().eq('id', id).select('id');
       if (error) throw error;
-      if (!data || data.length === 0) throw new Error('Seule la personne qui a créé cette fiche peut la supprimer.');
+      if (!data || data.length === 0) throw new Error('Vous pouvez supprimer une fiche si vous l’avez créée.');
     },
 
     // ═══════════════════════════════════════════════════════════════
@@ -1166,7 +1166,7 @@ export function installLegacySupabase() {
       // meme avec une session valide. Ici la fonction valide le JWT et ecrit dans
       // le bucket avec la cle service. Canal JWT fiable (meme principe que le POS).
       const { data: { session } } = await client.auth.getSession();
-      if (!session) throw new Error('Session expiree. Reconnectez-vous puis reessayez.');
+      if (!session) throw new Error('Votre session a expiré. Reconnectez-vous, puis réessayez.');
       const { url: supabaseUrl, anonKey } = getSupabaseConfig();
       const form = new FormData();
       form.append('file', file);
@@ -1566,7 +1566,7 @@ export function installLegacySupabase() {
       const { data, error } = await client.from('cartes').delete().eq('id', id).select('id');
       if (error) throw error;
       if (!data || data.length === 0) {
-        throw new Error('Cette carte n\'existe plus, ou vous n\'avez pas le droit de la supprimer. Demandez à la direction.');
+        throw new Error('Carte absente ou suppression non autorisée. Vérifiez avec la direction.');
       }
     },
 
@@ -1983,7 +1983,7 @@ export function installLegacySupabase() {
       }
       const { data: supprimes, error } = await client.from('documents').delete().eq('id', doc.id).select('id');
       if (error) throw error;
-      if (!supprimes || !supprimes.length) throw new Error('Suppression refusée : ce document est réservé ou n\'existe plus.');
+      if (!supprimes || !supprimes.length) throw new Error('Vous ne pouvez pas supprimer ce document. Son accès est réservé ou il n’existe plus.');
       if (chemins.length > 0) {
         await client.storage.from('documents').remove(chemins).catch(err => console.error('[storage remove]', err));
       }
@@ -2467,7 +2467,7 @@ export function installLegacySupabase() {
           if (res.ok) return;
           const data = await res.json().catch(() => ({}));
           // 403 = vrai refus d'accès : ne pas le contourner par le repli
-          if (res.status === 403) throw new Error(data.error || 'Accès refusé pour cet établissement');
+          if (res.status === 403) throw new Error(data.error || 'Vous n’avez pas accès à cet établissement.');
           console.warn('[deleteHaccpTracabilite] Edge Function indisponible, repli DB direct', data.error || res.status);
         }
       }
@@ -2495,7 +2495,7 @@ export function installLegacySupabase() {
     async uploadHaccpPhoto({ etabId, file }) {
       if (!file) throw new Error('Aucun fichier');
       const { data: { session } } = await client.auth.getSession();
-      if (!session) throw new Error('Session expiree. Reconnectez-vous puis reessayez.');
+      if (!session) throw new Error('Votre session a expiré. Reconnectez-vous, puis réessayez.');
       const { url: supabaseUrl, anonKey } = getSupabaseConfig();
       const form = new FormData();
       form.append('file', file);
@@ -2859,7 +2859,7 @@ export function installLegacySupabase() {
     // prix_unitaire n'est jamais envoye : c'est une colonne GENEREE, calculee
     // par Postgres depuis prix_achat, quantite_cond et unite_cond.
     async upsertProduitFournisseurParCouple(pf) {
-      if (!pf?.produitId || !pf?.fournisseurId) throw new Error('Produit ou fournisseur manquant.');
+      if (!pf?.produitId || !pf?.fournisseurId) throw new Error('Vérifiez que vous avez bien indiqué le produit et son fournisseur.');
       const { data: existant, error: errLect } = await client
         .from('produit_fournisseurs')
         .select('id, est_principal')

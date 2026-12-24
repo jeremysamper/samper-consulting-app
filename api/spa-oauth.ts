@@ -88,13 +88,13 @@ export default async function handler(req: Req, res: Res) {
 
   if (!etat) {
     return res.status(400).send(page(false, 'Lien incomplet',
-      'Cette page s\'ouvre à la fin de la connexion d\'une adresse e-mail. Recommencez depuis l\'onglet E-mails du spa.'));
+      'Cette page confirme la fin de la connexion. Pour recommencer, ouvrez l’onglet E-mails du spa.'));
   }
 
   const url = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL;
   const anon = process.env.SUPABASE_ANON_KEY ?? process.env.VITE_SUPABASE_ANON_KEY;
   if (!url) {
-    return res.status(500).send(page(false, 'Connexion impossible', 'Configuration du serveur incomplète.'));
+    return res.status(500).send(page(false, 'Nous n’avons pas pu établir la connexion.', 'Configuration du serveur incomplète.'));
   }
 
   try {
@@ -106,14 +106,14 @@ export default async function handler(req: Req, res: Res) {
     const corps = await r.json().catch(() => ({}));
     if (!r.ok || !corps?.ok) {
       return res.status(400).send(page(false, 'Adresse e-mail non connectée',
-        String(corps?.erreur || 'La connexion n\'a pas abouti. Recommencez depuis l\'app.')));
+        String(corps?.erreur || 'Nous n’avons pas pu vous connecter. Vous pouvez réessayer depuis l’application.')));
     }
     const nom = corps.fournisseur === 'microsoft' ? 'Outlook' : 'Gmail';
     return res.status(200).send(page(true, 'Adresse e-mail connectée',
-      `C'est fait : les e-mails du spa partiront maintenant de ${corps.adresse} (${nom}).`));
+      `Les e-mails du spa partiront désormais de ${corps.adresse} (${nom}).`));
   } catch (err) {
     console.error('[spa-oauth]', err);
-    return res.status(502).send(page(false, 'Un souci est survenu',
-      'La connexion n\'a pas pu être enregistrée. Réessayez dans un instant.'));
+    return res.status(502).send(page(false, 'Nous avons rencontré un problème.',
+      'Nous n’avons pas pu enregistrer la connexion. Réessayez dans un instant.'));
   }
 }

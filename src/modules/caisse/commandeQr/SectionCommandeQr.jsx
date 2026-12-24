@@ -34,8 +34,8 @@ const heureLisible = (hhmm) => `${Number(String(hhmm).slice(0, 2))} h ${String(h
 
 // Les deux gestes de la table, dans l'ordre de la carte.
 const GESTES_CARTE = [
-  { cle: 'appel_serveur', libelle: 'Appel du serveur depuis la carte', aide: "Un bouton sur la carte de la table. L'appel arrive en caisse et sur le plan." },
-  { cle: 'demande_addition', libelle: "Demande d'addition depuis la carte", aide: 'Un bouton pour demander à payer.' },
+  { cle: 'appel_serveur', libelle: 'Appel du serveur depuis la carte', aide: "Un bouton sur la carte de la table. L’appel arrive en caisse et sur le plan." },
+  { cle: 'demande_addition', libelle: "Demande d’addition depuis la carte", aide: 'Un bouton pour demander à payer.' },
 ];
 
 export default function SectionCommandeQr({ etablissementId, nomEtablissement, categories = [], role }) {
@@ -97,7 +97,7 @@ export default function SectionCommandeQr({ etablissementId, nomEtablissement, c
 
   const [nouvelle, setNouvelle] = React.useState({ de: '17:00', a: '23:00' });
   function ajouterPlage() {
-    if (!plageValide(nouvelle)) { notify("Le début et la fin d'une plage doivent différer.", 'warning'); return; }
+    if (!plageValide(nouvelle)) { notify("Le début et la fin d’une plage doivent différer.", 'warning'); return; }
     ecrire({ plages: [...(reglages.plages || []), { ...nouvelle }] });
   }
   function retirerPlage(i) {
@@ -112,9 +112,9 @@ export default function SectionCommandeQr({ etablissementId, nomEtablissement, c
   async function copier() {
     try {
       await navigator.clipboard.writeText(adresse);
-      notify('Adresse copiée', 'success');
+      notify('L’adresse a été copiée.', 'success');
     } catch {
-      notify("La copie n'a pas abouti : sélectionnez l'adresse à la main.", 'warning');
+      notify("La copie n’a pas abouti : sélectionnez l’adresse à la main.", 'warning');
     }
   }
 
@@ -122,10 +122,10 @@ export default function SectionCommandeQr({ etablissementId, nomEtablissement, c
     pdfUtils.printElement('commande-qr-affiche', 'QR de commande', { noHeader: true });
   }
 
-  if (etat === 'lecture') return <p className="phrase">Chargement des réglages du QR…</p>;
+  if (etat === 'lecture') return <p className="phrase">Nous chargeons les réglages du QR…</p>;
   if (etat === 'echec') {
     return (
-      <div className="regl-gestes"><p className="phrase" data-ton="danger">Les réglages du QR ne se lisent pas.</p><Btn onClick={lire}>Réessayer</Btn></div>
+      <div className="regl-gestes"><p className="phrase" data-ton="danger">Nous n’avons pas pu récupérer les réglages du QR code.</p><Btn onClick={lire}>Réessayer</Btn></div>
     );
   }
 
@@ -135,21 +135,21 @@ export default function SectionCommandeQr({ etablissementId, nomEtablissement, c
       <p className="phrase">
         Le client scanne le QR et commande depuis son téléphone. La commande arrive en caisse, à valider.
       </p>
-      {!peutEcrire && <p className="phrase">Seule la direction modifie ces réglages.</p>}
+      {!peutEcrire && <p className="phrase">Seule la direction peut modifier ces réglages.</p>}
 
       <Ligne
         titre="Commande par QR"
-        aide={!reglages.actif && adresse ? 'Éteinte : le QR invite à commander auprès du personnel.' : null}
+        aide={!reglages.actif && adresse ? 'Si vous désactivez cette option, le QR code invite vos clients à commander auprès de l’équipe.' : null}
       >
         <Interrupteur checked={Boolean(reglages.actif)} disabled={!peutEcrire || occupe} onChange={() => basculerActif(!reglages.actif)} label="Commande par QR" />
       </Ligne>
 
       <Ligne
         colonne titre="Catégories ouvertes au QR"
-        aide="Boissons : QR de l'établissement. Plats : carte de la table. Un produit épuisé n'est jamais proposé."
+        aide="Boissons : QR de l’établissement. Plats : carte de la table. Un produit épuisé n’est jamais proposé."
       >
         {maison.length === 0 ? (
-          <p className="phrase">Créez d'abord les catégories de la caisse, puis ouvrez ici les boissons.</p>
+          <p className="phrase">Créez d’abord les catégories de la caisse, puis ouvrez ici les boissons.</p>
         ) : (
           <div className="cases" role="group" aria-label="Catégories ouvertes au QR">
             {maison.map((c) => (
@@ -207,7 +207,7 @@ export default function SectionCommandeQr({ etablissementId, nomEtablissement, c
       <Ligne
         colonne titre="QR de l'établissement"
         aide={!adresse ? 'Le QR apparaît à la première mise en route de la commande.'
-          : changerAdresse ? <span style={{ color: 'var(--warning-text)' }}>Les QR déjà imprimés ne marcheront plus : il faudra les remplacer.</span>
+          : changerAdresse ? <span style={{ color: 'var(--warning-text)' }}>Pensez à remplacer les QR codes que vous avez déjà imprimés. Ils ne fonctionneront plus.</span>
             : 'À afficher au bar ou sur les tables.'}
       >
       {adresse && (

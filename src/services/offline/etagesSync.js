@@ -85,7 +85,7 @@ export async function changerStatutOuGarder({ etablissementId, chambreId, numero
       if (!isNetworkError(err) || !userId) return { mode: 'online', error: err };
     }
   } else if (!userId) {
-    return { mode: 'online', error: new Error('Session inconnue : changement non gardé') };
+    return { mode: 'online', error: new Error('Session non reconnue. Votre modification n’a pas été enregistrée. Reconnectez-vous et réessayez.') };
   }
   await etagesQueue.put(geste);
   await refreshPendingCount();

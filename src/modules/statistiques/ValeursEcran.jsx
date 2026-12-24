@@ -187,7 +187,7 @@ export default function ValeursEcran({ tableau, libelleComparaison = '', etroit 
       {arrondis.map((a) => (
         <p key={a.id} className="phrase">
           <span>Arrondi par taux :</span> <NomSerie s={a} /><span>, la somme des lignes diffère du total de</span>{' '}
-          <span data-no-translate>{a.ecart == null ? SANS_CHIFFRE : nombreDe(Math.abs(a.ecart), a.unite)}</span>. <span>Le total est celui de l'écran d'origine.</span>
+          <span data-no-translate>{a.ecart == null ? SANS_CHIFFRE : nombreDe(Math.abs(a.ecart), a.unite)}</span>. <span>Le total est celui de l’écran d’origine.</span>
         </p>
       ))}
     </section>

@@ -85,9 +85,9 @@ export function couverture(textes, paires) {
 
 // Phrase de couverture pour le panneau.
 export function phraseCouverture({ total, traduits }) {
-  if (!total) return 'Aucun texte à traduire.';
+  if (!total) return 'Vous n’avez aucun texte à traduire.';
   if (traduits === total) return total > 1 ? `Les ${total} textes sont traduits.` : 'Le texte est traduit.';
-  if (!traduits) return total > 1 ? `Aucun des ${total} textes n'est traduit.` : "Le texte n'est pas traduit.";
+  if (!traduits) return total > 1 ? `Sur les ${total} textes, aucun n’est encore traduit.` : "Le texte n’est pas traduit.";
   // Singulier pour 0 et 1, pluriel à partir de 2.
   return traduits < 2 ? `${traduits} texte traduit sur ${total}.` : `${traduits} textes traduits sur ${total}.`;
 }

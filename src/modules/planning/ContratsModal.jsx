@@ -49,7 +49,7 @@ export default function ContratsModal({ personnes, contrats, status, enregistrer
     try {
       const { error } = await enregistrer(f);
       if (error) { notify(error, 'error'); return; }
-      notify('Contrat enregistré.', 'success');
+      notify('Le contrat a été enregistré.', 'success');
       fermer();
     } finally {
       setEnCours(false);
@@ -59,8 +59,8 @@ export default function ContratsModal({ personnes, contrats, status, enregistrer
   if (status === 'loading') return <p className="phrase">Chargement…</p>;
   return (
     <div style={ui.liste} data-section-reglages="planning-contrats">
-      {status === 'error' && <p className="phrase" data-ton="danger" role="alert">Contrats indisponibles pour l&apos;instant. Nouvel essai en cours.</p>}
-      {!tries.length && <p className="phrase">Aucun équipier dans cet établissement.</p>}
+      {status === 'error' && <p className="phrase" data-ton="danger" role="alert">Les contrats ne sont pas disponibles pour l’instant. Nouvel essai en cours.</p>}
+      {!tries.length && <p className="phrase">Vous n’avez aucun équipier dans cet établissement.</p>}
       <div className="bandes">
         {tries.map((p) => {
           const c = contratDe(contrats, p.id, aujourdhui);
@@ -80,7 +80,7 @@ export default function ContratsModal({ personnes, contrats, status, enregistrer
         })}
       </div>
       <Precisions titre="Calcul des heures dues">
-        <p>Calcul selon le taux et les heures par semaine. Congés, vacances, formations et jours fériés sont déduits, pas les absences.</p>
+        <p>Le calcul part du taux et des heures hebdomadaires. Il déduit congés, vacances, formations et jours fériés. Les absences restent comptées.</p>
       </Precisions>
 
       {edition && (

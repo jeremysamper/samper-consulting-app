@@ -74,7 +74,7 @@ export function briefingService({ service = 'soir', reservations = [], equipe = 
     });
     if (notes.length > 8) lignesResas.push(`Et ${notes.length - 8} autres réservations avec une note.`);
   } else {
-    lignesResas.push('Aucune réservation pour ce service.');
+    lignesResas.push('Vous n’avez pas de réservation pour ce service.');
   }
   sections.push({ id: 'reservations', titre: 'Réservations', lignes: lignesResas });
 
@@ -82,7 +82,7 @@ export function briefingService({ service = 'soir', reservations = [], equipe = 
     .sort((a, b) => String(a.debut).localeCompare(String(b.debut)));
   const lignesEquipe = [];
   if (presents.length) lignesEquipe.push(`Au service : ${liste(presents.map((h) => `${fige(h.nom)} (${heure(h.debut)} à ${heure(h.fin)})`))}.`);
-  if (absents.length) lignesEquipe.push(`Absents aujourd'hui : ${liste(absents.map((a) => (a.motif ? `${fige(a.nom)} (${String(a.motif).toLowerCase()})` : fige(a.nom))))}.`);
+  if (absents.length) lignesEquipe.push(`Absents aujourd’hui : ${liste(absents.map((a) => (a.motif ? `${fige(a.nom)} (${String(a.motif).toLowerCase()})` : fige(a.nom))))}.`);
   if (lignesEquipe.length) sections.push({ id: 'equipe', titre: 'Équipe', lignes: lignesEquipe });
 
   const lignesSurveiller = [];

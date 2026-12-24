@@ -25,11 +25,11 @@ import { lectureTronquee } from './registreReprise.js';
 const pct = (x) => `${Math.round(x * 100)} %`;
 const un = (x) => String(Math.round(x * 10) / 10).replace('.', ',');
 const CLASSES_CSV = { adulte: 'Adulte', enfant: 'Enfant', exonere_age: 'Enfant exonéré', exonere_motif: 'Exonéré' };
-const PHRASE_ECART = 'Les taxes des notes sont datées du jour d\'arrivée. Un séjour à cheval sur deux mois, une personne ajoutée après coup ou un taux modifié créent un écart.';
+const PHRASE_ECART = 'Les taxes sont datées du jour d’arrivée. Un séjour sur deux mois, un ajout tardif ou un changement de taux peuvent expliquer l’écart.';
 const MESSAGES_ETAT = {
-  chargement: 'Chargement du registre…',
-  erreur: 'Le registre n\'a pas pu être lu. Le décompte ne s\'affiche pas.',
-  reserve: 'Le décompte demande le droit Modifier d\'Hébergement.',
+  chargement: 'Nous chargeons le registre…',
+  erreur: 'Nous n’avons pas pu récupérer le registre. Le décompte ne s’affiche pas.',
+  reserve: 'Le décompte demande le droit Modifier d’Hébergement.',
 };
 const moisEnLettres = (mois) => {
   const [y, m] = mois.split('-').map(Number);
@@ -85,7 +85,7 @@ export default function RegistreMois({ sejours, chambres, occupants, lignes, reg
         decompte, phraseEcart: PHRASE_ECART,
       }, { etablissement, filename: `decompte-taxe-sejour-${mois}.pdf` });
     } catch (e) {
-      setErreurPdf(e?.message || 'Impression impossible.');
+      setErreurPdf(e?.message || 'Nous n’avons pas pu lancer l’impression.');
     }
   };
 
@@ -106,7 +106,7 @@ export default function RegistreMois({ sejours, chambres, occupants, lignes, reg
           sections={[{ items: [
             { titre: 'Registre des nuitées', detail: 'Un fichier CSV, une ligne par personne.', onClick: exporterRegistre, disabled: !registre.length },
             { titre: 'Statistique HESTA', detail: 'Un fichier CSV, une ligne par pays de domicile.', onClick: exporterHesta, disabled: !stats.parPays.length },
-            { titre: 'Décompte de la taxe de séjour', detail: 'Un PDF d\'une page, pour la commune.', onClick: exporterDecompte, disabled: !pret || !avecNuitees },
+            { titre: 'Décompte de la taxe de séjour', detail: 'Un PDF d’une page, pour la commune.', onClick: exporterDecompte, disabled: !pret || !avecNuitees },
           ] }]}
         />
       </NavPeriode>
@@ -127,7 +127,7 @@ export default function RegistreMois({ sejours, chambres, occupants, lignes, reg
         {pret && avecNuitees ? lignesDecompte(decompte) : null}
       </GroupeListe>
       {!pret && <Vide>{MESSAGES_ETAT[etat] || MESSAGES_ETAT.chargement}</Vide>}
-      {pret && !avecNuitees && <Vide>Aucune nuitée ce mois.</Vide>}
+      {pret && !avecNuitees && <Vide>Vous n’avez aucune nuitée ce mois.</Vide>}
       {pret && avecNuitees && <NotesDecompte d={decompte} />}
       {pret && tronque && <p className="phrase" data-ton="danger">Le registre est trop long pour être lu en entier. Vérifiez les chiffres.</p>}
 
@@ -156,8 +156,8 @@ export default function RegistreMois({ sejours, chambres, occupants, lignes, reg
           />
         ))}
       </GroupeListe>
-      {!registre.length && <Vide>Aucune inscription ce mois-ci. Ajoutez les personnes depuis la fiche d&apos;un séjour.</Vide>}
-      {!sejours.length && <Vide>Aucun séjour enregistré pour l'instant.</Vide>}
+      {!registre.length && <Vide>Aucune inscription ce mois-ci. Ajoutez les participants depuis leur fiche de séjour.</Vide>}
+      {!sejours.length && <Vide>Aucun séjour n’a été enregistré pour l’instant.</Vide>}
     </section>
   );
 }
@@ -194,8 +194,8 @@ function NotesDecompte({ d }) {
       {ecartNonNul && <p className="phrase">{PHRASE_ECART}</p>}
       {nbSans > 0 && (
         <p className="phrase">
-          <span data-no-translate>{nbSans}</span> <span>{nbSans > 1 ? 'séjours n\'ont aucune personne inscrite au registre.' : 'séjour n\'a aucune personne inscrite au registre.'}</span>
-          {' '}<span>{nbSans > 1 ? 'Leurs nuitées sont comptées d\'après le nombre de personnes du séjour.' : 'Ses nuitées sont comptées d\'après le nombre de personnes du séjour.'}</span>
+          <span data-no-translate>{nbSans}</span> <span>{nbSans > 1 ? 'séjours sans inscription au registre.' : 'séjour sans inscription au registre.'}</span>
+          {' '}<span>{nbSans > 1 ? 'Les nuitées sont calculées selon l’effectif de chaque séjour.' : 'Les nuitées sont calculées selon l’effectif du séjour.'}</span>
         </p>
       )}
     </>

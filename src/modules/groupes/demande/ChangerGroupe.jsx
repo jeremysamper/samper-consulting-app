@@ -35,7 +35,7 @@ import './demande.css';
 // après, ce qu'il reste à faire.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const EXEMPLE = "Notez le changement ou collez le message du client. Exemple : finalement 45 personnes, décalé d'une semaine";
+const EXEMPLE = "Notez le changement ou collez le message du client. Exemple : finalement 45 personnes, décalé d’une semaine";
 const AUCUN = { fiches: [], ancien: null, connue: null };
 
 // Ce qui change, l'ancienne valeur barrée.
@@ -157,7 +157,7 @@ export default function ChangerGroupe({ groupe, saisie = null, ctx, onChoix, onD
   const vue = useRef(premier);
   useEffect(() => {
     if (termine.current) return;
-    if (vue.current.id === premier.id && vue.current.modifieAt !== premier.modifieAt) notify('Un collègue a modifié ce groupe. Les cases sont à jour.', 'info');
+    if (vue.current.id === premier.id && vue.current.modifieAt !== premier.modifieAt) notify('Un collègue a modifié ce groupe. Vous voyez les choix à jour.', 'info');
     vue.current = premier;
     // Sans la lecture, ce que la note disait à la reprise reste à savoir pour elle.
     setD((p) => (lire.current ? relire(p) : { ...lireDansLeBrouillon(p, {}, premier, duree), repere: p.repere, dejaDits: p.dejaDits }));
@@ -219,7 +219,7 @@ export default function ChangerGroupe({ groupe, saisie = null, ctx, onChoix, onD
     setEnCours(false);
     const suite = aRevoir(entraine, ecrit, ['date', 'duree', 'nombre', 'heure'].some((c) => touche.has(c)) ? tables : []);
     if (!d.email && !d.telephone && !suite.choix && !suite.devis.length && !suite.factures.length && !suite.tables.length) {
-      notify('Changement enregistré.', 'success');
+      notify('Le changement a été enregistré.', 'success');
       onFermer(ecrit);
       return;
     }
@@ -267,7 +267,8 @@ export default function ChangerGroupe({ groupe, saisie = null, ctx, onChoix, onD
 
       {avis && (
         <Fenetre
-          id="groupe-avis" titre="Enregistrer ce changement ?" largeur={440} onClose={() => setAvis(false)}
+          // titre-libre : formulation validée par Jérémy, 24.12.2026.
+          id="groupe-avis" titre="Voulez-vous enregistrer ce changement ?" largeur={440} onClose={() => setAvis(false)}
           pied={<Btn variant="primary" onClick={() => enregistrer(true)}>Enregistrer quand même</Btn>}
         >
           <ul className="dmg-avis">
@@ -278,7 +279,8 @@ export default function ChangerGroupe({ groupe, saisie = null, ctx, onChoix, onD
       )}
       {quitter && (
         <Fenetre
-          id="groupe-quitter" titre="Quitter sans enregistrer ?" largeur={440} onClose={rester}
+          // titre-libre : formulation validée par Jérémy, 24.12.2026.
+          id="groupe-quitter" titre="Voulez-vous quitter sans enregistrer ?" largeur={440} onClose={rester}
           pied={<><Btn onClick={rester}>Rester</Btn><Btn variant="danger" onClick={() => { setQuitter(false); onFermer(null); }}>Quitter sans enregistrer</Btn></>}
         >
           <Changements liste={liste} />

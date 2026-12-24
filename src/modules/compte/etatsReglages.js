@@ -29,10 +29,10 @@ const accord = (nombre, un, plusieurs) => [n(nombre), nombre > 1 ? plusieurs : u
 // Les étapes de la mise en route que l'app constate, dans l'ordre où elles se
 // font, avec le geste qui les termine.
 export const ETAPES_A_FAIRE = [
-  { id: 'etablissement', geste: "Vérifiez les informations de l'établissement." },
+  { id: 'etablissement', geste: "Vérifiez les informations de l’établissement." },
   { id: 'recettes', geste: 'Ajoutez vos recettes.' },
   { id: 'catalogue', geste: 'Ajoutez vos produits.' },
-  { id: 'planning', geste: "Faites la première semaine de l'équipe." },
+  { id: 'planning', geste: "Préparez le planning de votre équipe pour la première semaine." },
 ];
 
 function etatFermetures(fermetures, aujourdhui) {
@@ -120,13 +120,13 @@ export function conseilsDe(lu) {
   const etape = lu.etapes && !lu.etapes.includes('termine') ? ETAPES_A_FAIRE.find((x) => !lu.etapes.includes(x.id)) : null;
   if (etape) c.push({ id: 'mise_en_route', dest: 'premiere_configuration', titre: 'Finir la mise en route', detail: [etape.geste] });
   if (lu.appareils === 0) c.push({ id: 'appareils', dest: 'haccp', titre: 'Ajouter les frigos et les appareils', detail: ['Sans eux, aucun relevé de température.'] });
-  if (lu.tables === 0) c.push({ id: 'tables', dest: 'plan_salle', titre: 'Dessiner le plan de salle', detail: ['Aucune table pour le moment.'] });
+  if (lu.tables === 0) c.push({ id: 'tables', dest: 'plan_salle', titre: 'Dessiner le plan de salle', detail: ['Vous n’avez aucune table pour le moment.'] });
   if (lu.contrats && lu.equipe?.length) {
     const sans = sansContrat(lu.equipe, lu.contrats, lu.aujourdhui).length;
     if (sans) {
       c.push({
         id: 'contrats', dest: 'planning_contrats', titre: 'Compléter les contrats',
-        detail: [n(sans), sans > 1 ? "personnes sans contrat : leur solde d'heures ne se calcule pas." : "personne sans contrat : son solde d'heures ne se calcule pas."],
+        detail: [n(sans), sans > 1 ? "personnes sans contrat. Nous ne pouvons pas encore calculer leur solde d’heures." : "personne sans contrat. Nous ne pouvons pas encore calculer son solde d’heures."],
       });
     }
   }

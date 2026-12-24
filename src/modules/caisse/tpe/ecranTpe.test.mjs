@@ -33,7 +33,7 @@ test('étapes de la feuille', () => {
   assert.equal(etapeDe(tx('approuve')), 'accepte');
   assert.equal(etapeDe(tx('incertain')), 'incertain');
   ['refuse', 'annule', 'expire'].forEach((s) => assert.equal(etapeDe(tx(s)), 'refuse'));
-  assert.equal(titreFin(tx('annule')), 'Paiement annulé');
+  assert.equal(titreFin(tx('annule')), 'Le paiement a été annulé.');
   assert.equal(titreFin(tx('expire')), 'Délai dépassé sur le terminal');
   assert.equal(titreFin(tx('refuse')), 'Paiement refusé');
 });
@@ -89,12 +89,12 @@ test('plafond réglé par la maison, borné comme dans la base', () => {
 });
 
 test('messages : les refus de la base sont dits en clair', () => {
-  assert.equal(messageTpe('caisse: acces refuse'), "Vous n'avez pas les droits pour cette action.");
+  assert.equal(messageTpe('caisse: acces refuse'), 'Vous n’avez pas les droits pour cette action.');
   assert.equal(messageTpe('caisse: montant superieur au reste a payer (50.01 pour 50.00)'), 'Ce montant dépasse le reste à payer.');
-  assert.equal(messageTpe('caisse: montant au-dessus du plafond du terminal (60.00)'), 'Ce montant dépasse le plafond du terminal (Réglages de la caisse).');
+  assert.equal(messageTpe('caisse: montant au-dessus du plafond du terminal (60.00)'), 'Le montant dépasse le plafond du terminal. Retrouvez ce plafond dans Réglages de la caisse.');
   assert.equal(messageTpe('caisse: une phrase nouvelle'), 'Une phrase nouvelle');
   assert.equal(messageTpe('Code de jumelage refusé : six lettres majuscules ou chiffres.'), 'Code de jumelage refusé : six lettres majuscules ou chiffres.');
-  assert.equal(messageTpe(''), 'Le terminal ne répond pas. Réessayez.');
-  assert.equal(messageTpe('{"code":500}'), 'Le terminal ne répond pas. Réessayez.');
+  assert.equal(messageTpe(''), 'Le terminal ne répond pas. Réessayez dans un instant.');
+  assert.equal(messageTpe('{"code":500}'), 'Le terminal ne répond pas. Réessayez dans un instant.');
   assert.equal(messageTpe(null, 'Autre repli'), 'Autre repli');
 });

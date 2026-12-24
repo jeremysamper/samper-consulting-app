@@ -49,7 +49,7 @@ const echec = (e, defaut) => new Error(typeof e === 'string' && e ? e : (e?.mess
 // Le pont des lectures historiques (legacySupabase.js), ou une erreur.
 const pont = () => {
   const db = dbService.getBridge()?.db;
-  if (!db) throw echec(null, 'Lecture indisponible.');
+  if (!db) throw echec(null, 'La lecture n’est pas disponible pour le moment.');
   return db;
 };
 
@@ -63,12 +63,12 @@ export const LECTURES = {
     // une journée suffit, la réponse porte `niveau`.
     async sonder(etabId, aujourdhui) {
       const { data, error } = await caisse.rapportDonnees(etabId, aujourdhui, aujourdhui);
-      if (error) throw echec(error, 'Rapport illisible.');
+      if (error) throw echec(error, 'Nous n’avons pas pu lire ce rapport.');
       return { niveau: data?.niveau === 'direction' ? 'direction' : 'cuisine' };
     },
     async lire(etabId, debut, fin) {
       const { data, error } = await lireFenetre(etabId, debut, fin);
-      if (error || !data) throw echec(error, 'Rapport illisible.');
+      if (error || !data) throw echec(error, 'Nous n’avons pas pu lire ce rapport.');
       return data;
     },
   },
@@ -100,7 +100,7 @@ export const LECTURES = {
     async lire(etabId) {
       const db = pont();
       const [docs, catalogue] = await Promise.all([db.listAchatsDocuments(etabId), db.listProduits(etabId, { strict: true })]);
-      if (!Array.isArray(docs)) throw echec(null, 'Documents d\'achat illisibles.');
+      if (!Array.isArray(docs)) throw echec(null, 'Nous n’avons pas pu lire ces documents d’achat.');
       return { docs, catalogue: catalogue || [] };
     },
   },
@@ -161,7 +161,7 @@ export const LECTURES = {
     visible: GARDES_ECRANS.bons,
     async lire(etabId, debut, fin) {
       const { data, error } = await listMouvementsRapport(etabId, fin);
-      if (error) throw echec(error, 'Le registre des bons ne se lit pas.');
+      if (error) throw echec(error, 'Nous n’avons pas pu afficher le registre des bons.');
       return { mouvements: data, jour_courant: zurichToday() };
     },
   },

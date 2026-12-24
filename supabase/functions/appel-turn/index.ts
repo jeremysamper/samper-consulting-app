@@ -104,12 +104,12 @@ export async function traiter(
 
   // 1. Une personne : le jeton doit désigner un utilisateur.
   const jwt = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim();
-  if (!jwt) return json({ error: 'Non authentifié.' }, 401);
+  if (!jwt) return json({ error: 'Connectez-vous pour continuer.' }, 401);
   const u = await f(`${url}/auth/v1/user`, { headers: { apikey: service, Authorization: `Bearer ${jwt}` } });
-  if (!u.ok) return json({ error: 'Non authentifié.' }, 401);
+  if (!u.ok) return json({ error: 'Connectez-vous pour continuer.' }, 401);
   const user = await u.json().catch(() => null);
   const uid = typeof user?.id === 'string' ? user.id : '';
-  if (!uid) return json({ error: 'Non authentifié.' }, 401);
+  if (!uid) return json({ error: 'Connectez-vous pour continuer.' }, 401);
 
   // 2. Profil actif, hors poste partagé.
   const h = { apikey: service, Authorization: `Bearer ${service}` };
@@ -120,11 +120,11 @@ export async function traiter(
   ]);
   if (!rp.ok || !rpp.ok) {
     console.error('[appel-turn] profil illisible', rp.status, rpp.status);
-    return json({ error: 'Profil illisible.' }, 500);
+    return json({ error: 'Nous n’avons pas pu lire ce profil.' }, 500);
   }
   const profils = await rp.json().catch(() => null);
   const postes = await rpp.json().catch(() => null);
-  if (!Array.isArray(profils) || !Array.isArray(postes)) return json({ error: 'Profil illisible.' }, 500);
+  if (!Array.isArray(profils) || !Array.isArray(postes)) return json({ error: 'Nous n’avons pas pu lire ce profil.' }, 500);
   if (profils.length !== 1 || profils[0]?.actif === false) return json({ error: 'Compte inactif.' }, 403);
   if (postes.length > 0) return json({ error: 'Poste partagé : appel indisponible.' }, 403);
 

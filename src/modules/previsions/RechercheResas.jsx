@@ -48,13 +48,13 @@ export default function RechercheResas({
   }, [terme, reservations, refreshKey]);
 
   const t = String(terme || '').trim();
-  if (t.length < 2) return <p className="phrase">Écrivez au moins deux caractères d'un nom ou d'un téléphone.</p>;
+  if (t.length < 2) return <p className="phrase">Écrivez au moins deux caractères d’un nom ou d’un téléphone.</p>;
   if (error) return <p className="phrase" data-ton="danger" role="alert">{error}</p>;
   if (loading || resultats === null) return <p className="phrase">Recherche…</p>;
   if (resultats.length === 0) {
     return (
       <p className="phrase">
-        <span>Aucune réservation pour</span> « <N>{t}</N> ». <span>Recherche par nom et téléphone, hors réservations annulées.</span>
+        <span>Aucun résultat pour</span> « <N>{t}</N> ». <span>Essayez un nom ou un numéro de téléphone. Les réservations annulées sont exclues.</span>
       </p>
     );
   }

@@ -46,7 +46,7 @@ export function CouleursPertes({ pertes, aujourdhui, totalValeur, periode, decla
         {totalValeur > 0 && (
           <CarteCouleur
             data-carte="sept-jours" ton="soleil" titre="Sept derniers jours" sous="Valeur des pertes, en CHF" valeur={montant(semaine)} unite="au total"
-            vide={semaine > 0 ? null : 'Aucune perte depuis sept jours.'}
+            vide={semaine > 0 ? null : 'Vous n’avez aucune perte depuis sept jours.'}
             barres={{
               valeurs: jours.map((j) => Math.round(j.valeur)),
               libelles: jours.map((j, i) => (i === jours.length - 1 ? 'Auj.' : `${j.date.slice(8, 10)}.${j.date.slice(5, 7)}`)),

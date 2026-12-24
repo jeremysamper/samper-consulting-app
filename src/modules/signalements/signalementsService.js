@@ -49,10 +49,10 @@ export function messageSignalement(error) {
   if (!error) return null;
   console.error('[signalements]', error);
   const code = String(error.code || '');
-  if (RELATION_ABSENTE.has(code)) return 'Bugs et idées indisponible pour le moment.';
-  if (code === '42501' || error.refus) return "Vous n'avez pas le droit de faire ce geste.";
+  if (RELATION_ABSENTE.has(code)) return 'Vous ne pouvez pas ouvrir « Bugs et idées » pour le moment.';
+  if (code === '42501' || error.refus) return "Votre rôle ne permet pas cette action.";
   if (error.photo) return error.photo;
-  return "L'envoi n'a pas abouti. Vérifiez le réseau, puis réessayez.";
+  return "L’envoi n’a pas abouti. Vérifiez le réseau, puis réessayez.";
 }
 
 const annoncer = () => window.dispatchEvent(new Event(EVENEMENT));
@@ -170,7 +170,7 @@ export async function marquerVus(dernier) {
 
 export function verifierPhoto(fichier) {
   if (!ACCEPTED_MIME.has(fichier.type) && !HEIC_EXTENSIONS.has(getExtension(fichier.name))) return 'Choisissez une photo en JPEG, PNG ou WebP.';
-  if (fichier.size > MAX_FILE_SIZE_MB * 1024 * 1024) return `Le fichier dépasse ${MAX_FILE_SIZE_MB} Mo.`;
+  if (fichier.size > MAX_FILE_SIZE_MB * 1024 * 1024) return `Choisissez un fichier de ${MAX_FILE_SIZE_MB} Mo maximum.`;
   return null;
 }
 
@@ -181,7 +181,7 @@ async function envoyerPhoto(etabId, fichier) {
     f = await maybeCompress(f);
   } catch (e) {
     console.error('[signalements] préparation de la photo', e);
-    return { chemin: null, error: { photo: 'Photo non lue. Reprenez-la ou choisissez-en une autre.' } };
+    return { chemin: null, error: { photo: 'Nous n’avons pas pu lire la photo. Vous pouvez en prendre une nouvelle ou en choisir une autre.' } };
   }
   const ext = f.type === 'image/png' ? 'png' : f.type === 'image/webp' ? 'webp' : 'jpg';
   const nom = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`;
@@ -189,7 +189,7 @@ async function envoyerPhoto(etabId, fichier) {
   const { error } = await supabase.storage.from(BUCKET).upload(chemin, f, { contentType: f.type || 'image/jpeg', upsert: false });
   if (error) {
     console.error('[signalements] envoi de la photo', error);
-    return { chemin: null, error: { photo: 'Photo non envoyée. Vérifiez le réseau, puis réessayez.' } };
+    return { chemin: null, error: { photo: 'Nous n’avons pas pu envoyer la photo. Vérifiez le réseau, puis réessayez.' } };
   }
   return { chemin, error: null };
 }

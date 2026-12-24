@@ -56,7 +56,7 @@ export default function CadreConnexion({ etape = '', retour = null, onAide = nul
   const gesteAide = onAide && (
     <button type="button" className="cx-geste cx-geste--doux" onClick={onAide}>
       <CircleHelp {...PICTO} size={18} />
-      <span>{telephone ? 'Aide' : "Besoin d'aide ?"}</span>
+      <span>{telephone ? 'Aide' : "Besoin d’aide ?"}</span>
     </button>
   );
   const langue = <LanguageToggle compact enMot versLeHaut={telephone} />;
@@ -119,11 +119,12 @@ export function ChampMotDePasse({ id, libelle, visible, onVisible, refChamp, ...
 // ─── Aide ───────────────────────────────────────────────────────────────────
 // Des réponses vraies : une ligne se touche quand un écran existe derrière.
 export const AIDE = {
-  etablissement: { Icone: Store, titre: "Identifiant de l'établissement", texte: "Demandez l'identifiant et le mot de passe à votre responsable. Ils se créent dans Réglages, Comptes, Établissement." },
-  deconnecter: { Icone: Store, titre: "Déconnecter l'établissement", texte: "Un responsable se connecte avec son compte personnel, puis ouvre Réglages, Comptes, Établissement." },
-  pinOublie: { Icone: LockKeyhole, titre: 'Code PIN oublié', texte: "Demandez un nouveau code d'invitation à votre responsable." },
-  compte: { Icone: UserPlus, titre: 'Pas encore de compte', texte: 'Les comptes sont créés par le consultant. Demandez le vôtre à votre responsable.' },
-  confidentialite: { Icone: FileText, titre: 'Confidentialité', texte: "Les données gardées par l'app et vos droits.", href: '/confidentialite/' },
+  etablissement: { Icone: Store, titre: "Identifiant de l’établissement", texte: "Demandez vos identifiants au responsable. Il peut les créer dans Réglages › Comptes › Établissement." },
+  deconnecter: { Icone: Store, titre: "Déconnecter l'établissement", texte: "Avec votre compte personnel de responsable, ouvrez Réglages › Comptes › Établissement." },
+  pinOublie: { Icone: LockKeyhole, titre: 'Code PIN oublié', texte: "Demandez un nouveau code d’invitation à votre responsable." },
+  // titre-libre : formulation validée par Jérémy, 24.12.2026.
+  compte: { Icone: UserPlus, titre: 'Vous n’avez pas encore de compte ?', texte: 'Votre responsable peut demander au consultant de créer votre compte.' },
+  confidentialite: { Icone: FileText, titre: 'Confidentialité', texte: "Découvrez vos droits et les données que Jouanet conserve.", href: '/confidentialite/' },
 };
 
 export function AideConnexion({ lignes }) {

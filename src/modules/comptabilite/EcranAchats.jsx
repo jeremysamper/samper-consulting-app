@@ -17,7 +17,7 @@ export default function EcranAchats({ s, etat, onManque, onAchats = null }) {
   const fournisseurs = React.useMemo(() => parFournisseur(m.liste || []), [m.liste]);
 
   if (etat === 'loading') return <p className="phrase">Chargement…</p>;
-  if (etat === 'error') return <p className="phrase" data-ton="danger">Lecture des factures impossible pour l'instant. Nouvel essai en cours.</p>;
+  if (etat === 'error') return <p className="phrase" data-ton="danger">Nous n’avons pas pu récupérer les factures pour l’instant. Nouvel essai en cours.</p>;
 
   const verifier = [
     m.sansHt > 0 && {
@@ -40,9 +40,9 @@ export default function EcranAchats({ s, etat, onManque, onAchats = null }) {
 
   return (
     <div className="pile">
-      {!m.factures && <p className="phrase">Aucune facture d'achat datée de cette période.</p>}
+      {!m.factures && <p className="phrase">Vous n’avez aucune facture d’achat datée de cette période.</p>}
       <BandeauGestes titre="À vérifier" data-a-verifier="" lignes={verifier} />
-      {s.doublons.length > 0 && <p className="phrase">Une facture et une charge fixe identiques comptent deux fois. Gardez l&apos;une des deux.</p>}
+      {s.doublons.length > 0 && <p className="phrase">Une facture et une charge fixe identiques comptent deux fois. Gardez l’une des deux.</p>}
       {fournisseurs.length > 0 && (
         <GroupeListe titre="Par fournisseur" data-par-fournisseur="">
           {fournisseurs.map(f => (

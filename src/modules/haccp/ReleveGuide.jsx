@@ -64,12 +64,12 @@ export default function ReleveGuide({
     try {
       const { lireAfficheur } = await import('../../services/aiService.js');
       const r = await lireAfficheur(file);
-      if (r.valeur == null) { notify("L'afficheur n'a pas pu être lu. Tapez la valeur.", 'warning'); return; }
+      if (r.valeur == null) { notify("Nous n’avons pas pu lire l’afficheur. Vous pouvez saisir la valeur à la main.", 'warning'); return; }
       onLigne(zoneId, { valeur: String(r.valeur) });
       inscrireGeste(etabId, 'releve_photo');
-      notify(r.confiance === 'haute' ? 'Valeur lue. Vérifiez-la, puis enregistrez.' : "Valeur lue, à vérifier sur l'afficheur avant d'enregistrer.", 'info');
+      notify(r.confiance === 'haute' ? 'Valeur lue. Vérifiez-la, puis enregistrez.' : "Valeur lue, à vérifier sur l’afficheur avant d’enregistrer.", 'info');
     } catch {
-      notify("La lecture de la photo n'a pas abouti. Tapez la valeur.", 'warning');
+      notify("La lecture de la photo n’a pas abouti. Tapez la valeur.", 'warning');
     } finally {
       setLecture(null);
     }
@@ -124,7 +124,7 @@ export default function ReleveGuide({
       <span id="haccp-temperature-de" hidden>Température de</span>
       <p className="phrase">
         <span>Tapez la température lue sur chaque appareil.</span>{' '}
-        <span className="couleur-sous">Une ligne vide n'est pas enregistrée.</span>
+        <span className="couleur-sous">Une ligne vide n’est pas enregistrée.</span>
       </p>
 
       <div className="hr-liste">
@@ -148,7 +148,7 @@ export default function ReleveGuide({
                 <div className="hr-etat" role="status">
                   {etat === 'ok' ? <Etat ton="success">Enregistré</Etat>
                     : etat === 'attente' ? <Etat>Gardé sur cet appareil.</Etat>
-                      : etat === 'echec' ? <Etat ton="danger">Pas enregistré. Réessayez.</Etat>
+                      : etat === 'echec' ? <Etat ton="danger">Vos modifications n’ont pas été enregistrées. Réessayez dans un instant.</Etat>
                         : verdict?.ton === 'ok' ? <Etat ton="success">Bon</Etat>
                           : d && <>Déjà relevé à <span data-no-translate="">{String(d.heure).slice(0, 5)}</span> : <Mesure valeur={d.valeur} unite={z.unite || '°C'} /></>}
                 </div>
@@ -175,8 +175,8 @@ export default function ReleveGuide({
                   className="picto"
                   disabled={fige || lecture === z.id}
                   onClick={() => ouvrirPhoto(z.id)}
-                  aria-label={lecture === z.id ? 'Lecture de la photo en cours' : "Lire l'afficheur en photo"}
-                  title="Lire l'afficheur en photo"
+                  aria-label={lecture === z.id ? 'Lecture de la photo en cours' : "Lire l’afficheur en photo"}
+                  title="Lire l’afficheur en photo"
                   data-haccp-photo=""
                 >
                   <Camera size={20} strokeWidth={1.75} aria-hidden="true" />

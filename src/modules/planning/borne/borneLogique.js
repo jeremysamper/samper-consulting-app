@@ -12,14 +12,14 @@ export const LONGUEUR_CODE = 4;
 
 // Le message que montre l'app quand le pointage se fait à la borne. C'est le
 // même texte que la base renvoie (raise exception ... hint 'borne_seulement').
-export const MESSAGE_BORNE = "Le pointage se fait à la borne de l'établissement.";
+export const MESSAGE_BORNE = "Vous pouvez pointer sur la borne de votre établissement.";
 
 // Refus de la base pour cause de borne seulement (pointer_arrivee,
 // pointer_depart, pointer_hors_planning, pointer_offline).
 export function estRefusBorne(err) {
   if (!err) return false;
   if (err.hint === 'borne_seulement') return true;
-  return /borne de l.établissement/.test(String(err.message || err));
+  return /borne de (l.|votre )établissement/.test(String(err.message || err));
 }
 
 // ── Pavé ─────────────────────────────────────────────────────────────────────
@@ -49,7 +49,7 @@ const minutes = (secondes) => Math.max(1, Math.ceil(Number(secondes || 0) / 60))
 //   oublier vrai quand la borne n'est plus reconnue (jeton à effacer)
 export function lireReponse(r) {
   if (!r || typeof r !== 'object') {
-    return { ton: 'erreur', titre: 'Pointage non enregistré', detail: 'Réessayez dans un instant.' };
+    return { ton: 'erreur', titre: 'Nous n’avons pas pu enregistrer le pointage.', detail: 'Réessayez dans un instant.' };
   }
   const nom = nomComplet(r);
   const heure = typeof r.heure === 'string' ? r.heure : '';
@@ -71,21 +71,21 @@ export function lireReponse(r) {
     case 'code_faux': {
       const n = Number(r.restants);
       return Number.isFinite(n) && n > 0
-        ? { ton: 'erreur', titre: 'Code inconnu', detail: 'Essais restants avant une pause :', valeur: String(n) }
-        : { ton: 'erreur', titre: 'Code inconnu', detail: 'La borne attend maintenant quelques minutes.' };
+        ? { ton: 'erreur', titre: 'Nous n’avons pas reconnu ce code.', detail: 'Essais restants avant une pause :', valeur: String(n) }
+        : { ton: 'erreur', titre: 'Nous n’avons pas reconnu ce code.', detail: 'La borne attend maintenant quelques minutes.' };
     }
     case 'attente':
       return { ton: 'erreur', titre: "Trop d'essais", detail: 'Réessayez dans', valeur: `${minutes(r.secondes)} min`, attenteSecondes: Number(r.secondes) || 300 };
     case 'revoquee':
-      return { ton: 'erreur', titre: 'Borne révoquée', detail: "Demandez à la direction de déclarer à nouveau l'appareil.", oublier: true };
+      return { ton: 'erreur', titre: 'Borne révoquée', detail: "Demandez à la direction de déclarer à nouveau l’appareil.", oublier: true };
     case 'borne_inconnue':
-      return { ton: 'erreur', titre: "Borne non reconnue", detail: "Demandez à la direction de déclarer à nouveau l'appareil.", oublier: true };
+      return { ton: 'erreur', titre: "Borne non reconnue", detail: "Demandez à la direction de déclarer à nouveau l’appareil.", oublier: true };
     case 'hors_fenetre':
       return { ton: 'erreur', titre: 'Pointage trop ancien', detail: 'Il ne peut plus être enregistré. Prévenez la direction.' };
     case 'hors_ligne':
       return { ton: 'info', titre: 'Pointage gardé sur la borne', detail: 'Il partira dès le retour du réseau.' };
     default:
-      return { ton: 'erreur', titre: 'Pointage non enregistré', detail: 'Réessayez dans un instant.' };
+      return { ton: 'erreur', titre: 'Nous n’avons pas pu enregistrer le pointage.', detail: 'Réessayez dans un instant.' };
   }
 }
 
@@ -126,8 +126,8 @@ export function messageChoixCode(r) {
     case 'format': return { ok: false, texte: 'Le code compte 4 chiffres.' };
     case 'trop_simple': return { ok: false, texte: 'Ce code est trop facile à deviner. Choisissez-en un autre.' };
     case 'indisponible': return { ok: false, texte: 'Ce code ne peut pas être retenu. Choisissez-en un autre.' };
-    case 'attente': return { ok: false, texte: "Trop d'essais. Réessayez dans une heure." };
-    default: return { ok: false, texte: "L'enregistrement a échoué. Réessayez." };
+    case 'attente': return { ok: false, texte: "Vous avez atteint la limite d’essais. Vous pourrez réessayer dans une heure." };
+    default: return { ok: false, texte: "Vos modifications n’ont pas été enregistrées. Réessayez dans un instant." };
   }
 }
 

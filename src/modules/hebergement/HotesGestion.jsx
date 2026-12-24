@@ -42,7 +42,7 @@ export function HoteForm({ hote, nomInitial, hotes, resaClients, spaClients, onC
 
   const enregistrer = async () => {
     setErreur('');
-    if (!`${f.prenom}${f.nom}`.trim()) { setErreur('Le nom ou le prénom est obligatoire.'); return; }
+    if (!`${f.prenom}${f.nom}`.trim()) { setErreur('Indiquez au moins le nom ou le prénom.'); return; }
     setEnCours(true);
     const valeurs = {
       prenom: f.prenom.trim() || null, nom: f.nom.trim() || null, email: f.email.trim() || null, telephone: f.telephone.trim() || null,
@@ -53,7 +53,7 @@ export function HoteForm({ hote, nomInitial, hotes, resaClients, spaClients, onC
     const res = hote ? await hotes.modifier(hote.id, valeurs) : await hotes.inserer(valeurs);
     setEnCours(false);
     if (res.error) { setErreur(res.error); return; }
-    notify(hote ? 'Fiche hôte modifiée.' : 'Fiche hôte créée.', 'success');
+    notify(hote ? 'La fiche hôte a été modifiée.' : 'La fiche hôte a été créée.', 'success');
     onEnregistre?.(res.data);
     onClose();
   };
@@ -101,7 +101,7 @@ export function HoteForm({ hote, nomInitial, hotes, resaClients, spaClients, onC
         </Champ>
       </div>
       <Case checked={!!f.vip} onChange={coche('vip')}>Hôte VIP (attention particulière)</Case>
-      <Case checked={!!f.consentementMarketing} onChange={coche('consentementMarketing')}>Accepte de recevoir nos actualités (consentement daté à l'enregistrement)</Case>
+      <Case checked={!!f.consentementMarketing} onChange={coche('consentementMarketing')}>Accepte de recevoir nos actualités (consentement daté à l’enregistrement)</Case>
       {hote && (
         <Case checked={!!f.archive} onChange={coche('archive')}>Fiche archivée</Case>
       )}
@@ -155,7 +155,7 @@ export function HoteFiche({ hote: ho, sejours, demandes, resaClients, spaClients
       </div>
       <div>
         <div style={h.sousTitre}><span>Séjours</span> <span>{mesSejours.length}</span></div>
-        {!mesSejours.length && <div style={h.detail}>Aucun séjour relié à cette fiche.</div>}
+        {!mesSejours.length && <div style={h.detail}>Vous n’avez pas encore relié de séjour à cette fiche.</div>}
         {mesSejours.map((s) => (
           <button key={s.id} type="button" className="hotel-ligne" style={{ ...h.ligne, minHeight: 48, marginTop: 6 }} onClick={() => onOuvrirSejour?.(s)}>
             <span style={h.ligneGauche}>
@@ -205,8 +205,8 @@ export default function HotesGestion({ hotes, sejours, demandes, resaClients, sp
           </Btn>
         )}
       </div>
-      {hotes.status === 'absent' && <Vide>Le fichier des hôtes n'est pas encore activé sur la base de données.</Vide>}
-      {hotes.status === 'ready' && !liste.length && <Vide>Aucune fiche hôte pour l'instant.</Vide>}
+      {hotes.status === 'absent' && <Vide>Le fichier des hôtes n’est pas encore activé sur la base de données.</Vide>}
+      {hotes.status === 'ready' && !liste.length && <Vide>Vous n’avez aucune fiche hôte pour l’instant.</Vide>}
       {liste.length > 0 && (
         <Liste>
           {liste.map((ho) => (
@@ -234,7 +234,7 @@ export default function HotesGestion({ hotes, sejours, demandes, resaClients, sp
           hote={fiche} sejours={sejours} demandes={demandes} resaClients={resaClients} spaClients={spaClients} chambres={chambres}
           peutGerer={peutGerer} peutSupprimer={peutSupprimer}
           onModifier={() => setForm({ hote: fiche })}
-          onSupprimer={async () => { const r = await hotes.supprimer(fiche.id); if (r.error) notify(r.error, 'error'); else { notify('Fiche supprimée.', 'success'); setFicheId(null); } }}
+          onSupprimer={async () => { const r = await hotes.supprimer(fiche.id); if (r.error) notify(r.error, 'error'); else { notify('La fiche a été supprimée.', 'success'); setFicheId(null); } }}
           onOuvrirSejour={(s) => { setFicheId(null); onOuvrirSejour?.(s); }}
           onClose={() => setFicheId(null)}
         />

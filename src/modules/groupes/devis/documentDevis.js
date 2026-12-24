@@ -180,7 +180,7 @@ export function payloadDevisV2(devis, {
     acompte: tranches ? { libelle: `Acompte demandé, ${String(pct).replace('.', ',')} %`, montant: tranches[0].montant, solde: tranches[1].montant } : null,
     options,
     conditions: devis.conditions || reglages?.conditions || '',
-    validite: devis.valideJusqu ? `Ce devis est valable jusqu'au ${dateFr(devis.valideJusqu)}.` : '',
+    validite: devis.valideJusqu ? `Ce devis est valable jusqu’au ${dateFr(devis.valideJusqu)}.` : '',
     notesClient: String(complet.notesClient || '').trim(),
   };
 }

@@ -127,14 +127,14 @@ export default function LecteurBon({ onCode, enCours = false }) {
       {(camera === 'refusee' || camera === 'absente') && (
         <div style={st.repli}>
           <p style={st.aide}>{camera === 'refusee'
-            ? "La caméra n'est pas permise sur cet appareil. Prenez le bon en photo, ou tapez son code."
-            : "Pas de caméra disponible. Prenez le bon en photo, ou tapez son code."}</p>
+            ? "La caméra n’est pas permise sur cet appareil. Prenez le bon en photo, ou tapez son code."
+            : "La caméra n’est pas disponible. Vous pouvez prendre le bon en photo ou saisir son code."}</p>
           <label className="caisse-photo-bon">
             <Camera size={18} strokeWidth={1.75} aria-hidden="true" />
             <span>Prendre le bon en photo</span>
             <input type="file" accept="image/*" capture="environment" style={st.masque} onChange={(e) => lirePhoto(e.target.files?.[0])} />
           </label>
-          {photoIllisible && <p style={{ ...st.aide, color: 'var(--warning-text)' }} role="alert">Le QR ne se lit pas sur cette photo. Rapprochez-vous, ou tapez le code.</p>}
+          {photoIllisible && <p style={{ ...st.aide, color: 'var(--warning-text)' }} role="alert">Nous n’avons pas pu lire le QR code sur cette photo. Rapprochez-vous ou saisissez le code.</p>}
         </div>
       )}
       <form

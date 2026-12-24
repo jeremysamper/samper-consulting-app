@@ -34,28 +34,28 @@ export function versMot(texte) {
 // Rend { href, domaine } ou { erreur }.
 export function lireDestination(saisie) {
   const brut = String(saisie || '').trim();
-  if (!brut) return { erreur: "Saisissez l'adresse de destination." };
-  if (/\s/.test(brut)) return { erreur: "L'adresse ne doit contenir aucun espace." };
+  if (!brut) return { erreur: "Saisissez l’adresse de destination." };
+  if (/\s/.test(brut)) return { erreur: "Retirez les espaces de l’adresse." };
   if (!/^https:\/\//i.test(brut)) {
     return { erreur: /^http:\/\//i.test(brut)
-      ? "L'adresse doit commencer par https:// : une adresse en http:// n'est pas sûre."
-      : "L'adresse doit commencer par https://." };
+      ? "Commencez votre adresse par https://. Une adresse en http:// n’est pas sécurisée."
+      : "Indiquez une adresse qui commence par https://." };
   }
   let u;
   try {
     u = new URL(brut);
   } catch {
-    return { erreur: "Cette adresse n'est pas valable." };
+    return { erreur: "Cette adresse n’est pas valable." };
   }
   if (u.username || u.password || /^https:\/\/[^/?#]*@/i.test(brut)) {
-    return { erreur: "L'adresse ne doit pas contenir d'identifiant avant le domaine." };
+    return { erreur: "Retirez l’identifiant placé avant le nom de domaine dans l’adresse." };
   }
   if (!u.hostname || !/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/i.test(u.hostname)) {
-    return { erreur: "Le domaine de l'adresse n'est pas valable." };
+    return { erreur: "Le domaine de l’adresse n’est pas valable." };
   }
   const href = u.href;
-  if (href.length > 500) return { erreur: "L'adresse est trop longue : 500 caractères au plus." };
-  if (!/^[!-~]+$/.test(href) || href.includes('\\')) return { erreur: "Cette adresse n'est pas valable." };
+  if (href.length > 500) return { erreur: "Raccourcissez votre adresse à 500 caractères maximum." };
+  if (!/^[!-~]+$/.test(href) || href.includes('\\')) return { erreur: "Cette adresse n’est pas valable." };
   return { href, domaine: u.hostname };
 }
 
@@ -74,10 +74,10 @@ export function etatLien(lien) {
 // Message d'une écriture refusée, d'après le code de la base.
 export function messageRefus(erreur) {
   const code = erreur?.code;
-  if (code === '23514') return "La base a refusé cette valeur. Vérifiez l'adresse (https://, sans espace) ou le nom.";
+  if (code === '23514') return "Valeur non enregistrée. Vérifiez le nom et l’adresse. L’adresse doit commencer par https:// et ne contenir aucun espace.";
   if (code === '23505') return 'Ce mot est déjà pris. Choisissez-en un autre.';
-  if (code === '42501') return "Vous n'avez pas le droit de faire ce changement.";
-  return "L'enregistrement n'a pas abouti. Vérifiez la connexion puis réessayez.";
+  if (code === '42501') return "Votre profil ne vous permet pas de faire ce changement.";
+  return "L’enregistrement n’a pas abouti. Vérifiez votre connexion puis réessayez.";
 }
 
 // Résumé lisible d'une ligne d'historique.
@@ -158,7 +158,7 @@ export function morceauxHistorique(ligne) {
     changes.push([{ t: 'Destination :' }, ...morceauDestination(avant), { t: 'vers' }, ...morceauDestination(apres)]);
   }
   if (avant.nom !== apres.nom) changes.push([{ t: 'Nom :' }, { d: avant.nom }, { t: 'vers' }, { d: apres.nom }]);
-  if (avant.actif !== apres.actif) changes.push([{ t: apres.actif ? 'Lien réactivé' : 'Lien désactivé' }]);
+  if (avant.actif !== apres.actif) changes.push([{ t: apres.actif ? 'Le lien a été réactivé.' : 'Le lien a été désactivé.' }]);
   // Les lignes écrites avant la maintenance n'ont pas la clé : absente vaut faux.
   if (Boolean(avant.maintenance) !== Boolean(apres.maintenance)) changes.push([{ t: apres.maintenance ? 'Mise en maintenance' : 'Fin de la maintenance' }]);
   return changes.length ? changes : [[{ t: 'Modification' }]];
@@ -204,4 +204,4 @@ export function resumePassages(lignes, liens, { debut, fin, pas }, tranches) {
   };
 }
 
-export const PHRASE_PASSAGES = "Un passage vers la réservation n'est pas une réservation.";
+export const PHRASE_PASSAGES = "Un passage vers la réservation n’est pas une réservation.";

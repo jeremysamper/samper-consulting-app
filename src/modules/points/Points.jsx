@@ -52,7 +52,7 @@ export default function Points({ user, etablissement, permissions = null }) {
           <BoutonRegler section="points" user={user} etablissement={etablissement} style={{ marginLeft: 'auto' }} />
         </div>
         {!etat.actif && (
-          <p className="phrase" data-ton="warning" role="status">Points éteints pour cet établissement. Activez-les dans Réglages.</p>
+          <p className="phrase" data-ton="warning" role="status">Les points sont désactivés. Vous pouvez les activer dans Réglages.</p>
         )}
         {courant === 'moi' ? mesPoints : <GestionPoints key={`${etabId}-${courant}`} onglet={courant} user={user} etablissement={etablissement} etat={etat} onOnglet={setOnglet} />}
       </>

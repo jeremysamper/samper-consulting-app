@@ -75,7 +75,7 @@ export default function AccueilInventaire({
       // Les zones comptées rapportent à la validation de l'inventaire.
       pastille: <PastillePoints n={pastilles.pastille('comptage_zone', { perimetre: perimetreActif })} aide="versés à la validation" />,
       etat: !dernier
-        ? <>aucun inventaire</>
+        ? <>Vous n’avez pas encore d’inventaire.</>
         : dernier.statut !== 'validé'
           ? <><span data-no-translate>{perimetreActif}</span> : <span>{lignes.filter(estCompte).length}</span> / <span>{lignes.length}</span> comptés</>
           : <>dernier inventaire validé le <span>{dateCH(dernier.date)}</span></>,
@@ -85,14 +85,14 @@ export default function AccueilInventaire({
       pastille: <PastillePoints n={pastilles.pastille('facture_achat')} />,
       etat: bonsACompleter
         ? <><span>{bonsACompleter}</span> {bonsACompleter > 1 ? 'bons à compléter' : 'bon à compléter'}</>
-        : dernierBon?.dateDocument ? <>dernier bon le <span>{dateCH(dernierBon.dateDocument)}</span></> : <>aucun bon</>,
+        : dernierBon?.dateDocument ? <>dernier bon le <span>{dateCH(dernierBon.dateDocument)}</span></> : <>Vous n’avez pas de bon.</>,
     },
     {
       id: 'facture', Icone: Receipt, libelle: 'Facture reçue', onClick: () => onImport('facture'),
       pastille: <PastillePoints n={pastilles.pastille('facture_achat')} />,
       etat: facturesACompleter
         ? <><span>{facturesACompleter}</span> {facturesACompleter > 1 ? 'factures à compléter' : 'facture à compléter'}</>
-        : derniereFacture?.dateDocument ? <>dernière facture le <span>{dateCH(derniereFacture.dateDocument)}</span></> : <>aucune facture</>,
+        : derniereFacture?.dateDocument ? <>dernière facture le <span>{dateCH(derniereFacture.dateDocument)}</span></> : <>Vous n’avez pas de facture.</>,
     },
     {
       id: 'reglement', Icone: Banknote, libelle: 'Régler les factures', onClick: onReglement, visible: canRegler,
@@ -101,13 +101,13 @@ export default function AccueilInventaire({
           <span>{totaux.aRegler.n}</span> {totaux.aRegler.n > 1 ? 'factures à régler' : 'facture à régler'}
           {totaux.enRetard.n ? <>, <span>{totaux.enRetard.n}</span> en retard</> : null}
         </>
-        : !trierDocuments(docs).factures.length ? <>aucune facture enregistrée</> : <>tout est réglé</>,
+        : !trierDocuments(docs).factures.length ? <>Vous n’avez pas encore enregistré de facture.</> : <>tout est réglé</>,
     },
     {
       id: 'echeances', Icone: CalendarClock, libelle: 'Échéances', onClick: onEcheances, visible: canRegler,
       etat: !echeances ? null : enRetard
         ? <><span>{enRetard}</span> {enRetard > 1 ? 'factures en retard' : 'facture en retard'}</>
-        : prochaine ? <>prochaine le <span>{dateCH(prochaine)}</span></> : <>aucune échéance à venir</>,
+        : prochaine ? <>prochaine le <span>{dateCH(prochaine)}</span></> : <>Vous n’avez aucune échéance à venir.</>,
     },
     {
       // Hausses de prix fournisseur (haussesPrixDonnees.js) : même droit que
@@ -115,12 +115,12 @@ export default function AccueilInventaire({
       id: 'hausses', Icone: TrendingUp, libelle: 'Hausses de prix', onClick: onHausses, visible: canRegler && !!onHausses,
       etat: haussesAVoir == null ? null : haussesAVoir
         ? <><span>{haussesAVoir}</span> <span>{haussesAVoir > 1 ? 'hausses à voir' : 'hausse à voir'}</span></>
-        : <>aucune hausse à voir</>,
+        : <>Vous n’avez pas de hausse de prix à vérifier.</>,
     },
     {
       id: 'ecarts', Icone: ChartColumn, libelle: 'Écarts et documents', onClick: onEcarts,
       etat: !inv
-        ? <>aucun inventaire</>
+        ? <>Vous n’avez pas encore d’inventaire.</>
         : inv.statut === 'validé'
           ? <>inventaire du <span>{dateCH(inv.date)}</span>, validé</>
           : <>inventaire du <span>{dateCH(inv.date)}</span>, en cours</>,
@@ -161,7 +161,7 @@ export default function AccueilInventaire({
       {aVerifier.length > 0 && (
         <div className="bandeau-alerte" data-bandeau-dates="">
           <span>
-            <span>{aVerifier.length}</span> <span>{aVerifier.length > 1 ? 'dates à vérifier' : 'date à vérifier'}</span>. <span>Factures datées de plus d&apos;un an avant leur enregistrement : vérifiez l&apos;année.</span>
+            <span>{aVerifier.length}</span> <span>{aVerifier.length > 1 ? 'dates à vérifier' : 'date à vérifier'}</span>. <span>Factures datées de plus d’un an avant leur enregistrement : vérifiez l’année.</span>
           </span>
           <Btn onClick={() => onVerifierDates(aVerifier.map(d => d.id))}>Vérifier ces dates</Btn>
         </div>
@@ -174,7 +174,7 @@ export default function AccueilInventaire({
           <div style={st.choix}>
             {perimetres.map((nom) => {
               const d = (pilesParPerimetre.get(nom) || [])[0];
-              const detail = !d ? 'aucun inventaire'
+              const detail = !d ? 'Vous n’avez pas encore d’inventaire.'
                 : d.statut !== 'validé' ? `en cours, ${(d.lignes || []).filter(estCompte).length} / ${(d.lignes || []).length} comptés`
                   : `dernier validé le ${dateCH(d.date)}`;
               return (
@@ -187,7 +187,7 @@ export default function AccueilInventaire({
                 />
               );
             })}
-            <Choix titre="Nouveau périmètre" detail="Une autre pile d'inventaires : cave, matériel, consommables…" onClick={() => { fermer(); onNouveauPerimetre(); }} />
+            <Choix titre="Nouveau périmètre" detail="Une autre pile d’inventaires : cave, matériel, consommables…" onClick={() => { fermer(); onNouveauPerimetre(); }} />
           </div>
         </Fenetre>
       )}

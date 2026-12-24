@@ -111,7 +111,7 @@ export default function PlatsARelier({ menus, plats, recettes, enregistrerPlusie
           </span>
         )}
       >
-        {!visibles.length && <p>{recherche ? 'Aucun plat ne correspond.' : 'Tous les plats des menus sont reliés à une fiche.'}</p>}
+        {!visibles.length && <p>{recherche ? 'Nous n’avons trouvé aucun plat qui corresponde à votre recherche.' : 'Tous les plats des menus sont reliés à une fiche.'}</p>}
         {visibles.map((e) => (
           <Rangee
             key={e.cle} titre={e.libelle}
@@ -133,7 +133,7 @@ export default function PlatsARelier({ menus, plats, recettes, enregistrerPlusie
         ))}
       </GroupeListe>
       <Precisions titre="Effets de la liaison">
-        <p>Un plat relié entre dans la liste de courses et ses allergènes sont vérifiés. La liaison vaut pour tous les menus.</p>
+        <p>Reliez le plat pour l’ajouter aux courses et vérifier ses allergènes. Ce lien vaut pour tous vos menus.</p>
       </Precisions>
     </>
   );

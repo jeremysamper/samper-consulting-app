@@ -21,8 +21,8 @@ export default function FenetreUnite({ nom, onChoisir, onAnnuler }) {
       pied={<Btn onClick={() => onAnnuler()}>Annuler</Btn>}
     >
       <p className="phrase" style={{ paddingTop: 0, color: 'var(--text)' }}>
-        <span>Le produit</span> « <N>{nom}</N> » <span>n'est pas dans le catalogue.</span>
-        {' '}<span>Choisissez l'unité dans laquelle il sera compté.</span>
+        <span>Le produit</span> « <N>{nom}</N> » <span>n’est pas dans le catalogue.</span>
+        {' '}<span>Choisissez l’unité dans laquelle il sera compté.</span>
       </p>
       <div role="group" aria-label="Unités" className="touches" style={{ '--n': 4 }}>
         {UNITES_INVENTAIRE.map(u => (

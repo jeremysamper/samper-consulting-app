@@ -72,7 +72,7 @@ export default function PremiereConfiguration({ user, etablissement, neuf, onFer
   const reculer = () => (index > 0 ? aller(ETAPES_PARCOURS[index - 1].id) : onFermer());
   useBackLayer(pret, reculer, `premiere-config-${etape}`);
 
-  if (!pret) return <div className="pc-page"><p className="pc-aide" aria-live="polite">Chargement de la configuration…</p></div>;
+  if (!pret) return <div className="pc-page"><p className="pc-aide" aria-live="polite">Nous chargeons la configuration…</p></div>;
 
   const valide = etapeValide(b, etape);
   const suivante = ETAPES_PARCOURS[index + 1]?.id;
@@ -81,7 +81,7 @@ export default function PremiereConfiguration({ user, etablissement, neuf, onFer
     const r = await parcours.confirmer(options);
     if (!r) return;
     if (b.maison.langue) setLang(b.maison.langue);
-    notify(r.enAttente.length ? 'La configuration est enregistrée. Les modules à allumer attendent votre consultant.' : 'La configuration est enregistrée.', 'success');
+    notify(r.enAttente.length ? 'Vos choix sont enregistrés. Votre consultant doit encore activer ces modules.' : 'Vos réglages sont enregistrés.', 'success');
     onFini(idPageEspace(departDe(b, vue, user, etablissement)));
   };
 
@@ -116,7 +116,7 @@ export default function PremiereConfiguration({ user, etablissement, neuf, onFer
 
         {etat.conflit && (
           <div className="pc-alerte" role="alert">
-            <span>Ces réglages ont changé sur un autre poste. Relisez-les, puis confirmez.</span>
+            <span>Quelqu’un a modifié ces réglages sur un autre poste. Vérifiez-les avant de confirmer.</span>
             <Btn small onClick={parcours.relire}>Relire les changements</Btn>
           </div>
         )}
@@ -134,10 +134,10 @@ export default function PremiereConfiguration({ user, etablissement, neuf, onFer
 }
 
 const TITRES = {
-  maison: { titre: 'Établissement', aide: 'Vérifiez ces informations. Elles restent modifiables dans Réglages.' },
-  priorites: { titre: 'Priorités', aide: 'Trois priorités proposées selon votre établissement. Changez-les si besoin.' },
-  modules: { titre: 'Modules', aide: "Cochez les modules utiles à votre équipe. Décocher retire le raccourci, sans rien effacer." },
-  recapitulatif: { titre: 'Récapitulatif', aide: 'Relisez, puis confirmez.' },
+  maison: { titre: 'Établissement', aide: 'Vérifiez ces informations. Vous pourrez les modifier à tout moment dans Réglages.' },
+  priorites: { titre: 'Priorités', aide: 'Voici trois priorités adaptées à votre établissement. Vous pouvez les changer.' },
+  modules: { titre: 'Modules', aide: "Cochez les modules utiles. En décochant un module, vous masquez son raccourci. Vos données restent intactes." },
+  recapitulatif: { titre: 'Récapitulatif', aide: 'Relisez vos choix avant de confirmer.' },
 };
 
 function visiblesPour(role, vue, etablissement) {
@@ -179,7 +179,7 @@ function EtapeMaison({ b, changer, consultant }) {
         <input style={st.champ} value={m.style} onChange={(e) => poser({ style: e.target.value })} aria-labelledby="pc-style" placeholder="Ou écrivez le vôtre" />
       </div>
       <div className="pc-champs">
-        <label className="pc-champ"><span style={st.label}>Langue de l'app sur ce poste</span>
+        <label className="pc-champ"><span style={st.label}>Dans quelle langue souhaitez-vous utiliser Jouanet sur ce poste ?</span>
           <select style={st.champ} value={m.langue} onChange={choisir('langue')} data-no-translate>{LANGUES.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}</select>
         </label>
         <label className="pc-champ"><span style={st.label}>Devise</span>
@@ -189,8 +189,8 @@ function EtapeMaison({ b, changer, consultant }) {
           <select style={st.champ} value={m.fuseau} onChange={choisir('fuseau')} data-no-translate>{FUSEAUX.map((f) => <option key={f}>{f}</option>)}</select>
         </label>
       </div>
-      {(m.devise !== DEVISE_APP || m.fuseau !== FUSEAU_APP) && <p className="pc-aide">Pour l&apos;instant, l&apos;app affiche les francs suisses et l&apos;heure de Zurich. Votre choix est enregistré.</p>}
-      {!consultant && <p className="pc-aide">Votre consultant modifie le nom et le type. Vos corrections lui sont transmises.</p>}
+      {(m.devise !== DEVISE_APP || m.fuseau !== FUSEAU_APP) && <p className="pc-aide">Choix enregistré. Jouanet utilise encore le franc suisse et l’heure de Zurich.</p>}
+      {!consultant && <p className="pc-aide">Seul le consultant peut corriger le nom et le type d’établissement. Il a reçu vos demandes.</p>}
     </section>
   );
 }
@@ -273,8 +273,8 @@ function EtapePriorites({ b, vue, changer, etablissement }) {
           {questions.caisse && (
             <div className="pc-question"><h3 className="pc-sous-titre">Caisse</h3>
               <ChoixPilules label="Caisse" valeur={b.caisse} options={CAISSES} onChange={(caisse) => changer({ caisse })} />
-              {b.caisse === 'externe' && <p className="pc-aide">Vous gardez votre caisse. Reliez-la ensuite dans Réglages, Connexions.</p>}
-              {reliee && <p className="pc-aide">La caisse ou l&apos;écran de cuisine est déjà en service, sans changement.</p>}
+              {b.caisse === 'externe' && <p className="pc-aide">Vous pouvez garder votre caisse actuelle. Pour la connecter, ouvrez Réglages, puis Connexions.</p>}
+              {reliee && <p className="pc-aide">Votre caisse ou votre écran de cuisine fonctionne déjà. Rien ne change pour vous.</p>}
             </div>
           )}
         </section>
@@ -332,23 +332,23 @@ function EtapeModules({ b, vue, changer, etablissement, consultant }) {
             })}
           </Categorie>
         ))}
-        {!liste.length && <p className="pc-aide pc-note">Aucun module ne correspond à votre recherche.</p>}
+        {!liste.length && <p className="pc-aide pc-note">Aucun module ne correspond à votre recherche. Essayez un autre mot.</p>}
         {!recherche && autres > 0 && (
           <div className="pc-note"><button type="button" className="pc-lien" aria-expanded={tous} onClick={() => setTous((t) => !t)}><ChevronDown size={16} aria-hidden="true" /> {tous ? <span>Moins de modules</span> : <><span>Autres modules</span> <span data-no-translate>({autres})</span></>}</button></div>
         )}
-        {aAllumer.length > 0 && <p className="pc-aide pc-note"><span>{consultant ? 'Seront allumés à la confirmation :' : 'À activer par le consultant :'}</span> <Noms ids={aAllumer} nom={nom} />.</p>}
-        {decoches.length > 0 && <p className="pc-aide pc-note" role="status"><span>Sans raccourci, mais toujours activés :</span> <Noms ids={decoches} nom={nom} />. <span>La recherche les ouvre.</span></p>}
+        {aAllumer.length > 0 && <p className="pc-aide pc-note"><span>{consultant ? 'Dès que vous aurez confirmé, vous pourrez utiliser les modules suivants.' : 'Votre consultant pourra activer les modules suivants.'}</span> <Noms ids={aAllumer} nom={nom} />.</p>}
+        {decoches.length > 0 && <p className="pc-aide pc-note" role="status"><span>Vous pouvez toujours ouvrir ces modules avec la recherche, même sans raccourci. Ils restent actifs</span> (<Noms ids={decoches} nom={nom} />).</p>}
       </section>
 
       <section className="pc-section">
-        <Depli titre="Ranger les modules dans les espaces" aide="Déjà rangés. Un module peut figurer dans plusieurs espaces.">
+        <Depli titre="Ranger les modules dans les espaces" aide="Vos modules sont prêts. Un même module peut apparaître dans plusieurs espaces.">
           <EditeurEspaces
             groupes={vue.groupes} depart={vue.groupes} items={MODULES_A_RANGER.filter((i) => retenus.has(i.id))}
             getLabel={(id) => nom(id)}
             onGroupes={(groupes) => changer({ groupes, choix: { ...b.choix, ...Object.fromEntries(vue.retenus.map((id) => [id, espacesDe(groupes, id).length > 0])) } })}
           />
         </Depli>
-        <Depli titre="Aperçu par métier" aide="Choisissez un métier pour voir ses espaces et ses modules.">
+        <Depli titre="Aperçu par métier" aide="Choisissez votre métier pour voir les espaces et les modules associés.">
           <ApercuEquipe vue={vue} etablissement={etablissement} nom={nom} />
         </Depli>
       </section>
@@ -382,8 +382,8 @@ function ApercuEquipe({ vue, etablissement, nom }) {
             <li key={e.id} className="pc-ligne pc-ligne--haut"><span className="pc-ligne-titre">{e.label}</span><span className="pc-aide pc-valeur"><Noms ids={e.pages.map((i) => i.id)} nom={nom} /></span></li>
           ))}
         </ul>
-      ) : <p className="pc-aide">Aucun espace pour ce métier. Messages et réglages restent accessibles.</p>}
-      <p className="pc-aide">Les droits se règlent dans Rôles et accès.</p>
+      ) : <p className="pc-aide">Aucun espace n’est prévu pour ce métier. Vous gardez accès aux messages et aux réglages.</p>}
+      <p className="pc-aide">Vous pouvez régler les droits de chacun dans Rôles et accès.</p>
     </>
   );
 }
@@ -419,7 +419,7 @@ function EtapeRecap({ b, vue, changer, aller, parcours, user, etablissement }) {
         <p className="pc-aide"><span data-no-translate>{m.nom}</span>, <span>{m.type}</span>{m.style ? <>, <span>{m.style}</span></> : null}, <span>{libellePays(m.pays)}</span>, <span data-no-translate>{m.devise}, {m.fuseau}</span></p>
       </Rubrique>
       <Rubrique titre="Priorités" onModifier={corriger('priorites')}>
-        <p className="pc-aide">{vue.priorites.length ? vue.priorites.map((p, i) => <React.Fragment key={p}>{i ? ', ' : ''}<span>{libellePriorite(p)}</span></React.Fragment>) : 'Modules choisis à la main'}</p>
+        <p className="pc-aide">{vue.priorites.length ? vue.priorites.map((p, i) => <React.Fragment key={p}>{i ? ', ' : ''}<span>{libellePriorite(p)}</span></React.Fragment>) : 'Modules que vous avez choisis'}</p>
       </Rubrique>
       <Rubrique titre="Modules" onModifier={corriger('modules')}>
         <ul className="pc-lignes">
@@ -429,7 +429,7 @@ function EtapeRecap({ b, vue, changer, aller, parcours, user, etablissement }) {
       <Rubrique titre="TVA et taxes">
         <p className="pc-aide">
           <span>Statut de TVA</span>{' : '}<span>{STATUTS_TVA.find((x) => x.id === v.statut)?.label}</span>{'. '}
-          {v.statut !== 'non_assujetti' && inconnus > 0 && <><span>Des taux restent à vérifier.</span>{' '}</>}
+          {v.statut !== 'non_assujetti' && inconnus > 0 && <><span>Il vous reste quelques taux à vérifier.</span>{' '}</>}
           <span>Vous pouvez y revenir plus tard dans Réglages.</span>
         </p>
         <div><button type="button" className="pc-puce" aria-expanded={taxesOuvertes} onClick={() => setTaxesOuvertes((o) => !o)}>{taxesOuvertes ? 'Fermer' : 'Régler maintenant'}</button></div>
@@ -439,16 +439,16 @@ function EtapeRecap({ b, vue, changer, aller, parcours, user, etablissement }) {
         <Rubrique titre="Espace ouvert au démarrage">
           <div className="pc-champ"><span style={st.label}>Pour la direction</span>
             <ChoixPilules label="Espace ouvert au démarrage" valeur={espaceDeDepart(monMenu, { maison: b.depart, role: user.role })} options={monMenu.espaces} onChange={(depart) => changer({ depart })} />
-            <p className="pc-aide">L'équipe arrive directement dans l'espace de son métier.</p>
+            <p className="pc-aide">Chaque membre de l’équipe arrive directement dans l’espace de son métier.</p>
           </div>
         </Rubrique>
       )}
       <Rubrique titre="Changements">
-        {!lignes.length && <p className="pc-aide">Rien ne change dans les menus.</p>}
+        {!lignes.length && <p className="pc-aide">Vos menus restent tels quels.</p>}
         <ul className="pc-lignes">
           {lignes.map((l) => (
             <li key={`${l.type}-${l.id || ''}`} className="pc-ligne pc-ligne--haut">
-              <span className="pc-ligne-titre">{{ espace: libelleEspace(l.id), activation: 'Modules activés', demande: 'À activer par le consultant' }[l.type]}</span>
+              <span className="pc-ligne-titre">{{ espace: libelleEspace(l.id), activation: 'Modules activés', demande: 'Votre consultant peut activer ce module.' }[l.type]}</span>
               <span className="pc-aide pc-valeur">
                 {(l.type === 'activation' || l.type === 'demande') && l.modules.map((cle, i) => <React.Fragment key={cle}>{i ? ', ' : ''}<span>{nom(navItems.find((x) => x.permKey === cle)?.id)}</span></React.Fragment>)}
                 {l.type === 'espace' && l.entres.length > 0 && <span className="pc-bloc"><span>Ajoutés :</span> <Noms ids={l.entres} nom={nom} /></span>}
@@ -457,7 +457,7 @@ function EtapeRecap({ b, vue, changer, aller, parcours, user, etablissement }) {
             </li>
           ))}
         </ul>
-        {perdus.length > 0 && <p className="pc-aide" role="status"><span>Sans raccourci, mais toujours activés :</span> <Noms ids={perdus} nom={nom} />. <span>La recherche les ouvre.</span></p>}
+        {perdus.length > 0 && <p className="pc-aide" role="status"><span>Vous pouvez toujours ouvrir ces modules avec la recherche, même sans raccourci. Ils restent actifs</span> (<Noms ids={perdus} nom={nom} />).</p>}
       </Rubrique>
     </section>
   );

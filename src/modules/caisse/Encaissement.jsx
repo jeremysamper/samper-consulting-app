@@ -257,7 +257,7 @@ export default function Encaissement({
 
   async function envoyer(paiements) {
     if (verrou.current) return;
-    if (manquesLegal.length) { notify('Coordonnées légales de la maison incomplètes : le ticket reste ouvert.', 'error'); return; }
+    if (manquesLegal.length) { notify('Le ticket reste ouvert. Complétez les informations légales de votre établissement pour encaisser.', 'error'); return; }
     if (sansReseau && reglageHorsLigne) { garder(paiements); return; }
     verrou.current = true;
     setEnCours(true);
@@ -292,7 +292,7 @@ export default function Encaissement({
     const verdict = peutEncaisserHorsLigne({ reglages, ticket, paiements, terminaux, lectureTpe, paiementEnRoute });
     const controle = preparerPaiements({ total, paiements, arrondiEspeces: reglages.arrondi_especes });
     if (!verdict.ok || !controle.complet || !userId) {
-      notify(verdict.raison || "La vente n'a pas pu être gardée sur cet appareil. Le ticket reste ouvert.", 'error');
+      notify(verdict.raison || "Nous n’avons pas pu enregistrer la vente sur cet appareil. Votre ticket reste ouvert.", 'error');
       return;
     }
     verrou.current = true;
@@ -307,7 +307,7 @@ export default function Encaissement({
     } catch (err) {
       console.error('[caisse] vente hors ligne non gardée', err);
       onEnvoi?.(null);
-      notify("La vente n'a pas pu être gardée sur cet appareil. Le ticket reste ouvert.", 'error');
+      notify("Nous n’avons pas pu enregistrer la vente sur cet appareil. Votre ticket reste ouvert.", 'error');
     } finally {
       verrou.current = false;
       setEnCours(false);
@@ -320,9 +320,9 @@ export default function Encaissement({
     setReport({ sejourId, chambreNumero, etat: 'envoi' });
     const { error } = await porterTicketSurNote(ticket.id, sejourId);
     if (error) {
-      notify(`Le ticket est encaissé. Il n'est pas encore sur la note de la chambre ${chambreNumero} : la réception le portera depuis Hébergement.`, 'warning');
+      notify(`Ticket encaissé. La réception doit encore l’ajouter à la note de la chambre ${chambreNumero} dans Hébergement.`, 'warning');
     } else {
-      notify('Le ticket est porté sur la note de la chambre.', 'success');
+      notify('Le ticket a bien été ajouté à la note de la chambre.', 'success');
     }
     if (monte.current) setReport({ sejourId, chambreNumero, etat: error ? 'echec' : 'ok' });
   }
@@ -380,7 +380,7 @@ export default function Encaissement({
         setPoses((courant) => courant.filter((x) => x.tpe !== p.tpe));
         notify('Paiement remboursé sur le terminal', 'success');
       } else {
-        notify('Le remboursement a échoué : il reste à faire sur le terminal.', 'warning');
+        notify('Nous n’avons pas pu effectuer le remboursement. Vous devez encore le faire sur le terminal.', 'warning');
       }
     } finally {
       setEnCours(false);
@@ -506,9 +506,9 @@ export default function Encaissement({
           {(report?.etat === 'echec' || (report?.etat === 'envoi' && report.essai)) && (
             <div style={st.horsLigne} data-cadre="" role="alert" data-caisse-report="echec">
               <span style={st.alerteTexte}>
-                <span>Le ticket est encaissé. Il n'est pas encore sur la note de la chambre</span>{' '}
+                <span>Ticket encaissé. La réception doit encore l’ajouter à la note de la chambre</span>{' '}
                 <span style={st.num} data-no-translate>{report.chambreNumero}</span>{' '}
-                <span>: la réception le portera depuis Hébergement.</span>
+                <span>dans Hébergement.</span>
               </span>
               <Btn variant="primary" disabled={report.etat === 'envoi'} onClick={() => reessayerReport(report)} style={st.btn44}>Réessayer</Btn>
             </div>
@@ -543,7 +543,7 @@ export default function Encaissement({
         {sansReseau && (!reglageHorsLigne || (!horsLigne && !verdictHorsLigne.raison)) && (
           <div style={st.horsLigne} data-cadre="" role="alert">
             <WifiOff size={20} strokeWidth={1.75} aria-hidden="true" style={{ flexShrink: 0 }} />
-            <span>Pas de réseau. Encaissez ce ticket dès que la connexion revient.</span>
+            <span>Vous êtes hors ligne. Vous pourrez encaisser ce ticket dès que la connexion reviendra.</span>
           </div>
         )}
         {sansReseau && reglageHorsLigne && (horsLigne || verdictHorsLigne.raison) && (
@@ -551,7 +551,7 @@ export default function Encaissement({
             <WifiOff size={20} strokeWidth={1.75} aria-hidden="true" style={{ flexShrink: 0 }} />
             <span style={st.alerteTexte}>
               {horsLigne
-                ? "Pas de réseau : espèces seulement. Le ticket recevra son numéro au retour de la connexion."
+                ? "Hors ligne, seuls les paiements en espèces sont possibles. Le ticket sera numéroté à la reconnexion."
                 : verdictHorsLigne.raison}
             </span>
             {/* Réseau présent mais resté muet : le navigateur ne dira pas son
@@ -565,8 +565,8 @@ export default function Encaissement({
           <div style={st.horsLigne} data-cadre="" role="alert" data-caisse-legal-manquant="">
             <FileWarning size={20} strokeWidth={1.75} aria-hidden="true" style={{ flexShrink: 0 }} />
             <span>
-              <span>Encaissement impossible : la quittance doit porter les coordonnées de la maison.</span>
-              {' '}<span>Il manque :</span> <ListeManques manques={manquesLegal} />.
+              <span>Pour encaisser, complétez les coordonnées à imprimer sur la quittance.</span>
+              {' '}<span>Il manque</span> <ListeManques manques={manquesLegal} />.
               {' '}<span>Un responsable les saisit dans les réglages de la caisse, rubrique TVA et clôture.</span>
             </span>
           </div>
@@ -587,7 +587,7 @@ export default function Encaissement({
             <span>
               <span style={st.num} data-no-translate>{sansPrix}</span>
               {' '}<span>{sansPrix > 1 ? 'articles sans prix comptent pour CHF 0.' : 'article sans prix compte pour CHF 0.'}</span>
-              {' '}<span>Vérifiez avant d'encaisser.</span>
+              {' '}<span>Vérifiez avant d’encaisser.</span>
             </span>
           </div>
         )}
@@ -693,7 +693,7 @@ export default function Encaissement({
                           </div>
                         ))}
                       </div>
-                      <p style={st.aide}>La dernière part prend l'arrondi au centime.</p>
+                      <p style={st.aide}>Nous arrondissons la dernière part au centime.</p>
                     </div>
                   )}
 
@@ -732,7 +732,7 @@ export default function Encaissement({
                 <ShoppingBag size={20} strokeWidth={1.75} aria-hidden="true" />
                 <span>{aEmporter ? 'À emporter : oui' : 'À emporter'}</span>
               </Btn>
-              {aEmporter && <p style={st.aide}>TVA à emporter sur les catégories prévues. L&apos;alcool reste au taux normal.</p>}
+              {aEmporter && <p style={st.aide}>TVA à emporter sur les catégories prévues. L’alcool reste au taux normal.</p>}
 
               {poses.map((p, i) => (p.tpe ? (
                 <div key={p.tpe} style={st.pose} data-caisse-pose="terminal">
@@ -780,7 +780,7 @@ export default function Encaissement({
               </div>
               {lectureTpe === 'echec' && !horsLigne && (
                 <div style={st.horsLigne} data-cadre="" role="alert">
-                  <span style={st.alerteTexte}>Paiements par carte non lus. Relisez-les avant d&apos;encaisser : une carte a peut-être déjà été acceptée.</span>
+                  <span style={st.alerteTexte}>Un paiement par carte a peut-être déjà été accepté. Vérification impossible. Consultez les paiements avant d’encaisser.</span>
                   <Btn variant="primary" onClick={() => { setLectureTpe('lecture'); chargerTpe(true); }} style={st.btn44}>Réessayer</Btn>
                 </div>
               )}
@@ -836,7 +836,7 @@ export default function Encaissement({
                     {rendu != null && rendu >= 0 && (
                       <p style={st.ligneInfo}><span>À rendre :</span> <span style={st.num}>{chf(rendu)}</span> <span>CHF</span></p>
                     )}
-                    {rendu != null && rendu < 0 && <p style={st.aide}>Le montant reçu ne couvre pas ce qui est dû.</p>}
+                    {rendu != null && rendu < 0 && <p style={st.aide}>Le montant reçu ne suffit pas à régler le solde.</p>}
                     <Btn variant="ghost" onClick={() => setEspeces(null)} style={st.btn44}>Choisir un autre moyen</Btn>
                   </div>
                 </>
@@ -967,12 +967,12 @@ function Remise({ ticket, lignes, onFait, onFermer }) {
     if (enCours) return;
     const v = g === 'pourcent' || g === 'montant' ? nombre(valeur) : null;
     if ((g === 'pourcent' || g === 'montant') && (v == null || v <= 0)) { notify('Saisissez la valeur de la remise.', 'warning'); return; }
-    if (g !== 'retirer' && motif.trim().length < 3) { notify('Un motif est obligatoire.', 'warning'); return; }
+    if (g !== 'retirer' && motif.trim().length < 3) { notify('Indiquez le motif pour continuer.', 'warning'); return; }
     setEnCours(true);
     try {
       const { error } = await caisse.remise({ ticketId: ticket.id, ligneId: cible || null, genre: g, valeur: v, motif: motif.trim() || null });
       if (error) { notify(error, 'error'); return; }
-      notify(g === 'retirer' ? 'Remise retirée' : (g === 'offert' ? 'Offert posé' : 'Remise posée'), 'success');
+      notify(g === 'retirer' ? 'La remise a été retirée.' : (g === 'offert' ? 'Offert posé' : 'Remise posée'), 'success');
       onFait();
     } finally {
       setEnCours(false);

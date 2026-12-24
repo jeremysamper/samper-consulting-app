@@ -34,7 +34,7 @@ function ponctualite(debut, maintenant) {
   const ecart = d - maintenant;
   if (ecart > 60) return { texte: 'Commence à', heure: debut, couleur: 'var(--text2)' };
   if (ecart > 0) return { texte: 'Commence dans', minutes: ecart, couleur: 'var(--info-text)' };
-  if (ecart >= -15) return { texte: "C'est l'heure", couleur: 'var(--text)' };
+  if (ecart >= -15) return { texte: "C’est l’heure", couleur: 'var(--text)' };
   return { texte: 'Commencé depuis', minutes: -ecart, couleur: 'var(--warning-text)' };
 }
 
@@ -63,7 +63,7 @@ export default function CartePointage({
     <Section
       id="tdb-service"
       titre="Mon service du jour"
-      sousTitre={shifts.length ? (shifts.length > 1 ? 'Deux services aujourd\'hui' : 'Un service aujourd\'hui') : 'Pas d\'horaire aujourd\'hui'}
+      sousTitre={shifts.length ? (shifts.length > 1 ? 'Deux services aujourd’hui' : 'Un service aujourd’hui') : 'Vous n’avez pas d’horaire prévu aujourd’hui.'}
       action={<LienModule onClick={onVoirPlanning}>Voir mon planning</LienModule>}
     >
       {erreur && <div role="alert" style={{ ...encadreStyle('erreur'), marginBottom: 12, color: 'var(--danger-text)' }}>{erreur}</div>}
@@ -78,7 +78,7 @@ export default function CartePointage({
                 <span>{jourRelatif(prochain.date, aujourdhui)}</span>{' '}
                 <span data-no-translate>{prochain.debut} à {prochain.fin}</span>
               </>
-            ) : <span>Aucun service prévu dans les sept prochains jours.</span>}
+            ) : <span>Vous n’avez aucun service prévu dans les sept prochains jours.</span>}
           </span>
         </p>
       )}

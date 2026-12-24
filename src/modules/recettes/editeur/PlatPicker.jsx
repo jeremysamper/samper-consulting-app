@@ -50,7 +50,7 @@ export default function PlatPicker({
   lockedIds = [],
   badgeFor,
   confirmLabel = () => 'Enregistrer',
-  emptyHint = 'Aucun plat pour l\'instant.',
+  emptyHint = 'Vous n’avez pas encore de plat. Vous pouvez en créer un dans Cartes & Recettes.',
   busy = false,
   onConfirm,
   onClose,
@@ -146,7 +146,7 @@ export default function PlatPicker({
       <div className="cocher">
         {plats.length === 0 && <p className="phrase">{emptyHint}</p>}
         {plats.length > 0 && dossiers.length === 0 && (
-          <p className="phrase"><span>Aucun plat ne correspond à</span> <span data-no-translate="">« {query.trim()} »</span>.</p>
+          <p className="phrase"><span>Nous n’avons trouvé aucun plat correspondant à</span> <span data-no-translate="">« {query.trim()} »</span>.</p>
         )}
         {dossiers.map(dossier => {
           // Pendant une recherche, tout est déplié : le résultat se voit sans toucher.

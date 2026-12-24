@@ -70,7 +70,7 @@ export default function PointageJour({ aujourdhui, canPointShift, dureeLisible, 
         {equipes && <div className="ligne-choix no-print">{equipes}</div>}
         {barre}
         <div id="pointage-print">
-          {allShifts.length === 0 && <p className="pt-dit">Aucun horaire ce jour.</p>}
+          {allShifts.length === 0 && <p className="pt-dit">Vous n’avez pas d’horaire prévu à cette date.</p>}
           {sections.map(sec => (
             <React.Fragment key={sec.id || 'tous'}>
               {nomSection(sec)}
@@ -118,7 +118,7 @@ export default function PointageJour({ aujourdhui, canPointShift, dureeLisible, 
   return (
     <div>
       {barre}
-      {allShifts.length === 0 ? <p className="pt-dit">Aucun horaire pour cette date.</p> : (
+      {allShifts.length === 0 ? <p className="pt-dit">Vous n’avez aucun horaire pour cette date.</p> : (
         <div className="pj">
           <div className="pj-rang pj-tete">
             <strong className="pj-cote-prevu">Prévu</strong><strong className="pj-cote-pointe">Pointé</strong>

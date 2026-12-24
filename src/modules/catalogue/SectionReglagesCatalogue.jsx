@@ -38,7 +38,7 @@ export default function SectionReglagesCatalogue({ etablissement }) {
   const ajouterUnite = async () => {
     const code = unite.code.trim();
     const facteur = Number(String(unite.facteur).replace(',', '.'));
-    if (!code || code.length > 20) { notify("Nommez l'unité en 20 caractères au plus.", 'warning'); return; }
+    if (!code || code.length > 20) { notify("Nommez l’unité en 20 caractères au plus.", 'warning'); return; }
     if (!Number.isFinite(facteur) || facteur <= 0) { notify('Indiquez ce que contient une unité.', 'warning'); return; }
     if (reglages.unites.some((u) => u.code.toLowerCase() === code.toLowerCase())) { notify('Cette unité existe déjà.', 'warning'); return; }
     if (await ecrire({ unites: [...reglages.unites, { code, base: unite.base, facteur }] })) setUnite({ code: '', base: unite.base, facteur: '' });
@@ -46,7 +46,7 @@ export default function SectionReglagesCatalogue({ etablissement }) {
 
   return (
     <div style={ui.liste} data-section-reglages="catalogue">
-      <Ligne colonne titre="Catégories de produits" aide={propres ? 'Les catégories de la maison, proposées dans la fiche produit et le filtre.' : "Aucune catégorie propre : la maison utilise les catégories de l'app."}>
+      <Ligne colonne titre="Catégories de produits" aide={propres ? 'Vous retrouvez ces catégories dans vos fiches produits et dans le filtre.' : "Vous n’avez pas créé de catégorie pour votre établissement. Vous utilisez celles de Jouanet."}>
         {propres ? (
           <>
             <ListeTextes label="Nouvelle catégorie" valeurs={reglages.categories} max={40} maxLen={60} placeholder="Produits du lac"
@@ -63,7 +63,7 @@ export default function SectionReglagesCatalogue({ etablissement }) {
       </Ligne>
       <Ligne colonne titre="Unités de la maison" aide="Donnez sa valeur en grammes, en millilitres ou en pièces.">
         <div style={stm.liste}>
-          {reglages.unites.length === 0 && <p style={stm.vide}>Aucune unité de la maison.</p>}
+          {reglages.unites.length === 0 && <p style={stm.vide}>Vous n’avez pas encore défini d’unité propre à votre établissement.</p>}
           {reglages.unites.map((u) => (
             <div key={u.code} style={stm.ligne} data-unite-maison="">
               <span style={stm.texte}>
@@ -76,9 +76,9 @@ export default function SectionReglagesCatalogue({ etablissement }) {
             </div>
           ))}
           <div style={stm.ajout}>
-            <input type="text" value={unite.code} maxLength={20} aria-label="Nom de l'unité" placeholder="bouteille 75 cl"
+            <input type="text" value={unite.code} maxLength={20} aria-label="Nom de l’unité" placeholder="bouteille 75 cl"
               onChange={(e) => setUnite({ ...unite, code: e.target.value })} style={stm.champ} />
-            <input type="text" inputMode="decimal" value={unite.facteur} aria-label="Contenu d'une unité" placeholder="750"
+            <input type="text" inputMode="decimal" value={unite.facteur} aria-label="Contenu d’une unité" placeholder="750"
               onChange={(e) => setUnite({ ...unite, facteur: e.target.value })} style={{ ...stm.champ, flex: '0 1 110px', width: 110 }} />
             <select value={unite.base} aria-label="Unité de référence" onChange={(e) => setUnite({ ...unite, base: e.target.value })} style={{ ...stm.champ, flex: '0 1 160px', width: 160 }}>
               {BASES_UNITE.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}

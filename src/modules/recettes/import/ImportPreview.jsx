@@ -49,7 +49,7 @@ export default function ImportPreview({ recipes, onChange, unrecognizedUnits = [
     <div className="fenetre-bandes">
       {unrecognizedUnits.length > 0 && (
         <p className="phrase" data-ton="warning" style={{ paddingTop: 0 }}>
-          <span>Unités que l'app ne connaît pas :</span> <N>{unrecognizedUnits.join(', ')}</N>. <span>Corrigez les lignes signalées avant l'import.</span>
+          <span>Unités que l’application ne connaît pas :</span> <N>{unrecognizedUnits.join(', ')}</N>. <span>Corrigez les lignes signalées avant l’import.</span>
         </p>
       )}
       <div className="bandes">
@@ -87,7 +87,7 @@ export default function ImportPreview({ recipes, onChange, unrecognizedUnits = [
                     ? sortAllergenes(r.allergenesIds).map(labelAllergene).map((a, i) => <React.Fragment key={a}>{i > 0 && ', '}<span>{a}</span></React.Fragment>)
                     : 'Aucun allergène noté'}
                 </span>
-                {!valid && <Etat ton="danger">{nbIng === 0 ? 'Aucun ingrédient lu' : 'Nom absent'}</Etat>}
+                {!valid && <Etat ton="danger">{nbIng === 0 ? 'Nous n’avons pu lire aucun ingrédient.' : 'Nom absent'}</Etat>}
                 {valid && flagged > 0 && <Etat ton="warning"><span><N>{flagged}</N> <span>{flagged > 1 ? 'lignes à vérifier' : 'ligne à vérifier'}</span></span></Etat>}
                 {alertes.map((w, i) => <Etat key={i} ton="warning">{w}</Etat>)}
                 <Btn onClick={() => toggleExpand(id)} aria-expanded={open}>{open ? 'Replier' : 'Relire'}</Btn>
@@ -101,7 +101,7 @@ export default function ImportPreview({ recipes, onChange, unrecognizedUnits = [
                     onBasculer={(a) => patchRecipe(rIdx, { allergenesIds: (r.allergenesIds || []).includes(a) ? r.allergenesIds.filter(x => x !== a) : [...(r.allergenesIds || []), a] })}
                   />
                   <h4>Ingrédients</h4>
-                  {nbIng === 0 && <p className="phrase" data-ton="danger">Fiche sans ingrédient, import impossible.</p>}
+                  {nbIng === 0 && <p className="phrase" data-ton="danger">Ajoutez au moins un ingrédient à la fiche pour l’importer.</p>}
                   {(r.ingredients || []).map((ing, iIdx) => (
                     <div key={ing.id} className="lue-ing">
                       <input className="lue-champ" value={ing.nom} onChange={e => patchIngredient(rIdx, iIdx, { nom: e.target.value })} placeholder="Ingrédient" aria-label="Ingrédient" />
@@ -110,7 +110,7 @@ export default function ImportPreview({ recipes, onChange, unrecognizedUnits = [
                         {UNITES_REC.map(u => <option key={u} value={u}>{u}</option>)}
                         {!UNITES_REC.includes(ing.unite) && <option value={ing.unite}>{ing.unite}</option>}
                       </select>
-                      <button type="button" className="picto" onClick={() => removeIngredient(rIdx, iIdx)} aria-label="Retirer l'ingrédient">
+                      <button type="button" className="picto" onClick={() => removeIngredient(rIdx, iIdx)} aria-label="Retirer l’ingrédient">
                         <X size={18} strokeWidth={1.75} aria-hidden="true" />
                       </button>
                       {ing._import?.warning && (
@@ -120,7 +120,7 @@ export default function ImportPreview({ recipes, onChange, unrecognizedUnits = [
                   ))}
 
                   <h4>Étapes</h4>
-                  {nbEtapes === 0 && <p className="phrase">Aucune étape lue.</p>}
+                  {nbEtapes === 0 && <p className="phrase">Nous n’avons pu lire aucune étape.</p>}
                   {(r.etapes || []).map((etape, eIdx) => (
                     <div key={eIdx} className="lue-etape">
                       <span data-no-translate="">{eIdx + 1}</span>

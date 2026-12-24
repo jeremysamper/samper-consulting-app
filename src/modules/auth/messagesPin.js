@@ -12,48 +12,48 @@ function heure(iso) {
 export function messageConnexionPin(r = {}) {
   switch (r.erreur) {
     case 'HORS_LIGNE':
-      return { texte: "Pas de réseau. L'entrée par code demande une connexion." };
+      return { texte: "Vous êtes hors ligne. Pour vous connecter avec votre code, vous avez besoin d’une connexion Internet." };
     case 'RESEAU':
-      return { texte: 'Le serveur ne répond pas. Vérifiez la connexion, puis réessayez.' };
+      return { texte: 'Le serveur ne répond pas pour le moment. Vérifiez votre connexion avant de réessayer.' };
     case 'PIN_FAUX':
       return typeof r.essais_restants === 'number'
-        ?{ texte: 'Code incorrect. Essais restants :', valeur: String(r.essais_restants) }
-        : { texte: 'Code incorrect.' };
+        ?{ texte: 'Ce code est incorrect. Il vous reste ce nombre d’essais :', valeur: String(r.essais_restants) }
+        : { texte: 'Ce code ne correspond pas. Vérifiez les chiffres saisis.' };
     case 'PIN_BLOQUE':
       return heure(r.jusqu_a)
-        ? { texte: "Trop d'essais. Prochain essai possible à", valeur: heure(r.jusqu_a) }
-        : { texte: "Trop d'essais. Demandez un nouveau code à votre responsable." };
+        ? { texte: 'Vous avez atteint la limite d’essais. Vous pourrez réessayer à', valeur: heure(r.jusqu_a) }
+        : { texte: "Vous avez atteint la limite d’essais. Demandez un nouveau code à votre responsable." };
     case 'POSTE_BLOQUE':
       return heure(r.jusqu_a)
-        ? { texte: "Trop d'essais sur cet appareil. Prochain essai possible à", valeur: heure(r.jusqu_a) }
-        : { texte: "Trop d'essais sur cet appareil. Réessayez plus tard." };
+        ? { texte: 'Vous avez atteint la limite d’essais sur cet appareil. Vous pourrez réessayer à', valeur: heure(r.jusqu_a) }
+        : { texte: "Vous avez atteint la limite d’essais sur cet appareil. Réessayez plus tard." };
     case 'PERSONNE_REFUSEE':
-      return { texte: 'Ce compte ne peut pas entrer sur cet appareil.' };
+      return { texte: 'Vous ne pouvez pas utiliser ce compte sur cet appareil. Contactez le support.' };
     case 'IDENTIFIANTS_FAUX':
-      return { texte: 'Identifiant ou mot de passe incorrect.' };
+      return { texte: 'Vérifiez votre identifiant et votre mot de passe, puis réessayez.' };
     case 'ACCES_BLOQUE':
       return heure(r.jusqu_a)
-        ? { texte: "Trop d'essais. Prochain essai possible à", valeur: heure(r.jusqu_a) }
-        : { texte: "Trop d'essais. Réessayez plus tard." };
+        ? { texte: 'Vous avez atteint la limite d’essais. Vous pourrez réessayer à', valeur: heure(r.jusqu_a) }
+        : { texte: "Vous avez atteint la limite d’essais. Réessayez plus tard." };
     case 'POSTE_INCONNU':
-      return { texte: "Cet appareil n'est plus reconnu. Connectez-vous de nouveau." };
+      return { texte: "Cet appareil n’est plus reconnu. Connectez-vous de nouveau." };
     case 'POSTE_REVOQUE':
-      return { texte: "L'établissement a été déconnecté de cet appareil. Connectez-vous de nouveau." };
+      return { texte: "L’établissement a été déconnecté de cet appareil. Connectez-vous de nouveau." };
     case 'POSTE_ECHU':
-      return { texte: "La connexion de l'établissement a pris fin après 30 jours. Saisissez de nouveau son identifiant et son mot de passe." };
+      return { texte: "Après 30 jours, reconnectez l’établissement avec son identifiant et son mot de passe." };
     case 'PIN_ETEINT':
-      return { texte: 'La connexion par code est coupée dans cette maison. Connectez-vous avec votre mot de passe.' };
+      return { texte: 'La connexion par code est désactivée ici. Utilisez votre mot de passe.' };
     case 'CODE_INVALIDE':
-      return { texte: "Ce code d'invitation n'est pas reconnu." };
+      return { texte: "Code d’invitation inconnu. Vérifiez le code reçu." };
     case 'CODE_ECHU':
-      return { texte: "Ce code d'invitation a expiré. Demandez-en un nouveau." };
+      return { texte: "Votre invitation a expiré. Demandez un nouveau code à votre responsable." };
     case 'PIN_REFUSE':
       return { texte: 'Ce code est trop simple. Choisissez-en un autre.' };
     case 'SESSION_REFUSEE':
     case 'SESSION_INCONNUE':
-      return { texte: "La session n'a pas pu s'ouvrir. Réessayez." };
+      return { texte: "Nous n’avons pas pu ouvrir votre session. Réessayez dans un instant." };
     default:
-      return { texte: 'Une erreur est survenue. Réessayez.' };
+      return { texte: 'L’opération a échoué. Réessayez dans un instant.' };
   }
 }
 
@@ -61,9 +61,9 @@ export function messageConnexionPin(r = {}) {
 export function messageChangerPin(r = {}) {
   switch (r.erreur) {
     case 'SESSION_PIN':
-      return { texte: 'Votre code se change depuis une session ouverte avec votre mot de passe.' };
+      return { texte: 'Pour changer votre code, connectez-vous avec votre mot de passe.' };
     case 'PIN_REFUSE':
-      return { texte: "Ce code n'est pas accepté. Évitez les suites simples comme 1234. Sans code, demandez d'abord un code d'invitation." };
+      return { texte: "Code refusé. Évitez les suites comme 1234. Sans code, demandez une invitation." };
     default:
       return messageConnexionPin(r);
   }
@@ -76,7 +76,7 @@ export function messageChangerPin(r = {}) {
 const PHRASE_MOT_DE_PASSE = 'Pour cette action, connectez-vous avec votre mot de passe.';
 export function phraseGesteRefuse(role) {
   return role === 'consultant'
-    ? 'Cette action demande la double authentification. Activez-la dans Mon compte, puis reconnectez-vous.'
+    ? 'Activez la double authentification dans Mon compte, puis reconnectez-vous.'
     : PHRASE_MOT_DE_PASSE;
 }
 
@@ -85,34 +85,34 @@ export function phraseGesteRefuse(role) {
 export function messageRpcPin(err, role) {
   switch (err?.code) {
     case 'HORS_LIGNE':
-      return 'Pas de réseau. Réessayez quand le réseau revient.';
+      return 'Vous êtes hors ligne. Vous pourrez réessayer dès que la connexion reviendra.';
     case 'RESEAU':
-      return 'Le serveur ne répond pas. Vérifiez la connexion, puis réessayez.';
+      return 'Le serveur ne répond pas pour le moment. Vérifiez votre connexion avant de réessayer.';
     case 'DROIT_REFUSE':
-      return "Vous n'avez pas le droit de faire ce changement.";
+      return "Votre profil ne vous permet pas de faire ce changement.";
     case 'AAL2_REQUIS':
       return phraseGesteRefuse(role);
     case 'SESSION_PIN':
       return PHRASE_MOT_DE_PASSE;
     case 'POSTE_INCONNU':
-      return "Cet appareil n'existe plus.";
+      return "Cet appareil ne figure plus dans la liste.";
     case 'POSTE_REVOQUE':
-      return 'Cet appareil est déjà déconnecté.';
+      return 'Vous êtes déjà déconnecté sur cet appareil.';
     case 'PERSONNE_REFUSEE':
-      return 'Cette personne ne peut pas recevoir de code dans cette maison.';
+      return 'Cette personne ne peut pas recevoir de code dans cet établissement.';
     case 'IDENTIFIANT_INVALIDE':
-      return "L'identifiant compte 3 à 40 caractères : des lettres sans accent, des chiffres, des points ou des traits d'union.";
+      return "Utilisez 3 à 40 caractères. Lettres sans accent, chiffres, points et traits d’union sont acceptés.";
     case 'IDENTIFIANT_PRIS':
       return 'Cet identifiant est déjà utilisé. Choisissez-en un autre.';
     case 'MOT_DE_PASSE_REQUIS':
       return 'Choisissez un mot de passe.';
     case 'MOT_DE_PASSE_COURT':
-      return 'Le mot de passe compte au moins 10 caractères.';
+      return 'Choisissez un mot de passe d’au moins 10 caractères.';
     case 'MOT_DE_PASSE_LONG':
-      return 'Ce mot de passe est trop long.';
+      return 'Raccourcissez votre mot de passe pour continuer.';
     case 'MOT_DE_PASSE_SIMPLE':
-      return "Le mot de passe doit être différent de l'identifiant.";
+      return "Choisissez un mot de passe différent de votre identifiant.";
     default:
-      return "L'enregistrement a échoué. Réessayez.";
+      return "Vos modifications n’ont pas été enregistrées. Réessayez dans un instant.";
   }
 }
