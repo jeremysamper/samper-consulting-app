@@ -1,14 +1,15 @@
 import React from 'react';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Pastille « +N » d'un geste qui rapporte (lot P3) : un petit rond vert posé
-// en coin du bouton, en position absolue, sans rien décaler. Le bouton porteur
-// doit être positionné (position relative) : AccueilModule l'est ; ailleurs,
-// passer `porteurPoints(n)` dans le style du bouton. Sans points (n nul), rien
-// n'est rendu : ni nœud, ni style.
+// Pastille « +N » d'un geste qui rapporte (lot P3) : un petit rond vert à côté
+// du titre du geste. Sans points (n nul), rien n'est rendu : ni nœud, ni style.
 //
-// coin : 'haut' (défaut) ou 'bas' en coin du bouton, 'ligne' au bout du
-// libellé dans une rangée qui défile.
+// coin : 'titre' (défaut) dans le texte, collée au dernier mot d'un titre qui
+// peut passer à la ligne ; 'ligne' au bout du libellé d'un bouton ; 'haut' ou
+// 'bas' en coin, en position absolue, pour un bouton qui a un fond ou un
+// contour. Une tuile de l'accueil n'en a pas : en coin, la pastille y flotte
+// entre deux tuiles et le bord de l'écran la coupe. En coin, le bouton porteur
+// doit être positionné : passer `porteurPoints(n)` dans son style.
 //
 // Nom accessible « +N points » par aria-labelledby sur deux nœuds : le nombre
 // (data-no-translate) et le mot (traduit), jamais une chaîne assemblée.
@@ -20,23 +21,26 @@ export function porteurPoints(n) {
   return n == null ? null : { position: 'relative' };
 }
 
-export default function PastillePoints({ n, aide = null, coin = 'haut' }) {
+export default function PastillePoints({ n, aide = null, coin = 'titre' }) {
   const id = React.useId();
   if (n == null) return null;
   const ids = [`${id}-n`, `${id}-m`, aide ? `${id}-a` : null].filter(Boolean).join(' ');
   return (
-    <span
-      className="points-pastille"
-      data-points-pastille={n}
-      role="img"
-      aria-labelledby={ids}
-      title={aide || undefined}
-      style={{ ...st.rond, ...(coin === 'ligne' ? st.ligne : coin === 'bas' ? st.bas : st.haut) }}
-    >
-      <span id={`${id}-n`} data-no-translate aria-hidden="false">+{n}</span>
-      <span id={`${id}-m`} style={st.cache}>points</span>
-      {aide && <span id={`${id}-a`} style={st.cache}>{aide}</span>}
-    </span>
+    <>
+      {coin === 'titre' && <>&nbsp;</>}
+      <span
+        className="points-pastille"
+        data-points-pastille={n}
+        role="img"
+        aria-labelledby={ids}
+        title={aide || undefined}
+        style={{ ...st.rond, ...st[coin] }}
+      >
+        <span id={`${id}-n`} data-no-translate aria-hidden="false">+{n}</span>
+        <span id={`${id}-m`} style={st.cache}>points</span>
+        {aide && <span id={`${id}-a`} style={st.cache}>{aide}</span>}
+      </span>
+    </>
   );
 }
 
@@ -50,6 +54,9 @@ const st = {
     borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--success-bd)',
     fontFamily: 'var(--font-num)', fontSize: 'var(--t1)', fontWeight: 'var(--g2)', lineHeight: 1, whiteSpace: 'nowrap',
   },
+  // Texte en ligne et non bloc : l'espace insécable la tient au dernier mot, et
+  // la ligne du titre garde sa hauteur.
+  titre: { position: 'relative', right: 'auto', display: 'inline', padding: '3px 6px', marginLeft: 3 },
   haut: { top: -8 },
   bas: { bottom: -8 },
   // Au bout du libellé, dans le flux : pour un bouton posé dans une rangée qui

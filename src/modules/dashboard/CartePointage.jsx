@@ -135,7 +135,7 @@ export default function CartePointage({
             >
               <LogIn size={principal ? 20 : 18} strokeWidth={1.9} aria-hidden="true" />
               <span>{attente ? 'Pointage…' : 'Pointer mon arrivée'}</span>
-              <PastillePoints n={pastilles.pastillePointage(shift)} />
+              <PastillePoints n={pastilles.pastillePointage(shift)} coin="haut" />
             </button>
           );
 

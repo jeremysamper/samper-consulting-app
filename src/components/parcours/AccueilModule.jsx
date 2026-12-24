@@ -10,8 +10,8 @@ import React from 'react';
 //
 //   tuiles = [{ id, libelle, Icone, etat, visible, onClick, brut, pastille }]
 //
-// pastille : nœud posé en coin de la tuile (PastillePoints), en position
-// absolue : la tuile ne bouge pas ; absente, rien n'est ajouté.
+// pastille : nœud posé au bout du libellé (PastillePoints), hors du nœud
+// data-no-translate : son mot « points » se traduit ; absente, rien n'est ajouté.
 //
 // visible : absent, la tuile est toujours rendue ; présent, toute valeur
 // fausse la masque (false, mais aussi undefined ou null d'un droit qu'on n'a
@@ -31,10 +31,12 @@ export default function AccueilModule({ tuiles }) {
         <button key={t.id} type="button" className="accueil-tuile" data-cadre="" data-tuile={t.id} style={st.tuile} onClick={t.onClick}>
           <span className="accueil-tuile-picto" aria-hidden="true"><t.Icone size={24} strokeWidth={1.75} /></span>
           <span style={{ flex: 1, minWidth: 0 }}>
-            <span style={st.libelle} data-no-translate={t.brut ? true : undefined}>{t.libelle}</span>
+            <span style={st.libelle}>
+              <span data-no-translate={t.brut ? true : undefined}>{t.libelle}</span>
+              {t.pastille || null}
+            </span>
             {t.etat != null && <span style={st.etat}>{t.etat}</span>}
           </span>
-          {t.pastille || null}
         </button>
       ))}
     </div>
