@@ -1,15 +1,17 @@
 // SAMPER CONSULTING - Edge Function connexion-pin : mode PIN des tablettes
 // partagées (lot 8 révisé, architecture validée par Jérémy le 10.12.2026).
 //
-// Une tablette verrouillée sur une maison (RPC poste_verrouiller, connexion
-// entreprise aal2) garde un jeton de poste de 256 bits. Chacun y entre par
-// son prénom et son PIN : la fonction vérifie le poste et le PIN, puis émet
+// Un appareil s'ouvre avec l'identifiant et le mot de passe de l'établissement
+// (action ouvrir, 24.12.2026 ; avant, RPC poste_verrouiller par un responsable)
+// et garde un jeton de poste de 256 bits. Chacun y entre par son prénom et son
+// PIN : la fonction vérifie le poste et le PIN, puis émet
 // une vraie session Supabase de la personne. generateLink (type magiclink)
 // n'envoie aucun e-mail ; la fonction rend le token_hash et le client fait
 // verifyOtp lui-même (la limite de débit de GoTrue porte alors sur l'adresse
 // de la maison). confirmer pose ensuite not_after à 4 h, heure de Zurich.
 //
 // POST JSON { action, ... } ; réponse { ok: true, ... } ou { ok: false, erreur }.
+//   ouvrir      { identifiant, mot_de_passe, nom } jeton, poste { id, nom, ... }
 //   personnes   { jeton_poste }                  poste, personnes [{ id, prenom, initiale }]
 //   entrer      { jeton_poste, user_id, pin }    token_hash
 //   inscrire    { jeton_poste, code, pin }       token_hash
@@ -29,13 +31,16 @@
 //   PIN_ORIGINES_SUP  facultatif : origines exactes séparées par des virgules
 //                     (préversion, pour l'essai sur l'iPad)
 // Les tables du mode PIN ne se lisent que par les fonctions mode_pin_* de la
-// base (migration 20261210b_mode_pin.sql), exécutables par service_role seul.
-// Journal sans secret : ni PIN, ni code, ni jeton, ni adresse.
+// base (migration 20261210b_mode_pin.sql), exécutables par service_role seul ;
+// le compte de l'établissement, par etablissement_acces_ouvrir (migration
+// 20261224_etablissement_acces.sql), qui compte aussi les refus.
+// Journal sans secret : ni PIN, ni code, ni jeton, ni mot de passe, ni
+// identifiant, ni adresse.
 
 import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2';
 import {
   RE_ID, RE_JETON, RE_PIN, chargeJwt, egalTempsConstant, hex, interrupteurActif, jetonPorteur,
-  methodesJwt, normaliserCode, originesAdmises, pinEvident, poivreValable,
+  jetonPosteNeuf, methodesJwt, normaliserCode, originesAdmises, pinEvident, poivreValable, reseauDe,
 } from './logique.js';
 
 type Corps = Record<string, unknown>;
@@ -113,6 +118,12 @@ function texte(corps: Corps, champ: string, motif: RegExp): string {
   return v;
 }
 
+function texteLibre(corps: Corps, champ: string, max: number): string {
+  const v = corps[champ];
+  if (typeof v !== 'string' || !v.trim() || v.length > max) throw new RequeteInvalide(champ);
+  return v;
+}
+
 // Personne et session du jeton d'accès : GoTrue le vérifie (signature, compte,
 // session encore ouverte), puis on lit session_id et amr dans sa charge.
 async function sessionAppelante(req: Request) {
@@ -124,6 +135,31 @@ async function sessionAppelante(req: Request) {
   const sessionId = typeof charge?.session_id === 'string' ? charge.session_id : null;
   if (error || !userId || !sessionId || charge?.sub !== userId) return null;
   return { userId, sessionId, methodes: methodesJwt(charge) };
+}
+
+// Réseau du visiteur, d'après l'adresse posée par la passerelle (comme
+// spa-mailer). La base n'en reçoit que l'empreinte, pour compter les refus.
+// Sans elle, le plafond par identifiant reste.
+async function empreinteAdresse(req: Request, poivre: string): Promise<string | null> {
+  const reseau = reseauDe(req.headers.get('cf-connecting-ip'));
+  return reseau ? sha256(`${reseau}:${poivre}`) : null;
+}
+
+// Compte de l'établissement : la base vérifie l'identifiant et le mot de passe
+// et compte les refus. Le jeton naît ici et ne va qu'à l'appareil ; la base
+// n'en reçoit que l'empreinte.
+async function ouvrir(req: Request, corps: Corps, poivre: string): Promise<Reponse> {
+  const identifiant = texteLibre(corps, 'identifiant', 100);
+  const motDePasse = texteLibre(corps, 'mot_de_passe', 200);
+  const jeton = jetonPosteNeuf();
+  const r = await rpc('etablissement_acces_ouvrir', {
+    p_identifiant: identifiant,
+    p_mot_de_passe: motDePasse,
+    p_ip_empreinte: await empreinteAdresse(req, poivre),
+    p_jeton_empreinte: await sha256(jeton),
+    p_nom: typeof corps.nom === 'string' ? corps.nom.slice(0, 60) : null,
+  });
+  return r.ok ? { ...r, jeton } : r;
 }
 
 async function personnes(corps: Corps): Promise<Reponse> {
@@ -220,6 +256,7 @@ Deno.serve(async (req: Request) => {
 
     let reponse: Reponse;
     switch (action) {
+      case 'ouvrir': reponse = await ouvrir(req, corps, poivre); break;
       case 'personnes': reponse = await personnes(corps); break;
       case 'entrer': reponse = await entrer(corps, poivre); break;
       case 'inscrire': reponse = await inscrire(corps, poivre); break;

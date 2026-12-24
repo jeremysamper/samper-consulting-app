@@ -1,762 +1,344 @@
 import React from 'react';
 import { dbService } from '../../services/dbService.js';
-import { confirmLegacy, notifyLegacy } from '../../legacy/legacyApi.js';
+import { notifyLegacy } from '../../legacy/legacyApi.js';
 import { pdfUtils } from '../../services/pdf.js';
-import { ChevronDown, ChevronRight, LayoutGrid, ListChecks, ShoppingBasket, Trash2 } from 'lucide-react';
-import { Fenetre } from '../../components/ui/Fenetres.jsx';
-import { Btn, CarteRepere, Panneau, SegmentedTabs, ligneStyle } from '../../components/ui/index.jsx';
-import './commande.css';
-import SearchToggle from '../../components/ui/SearchToggle.jsx';
-import AccueilCommande from './AccueilCommande.jsx';
-import { normalizeSearch } from '../../utils/searchText.js';
+import { Btn, SegmentedTabs } from '../../components/ui/index.jsx';
 import { readText, writeText } from '../../utils/storage.js';
+import { useBackLayer } from '../../hooks/useBackLayer.js';
 import { useCartes } from '../../hooks/useCartes.js';
-import { AUTRES, RAYONS, classerProduit, trierRayons } from './classerProduit.js';
+import { usePageActive } from '../../components/parcours/pageActive.js';
+import { besoinsDeCarte, besoinsFondsDeCuisine, contexteCommande } from './besoinsParCarte.js';
+import { cleSouple, couper, ecrireQuantite, lireLignes, lireMorceau, proposer } from './lireLigne.js';
 import {
-  besoinsDeCarte, besoinsFondsDeCuisine, contexteCommande, filtrerGroupes, nomCle, platsParProduit,
-} from './besoinsParCarte.js';
-import { messageErreur } from '../../utils/messageErreur.js';
-
-// Rayon affiché d'une ligne : sa catégorie enregistrée, ou, si elle vaut
-// « Autres » (ajouts sans catégorie), le rayon déduit de son nom.
-const rayonDe = (item) => classerProduit(item?.nom, null, item?.categorie);
+  corriger, ecrire, parRayon, produitDe, regler, retirer, toucher, uniteDe, vider,
+} from './gestes.js';
+import { avecLignes, platsParCategorie, produitsConnus, produitsParRayon, trouverDans } from './rangements.js';
+import { useCommande } from './useCommande.js';
+import { ProduitsParPlat, ProduitsParRayon } from './CarteAToucher.jsx';
+import FeuilleCommande from './FeuilleCommande.jsx';
+import BarreCommande from './BarreCommande.jsx';
+import FenetreEnvoi from './FenetreEnvoi.jsx';
+import { Message, Quantite, QuantiteDe } from './pieces.jsx';
+import './commande.css';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// COMMANDE - un onglet par carte, plus « Ma commande » et « Fonds de cuisine ».
-// Dans l'onglet d'une carte, une carte blanche par plat, repliable, et dans
-// chaque plat les ingrédients rangés par fiche (besoinsParCarte.js, calculé
-// en direct depuis les fiches). On coche ce qu'il faut commander : une case
-// vaut pour le produit, partout où il apparaît. « Ma commande » rassemble ce
-// qui est coché, rangé par rayon, avec la quantité à commander ; c'est elle
-// qui part en PDF ou à l'imprimante.
-// Visible de tous les rôles qui ont le module ; les cartes cachées restent
-// au seul consultant (useCartes). Les lignes cochées vivent dans
-// commande_items, partagée par l'établissement.
-// Direction Galet : la liste à gauche, les repères et les gros boutons à
-// droite à l'ordinateur (commande.css). Aucun montant.
+// COMMANDE, aussi vite que sur le papier (24.12.2026).
+// Deux façons, la même commande : toucher les produits d'une carte
+// (CarteAToucher.jsx, un toucher en ajoute un), ou les écrire, « 5 kg oignons »,
+// dans le champ. Au téléphone l'écran s'ouvre sur la carte, la feuille est à un
+// toucher ; à la tablette et à l'ordinateur les deux sont côte à côte. La
+// quantité et l'unité se règlent au pied de l'écran (BarreCommande.jsx).
+//
+// Un produit touché vaut partout où il apparaît, quelle que soit la carte. Les
+// lignes vivent dans commande_items, partagée par l'établissement ; chaque
+// produit garde l'unité de sa dernière commande. Lecture d'une ligne écrite :
+// lireLigne.js, sans aucun appel à l'IA. Aucun montant.
+//
+// Visible de tous les rôles qui ont le module ; les cartes cachées restent au
+// seul consultant (useCartes).
 // ─────────────────────────────────────────────────────────────────────────────
 
-const ONGLET_COMMANDE = 'commande';
-const ONGLET_FONDS = 'fonds';
-const cleOnglet = (etabId) => 'sc_commande_onglet_' + etabId;
-
-// Unité de la quantité à commander : à la pièce ou au carton, au choix sur
-// chaque ligne. Une ligne d'avant (g, ml, pcs ou vide) se lit à la pièce.
-const UNITES_COMMANDE = ['pièce', 'carton'];
-const uniteDeCommande = (unite) => (unite === 'carton' ? 'carton' : 'pièce');
-const libelleUnite = (unite, quantite) => (Number(quantite) >= 2 ? unite + 's' : unite);
-
-// Nombres dans leurs propres nœuds : la phrase autour reste une entrée du
-// glossaire.
-const N = ({ children }) => <span data-no-translate="">{children}</span>;
+const FONDS = 'fonds';
+const cleListe = (etabId) => 'sc_commande_onglet_' + etabId;
+const CLE_TRI = 'sc_commande_tri';
 
 const Commande = ({ user, etablissement }) => {
   const etabId = etablissement?.id || 'etab-1';
-  const legacySB = dbService.getBridge();
-  const isConsultant = user?.role === 'consultant';
-
-  const [items, setItems] = React.useState([]);
-  const [loading, setLoading] = React.useState(true);
-  const [search, setSearch] = React.useState('');
-  const [collapsed, setCollapsed] = React.useState(new Set());
-  const [busy, setBusy] = React.useState(false);
-  const [showAdd, setShowAdd] = React.useState(false);
-  // Saisie locale des quantites (persistee au blur) pour ne pas perdre le focus.
-  const [draftQty, setDraftQty] = React.useState({});
-  // Renommage en ligne d'un produit : id de la ligne en cours d'edition + brouillon du nom.
-  const [editingId, setEditingId] = React.useState(null);
-  const [draftName, setDraftName] = React.useState('');
-  // Produits dont l'écriture est en cours : la case attend la base.
-  const [enCours, setEnCours] = React.useState(() => new Set());
-  // Plats dépliés, par onglet.
-  const [ouverts, setOuverts] = React.useState({});
-
+  const pont = dbService.getBridge();
+  const { lignes, statut, changer, lire, relancer } = useCommande(etabId);
   // Cartes : source unique, cartes cachées filtrées selon le rôle.
   const { cartes, status: cartesStatus } = useCartes(etabId, { role: user?.role, genre: 'tous' });
+
   // Fiches : plats, recettes et catalogue, lus pour tous les rôles du module.
   const [fiches, setFiches] = React.useState({ status: 'loading', plats: [], recettes: [], catalogue: [] });
   const [essaiFiches, setEssaiFiches] = React.useState(0);
-
-  // ── Chargement + realtime (liste partagee) ──
   React.useEffect(() => {
-    if (!legacySB) { setLoading(false); return undefined; }
-    let mounted = true;
-    const reload = async () => {
-      try { const rows = await legacySB.db.listCommandeItems(etabId); if (mounted) setItems(Array.isArray(rows) ? rows : []); }
-      catch (e) { /* realtime relancera */ }
-      finally { if (mounted) setLoading(false); }
-    };
-    reload();
-    const unsub = legacySB.realtime.subscribeReload('commande_items', reload);
-    return () => { mounted = false; unsub && unsub(); };
-  }, [etabId]);
-
-  React.useEffect(() => {
-    if (!legacySB) { setFiches({ status: 'ready', plats: [], recettes: [], catalogue: [] }); return undefined; }
-    let mounted = true;
+    if (!pont) { setFiches({ status: 'ready', plats: [], recettes: [], catalogue: [] }); return undefined; }
+    let monte = true;
     setFiches(f => ({ ...f, status: 'loading' }));
     Promise.all([
-      legacySB.db.listPlats(etabId, { strict: true }),
-      legacySB.db.listRecettes(etabId, { strict: true }),
-      legacySB.db.listProduits(etabId),
+      pont.db.listPlats(etabId, { strict: true }),
+      pont.db.listRecettes(etabId, { strict: true }),
+      pont.db.listProduits(etabId),
     ]).then(([plats, recettes, catalogue]) => {
-      if (mounted) setFiches({ status: 'ready', plats: plats || [], recettes: recettes || [], catalogue: catalogue || [] });
+      if (monte) setFiches({ status: 'ready', plats: plats || [], recettes: recettes || [], catalogue: catalogue || [] });
     }).catch(() => {
-      if (mounted) setFiches(f => ({ ...f, status: 'error' }));
+      if (monte) setFiches(f => ({ ...f, status: 'error' }));
     });
-    return () => { mounted = false; };
+    return () => { monte = false; };
   }, [etabId, essaiFiches]);
+  const ctx = React.useMemo(() => (fiches.status === 'ready' ? contexteCommande(fiches) : null), [fiches]);
 
-  const ctx = React.useMemo(
-    () => (fiches.status === 'ready' ? contexteCommande(fiches) : null),
-    [fiches],
+  // ── Ce qui est commandé, le dernier produit en haut ──
+  const commande = React.useMemo(
+    () => lignes.filter(l => l.coche).sort((a, b) => (b.ordre || 0) - (a.ordre || 0) || (a.nom || '').localeCompare(b.nom || '', 'fr')),
+    [lignes],
   );
+  const ligneDe = React.useMemo(() => {
+    const parCle = new Map(commande.map(l => [l.cle, l]));
+    const parNom = new Map(commande.map(l => [cleSouple(l.nom), l]));
+    return (p) => parCle.get(p.cle) || parNom.get(cleSouple(p.nom)) || null;
+  }, [commande]);
 
-  // ── Ce qui est coché : par clé et par nom (une ligne renommée garde sa clé) ──
-  const commande = React.useMemo(() => items.filter(i => i.coche), [items]);
-  const coches = React.useMemo(() => ({
-    cles: new Set(commande.map(i => i.cle)),
-    noms: new Set(commande.map(i => nomCle(i.nom))),
-  }), [commande]);
-  // Une clé produit porte le nom normalisé (cleProduit) : « nom:<nom> ».
-  const estCleCochee = React.useCallback((cle) => coches.cles.has(cle) || coches.noms.has(String(cle).slice(4)), [coches]);
-  const estCochee = React.useCallback((l) => estCleCochee(l.cle) || coches.noms.has(nomCle(l.nom)), [coches, estCleCochee]);
-  const lignesEnBase = (l) => items.filter(r => r.cle === l.cle || nomCle(r.nom) === nomCle(l.nom));
-
-  // ── Onglets ──
-  const tabsPrets = cartesStatus !== 'loading' && !loading;
-  const onglets = React.useMemo(() => [
-    { id: ONGLET_COMMANDE, label: <>Ma commande{commande.length > 0 && <> <N>{commande.length}</N></>}</> },
+  // ── La liste à toucher : une carte, ou les fonds de cuisine ──
+  const [listeChoisie, setListeChoisie] = React.useState(() => readText(cleListe(etabId), ''));
+  React.useEffect(() => { setListeChoisie(readText(cleListe(etabId), '')); }, [etabId]);
+  const listes = React.useMemo(() => [
     ...cartes.map(c => ({ id: c.id, label: <>{c.nom || 'Carte sans nom'}{c.masquee ? ' (cachée)' : ''}</> })),
-    { id: ONGLET_FONDS, label: 'Fonds de cuisine' },
-  ], [cartes, commande.length]);
-  const [ongletChoisi, setOngletChoisi] = React.useState(() => readText(cleOnglet(etabId), ''));
-  React.useEffect(() => { setOngletChoisi(readText(cleOnglet(etabId), '')); }, [etabId]);
-  // Onglet d'ouverture : le dernier choisi sur ce poste s'il existe encore,
-  // sinon « Ma commande » si elle a du contenu, sinon la première carte.
-  const onglet = onglets.some(o => o.id === ongletChoisi)
-    ? ongletChoisi
-    : (commande.length > 0 ? ONGLET_COMMANDE : (cartes[0]?.id || ONGLET_FONDS));
-  const choisirOnglet = (id) => {
-    setOngletChoisi(id);
-    writeText(cleOnglet(etabId), id);
-    setSearch('');
-  };
-  const carteActive = cartes.find(c => c.id === onglet) || null;
+    ...(cartes.length ? [{ divider: true }] : []),
+    { id: FONDS, label: 'Fonds de cuisine' },
+  ], [cartes]);
+  const liste = listes.some(o => o.id === listeChoisie) ? listeChoisie : (cartes[0]?.id || FONDS);
+  const [tri, setTri] = React.useState(() => (readText(CLE_TRI, '') === 'plat' ? 'plat' : 'rayon'));
   const besoins = React.useMemo(() => {
-    if (onglet === ONGLET_FONDS) return besoinsFondsDeCuisine();
-    if (!carteActive || !ctx) return null;
-    return besoinsDeCarte(carteActive, ctx);
-  }, [onglet, carteActive, ctx]);
-  const ouDansCarte = React.useMemo(() => platsParProduit(besoins?.groupes), [besoins]);
+    if (liste === FONDS) return besoinsFondsDeCuisine();
+    const carte = cartes.find(c => c.id === liste);
+    return carte && ctx ? besoinsDeCarte(carte, ctx) : null;
+  }, [liste, cartes, ctx]);
+  const rayons = React.useMemo(() => (liste === FONDS
+    ? (besoins?.groupes || []).map(g => ({ id: g.id, titre: g.titre, produits: g.sections.flatMap(s => s.lignes) }))
+    : produitsParRayon(besoins?.groupes)), [liste, besoins]);
+  const categories = React.useMemo(() => platsParCategorie(besoins?.groupes), [besoins]);
 
-  // ── Cocher / décocher un produit (toutes ses occurrences) ──
-  const marquerEnCours = (cle, oui) => setEnCours(prev => {
-    const n = new Set(prev);
-    if (oui) n.add(cle); else n.delete(cle);
-    return n;
+  // Plats ouverts, par liste. Une carte de deux plats au plus s'ouvre entière.
+  const [ouverts, setOuverts] = React.useState({});
+  const ouvertsIci = ouverts[liste] || new Set((besoins?.groupes.length || 0) <= 2 ? besoins?.groupes.map(g => g.id) : []);
+  const basculer = (id) => {
+    const suite = new Set(ouvertsIci);
+    if (!suite.delete(id)) suite.add(id);
+    setOuverts(prev => ({ ...prev, [liste]: suite }));
+  };
+
+  const connusMaison = React.useMemo(
+    () => produitsConnus({ cartes, ctx, catalogue: fiches.catalogue }),
+    [cartes, ctx, fiches.catalogue],
+  );
+  const connus = React.useMemo(() => avecLignes(connusMaison, lignes), [connusMaison, lignes]);
+  const connusRef = React.useRef(connus);
+  connusRef.current = connus;
+  const trouver = React.useCallback((nom) => trouverDans(connusRef.current)(nom), []);
+
+  // ── Le produit réglé au pied, et ce que l'écran vient de faire ──
+  const [actifId, setActifId] = React.useState(null);
+  const actif = commande.find(l => l.id === actifId) || null;
+  const [message, setMessage] = React.useState(null);
+  const minuterie = React.useRef(null);
+  React.useEffect(() => () => clearTimeout(minuterie.current), []);
+  const dire = React.useCallback((contenu, retour = null, ecrit = false) => {
+    clearTimeout(minuterie.current);
+    setMessage(contenu ? { contenu, retour, ecrit } : null);
+    if (contenu) minuterie.current = setTimeout(() => setMessage(null), retour ? 9000 : 4000);
+  }, []);
+  // Sous le champ quand on écrit : le clavier du téléphone couvre le pied.
+  const direAuChamp = (contenu, retour = null) => dire(contenu, retour, true);
+  const direRetrait = React.useCallback((nom, retour) => dire(<><span>Retiré de la commande :</span> <span>{nom}</span></>, retour), [dire]);
+  const annuler = () => { if (message?.retour) changer(message.retour); dire(null); };
+
+  const onToucher = React.useCallback((produit) => {
+    const changements = toucher(lire(), etabId, produit);
+    changer(changements);
+    dire(null);
+    setActifId(changements[0].id);
+  }, [etabId, changer, lire, dire]);
+  const onRegler = React.useCallback((ligne) => setActifId(id => (id === ligne.id ? null : ligne.id)), []);
+  const onRetirer = React.useCallback((ligne) => {
+    direRetrait(ligne.nom, changer(retirer(lire(), produitDe(ligne))));
+  }, [changer, lire, direRetrait]);
+  const onPas = (ligne, sens) => {
+    const changements = toucher(lire(), etabId, produitDe(ligne), sens);
+    const retour = changer(changements);
+    if (changements.every(c => !c.apres?.coche)) direRetrait(ligne.nom, retour);
+    else dire(null);
+  };
+  // La ligne la plus à jour, pas celle du dernier rendu.
+  const surLigne = (ligne, suite) => {
+    const courante = lire().find(l => l.id === ligne.id);
+    if (courante) changer(regler(courante, suite));
+  };
+
+  // ── Écrire ──
+  const [texte, setTexte] = React.useState('');
+  const champ = React.useRef(null);
+  const enCours = React.useMemo(() => {
+    const morceaux = couper(texte);
+    return morceaux.length ? lireMorceau(morceaux[morceaux.length - 1]).pop() || null : null;
+  }, [texte]);
+  const propositions = React.useMemo(() => (enCours?.nom ? proposer(enCours.nom, connus) : []), [enCours, connus]);
+
+  const ajouter = (lues) => {
+    const { changements, faits } = ecrire(lire(), etabId, lues, trouver);
+    const retour = changer(changements);
+    setActifId(faits.length === 1 ? faits[0].id : null);
+    const remplace = faits.find(f => f.quoi === 'remplace');
+    const deja = faits.find(f => f.quoi === 'deja');
+    const ligne = lire().find(l => l.id === faits[0].id);
+    if (remplace) {
+      const { quantite, unite, nom } = lire().find(l => l.id === remplace.id);
+      direAuChamp(<><span>{nom}</span><span data-no-translate=""> : </span><Quantite quantite={quantite} unite={unite} /> <span>au lieu de</span> <QuantiteDe ligne={remplace.avant} /></>, retour);
+    } else if (deja) direAuChamp(<><span>Déjà dans la commande :</span> <span>{deja.avant.nom}</span></>);
+    else if (faits.length > 1) direAuChamp(<><span>Ajouté :</span> <span>{`${faits.length} produits`}</span></>, retour);
+    else direAuChamp(<><span>Ajouté :</span> {ligne.quantite != null && <><QuantiteDe ligne={ligne} /> </>}<span>{ligne.nom}</span></>, retour);
+    setTexte('');
+    champ.current?.focus();
+  };
+  const envoyerTexte = (e) => {
+    e.preventDefault();
+    const lues = lireLignes(texte);
+    if (lues.length) { ajouter(lues); return; }
+    if (texte.trim()) direAuChamp('Il manque le nom du produit.');
+    champ.current?.focus();
+  };
+  const choisirProposition = (produit) => {
+    const avant = couper(texte).slice(0, -1).flatMap(lireMorceau);
+    ajouter([...avant, { nom: produit.nom, quantite: enCours?.quantite ?? null, unite: enCours?.unite || '' }]);
+  };
+  const onRecrire = (ligne, ecrit) => {
+    if (!ecrit.trim()) { onRetirer(ligne); return; }
+    const changements = corriger(lire(), etabId, ligne, ecrit, trouver);
+    if (changements?.length) changer(changements);
+    else if (!changements) dire('Il manque le nom du produit.');
+  };
+
+  // ── Au téléphone : la carte ou la feuille ──
+  const [surFeuille, setSurFeuille] = React.useState(false);
+  const racine = React.useRef(null);
+  const hauteurCarte = React.useRef(0);
+  const zone = () => racine.current?.closest('main');
+  const ouvrirFeuille = (oui) => {
+    if (oui) hauteurCarte.current = zone()?.scrollTop || 0;
+    setSurFeuille(oui);
+  };
+  React.useLayoutEffect(() => {
+    const el = zone();
+    if (el) el.scrollTop = surFeuille ? 0 : hauteurCarte.current;
+  }, [surFeuille]);
+  const pageActive = usePageActive();
+  useBackLayer(surFeuille && pageActive, () => ouvrirFeuille(false), 'commande-feuille');
+
+  // ── Envoyer ──
+  const [envoi, setEnvoi] = React.useState(false);
+  React.useEffect(() => { if (!commande.length) setEnvoi(false); }, [commande.length]);
+  const sortiePdf = () => ({
+    totalCount: commande.length,
+    sansCompteurCoche: true,
+    cartesLabel: ctx
+      ? cartes.filter(c => besoinsDeCarte(c, ctx).groupes.some(g => g.sections.some(s => s.lignes.some(l => !l.preparation && ligneDe(l))))).map(c => c.nom).filter(Boolean).join(', ')
+      : '',
+    groups: parRayon(commande).map(g => ({
+      categorie: g.categorie,
+      items: g.items.map(l => ({ nom: l.nom, qtyText: ecrireQuantite(l.quantite, uniteDe(l)), coche: false })),
+    })),
   });
-
-  const ecrireLigne = async (row) => {
-    if (!legacySB) return row;
-    return legacySB.db.upsertCommandeItem(row);
-  };
-
-  const toggleLigne = async (l) => {
-    if (enCours.has(l.cle)) return;
-    const rows = lignesEnBase(l);
-    const cocher = !estCochee(l);
-    marquerEnCours(l.cle, true);
-    try {
-      if (cocher) {
-        const cible = rows.find(r => r.cle === l.cle) || rows[0];
-        if (cible) {
-          setItems(prev => prev.map(i => (i.id === cible.id ? { ...i, coche: true } : i)));
-          await ecrireLigne({ ...cible, coche: true });
-        } else {
-          const neuve = {
-            etablissementId: etabId,
-            cle: l.cle,
-            produitId: null,
-            nom: l.nom,
-            categorie: l.rayon || AUTRES,
-            unite: 'pièce',
-            besoin: 0,
-            quantite: null,
-            coche: true,
-            source: 'auto',
-          };
-          const tmpId = 'tmp:' + l.cle;
-          setItems(prev => [...prev, { ...neuve, id: tmpId }]);
-          try {
-            const saved = await ecrireLigne(neuve);
-            setItems(prev => prev.map(i => (i.id === tmpId ? (saved || { ...neuve, id: tmpId }) : i)));
-          } catch (err) {
-            setItems(prev => prev.filter(i => i.id !== tmpId));
-            throw err;
-          }
-        }
-      } else {
-        const cochees = rows.filter(r => r.coche);
-        setItems(prev => prev.map(i => (cochees.some(r => r.id === i.id) ? { ...i, coche: false } : i)));
-        await Promise.all(cochees.map(r => ecrireLigne({ ...r, coche: false })));
-      }
-    } catch (err) {
-      notifyLegacy(messageErreur(err, 'commande'), 'error');
-      // La liste de la base fait foi après un échec.
-      if (legacySB) {
-        try { const fresh = await legacySB.db.listCommandeItems(etabId); setItems(Array.isArray(fresh) ? fresh : []); }
-        catch { /* realtime relancera */ }
-      }
-    } finally {
-      marquerEnCours(l.cle, false);
-    }
-  };
-
-  // ── Ma commande : quantité, renommage, retrait ──
-  const persistQuantite = async (item) => {
-    const raw = draftQty[item.id];
-    if (raw === undefined) return;
-    const val = raw === '' ? null : Number(raw);
-    setDraftQty(prev => { const n = { ...prev }; delete n[item.id]; return n; });
-    if (val === item.quantite) return;
-    setItems(prev => prev.map(i => i.id === item.id ? { ...i, quantite: val } : i));
-    if (legacySB) {
-      try { await legacySB.db.upsertCommandeItem({ ...item, quantite: val }); }
-      catch (err) { notifyLegacy(messageErreur(err, 'commande'), 'error'); }
-    }
-  };
-
-  const persistUnite = async (item, unite) => {
-    if (unite === item.unite) return;
-    setItems(prev => prev.map(i => i.id === item.id ? { ...i, unite } : i));
-    if (legacySB) {
-      try { await legacySB.db.upsertCommandeItem({ ...item, unite }); }
-      catch (err) { notifyLegacy(messageErreur(err, 'commande'), 'error'); }
-    }
-  };
-
-  const startRename = (item) => { setEditingId(item.id); setDraftName(item.nom || ''); };
-  const renameItem = async (item, newNom) => {
-    const nom = String(newNom || '').trim();
-    setEditingId(null);
-    if (!nom || nom === item.nom) return;
-    setItems(prev => prev.map(i => i.id === item.id ? { ...i, nom } : i));
-    if (legacySB) {
-      try { await legacySB.db.upsertCommandeItem({ ...item, nom }); }
-      catch (err) { notifyLegacy(messageErreur(err, 'commande'), 'error'); }
-    }
-  };
-
-  // Retirer de la commande : un produit d'une carte se décoche (on peut le
-  // recocher dans sa carte) ; un produit ajouté à la main se supprime.
-  const retirer = async (item) => {
-    if (item.source === 'manual') {
-      if (!confirmLegacy('Retirer ce produit de la liste ?')) return;
-      setItems(prev => prev.filter(i => i.id !== item.id));
-      if (legacySB) {
-        try { await legacySB.db.deleteCommandeItem(item.id); }
-        catch (err) { notifyLegacy(messageErreur(err, 'commande'), 'error'); }
-      }
-      return;
-    }
-    setItems(prev => prev.map(i => i.id === item.id ? { ...i, coche: false } : i));
-    if (legacySB) {
-      try { await legacySB.db.upsertCommandeItem({ ...item, coche: false }); }
-      catch (err) { notifyLegacy(messageErreur(err, 'commande'), 'error'); }
-    }
-  };
-
-  // Une fois la commande passée : tout se décoche, les quantités s'effacent,
-  // les ajouts à la main partent.
-  const viderCommande = async () => {
-    if (!commande.length) return;
-    if (!confirmLegacy('Vider la commande ?\n\nTous les produits sont décochés et les quantités effacées. Les produits ajoutés à la main sont retirés.')) return;
-    setBusy(true);
-    const avant = commande;
-    setItems(prev => prev
-      .filter(i => !(i.coche && i.source === 'manual'))
-      .map(i => (i.coche ? { ...i, coche: false, quantite: null } : i)));
-    if (legacySB) {
-      const res = await Promise.allSettled(avant.map(i => (i.source === 'manual'
-        ? legacySB.db.deleteCommandeItem(i.id)
-        : legacySB.db.upsertCommandeItem({ ...i, coche: false, quantite: null }))));
-      const echec = res.find(r => r.status === 'rejected');
-      if (echec) notifyLegacy('Commande vidée en partie. ' + messageErreur(echec.reason, 'commande'), 'error');
-      try { const fresh = await legacySB.db.listCommandeItems(etabId); setItems(Array.isArray(fresh) ? fresh : []); }
-      catch { /* realtime relancera */ }
-    }
-    setBusy(false);
-  };
-
-  const addManual = async ({ nom, categorie, unite }) => {
-    const cleanNom = String(nom || '').trim();
-    if (!cleanNom) return;
-    // Déjà connu (coché puis retiré, ou dans une carte) : on le recoche.
-    const existant = items.find(i => nomCle(i.nom) === nomCle(cleanNom));
-    if (existant) {
-      if (!existant.coche) {
-        setItems(prev => prev.map(i => i.id === existant.id ? { ...i, coche: true } : i));
-        try { await ecrireLigne({ ...existant, coche: true }); }
-        catch (err) { notifyLegacy(messageErreur(err, 'commande'), 'error'); return; }
-      }
-      setShowAdd(false);
-      return;
-    }
-    const item = {
-      etablissementId: etabId,
-      cle: 'manual:' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-      produitId: null,
-      nom: cleanNom,
-      categorie: categorie || 'Autres',
-      unite: uniteDeCommande(unite),
-      besoin: 0,
-      quantite: null,
-      coche: true,
-      source: 'manual',
-    };
-    if (legacySB) {
-      try {
-        const saved = await legacySB.db.upsertCommandeItem(item);
-        setItems(prev => [...prev, saved]);
-      } catch (err) { notifyLegacy(messageErreur(err, 'commande'), 'error'); return; }
-    } else {
-      setItems(prev => [...prev, { ...item, id: item.cle }]);
-    }
-    setShowAdd(false);
-  };
-
-  // ── Derives ──
-  const searchVal = normalizeSearch(search.trim());
-  const correspond = searchVal ? (txt) => normalizeSearch(txt || '').includes(searchVal) : null;
-  const commandeFiltree = commande.filter(i => !correspond || correspond(i.nom));
-  const groupesCommande = groupByCategorie(commandeFiltree);
-  const groupesVus = besoins ? filtrerGroupes(besoins.groupes, correspond) : [];
-  const totalOnglet = besoins ? besoins.cles.length : 0;
-  const cochesOnglet = besoins ? besoins.cles.filter(estCleCochee).length : 0;
-  const rayonsCount = new Set(commande.map(rayonDe)).size;
-  const manuelsCount = commande.filter(i => i.source === 'manual').length;
-  const sansFiche = besoins ? besoins.groupes.filter(g => g.sansFiche).length : 0;
-  const plusieursCategories = besoins ? new Set(besoins.groupes.map(x => x.categorie)).size > 1 : false;
-
-  const ouvertsOnglet = ouverts[onglet] || null;
-  // Dépli par défaut : tout ouvert dans les fonds, dans une carte de deux plats
-  // au plus, et pendant une recherche ; sinon tout replié, la carte se lit
-  // d'abord par ses plats.
-  const parDefautOuvert = onglet === ONGLET_FONDS || (besoins && besoins.groupes.length <= 2);
-  const estOuvert = (id) => !!searchVal || (ouvertsOnglet ? ouvertsOnglet.has(id) : parDefautOuvert);
-  const basculer = (id) => setOuverts(prev => {
-    const base = prev[onglet] || new Set(parDefautOuvert ? (besoins?.groupes || []).map(g => g.id) : []);
-    const n = new Set(base);
-    if (n.has(id)) n.delete(id); else n.add(id);
-    return { ...prev, [onglet]: n };
+  const exporterPdf = () => pdfUtils?.exportCommandePdf?.(sortiePdf(), {
+    etablissement, filename: `commande-${new Date().toISOString().slice(0, 10)}.pdf`,
   });
-
-  // Charge utile du PDF : ce qui est coché, par rayon, avec une case vide à
-  // cocher à la réception.
-  const buildPdfPayload = () => {
-    const fmtQty = (q) => (Math.round(Number(q) * 100) / 100).toString().replace('.', ',');
-    const cartesConcernees = ctx
-      ? cartes.filter(c => besoinsDeCarte(c, ctx).cles.some(estCleCochee)).map(c => c.nom).filter(Boolean)
-      : [];
-    return {
-      totalCount: commande.length,
-      sansCompteurCoche: true,
-      cartesLabel: cartesConcernees.join(', '),
-      groups: groupByCategorie(commande).map(g => ({
-        categorie: g.categorie,
-        items: g.items.map(it => ({
-          nom: it.nom,
-          qtyText: it.quantite != null ? `${fmtQty(it.quantite)} ${libelleUnite(uniteDeCommande(it.unite), it.quantite)}` : '',
-          coche: false,
-        })),
-      })),
-    };
+  const imprimer = () => pdfUtils?.exportCommandePdf?.(sortiePdf(), { etablissement, autoPrint: true });
+  // En français, comme le PDF : la liste part chez le fournisseur.
+  const copier = async () => {
+    const jour = new Date().toLocaleDateString('fr-CH', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    const tete = `Commande du ${jour}${etablissement?.nom ? ', ' + etablissement.nom : ''}`;
+    const blocs = parRayon(commande).map(g => [g.categorie, ...g.items.map(l => `${ecrireQuantite(l.quantite, uniteDe(l))} ${l.nom}`.trim())].join('\n'));
+    try { await navigator.clipboard.writeText([tete, ...blocs].join('\n\n')); notifyLegacy('La liste est copiée.', 'success'); }
+    catch { notifyLegacy('La liste n\'a pas pu être copiée.', 'error'); }
   };
-  const exportPdf = () => {
-    if (!commande.length) { notifyLegacy('La commande est vide.', 'info'); return; }
-    pdfUtils?.exportCommandePdf?.(buildPdfPayload(), {
-      etablissement, filename: `commande-${new Date().toISOString().slice(0, 10)}.pdf`,
-    });
-  };
-  const printList = () => {
-    if (!commande.length) { notifyLegacy('La commande est vide.', 'info'); return; }
-    pdfUtils?.exportCommandePdf?.(buildPdfPayload(), { etablissement, autoPrint: true });
+  const viderCommande = () => {
+    dire('La commande est vide.', changer(vider(lire())));
+    setActifId(null);
   };
 
-  if (loading || cartesStatus === 'loading') {
-    return <Panneau><div style={{ padding: 24, textAlign: 'center', color: 'var(--text3)', fontSize: 'var(--t2)' }}>Chargement…</div></Panneau>;
+  if (statut === 'loading' || cartesStatus === 'loading') return <p className="phrase">Chargement…</p>;
+  if (statut === 'error') {
+    return (
+      <div className="bandeau-alerte">
+        <span>La commande n'a pas pu être lue.</span>
+        <Btn onClick={relancer}>Réessayer</Btn>
+      </div>
+    );
   }
 
-  const ongletCommande = onglet === ONGLET_COMMANDE;
-
+  const suiteTouches = { ligneDe, actifId, onToucher, onRegler };
   return (
-    <div className="commande-page">
-      {/* Libellé lu par les lecteurs d'écran devant le nom de chaque produit
-          (aria-labelledby de la quantité). */}
-      <span id="commande-lbl-qte" hidden>Quantité</span>
-      <span id="commande-lbl-unite" hidden>Unité</span>
+    <div className="commande-page" ref={racine} data-vue={surFeuille ? 'feuille' : 'carte'}>
+      {/* Lu par les lecteurs d'écran devant le nom de chaque produit. */}
+      <span id="commande-lbl-plus" hidden>Ajouter</span>
       <div className="pile">
-          {/* Gros boutons : ajouter, envoyer (commande non vide). */}
-          <AccueilCommande
-            listeVide={commande.length === 0}
-            busy={busy}
-            onAjouter={() => setShowAdd(true)}
-            onPdf={exportPdf}
-            onImprimer={printList}
-            onVider={viderCommande}
-          />
-          <div className="commande-reperes doux no-print" data-commande-reperes="">
-            {ongletCommande ? (
-              <>
-                <CarteRepere
-                  Icone={ShoppingBasket}
-                  valeur={commande.length}
-                  libelle={commande.length > 1 ? 'produits à commander' : 'produit à commander'}
-                />
-                <CarteRepere
-                  Icone={LayoutGrid}
-                  valeur={rayonsCount}
-                  libelle={rayonsCount > 1 ? 'rayons' : 'rayon'}
-                  detail={manuelsCount > 0 ? <><N>{manuelsCount}</N> {manuelsCount > 1 ? 'ajoutés à la main' : 'ajouté à la main'}</> : null}
-                />
-              </>
-            ) : besoins ? (
-              <>
-                <CarteRepere
-                  Icone={ListChecks}
-                  valeur={cochesOnglet}
-                  libelle={<>{cochesOnglet > 1 ? 'cochés sur' : 'coché sur'} <N>{totalOnglet}</N> {totalOnglet > 1 ? 'produits' : 'produit'}</>}
-                />
-                <CarteRepere
-                  Icone={LayoutGrid}
-                  valeur={besoins.groupes.length}
-                  libelle={onglet === ONGLET_FONDS ? (besoins.groupes.length > 1 ? 'listes' : 'liste') : (besoins.groupes.length > 1 ? 'plats' : 'plat')}
-                  detail={sansFiche > 0 ? <><N>{sansFiche}</N> sans fiche technique</> : null}
-                />
-              </>
-            ) : null}
-          </div>
-
-          {/* Sur une ligne : la liste ouverte en pilule déroulante, la loupe,
-              puis l'avancement de l'onglet (la barre est muette, le compte est
-              dit par le premier repère). Dans la liste, un filet sépare
-              « Ma commande », les cartes et « Fonds de cuisine ». */}
-          <div style={s.ligneEtat} className="commande-filtres no-print">
-            {tabsPrets && (
-              <SegmentedTabs
-                tabs={onglets.flatMap((o, i) => ((i === 1 || (i > 1 && i === onglets.length - 1)) ? [{ divider: true }, o] : [o]))}
-                active={onglet}
-                onChange={choisirOnglet}
-                deroulant
+        <div className="commande-colonnes">
+          <div className="commande-saisie no-print">
+            <form onSubmit={envoyerTexte}>
+              <input
+                ref={champ} className="commande-champ" type="text" enterKeyHint="enter" autoComplete="off" autoCapitalize="none" spellCheck={false}
+                placeholder="5 kg oignons" aria-label="Produit et quantité" value={texte} onChange={e => { setTexte(e.target.value); if (message?.ecrit && !message.retour) dire(null); }}
+                onPaste={e => {
+                  // Une liste collée d'un message : une ligne par produit.
+                  const colle = e.clipboardData?.getData('text') || '';
+                  if (!/\n/.test(colle)) return;
+                  const lues = lireLignes(colle);
+                  if (lues.length) { e.preventDefault(); ajouter(lues); }
+                }}
               />
-            )}
-            <SearchToggle
-              value={search}
-              onChange={setSearch}
-              placeholder={ongletCommande ? 'Rechercher un produit…' : 'Rechercher un plat ou un produit…'}
-            />
-            {!ongletCommande && totalOnglet > 0 && (
-              <div aria-hidden="true" style={s.progressBar}><div style={{ ...s.progressFill, width: `${(cochesOnglet / totalOnglet) * 100}%` }} /></div>
+              <Btn type="submit" onMouseDown={e => e.preventDefault()}>Ajouter</Btn>
+            </form>
+            <Message className="commande-message--champ" message={message?.ecrit ? message : null} onAnnuler={annuler} />
+            {propositions.length > 0 && (
+              <div className="commande-propositions" role="group" aria-label="Produits proposés">
+                {propositions.map(p => (
+                  <button key={p.cle} type="button" onMouseDown={e => e.preventDefault()} onClick={() => choisirProposition(p)}>
+                    {enCours.quantite != null && <span className="commande-propositions-quantite">{enCours.unite ? <Quantite quantite={enCours.quantite} unite={enCours.unite} /> : <span data-no-translate="">{ecrireQuantite(enCours.quantite)}</span>}</span>}
+                    <span>{p.nom}</span>
+                  </button>
+                ))}
+              </div>
             )}
           </div>
 
-          {ongletCommande ? (
-            <div className="paire paire--large">
-              {commande.length === 0 ? (
-                <Panneau style={s.empty}>
-                  <div style={{ fontSize: 'var(--t3)', fontWeight: 'var(--g3)', fontFamily: 'var(--font)' }}>Rien à commander pour l'instant</div>
-                  <div style={{ fontSize: 'var(--t2)', color: 'var(--text2)', marginTop: 8, maxWidth: 420 }}>
-                    Cochez des produits dans les onglets des cartes, ou ajoutez un produit.
-                  </div>
-                </Panneau>
-              ) : groupesCommande.length === 0 ? (
-                <Panneau style={s.empty}><div style={{ fontSize: 'var(--t2)', color: 'var(--text3)' }}>Aucun produit pour ce filtre.</div></Panneau>
-              ) : (
-                groupesCommande.map(group => {
-                  const isCollapsed = collapsed.has(group.categorie);
-                  return (
-                    <Panneau key={group.categorie} style={s.section}>
-                      <button
-                        type="button"
-                        aria-expanded={!isCollapsed}
-                        style={s.sectionHead}
-                        onClick={() => setCollapsed(prev => { const n = new Set(prev); n.has(group.categorie) ? n.delete(group.categorie) : n.add(group.categorie); return n; })}
-                      >
-                        <span style={{ display: 'inline-flex', color: 'var(--text3)' }} className="no-print">{!isCollapsed ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}</span>
-                        <span style={s.sectionTitle}>{group.categorie}</span>
-                        <span style={s.sectionCount}>{group.items.length}</span>
-                      </button>
-                      {!isCollapsed && group.items.map((item, i) => {
-                        const qteVue = draftQty[item.id] !== undefined ? draftQty[item.id] : item.quantite;
-                        return (
-                        <div key={item.id} className="commande-rang" style={{ ...ligneStyle({ derniere: i === group.items.length - 1 }), ...s.row }}>
-                          <div style={{ flex: 1, minWidth: 0 }}>
-                            {editingId === item.id ? (
-                              <input
-                                autoFocus
-                                value={draftName}
-                                onChange={e => setDraftName(e.target.value)}
-                                onBlur={() => renameItem(item, draftName)}
-                                onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); else if (e.key === 'Escape') setEditingId(null); }}
-                                style={s.nameInput}
-                              />
-                            ) : (
-                              <div
-                                id={`commande-nom-${item.id}`}
-                                style={s.rowName}
-                                onDoubleClick={() => startRename(item)}
-                                title="Double-cliquer pour renommer"
-                              >
-                                {item.nom}
-                                {item.source === 'manual' && <span style={s.tag}>ajouté</span>}
-                              </div>
-                            )}
-                          </div>
-                          <div style={s.qtyWrap}>
-                            <input
-                              type="number" min="0" step="any" data-saisie-libre=""
-                              value={draftQty[item.id] !== undefined ? draftQty[item.id] : (item.quantite ?? '')}
-                              placeholder="Qté"
-                              aria-labelledby={`commande-lbl-qte commande-nom-${item.id}`}
-                              onChange={e => setDraftQty(prev => ({ ...prev, [item.id]: e.target.value }))}
-                              onBlur={() => persistQuantite(item)}
-                              onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}
-                              style={s.qtyInput}
-                            />
-                            <select
-                              value={uniteDeCommande(item.unite)}
-                              aria-labelledby={`commande-lbl-unite commande-nom-${item.id}`}
-                              onChange={e => persistUnite(item, e.target.value)}
-                              style={s.uniteSelect}
-                            >
-                              {UNITES_COMMANDE.map(u => <option key={u} value={u}>{libelleUnite(u, qteVue)}</option>)}
-                            </select>
-                          </div>
-                          <button type="button" style={s.delBtn} className="no-print" onClick={() => retirer(item)} title="Retirer" aria-label="Retirer"><Trash2 size={16} aria-hidden="true" /></button>
-                        </div>
-                        );
-                      })}
-                    </Panneau>
-                  );
-                })
+          <section className="commande-carte" aria-label="Produits de la carte">
+            <div className="commande-choix no-print">
+              <SegmentedTabs tabs={listes} active={liste} onChange={(id) => { setListeChoisie(id); writeText(cleListe(etabId), id); }} deroulant titre="Cartes" />
+              {liste !== FONDS && (
+                <div className="mots" role="group" aria-label="Ordre des produits">
+                  {[['rayon', 'Par rayon'], ['plat', 'Par plat']].map(([id, mot]) => (
+                    <button key={id} type="button" aria-pressed={tri === id} onClick={() => { setTri(id); writeText(CLE_TRI, id); }}>{mot}</button>
+                  ))}
+                </div>
               )}
             </div>
-          ) : onglet !== ONGLET_FONDS && fiches.status === 'error' ? (
-            <Panneau style={s.empty}>
-              <div style={{ fontSize: 'var(--t2)', color: 'var(--text2)' }}>Les fiches n'ont pas pu être lues.</div>
-              <Btn variant="ghost" style={{ marginTop: 12 }} onClick={() => setEssaiFiches(n => n + 1)}>Réessayer</Btn>
-            </Panneau>
-          ) : !besoins ? (
-            <Panneau style={s.empty}><div style={{ fontSize: 'var(--t2)', color: 'var(--text3)' }}>Chargement des fiches…</div></Panneau>
-          ) : besoins.groupes.length === 0 ? (
-            <Panneau style={s.empty}><div style={{ fontSize: 'var(--t2)', color: 'var(--text2)' }}>Aucun plat sur cette carte.</div></Panneau>
-          ) : groupesVus.length === 0 ? (
-            <Panneau style={s.empty}><div style={{ fontSize: 'var(--t2)', color: 'var(--text3)' }}>Aucun plat ni produit pour ce filtre.</div></Panneau>
-          ) : (
-            <div className="bandeaux">
-              {groupesVus.map((g, i) => {
-                // Catégorie de plat (entrées, plats, desserts) posée avant son
-                // premier plat, quand la carte en a plusieurs.
-                const titreCategorie = plusieursCategories && g.categorie && (i === 0 || groupesVus[i - 1].categorie !== g.categorie) ? g.categorie : null;
-                return (
-                  <React.Fragment key={g.id}>
-                    {titreCategorie && <div style={s.categorie}>{titreCategorie}</div>}
-                    <GroupeProduits
-                      groupe={g}
-                      ouvert={estOuvert(g.id)}
-                      onBasculer={() => basculer(g.id)}
-                      estCochee={estCochee}
-                      enCours={enCours}
-                      onToggle={toggleLigne}
-                      ouDansCarte={ouDansCarte}
-                    />
-                  </React.Fragment>
-                );
-              })}
-            </div>
-          )}
+            {liste !== FONDS && fiches.status === 'error' ? (
+              <div className="bandeau-alerte">
+                <span>Les fiches n'ont pas pu être lues.</span>
+                <Btn onClick={() => setEssaiFiches(n => n + 1)}>Réessayer</Btn>
+              </div>
+            ) : !besoins ? (
+              <p className="phrase">Chargement des fiches…</p>
+            ) : besoins.groupes.length === 0 ? (
+              <p className="phrase">Aucun plat sur cette carte.</p>
+            ) : liste === FONDS || tri === 'rayon' ? (
+              <ProduitsParRayon rayons={rayons} {...suiteTouches} />
+            ) : (
+              <ProduitsParPlat categories={categories} estOuvert={(id) => ouvertsIci.has(id)} onBasculer={basculer} {...suiteTouches} />
+            )}
+          </section>
+
+          <FeuilleCommande lignes={commande} actifId={actifId} onRegler={onRegler} onRecrire={onRecrire} onRetirer={onRetirer} />
+        </div>
+
+        <BarreCommande
+          ligne={actif} message={message?.ecrit ? null : message} nombre={commande.length} surFeuille={surFeuille}
+          onVue={() => ouvrirFeuille(!surFeuille)} onEnvoyer={() => setEnvoi(true)} onAnnuler={annuler}
+          onPas={onPas} onRetirer={onRetirer}
+          onNombre={(l, quantite) => surLigne(l, { quantite })}
+          onUnite={(l, unite) => surLigne(l, { unite })}
+          onRayon={(l, categorie) => surLigne(l, { categorie })}
+        />
       </div>
 
-      {showAdd && <AddProductModal onClose={() => setShowAdd(false)} onAdd={addManual} />}
+      {envoi && commande.length > 0 && (
+        <FenetreEnvoi
+          lignes={commande} onClose={() => setEnvoi(false)}
+          onPdf={exporterPdf} onImprimer={imprimer} onCopier={copier} onVider={viderCommande}
+        />
+      )}
     </div>
   );
-};
-
-// ── Un plat (ou une liste des fonds) : en-tête repliable, lignes par fiche ──
-const GroupeProduits = ({ groupe, ouvert, onBasculer, estCochee, enCours, onToggle, ouDansCarte }) => {
-  const lignesCommandables = groupe.sections.flatMap(sec => sec.lignes.filter(l => !l.preparation));
-  const vues = new Set();
-  let cochees = 0;
-  lignesCommandables.forEach(l => {
-    if (vues.has(l.cle)) return;
-    vues.add(l.cle);
-    if (estCochee(l)) cochees += 1;
-  });
-  const total = vues.size;
-  const derniereSection = groupe.sections.length - 1;
-  return (
-    <Panneau style={s.section}>
-      <button
-        type="button"
-        aria-expanded={ouvert}
-        style={s.sectionHead}
-        onClick={onBasculer}
-      >
-        <span style={{ display: 'inline-flex', color: 'var(--text3)' }}>{ouvert ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}</span>
-        <span style={s.groupeTitre}>{groupe.titre}</span>
-        {groupe.sansFiche && <span style={s.tag}>sans fiche technique</span>}
-        {total > 0 && (
-          <span style={{ ...s.sectionCount, ...(cochees > 0 ? s.sectionCountActif : null) }}>
-            <N>{cochees}</N> sur <N>{total}</N>
-          </span>
-        )}
-      </button>
-      {ouvert && groupe.sections.map((sec, si) => (
-        <div key={sec.id}>
-          {sec.titre && <div style={s.ficheTitre}>{sec.titre}</div>}
-          {sec.lignes.map((l, li) => {
-            const derniere = si === derniereSection && li === sec.lignes.length - 1;
-            if (l.preparation) {
-              return (
-                <div key={l.cle} style={{ ...ligneStyle({ derniere }), ...s.row, color: 'var(--text2)' }}>
-                  <span style={s.caseVide} aria-hidden="true" />
-                  <span style={s.ligneNom}>{l.nom}<span style={s.tag}>préparation</span></span>
-                  {l.quantite && <span style={s.ligneQte} data-no-translate="">{l.quantite}</span>}
-                </div>
-              );
-            }
-            const coche = estCochee(l);
-            const autres = coche ? (ouDansCarte.get(l.cle) || []).filter(t => t !== groupe.titre) : [];
-            return (
-              <label key={l.cle} style={{ ...ligneStyle({ derniere }), ...s.row, ...(coche ? s.rowChoisie : null), cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
-                  checked={coche}
-                  disabled={enCours.has(l.cle)}
-                  onChange={() => onToggle(l)}
-                  style={s.case}
-                />
-                <span style={s.ligneNom}>
-                  {l.nom}
-                  {autres.length === 1 && <span style={s.tag}>aussi dans <span>{autres[0]}</span></span>}
-                  {autres.length > 1 && <span style={s.tag}>aussi dans <N>{autres.length}</N> autres plats</span>}
-                </span>
-                {l.quantite && <span style={s.ligneQte} data-no-translate="">{l.quantite}</span>}
-              </label>
-            );
-          })}
-        </div>
-      ))}
-    </Panneau>
-  );
-};
-
-// ── Modale d'ajout manuel ──
-const AddProductModal = ({ onClose, onAdd }) => {
-  const [nom, setNom] = React.useState('');
-  // null = catégorie automatique, déduite du nom pendant la frappe. Dès que
-  // l'opérateur choisit lui-même, son choix est gardé.
-  const [categorieChoisie, setCategorieChoisie] = React.useState(null);
-  const categorie = categorieChoisie || classerProduit(nom);
-  const [unite, setUnite] = React.useState('pièce');
-  // Mêmes rayons que la liste. « Hygiène / non alimentaire » est le libellé du
-  // catalogue ; à la main, on range sous « Hygiène & consommables ».
-  const CATS = RAYONS.filter(c => c !== 'Hygiène / non alimentaire');
-  return (
-    <Fenetre
-      id="commande-ajouter"
-      titre="Ajouter un produit"
-      onClose={onClose}
-      largeur={420}
-      pied={(
-        <>
-          <Btn variant="ghost" onClick={onClose}>Annuler</Btn>
-          <Btn variant="primary" disabled={!nom.trim()} onClick={() => onAdd({ nom, categorie, unite })}>Ajouter</Btn>
-        </>
-      )}
-    >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div>
-            <label style={s.label}>Produit *</label>
-            <input autoFocus style={s.input} value={nom} onChange={e => setNom(e.target.value)}
-              placeholder="Ex : Beurre doux" onKeyDown={e => { if (e.key === 'Enter' && nom.trim()) onAdd({ nom, categorie, unite }); }} />
-          </div>
-          <div style={{ display: 'flex', gap: 10 }}>
-            <div style={{ flex: 1 }}>
-              <label style={s.label}>Catégorie</label>
-              <select style={s.input} value={categorie} onChange={e => setCategorieChoisie(e.target.value)}>
-                {CATS.map(c => <option key={c} value={c}>{c}</option>)}
-              </select>
-              {!categorieChoisie && nom.trim() && categorie !== AUTRES && (
-                <div style={{ fontSize: 'var(--t1)', color: 'var(--text3)', marginTop: 4 }}>Déduite du nom, modifiable.</div>
-              )}
-            </div>
-            <div style={{ width: 110 }}>
-              <label style={s.label}>Unité</label>
-              <select style={s.input} value={unite} onChange={e => setUnite(e.target.value)}>
-                {UNITES_COMMANDE.map(u => <option key={u} value={u}>{u}</option>)}
-              </select>
-            </div>
-          </div>
-        </div>
-    </Fenetre>
-  );
-};
-
-// Groupes par rayon, dans l'ordre d'une tournée de réception (frais, puis
-// sec, puis non alimentaire), « Autres » en dernier : cf. RAYONS.
-function groupByCategorie(list) {
-  const map = new Map();
-  list.forEach(i => {
-    const c = rayonDe(i);
-    if (!map.has(c)) map.set(c, []);
-    map.get(c).push(i);
-  });
-  return [...map.keys()].sort(trierRayons).map(categorie => ({
-    categorie,
-    items: map.get(categorie).slice().sort((a, b) => (a.nom || '').localeCompare(b.nom || '', 'fr')),
-  }));
-}
-
-const s = {
-  // Une seule ligne : la loupe à gauche, la barre d'avancement dans l'espace restant.
-  ligneEtat: { display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 },
-  // Barre d'avancement : la part cochée à l'accent.
-  progressBar: { flex: 1, minWidth: 0, height: 8, background: 'var(--piste)', borderRadius: 'var(--r-full)', overflow: 'hidden' },
-  progressFill: { height: '100%', background: 'var(--accent)', borderRadius: 'var(--r-full)', transition: 'width 0.2s' },
-  // Bandeau d'un rayon ou d'un plat (Panneau).
-  section: { padding: '10px 0 14px' },
-  // En-tête repliable : un bouton (clavier, aria-expanded).
-  sectionHead: { display: 'flex', alignItems: 'center', gap: 8, width: '100%', minHeight: 'var(--ligne-aeree)', padding: '8px 0', background: 'transparent', border: 'none', cursor: 'pointer', fontFamily: 'var(--font)', textAlign: 'left', color: 'inherit' },
-  sectionTitle: { flex: 1, fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)' },
-  groupeTitre: { flex: 1, minWidth: 0, fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)' },
-  sectionCount: { fontSize: 'var(--t1)', fontWeight: 'var(--g2)', color: 'var(--text2)', fontFamily: 'var(--font-num)', flexShrink: 0, whiteSpace: 'nowrap' },
-  // Un plat entamé : son compte passe à l'encre pleine.
-  sectionCountActif: { color: 'var(--text)', fontWeight: 'var(--g3)' },
-  // Catégorie de plat, posée sur la page entre les bandeaux.
-  categorie: { fontSize: 'var(--t4)', fontWeight: 'var(--g2)', color: 'var(--text)', padding: '20px 0 10px' },
-  // Titre d'une fiche dans un plat.
-  ficheTitre: { padding: '12px 0 2px', fontSize: 'var(--t1)', fontWeight: 'var(--g2)', color: 'var(--text3)' },
-  row: { padding: '4px 0' },
-  // Produit coché : l'encre s'efface, il est dans la commande.
-  rowChoisie: { color: 'var(--text2)' },
-  case: { width: 20, height: 20, cursor: 'pointer', accentColor: 'var(--accent-encre)', flexShrink: 0, margin: 0 },
-  caseVide: { width: 20, flexShrink: 0 },
-  ligneNom: { flex: 1, minWidth: 0, fontSize: 'var(--t2)', fontWeight: 'var(--g2)', overflowWrap: 'anywhere' },
-  ligneQte: { flexShrink: 0, fontSize: 'var(--t1)', color: 'var(--text2)', fontFamily: 'var(--font-num)', whiteSpace: 'nowrap' },
-  rowName: { fontSize: 'var(--t2)', fontWeight: 'var(--g2)', color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', cursor: 'text' },
-  nameInput: { width: '100%', padding: '5px 8px', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)', borderRadius: 'var(--r)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)', fontFamily: 'var(--font)', background: 'var(--bg)', color: 'var(--text)', boxSizing: 'border-box', outline: 'none' },
-  tag: { marginLeft: 8, fontSize: 'var(--t1)', fontWeight: 'var(--g2)', color: 'var(--text2)', whiteSpace: 'nowrap', display: 'inline-block' },
-  qtyWrap: { display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 },
-  qtyInput: { width: 70, padding: '6px 8px', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)', borderRadius: 'var(--r)', fontSize: 'var(--t2)', textAlign: 'right', fontFamily: 'var(--font)', background: 'var(--surface)', color: 'var(--text)' },
-  // Unité de la ligne : un champ de l'échelle, à côté de la quantité.
-  uniteSelect: { width: 96, height: 'var(--controle)', padding: '0 8px', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)', borderRadius: 'var(--r)', fontSize: 'var(--t2)', fontFamily: 'var(--font)', background: 'var(--surface)', color: 'var(--text)', boxSizing: 'border-box' },
-  // Retirer : un cercle de 40 px dans une cible de 44 px.
-  delBtn: { width: 44, height: 44, background: 'none', border: 'none', color: 'var(--text3)', cursor: 'pointer', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, borderRadius: 'var(--r-full)' },
-  empty: { padding: 32, textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center' },
-  label: { fontSize: 'var(--t1)', fontWeight: 'var(--g2)', color: 'var(--text2)', display: 'block', marginBottom: 4 },
-  input: { width: '100%', padding: '9px 12px', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)', borderRadius: 'var(--r)', fontSize: 'var(--t2)', fontFamily: 'var(--font)', background: 'var(--surface)', color: 'var(--text)', boxSizing: 'border-box', outline: 'none' },
 };
 
 export default Commande;

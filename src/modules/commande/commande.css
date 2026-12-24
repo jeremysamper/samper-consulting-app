@@ -1,14 +1,135 @@
 /* ─────────────────────────────────────────────────────────────────────────────
-   Module Commande : les gros boutons, les repères, puis la liste, un bandeau
-   par rayon. La pile, les repères, les tuiles et les tons viennent d'app.css
-   (.pile, .bandeaux, .paire). .commande-page est le conteneur de requêtes.
+   Module Commande : le champ où l'on écrit, la carte à toucher, la feuille, et
+   au pied la barre de quantité et d'unité. Les bandes, la barre du pied et les
+   mots choisis viennent d'app.css (.bandes, .barre-bas, .mots). .commande-page
+   est le conteneur de requêtes : une colonne au téléphone, deux dès 660 px (iPad debout).
    ───────────────────────────────────────────────────────────────────────────── */
-.commande-page { container-type: inline-size; container-name: commande; min-width: 0; }
-.commande-filtres { padding-block: 14px; }
+/* La page prend la hauteur de l'écran : la barre du pied reste sous le pouce,
+   même quand la feuille est courte. */
+.commande-page { container-type: inline-size; container-name: commande; display: flex; flex-direction: column; min-width: 0; min-height: calc(100% + var(--bas-page, 0px)); margin-bottom: calc(-1 * var(--bas-page, 0px)); }
+.commande-page > .pile { display: flex; flex-direction: column; flex: 1 0 auto; gap: 0; --commande-bord: max(14px, var(--debord, 14px)); }
 
-/* Très petit téléphone : le nom sur sa ligne, la quantité et l'unité dessous. */
-@container commande (max-width: 339.98px) {
-  .commande-rang { flex-wrap: wrap; }
-  .commande-rang > :first-child { flex: 1 1 100% !important; padding-top: 6px; }
-  .commande-rang > :nth-child(2) { margin-left: auto; }
+/* Un champ : 16 px, en dessous Safari agrandit la page au toucher. */
+.commande-champ { min-width: 0; width: 100%; min-height: 48px; box-sizing: border-box; padding: 6px 12px; border: 1px solid var(--champ-bord); border-radius: var(--r); background: var(--surface); color: var(--text); font-family: var(--font); font-size: 17px; }
+.commande-champ::placeholder { color: var(--text2); opacity: 1; }
+
+/* ── Écrire ── */
+.commande-saisie { position: sticky; top: calc(-1 * var(--haut-page, 0px)); z-index: 5; min-width: 0; margin-inline: calc(-1 * var(--debord, 0px)); padding: 12px var(--commande-bord); background: var(--zone); }
+.commande-saisie > form { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.commande-saisie > form > .ui-btn { flex: none; min-height: 48px !important; margin-right: -8px; }
+.commande-propositions { display: grid; margin-top: 8px; margin-inline: calc(-1 * var(--commande-bord)); }
+.commande-propositions > button { display: flex; align-items: center; gap: 14px; min-width: 0; min-height: 48px; padding: 6px calc(var(--commande-bord) + 12px); border: 0; border-radius: 0; background: transparent; color: var(--text); font: inherit; font-size: 16px; text-align: left; cursor: pointer; }
+.commande-propositions > button:nth-child(odd) { background: var(--ton-doux); }
+.commande-propositions-quantite { flex: none; font-weight: var(--g3); font-variant-numeric: tabular-nums; }
+
+/* ── Choisir la carte ── */
+.commande-choix { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 20px; min-width: 0; padding-block: 8px; }
+.commande-choix > :first-child { flex: 0 1 auto; min-width: 0; }
+.commande-choix > .mots { flex: none; }
+.commande-choix > .mots > button { min-height: 44px; }
+
+/* ── Toucher ── */
+.commande-rayon { padding-block: 16px 22px; }
+.commande-rayon > .groupe-titre { padding-bottom: 10px; }
+.commande-categorie-titre { margin: 0; padding: 20px 0 10px; color: var(--text); font-size: var(--t4); font-weight: var(--g2); }
+.commande-plat-tete { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; min-height: 56px; padding: 8px 0; border: 0; border-radius: 0; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.commande-plat-tete > svg { flex: none; color: var(--text2); }
+.commande-plat-nom { flex: 1 1 auto; min-width: 0; font-size: var(--t3); font-weight: var(--g3); line-height: 1.3; overflow-wrap: anywhere; }
+.commande-plat-compte { flex: none; color: var(--text2); font-size: var(--t2); white-space: nowrap; }
+.commande-plat > .commande-touches { padding-bottom: 18px; }
+
+.commande-touches { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 136px), 1fr)); gap: 2px; min-width: 0; }
+.commande-touche { position: relative; display: flex; min-width: 0; min-height: 88px; background: var(--selection); scroll-margin-block: 90px 230px; }
+.commande-touche[data-choisi] { box-shadow: inset 0 -4px 0 var(--accent-encre); }
+/* La rangée du bas est réservée au nombre et à l'unité : la touche garde sa
+   hauteur quand le produit entre dans la commande. */
+.commande-plus { position: relative; display: flex; align-items: flex-start; flex: 1 1 auto; min-width: 0; padding: 11px 12px 46px; border: 0; border-radius: 0; background: transparent; color: var(--text); font-family: var(--font); font-size: 16px; font-weight: var(--g2); line-height: 1.25; text-align: left; cursor: pointer; }
+.commande-plus > span:first-child { min-width: 0; overflow-wrap: break-word; hyphens: auto; }
+.commande-nombre { position: absolute; left: 12px; bottom: 10px; font-size: var(--t4); font-weight: var(--g3); font-variant-numeric: tabular-nums; line-height: 1.2; }
+.commande-unite { position: absolute; right: 0; bottom: 0; display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; min-width: 60px; min-height: 44px; padding: 0 10px 0 12px; border: 0; border-radius: 0; background: transparent; color: var(--lien); font-family: var(--font); font-size: 16px; font-weight: var(--g3); cursor: pointer; }
+.commande-touche[data-actif] .commande-unite > svg { rotate: 180deg; }
+.commande-page :is(.commande-plus, .commande-unite, .commande-plat-tete, .commande-ligne button, .commande-propositions > button, .commande-unites > button):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+@media (hover: hover) { .commande-plus:hover, .commande-unite:hover { background: var(--piste); } }
+
+/* ── La feuille ── */
+.commande-feuille-titre { margin: 0; padding-block: 16px 10px; color: var(--text); font-size: var(--t4); font-weight: var(--g3); line-height: 1.25; }
+.commande-ligne { display: flex; align-items: center; gap: 0 12px; min-height: 56px; }
+.commande-ligne[data-actif] { --bande: var(--selection) !important; }
+.commande-ligne > button:not(.picto) { min-width: 0; min-height: 52px; padding: 6px 0; border: 0; border-radius: 0; background: transparent; color: var(--text); font-family: var(--font); font-size: var(--t3); line-height: 1.3; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.commande-ligne > .commande-ligne-quantite { flex: 0 0 112px; font-weight: var(--g3); font-variant-numeric: tabular-nums; }
+.commande-ligne > .commande-ligne-nom { flex: 1 1 auto; }
+.commande-ligne > .picto { width: 44px; height: 44px; margin-right: -12px; }
+.commande-a-dire { color: var(--text2); font-size: var(--t2); font-weight: var(--g1); }
+.commande-vide { padding-block: 22px 26px; }
+.commande-vide > p { margin: 0; font-size: var(--t3); font-weight: var(--g2); }
+.commande-vide > .phrase { padding-bottom: 0; font-size: var(--t2); font-weight: var(--g1); }
+
+/* ── Le pied : quantité, unité, envoi ── */
+.commande-barre { margin-top: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; padding-top: 6px; }
+.commande-message { display: flex; align-items: center; justify-content: space-between; gap: 4px 14px; min-width: 0; min-height: 44px; font-size: var(--t2); line-height: 1.35; }
+.commande-message:empty { display: none; }
+.commande-message > .ui-btn { flex: none; }
+/* Sous le champ, le message se pose par-dessus la page : rien ne bouge sous le
+   doigt quand il part. */
+.commande-message--champ { position: absolute; inset: 100% 0 auto; padding: 2px var(--commande-bord) 6px; background: var(--zone); box-shadow: var(--sh-lg); clip-path: inset(0 0 -40px); animation: mvt-naissance var(--mvt-2) var(--courbe) backwards; }
+.commande-reglage { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; min-width: 0; padding-bottom: 8px; }
+.commande-reglage-nom { flex: 1 1 0; min-width: 0; color: var(--text); font-size: var(--t3); font-weight: var(--g3); line-height: 1.25; overflow-wrap: break-word; }
+.commande-pas { flex: none; display: inline-flex; align-items: center; }
+.commande-pas > .picto { width: 48px; height: 48px; color: var(--text); }
+.commande-champ-nombre { width: 76px; min-height: 44px; padding-inline: 4px; font-size: var(--t4); font-weight: var(--g3); font-variant-numeric: tabular-nums; text-align: center; }
+.commande-unites { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 2px; min-width: 0; }
+.commande-unites > button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; flex: 1 1 auto; min-width: 46px; min-height: 48px; padding: 4px 5px; border: 0; border-radius: 0; background: var(--selection); color: var(--text); font-family: var(--font); font-size: 16px; font-weight: var(--g2); cursor: pointer; }
+.commande-unites > button[aria-pressed="true"] { font-weight: var(--g3); box-shadow: inset 0 -4px 0 var(--accent-encre); }
+@media (hover: hover) { .commande-unites > button:hover { background: var(--piste); } }
+.commande-pied { display: flex; align-items: center; justify-content: space-between; gap: 6px 18px; min-width: 0; }
+.commande-pied > .ui-btn { min-height: 48px !important; }
+.commande-pied > .commande-vue { margin-left: -8px; }
+.commande-pied > .ui-btn--primary { margin-left: auto; min-width: 124px; }
+
+/* Le premier rang touche la barre du haut, sans marge perdue. */
+.commande-colonnes { margin-top: calc(-1 * var(--haut-page, 0px)); }
+
+/* Téléphone : la carte ou la feuille, jamais les deux. */
+@container commande (max-width: 659.98px) {
+  [data-vue="carte"] > .pile .commande-feuille, .commande-page[data-vue="feuille"] .commande-carte { display: none; }
 }
+
+/* Tablette et ordinateur : la carte à gauche ; à droite le champ, puis la
+   feuille qu'il remplit. La colonne de droite reste en vue. */
+@container commande (min-width: 660px) {
+  .commande-colonnes { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(290px, 1fr); grid-template-areas: "carte saisie" "carte feuille"; grid-template-rows: auto 1fr; margin-inline: calc(-1 * var(--debord, 0px)); }
+  .commande-carte { grid-area: carte; padding-inline: var(--commande-bord); }
+  .commande-feuille { grid-area: feuille; position: sticky; top: calc(72px - var(--haut-page, 0px)); align-self: start; max-height: calc(100dvh - var(--app-header-h, 60px) - 156px); overflow-y: auto; padding-inline: 24px; --debord: 24px; }
+  .commande-saisie { grid-area: saisie; margin-inline: 0; padding-inline: 24px; --commande-bord: 24px; }
+  .commande-barre { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; padding-top: 10px; }
+  .commande-barre > .commande-message { flex: 1 1 100%; justify-content: flex-start; }
+  .commande-reglage { flex: 1 1 0; flex-wrap: nowrap; justify-content: flex-start; padding-bottom: 0; }
+  .commande-reglage-nom { flex: 0 1 240px; }
+  .commande-unites { flex: none; flex-wrap: nowrap; }
+  .commande-unites > button { padding-inline: 11px; }
+  .commande-pied { flex: none; margin-left: auto; }
+  .commande-vue { display: none !important; }
+}
+
+/* Tablette debout : la feuille garde la largeur d'un nom, et le nom du produit
+   réglé passe au-dessus de sa quantité. */
+@container commande (min-width: 660px) and (max-width: 939.98px) {
+  .commande-colonnes { grid-template-columns: minmax(0, 1.4fr) minmax(300px, 1fr); }
+  .commande-touches { grid-template-columns: repeat(auto-fill, minmax(min(100%, 124px), 1fr)); }
+  .commande-saisie { padding-inline: 16px; --commande-bord: 16px; }
+  .commande-feuille { padding-inline: 16px; --debord: 16px; }
+  .commande-ligne > .commande-ligne-quantite { flex-basis: 88px; }
+  .commande-barre { align-items: flex-end; }
+  .commande-reglage { flex-wrap: wrap; }
+  .commande-reglage-nom { flex: 1 1 100%; }
+  .commande-unites > button { padding-inline: 8px; }
+}
+
+/* ── Fenêtre d'envoi ── */
+.commande-envoi-rayon > h3 { margin: 0; padding: 16px 0 4px; color: var(--text2); font-size: var(--t2); font-weight: var(--g3); }
+.commande-envoi-rayon > ul { margin: 0; padding: 0; list-style: none; }
+.commande-envoi-rayon li { display: flex; gap: 14px; padding-block: 5px; font-size: var(--t3); line-height: 1.35; }
+.commande-envoi-quantite { flex: 0 0 112px; font-weight: var(--g3); font-variant-numeric: tabular-nums; }
+.commande-envoi-question { margin-right: auto; font-weight: var(--g2); }
+.fenetre-pied > .commande-envoi-vider { margin-right: auto; margin-left: -8px; }
+@media (max-width: 520px) { .fenetre-pied > .commande-envoi-pdf { order: -1; flex: 1 1 100%; } }

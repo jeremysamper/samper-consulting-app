@@ -4,7 +4,7 @@
 // du brief dans l'ordre attendu. Fonctions pures : aucun appel réseau.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ID_COMPTE, SUJETS, _pourTests, chercher, fratrieDe, navigationVisible, scoreDe, motsDe } from './navigationReglages.js';
+import { ID_COMPTE, SUJETS, _pourTests, chercher, fratrieDe, navigationVisible, ongletDe, scoreDe, motsDe, titreEntree } from './navigationReglages.js';
 import { RENVOIS, SECTIONS, sectionsVisibles } from './registreReglages.js';
 import { ECRANS_HACCP } from '../haccp/HACCP.constants.js';
 import { ROLES_SAISIE_HACCP } from '../haccp/gardesHaccp.js';
@@ -183,7 +183,8 @@ test('recherche : requêtes du brief', () => {
   assert.deepEqual(premiers(nav, 'logo', 1), ['logo']);
   assert.equal(tete('Visuel').id, 'apparence');
   for (const q of ['mise à jour', 'version', "Version de l'app", 'forcer la mise à jour', 'écran blanc']) assert.deepEqual(premiers(nav, q, 1), ['mise_a_jour'], q);
-  assert.deepEqual(premiers(nav, 'paramètres', 1), ['parametres']);
+  for (const q of ['paramètres', 'modules', "Connexion de l'établissement", 'tablette partagée', 'identifiant']) assert.deepEqual(premiers(nav, q, 1), ['compte_etablissement'], q);
+  for (const q of ['Comptes', 'rôles', 'code PIN', 'utilisateurs', 'droits']) assert.deepEqual(premiers(nav, q, 1), ['comptes'], q);
   assert.deepEqual(chercher(nav.index, 'xyz'), []);
   assert.deepEqual(chercher(nav.index, '   '), []);
 });
@@ -253,7 +254,7 @@ test('chaque sujet et chaque destination a son picto', async () => {
     for (const d of nav.index) {
       const picto = pictoDe(d);
       assert.ok(picto, `${role} : ${d.id} sans picto`);
-      if (d.id !== 'parametres') assert.notEqual(picto, LayoutGrid, `${role} : ${d.id} tombe sur la grille`);
+      assert.notEqual(picto, LayoutGrid, `${role} : ${d.id} tombe sur la grille`);
     }
   }
 });
@@ -345,4 +346,17 @@ test("recherche : étiquette, la phrase ne nomme l'écran qu'à qui y imprime", 
   }
   // HACCP éteint dans la maison : la phrase ne le nomme plus.
   assert.equal(phrase('patron', { etablissement: etab(TOUS.filter((m) => m !== 'haccp')) }), COURTE);
+});
+
+test('Comptes : une ligne et deux pilules, pour le consultant et le patron seulement', () => {
+  for (const role of ROLES) {
+    const nav = navigationVisible(ctxDe(role));
+    const ligne = nav.destination('comptes');
+    if (!['consultant', 'patron'].includes(role)) { assert.equal(ligne, null, role); continue; }
+    assert.equal(ligne.section, 'roles', `${role} : Utilisateurs s'ouvre en premier`);
+    assert.equal(ligne.sujet, 'equipe');
+    assert.deepEqual(fratrieDe('parametres', nav.sections).map(ongletDe), ['Utilisateurs', 'Établissement']);
+    assert.equal(titreEntree('parametres'), 'Comptes');
+    assert.equal(nav.destination('compte_etablissement').section, 'parametres');
+  }
 });

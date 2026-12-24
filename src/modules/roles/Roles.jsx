@@ -581,7 +581,7 @@ const Roles = ({ user, etablissement }) => {
                       ? { titre: 'Activer', detail: "La personne retrouve son accès à l'app.", onClick: () => toggleUserActif(u) }
                       : { titre: 'Désactiver', detail: 'La personne ne peut plus se connecter. Son historique reste.', onClick: () => toggleUserActif(u) },
                     !estConsultant && u.actif !== false && peutInviterPin(u.id)
-                      && { titre: 'Code PIN', detail: "Code d'invitation pour les tablettes partagées", onClick: () => ouvrirCodePin(u) },
+                      && { titre: 'Code PIN', detail: "Code d'invitation pour les appareils de l'établissement", onClick: () => ouvrirCodePin(u) },
                   ],
                 },
                 {

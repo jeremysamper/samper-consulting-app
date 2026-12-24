@@ -29,12 +29,18 @@ export function messageConnexionPin(r = {}) {
         : { texte: "Trop d'essais sur cet appareil. Réessayez plus tard." };
     case 'PERSONNE_REFUSEE':
       return { texte: 'Ce compte ne peut pas entrer sur cet appareil.' };
+    case 'IDENTIFIANTS_FAUX':
+      return { texte: 'Identifiant ou mot de passe incorrect.' };
+    case 'ACCES_BLOQUE':
+      return heure(r.jusqu_a)
+        ? { texte: "Trop d'essais. Prochain essai possible à", valeur: heure(r.jusqu_a) }
+        : { texte: "Trop d'essais. Réessayez plus tard." };
     case 'POSTE_INCONNU':
-      return { texte: "Cet appareil n'est plus reconnu. Connectez-vous avec votre mot de passe." };
+      return { texte: "Cet appareil n'est plus reconnu. Connectez-vous de nouveau." };
     case 'POSTE_REVOQUE':
-      return { texte: "La connexion de l'établissement est fermée sur cet appareil. Connectez-vous avec votre mot de passe." };
+      return { texte: "L'établissement a été déconnecté de cet appareil. Connectez-vous de nouveau." };
     case 'POSTE_ECHU':
-      return { texte: "La connexion de l'établissement a pris fin après 30 jours. Un responsable la renouvelle dans Réglages, avec son mot de passe." };
+      return { texte: "La connexion de l'établissement a pris fin après 30 jours. Saisissez de nouveau son identifiant et son mot de passe." };
     case 'PIN_ETEINT':
       return { texte: 'La connexion par code est coupée dans cette maison. Connectez-vous avec votre mot de passe.' };
     case 'CODE_INVALIDE':
@@ -63,7 +69,7 @@ export function messageChangerPin(r = {}) {
   }
 }
 
-// Geste gardé refusé (verrouiller, renouveler, révoquer, créer un code) : il
+// Geste gardé refusé (accès de l'établissement, appareils, création d'un code) : il
 // manque au consultant la double authentification (AAL2_REQUIS), et à tout
 // autre une session ouverte par mot de passe (SESSION_PIN), décision du
 // 11.12.2026.
@@ -74,7 +80,7 @@ export function phraseGesteRefuse(role) {
     : PHRASE_MOT_DE_PASSE;
 }
 
-// Refus des RPC des postes et des codes (err.code). role : celui de la
+// Refus des RPC des accès, des appareils et des codes (err.code). role : celui de la
 // personne connectée, pour dire ce qui lui manque.
 export function messageRpcPin(err, role) {
   switch (err?.code) {
@@ -91,9 +97,21 @@ export function messageRpcPin(err, role) {
     case 'POSTE_INCONNU':
       return "Cet appareil n'existe plus.";
     case 'POSTE_REVOQUE':
-      return 'La connexion est fermée sur cet appareil. Ouvrez-la de nouveau.';
+      return 'Cet appareil est déjà déconnecté.';
     case 'PERSONNE_REFUSEE':
       return 'Cette personne ne peut pas recevoir de code dans cette maison.';
+    case 'IDENTIFIANT_INVALIDE':
+      return "L'identifiant compte 3 à 40 caractères : des lettres sans accent, des chiffres, des points ou des traits d'union.";
+    case 'IDENTIFIANT_PRIS':
+      return 'Cet identifiant est déjà utilisé. Choisissez-en un autre.';
+    case 'MOT_DE_PASSE_REQUIS':
+      return 'Choisissez un mot de passe.';
+    case 'MOT_DE_PASSE_COURT':
+      return 'Le mot de passe compte au moins 10 caractères.';
+    case 'MOT_DE_PASSE_LONG':
+      return 'Ce mot de passe est trop long.';
+    case 'MOT_DE_PASSE_SIMPLE':
+      return "Le mot de passe doit être différent de l'identifiant.";
     default:
       return "L'enregistrement a échoué. Réessayez.";
   }

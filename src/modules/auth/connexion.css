@@ -50,7 +50,6 @@
 }
 /* La même hauteur pour les deux onglets : passer de l'un à l'autre ne bouge rien. */
 .cx-panneau { min-height: 383px; }
-.cx-panneau > .cx-texte { margin-top: 0; }
 
 /* ─── Gestes ─── */
 .cx button { margin: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }

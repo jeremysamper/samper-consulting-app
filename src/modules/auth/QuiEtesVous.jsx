@@ -8,13 +8,14 @@ import CadreConnexion, { AIDE, AideConnexion, Champ, Erreur, surTelephone, Titre
 import { messageConnexionPin } from './messagesPin.js';
 import PaveChiffres from './PaveChiffres.jsx';
 
-// Profils d'un poste ouvert (tablette partagée, mode PIN) : les comptes
-// affichés sur ce poste, puis le code à 4 chiffres, validé au quatrième.
+// Profils d'un appareil ouvert avec l'identifiant de l'établissement (en base, un
+// poste) : les comptes affichés, puis le code à 4 chiffres, validé au quatrième.
 // Première fois : le code d'invitation, puis le code deux fois. App.jsx le
 // montre à la place de la connexion quand l'appareil porte un jeton de poste
 // et qu'aucune session n'est ouverte.
-// Le poste ne connaît que le prénom et l'initiale : ni le métier de la
-// personne ni le nom de l'établissement ne sont rendus sans session.
+// Le poste ne connaît que le prénom et l'initiale, jamais le métier. Le nom de
+// l'établissement vient de l'ouverture de l'appareil.
+// onConnexion(onglet) : la page de connexion, sur l'onglet nommé.
 
 const TROIS_JOURS_MS = 3 * 24 * 3600 * 1000;
 
@@ -30,7 +31,7 @@ function normaliserCode(valeur) {
   return String(valeur || '').toUpperCase().replace(/[\s-]/g, '').slice(0, 8);
 }
 
-export default function QuiEtesVous({ poste, onMotDePasse }) {
+export default function QuiEtesVous({ poste, onConnexion }) {
   const [etape, setEtape] = useState('liste');
   const [personnes, setPersonnes] = useState([]);
   const [chargement, setChargement] = useState(true);
@@ -68,7 +69,7 @@ export default function QuiEtesVous({ poste, onMotDePasse }) {
       return;
     }
     if (r.erreur === 'POSTE_ECHU' || r.erreur === 'PIN_ETEINT') {
-      setBloquant(messageConnexionPin(r));
+      setBloquant({ ...messageConnexionPin(r), echu: r.erreur === 'POSTE_ECHU' });
       return;
     }
     setMessage(messageConnexionPin(r));
@@ -114,7 +115,7 @@ export default function QuiEtesVous({ poste, onMotDePasse }) {
       return true;
     }
     if (r.erreur === 'POSTE_ECHU' || r.erreur === 'PIN_ETEINT') {
-      setBloquant(msg);
+      setBloquant({ ...msg, echu: r.erreur === 'POSTE_ECHU' });
       allerA('liste');
       return true;
     }
@@ -187,7 +188,7 @@ export default function QuiEtesVous({ poste, onMotDePasse }) {
             { Icone: KeyRound, titre: "Code d'invitation", texte: 'Saisissez-le, puis choisissez votre code à 4 chiffres.', onClick: saisirCode },
             { Icone: UserRound, titre: 'Profil introuvable', texte: "Votre prénom s'affiche dès que vous avez un code PIN. Demandez un code d'invitation à votre responsable." },
             AIDE.pinOublie,
-            AIDE.posteFermer,
+            AIDE.deconnecter,
             AIDE.confidentialite,
           ]}
         />
@@ -248,9 +249,10 @@ export default function QuiEtesVous({ poste, onMotDePasse }) {
     );
   }
 
-  const nomPoste = String(poste?.nom || '').trim();
+  const maison = String(poste?.etablissementNom || '').trim();
+  const versPersonnel = () => onConnexion('personnel');
   const compte = (
-    <button type="button" className="cx-geste" onClick={onMotDePasse}>
+    <button type="button" className="cx-geste" onClick={versPersonnel}>
       <UserRound size={19} strokeWidth={1.75} aria-hidden="true" />
       <span>Utiliser mon compte personnel</span>
     </button>
@@ -262,7 +264,9 @@ export default function QuiEtesVous({ poste, onMotDePasse }) {
     corps = (
       <>
         <div className="cx-note" role="status">{bloquant.texte}</div>
-        <button type="button" className="cx-action" onClick={onMotDePasse}>Utiliser mon compte personnel</button>
+        {bloquant.echu
+          ? <button type="button" className="cx-action" onClick={() => onConnexion('etablissement')}>Se connecter</button>
+          : <button type="button" className="cx-action" onClick={versPersonnel}>Utiliser mon compte personnel</button>}
       </>
     );
   } else if (chargement) {
@@ -294,13 +298,13 @@ export default function QuiEtesVous({ poste, onMotDePasse }) {
       onAide={telephone ? () => allerA('aide') : null}
       pied={rappel && <span><span>Connexion à renouveler avant le</span> <span data-no-translate="">{rappel}</span></span>}
     >
-      {nomPoste && nomPoste !== 'Tablette' ? <Titre data-no-translate="">{nomPoste}</Titre> : <Titre>Choisissez votre profil</Titre>}
+      {maison ? <Titre data-no-translate="">{maison}</Titre> : <Titre>Choisissez votre profil</Titre>}
       <Erreur>{texteMessage}</Erreur>
       {corps}
-      {!bloquant && (
+      {(!bloquant || bloquant.echu) && (
         <div className="cx-profils-bas">
           {compte}
-          {!telephone && (
+          {!telephone && !bloquant && (
             <button type="button" className="cx-geste cx-geste--doux" onClick={() => allerA('aide')}>
               <CircleHelp size={19} strokeWidth={1.75} aria-hidden="true" />
               <span>Profil introuvable ?</span>

@@ -158,8 +158,10 @@ export default function App() {
   // session par code en cours. Sur un poste, la connexion par mot de passe
   // reste à un toucher de la liste des prénoms.
   const { poste, ouverture, fermeture } = usePostePartage();
-  const [motDePasse, setMotDePasse] = useState(false);
-  useEffect(() => { if (auth.profile) setMotDePasse(false); }, [auth.profile]);
+  // Page de connexion demandée par-dessus la liste des prénoms : l'onglet à
+  // ouvrir. Un bon cadeau ouvert par son QR la montre d'abord.
+  const [connexion, setConnexion] = useState(BON_DU_LIEN ? 'personnel' : null);
+  useEffect(() => { if (auth.profile) setConnexion(null); }, [auth.profile]);
   // Session ouverte par code : elle se ferme à son heure de fin (4 h, Zurich),
   // ou aussitôt si ce poste ne l'a jamais vue bornée par le serveur, avec ou
   // sans réseau, et même si le poste a été oublié entre-temps.
@@ -401,10 +403,17 @@ export default function App() {
   } else if (!auth.profile || (poste && ouverture && !auth.mfa)) {
     // Tablette partagée sans session : « Qui êtes-vous ? ». La session ouverte
     // par code n'entre dans l'app qu'une fois bornée par le serveur.
-    if (poste && !auth.mfa && !motDePasse && !BON_DU_LIEN) {
-      content = <QuiEtesVous poste={poste} onMotDePasse={() => setMotDePasse(true)} />;
+    if (poste && !auth.mfa && !connexion) {
+      content = <QuiEtesVous poste={poste} onConnexion={setConnexion} />;
     } else {
-      content = <Auth bonCadeau={BON_DU_LIEN} tablettePartagee={Boolean(poste)} onRevenirTablette={poste && !auth.mfa ? () => setMotDePasse(false) : null} onSignIn={auth.signIn} onResetPassword={auth.resetPassword} mfa={auth.mfa} onVerifyMfa={auth.verifyMfa} onCancelMfa={auth.signOut} onNavigateToDashboard={({ versPoste } = {}) => (versPoste ? ouvrirCompte('tablette_partagee') : setPage('accueil'))} />;
+      content = (
+        <Auth
+          bonCadeau={BON_DU_LIEN} ongletInitial={connexion || 'personnel'} tablettePartagee={Boolean(poste)}
+          onRevenirTablette={poste && !auth.mfa && !(Date.parse(poste.expireLe) <= Date.now()) ? () => setConnexion(null) : null} onEtablissementOuvert={() => setConnexion(null)}
+          onSignIn={auth.signIn} onResetPassword={auth.resetPassword}
+          mfa={auth.mfa} onVerifyMfa={auth.verifyMfa} onCancelMfa={auth.signOut} onNavigateToDashboard={() => setPage('accueil')}
+        />
+      );
     }
   } else if (auth.profile.actif === false) {
     content = <DisabledAccount onLogout={handleLogout} />;

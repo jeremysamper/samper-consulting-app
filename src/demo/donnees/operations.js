@@ -307,10 +307,10 @@ export const PERTES = [
 }));
 
 export const COMMANDE_ITEMS = [
-  ['boeuf-filet', 2, 'pièce'], ['volaille-supreme', 1, 'carton'], ['fera', 1, 'carton'], ['truite', 1, 'carton'],
-  ['courge', 1, 'carton'], ['pomme-de-terre-ferme', 1, 'pièce'], ['champignon', 2, 'carton'], ['mache', 2, 'pièce'],
-  ['creme', 6, 'pièce'], ['beurre', 3, 'pièce'], ['raclette', 1, 'pièce'], ['oeuf', 2, 'pièce'],
-  ['riz-carnaroli', 1, 'pièce'], ['chocolat', 1, 'pièce'],
+  ['boeuf-filet', 3, 'kg'], ['volaille-supreme', 1, 'carton'], ['fera', 4, 'kg'], ['truite', 1, 'caisse'],
+  ['courge', 5, 'pièce'], ['pomme-de-terre-ferme', 10, 'kg'], ['champignon', 2, 'barquette'], ['mache', 3, 'sachet'],
+  ['creme', 6, 'L'], ['beurre', 3, 'kg'], ['raclette', 1, 'pièce'], ['oeuf', 2, 'plateau'],
+  ['riz-carnaroli', 1, 'sac'], ['chocolat', 2, 'paquet'],
 ].map(([cle, quantite, unite], i) => {
   const pr = PRODUIT[cle];
   return {
