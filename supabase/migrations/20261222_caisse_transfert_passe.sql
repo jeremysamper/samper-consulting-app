@@ -1,10 +1,10 @@
 -- ============================================================================
 -- Caisse : une table transférée garde son bon juste au passe (22.12.2026).
 --
--- PAS ENCORE APPLIQUÉE. À jouer d'abord sur une base jetable sans réseau :
+-- Appliquée en production le 24.12.2026, hors service. Essai sur une base
+-- jetable sans réseau, jamais sur la base de production :
 --   bash supabase/essais/jouer.sh <schema.sql> supabase/essais/20261222_caisse_transfert_passe.sql \
 --     supabase/migrations/20261222_caisse_transfert_passe.sql supabase/migrations/20261222_caisse_transfert_passe.rollback.sql
--- puis hors service. Aucun essai sur la base de production.
 --
 -- Constat : kds_orders.table_no est écrit une fois, à l'envoi
 -- (caisse_bon_interne). Un ticket déplacé d'une table à une autre

@@ -1,11 +1,10 @@
 -- ============================================================================
 -- Groupes : les demandes en cours (23.12.2026).
 --
--- PAS ENCORE APPLIQUÉE. À jouer d'abord sur une base jetable sans réseau :
+-- Appliquée en production le 24.12.2026, hors service. Essai sur une base
+-- jetable sans réseau, jamais sur la base de production :
 --   bash supabase/essais/jouer.sh <schema.sql> supabase/essais/20261223_groupe_demandes.sql \
 --     supabase/migrations/20261223_groupe_demandes.sql supabase/migrations/20261223_groupe_demandes.rollback.sql
--- puis hors service, avant la mise en ligne du front. Aucun essai sur la base
--- de production.
 --
 -- Un client appelle pour un mariage : ce qu'il dit est écrit pendant l'appel,
 -- avant qu'un groupe existe. La demande attend ensuite un rappel, une visite
@@ -31,8 +30,8 @@
 -- Purge, chaque nuit : sans suite après 90 jours ; les autres après douze mois
 -- sans modification, une fois leur date passée.
 --
--- Additive : une table neuve, rien d'existant n'est modifié. Le front déployé
--- ne la lit pas. Le front neuf sait s'en passer (demandes gardées sur
+-- Additive : une table neuve, rien d'existant n'est modifié. Le front d'avant
+-- ne la lit pas. Le front du 24.12.2026 sait s'en passer (demandes gardées sur
 -- l'appareil) si elle manque. Se rejoue sans effet.
 -- Inverse : 20261223_groupe_demandes.rollback.sql
 -- ============================================================================
