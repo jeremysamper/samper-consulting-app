@@ -35,9 +35,11 @@ export function LigneSejour({ sejour, chambre, onClick, aujourdhui }) {
         <span style={h.detail}>
           <span>du</span> <span data-no-translate>{dateCourte(s.arrivee)}</span> <span>au</span> <span data-no-translate>{dateCourte(s.depart)}</span><span>,</span>
           <span aria-hidden="true"> </span>
-          <span data-no-translate>{nuits}</span>
-          <span aria-hidden="true"> </span>
-          <span>{nuits > 1 ? 'nuits' : 'nuit'}</span>
+          <span style={{ whiteSpace: 'nowrap' }}>
+            <span data-no-translate>{nuits}</span>
+            <span aria-hidden="true"> </span>
+            <span>{nuits > 1 ? 'nuits' : 'nuit'}</span>
+          </span>
         </span>
       </span>
       <span className="hotel-sejour-detail" style={h.detail}>
