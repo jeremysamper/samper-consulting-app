@@ -1,6 +1,7 @@
 -- ============================================================================
 -- Bugs et idées (24.12.2026) : toute personne connectée signale un bug, une
 -- gêne ou ce qui manque à l'application ; le consultant répond.
+-- Appliquée en production le 24.12.2026.
 --
 -- Essai sur une base jetable sans réseau, jamais sur la base de production :
 --   cat supabase/essais/stockage_minimal.sql <schema.sql> > <schema-essai.sql>
