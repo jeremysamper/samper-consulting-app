@@ -79,6 +79,22 @@ export async function lireGroupes(etablissementId, debut, fin) {
   return (data || []).map(mapGroupeFromDB);
 }
 
+// Un menu pris dans un autre type se range à part (menu_type, menu_type_numero) et
+// menu_numero reste vide : un appareil encore sur l'ancienne version lit « menu à
+// définir », jamais un autre menu. menu_numero, dès qu'il est rempli, l'emporte.
+export function menuDepuisDB(row) {
+  if (row.menu_numero || !row.menu_type || !row.menu_type_numero) return { menuNumero: row.menu_numero ?? null, menuType: null };
+  return { menuNumero: row.menu_type_numero, menuType: row.menu_type };
+}
+export function menuVersDB({ menuNumero, menuType, typeGroupe }) {
+  const ailleurs = Boolean(menuNumero && menuType && menuType !== typeGroupe);
+  return {
+    menu_numero: ailleurs ? null : menuNumero || null,
+    menu_type: ailleurs ? menuType : null,
+    menu_type_numero: ailleurs ? menuNumero : null,
+  };
+}
+
 export function mapGroupeFromDB(row) {
   if (!row) return null;
   return {
@@ -87,7 +103,7 @@ export function mapGroupeFromDB(row) {
     dateEvenement: row.date_evenement,
     heure: row.heure ? String(row.heure).slice(0, 5) : '',
     typeGroupe: row.type_groupe,
-    menuNumero: row.menu_numero ?? null,
+    ...menuDepuisDB(row),
     nom: row.nom || '',
     contact: row.contact || '',
     nbPax: Number(row.nb_pax) || 0,
@@ -109,10 +125,9 @@ export function mapGroupeFromDB(row) {
     // écrit seulement par appliquerDevis et revenirAuModele (contrat commun).
     menuPersonnalise: row.menu_personnalise && typeof row.menu_personnalise === 'object' && !Array.isArray(row.menu_personnalise)
       ? row.menu_personnalise : null,
-    // Le nom que le client donne à sa fête, le type du menu quand ce n'est pas le
-    // sien, et le déroulé moment par moment (deroule.js).
+    // Le nom que le client donne à sa fête, et le déroulé moment par moment
+    // (deroule.js).
     occasion: row.occasion || '',
-    menuType: row.menu_type || null,
     deroule: lireMoments(row.deroule),
     createdBy: row.created_by || null,
     createdAt: row.created_at || null,
@@ -128,7 +143,7 @@ function contenuVersDB(g) {
     date_evenement: g.dateEvenement,
     heure: g.heure ? g.heure : null,
     type_groupe: g.typeGroupe,
-    menu_numero: g.menuNumero || null,
+    ...menuVersDB(g),
     nom: String(g.nom || '').trim(),
     contact: texte(g.contact),
     nb_pax: Math.round(Number(g.nbPax) || 0),
@@ -140,11 +155,10 @@ function contenuVersDB(g) {
     // les connaît pas et ne doit pas les effacer. Il les fournit vides quand
     // le menu change, parce qu'ils désignaient les plats de l'ancien menu.
     ...('choix' in g ? { choix: g.choix && typeof g.choix === 'object' ? g.choix : {} } : {}),
-    // De même pour le déroulé, le nom et le type du menu : un écran qui ne les
-    // connaît pas ne les efface pas.
+    // De même pour le déroulé et le nom : un écran qui ne les connaît pas ne les
+    // efface pas.
     ...('deroule' in g ? { deroule: derouleVersDB(g.deroule) } : {}),
     ...('occasion' in g ? { occasion: texte(g.occasion) } : {}),
-    ...('menuType' in g ? { menu_type: g.menuNumero && g.menuType && g.menuType !== g.typeGroupe ? g.menuType : null } : {}),
   };
 }
 
@@ -156,7 +170,7 @@ function derouleVersDB(deroule) {
 // Les colonnes de la migration 20261224 : si la base ne les a pas encore, une
 // écriture qui n'y met rien repart sans elles. Ce qui s'y trouverait ne se perd
 // jamais en silence : l'écriture est refusée, avec sa phrase.
-const COLONNES_NEUVES = ['deroule', 'occasion', 'menu_type'];
+const COLONNES_NEUVES = ['deroule', 'occasion', 'menu_type', 'menu_type_numero'];
 async function ecrire(requete, contenu) {
   const reponse = await requete(contenu);
   if (String(reponse.error?.code) !== 'PGRST204') return reponse;
@@ -176,9 +190,9 @@ const entierOuNull = (v) => {
 function champsDevisVersDB(c = {}) {
   const db = {};
   if ('menuPersonnalise' in c) db.menu_personnalise = c.menuPersonnalise && typeof c.menuPersonnalise === 'object' ? c.menuPersonnalise : null;
-  if ('menuNumero' in c) db.menu_numero = c.menuNumero || null;
+  // Les trois ensemble : un menu d'un autre type resté derrière reviendrait.
+  if ('menuNumero' in c) Object.assign(db, menuVersDB(c));
   if ('typeGroupe' in c && c.typeGroupe) db.type_groupe = c.typeGroupe;
-  if ('menuType' in c) db.menu_type = c.menuType || null;
   if ('nbPax' in c) db.nb_pax = Math.round(Number(c.nbPax) || 0);
   if ('nbEnfants' in c) db.nb_enfants = entierOuNull(c.nbEnfants);
   if ('nbVegetariens' in c) db.nb_vegetariens = entierOuNull(c.nbVegetariens);
@@ -454,7 +468,7 @@ export function useGroupes(etablissementId) {
     async function appliquerDevis(id, champs) {
       const db = champsDevisVersDB(champs);
       if (!Object.keys(db).length) return { data: groupesRef.current.find((g) => g.id === id) || null, error: null };
-      const { data, error } = await supabase.from(TABLE).update(db).eq('id', id).select().single();
+      const { data, error } = await ecrire((contenu) => supabase.from(TABLE).update(contenu).eq('id', id).select().single(), db);
       if (error) return { data: null, error: messageErreurDevis(error) };
       remplacer(data);
       return { data: mapGroupeFromDB(data), error: null };

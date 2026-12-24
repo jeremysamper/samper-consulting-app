@@ -2,7 +2,7 @@ import { periodeDe, periodeLibre } from '../caisse/rapports/periodesCaisse.js';
 import {
   choixEstVide, cleLibelle, convives, metaSaison, normaliserChoix, saisonDeDate,
 } from './choixMenu.js';
-import { aDesPlats } from './deroule.js';
+import { menuEcrit } from './deroule.js';
 import { productionEffective } from './devis/menuPersonnalise.js';
 import { plurielSection, rangSection } from './typesGroupe.js';
 
@@ -176,7 +176,7 @@ const manqueDe = (texte) => (texte.endsWith(SUFFIXE_VEGE)
   : { rubrique: texte, vege: false });
 
 // Ce qui manque à un groupe pour que tous ses plats soient comptés, ou null.
-//   menu_a_definir   le groupe n'a ni menu, ni plats écrits dans son déroulé
+//   menu_a_definir   le groupe n'a ni menu, ni repas écrit dans son déroulé
 //   menu_a_composer  son menu n'existe pas encore, ou n'a aucun plat rangé
 //                    dans une rubrique
 //   choix_a_cocher   aucun choix du client n'est saisi : des rubriques
@@ -190,7 +190,7 @@ function ceQuiManque(groupe, production) {
   // Menus vendus au devis et servis à part : ils tiennent lieu de menu.
   const servis = (production.effectif?.servis || []).some((m) => m.nombre > 0);
   // Un menu écrit plat par plat dans le déroulé est un menu.
-  if (!groupe.menuNumero && !servis && aDesPlats(groupe.deroule)) return null;
+  if (!groupe.menuNumero && !servis && menuEcrit(groupe)) return null;
   if (!principal && !servis) {
     return { raison: groupe.menuNumero ? 'menu_a_composer' : 'menu_a_definir', manque: [] };
   }
@@ -198,7 +198,9 @@ function ceQuiManque(groupe, production) {
   if (production.aChoisir.length) {
     return { raison: sansChoix ? 'choix_a_cocher' : 'choix_a_finir', manque: production.aChoisir.map(manqueDe) };
   }
-  if (production.postes.length) return null;
+  // Un amuse-bouche écrit dans le déroulé ne remplace pas un menu qui ne produit
+  // rien.
+  if (production.postes.some((p) => !p.moment)) return null;
   const range = !principal
     || (principal.lignes || []).some((l) => l && l.section && (String(l.libelle || '').trim() || l.platId));
   if (!range) return { raison: 'menu_a_composer', manque: [] };

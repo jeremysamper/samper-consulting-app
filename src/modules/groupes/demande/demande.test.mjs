@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   attendAujourdhui, commeAvant, conclure, contactDe, contactDuGroupe, dejaConnue, depuisBase, estFixe, estVide, fusionner, jourChoisi, langueNotee, manques, memeClient, menuDuChoix, nouvelleDemande, poser,
-  pourLaBrigade, rassembler, repondre, suiteEnVigueur, suiteProposee, trierDemandes, versBase, versDevis, versGroupes,
+  pourLaBrigade, rassembler, repondre, suiteEnVigueur, suiteProposee, texteBrigade, trierDemandes, versBase, versDevis, versGroupes,
 } from './demande.js';
 import { etatDuJour, optionValable } from './disponibilite.js';
 import { lireDemande } from './lireDemande.js';
@@ -392,4 +392,14 @@ test('la langue du client se retrouve dans la note de la brigade', () => {
   assert.equal(langueNotee('Langue du client : allemand\nTerrasse'), 'de');
   assert.equal(langueNotee('Terrasse'), '');
   assert.equal(langueNotee(null), '');
+});
+
+test('ce que le déroulé ne contient pas reste dans la note de la brigade', () => {
+  const m = (titre, heure = '') => ({ id: titre, heure, fin: '', titre, lieu: '', nb: null, plats: '', liens: {} });
+  const seminaire = { ...nouvelleDemande({ id: 's' }), type: 'seminaire', lues: { pauses: ["Café d'accueil", 'Le matin'], repas: ['Midi', 'Apéritif'] } };
+  assert.equal(texteBrigade({ ...seminaire, deroule: [] }), "Pauses : café d'accueil, le matin\nRepas : midi, apéritif");
+  assert.equal(texteBrigade({ ...seminaire, deroule: [m('Repas de midi', '12:00')] }), "Pauses : café d'accueil, le matin\nRepas : apéritif");
+  const mariage = lue("Mariage Roux 12 juin 2027, 80 personnes, vin d'honneur");
+  assert.match(texteBrigade({ ...mariage, deroule: [m('Repas', '19:00')] }), /apéritif/i);
+  assert.doesNotMatch(texteBrigade({ ...mariage, deroule: [m('Apéritif', '17:00'), m('Repas', '19:00')] }), /apéritif/i);
 });

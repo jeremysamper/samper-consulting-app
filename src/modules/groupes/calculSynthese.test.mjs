@@ -584,3 +584,13 @@ test('ligne sans libellé ni fiche : la même ligne du même menu, jamais celle 
     ['ligne:groupe:16:e1', 20, 1], ['ligne:groupe:15:e1', 15, 2],
   ]);
 });
+
+test('un plat écrit à l\'apéritif ne remplace pas le menu du repas', () => {
+  const m = (titre, plats) => ({ id: titre, heure: '', fin: '', titre, lieu: '', nb: null, plats, liens: {} });
+  const raisons = (champs, menus = MENUS) => calculerSynthese({ groupes: [groupe({ id: 'Z', dateEvenement: '2026-12-12', nom: 'Z', nbPax: 40, ...champs })], menus, ...DECEMBRE }).aCompleter.map((g) => g.raison);
+  const amuse = m('Apéritif', 'Croûtes au fromage');
+  assert.deepEqual(raisons({ menuNumero: null, deroule: [amuse, m('Repas', '')] }), ['menu_a_definir']);
+  assert.deepEqual(raisons({ menuNumero: null, deroule: [amuse, m('Repas', 'Raclette')] }), []);
+  // Un menu choisi mais vide se signale encore.
+  assert.deepEqual(raisons({ menuNumero: 1, deroule: [amuse, m('Repas', '')] }, [{ ...MENU_1, lignes: [] }]), ['menu_a_composer']);
+});

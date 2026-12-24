@@ -9,10 +9,11 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { sortAllergenes } from '../../../utils/allergenes.js';
-import { accorder, deplacerRepas, genreMoment, heurePrincipale, lireMoments } from '../deroule.js';
+import { accorder, deplacerRepas, genreMoment, heurePrincipale, lireMoments, momentEnClair } from '../deroule.js';
 import { normalizeSearch } from '../../../utils/searchText.js';
 import { zurichAjouterJours } from '../../../utils/zurichTime.js';
 import { joursDe } from './disponibilite.js';
+import { momentsDits, reprendreDeroule, suivreLaNote } from './momentsDits.js';
 import { questionsPour, reponsesEnClair, reponsesLues, typeDe } from './questions.js';
 
 // « Liste jointe. Une allergie aux noix » : un point entre deux textes, jamais
@@ -65,6 +66,9 @@ export function nouvelleDemande({ id, date = null, maintenant = null, auteur = '
     // La clé de chaque groupe à créer, par jour : une confirmation reprise après
     // une coupure retrouve les mêmes.
     mains: [], cles: {}, groupeIds: [], devisId: null,
+    // Notée par une version d'avant le déroulé : ce qui y manque n'a pas été
+    // effacé, il n'a jamais été gardé.
+    ancienne: false,
     auteur, creeLe: maintenant, majLe: maintenant,
   };
 }
@@ -75,23 +79,50 @@ export function nouvelleDemande({ id, date = null, maintenant = null, auteur = '
 // quand on la complète jeudi.
 const pareil = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 export const finDuSejour = (date, jours) => (jours > 1 ? zurichAjouterJours(date, jours - 1) : null);
-export function fusionner(d, lu, avant = null) {
+// Ce que le déroulé change dans les cases : un repas de 80 après un apéritif de
+// 120 ne se lit plus comme avant.
+const AVEC_LE_DEROULE = new Set(['deroule', 'heure', 'heureFin', 'type', 'nbMin', 'nbMax', 'nbApero']);
+// « Apéro à 18 h », dit d'un mariage que l'on refait : son apéritif, pas un
+// apéritif dînatoire.
+function sansFauxType(lu, connus, note) {
+  const faux = lu?.type === 'apero_dinatoire' && connus.some((m) => genreMoment(m.titre) === 'repas') && !/dinatoire/.test(normalizeSearch(note));
+  return faux ? { ...lu, type: undefined } : lu;
+}
+export function fusionner(d, lue, lueAvant = null) {
   const tenues = new Set(d.mains);
+  const connus = (tenues.has('deroule') ? d.deroule : d.acquis?.deroule) || [];
+  const [lu, avant] = [lue, lueAvant].map((x) => sansFauxType(x, connus, d.note));
   // « Le soir » : l'heure de l'ancien groupe ne vaut plus.
   const acquis = lu.moment && !lu.heure ? { ...d.acquis, heure: '' } : d.acquis || {};
-  const neuf = (champ) => !avant || !pareil(lu[champ], avant[champ]);
+  // Une demande notée avant le déroulé : sa note le dit déjà, il n'a jamais été
+  // rangé.
+  const aRanger = !tenues.has('deroule') && !d.deroule.length && lu.deroule?.length > 0;
+  const neuf = (champ) => !avant || !pareil(lu[champ], avant[champ]) || (aRanger && AVEC_LE_DEROULE.has(champ));
   const suite = { ...d, reste: lu.reste || [], demandes: lu.demandes || [], dits: lu.dits || [] };
   if (neuf('rappel')) suite.luRappel = lu.rappel || null;
   if (neuf('limite')) suite.luLimite = lu.limite || null;
   Object.entries(VIDES).forEach(([champ, vide]) => {
     if (!tenues.has(cle(champ)) && neuf(champ)) suite[champ] = lu[champ] ?? acquis[champ] ?? vide;
   });
-  // Un déroulé corrigé à la main reste, et l'heure de la note déplace son repas ;
-  // une heure corrigée à la main déplace celui de la note.
+  // Un déroulé corrigé à la main reste : l'heure de la note déplace son repas, et
+  // un moment qu'il n'a pas s'écrit pour la brigade.
   if (tenues.has('deroule')) {
-    if (!tenues.has('heure') && !suite.heure) suite.heure = d.heure;
-    suite.deroule = deplacerRepas(d.deroule, d.heure, suite.heure, suite.type);
-  } else if (tenues.has('heure')) suite.deroule = deplacerRepas(suite.deroule, heurePrincipale(suite.deroule, suite.type), suite.heure, suite.type);
+    const { deroule, heure, neufs } = suivreLaNote(d, lu, avant, suite.type);
+    if (!tenues.has('heure')) suite.heure = heure || d.heure;
+    suite.deroule = deplacerRepas(deroule, d.heure, suite.heure, suite.type);
+    if (lu.deroule?.length) suite.reste = [...suite.reste, ...neufs.map((m) => enUneLigne(m, suite.nbMax)).filter((x) => !suite.reste.includes(x))];
+    else suite.reste = sansLeSeul(suite.reste, lu, d.deroule, suite.type, neufs.length > 0);
+  } else {
+    // Celui d'un ancien groupe : les heures dites cette fois vont à leurs moments.
+    if (d.acquis?.deroule?.length) {
+      const repris = reprendreDeroule(d.acquis, lu, suite.type);
+      suite.deroule = repris.deroule;
+      if (!tenues.has('heure')) suite.heure = repris.heure;
+      suite.reste = sansLeSeul(suite.reste, lu, d.acquis.deroule, suite.type);
+    }
+    // Une heure corrigée à la main déplace le repas de la note.
+    if (tenues.has('heure')) suite.deroule = deplacerRepas(suite.deroule, heurePrincipale(suite.deroule, suite.type), suite.heure, suite.type);
+  }
   // Une allergie connue ne s'efface pas parce qu'une autre est dite.
   if (acquis.allergenesIds?.length && !tenues.has('allergenesIds')) suite.allergenesIds = sortAllergenes([...new Set([...acquis.allergenesIds, ...(lu.allergenesIds || [])])]);
   if (acquis.allergiesNote && !tenues.has('allergiesNote') && lu.allergiesNote) suite.allergiesNote = enPhrases([acquis.allergiesNote, lu.allergiesNote]);
@@ -105,6 +136,16 @@ export function fusionner(d, lu, avant = null) {
   }
   suite.lues = reponsesLues(suite);
   return suite;
+}
+
+const enUneLigne = (m, nbGroupe) => momentEnClair(m, { nbGroupe }).replace(/ {2,}/g, ' ');
+// « Gâteau à 23 h » a rejoint le déroulé : il n'en reste rien à lire. Sa phrase
+// entière va à la brigade quand il n'y est pas, ou quand elle dit autre chose.
+function sansLeSeul(reste, lu, connus, type, entiere = false) {
+  if (lu.deroule?.length || !momentsDits(lu, connus, type).length) return reste;
+  const { dite, autour } = lu.seul;
+  const autres = reste.filter((x) => !dite.toLowerCase().includes(x.toLowerCase()));
+  return entiere || autour ? [...autres, dite] : autres;
 }
 
 // « Menu 2 », « le menu à 98 » : celui de la maison, s'il n'y en a qu'un.
@@ -344,11 +385,19 @@ export function commeAvant(d, groupe) {
   const champs = {
     type: groupe.typeGroupe, occasion: d.type ? '' : groupe.occasion || '', nom: groupe.nom, telephone: ancien.telephone, email: ancien.email,
     allergenesIds: groupe.allergenesIds || [], allergiesNote: groupe.allergiesNote || '',
-    // Le même déroulé, au nombre de cette fois.
-    deroule: (groupe.deroule || []).map((m) => ({ ...m, nb: null })),
   };
   const aPoser = Object.fromEntries(Object.entries(champs).filter(([k, v]) => (Array.isArray(v) ? v.length && !d[k].length : v && !d[k])));
-  const suite = { ...d, ...aPoser, acquis: { ...d.acquis, ...aPoser } };
+  // Le même déroulé, au nombre de cette fois ; un déroulé déjà corrigé à la main reste.
+  const sien = (groupe.deroule || []).map((m) => ({ ...m, nb: null }));
+  const reprendre = sien.length > 0 && !(d.deroule.length && d.mains.includes('deroule'));
+  const suite = { ...d, ...aPoser, acquis: { ...d.acquis, ...aPoser, ...(reprendre ? { deroule: sien } : {}) } };
+  // Son repas vient à l'heure dite cette fois ; sans heure dite, le groupe prend
+  // celle de son repas. Les moments que la note nomme prennent leurs heures.
+  if (reprendre) {
+    const repris = reprendreDeroule({ deroule: sien }, { heure: d.heure, moment: d.moment, deroule: d.deroule }, suite.type);
+    suite.deroule = repris.deroule;
+    if (!d.heure) suite.heure = repris.heure;
+  }
   suite.lues = reponsesLues(suite);
   if (!suite.menuNumero && groupe.menuNumero && suite.type === groupe.typeGroupe) {
     suite.menuNumero = groupe.menuNumero;
@@ -362,8 +411,21 @@ export function commeAvant(d, groupe) {
 // `contenu`.
 const COLONNES = ['id', 'statut', 'echeanceDate', 'echeanceHeure', 'nom', 'telephone', 'email', 'motif', 'groupeIds', 'devisId', 'creeLe', 'majLe'];
 
+// Un menu pris dans un autre type se range à part, comme pour un groupe
+// (menuVersDB, hooks/useGroupes.js) : un appareil encore sur l'ancienne version lit
+// « menu à définir », jamais le menu du même numéro d'un autre type. Les trois
+// clés partent toujours : la base garde celles qu'une ancienne version n'envoie
+// pas.
+function menuVersContenu({ menuNumero, menuType, type }) {
+  const ailleurs = Boolean(menuNumero && menuType && menuType !== type);
+  return { menuNumero: ailleurs ? null : menuNumero || null, menuType: ailleurs ? menuType : null, menuTypeNumero: ailleurs ? menuNumero : null };
+}
+const menuDuContenu = ({ menuNumero, menuType, menuTypeNumero }) => (menuNumero || !menuType || !menuTypeNumero
+  ? { menuNumero: menuNumero || null, menuType: null } : { menuNumero: menuTypeNumero, menuType });
+
 export function versBase(d, etablissementId) {
   const contenu = Object.fromEntries(Object.entries(d).filter(([k]) => !COLONNES.includes(k) && k !== 'enAttente'));
+  Object.assign(contenu, menuVersContenu(d));
   contenu.note = String(contenu.note || '').slice(0, 8000);
   const jours = d.dates.map((x) => x.date).sort();
   const fins = d.dates.map((x) => x.fin || x.date).sort();
@@ -386,7 +448,7 @@ export function depuisBase(ligne) {
   const lu = Object.fromEntries(Object.entries(contenu).filter(([k, v]) => k in base && v !== undefined));
   const liste = (v) => (Array.isArray(v) ? v : []);
   return {
-    ...base, ...lu,
+    ...base, ...lu, ...menuDuContenu(contenu), ancienne: lu.ancienne === true || !('deroule' in contenu),
     dates: liste(lu.dates).filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x?.date || '')),
     allergenesIds: liste(lu.allergenesIds), reste: liste(lu.reste), demandes: liste(lu.demandes), reporteDe: liste(lu.reporteDe), mains: liste(lu.mains), dits: liste(lu.dits), faits: liste(lu.faits),
     deroule: lireMoments(lu.deroule),

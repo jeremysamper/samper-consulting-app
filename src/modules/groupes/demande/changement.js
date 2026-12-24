@@ -16,6 +16,7 @@ import { menuEffectif } from '../devis/menuPersonnalise.js';
 import { motMenu, typeMenu } from '../typesGroupe.js';
 import { cleTelephone, contactDe, contactDuGroupe, finDuSejour, langueNotee, nouvelleDemande } from './demande.js';
 import { joursDe } from './disponibilite.js';
+import { preciser } from './momentsDits.js';
 
 const texte = (v) => String(v || '').trim();
 const enNombre = (v) => (Number.isInteger(v) && v >= 0 ? v : null);
@@ -68,7 +69,7 @@ export function baseDeLecture(groupe, menus = [], jours = 1) {
   const b = brouillonDe(groupe);
   return {
     nom: b.nom, type: b.type, date: groupe.dateEvenement, jours, heure: b.heure, nb: b.nbMax, enfants: b.enfants, vegetariens: b.vegetariens,
-    telephone: b.telephone, email: b.email, allergenesIds: b.allergenesIds, allergiesNote: b.allergiesNote, menus,
+    telephone: b.telephone, email: b.email, allergenesIds: b.allergenesIds, allergiesNote: b.allergiesNote, menus, deroule: b.deroule,
   };
 }
 
@@ -105,6 +106,13 @@ export function lireDansLeBrouillon(d, lu, groupe, jours = 1) {
   const tenu = tenues.has('deroule');
   if (tenu && !tenues.has('heure') && !lu.heure) suite.heure = d.heureDuDeroule ?? depart.heure;
   suite.deroule = deplacerRepas(tenu ? d.deroule : depart.deroule, tenu ? d.heure : depart.heure, suite.heure, suite.type);
+  // « L'apéro passe à 18 h » : lui seul. Corrigé à la main, le déroulé ne prend que
+  // ce que la note vient de dire.
+  const dits = lu.moments || [];
+  if (dits.length && (!tenu || JSON.stringify(dits) !== JSON.stringify(d.momentsLus || []))) {
+    suite.deroule = suite.deroule.map((m) => { const dit = dits.find((x) => x.id === m.id); return dit ? preciser(m, dit) : m; });
+  }
+  suite.momentsLus = dits;
   suite.nbMin = suite.nbMax;
   if (!tenues.has('brigade')) suite.brigade = aLaSuite(depart.brigade, lu.reste || []);
   return suite;
@@ -192,6 +200,8 @@ export function memeChangement(d, groupe, autre, date) {
   const changes = differences(d, groupe).map((x) => x.champ);
   const lePropre = !memeDeroule(autre.deroule, groupe.deroule);
   changes.filter((champ) => champ !== 'deroule' || !lePropre).forEach((champ) => (PARTAGES[champ] || []).forEach((c) => { suite[c] = d[c]; }));
+  // Un autre type sans menu à lui : chaque jour garde le sien, d'où qu'il vienne.
+  if (changes.includes('type') && !changes.includes('menu')) suite.menuType = suite.menuNumero && typeMenu(autre) !== suite.type ? typeMenu(autre) : null;
   if (lePropre && changes.includes('heure')) suite.deroule = deplacerRepas(suite.deroule, texte(autre.heure).slice(0, 5), suite.heure, suite.type);
   return suite;
 }
@@ -367,11 +377,27 @@ export const demandeReportee = (jours, { note = '', periode = null, ...neuve }) 
   note: note.trim() || 'Reporté.', periode, reporteDe: jours.map((g) => g.id),
 });
 
+// Une demande notée par une version d'avant le déroulé n'a pas gardé celui du
+// groupe qu'elle reporte, ni sa fête, ni un menu pris dans un autre type : ce
+// qu'elle n'a jamais connu revient du groupe, ce que l'équipe a écrit reste.
+export function completerAncienne(d, ancien) {
+  if (!d.ancienne || !ancien) return d;
+  const tenue = (champ) => d.mains.includes(champ);
+  const suite = { ...d };
+  if (!d.occasion && !tenue('occasion') && ancien.occasion) suite.occasion = ancien.occasion;
+  if (!d.deroule.length && !tenue('deroule') && ancien.deroule?.length) suite.deroule = deplacerRepas(ancien.deroule, texte(ancien.heure).slice(0, 5), d.heure, d.type || ancien.typeGroupe);
+  if (!d.menuNumero && !tenue('menuDit') && ancien.menuType && (!d.type || d.type === ancien.typeGroupe)) Object.assign(suite, { menuNumero: ancien.menuNumero, menuType: ancien.menuType });
+  return ['occasion', 'deroule', 'menuNumero'].some((champ) => suite[champ] !== d[champ]) ? suite : d;
+}
+
 // La nouvelle date est dite : les groupes reportés reviennent, chacun avec ses
 // plats, ses notes et son devis tant que le menu reste le même. `lot` : ce que la
 // demande créerait (versGroupes) ; un jour de plus est un groupe neuf.
-export function reprendreReporte(d, anciens, lot) {
-  return lot.map(({ groupe, convives: compte }, i) => {
+export function reprendreReporte(demande, anciens, lot) {
+  const d = completerAncienne(demande, anciens[0]);
+  const repris = d === demande ? {} : { occasion: d.occasion, deroule: d.deroule, menuNumero: d.menuNumero, menuType: d.menuType };
+  return lot.map(({ groupe: cree, convives: compte }, i) => {
+    const groupe = { ...cree, ...repris };
     const ancien = anciens[i];
     if (!ancien) return { groupe, convives: compte };
     const x = { ...d, type: groupe.typeGroupe };

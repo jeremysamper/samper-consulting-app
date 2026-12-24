@@ -18,7 +18,7 @@ import {
   cleTelephone, commeAvant, conclure, contactDuGroupe, dejaConnue, estFixe, estOuverte, estVide, fusionner, jourChoisi, jourRetenu, manques, memeClient, menuApresType, menuDitPour,
   DOUBLON, nouvelleDemande, poser, pourLaBrigade, repondre, suiteEnVigueur, texteBrigade, versGroupes,
 } from './demande.js';
-import { aRevoir, effetsDuSejour, reprendreReporte } from './changement.js';
+import { aRevoir, completerAncienne, effetsDuSejour, reprendreReporte } from './changement.js';
 import { joursDe, lePire, sansReserve } from './disponibilite.js';
 import { cleNeuve } from './jours.js';
 import { chargerLecture } from './lecture.js';
@@ -198,7 +198,8 @@ export default function DemandeEcran({ demande = null, modele = null, date = nul
   const [aEcrire, setAEcrire] = useState({ id: null, fois: 0 });
   const ecrireMenu = () => {
     const { deroule, id } = momentDuMenu({ ...actuelle.current, type: typeDe(actuelle.current) });
-    if (deroule !== actuelle.current.deroule) poserChamps({ deroule });
+    // « Menu 2 », dit dans la note, ne revient pas sur un menu que l'on écrit.
+    poserChamps({ ...(deroule !== actuelle.current.deroule ? { deroule } : {}), menuNumero: null, menuType: null, menuDit: null });
     setAEcrire((p) => ({ id, fois: p.fois + 1 }));
   };
   const repondreA = useCallback((question, valeurs) => changer((p) => repondre(p, question, valeurs)), [changer]);
@@ -322,7 +323,7 @@ export default function DemandeEcran({ demande = null, modele = null, date = nul
     }
     const x = await terminer({ statut: 'confirmee', cles, groupeIds: crees.map((g) => g.id), echeanceDate: null, echeanceHeure: '' });
     setEnCours(false);
-    const entraine = anciens.data.length > 0 && effetsDuSejour({ ...d, type: lot[0].groupe.typeGroupe }, anciens.data, { menuDe, menus: tousLesMenus, ...documentsDe(d.reporteDe) });
+    const entraine = anciens.data.length > 0 && effetsDuSejour({ ...completerAncienne(d, anciens.data[0]), type: lot[0].groupe.typeGroupe }, anciens.data, { menuDe, menus: tousLesMenus, ...documentsDe(d.reporteDe) });
     proposer('confirmee', x || actuelle.current, crees[0], entraine ? aRevoir(entraine, crees[0], tables) : null);
   };
 

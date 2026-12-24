@@ -32,7 +32,7 @@ import {
   NUMERO_COMPLEMENTS, groupesAAnticiper, metaStatut, statutsActifs, typeMenu,
 } from './typesGroupe.js';
 import NomGroupe from './NomGroupe.jsx';
-import { aDesPlats, lieuxConnus } from './deroule.js';
+import { lieuxConnus, menuEcrit } from './deroule.js';
 import { useReglagesGroupes } from './useReglagesGroupes.js';
 import { useLargeur } from './useLargeur.js';
 import AnnulerGroupe from './demande/AnnulerGroupe.jsx';
@@ -820,7 +820,7 @@ function LigneGroupe({ groupe, reporte = false, onClick, onSupprimer }) {
       <span className="grp-fiche-nom" data-no-translate={groupe.nom ? '' : undefined}>{groupe.nom || <NomGroupe g={groupe} />}</span>
       <span>
         {groupe.nom ? <><NomGroupe g={groupe} />, </> : null}{groupe.nbPax} <span>{groupe.nbPax > 1 ? 'couverts' : 'couvert'}</span>{groupe.heure ? `, ${groupe.heure}` : ''}
-        {!groupe.menuNumero && !aDesPlats(groupe.deroule) ? ', menu à définir' : ''}
+        {!groupe.menuNumero && !menuEcrit(groupe) ? ', menu à définir' : ''}
         {groupe.menuNumero && !groupe.annule && choixEstVide(groupe.choix) ? ', choix à cocher' : ''}
         {groupe.allergenesIds.length || groupe.allergiesNote ? ', allergies' : ''}
       </span>

@@ -262,8 +262,10 @@ export function genererGroupes() {
     date_evenement: jour(e.d),
     heure: e.h + ':00',
     type_groupe: e.type || 'groupe',
-    menu_numero: e.menu,
+    // Un menu pris dans un autre type se range à part (useGroupes.js, menuVersDB).
+    menu_numero: e.menuType ? null : e.menu,
     menu_type: e.menuType || null,
+    menu_type_numero: e.menuType ? e.menu : null,
     occasion: null,
     deroule: e.deroule || null,
     nom: e.nom,

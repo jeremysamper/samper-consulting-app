@@ -107,11 +107,11 @@ export function lireMoments(v) {
 // Dans l'ordre où la journée se passe : minuit et 2 h du matin finissent la
 // soirée, le brunch du lendemain vient après. Un moment sans heure reste derrière
 // celui qui le précède.
-const duLendemain = (m) => /lendemain/.test(normalizeSearch(m.titre));
-const minutes = (m) => { const [a, b] = m.heure.split(':').map(Number); return a * 60 + b + (a < 5 || duLendemain(m) ? 1440 : 0); };
+export const duLendemain = (m) => /lendemain/.test(normalizeSearch(m.titre));
+export const minutesDuMoment = (m) => { const [a, b] = m.heure.split(':').map(Number); return a * 60 + b + (a < 5 || duLendemain(m) ? 1440 : 0); };
 export function trierDeroule(deroule) {
   let dernier = -1;
-  return (deroule || []).map((m, i) => { if (m.heure) dernier = minutes(m); return { m, i, rang: dernier }; })
+  return (deroule || []).map((m, i) => { if (m.heure) dernier = minutesDuMoment(m); return { m, i, rang: dernier }; })
     .sort((a, b) => a.rang - b.rang || a.i - b.i).map((x) => x.m);
 }
 // Ce qui s'écrit : sans les lignes laissées vides, dans l'ordre.
@@ -121,7 +121,7 @@ export const derouleEcrit = (deroule) => trierDeroule(lireMoments(deroule));
 // Celle du premier repas : la table est mise à cette heure-là, et la réservation
 // du jour la reprend. Un séminaire se dit par son arrivée, un apéritif dînatoire
 // par son apéritif.
-const principal = (deroule, type) => {
+export const momentPrincipal = (deroule, type) => {
   const tries = trierDeroule(deroule).filter((m) => m.heure);
   if (type === 'seminaire') return tries[0] || null;
   const du = (genre) => tries.find((m) => genreMoment(m.titre) === genre);
@@ -132,7 +132,7 @@ export function heureDeFin(deroule) {
   const tries = trierDeroule(deroule).filter((m) => !duLendemain(m));
   return tries.find((m) => genreMoment(m.titre) === 'soiree' && m.fin)?.fin || tries[tries.length - 1]?.fin || '';
 }
-export const heurePrincipale = (deroule, type = '') => principal(deroule, type)?.heure || '';
+export const heurePrincipale = (deroule, type = '') => momentPrincipal(deroule, type)?.heure || '';
 
 // L'heure du groupe et celle de son repas vont ensemble : changer l'une change
 // l'autre, tant qu'elles étaient les mêmes. Une heure de groupe écrite à la main
@@ -144,21 +144,31 @@ export function accorder(d, champs) {
     if ('heure' in champs || d.mains?.includes('heure')) return champs;
     const heure = heurePrincipale(champs.deroule, type);
     const avant = heurePrincipale(d.deroule, type);
-    const suivait = !d.heure || d.heure === avant || (!avant && type !== 'seminaire');
+    // Un repas dont l'heure vient d'être effacée est toujours un repas : l'heure
+    // du groupe, différente, ne le suivra pas.
+    const siens = type === 'apero_dinatoire' ? ['repas', 'aperitif'] : ['repas'];
+    const sansRepas = type !== 'seminaire' && !(d.deroule || []).some((m) => siens.includes(genreMoment(m.titre)));
+    const suivait = !d.heure || d.heure === avant || sansRepas;
     return heure && suivait && heure !== d.heure ? { ...champs, heure } : champs;
   }
   const deroule = 'heure' in champs ? deplacerRepas(d.deroule, d.heure, champs.heure, type) : d.deroule;
   return deroule === d.deroule ? champs : { ...champs, deroule };
 }
+// Le moment qui porte l'heure d'avant : le premier d'un séminaire, le repas des
+// autres. Un café ajouté avant le repas de midi d'un séminaire ne prend pas sa
+// place.
 export function deplacerRepas(deroule, avant, apres, type = '') {
-  const repas = principal(deroule || [], type);
-  if (!repas || !apres || avant === apres || repas.heure !== avant) return deroule;
-  return deroule.map((m) => (m.id === repas.id ? { ...m, heure: apres } : m));
+  if (!deroule?.length || !apres || avant === apres) return deroule;
+  const premier = momentPrincipal(deroule, type);
+  const vise = premier && premier.heure === avant ? premier
+    : avant && trierDeroule(deroule).find((m) => m.heure === avant && (type === 'seminaire' || genreMoment(m.titre) === 'repas'));
+  return vise ? deroule.map((m) => (m.id === vise.id ? { ...m, heure: apres } : m)) : deroule;
 }
 
 // ── Les plats d'un moment ──────────────────────────────────────────────────
 // Un titre de rubrique, seul sur sa ligne ou suivi du plat (« Dessert : tarte »),
-// vaut pour les lignes d'après.
+// vaut pour les lignes d'après. « Pièce montée », « Fromages » ou « Trou normand »
+// sont aussi des plats : ce sont des titres seulement devant deux points.
 const RUBRIQUES = [
   ['aperitif', "amuse.bouches?|mises? en bouche|aperitifs?|aperos?"],
   ['pieces_froides', 'pieces? froides?|froid'],
@@ -168,7 +178,7 @@ const RUBRIQUES = [
   ['entree', 'entrees?'],
   ['poisson', 'poissons?'],
   ['trou', 'trou (?:valaisan|normand)'],
-  ['plat', 'plats?(?: principa(?:l|ux))?|viandes?|garnitures?|accompagnements?|vegetariens?|menus?'],
+  ['plat', 'plats?(?: principa(?:l|ux))?|viandes?|garnitures?|accompagnements?|menus?'],
   ['fromage', 'fromages?'],
   ['dessert', 'desserts?'],
   ['gateau', 'gateaux?|pieces? montees?'],
@@ -176,49 +186,116 @@ const RUBRIQUES = [
 ].map(([id, mots]) => [id, new RegExp(`^(?:${mots})$`)]);
 const SECTION_DU_GENRE = { aperitif: 'aperitif', gateau: 'gateau', pause: 'autre', accueil: 'autre' };
 const rubriqueDe = (mots) => { const t = normalizeSearch(mots).trim(); return RUBRIQUES.find(([, motif]) => motif.test(t))?.[0] || null; };
+const AUSSI_UN_PLAT = /^(?:amuse|mise|trou|fromage|gateau|pieces? montee|mignardise)/;
+const estAussiUnPlat = (mots) => AUSSI_UN_PLAT.test(normalizeSearch(mots).trim());
+
+// « Végétarien : risotto », « 4 végétariens : risotto » : ce plat-là seulement, et
+// pour eux. Rend leur nombre, 0 s'il n'est pas dit, null si la ligne ne le dit pas.
+const VEGETARIEN = /^(?:(\d{1,3}) ?x? )?(?:(?:option|version|menu|plat|assiette)s? )?(?:vegetarien(?:ne)?s?|vege|vegan(?:e?s)?|vegetalien(?:ne)?s?)(?: ?\( ?(\d{1,3}) ?\))?$/;
+function vegetarienDit(mots) {
+  const x = VEGETARIEN.exec(normalizeSearch(mots).trim());
+  return x ? Number(x[1] || x[2]) || 0 : null;
+}
 
 const PUCES = new RegExp(`^[\\s*+${String.fromCharCode(8226, 183, 8211, 8212)}-]+`);
 const COUVERTS = '(?:personnes?|pers\\.?|couverts?|portions?|pax|convives?|x)';
-const PAR_PERSONNE = /[\s,(]*(\d{1,2}(?:[.,]\d)?)\s*(?:pi[eè]ces?\s*)?(?:par personne|par pers\.?|\/\s?pers\.?|p\.\s?p\.?)\)?$/i;
+const PAR_PERSONNE = /(?:[\s,(:]+[x×]\s?|[\s,(:]*)(\d{1,4}(?:[.,]\d{1,2})?)\s*(?:pi[eè]ces?\s*)?(?:par personne|par pers\.?|\/\s?pers\.?|p\.\s?p\.?)\)?$/i;
 const NOMBRE_DEVANT = /^(\d{1,4})\s?[x×]\s+(.+)$/i;
-const NOMBRE_DERRIERE = new RegExp(`^(.*[^\\s,:(])\\s*(?::\\s*(\\d{1,4})|\\(\\s*(\\d{1,4})\\s*${COUVERTS}?\\s*\\)|[,\\s]\\s*(\\d{1,4})\\s*${COUVERTS})$`, 'i');
+const NOMBRE_FOIS = new RegExp(`^(.*[^\\s,])[\\s,]+[x×]\\s?(\\d{1,4})(?:\\s*${COUVERTS})?$`, 'i');
+const NOMBRE_DERRIERE = new RegExp(`^(.*[^\\s,:(])\\s*(?::\\s*(\\d{1,4})(?:\\s*${COUVERTS})?|\\(\\s*[x×]?\\s*(\\d{1,4})\\s*${COUVERTS}?\\s*\\)|[,\\s]\\s*(\\d{1,4})\\s*${COUVERTS})$`, 'i');
+const QUANTITE_SEULE = new RegExp(`^(?:[x×]\\s?)?\\d{1,4}\\s*${COUVERTS}?$`, 'i');
+// « 65 par personne », « CHF 12 par personne », « 32.50 par personne » : un prix.
+// « Service à 19:30 », « Fendant (2022) » : une heure, un millésime.
+const DEVANT_UN_PRIX = /(?:\d\s?[.,'/]?|(?:^|[\s(])(?:chf|sfr|frs?\.?|francs?|eur|euros?|[aà])\s*|\u20ac\s*)$/i;
+const HEURE_OU_ANNEE = /(?:(?:^|\D)(?:[01]?\d|2[0-3]):[0-5]\d|[(:]\s*(?:19|20)\d\d\s*\)?)$/;
+const nomPropre = (libelle) => libelle.replace(/[\s,:(]+$/, '').trim();
 
-// « 45 x bœuf », « Bœuf : 45 », « Bœuf (45) » : 45 assiettes. « 3 par personne » :
-// trois par convive. Le reste est le nom du plat, tel qu'écrit.
+function parPersonneDite(ligne) {
+  const x = PAR_PERSONNE.exec(ligne);
+  if (!x) return null;
+  const valeur = Number(x[1].replace(',', '.'));
+  const devant = ligne.slice(0, x.index + x[0].indexOf(x[1]));
+  if (!valeur || valeur > 20 || (valeur > 5 && /[.,]/.test(x[1])) || DEVANT_UN_PRIX.test(devant)) return null;
+  return { libelle: nomPropre(ligne.slice(0, x.index)), parPersonne: valeur, nombre: null };
+}
+// « Mignardises : 3 par personne », « Viande : 45 personnes » : rien que la quantité.
+const rienQuUneQuantite = (suite) => QUANTITE_SEULE.test(suite) || parPersonneDite(suite)?.libelle === '';
+
+// « 45 x bœuf », « Bœuf x 45 », « Bœuf : 45 personnes », « Bœuf (45) » : 45
+// assiettes. « 3 par personne » : trois par convive. Le reste est le nom du plat,
+// tel qu'écrit.
 function quantiteDite(ligne) {
-  const pp = PAR_PERSONNE.exec(ligne);
-  if (pp && pp.index > 0) return { libelle: ligne.slice(0, pp.index).trim(), parPersonne: Number(pp[1].replace(',', '.')) || 1, nombre: null };
+  const pp = parPersonneDite(ligne);
+  if (pp?.libelle) return pp;
   const devant = NOMBRE_DEVANT.exec(ligne);
   if (devant) return { libelle: devant[2].trim(), parPersonne: 1, nombre: Number(devant[1]) || null };
-  const derriere = NOMBRE_DERRIERE.exec(ligne);
-  if (derriere) return { libelle: derriere[1].trim(), parPersonne: 1, nombre: Number(derriere[2] || derriere[3] || derriere[4]) || null };
+  const fois = NOMBRE_FOIS.exec(ligne);
+  if (fois) return { libelle: nomPropre(fois[1]), parPersonne: 1, nombre: Number(fois[2]) || null };
+  const derriere = HEURE_OU_ANNEE.test(ligne) ? null : NOMBRE_DERRIERE.exec(ligne);
+  if (derriere && !/(?:^|\s)(?:prix|tarif|chf|frs?\.?)$/i.test(derriere[1])) {
+    return { libelle: nomPropre(derriere[1]), parPersonne: 1, nombre: Number(derriere[2] || derriere[3] || derriere[4]) || null };
+  }
   return { libelle: ligne, parPersonne: 1, nombre: null };
 }
 
 export const clePlat = (libelle) => normalizeSearch(libelle).replace(/[^a-z0-9]+/g, ' ').trim();
 
-// Rend [{ id, libelle, section, parPersonne, nombre, platId, recetteIds, relie }].
+// Rend [{ id, libelle, section, parPersonne, nombre, vege, platId, recetteIds, relie }].
+// Aucune ligne ne se perd : un titre sans rien derrière qui est aussi un plat, ou
+// un mot « végétarien » resté seul, devient ce plat.
 export function platsDuMoment(moment) {
   let section = SECTION_DU_GENRE[genreMoment(moment?.titre)] || 'plat';
   const plats = [];
-  String(moment?.plats || '').split('\n').forEach((brute) => {
-    let ligne = brute.replace(PUCES, '').trim().replace(/[;.,]+$/, '').trim();
-    if (!ligne) return;
-    const seule = rubriqueDe(ligne.replace(/\s*:$/, ''));
-    if (seule) { section = seule; return; }
-    const deux = /^([^:]{3,24})\s*:\s*(\S.*)$/.exec(ligne);
-    const dite = deux && !/^\d{1,4}$/.test(deux[2]) ? rubriqueDe(deux[1]) : null;
-    if (dite) { section = dite; ligne = deux[2]; }
+  // Ce qui attend la ligne suivante : { ligne, section } ou { ligne, vege }.
+  let attente = null;
+  const poser = (ligne, champs = {}) => {
     const { libelle: dit, parPersonne, nombre } = quantiteDite(ligne);
     if (!dit) return;
     // « Entrée : tartare de truite » : le plat garde sa majuscule.
     const libelle = dit.charAt(0).toUpperCase() + dit.slice(1);
     const lien = moment.liens?.[clePlat(libelle)] || null;
     plats.push({
-      id: `${moment.id}:${plats.length + 1}`, libelle, section, parPersonne, nombre,
+      id: `${moment.id}:${plats.length + 1}`, libelle, section: champs.section || rubriqueDe(libelle) || section, parPersonne,
+      nombre: nombre || champs.nombre || null, vege: Boolean(champs.vege),
       platId: lien?.platId || null, recetteIds: lien?.recetteIds || [], relie: Boolean(lien?.platId || lien?.recetteIds?.length),
     });
+  };
+  const solder = () => { if (attente) poser(attente.ligne, { section: attente.section, nombre: attente.nombre }); attente = null; };
+  String(moment?.plats || '').split('\n').forEach((brute) => {
+    const ligne = brute.replace(PUCES, '').trim().replace(/[;.,]+$/, '').trim();
+    if (!ligne) return;
+    const titre = ligne.replace(/\s*:$/, '');
+    const vege = vegetarienDit(titre);
+    if (vege !== null) {
+      solder();
+      attente = { ligne: titre.replace(/^\d+\s?[x×]?\s*/i, '').replace(/\s*\([\d\s]+\)$/, ''), vege: true, nombre: vege };
+      // « 4 végétariens », sans deux points : un compte, pas un titre.
+      if (vege && titre === ligne) solder();
+      return;
+    }
+    const seule = rubriqueDe(titre);
+    if (seule && (titre !== ligne || !estAussiUnPlat(titre))) {
+      solder();
+      if (estAussiUnPlat(titre)) attente = { ligne: titre, section: seule };
+      section = seule;
+      return;
+    }
+    const deux = /^([^:]{3,40})\s*:\s*(\S.*)$/.exec(ligne);
+    const suite = deux && !rienQuUneQuantite(deux[2]) ? deux[2] : '';
+    const pourEux = suite ? vegetarienDit(deux[1]) : null;
+    if (pourEux !== null) { solder(); poser(suite, { vege: true, nombre: pourEux }); return; }
+    const dite = suite ? rubriqueDe(deux[1]) : null;
+    if (dite) {
+      solder();
+      // Le trou normand n'a qu'une ligne : la viande qui suit n'en est pas.
+      if (dite === 'trou') { poser(suite, { section: dite }); return; }
+      section = dite;
+    }
+    const attendu = attente;
+    attente = null;
+    poser(dite ? suite : ligne, attendu?.vege ? { vege: true, nombre: attendu.nombre } : {});
   });
+  solder();
   return plats;
 }
 
@@ -227,8 +304,9 @@ export const relierPlat = (moment, libelle, lien) => ({ ...moment, liens: { ...m
 
 // Le même nom à la carte ou aux fiches : le lien se fait seul. « Croûtes au
 // fromage » trouve « Croûte au fromage ». Deux fiches du même nom n'en désignent
-// aucune, et un choix fait à la main ne bouge plus.
-const nomCompare = (nom) => searchTokens(nom).join(' ');
+// aucune, et un choix fait à la main ne bouge plus. « Pâté » n'est pas « pâte » :
+// l'accent de la fin compte.
+const nomCompare = (nom) => searchTokens(String(nom || '').normalize('NFC').replace(/é(?=s?(?!\p{L}))/giu, 'e1')).join(' ');
 export function relierDeroule(deroule, { plats = [], recettes = [] } = {}) {
   if (!deroule?.length || (!plats.length && !recettes.length)) return deroule || [];
   const parNom = (liste, champ) => {
@@ -243,7 +321,7 @@ export function relierDeroule(deroule, { plats = [], recettes = [] } = {}) {
     platsDuMoment(m).forEach((p) => {
       const k = clePlat(p.libelle);
       const nom = nomCompare(p.libelle);
-      const lien = !m.liens?.[k] && (carte.get(nom) || fiches.get(nom));
+      const lien = !m.liens?.[k] && (carte.has(nom) ? carte.get(nom) : fiches.get(nom));
       if (lien) neufs[k] = lien;
     });
     return Object.keys(neufs).length ? { ...m, liens: { ...m.liens, ...neufs } } : m;
@@ -259,16 +337,33 @@ export const sansLiensPerdus = (deroule) => deroule.map((m) => {
 // ── Ce que la cuisine produit ──────────────────────────────────────────────
 export const aDesPlats = (deroule) => (deroule || []).some((m) => platsDuMoment(m).length > 0);
 
+// Le menu du repas est-il écrit ? Les plats de l'apéritif ou du gâteau ne disent
+// pas ce qui se mange à table.
+export function menuEcrit(groupe) {
+  const moments = groupe?.deroule || [];
+  const ecrit = (...genres) => moments.some((m) => genres.includes(genreMoment(m.titre)) && platsDuMoment(m).length > 0);
+  if (groupe?.typeGroupe === 'apero_dinatoire' && ecrit('aperitif')) return true;
+  return moments.some((m) => genreMoment(m.titre) === 'repas') ? ecrit('repas') : ecrit('brunch', 'soiree', 'autre');
+}
+
 // Un poste par plat, au format de postesProduction : pour le nombre du moment,
-// ou celui du plat quand il est dit.
+// ou celui du plat quand il est dit. Un plat végétarien se fait pour les
+// végétariens du groupe ; sans leur nombre, son nom le dit.
 export function postesDuDeroule(groupe) {
   const convives = Math.max(0, Number(groupe?.nbPax) || 0);
+  const vegetariens = Math.max(0, Number(groupe?.nbVegetariens) || 0);
   return trierDeroule(groupe?.deroule).flatMap((m) => platsDuMoment(m).map((p) => {
-    const couverts = p.nombre || m.nb || convives;
+    const tous = m.nb || convives;
+    const eux = p.vege && !p.nombre && vegetariens ? Math.min(vegetariens, tous || vegetariens) : 0;
+    const couverts = p.nombre || eux || tous;
+    const portions = Math.ceil(couverts * p.parPersonne - 1e-9);
     return {
-      section: p.section, sectionLabel: m.titre || 'Déroulé', ligneId: p.id, libelle: p.libelle,
+      section: p.section, sectionLabel: m.titre || 'Déroulé', ligneId: p.id,
+      libelle: p.vege && !p.nombre && !eux ? `${p.libelle}, végétarien` : p.libelle,
       platId: p.platId, recetteIds: p.recetteIds, parPersonne: p.parPersonne,
-      portions: Math.ceil(couverts * p.parPersonne), couverts, emprunt: false, menuServi: m.titre || '', moment: m.id,
+      // Un homard pour deux : vingt homards, pas quarante.
+      portions, couverts: p.parPersonne < 1 ? portions : couverts,
+      vege: p.vege && Boolean(p.nombre || eux), emprunt: false, menuServi: m.titre || '', moment: m.id,
     };
   })).filter((p) => p.portions > 0);
 }

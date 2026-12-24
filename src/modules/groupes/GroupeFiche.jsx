@@ -20,7 +20,7 @@ import {
 } from './listeCourses.js';
 import { dateComplete, enTeteCourses, payloadFicheGroupe } from './pdfGroupe.js';
 import NomGroupe from './NomGroupe.jsx';
-import { heuresDuMoment, trierDeroule } from './deroule.js';
+import { heuresDuMoment, menuEcrit, trierDeroule } from './deroule.js';
 import { NUMERO_COMPLEMENTS, lignesParSection, metaStatut, motMenu, statutsActifs, typeMenu } from './typesGroupe.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -118,7 +118,6 @@ export default function GroupeFiche({
   // Les plats écrits dans le déroulé se lisent dans leur moment, pas dans le menu.
   const postesMenu = useMemo(() => production.postes.filter((p) => !p.moment), [production]);
   const moments = useMemo(() => trierDeroule(groupe.deroule), [groupe.deroule]);
-  const platsEcrits = postesMenu.length < production.postes.length;
   const avecChoix = !choixEstVide(groupe.choix)
     || (postesMenu.length > 0 && production.aChoisir.length === 0);
   // Lignes libres du choix du client : la brigade en lit le texte, sans prix.
@@ -446,7 +445,7 @@ export default function GroupeFiche({
                 </div>
               )}
 
-              {(groupe.menuNumero || avecChoix || !platsEcrits) && <div>
+              {(groupe.menuNumero || avecChoix || !menuEcrit(groupe)) && <div>
                 <div className="grp-menu-tete">
                   <div style={{ ...fen.rubrique, margin: 0 }}>
                     <span>{motMenu(groupe) ? motMenu(groupe).replace(/^m/, 'M') : 'Menu'}</span>{menuVu?.nom ? <>, <span>{menuVu.nom}</span></> : null}
@@ -650,6 +649,9 @@ function ListeCourses({ liste, groupe, menu, production, estimation, chargement,
         </div>
       ) : <div style={fen.texte}>Quantités calculées sur les plats du déroulé, à partir des fiches techniques, arrondies au-dessus.</div>}
 
+      {groupe.menuNumero && !(menu?.lignes || []).length ? (
+        <div style={{ ...st.encart, ...st.encartAttention }}>{"Ce menu n'a pas encore été composé (onglet Menus)."}</div>
+      ) : null}
       {production.aChoisir.length > 0 && (
         <div style={{ ...st.encart, ...st.encartAttention }}>
           Pas encore choisi, absent du calcul&nbsp;: {production.aChoisir.join(', ')}.

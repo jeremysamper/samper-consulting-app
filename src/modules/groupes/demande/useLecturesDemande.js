@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../../../services/supabase.js';
+import { menuDepuisDB } from '../../../hooks/useGroupes.js';
 import { toutesLesPages } from '../../../utils/lirePages.js';
 import { lireMoments } from '../deroule.js';
 import { couvertsParJour, joursDuMois, lireCapacite } from './disponibilite.js';
@@ -92,13 +93,13 @@ export function useAnciensGroupes(etabId, aujourdhui) {
       .eq('etablissement_id', etabId).eq('annule', false).lt('date_evenement', aujourdhui)
       .order('date_evenement', { ascending: false }).limit(MAX_ANCIENS);
     // Une base sans la migration du déroulé rend les anciens groupes sans lui.
-    lire(`${COLONNES_ANCIENS}, occasion, menu_type, deroule`).then((r) => (r.error ? lire(COLONNES_ANCIENS) : r))
+    lire(`${COLONNES_ANCIENS}, occasion, menu_type, menu_type_numero, deroule`).then((r) => (r.error ? lire(COLONNES_ANCIENS) : r))
       .then(({ data, error }) => {
         if (error) { console.error('[demande] groupes passés', error); return; }
         if (!vivant) return;
         setAnciens((data || []).map((g) => ({
-          id: g.id, dateEvenement: g.date_evenement, typeGroupe: g.type_groupe, menuNumero: g.menu_numero, nom: g.nom || '', contact: g.contact || '',
-          occasion: g.occasion || '', menuType: g.menu_type || null, deroule: lireMoments(g.deroule),
+          id: g.id, dateEvenement: g.date_evenement, typeGroupe: g.type_groupe, ...menuDepuisDB(g), nom: g.nom || '', contact: g.contact || '',
+          occasion: g.occasion || '', deroule: lireMoments(g.deroule),
           nbPax: g.nb_pax, allergenesIds: g.allergenes_ids || [], allergiesNote: g.allergies_note || '',
         })));
       });

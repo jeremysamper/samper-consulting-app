@@ -1,7 +1,7 @@
 import { lignesDepuisGroupe, nouvelId, normaliserPrix, normaliserQuantite } from '../facturation/calculs.js';
 import { ligneServieLe, postesProduction, regleSection } from '../choixMenu.js';
 import { postesDuDeroule } from '../deroule.js';
-import { NUMERO_COMPLEMENTS, libelleGroupe, rangSection, typeMenu } from '../typesGroupe.js';
+import { NUMERO_COMPLEMENTS, libelleDuGroupe, libelleGroupe, rangSection, typeMenu } from '../typesGroupe.js';
 import { normaliser, valeurConvives } from './gestes.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -78,7 +78,7 @@ export function blocDepuisMenu(menu, { convives = {}, copieLe = null } = {}) {
 // chiffrer : le menu, lui, entre en bloc.
 export function lignesSupplements({ groupe, menu, complements, menus }) {
   if (!groupe || !menu) return [];
-  const titre = groupe.menuNumero ? libelleGroupe(groupe.typeGroupe, groupe.menuNumero) : '';
+  const titre = groupe.menuNumero ? libelleDuGroupe(groupe) : '';
   const lignes = lignesDepuisGroupe({ groupe, menu: { ...menu, prixPax: null }, complements, menus });
   return lignes
     .filter((l) => !(l.quantiteLien === 'enfants' && l.libelle === 'Menu enfant'))

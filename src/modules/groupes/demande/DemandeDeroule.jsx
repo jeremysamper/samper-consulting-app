@@ -46,7 +46,7 @@ function Fiches({ m, plats, cuisine, onLier }) {
     <ul className="dmg-fiches">
       {plats.map((p) => (
         <li key={p.id}>
-          <span>{p.libelle}{p.nombre ? <>, <span data-no-translate="">{p.nombre}</span></> : null}{p.parPersonne !== 1 ? <>, <span data-no-translate="">{String(p.parPersonne).replace('.', ',')}</span> <span>par personne</span></> : null}</span>
+          <span>{p.libelle}{p.vege ? <>, <span>végétarien</span></> : null}{p.nombre ? <>, <span data-no-translate="">{p.nombre}</span></> : null}{p.parPersonne !== 1 ? <>, <span data-no-translate="">{String(p.parPersonne).replace('.', ',')}</span> <span>par personne</span></> : null}</span>
           <SelecteurFiche
             className="dmg-champ" valeur={valeurLiaison(p)} plats={cuisine.plats} recettes={cuisine.recettes} libelleVide="Sans fiche technique"
             onChange={(v) => onLier(relierPlat(m, p.libelle, liaisonDeValeur(v)))}

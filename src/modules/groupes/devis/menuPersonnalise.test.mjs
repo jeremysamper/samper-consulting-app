@@ -361,3 +361,9 @@ test('gestes de lignes à côté d’un bloc menu : jamais de ligne dans le bloc
   assert.equal(dup.contenu.blocs[2].lignes, undefined);
   assert.equal(dup.contenu.blocs[2].plats.length, 3);
 });
+
+test('suppléments : ni le nom de la fête ni le menu d’un autre type n’ajoutent une ligne à zéro', () => {
+  [{ occasion: 'Baptême' }, { typeGroupe: 'anniversaire', menuType: 'groupe' }].forEach((plus) => {
+    assert.deepEqual(lignesSupplements({ groupe: { ...groupeCas1(), ...plus }, menu: MODELE, complements: COMPLEMENTS, menus: MENUS }), []);
+  });
+});

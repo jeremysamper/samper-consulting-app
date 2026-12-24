@@ -134,7 +134,9 @@ export default function ChangerGroupe({ groupe, saisie = null, ctx, onChoix, onD
   const [aEcrire, setAEcrire] = useState({ id: null, fois: 0 });
   const ecrireMenu = () => {
     const { deroule, id } = momentDuMenu(d);
-    if (deroule !== d.deroule) poser({ deroule });
+    // Le menu écrit remplace celui de la maison : la cuisine ne prépare pas les
+    // deux.
+    poser({ ...(deroule !== d.deroule ? { deroule } : {}), menuNumero: null, menuType: null });
     setAEcrire((p) => ({ id, fois: p.fois + 1 }));
   };
   const choisirJours = (unSeul) => {
@@ -205,7 +207,9 @@ export default function ChangerGroupe({ groupe, saisie = null, ctx, onChoix, onD
     setEnCours(true);
     termine.current = true;
     let ecrit = null;
-    for (const x of ecritures({ ...d, deroule: relierDeroule(d.deroule, cuisine) }, jours, (i) => { cles.current[i] ||= cleNeuve(); return cles.current[i]; })) {
+    // Les fiches se relient seules quand le déroulé change ; un numéro corrigé ne
+    // remet pas le groupe « à lire ».
+    for (const x of ecritures(touche.has('deroule') ? { ...d, deroule: relierDeroule(d.deroule, cuisine) } : d, jours, (i) => { cles.current[i] ||= cleNeuve(); return cles.current[i]; })) {
       const { data, error } = x.genre === 'modifier' ? await modifierGroupe(x.id, x.contenu)
         : x.genre === 'creer' ? await creerGroupe(x.groupe, x.convives) : await annulerGroupe(x.id, true);
       if (error) { setEnCours(false); termine.current = false; notify(error, 'error'); return; }

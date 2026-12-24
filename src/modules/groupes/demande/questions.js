@@ -10,6 +10,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { normalizeSearch } from '../../../utils/searchText.js';
+import { genreMoment } from '../deroule.js';
 
 const TOUS = ['mariage', 'anniversaire', 'seminaire', 'groupe', 'apero_dinatoire'];
 const DEUIL = 'Repas de deuil';
@@ -213,6 +214,18 @@ export const aussiNote = (d) => questionsPour(d)
   .filter((q) => q.champ !== 'enfants' && lueDansLaNote(q, d))
   .sort((a, b) => Number(b.champ === 'allergies') - Number(a.champ === 'allergies'));
 
+// Les réponses que le déroulé montre déjà. Les pauses ont toutes le même genre, et
+// les repas d'un séminaire aussi : leur titre, sinon leur heure, les distingue.
+const TITRE_DU_MOMENT = { 'Le matin': 'Pause du matin', "L'après-midi": "Pause de l'après-midi", Midi: 'Repas de midi', Soir: 'Repas du soir' };
+function dansLeDeroule(label, deroule) {
+  const titre = normalizeSearch(TITRE_DU_MOMENT[label] || label);
+  if (deroule.some((m) => normalizeSearch(m.titre) === titre)) return true;
+  const genre = genreMoment(titre);
+  const duGenre = deroule.filter((m) => genreMoment(m.titre) === genre);
+  if (label === 'Midi' || label === 'Soir') return duGenre.some((m) => m.heure && (m.heure < '16:00') === (label === 'Midi'));
+  return genre !== 'pause' && duGenre.length > 0;
+}
+
 const petite = (s) => (/^.\p{Lu}/u.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1));
 const DIT_LA_FIN = /depart|repart|\bfin\b|termin|jusqu/;
 
@@ -222,13 +235,15 @@ export function reponsesEnClair(d) {
   const donnees = reponsesDe(d);
   const lignes = [];
   const { deroule = [] } = d;
-  questionsPour(d).filter((q) => !q.interne && !(q.deroule && deroule.length)).forEach((q) => {
+  questionsPour(d).filter((q) => !q.interne).forEach((q) => {
     if (q.champ && q.champ !== 'texte' && q.champ !== 'heureFin') return;
     if (q.champ === 'heureFin') {
       if (d.heureFin && !deroule.some((m) => m.fin === d.heureFin) && !d.reste.some((r) => /\d/.test(r) && DIT_LA_FIN.test(normalizeSearch(r)))) lignes.push(`${q.sujet} : ${d.heureFin.replace(':', ' h ').replace(/ 00$/, '')}`);
       return;
     }
-    const dites = [].concat(donnees[q.id] || []).map((x) => String(x).trim()).filter(Boolean);
+    // Un moment resté en toutes lettres (« apéro annulé ») ne se redit pas.
+    const enLettres = (label) => deroule.length > 0 && !(q.id in (d.reponses || {})) && d.reste.some((r) => genreMoment(r) !== 'autre' && genreMoment(r) === genreMoment(label));
+    const dites = [].concat(donnees[q.id] || []).map((x) => String(x).trim()).filter((x) => x && !(q.deroule && (dansLeDeroule(x, deroule) || enLettres(x))));
     if (dites.length) lignes.push(`${q.sujet} : ${q.champ === 'texte' ? dites.join(', ') : dites.map(petite).join(', ')}`);
   });
   return lignes;

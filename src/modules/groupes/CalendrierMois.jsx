@@ -1,5 +1,5 @@
 import { isoDate } from '../../utils/dateHelpers.js';
-import { metaStatut, metaType, rangStatut } from './typesGroupe.js';
+import { metaStatut, metaType, rangStatut, typeMenu } from './typesGroupe.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Calendrier d'un mois entier, lisible d'un coup d'œil sur l'iPad du passe
@@ -92,7 +92,9 @@ export default function CalendrierMois({
             <>
               <span className="cal-numero">{c.jour}</span>
               {visibles.map((g) => {
-                const type = metaType(g.typeGroupe);
+                // Le sigle devant un numéro est celui du menu : « G3 » pour un
+                // anniversaire au menu Groupe 3.
+                const type = metaType(typeMenu(g));
                 const nomType = compact ? type.court : densite === 'moyenne' ? type.moyen : type.label;
                 // Le client nomme la case dès qu'elle a la place (iPad, bureau) ;
                 // au téléphone, le sigle du type et du menu, un code maison : pas

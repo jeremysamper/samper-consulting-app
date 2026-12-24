@@ -7,22 +7,22 @@
 // horodaté par le serveur, jamais par l'appareil.
 import { memeJson } from './gardesDevis.js';
 
-// Tout ce qui n'est pas l'état de préparation (contenu_change, 19 colonnes).
+// Tout ce qui n'est pas l'état de préparation (contenu_change, 20 colonnes).
 export const COLONNES_CONTENU = [
   'date_evenement', 'heure', 'type_groupe', 'menu_numero', 'nom',
   'contact', 'nb_pax', 'allergenes_ids', 'allergies_note',
   'modifications', 'commentaires', 'annule',
   'choix', 'nb_vegetariens', 'nb_enfants', 'menu_personnalise',
-  'occasion', 'menu_type', 'deroule',
+  'occasion', 'menu_type', 'menu_type_numero', 'deroule',
 ];
 
-// Ce que la brigade doit relire (a_relire, 16 colonnes). Le nom et le contact
+// Ce que la brigade doit relire (a_relire, 17 colonnes). Le nom et le contact
 // du client n'en font pas partie ; le menu ajusté au devis, si.
 export const COLONNES_A_RELIRE = [
   'date_evenement', 'heure', 'type_groupe', 'menu_numero', 'nb_pax',
   'allergenes_ids', 'allergies_note', 'modifications', 'commentaires',
   'choix', 'nb_vegetariens', 'nb_enfants', 'menu_personnalise',
-  'occasion', 'menu_type', 'deroule',
+  'occasion', 'menu_type', 'menu_type_numero', 'deroule',
 ];
 
 // Rôles par défaut de l'appel user_peut_gerer('groupes', ...) du déclencheur.
@@ -32,7 +32,7 @@ export const ROLES_GERER_GROUPES = ['consultant', 'patron', 'resp_cuisine', 'hot
 export const REFUS_GROUPES = "Vous n'avez pas le droit de modifier les groupes. Demandez-le au patron ou au consultant (Rôles & accès, case Modifier).";
 export const REFUS_ETABLISSEMENT = "Un groupe ne change pas d'établissement.";
 
-const ENTIERS = new Set(['menu_numero', 'nb_pax', 'nb_vegetariens', 'nb_enfants']);
+const ENTIERS = new Set(['menu_numero', 'menu_type_numero', 'nb_pax', 'nb_vegetariens', 'nb_enfants']);
 
 // Valeur comparée comme la base la compare : une heure « 19:00 » vaut
 // « 19:00:00 », un entier envoyé en texte vaut l'entier.

@@ -24,10 +24,10 @@ const gestion = { connecte: true, peutGerer: true };
 const sansDroit = { connecte: true, peutGerer: false };
 const maj = (corps, avant = pret) => poserEtatGroupe({ ...avant, ...corps }, avant, { uid: 'demo-patron', maintenant: MAINTENANT });
 
-test('listes : 19 colonnes de contenu, 16 à relire, le menu ajusté et le déroulé dans les deux', () => {
-  assert.equal(COLONNES_CONTENU.length, 19);
-  assert.equal(COLONNES_A_RELIRE.length, 16);
-  ['menu_personnalise', 'occasion', 'menu_type', 'deroule'].forEach((c) => assert.ok(COLONNES_CONTENU.includes(c) && COLONNES_A_RELIRE.includes(c), c));
+test('listes : 20 colonnes de contenu, 17 à relire, le menu ajusté et le déroulé dans les deux', () => {
+  assert.equal(COLONNES_CONTENU.length, 20);
+  assert.equal(COLONNES_A_RELIRE.length, 17);
+  ['menu_personnalise', 'occasion', 'menu_type', 'menu_type_numero', 'deroule'].forEach((c) => assert.ok(COLONNES_CONTENU.includes(c) && COLONNES_A_RELIRE.includes(c), c));
   assert.ok(COLONNES_A_RELIRE.every((c) => COLONNES_CONTENU.includes(c)));
 });
 

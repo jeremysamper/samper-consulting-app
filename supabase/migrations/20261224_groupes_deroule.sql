@@ -1,23 +1,29 @@
 -- Groupes, déroulé libre (24.12.2026).
 --
 -- Un groupe n'avait qu'une heure, un nombre, un des cinq types et un menu de ce
--- type. Trois colonnes le rendent libre, sans toucher à ce qui existe :
+-- type. Quatre colonnes le rendent libre, sans toucher à ce qui existe :
 --
 -- 1. deroule (jsonb, une liste) : l'apéritif, le repas, la soirée. Chaque moment
 --    a son heure, son lieu, son nombre et ses plats, écrits par l'équipe et
 --    reliés aux fiches techniques. Aucun montant.
 --    occasion (texte) : le nom de l'événement quand le type ne suffit pas
 --    (« Baptême », « Sortie de classe »).
---    menu_type (texte) : le type du menu, quand il vient d'un autre type que
---    celui du groupe (un anniversaire au menu n°3 des groupes).
---    Les trois sont nulles sans défaut : les groupes existants ne changent pas.
--- 2. groupe_evenements_avant_maj : les trois colonnes entrent dans ses deux
---    listes, contenu_change (16 colonnes deviennent 19) et a_relire (13
---    deviennent 16). Les changer exige le droit Modifier des groupes et repasse
+--    menu_type et menu_type_numero : le menu, quand il vient d'un autre type que
+--    celui du groupe (un anniversaire au menu n°3 des groupes). menu_numero reste
+--    alors vide, et l'emporte dès qu'il est rempli : un appareil encore sur
+--    l'ancienne version lit « menu à définir », jamais un autre menu, et celui
+--    qu'il choisit est le bon.
+--    Les quatre sont nulles sans défaut : les groupes existants ne changent pas.
+-- 2. groupe_evenements_avant_maj : les quatre colonnes entrent dans ses deux
+--    listes, contenu_change (16 colonnes deviennent 20) et a_relire (13
+--    deviennent 17). Les changer exige le droit Modifier des groupes et repasse
 --    le groupe à « à lire ».
 -- 3. groupe_vers_reservation et groupe_evenements_apres_ecriture : la note de la
 --    réservation dit le nom de l'événement et le type du menu, et suit leur
 --    changement.
+-- 4. groupe_demandes_avant_ecriture : une demande rouverte sur un appareil encore
+--    sur l'ancienne version, qui renvoie `contenu` sans le déroulé ni le menu d'un
+--    autre type, les garde. Le front à jour envoie toujours ces clés, même vides.
 --
 -- Comme 20261202_groupes_menu_personnalise, les fonctions ne sont pas recopiées :
 -- on lit leur définition vivante, on contrôle qu'un seul endroit correspond à
@@ -39,6 +45,7 @@ set local lock_timeout = '3s';
 alter table public.groupe_evenements
   add column if not exists occasion text,
   add column if not exists menu_type text,
+  add column if not exists menu_type_numero integer,
   add column if not exists deroule jsonb;
 
 do $migration$
@@ -52,6 +59,12 @@ begin
       add constraint groupe_evenements_menu_type_check
       check (menu_type is null or menu_type in ('mariage', 'anniversaire', 'seminaire', 'groupe', 'apero_dinatoire'));
   end if;
+  -- Le type et le numéro vont ensemble, et le numéro suit la règle de menu_numero.
+  if not exists (select 1 from pg_constraint where conrelid = 'public.groupe_evenements'::regclass and conname = 'groupe_evenements_menu_type_numero_check') then
+    alter table public.groupe_evenements
+      add constraint groupe_evenements_menu_type_numero_check
+      check ((menu_type is null) = (menu_type_numero is null) and coalesce(menu_type_numero, 1) between 1 and 5);
+  end if;
 end
 $migration$;
 
@@ -60,9 +73,11 @@ comment on column public.groupe_evenements.deroule is
 comment on column public.groupe_evenements.occasion is
   'Nom de l''événement écrit par l''équipe (« Baptême »). Nul : le libellé de type_groupe.';
 comment on column public.groupe_evenements.menu_type is
-  'Type du menu quand il n''est pas celui du groupe. Nul : menu_numero se lit dans type_groupe.';
+  'Type du menu quand il n''est pas celui du groupe, avec menu_type_numero. Lu seulement quand menu_numero est vide.';
+comment on column public.groupe_evenements.menu_type_numero is
+  'Numéro du menu pris dans menu_type. menu_numero l''emporte quand il est rempli.';
 
--- ── 2 et 3. Déclencheurs ────────────────────────────────────────────────────
+-- ── 2, 3 et 4. Déclencheurs ─────────────────────────────────────────────────
 do $migration$
 declare
   v_fonction record;
@@ -81,28 +96,31 @@ begin
           '(new\.commentaires,\s+new\.choix,\s+new\.nb_vegetariens,\s+new\.nb_enfants,\s+new\.menu_personnalise)\)',
           '(old\.commentaires,\s+old\.choix,\s+old\.nb_vegetariens,\s+old\.nb_enfants,\s+old\.menu_personnalise)\)'],
         array[
-          '\1, new.occasion, new.menu_type, new.deroule)',
-          '\1, old.occasion, old.menu_type, old.deroule)',
-          '\1, new.occasion, new.menu_type, new.deroule)',
-          '\1, old.occasion, old.menu_type, old.deroule)']),
+          '\1, new.occasion, new.menu_type, new.menu_type_numero, new.deroule)',
+          '\1, old.occasion, old.menu_type, old.menu_type_numero, old.deroule)',
+          '\1, new.occasion, new.menu_type, new.menu_type_numero, new.deroule)',
+          '\1, old.occasion, old.menu_type, old.menu_type_numero, old.deroule)']),
       ('public.groupe_evenements_apres_ecriture()', 2,
         array[
           '(new\.nb_vegetariens,\s+new\.nb_enfants,\s+new\.annule)\)',
           '(old\.nb_vegetariens,\s+old\.nb_enfants,\s+old\.annule)\)'],
         array[
-          '\1, new.occasion, new.menu_type)',
-          '\1, old.occasion, old.menu_type)']),
+          '\1, new.occasion, new.menu_type, new.menu_type_numero)',
+          '\1, old.occasion, old.menu_type, old.menu_type_numero)']),
       ('public.groupe_vers_reservation(public.groupe_evenements, public.groupe_evenements)', 1,
         array['v_type \|\| coalesce\('', menu n°'' \|\| g\.menu_numero, ''''\),'],
-        array['coalesce(nullif(btrim(g.occasion), ''''), v_type) || coalesce('', menu '' || case when g.menu_type is distinct from g.type_groupe then case g.menu_type when ''mariage'' then ''Mariage '' when ''anniversaire'' then ''Anniversaire '' when ''seminaire'' then ''Séminaire '' when ''groupe'' then ''Groupe '' when ''apero_dinatoire'' then ''Apéro dînatoire '' else '''' end else '''' end || ''n°'' || g.menu_numero, ''''),'])
+        array['coalesce(nullif(btrim(g.occasion), ''''), v_type) || coalesce('', menu n°'' || g.menu_numero, '', menu '' || case g.menu_type when ''mariage'' then ''Mariage'' when ''anniversaire'' then ''Anniversaire'' when ''seminaire'' then ''Séminaire'' when ''groupe'' then ''Groupe'' when ''apero_dinatoire'' then ''Apéro dînatoire'' end || '' n°'' || g.menu_type_numero, ''''),']),
+      ('public.groupe_demandes_avant_ecriture()', 1,
+        array['(new\.saisie_finie_le := coalesce\(old\.saisie_finie_le, case when new\.statut = ''en_cours'' then null else now\(\) end\);)'],
+        array[E'\\1\n    -- Un appareil encore sur l''ancienne version renvoie la demande sans ces clés.\n    new.contenu := coalesce((select jsonb_object_agg(e.key, e.value) from jsonb_each(old.contenu) e where e.key in (''deroule'', ''menuType'', ''menuTypeNumero'', ''ancienne'')), ''{}''::jsonb) || new.contenu;'])
     ) as t(nom, mentions, motifs, remplacements)
   loop
     v_def := pg_get_functiondef(v_fonction.nom::regprocedure);
-    select count(*) into v_deja from regexp_matches(v_def, '\.occasion\M', 'g');
+    select count(*) into v_deja from regexp_matches(v_def, '\.occasion\M|''menuTypeNumero''', 'g');
     if v_deja = v_fonction.mentions then
       continue; -- déjà étendue
     elsif v_deja <> 0 then
-      raise exception 'groupes_deroule: % mention(s) de occasion dans %, 0 ou % attendues', v_deja, v_fonction.nom, v_fonction.mentions;
+      raise exception 'groupes_deroule: % mention(s) déjà posée(s) dans %, 0 ou % attendues', v_deja, v_fonction.nom, v_fonction.mentions;
     end if;
 
     v_nouveau := v_def;

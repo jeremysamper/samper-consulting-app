@@ -141,3 +141,59 @@ test('un message signé ne laisse pas sa signature à la brigade', () => {
   assert.equal(lu.enfants, 6);
   assert.equal((lu.reste || []).some((x) => /Marie Dupont|Bonjour|Merci/.test(x)), false);
 });
+
+// ── Un groupe qui a son déroulé ─────────────────────────────────────────────
+const M = (heure, titre, id) => ({ id, heure, fin: '', titre, lieu: '', nb: null, plats: '', liens: {} });
+const MARIAGE = { type: 'mariage', heure: '19:30', deroule: [M('17:00', 'Apéritif', 'a'), M('19:30', 'Repas', 'r'), M('23:00', 'Gâteau', 'g')] };
+const SEMINAIRE = { type: 'seminaire', heure: '08:30', deroule: [M('08:30', "Café d'accueil", 'c'), M('10:00', 'Pause du matin', 'p'), M('12:30', 'Repas de midi', 'm'), M('19:00', 'Repas du soir', 's')] };
+
+test('l\'heure de l\'apéritif ne déplace pas le groupe', () => {
+  ['apéro à 18h', 'Aperitif at 6pm', 'Apéro um 18 Uhr', "apéro décalé d'une heure"].forEach((note) => {
+    const lu = lire(note, MARIAGE);
+    assert.equal(lu.heure, undefined, note);
+    assert.deepEqual(lu.moments, [{ id: 'a', heure: '18:00' }], note);
+    assert.equal(lu.reste, undefined, note);
+  });
+});
+
+test('l\'heure du repas est celle du groupe', () => {
+  const lu = lire('apéro 18h, repas 20h', MARIAGE);
+  assert.equal(lu.heure, '20:00');
+  assert.deepEqual(lu.moments, [{ id: 'a', heure: '18:00' }, { id: 'r', heure: '20:00' }]);
+  assert.equal(lire('finalement 20h', MARIAGE).heure, '20:00');
+  assert.equal(lire('une heure plus tard', MARIAGE).heure, '20:30');
+});
+
+test('dans un séminaire, chaque repas garde le sien', () => {
+  assert.deepEqual(lire('lunch à 12h', SEMINAIRE).moments, [{ id: 'm', heure: '12:00' }]);
+  assert.equal(lire('lunch à 12h', SEMINAIRE).heure, undefined);
+  assert.deepEqual(lire('repas du soir à 20h', SEMINAIRE).moments, [{ id: 's', heure: '20:00' }]);
+  assert.deepEqual(lire('pause du matin à 10h15', SEMINAIRE).moments, [{ id: 'p', heure: '10:15' }]);
+});
+
+test('un moment que le déroulé n\'a pas ne se perd pas et ne déplace rien', () => {
+  const note = 'finalement cérémonie à 15h dans le jardin et gâteau à 22h';
+  const lu = lire(note, MARIAGE);
+  assert.equal(lu.heure, undefined);
+  assert.deepEqual(lu.reste, ['Finalement cérémonie à 15h dans le jardin et gâteau à 22h']);
+  assert.deepEqual(lire('livraison du gâteau à 15h', MARIAGE).reste, ['Livraison du gâteau à 15h']);
+  assert.equal(lire('livraison du gâteau à 15h', MARIAGE).moments, undefined);
+  assert.deepEqual(lire("pas d'apéro finalement", MARIAGE).reste, ["Pas d'apéro finalement"]);
+});
+
+test('le nombre dit pour l\'apéritif ne change pas le nombre à table', () => {
+  const lu = lire('apéro sur la terrasse avec 120 personnes', MARIAGE);
+  assert.equal(lu.nb, undefined);
+  assert.deepEqual(lu.moments, [{ id: 'a', lieu: 'Terrasse', nb: 120 }]);
+  const plus = lire("12 personnes de plus à l'apéro", MARIAGE);
+  assert.equal(plus.nb, undefined);
+  assert.deepEqual(plus.reste, ["12 personnes de plus à l'apéro"]);
+  assert.equal(lire('gâteau à 22h, 85 personnes', MARIAGE).nb, 85);
+  assert.equal(lire('finalement 75 personnes et repas à 20h', SEMINAIRE).nb, 75);
+});
+
+test('sans déroulé, l\'heure dite reste celle du groupe', () => {
+  assert.equal(lire('repas à 20h').heure, '20:00');
+  assert.equal(lire('repas à 20h').moments, undefined);
+  assert.equal(lire('apéro à 18h30, 70 personnes').nb, 70);
+});
