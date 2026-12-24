@@ -1,5 +1,5 @@
 import React from 'react';
-import { BoutonFleche, Btn, Panneau } from '../../components/ui/index.jsx';
+import { BoutonFleche, Btn, CarteRepere, Panneau } from '../../components/ui/index.jsx';
 import { zurichNowMinutes, zurichToday } from '../../utils/zurichTime.js';
 import { demanderEcran } from '../../services/demandeEcran.js';
 import { navigateToPage } from '../../services/navigationService.js';
@@ -59,6 +59,22 @@ export function Carte({ titre, compte = null, onOuvrir, libelleOuvrir, etat = 'p
         {etat === 'pret' && (vide ? <p className="esp-muet">{vide}</p> : children)}
       </div>
     </Panneau>
+  );
+}
+
+// Les chiffres d'un service, dans un seul bandeau bleu : la même pièce en
+// cuisine et en salle. Chaque chiffre a son picto et son mot, tous de la même
+// taille et sur la même ligne. Pendant une lecture, le bandeau garde sa place.
+//   chiffres : [{ Icone, valeur, libelle, ...props }]
+export function BandeauChiffres({ chiffres, enLecture = false, note = null, ...props }) {
+  const n = chiffres.length;
+  return (
+    <section className="esp-reperes ton-nuit" style={{ '--rep-n': n, '--rep-tel': n === 3 ? 3 : 2 }} aria-busy={enLecture || undefined} {...props}>
+      {chiffres.map(({ valeur, libelle, ...repere }) => (
+        <CarteRepere key={libelle} valeur={enLecture ? '…' : valeur} libelle={libelle} {...repere} />
+      ))}
+      {note && <p className="esp-muet esp-reperes-note">{note}</p>}
+    </section>
   );
 }
 

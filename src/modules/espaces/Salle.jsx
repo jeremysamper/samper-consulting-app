@@ -1,6 +1,6 @@
 import React from 'react';
 import { Armchair, CalendarCheck, Calculator, ConciergeBell, UsersRound } from 'lucide-react';
-import { Btn, CarteRepere } from '../../components/ui/index.jsx';
+import { Btn } from '../../components/ui/index.jsx';
 import { usePlanSalle } from '../../hooks/usePlanSalle.js';
 import * as caisse from '../../services/caisseService.js';
 import { aFaireMaintenant, etatLibre, etatOccupee, etatTicket, reservationsDuService } from '../caisse/accueilCaisse.js';
@@ -9,7 +9,7 @@ import { reperesRetrait } from '../caisse/retrait.js';
 import { ajustementsDuService, reservationsPosees, serviceDuMoment, tableesDe, tablesDuService, ticketsSurPlan } from '../caisse/planService.js';
 import { useLecture } from '../comptabilite/comptaService.js';
 import { metaStatut } from '../previsions/statutsReservation.js';
-import { Carte, Compte, Etat, Ligne, Liste, allerA, etatDesLectures, ouvrirSi, useDepli, useMoment } from './pieces.jsx';
+import { BandeauChiffres, Carte, Compte, Etat, Ligne, Liste, allerA, etatDesLectures, ouvrirSi, useDepli, useMoment } from './pieces.jsx';
 
 // Accueil Salle : le service en cours, réservations et tables ensemble. Les
 // états viennent des calculs de la caisse : un plat prêt reste prêt, jamais
@@ -99,16 +99,16 @@ export default function Salle({ etablissement, peut, active, tete }) {
 
       <div className="bandeaux">
         {etatService === 'pret' && (avecResas || avecCaisse) && (
-          <div className="esp-reperes">
-            {avecResas && <CarteRepere Icone={UsersRound} valeur={rang.couverts.prevues + rang.couverts.retard} libelle="Couverts attendus" />}
-            {avecResas && <CarteRepere Icone={CalendarCheck} valeur={rang.couverts.arrivees} libelle="Couverts arrivés" />}
-            {avecCaisse && <CarteRepere Icone={Armchair} valeur={`${occupees.length} / ${vues.length}`} libelle="Tables occupées" />}
-            {avecCaisse && <CarteRepere Icone={ConciergeBell} valeur={prets} libelle="Plats prêts" />}
-          </div>
+          <BandeauChiffres data-accueil="chiffres" chiffres={[
+            avecResas && { Icone: UsersRound, valeur: rang.couverts.prevues + rang.couverts.retard, libelle: 'Couverts attendus' },
+            avecResas && { Icone: CalendarCheck, valeur: rang.couverts.arrivees, libelle: 'Couverts arrivés' },
+            avecCaisse && { Icone: Armchair, valeur: `${occupees.length} / ${vues.length}`, libelle: 'Tables occupées' },
+            avecCaisse && { Icone: ConciergeBell, valeur: prets, libelle: 'Plats prêts' },
+          ].filter(Boolean)} />
         )}
         <div className="paire">
           {(avecCaisse || avecResas) && (
-            <Carte titre="À faire maintenant" compte={faire.length || null} etat={etatService} onReessayer={reprendre} vide={faire.length ? null : 'Rien d\'urgent.'} ton="nuit" data-accueil="a-faire">
+            <Carte titre="À faire maintenant" compte={faire.length || null} etat={etatService} onReessayer={reprendre} vide={faire.length ? null : 'Rien d\'urgent.'} data-accueil="a-faire">
               <Liste>
                 {faire.slice(0, 8).map((x) => (x.type === 'retard' ? (
                   <Ligne key={x.cle} repere={heure(x.resa.heure_arrivee)} titre={<span data-no-translate="">{x.resa.nom}</span>}
