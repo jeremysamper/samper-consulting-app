@@ -782,8 +782,8 @@ const Recettes = ({ user, etablissement }) => {
   // Fiche à dupliquer vers un autre établissement (fenêtre ouverte).
   const [aDupliquer, setADupliquer] = React.useState(null);
   const [search, setSearch] = React.useState('');
-  // Affichage de la carte : une catégorie de plats, tous les plats, ou toutes
-  // les sous-recettes (null : la première catégorie). Le filtre par catégorie
+  // Affichage de la carte : tous les plats, une catégorie de plats, ou toutes
+  // les sous-recettes (null : tous les plats). Le filtre par catégorie
   // ne sert qu'aux sous-recettes. Et les crayons posés sur les plats par
   // « Modifier les plats » du menu Gérer.
   const [ongletVoulu, setOngletVoulu] = React.useState(null);
@@ -1310,17 +1310,17 @@ const Recettes = ({ user, etablissement }) => {
   const match = makeSearchMatcher(search);
   const q = match.active;
 
-  // Affichage de la carte, au choix dans la bande : une catégorie de plats,
-  // tous les plats, ou les sous-recettes (celles que l'on peut ouvrir, une
-  // fois chacune). Le choix survit au changement de carte ; absent de la
-  // nouvelle carte, il revient à la première catégorie.
+  // Affichage de la carte, au choix dans la bande : tous les plats (l'arrivée),
+  // une catégorie de plats, ou les sous-recettes (celles que l'on peut ouvrir,
+  // une fois chacune). Le choix survit au changement de carte ; absent de la
+  // nouvelle carte, il revient à « Tout ».
   const vueBiblio = isLibrary || q;
   const surLaCarte = Boolean(!vueBiblio && activeCarte && platsServis.length > 0);
   const groupesSous = surLaCarte ? sousRecettesDeLaCarte(platsServis, recettesEtab) : [];
   const nbSous = groupesSous.reduce((n, [, l]) => n + l.length, 0);
   const ongletsCarte = surLaCarte ? [
-    ...catsCarte.map(c => ({ id: c, label: c, nombre: platsServis.filter(p => categorieDuPlat(p) === c).length })),
     catsCarte.length > 1 && { id: TOUT, label: 'Tout', nombre: platsServis.length },
+    ...catsCarte.map(c => ({ id: c, label: c, nombre: platsServis.filter(p => categorieDuPlat(p) === c).length })),
     nbSous > 0 && { id: SOUS_RECETTES, label: 'Sous-recettes', nombre: nbSous },
   ].filter(Boolean) : [];
   const onglet = (ongletsCarte.find(o => o.id === ongletVoulu) || ongletsCarte[0])?.id;
