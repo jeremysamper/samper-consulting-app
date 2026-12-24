@@ -31,11 +31,14 @@
 -- Le jeton du poste est tiré par la fonction Edge, qui n'envoie ici que son
 -- empreinte sha256.
 --
--- Essais : 10 refus en 15 minutes pour un identifiant, 40 en une heure pour
--- une adresse réseau (empreinte sha256, jamais l'adresse). Un identifiant
--- inconnu compte comme les autres, reçoit la même réponse et coûte le même
--- calcul : rien ne dit s'il existe. Un verrou par identifiant empêche des
--- essais lancés en parallèle de dépasser le plafond. Un blocage ne ferme
+-- Essais, trois plafonds : 10 refus en 15 minutes pour un identifiant depuis
+-- une même adresse réseau, 40 en une heure pour une adresse, 100 en une heure
+-- pour un identifiant, toutes adresses comprises (empreinte sha256, jamais
+-- l'adresse). Le premier plafond est par adresse : dix essais faits ailleurs
+-- ne bloquent pas l'établissement. Un identifiant inconnu compte comme les
+-- autres, reçoit la même réponse et coûte le même calcul : rien ne dit s'il
+-- existe. Un verrou par adresse, puis par identifiant, empêche des essais
+-- lancés en parallèle de dépasser un plafond. Un blocage ne ferme
 -- aucun appareil déjà ouvert ; définir un mot de passe le lève.
 --
 -- Changer ou retirer les identifiants ne ferme pas les appareils ouverts : ils
@@ -133,16 +136,26 @@ declare
   v_juste       boolean;
   v_poste       public.postes_partages;
 begin
-  -- Les essais d'un même identifiant passent un par un.
+  -- Les essais d'une même adresse, puis d'un même identifiant, passent un par
+  -- un. Toujours dans cet ordre : deux appels ne s'attendent jamais l'un l'autre.
+  if v_ip is not null then
+    perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('etablissement_acces_ip:' || v_ip, 0));
+  end if;
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('etablissement_acces:' || v_identifiant, 0));
   delete from public.etablissement_acces_echecs e where e.le < now() - interval '24 hours';
 
-  -- Le 10e refus le plus récent de l'identifiant, le 40e de l'adresse : la fin
-  -- du blocage est l'instant où il sort de sa fenêtre.
+  -- Le 10e refus le plus récent de l'identifiant depuis cette adresse, le 100e
+  -- de l'identifiant, le 40e de l'adresse : la fin du blocage est l'instant où
+  -- il sort de sa fenêtre. Sans adresse connue, les refus sans adresse
+  -- comptent ensemble.
   select greatest(
     (select e.le + interval '15 minutes' from public.etablissement_acces_echecs e
-      where e.identifiant = v_identifiant and e.le > now() - interval '15 minutes'
+      where e.identifiant = v_identifiant and e.ip_empreinte is not distinct from v_ip
+        and e.le > now() - interval '15 minutes'
       order by e.le desc offset 9 limit 1),
+    (select e.le + interval '1 hour' from public.etablissement_acces_echecs e
+      where e.identifiant = v_identifiant and e.le > now() - interval '1 hour'
+      order by e.le desc offset 99 limit 1),
     (select e.le + interval '1 hour' from public.etablissement_acces_echecs e
       where e.ip_empreinte = v_ip and e.le > now() - interval '1 hour'
       order by e.le desc offset 39 limit 1))
@@ -175,7 +188,9 @@ begin
           now() + interval '30 days')
   returning * into v_poste;
   update public.etablissement_acces a set derniere_ouverture_le = now() where a.etablissement_id = v_etab;
-  delete from public.etablissement_acces_echecs e where e.identifiant = v_identifiant;
+  -- Une réussite n'efface que les refus de sa propre adresse.
+  delete from public.etablissement_acces_echecs e
+   where e.identifiant = v_identifiant and e.ip_empreinte is not distinct from v_ip;
 
   return jsonb_build_object(
     'ok', true,

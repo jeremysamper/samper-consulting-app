@@ -118,7 +118,7 @@ export default function CompteEtablissement({ user, etab }) {
           )}
           {acces && <p className="phrase" style={{ paddingBottom: 0 }}>Sur la page de connexion, chacun choisit ensuite son prénom et saisit son code PIN.</p>}
           {permis === false && (
-            <p className="phrase" data-ton="warning" style={{ paddingBottom: 0 }}>{phraseGesteRefuse(role)}</p>
+            <p className="phrase" data-ton="warning" style={{ paddingBottom: 0 }}>{sessionPin ? 'Connectez-vous avec votre mot de passe pour modifier les identifiants.' : phraseGesteRefuse(role)}</p>
           )}
           {permis === false && role === 'consultant' && <Btn style={{ marginLeft: -8 }} onClick={() => ouvrirCompte('mon_compte')}>Ouvrir Mon compte</Btn>}
         </div>

@@ -5,6 +5,8 @@
 .roles-page.pm-page { container-name: roles parametres; }
 .pm-couleur { flex: none; width: 12px; height: 12px; border-radius: 50%; }
 .pm-page .roles-personne > svg { flex: none; color: var(--text2); }
+/* Informations, Connexion et Modules : la même colonne de libellés. */
+.pm-page .donnees { grid-template-columns: minmax(126px, auto) minmax(0, 1fr); }
 .pm-categorie + .pm-categorie { padding-top: 18px; }
 .pm-categorie > .pm-sous-titre { padding-bottom: 8px; }
 

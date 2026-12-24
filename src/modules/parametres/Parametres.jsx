@@ -522,7 +522,7 @@ const Parametres = ({ user, etablissement }) => {
                     <Rangee
                       key={item.id}
                       titre={item.nom}
-                      detail={item.detail || (optInModuleKeys.includes(item.permKey) ? 'à activer' : null)}
+                      detail={item.detail || null}
                       geste={<Interrupteur checked={selected.includes(item.permKey)} label={item.nom} onChange={() => basculerModule(etab, item.permKey)} />}
                     />
                   ))}

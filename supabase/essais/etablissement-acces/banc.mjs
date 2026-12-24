@@ -109,11 +109,15 @@ try {
 
   const ip = { 'cf-connecting-ip': '203.0.113.7' };
   await Promise.all(Array.from({ length: 25 }, () => appeler({ action: 'ouvrir', identifiant: 'alpha', mot_de_passe: 'faux-faux-faux' }, ip)));
-  const bloque = await appeler({ action: 'ouvrir', identifiant: 'alpha', mot_de_passe: MOT_DE_PASSE });
+  const bloque = await appeler({ action: 'ouvrir', identifiant: 'alpha', mot_de_passe: MOT_DE_PASSE }, ip);
   ok(bloque.json.erreur === 'ACCES_BLOQUE' && Date.parse(bloque.json.jusqu_a) > Date.now(), "bloqué, avec l'heure de fin", bloque);
   ok((await appeler({ action: 'personnes', jeton_poste: ouvert.json.jeton })).json.ok, "l'appareil déjà ouvert continue");
+  ok((await appeler({ action: 'ouvrir', identifiant: 'alpha', mot_de_passe: MOT_DE_PASSE }, { 'cf-connecting-ip': '203.0.113.8' })).json.ok, "l'établissement ouvre encore depuis une autre adresse");
+  // Un identifiant différent à chaque essai : seul le plafond de l'adresse joue.
+  await Promise.all(Array.from({ length: 60 }, (_, i) => appeler({ action: 'ouvrir', identifiant: `essai-${i}`, mot_de_passe: 'faux-faux-faux' }, { 'cf-connecting-ip': '203.0.113.9' })));
   // Lectures de la base en dernier : elles figent Node et couperaient les connexions gardées.
   ok(sql(`select count(*) from public.etablissement_acces_echecs where identifiant = 'alpha'`) === '10', '25 essais lancés ensemble : 10 comptés, le reste bloqué');
+  ok(sql(`select count(*) from public.etablissement_acces_echecs where identifiant like 'essai-%'`) === '40', '60 essais lancés ensemble depuis une adresse : 40 comptés, le reste bloqué');
   ok(sql(`select count(*) from public.etablissement_acces_echecs where ip_empreinte like '%203%' or char_length(ip_empreinte) <> 64`) === '0', "l'adresse réseau n'est gardée qu'en empreinte");
   console.log(`\n${n} contrôles passés`);
 } finally {

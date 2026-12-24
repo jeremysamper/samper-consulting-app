@@ -182,6 +182,11 @@ do $f$ begin for i in 1..10 loop perform pg_temp.ouvrir('alpha-village', 'faux-f
 create temp table b as select pg_temp.ouvrir('alpha-village', 'une-phrase-longue') as v;
 select pg_temp.ok(v ->> 'erreur' = 'ACCES_BLOQUE' and (v ->> 'jusqu_a')::timestamptz = now() + interval '15 minutes', 'dix refus : bloqué 15 minutes, même avec le bon mot de passe') from b;
 select pg_temp.ok(pg_temp.ouvrir('beta', 'autre-phrase-longue') ->> 'ok' = 'true', 'les autres maisons ne sont pas touchées');
+savepoint ailleurs;
+select pg_temp.ok(pg_temp.ouvrir('alpha-village', 'une-phrase-longue', 'ip-7') ->> 'ok' = 'true', 'la même maison ouvre depuis une autre adresse');
+do $f$ begin for i in 1..100 loop perform pg_temp.ouvrir('beta', 'faux-faux-faux', 'ip-foule-' || i); end loop; end $f$;
+select pg_temp.ok((v ->> 'erreur') = 'ACCES_BLOQUE' and (v ->> 'jusqu_a')::timestamptz = now() + interval '1 hour', 'cent refus venus de partout : bloqué une heure') from (select pg_temp.ouvrir('beta', 'autre-phrase-longue', 'ip-6') as v) x;
+rollback to savepoint ailleurs;
 do $f$ begin for i in 1..10 loop perform pg_temp.ouvrir('fantome', 'faux-faux-faux'); end loop; end $f$;
 select pg_temp.ok(pg_temp.erreur(pg_temp.ouvrir('fantome', 'x')) = 'ACCES_BLOQUE', 'un identifiant inconnu se bloque de même');
 select pg_temp.ok(pg_temp.definir('patron@alpha.test', 'aal1', 'etab-alpha', 'alpha-village', null) ->> 'identifiant' = 'alpha-village', 'garder le mot de passe');
