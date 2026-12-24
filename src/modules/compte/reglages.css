@@ -15,11 +15,11 @@
 /* Deux volets : la colonne suit la page quand la vue de droite défile. */
 .regl-corps--deux {
   display: grid; grid-template-columns: calc(var(--debord, 0px) + 268px) minmax(0, 1fr);
-  min-height: calc(100dvh - var(--app-header-h, 60px));
+  min-height: calc(var(--ecran-h, 100dvh) - var(--app-header-h, 60px));
   margin: calc(-1 * var(--marge, 24px)) calc(-1 * var(--debord, 0px)) calc(-1 * var(--bas-page, 0px));
 }
 .regl-colonne { min-width: 0; background: var(--zone); }
-.regl-colonne > div { position: sticky; top: calc(-1 * var(--marge, 24px)); max-height: calc(100dvh - var(--app-header-h, 60px)); overflow-y: auto; }
+.regl-colonne > div { position: sticky; top: calc(-1 * var(--marge, 24px)); max-height: calc(var(--ecran-h, 100dvh) - var(--app-header-h, 60px)); overflow-y: auto; }
 .regl-colonne ul { margin: 0; padding: 0 0 16px; list-style: none; }
 .regl-colonne .regl-recherche { padding: 18px 14px 10px var(--debord, 14px); }
 .regl-corps--deux > .regl-vue { --debord: 28px; padding: 0 28px var(--bas-page, 24px); }

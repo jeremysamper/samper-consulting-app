@@ -99,7 +99,7 @@
 @container commande (min-width: 660px) {
   .commande-colonnes { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(290px, 1fr); grid-template-areas: "carte saisie" "carte feuille"; grid-template-rows: auto 1fr; margin-inline: calc(-1 * var(--debord, 0px)); }
   .commande-carte { grid-area: carte; padding-inline: var(--commande-bord); }
-  .commande-feuille { grid-area: feuille; position: sticky; top: calc(72px - var(--haut-page, 0px)); align-self: start; max-height: calc(100dvh - var(--app-header-h, 60px) - 156px); overflow-y: auto; padding-inline: 24px; --debord: 24px; }
+  .commande-feuille { grid-area: feuille; position: sticky; top: calc(72px - var(--haut-page, 0px)); align-self: start; max-height: calc(var(--ecran-h, 100dvh) - var(--app-header-h, 60px) - 156px); overflow-y: auto; padding-inline: 24px; --debord: 24px; }
   .commande-saisie { grid-area: saisie; margin-inline: 0; padding-inline: 24px; --commande-bord: 24px; }
   .commande-barre { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; padding-top: 10px; }
   .commande-barre > .commande-message { flex: 1 1 100%; justify-content: flex-start; }
