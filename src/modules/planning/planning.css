@@ -55,10 +55,27 @@
 .pl-remplissage { position: sticky; top: calc(-1 * var(--haut-page, 0px)); z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; margin-inline: calc(-1 * var(--debord, 0px)); padding: 12px var(--debord, 0px); background: var(--piste); color: var(--text2); font-size: var(--t2); line-height: 1.4; }
 .pl-remplissage strong { color: var(--text); font-weight: var(--g3); }
 
+/* ── Prévu et pointé ──────────────────────────────────────────────────────────
+   Un fond teinté veut dire « prévu », sur tous les écrans du module. Ce qui a
+   été pointé n'a jamais de fond : son mot, puis ses heures. */
+.pl-pointe { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; min-width: 0; color: var(--text2); font-size: var(--t2); line-height: 1.4; }
+.pl-pointe-mot { color: var(--text); font-weight: var(--g3); }
+.pl-pointe-heures { color: var(--text); font-family: var(--font-num); font-size: var(--t3); font-weight: var(--g2); white-space: nowrap; }
+.pl-pointe-mot[data-pointage-a-verifier] { display: inline-flex; align-items: center; gap: 5px; color: var(--warning-text); }
+.pl-pointe-mot > .pg-point { color: var(--warning-strong); }
+.pl-pointe[data-pointe="enPoste"] > .pl-pointe-mot { color: var(--success-text); }
+.pl-pointe[data-pointe="clos"] > .pl-pointe-mot { color: var(--warning-text); }
+.pl-prevu { display: block; box-sizing: border-box; min-width: 0; padding: 5px 10px 6px; border-radius: var(--r-sm); background: var(--bloc, var(--piste)); }
+.pl-prevu-heures { display: block; color: var(--text); font-family: var(--font-num); font-size: var(--t3); font-weight: var(--g3); line-height: 1.3; white-space: nowrap; }
+.pl-prevu-detail { display: block; color: var(--text2); font-size: var(--t1); line-height: 1.35; overflow-wrap: anywhere; }
+.pl-sans-prevu { color: var(--text2); font-size: var(--t2); }
+.pl-face { padding: 12px 14px 14px; border-radius: var(--r); background: var(--bloc, var(--piste)); }
+
 /* ── La grille ────────────────────────────────────────────────────────────────
    Une ligne par personne, une case par jour. Un horaire est un bloc plat au fond
    de son moment (--bloc : midi, soir, longue, continue) : ses heures en grand,
-   puis son type, sa durée et son poste. Chaque personne a deux lignes, alignées
+   puis son type, sa durée et son poste. Ce qui a été pointé s'écrit dessous,
+   sans fond. Chaque personne a deux lignes, alignées
    sur la semaine : le midi en haut, le soir en bas ; une ligne libre garde sa
    place. Une case nue est un repos. La colonne d'aujourd'hui garde le ton de la
    page, de l'en-tête jusqu'au total.
@@ -79,7 +96,8 @@
 .pg-nom { position: sticky; left: 0; z-index: 1; display: flex; flex-direction: column; justify-content: flex-start; gap: 1px; padding: 10px 12px 10px max(12px, var(--debord, 12px)); background: var(--a); color: var(--text2); font-size: var(--t1); line-height: 1.4; }
 .pg-nom > strong { color: var(--text); font-size: var(--t2); font-weight: var(--g3); line-height: 1.3; }
 .pg-nom b { font-weight: var(--g3); }
-.pg-nom > .pg-contrat { margin-bottom: 2px; font-size: var(--t2); }
+.pg-nom > .pg-contrat { font-size: var(--t2); }
+.pg-contrat > small { display: inline-block; min-width: 42px; font-size: var(--t1); }
 .pg-tete > .pg-nom, .pg-pied > .pg-nom { justify-content: center; }
 .pg-case { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(2, minmax(56px, auto)) 1fr; grid-template-rows: subgrid; row-gap: 4px; padding: 6px 3px 2px; background: var(--a); box-shadow: 1px 0 var(--a); }
 .pg-case[data-aujourdhui] { --a: var(--bg2); }
@@ -95,18 +113,22 @@
 .pg-cout { color: var(--text); font-family: var(--font-num); font-size: var(--t2); white-space: nowrap; }
 
 .pg-point { flex: none; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.pg-pose { flex-shrink: 0; box-sizing: border-box; min-width: 0; border-radius: var(--r-sm); cursor: pointer; }
+.pg-pose > .pl-pointe { gap: 0 5px; padding: 3px 6px 5px; font-size: var(--t1); line-height: 1.35; }
+.pg-pose > .pl-pointe > .pl-pointe-heures { font-size: var(--t2); font-weight: var(--g3); }
 .pg-horaire { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; align-content: start; flex-shrink: 0; box-sizing: border-box; width: 100%; padding: 6px 6px 7px; border: 0; border-radius: var(--r-sm); background: var(--bloc, var(--piste)); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .pg-horaire > input { margin: 0 6px 0 0; }
 .pg-horaire[data-service-a-pourvoir] { --bloc: var(--warning-bg); }
+.pg-horaire[data-sans-prevu] { padding-bottom: 0; background: none; }
+.pg-horaire[data-sans-prevu] > .pg-heures { color: var(--text2); font-family: inherit; font-size: var(--t2); white-space: normal; }
 .pg-heures { grid-column: 2; font-family: var(--font-num); font-size: var(--t2); font-weight: var(--g3); line-height: 1.3; white-space: nowrap; }
 @container (min-width: 122px) { .pg-heures { font-size: var(--t3); } }
-/* Les points d'état (changé, à vérifier) suivent les heures ; dans une case
-   étroite, ils se rangent au coin du bloc, l'un sous l'autre. La case à cocher
+/* Le point d'un horaire changé suit les heures ; dans une case étroite, il se
+   range au coin du bloc. La case à cocher
    passe sous les heures tant que la case ne tient pas les deux de front. */
 .pg-heures > span { margin-left: 6px; vertical-align: middle; }
 @container (max-width: 121.98px) {
   .pg-heures > span { position: absolute; top: 4px; right: 2px; margin: 0; }
-  .pg-heures > span + span { top: 15px; }
 }
 @container (max-width: 159.98px) {
   .pg-horaire > input { grid-row: 2; align-self: start; margin-top: 2px; }
@@ -116,8 +138,7 @@
 .pg-detail { grid-column: 2; color: var(--text2); font-size: var(--t1); line-height: 1.35; overflow-wrap: anywhere; }
 .pg-duree { white-space: nowrap; }
 .pg-ligne > [data-ccnt-marque] { padding-inline: 6px; }
-.pg-detail [data-en-poste] { color: var(--success-text); }
-.pg-horaire[data-choisi] { outline: 2px solid var(--accent-encre); outline-offset: -1px; }
+.pg-pose[data-choisi] { outline: 2px solid var(--accent-encre); outline-offset: -1px; }
 .pg-absence { padding: 6px; font-size: var(--t2); font-weight: var(--g3); }
 .pg-vide, .pg-second { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: var(--r); cursor: pointer; }
 .pg-vide { grid-row: 1 / 4; min-height: 44px; }
@@ -126,13 +147,13 @@
 .pg-plus { color: var(--text3); font-size: var(--t4); font-weight: var(--g1); line-height: 1; }
 .pg-second > .pg-plus { font-size: var(--t3); }
 @media (hover: hover) {
-  .pg-horaire:hover .pg-heures { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  :is(.pg-pose, button.pg-horaire):hover .pg-heures { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
   .pg-vide:hover, .pg-second:hover { background: var(--selection); }
   /* À la souris, le « + » n'apparaît que sur la case visée. */
   .pg-plus { opacity: 0; }
   :is(.pg-case:hover, .pg-case:focus-within) .pg-plus { opacity: 1; }
 }
-:is(.pg-horaire, .pg-vide, .pg-second):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -1px; }
+:is(.pg-pose, .pg-horaire, .pg-vide, .pg-second):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -1px; }
 
 /* ── Le jour au téléphone, et les pointages du jour ───────────────────────────
    Une fiche par horaire (.grille, app.css) : l'heure, le nom, le détail. */
@@ -147,24 +168,42 @@
 .pt-geste { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-width: 0; cursor: pointer; }
 .pt-haut { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .pt-heures { padding: 5px 10px 6px; border-radius: var(--r-sm); background: var(--bloc, var(--piste)); color: var(--text); font-family: var(--font-num); font-size: var(--t4); font-weight: var(--g2); line-height: 1.25; }
+.pt-heures[data-sans-prevu] { padding-inline: 0; background: none; color: var(--text2); font-family: inherit; font-size: var(--t2); }
 .pt-geste > .pt-nom { flex: 1 1 130px; min-width: 0; }
 .pt-nom { color: var(--text); font-size: var(--t3); font-weight: var(--g3); line-height: 1.3; }
 .pt-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; min-width: 0; }
 .pt-ligne > span { display: inline-flex; align-items: center; gap: 7px; }
-.pt-trois { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 12px; padding-block: 4px; color: var(--text); font-weight: var(--g2); }
-.pt-trois small { display: block; color: var(--text2); font-size: var(--t1); font-weight: var(--g1); }
+/* Les deux côtés d'une fiche : le mot à gauche, sa valeur alignée. Une seule
+   grille pour les deux rangées : la colonne prend le mot le plus long, dans
+   toutes les langues. */
+.pt-cotes { display: grid; grid-template-columns: minmax(56px, max-content) minmax(0, 1fr); align-items: center; gap: 6px 12px; margin-top: 6px; }
+.pt-cote { display: contents; }
+.pt-mot { color: var(--text); font-weight: var(--g3); }
+.pt-trois { display: grid; grid-template-columns: repeat(3, minmax(min-content, 1fr)); gap: 0 12px; padding-inline: 10px; color: var(--text); font-family: var(--font-num); font-size: var(--t3); font-weight: var(--g2); }
+.pt-trois small { display: block; color: var(--text2); font-family: var(--font); font-size: var(--t1); font-weight: var(--g1); }
 .pt-gestes { display: flex; gap: 12px; }
 .pt-etat { display: inline-flex; align-items: center; gap: 7px; flex: none; color: var(--text); font-size: var(--t2); font-weight: var(--g2); }
 
-/* L'équipe aujourd'hui : un tableau à bandes, un seul geste par ligne. */
+/* L'équipe aujourd'hui : un tableau à bandes, un seul geste par ligne. L'horaire
+   prévu dans sa colonne teintée, puis un vide, puis ce qui a été pointé. */
 .pj { min-width: 0; margin-inline: calc(-1 * var(--debord, 0px)); }
-.pj-rang { display: grid; grid-template-columns: minmax(0, 1.5fr) repeat(4, minmax(0, 1fr)) minmax(0, 1.1fr) 108px; align-items: center; gap: 0 12px; min-height: 60px; padding: 8px max(14px, var(--debord, 14px)); color: var(--text); font-size: var(--t2); line-height: 1.4; cursor: pointer; }
+.pj-rang { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(156px, 1.1fr) repeat(3, minmax(0, .8fr)) minmax(0, 1.1fr) 108px; align-items: center; gap: 0 12px; min-height: 60px; padding: 6px max(14px, var(--debord, 14px)); color: var(--text); font-size: var(--t2); line-height: 1.4; cursor: pointer; }
 .pj-rang:nth-child(odd) { background: var(--zone); }
 .pj-rang:nth-child(even) { background: var(--ton-doux); }
 .pj-rang > * { min-width: 0; }
+.pj-rang > [role="button"] { display: flex; flex-direction: column; justify-content: center; }
+.pj-rang .pl-prevu { margin-right: 20px; }
+.pj-rang .pl-sans-prevu { padding-left: 10px; }
+.pj-statut { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.pj-heure { font-family: var(--font-num); font-size: var(--t3); font-weight: var(--g2); }
+.pj-heure > .pj-encours { font-family: var(--font); font-size: var(--t2); font-weight: var(--g1); }
+.pj-heure > small { font-family: var(--font); font-weight: var(--g1); }
 .pj-rang strong { display: block; font-weight: var(--g3); }
 .pj-rang small { display: block; color: var(--text2); font-size: var(--t1); }
 .pj-tete { min-height: 0; padding-block: 16px 8px; background: transparent !important; color: var(--text2); font-weight: var(--g2); cursor: default; }
+.pj-tete > :nth-child(4) { padding-left: 10px; }
+.pj-tete > .pj-cote-prevu { grid-column: 2; padding: 0 0 2px 10px; color: var(--text); font-size: var(--t3); }
+.pj-tete > .pj-cote-pointe { grid-column: 3 / -1; padding-bottom: 2px; color: var(--text); font-size: var(--t3); }
 .pj-groupes { margin-left: auto; min-width: 0; max-width: 100%; }
 .pj .pt-groupe { margin: 0; padding: 22px max(14px, var(--debord, 14px)) 10px; }
 .pj-geste { display: flex; justify-content: flex-end; }
@@ -189,10 +228,13 @@
 .mh-jour > .mh-nom { color: var(--text); font-weight: var(--g2); }
 .mh-jour[data-aujourdhui] > .mh-nom > span { padding-bottom: 3px; box-shadow: inset 0 -3px 0 var(--accent-encre); font-weight: var(--g3); }
 .mh-horaire { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; min-height: 40px; }
-.mh-horaire > .mh-service { padding: 4px 10px 5px; border-radius: var(--r-sm); background: var(--bloc, var(--piste)); color: var(--text); font-family: var(--font-num); font-size: var(--t3); }
+.mh-horaire + .mh-horaire { margin-top: 10px; }
+.mh-prevu { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; }
+.mh-prevu > .mh-service { padding: 4px 10px 5px; border-radius: var(--r-sm); background: var(--bloc, var(--piste)); color: var(--text); font-family: var(--font-num); font-size: var(--t3); }
 .mh-horaire > .mh-geste { margin-left: auto; }
 .mh-horaire > .mh-ligne { order: 1; flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; }
 @media (min-width: 768px) {
+  .mh-prevu { min-width: 260px; }
   .mh-jour { grid-template-columns: 190px minmax(0, 1fr); align-items: center; min-height: 60px; padding-block: 8px; }
 }
 
