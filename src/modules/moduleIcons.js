@@ -2,7 +2,7 @@ import {
   BedDouble, BookOpen, Briefcase, Gift, BrushCleaning, ChartLine, Croissant, NotebookPen, Ticket, CalendarCheck, CalendarClock, CircleQuestionMark, ConciergeBell, CookingPot, Flower2, FolderOpen,
   Gauge, LayoutGrid, ListChecks, MessageSquare, Monitor, Package, Receipt, ReceiptSwissFranc, ReceiptText, ScrollText,
   ShieldCheck, ShoppingCart, Tags, Trash2, Users, Utensils, Wallet, Wine, Wrench,
-  Calculator, TicketPercent,
+  Calculator, LifeBuoy, TicketPercent,
 } from 'lucide-react';
 
 // Pictogramme au trait (lucide) de chaque module : menu, barre du haut et
@@ -16,6 +16,8 @@ const ICONES = {
   journal: ScrollText,
   comptabilite: Wallet,
   notes_frais: ReceiptText,
+  // Hors menu : au pied de la barre, au-dessus des réglages.
+  signalements: LifeBuoy,
   statistiques: ChartLine,
   cartes: BookOpen,
   inventaire: Package,

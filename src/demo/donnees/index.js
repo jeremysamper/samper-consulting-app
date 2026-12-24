@@ -38,6 +38,7 @@ import { empreinteDemo } from '../rpc.js';
 import { ETABLISSEMENT_2, ETAB_2, bonsSecondeMaison, reglagesSecondeMaison } from './secondeMaison.js';
 import { alertesCuisine, commandesCadeaux, executionsDuJour, fichesEnBrouillon, procedures, reglesAlerte } from './bureau.js';
 import { genererNotesFrais } from './notesFrais.js';
+import { genererSignalements } from './signalements.js';
 
 // Codes de pointage de la brigade de démo (borne, lot L6) : Inès 4826,
 // Sofia 5937, Hugo 3816. Seule l'empreinte est gardée, comme en base.
@@ -247,6 +248,8 @@ function baseUneMaison() {
     releve_lignes: banque.lignes,
     // Notes de frais (18.12.2026) : trois à traiter, quatre traitées.
     notes_frais: genererNotesFrais(),
+    // Bugs et idées (24.12.2026) : cinq envois, à chaque état.
+    signalements: genererSignalements(),
     ventes_jour: genererVentesJour(),
     journal_activite: genererJournal(),
     // Lot 5 : la semaine en cours du journal (vue de la base), mêmes lignes.
