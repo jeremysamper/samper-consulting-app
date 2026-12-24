@@ -12,11 +12,11 @@ test('adresses : séparateurs, casse, doublons, invalides nommées', () => {
 test('demande : destinataire obligatoire, copie sans doublon, plafond', () => {
   assert.match(verifierDemande({ a: '', objet: 'x' }).erreur, /destinataire/);
   assert.match(verifierDemande({ a: 'a@b.ch', objet: '  ' }).erreur, /objet/);
-  assert.match(verifierDemande({ a: 'a@b', objet: 'x' }).erreur, /non valable/);
+  assert.match(verifierDemande({ a: 'a@b', objet: 'x' }).erreur, /Vérifiez cette adresse e-mail/);
   const ok = verifierDemande({ a: 'a@b.ch', cc: 'a@b.ch, c@d.ch', objet: ' Facture   12 ', message: 'Bonjour\r\n' });
   assert.deepEqual(ok, { a: ['a@b.ch'], cc: ['c@d.ch'], objet: 'Facture 12', message: 'Bonjour' });
   const onze = Array.from({ length: 11 }, (_, i) => `p${i}@x.ch`).join(',');
-  assert.match(verifierDemande({ a: onze, objet: 'x' }).erreur, /au plus/);
+  assert.match(verifierDemande({ a: onze, objet: 'x' }).erreur, /jusqu’à 10 destinataires/);
 });
 
 test('pièce : PDF léger joint, format refusé ou fichier lourd en lien', () => {

@@ -80,12 +80,12 @@ test('creditsSms : somme des lignes sms du plan', () => {
 });
 
 test('messageBrevo : une phrase par refus', () => {
-  assert.match(messageBrevo({ statut: 401 }), /Clé refusée/);
+  assert.match(messageBrevo({ statut: 401 }), /n’a pas accepté votre clé/);
   assert.match(messageBrevo({ statut: 402 }), /crédits/);
   assert.match(messageBrevo({ statut: 400, code: 'not_enough_credits' }), /crédits/);
   assert.match(messageBrevo({ statut: 403, motif: 'We have detected you are using an unrecognised IP address' }), /adresse IP/);
   assert.match(messageBrevo({ statut: 403, motif: 'Unable to send email. Your SMTP account is not yet activated' }), /not yet activated/);
   assert.match(messageBrevo({ statut: 0, code: 'delai' }), /à temps/);
-  assert.match(messageBrevo({ statut: 0, code: 'reseau' }), /injoignable/);
+  assert.match(messageBrevo({ statut: 0, code: 'reseau' }), /pas à joindre Brevo/);
   assert.match(messageBrevo({ statut: 500, motif: 'boom' }), /500 : boom/);
 });
