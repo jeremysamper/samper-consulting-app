@@ -29,7 +29,7 @@ const dateCh = (iso) => {
 };
 
 export function detailsClient(c) {
-  const venues = c.nbVenues > 0 ? `${c.nbVenues} venue${c.nbVenues > 1 ? 's' : ''}` : 'aucune venue';
+  const venues = c.nbVenues > 0 ? `${c.nbVenues} venue${c.nbVenues > 1 ? 's' : ''}` : 'Vous n’avez pas encore de visite enregistrée.';
   return [
     c.telephone,
     venues,

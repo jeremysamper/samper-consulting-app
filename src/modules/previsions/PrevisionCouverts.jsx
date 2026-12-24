@@ -298,7 +298,7 @@ function Composition({ jour, cellule, svc, pensionLue }) {
         <div style={{ ...texteDoux, marginBottom: 2 }}>Fermé ce jour-là (Horaires et fermetures).</div>
       ) : (
         <>
-          <div style={{ ...texteDoux, marginBottom: 2 }}>{`Pas de prévision : moins de ${SEMAINES_MIN} semaines comparables.`}</div>
+          <div style={{ ...texteDoux, marginBottom: 2 }}>{`Pour établir une prévision, il nous manque des données. Nous avons moins de ${SEMAINES_MIN} semaines comparables.`}</div>
           <Ligne libelle="Semaines comptées" valeur={cellule.semaines} />
           <Ligne libelle="Déjà réservés" valeur={cellule.reserves} />
           {pensionLue && <Ligne libelle="Hôtes en pension, sans table réservée" valeur={cellule.pension} />}
@@ -333,7 +333,7 @@ function Constats({ prevision, etatPension, relire }) {
   const { statut, semainesMax, etatMeteo } = prevision;
   const lignes = [];
   if (statut === 'historique_court') {
-    lignes.push(<div key="h" style={texteCourant}>{`Pas encore de prévision : il faut au moins ${SEMAINES_MIN} semaines de réservations.`}</div>);
+    lignes.push(<div key="h" style={texteCourant}>{`Vous pourrez consulter la prévision dès que vous aurez au moins ${SEMAINES_MIN} semaines de réservations.`}</div>);
     lignes.push(<div key="hn" style={{ maxWidth: 360 }}><Ligne libelle="Semaines de réservations à ce jour" valeur={semainesMax} /></div>);
   } else if (semainesMax < SEMAINES) {
     lignes.push(
@@ -344,9 +344,9 @@ function Constats({ prevision, etatPension, relire }) {
   }
 
   if (etatMeteo === 'sans_localisation') {
-    lignes.push(<div key="m" style={texteCourant}>Pas de météo : l'adresse de l'établissement ne contient pas de NPA.</div>);
+    lignes.push(<div key="m" style={texteCourant}>Pour afficher la météo, ajoutez le NPA à l’adresse de votre établissement.</div>);
   } else if (etatMeteo === 'indisponible') {
-    lignes.push(<div key="m" style={texteCourant}>Météo indisponible. La prévision suit seulement les réservations.</div>);
+    lignes.push(<div key="m" style={texteCourant}>Nous n’avons pas la météo pour le moment. Votre prévision tient compte uniquement des réservations.</div>);
   }
   const pension = phrasePension(etatPension);
   if (pension && !pension.reessayer) {
@@ -381,7 +381,7 @@ export default function PrevisionCouverts({ etablissement, refreshKey }) {
           {donnees.etat === 'chargement' && <div style={texteDoux}>Calcul de la prévision…</div>}
           {donnees.etat === 'erreur' && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-              <span style={{ ...texteCourant, color: 'var(--danger-text)' }}>La prévision n'a pas pu être calculée.</span>
+              <span style={{ ...texteCourant, color: 'var(--danger-text)' }}>Nous n’avons pas pu calculer la prévision.</span>
               <Btn small onClick={relire}>Réessayer</Btn>
             </div>
           )}

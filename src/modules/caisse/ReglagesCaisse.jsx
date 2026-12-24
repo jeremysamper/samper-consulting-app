@@ -220,7 +220,7 @@ export default function ReglagesCaisse({
         {section === 'cuissons' && (
           <SectionListe
             titre="Cuissons"
-            aide="Proposées sur la fiche d'une ligne, au moment de la commande."
+            aide="Proposées sur la fiche d’une ligne, au moment de la commande."
             label="Nouvelle cuisson"
             valeurs={reglages.cuissons}
             perso={reglages.perso.cuissons}
@@ -277,9 +277,9 @@ export default function ReglagesCaisse({
                 onChange={(v) => regler({ grille: v === 'dense' ? 'dense' : null })}
               />
             </Ligne>
-            <Ligne colonne titre="À l'ouverture d'un ticket" aide="Utile avec une grande carte.">
+            <Ligne colonne titre="À l’ouverture d’un ticket" aide="Utile avec une grande carte.">
               <ChoixPilules
-                label="À l'ouverture d'un ticket"
+                label="À l’ouverture d’un ticket"
                 valeur={reglages.ouverture}
                 options={[{ id: 'tout', label: 'Tous les produits' }, { id: 'categorie', label: 'Première catégorie' }]}
                 onChange={(v) => regler({ ouverture: v === 'categorie' ? 'categorie' : null })}
@@ -304,7 +304,7 @@ export default function ReglagesCaisse({
           <div style={ui.liste}>
             <Ligne
               colonne titre="Proposer un no-show après"
-              aide="Après ce délai, une réservation sans table ouverte passe dans « Réservations sans ticket ». Vous confirmez le no-show."
+              aide="Passé ce délai, retrouvez les réservations sans table ouverte dans « Réservations sans ticket ». Vous confirmez les absences."
             >
               <ChoixPilules
                 label="Proposer un no-show après"
@@ -498,7 +498,7 @@ function FenetreCategorie({ categorie, vide, onEnregistrer, onSupprimer, onFerme
       <label style={fst.section}>
         <span style={fst.label}>Nom de la catégorie</span>
         <input type="text" value={nom} maxLength={40} onChange={(e) => setNom(e.target.value)} style={fst.champ} />
-        {!vide && <span style={fst.remarque}>Une catégorie se supprime une fois vidée de ses produits.</span>}
+        {!vide && <span style={fst.remarque}>Pour supprimer cette catégorie, retirez d’abord les produits qu’elle contient.</span>}
       </label>
       <div style={fst.section}>
         <span style={fst.label}>Couleur des boutons de la catégorie</span>
@@ -587,7 +587,7 @@ function SectionProduits({ rangement, boutons, ecrire, idReel, etablissementId }
         </p>
       )}
 
-      {!produits.length && <p className="phrase">Aucun produit ici.</p>}
+      {!produits.length && <p className="phrase">Vous n’avez pas encore de produit ici.</p>}
       {triable ? (
         <ListeTriable
           items={produits}
@@ -625,7 +625,7 @@ function SectionModes({ reglages, regler }) {
       >
         <ChoixPilules label="Jusqu'où va le « + »" valeur={max} options={nombres(visibles)} onChange={(n) => ecrireModes({ max: n })} />
       </Ligne>
-      <Ligne colonne titre="Nom de chaque mode" aide="Nom vide : le nom proposé est repris.">
+      <Ligne colonne titre="Nom de chaque mode" aide="Si vous laissez ce champ vide, le nom proposé sera conservé.">
         <div style={st.champs}>
           {rangs.map((s) => (
             <NomDeMode
@@ -663,7 +663,7 @@ function SectionListe({ titre, aide, label, valeurs, perso, min = 0, onChange, o
       <Ligne colonne titre={titre} aide={aide}>
         <ListeTextes
           label={label} placeholder={label} valeurs={valeurs} propres={Boolean(perso)} min={min} max={24} maxLen={30}
-          vide="Aucun pour l'instant." onChange={onChange}
+          vide="Aucun pour l’instant." onChange={onChange}
         />
         {onDefaut && perso && <div className="regl-gestes"><Btn onClick={onDefaut}>Revenir à la liste proposée</Btn></div>}
       </Ligne>
@@ -701,12 +701,12 @@ function SectionCartes({ cartes, reglages, regler }) {
 
   return (
     <div style={ui.liste}>
-      {!cartes.length && <p className="phrase">Aucune carte active dans cette maison : tous les plats actifs sont en vente.</p>}
+      {!cartes.length && <p className="phrase">Vous n’avez activé aucune carte pour cet établissement. Tous les plats actifs sont donc en vente.</p>}
       {groupes.map((g, i) => (
         <Ligne
           key={g.titre} colonne titre={g.titre}
           aide={i > 0 ? null : (restreint
-            ? "Une nouvelle carte se vend une fois cochée ici. Les tickets ouverts ne changent pas."
+            ? "Pour vendre les produits d’une nouvelle carte, cochez-la ici. Vos tickets en cours restent inchangés."
             : 'Toutes les cartes actives sont en vente. Décochez une carte pour la retirer.')}
         >
           <div className="cases" data-caisse-cartes-boissons={g.boissons ? '' : undefined}>
@@ -799,7 +799,7 @@ function SectionDetail({ etablissementId, plats, tous, boutons, reglages, regler
         await onChange?.();
       }
       await onPlatsChange?.();
-      if (echec) notify("Une partie des produits n'a pas pu être créée. Réessayez avec « Compléter ».", 'error');
+      if (echec) notify("Nous n’avons pas pu créer une partie des produits. Réessayez avec « Compléter ».", 'error');
     } finally {
       setEnCours(null);
     }
@@ -820,12 +820,12 @@ function SectionDetail({ etablissementId, plats, tous, boutons, reglages, regler
   return (
     <>
       <p className="phrase">
-        <span>Activez un plat pour vendre ses recettes séparément en caisse.</span>{' '}
-        <span>Les produits sont créés sans prix. Ajoutez-le ensuite.</span>
+        <span>Activez un plat pour vendre ses recettes séparément.</span>{' '}
+        <span>Ajoutez ensuite le prix de chaque produit créé.</span>
       </p>
-      {lecture === 'echec' && <p className="phrase" data-ton="danger">Les recettes n'ont pas pu être lues. Rouvrez cette section pour réessayer.</p>}
+      {lecture === 'echec' && <p className="phrase" data-ton="danger">Nous n’avons pas pu récupérer les recettes. Rouvrez cette section pour réessayer.</p>}
       <GroupeListe titre="Plats vendus recette par recette">
-        {!plats.length && <p>Aucun plat en vente ne regroupe plusieurs recettes.</p>}
+        {!plats.length && <p>Aucun des plats que vous proposez à la vente ne regroupe plusieurs recettes.</p>}
         {plats.map((p) => {
           const detaille = Boolean(regle[p.id]);
           const recettes = recettesDuPlat(p);
@@ -849,7 +849,7 @@ function SectionDetail({ etablissementId, plats, tous, boutons, reglages, regler
           );
         })}
       </GroupeListe>
-      {enCours && <p className="phrase" role="status">Création des produits…</p>}
+      {enCours && <p className="phrase" role="status">Nous créons les produits…</p>}
     </>
   );
 }
@@ -891,14 +891,14 @@ function BlocFormation({ etablissementId, role, onChange }) {
   async function regler(actif) {
     if (enCours || !peutRegler) return;
     const question = actif
-      ? "Mettre toute la maison en formation ? Sur tous les postes, chaque ticket devient un exercice : il ne compte dans aucun chiffre, ne demande ni numéro de TVA ni coordonnées, et s'efface au bout de 24 heures."
-      : "Terminer la formation ? Les tickets d'exercice de la maison sont supprimés et la caisse vend de nouveau pour de vrai. Le numéro de TVA et les coordonnées de la maison seront alors demandés à l'encaissement.";
+      ? "Activer la formation sur tous les postes ? Les tickets d’exercice sont exclus des ventes et effacés après 24 heures. Vous n’avez pas à saisir le numéro de TVA ni les coordonnées de l’établissement."
+      : "Terminer la formation ? Tous les tickets d’exercice seront supprimés. Les ventes compteront à nouveau. Pour encaisser, indiquez le numéro de TVA et les coordonnées de l’établissement.";
     if (!window.confirm(question)) return;
     setEnCours(true);
     try {
       const { error } = await caisse.reglerFormation(etablissementId, actif);
       if (error) { notify(error, 'error'); return; }
-      notify(actif ? 'La maison est en formation' : 'Formation terminée : la caisse vend pour de vrai', 'success');
+      notify(actif ? 'Votre établissement est en mode formation' : 'La formation est terminée. La caisse enregistre à nouveau vos ventes.', 'success');
       await lire();
       onChange?.();
     } finally {
@@ -909,12 +909,12 @@ function BlocFormation({ etablissementId, role, onChange }) {
   const depuis = formation ? zurichDateHeure(formation.depuis) : null;
   const aide = erreur || (formation === undefined ? 'Chargement…' : formation ? (
     <>
-      <span>La maison est en formation depuis le</span> {nombre(depuis.date)}
+      <span>Votre établissement est en mode formation depuis le</span> {nombre(depuis.date)}
       {formation.par_nom && <>{' '}<span>(</span><span data-no-translate="">{formation.par_nom}</span><span>)</span></>}.
-      {' '}<span>Exercice sur tous les postes. Les tickets ne comptent pas et s&apos;effacent en 24 heures.</span>
-      {' '}<span>Numéro de TVA, coordonnées et clôture ne sont pas demandés.</span>
+      {' '}<span>Tous les postes sont en formation. Les tickets sont exclus des ventes et effacés sous 24 heures.</span>
+      {' '}<span>Vous pouvez vous exercer sans numéro de TVA, sans coordonnées et sans clôture.</span>
     </>
-  ) : "Pour apprendre la caisse à côté de l'ancien système, avant le vrai démarrage : tous les postes vendent pour s'exercer et rien ne compte dans les chiffres.");
+  ) : "Gardez votre ancienne caisse en service. Entraînez-vous sur tous les postes sans modifier vos ventes.");
   return (
     <div data-caisse-formation={formation ? 'oui' : 'non'}>
       <Ligne titre="Formation de la maison" aide={aide}>
@@ -946,7 +946,7 @@ function SectionTest({ etablissementId, reglages, regler, poste, peutLireJournal
 
   async function vider() {
     if (enCours) return;
-    if (!window.confirm('Supprimer tous les tickets de test de la maison, sur tous les postes ? Les vrais tickets ne sont pas touchés.')) return;
+    if (!window.confirm('Supprimer les tickets de test sur tous les postes ? Vos tickets de vente seront conservés.')) return;
     setEnCours(true);
     try {
       const { error } = await caisse.viderTests(etablissementId, poste);
@@ -965,7 +965,7 @@ function SectionTest({ etablissementId, reglages, regler, poste, peutLireJournal
         <BlocFormation etablissementId={etablissementId} role={role} onChange={() => { onTestsVides?.(); lireJournal(); }} />
         <Ligne
           titre="Envoyer les tests en cuisine"
-          aide="Les bons portent la mention TEST. Un poste passe en mode test depuis la caisse, menu « Plus »."
+          aide="Pour tester un poste, ouvrez « Plus » dans la caisse. Les bons porteront la mention TEST."
         >
           <Interrupteur
             checked={Boolean(reglages.tests_en_cuisine)} label="Envoyer les tests en cuisine"
@@ -974,7 +974,7 @@ function SectionTest({ etablissementId, reglages, regler, poste, peutLireJournal
         </Ligne>
         <Ligne
           titre="Tickets de test"
-          aide="Supprime les tickets de test de tous les postes. Les vrais tickets sont gardés."
+          aide="Vous pouvez supprimer les tickets de test de tous les postes. Les tickets de vente seront conservés."
         >
           <Btn variant="danger" disabled={enCours} onClick={vider}>Vider les tickets de test</Btn>
         </Ligne>
@@ -982,7 +982,7 @@ function SectionTest({ etablissementId, reglages, regler, poste, peutLireJournal
 
       {peutLireJournal && (
         <GroupeListe titre="Journal du mode test" data-caisse-journal-tests="">
-          {journal && !journal.length && <p>Le mode test n'a pas encore servi dans cette maison.</p>}
+          {journal && !journal.length && <p>Vous n’avez pas encore utilisé le mode test dans cet établissement.</p>}
           {(journal || []).map((j) => {
             const quand = zurichDateHeure(j.created_at);
             const nomPoste = libellePoste(j.poste);
@@ -1030,7 +1030,7 @@ function SectionPaiement({ reglages, regler }) {
 
   return (
     <>
-      <p className="phrase">Boutons de l&apos;encaissement. Glissez la poignée pour changer l&apos;ordre.</p>
+      <p className="phrase">Boutons de l’encaissement. Glissez la poignée pour changer l’ordre.</p>
       <ListeTriable
         items={moyens}
         cle={(m) => m.libelle}
@@ -1092,11 +1092,11 @@ function SectionTva({ rangement, reglages, regler, ecrire, idReel, role = null }
       <div style={ui.liste}>
         <Ligne
           colonne titre="Coordonnées imprimées sur la quittance"
-          aide={manquesEnregistres.length > 0 ? null : 'Un champ vide ne s\'imprime pas.'}
+          aide={manquesEnregistres.length > 0 ? null : 'Laissez ce champ vide si vous ne souhaitez pas l’imprimer.'}
         >
           {manquesEnregistres.length > 0 && (
             <p style={{ ...encadreStyle('alerte'), margin: '0 0 16px' }} data-legal-manquant="">
-              <span>Coordonnées obligatoires pour encaisser. Il manque :</span>
+              <span>Pour encaisser, complétez les coordonnées manquantes de votre établissement.</span>
               {' '}<ListeManques manques={manquesEnregistres} />.
             </p>
           )}
@@ -1142,12 +1142,12 @@ function SectionTva({ rangement, reglages, regler, ecrire, idReel, role = null }
         ))}
       </GroupeListe>
       <p className="phrase">
-        <span>À emporter, les catégories cochées passent au taux réduit. L&apos;alcool reste au taux normal.</span>{' '}
-        <span>Les autres produits et les articles libres restent au taux normal.</span>
+        <span>À emporter, le taux réduit concerne les catégories cochées.</span>{' '}
+        <span>L’alcool, les articles libres et les autres produits gardent le taux normal.</span>
       </p>
 
       <div style={{ ...ui.liste, paddingTop: 10 }}>
-        <Ligne titre="Arrondir les espèces aux 5 centimes" aide="S'applique à la part payée en espèces. L'écart est repris dans la clôture.">
+        <Ligne titre="Arrondir les espèces aux 5 centimes" aide="L’arrondi s’applique à la part réglée en espèces. Vous retrouverez l’écart dans la clôture.">
           <Interrupteur
             checked={Boolean(reglages.arrondi_especes)} label="Arrondir les espèces aux 5 centimes"
             onChange={() => regler({ arrondi_especes: reglages.arrondi_especes ? false : null })}
@@ -1156,7 +1156,7 @@ function SectionTva({ rangement, reglages, regler, ecrire, idReel, role = null }
         <div data-reglage-especes-hors-ligne="">
           <Ligne
             ancre="especes-sans-reseau" titre="Encaisser en espèces sans réseau"
-            aide="Sans réseau, seules les espèces sont acceptées. Le ticket reçoit son numéro au retour de la connexion."
+            aide="Hors ligne, encaissez uniquement en espèces. Le ticket sera numéroté au retour de la connexion."
           >
             <Interrupteur
               checked={Boolean(reglages.especes_hors_ligne)} label="Encaisser en espèces sans réseau"
@@ -1164,7 +1164,7 @@ function SectionTva({ rangement, reglages, regler, ecrire, idReel, role = null }
             />
           </Ligne>
         </div>
-        <Ligne colonne titre="La journée de caisse finit à" aide="Après minuit, les tickets comptent sur la veille jusqu'à cette heure.">
+        <Ligne colonne titre="La journée de caisse finit à" aide="Après minuit, les tickets comptent sur la veille jusqu’à cette heure.">
           <ChoixPilules
             label="La journée de caisse finit à" valeur={reglages.fin_journee}
             options={HEURES_FIN_JOURNEE.map((h) => ({ id: h, label: nombre(h) }))}
@@ -1187,7 +1187,7 @@ function SectionTva({ rangement, reglages, regler, ecrire, idReel, role = null }
             aide={(
               <>
                 <span>Tout est compris dans le séjour : pas de quittance ni de coordonnées légales.</span>
-                {role !== 'consultant' && <>{' '}<span>Le consultant change ce réglage.</span></>}
+                {role !== 'consultant' && <>{' '}<span>Votre consultant peut modifier ce réglage pour vous.</span></>}
               </>
             )}
           >

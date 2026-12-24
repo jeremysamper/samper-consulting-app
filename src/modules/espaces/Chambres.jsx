@@ -88,7 +88,7 @@ export default function Chambres({ user, etablissement, peut, active, tete }) {
           </div>
         )}
         {avecSejours && (
-          <Carte titre="À traiter" compte={points.length || null} etat={etatChambres} onReessayer={relire} vide={points.length ? null : 'Rien à traiter pour le moment.'} ton="nuit" data-accueil="a-traiter">
+          <Carte titre="À traiter" compte={points.length || null} etat={etatChambres} onReessayer={relire} vide={points.length ? null : 'Vous n’avez rien à traiter pour le moment.'} ton="nuit" data-accueil="a-traiter">
             <Liste className="deux-colonnes">
               {depliPoints.vues.map((p) => (
                 <Ligne key={p.id} repere={p.numero || '-'} titre={p.titre} onClick={ouvrirPoint(p)}
@@ -100,7 +100,7 @@ export default function Chambres({ user, etablissement, peut, active, tete }) {
         )}
         <div className="paire">
           {avecChambres && (
-            <Carte titre="Arrivées" compte={arrivees.length || null} etat={etatChambres} onReessayer={relire} vide={arrivees.length ? null : 'Aucune arrivée aujourd\'hui.'}
+            <Carte titre="Arrivées" compte={arrivees.length || null} etat={etatChambres} onReessayer={relire} vide={arrivees.length ? null : 'Vous n’avez pas d’arrivée prévue aujourd’hui.'}
               onOuvrir={ouvrirSi(avecSejours, () => allerA('hebergement'))} libelleOuvrir="Ouvrir les chambres et séjours">
               <Liste>
                 {arrivees.map((s) => {
@@ -115,7 +115,7 @@ export default function Chambres({ user, etablissement, peut, active, tete }) {
             </Carte>
           )}
           {avecChambres && (
-            <Carte titre="Départs" compte={departs.length || null} etat={etatChambres} onReessayer={relire} vide={departs.length ? null : 'Aucun départ aujourd\'hui.'}>
+            <Carte titre="Départs" compte={departs.length || null} etat={etatChambres} onReessayer={relire} vide={departs.length ? null : 'Vous n’avez pas de départ prévu aujourd’hui.'}>
               <Liste>
                 {departs.map((s) => (
                   <Ligne key={s.id} repere={mouvement(s).n} titre={<span data-no-translate="">{s.nomHote}</span>}
@@ -126,7 +126,7 @@ export default function Chambres({ user, etablissement, peut, active, tete }) {
           )}
         </div>
         {avecChambres && (
-          <Carte titre="Chambres" etat={etatChambres} onReessayer={relire} vide={dims.length ? null : 'Aucune chambre enregistrée.'} data-accueil="chambres"
+          <Carte titre="Chambres" etat={etatChambres} onReessayer={relire} vide={dims.length ? null : 'Aucune chambre enregistrée. Vous pouvez créer vos chambres dans Hébergement.'} data-accueil="chambres"
             onOuvrir={ouvrirSi(avecEtages, () => allerA('etages'))} libelleOuvrir="Ouvrir les étages">
             <div className="esp-tables">
               {dims.map((d) => (
@@ -142,7 +142,7 @@ export default function Chambres({ user, etablissement, peut, active, tete }) {
         )}
         <div className="paire">
           {avecDemandes && (
-            <Carte titre="Demandes des hôtes" compte={pressantes.length || null} etat={etatDesLectures(demandes.status)} onReessayer={demandes.reload} vide={pressantes.length ? null : 'Aucune demande ouverte.'}
+            <Carte titre="Retrouvez les demandes de vos hôtes." compte={pressantes.length || null} etat={etatDesLectures(demandes.status)} onReessayer={demandes.reload} vide={pressantes.length ? null : 'Vous n’avez aucune demande en cours.'}
               onOuvrir={() => allerA('demandes')} libelleOuvrir="Ouvrir les demandes">
               <Liste>
                 {depliDemandes.vues.map((d) => {
@@ -178,7 +178,7 @@ export default function Chambres({ user, etablissement, peut, active, tete }) {
             </Carte>
           )}
           {avecTechnique && (
-            <Carte titre="Maintenance" compte={travaux.length || null} etat={etatDesLectures(ordres.status)} onReessayer={ordres.reload} vide={travaux.length ? null : 'Aucun ordre de travail ouvert.'}
+            <Carte titre="Maintenance" compte={travaux.length || null} etat={etatDesLectures(ordres.status)} onReessayer={ordres.reload} vide={travaux.length ? null : 'Vous n’avez aucun ordre de travail en cours.'}
               onOuvrir={() => allerA('technique')} libelleOuvrir="Ouvrir la technique">
               <Liste>
                 {depliTravaux.vues.map((o) => (

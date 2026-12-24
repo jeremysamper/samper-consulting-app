@@ -47,7 +47,7 @@ export default function FactureFenetre({ facture, ctx, onClose }) {
     if (r.error) { notify(r.error, 'error'); return false; }
     setForm({ ...r.data });
     setModifie(false);
-    notify('Facture enregistrée.', 'success');
+    notify('La facture a été enregistrée.', 'success');
     return true;
   }
 
@@ -68,8 +68,8 @@ export default function FactureFenetre({ facture, ctx, onClose }) {
       contenu = { ...contenu, lignes };
     }
     const montant = totaux(lignesCalcul(contenu.lignes), mode).total;
-    if (montant <= 0 && !window.confirm(`Le montant de cette facture est de CHF ${chf(montant)}. L'émettre quand même ?`)) return;
-    if (!window.confirm(`Émettre la facture de CHF ${chf(montant)}, datée du ${dateFr(contenu.dateFacture)} ? Elle reçoit son numéro et ne se modifie plus.`)) return;
+    if (montant <= 0 && !window.confirm(`Le montant de cette facture est de CHF ${chf(montant)}. L’émettre quand même ?`)) return;
+    if (!window.confirm(`Émettre la facture de CHF ${chf(montant)} datée du ${dateFr(contenu.dateFacture)} ? Une fois numérotée, elle ne sera plus modifiable.`)) return;
     setEnCours(true);
     const r = await facturation.emettreFacture(f.id, contenu);
     setEnCours(false);
@@ -79,26 +79,26 @@ export default function FactureFenetre({ facture, ctx, onClose }) {
   }
 
   async function supprimer() {
-    if (!window.confirm(prevue ? 'Supprimer cette tranche prévue ?' : `Supprimer la facture ${f.numero} ? Elle disparaît du suivi.`)) return;
+    if (!window.confirm(prevue ? 'Voulez-vous supprimer cette tranche prévue ?' : `Voulez-vous supprimer la facture ${f.numero} ? Elle disparaît du suivi.`)) return;
     const r = await facturation.supprimerFacture(f.id);
     if (r.error) { notify(r.error, 'error'); return; }
-    notify('Facture supprimée.', 'success');
+    notify('La facture a été supprimée.', 'success');
     onClose();
   }
 
   async function annuler() {
-    if (siens.length) { notify('Cette facture a des paiements : supprimez-les ou saisissez un remboursement avant de l\'annuler.', 'warning'); return; }
-    const motif = window.prompt(`Annuler la facture ${f.numero} ? Gardée dans le suivi, barrée. Motif :`, '');
+    if (siens.length) { notify('Avant d’annuler cette facture, supprimez les paiements ou enregistrez un remboursement.', 'warning'); return; }
+    const motif = window.prompt(`Voulez-vous annuler la facture ${f.numero} ? Gardée dans le suivi, barrée. Motif :`, '');
     if (motif === null) return;
     const r = await facturation.annulerFacture(f.id, motif);
-    if (r.error) notify(r.error, 'error'); else notify('Facture annulée.', 'success');
+    if (r.error) notify(r.error, 'error'); else notify('La facture a été annulée.', 'success');
   }
 
   async function encaisser() {
     const montant = normaliserPrix(paiement.montant);
     if (!montant) { notify('Saisissez le montant reçu.', 'warning'); return; }
     if (centimes(montant) > centimes(e.reste) && montant > 0
-      && !window.confirm(`Le montant dépasse le reste à payer (CHF ${chf(e.reste)}). L'enregistrer quand même ?`)) return;
+      && !window.confirm(`Le montant dépasse le reste à payer (CHF ${chf(e.reste)}). L’enregistrer quand même ?`)) return;
     setEnCours(true);
     const r = await facturation.encaisser({ ...paiement, montant, factureId: f.id });
     setEnCours(false);
@@ -109,19 +109,19 @@ export default function FactureFenetre({ facture, ctx, onClose }) {
   }
 
   async function retirerPaiement(p) {
-    if (!window.confirm(`Supprimer le paiement de CHF ${chf(p.montant)} du ${dateFr(p.datePaiement)} ?`)) return;
+    if (!window.confirm(`Voulez-vous supprimer le paiement de CHF ${chf(p.montant)} du ${dateFr(p.datePaiement)} ?`)) return;
     const r = await facturation.supprimerPaiement(p.id);
-    if (r.error) notify(r.error, 'error'); else notify('Paiement supprimé.', 'success');
+    if (r.error) notify(r.error, 'error'); else notify('Le paiement a été supprimé.', 'success');
   }
 
   async function pdf() {
-    if (modifie) { notify("Enregistrez d'abord la facture.", 'warning'); return; }
+    if (modifie) { notify("Enregistrez d’abord la facture.", 'warning'); return; }
     setEnCours(true);
     try { await pdfFacture(f, ctx); } finally { setEnCours(false); }
   }
 
   async function envoyer(type) {
-    if (!f.clientEmail) notify("Pas d'e-mail client : le brouillon s'ouvre sans destinataire.", 'info');
+    if (!f.clientEmail) notify("Sans l’adresse e-mail du client, votre brouillon s’ouvrira sans destinataire.", 'info');
     ouvrirBrouillon(type, f, ctx);
     setEnCours(true);
     try {
@@ -141,7 +141,7 @@ export default function FactureFenetre({ facture, ctx, onClose }) {
 
   const titre = f.numero ? `${TYPES_FACTURE[f.type]} ${f.numero}` : `${f.libelle || TYPES_FACTURE[f.type]}, prévue`;
   const fermer = () => {
-    if (modifie && !window.confirm('Fermer sans enregistrer les changements ?')) return;
+    if (modifie && !window.confirm('Voulez-vous fermer sans enregistrer les changements ?')) return;
     onClose();
   };
 
@@ -156,10 +156,10 @@ export default function FactureFenetre({ facture, ctx, onClose }) {
     <>
       <BoutonActions id="facture-plus" label="Plus" style={st.secondaire} titre={titre}
         sections={[{ items: [
-          f.statut === 'emise' ? { titre: 'Envoyer par e-mail', detail: 'Brouillon Gmail préécrit, et le PDF à joindre', onClick: () => envoyer('facture') } : null,
+          f.statut === 'emise' ? { titre: 'Envoyer par e-mail', detail: 'Votre brouillon Gmail est prêt. Il vous reste à joindre le PDF.', onClick: () => envoyer('facture') } : null,
           f.statut === 'emise' && e.reste > 0 ? { titre: 'Relancer le client', detail: f.relances?.length ? `${f.relances.length} relance${f.relances.length > 1 ? 's' : ''} déjà envoyée${f.relances.length > 1 ? 's' : ''}` : 'Rappel préécrit, avec le reste à payer', onClick: () => envoyer('relance') } : null,
           f.statut === 'emise' ? { titre: 'Annuler la facture', detail: 'Gardée dans le suivi, barrée', danger: true, onClick: annuler } : null,
-          ctx.user?.role === 'consultant' && !siens.length ? { titre: 'Supprimer la facture', detail: 'Réservé au consultant, pour un essai', danger: true, onClick: supprimer } : null,
+          ctx.user?.role === 'consultant' && !siens.length ? { titre: 'Supprimer la facture', detail: 'Seul le consultant peut effectuer cet essai.', danger: true, onClick: supprimer } : null,
         ] }]} />
       <button type="button" style={st.primaire} onClick={pdf} disabled={enCours}>PDF</button>
     </>
@@ -228,9 +228,9 @@ export default function FactureFenetre({ facture, ctx, onClose }) {
               <div style={sf.ligneTotal}><span>Montant</span><span style={sf.chiffre} data-no-translate>CHF {chf(f.montant)}</span></div>
               <div style={sf.ligneTotal}><span>Payé</span><span style={sf.chiffre} data-no-translate>CHF {chf(e.paye)}</span></div>
               <div style={sf.total}><span>Reste à payer</span><span style={sf.chiffre} data-no-translate>CHF {chf(e.reste)}</span></div>
-              {e.tropPercu > 0 && <div style={sf.encart('alerte')}>Trop perçu : <span data-no-translate>CHF {chf(e.tropPercu)}</span>, à rembourser (paiement négatif).</div>}
+              {e.tropPercu > 0 && <div style={sf.encart('alerte')}>Vous avez encaissé <span data-no-translate>CHF {chf(e.tropPercu)}</span> de trop. Remboursez cette somme en saisissant un paiement négatif.</div>}
             </div>
-            {siens.length === 0 && <div style={sf.remarque}>Aucun paiement saisi.</div>}
+            {siens.length === 0 && <div style={sf.remarque}>Aucun paiement n’a été saisi.</div>}
             {siens.map((p) => (
               <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 48 }}>
                 <span style={{ flex: '1 1 auto', minWidth: 0 }}>

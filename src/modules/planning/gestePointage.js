@@ -114,7 +114,7 @@ export function textesConfirmation({ type, pourMoi = true, rappel = null } = {})
   const depart = type === 'depart';
   if (!depart && type !== 'arrivee' && type !== 'horsPlanning') return null;
   let phrase;
-  if (!pourMoi) phrase = depart ? 'Vous allez pointer le départ de cette personne.' : "Vous allez pointer l'arrivée de cette personne.";
+  if (!pourMoi) phrase = depart ? 'Vous allez pointer le départ de cette personne.' : "Vous allez pointer l’arrivée de cette personne.";
   else if (type === 'horsPlanning') phrase = 'Vous allez pointer une arrivée hors planning. Elle sera ajoutée au planning du jour.';
   else phrase = depart ? 'Vous allez pointer votre départ.' : 'Vous allez pointer votre arrivée.';
   let texteRappel = null;
@@ -122,11 +122,11 @@ export function textesConfirmation({ type, pourMoi = true, rappel = null } = {})
   if (rappel?.heure && rappel.type === 'horsPlanning') texteRappel = 'Vous avez pointé votre départ à';
   return {
     titre: pourMoi
-      ? (depart ? 'Pointer votre départ ?' : 'Pointer votre arrivée ?')
-      : (depart ? 'Pointer le départ de cette personne ?' : "Pointer l'arrivée de cette personne ?"),
+      ? (depart ? 'Voulez-vous pointer votre départ ?' : 'Voulez-vous pointer votre arrivée ?')
+      : (depart ? 'Voulez-vous pointer le départ de cette personne ?' : "Voulez-vous pointer l’arrivée de cette personne ?"),
     phrase,
     rappel: texteRappel,
-    heure: "L'heure enregistrée sera celle de votre confirmation.",
+    heure: "L’heure enregistrée sera celle de votre confirmation.",
     oui: pourMoi
       ? (depart ? 'Pointer mon départ' : 'Pointer mon arrivée')
       : (depart ? 'Pointer son départ' : 'Pointer son arrivée'),

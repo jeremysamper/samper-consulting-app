@@ -220,8 +220,8 @@ export function preparerAcceptation(devis, { varianteRetenue = null, etats = {},
   const avant = nettoyer(devis.contenu);
   const definitif = nettoyer(contenuAccepte(avant, { varianteRetenue, etats }));
   const calcul = calculer(definitif, { taux, date });
-  if (!calcul) return { erreur: 'Taux de TVA non lus. Acceptation impossible.' };
-  if (calcul.erreurs.length) return { erreur: "Une ligne du devis ne peut pas être calculée. Corrigez-la avant d'accepter." };
+  if (!calcul) return { erreur: 'Vous pourrez accepter le devis dès que les taux de TVA seront disponibles.' };
+  if (calcul.erreurs.length) return { erreur: "Une ligne du devis ne peut pas être calculée. Corrigez-la avant d’accepter." };
   return { contenu: definitif, lignes: calcul.lignes, total: calcul.total, change: !memeContenu(definitif, avant) };
 }
 

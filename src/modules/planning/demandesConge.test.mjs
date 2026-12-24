@@ -29,10 +29,10 @@ test('verifierDemande : motif, dates, passé, ordre', () => {
   assert.equal(verifierDemande({ ...base, motif: 'absence' }), 'Choisissez un motif.');
   assert.equal(verifierDemande({ ...base, motif: 'ferie' }), 'Choisissez un motif.');
   assert.equal(verifierDemande({ ...base, dateFin: '' }), 'Indiquez les dates.');
-  assert.match(verifierDemande({ ...base, dateDebut: '2026-11-21' }), /aujourd'hui ou plus tard/);
+  assert.match(verifierDemande({ ...base, dateDebut: '2026-11-21' }), /aujourd’hui ou une date à venir/);
   assert.equal(verifierDemande({ ...base, dateDebut: '2026-11-22', dateFin: '2026-11-22' }), null, 'aujourd\'hui est permis');
-  assert.match(verifierDemande({ ...base, dateFin: '2026-12-09' }), /après la date de début/);
-  assert.match(verifierDemande({ ...base, dateFin: '2028-01-10' }), /un an au plus/);
+  assert.match(verifierDemande({ ...base, dateFin: '2026-12-09' }), /choisissez la date de début ou une date ultérieure/);
+  assert.match(verifierDemande({ ...base, dateFin: '2028-01-10' }), /d’un an maximum/);
 });
 
 test('verifierDemande : chevauchement d\'une demande ou d\'une absence, pas d\'un refus', () => {

@@ -31,7 +31,7 @@ export default function PasserelleSms({ etablissementId, sms, onRecharger, consu
     e.preventDefault();
     if (!form || enCours) return;
     if (!form.identifiant.trim() || !form.motDePasse.trim()) {
-      notify("Recopiez l'identifiant et le mot de passe affichés dans l'appli du téléphone.", 'warning');
+      notify("Recopiez l’identifiant et le mot de passe affichés dans l’appli du téléphone.", 'warning');
       return;
     }
     setEnCours('connexion');
@@ -39,9 +39,9 @@ export default function PasserelleSms({ etablissementId, sms, onRecharger, consu
       const { data, error } = await appelerMailer('sms_connexion', {
         etablissementId, identifiant: form.identifiant.trim(), motDePasse: form.motDePasse.trim(),
       });
-      if (error || !data?.ok) { notify(error || "Le téléphone n'a pas pu être relié. Réessayez.", 'error'); return; }
+      if (error || !data?.ok) { notify(error || "Nous n’avons pas pu relier le téléphone. Réessayez dans un instant.", 'error'); return; }
       setForm(null);
-      notify(`Téléphone relié (${data.appareil}). Envoyez-vous un SMS d'essai pour vérifier.`, 'success');
+      notify(`Téléphone relié (${data.appareil}). Envoyez-vous un SMS d’essai pour vérifier.`, 'success');
       onRecharger();
     } finally {
       setEnCours(null);
@@ -54,9 +54,9 @@ export default function PasserelleSms({ etablissementId, sms, onRecharger, consu
     setEnCours('essai');
     try {
       const { data, error } = await appelerMailer('sms_test', { etablissementId, numero: essai.trim() });
-      if (error || !data?.ok) { notify(error || "Le SMS d'essai n'a pas pu partir.", 'error'); onRecharger(); return; }
+      if (error || !data?.ok) { notify(error || "Nous n’avons pas pu envoyer le SMS d’essai.", 'error'); onRecharger(); return; }
       setEssai(null);
-      notify(`SMS d'essai envoyé au ${essai.trim()}. Il arrive dans la minute si le téléphone du restaurant est allumé.`, 'success');
+      notify(`SMS d’essai envoyé au ${essai.trim()}. Il arrive dans la minute si le téléphone du restaurant est allumé.`, 'success');
       onRecharger();
     } finally {
       setEnCours(null);
@@ -65,7 +65,7 @@ export default function PasserelleSms({ etablissementId, sms, onRecharger, consu
 
   async function delier() {
     if (enCours) return;
-    if (!window.confirm('Délier le téléphone du restaurant ?\n\nLes confirmations de réservation ne partiront plus par SMS.')) return;
+    if (!window.confirm('Voulez-vous délier le téléphone du restaurant ?\n\nLes confirmations de réservation ne partiront plus par SMS.')) return;
     setEnCours('deconnexion');
     try {
       const { error } = await appelerMailer('sms_deconnexion', { etablissementId });
@@ -83,13 +83,13 @@ export default function PasserelleSms({ etablissementId, sms, onRecharger, consu
     <form onSubmit={relier} style={{ paddingTop: 14 }}>
       <ol className="spa-etapes">
         <li>Mettez la carte SIM du restaurant dans un téléphone Android, branché et laissé sur place.</li>
-        <li>Sur ce téléphone, ouvrez <span data-no-translate>sms-gate.app</span> et installez l'appli « <span data-no-translate>SMS Gateway for Android</span> » (acceptez l'installation si le téléphone la demande).</li>
-        <li>Dans l'appli, activez « <span data-no-translate>Cloud server</span> », puis touchez « <span data-no-translate>Offline</span> » : il passe à « <span data-no-translate>Online</span> » et affiche un identifiant et un mot de passe.</li>
+        <li>Sur ce téléphone, ouvrez <span data-no-translate>sms-gate.app</span>. Installez « <span data-no-translate>SMS Gateway for Android</span> ». Autorisez l’installation si nécessaire.</li>
+        <li>Activez « <span data-no-translate>Cloud server</span> », puis touchez « <span data-no-translate>Offline</span> ». Quand « <span data-no-translate>Online</span> » apparaît, notez l’identifiant et le mot de passe.</li>
         <li>Recopiez-les ici, puis « Relier le téléphone ».</li>
       </ol>
       <div style={{ ...st.grille2, marginTop: 12 }}>
         <div>
-          <label style={st.label} htmlFor={`${id}-identifiant`}>Identifiant (dans l'appli)</label>
+          <label style={st.label} htmlFor={`${id}-identifiant`}>Identifiant (dans l’appli)</label>
           <input
             id={`${id}-identifiant`}
             type="text"
@@ -102,7 +102,7 @@ export default function PasserelleSms({ etablissementId, sms, onRecharger, consu
           />
         </div>
         <div>
-          <label style={st.label} htmlFor={`${id}-mdp`}>Mot de passe (dans l'appli)</label>
+          <label style={st.label} htmlFor={`${id}-mdp`}>Mot de passe (dans l’appli)</label>
           <input
             id={`${id}-mdp`}
             type="password"
@@ -114,7 +114,7 @@ export default function PasserelleSms({ etablissementId, sms, onRecharger, consu
         </div>
       </div>
       <p className="spa-note" style={{ marginTop: 8 }}>
-        Dans les réglages Android, retirez l&apos;appli de l&apos;économie de batterie. Sinon, les SMS partent en retard.
+        Dans les réglages Android, retirez l’appli de l’économie de batterie. Sinon, les SMS partent en retard.
       </p>
       <div className="spa-liaison-gestes" style={{ paddingTop: 12 }}>
         <Btn variant="primary" type="submit" disabled={Boolean(enCours)}>{enCours === 'connexion' ? 'Vérification…' : 'Relier le téléphone'}</Btn>
@@ -130,7 +130,7 @@ export default function PasserelleSms({ etablissementId, sms, onRecharger, consu
         <div className="spa-liaison-texte">
           <h3 className="groupe-titre">SMS aux clients</h3>
           <p className="spa-note">
-            Les SMS partent du numéro du restaurant, depuis un téléphone Android laissé sur place. Le client est prévenu quand sa réservation est enregistrée, modifiée, acceptée ou refusée.
+            Gardez un téléphone Android au restaurant. Il envoie les SMS avec le numéro du restaurant. Le client est prévenu à chaque création, modification, acceptation ou refus de réservation.
           </p>
           {formulaire}
         </div>
@@ -148,9 +148,9 @@ export default function PasserelleSms({ etablissementId, sms, onRecharger, consu
     return (
       <div className="spa-liaison">
         <div className="spa-liaison-texte">
-          <Etat ton="danger">Le téléphone n'accepte plus les SMS</Etat>
+          <Etat ton="danger">Le téléphone n’accepte plus les SMS</Etat>
           <p className="spa-note">
-            Identifiant ou mot de passe modifié. Recopiez ceux affichés dans l&apos;appli pour reprendre les envois.
+            Identifiant ou mot de passe modifié. Recopiez ceux affichés dans l’appli pour reprendre les envois.
             {consultant && sms.derniereErreur && <span style={{ display: 'block', marginTop: 4 }}>Détail&nbsp;: {sms.derniereErreur}</span>}
           </p>
           {formulaire}

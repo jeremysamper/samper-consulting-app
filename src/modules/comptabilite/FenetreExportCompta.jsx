@@ -89,7 +89,7 @@ export default function FenetreExportCompta({
   };
   const exporterCsv = () => {
     telechargerFichier(zipCsvCompta(feuilles()), nomFichierCompta(cible.debut, cible.fin, 'csv'), 'application/zip');
-    notify('Fichiers CSV téléchargés.', 'success');
+    notify('Les fichiers CSV ont été téléchargés.', 'success');
   };
   const exporterPieces = async () => {
     const factures = (source.docs || []).filter(d => estFacture(d) && !d.exclu && dansIntervalle(d.dateDocument, cible));
@@ -103,7 +103,7 @@ export default function FenetreExportCompta({
       telechargerFichier(octets, nomFichierExport(cible.debut, cible.fin, 'zip'), 'application/zip');
       notify(erreurs.length
         ? 'Dossier des pièces téléchargé ; des pièces manquent, voir erreurs.txt dans le dossier.'
-        : 'Dossier des pièces téléchargé.', erreurs.length ? 'warning' : 'success');
+        : 'Votre dossier des pièces a été téléchargé.', erreurs.length ? 'warning' : 'success');
     } catch (err) {
       if (err?.name !== 'AbortError') notify('Dossier des pièces non constitué. ' + messageErreur(err, 'pièces des achats'), 'error');
     } finally {
@@ -127,7 +127,7 @@ export default function FenetreExportCompta({
       if (error) { notify(error, 'error'); return; }
       notify(data.rapport.provisoire
         ? 'Dossier de caisse téléchargé ; des jours non clôturés sont restés dehors, voir lisez-moi.txt.'
-        : 'Dossier de caisse téléchargé.', data.rapport.provisoire ? 'warning' : 'success');
+        : 'Votre dossier de caisse a été téléchargé.', data.rapport.provisoire ? 'warning' : 'success');
     } catch (err) {
       notify('Dossier de caisse non constitué. ' + messageErreur(err, 'dossier de caisse'), 'error');
     } finally {
@@ -151,7 +151,7 @@ export default function FenetreExportCompta({
     <Fenetre
       id="compta-export"
       titre="Exporter pour la fiduciaire"
-      sousTitre="Ventes, factures d'achat, charges fixes et état TVA."
+      sousTitre="Ventes, factures d’achat, charges fixes et état TVA."
       onClose={onClose}
       largeur={520}
       pied={zip ? (
@@ -183,12 +183,12 @@ export default function FenetreExportCompta({
       )}
       <div style={fs.apercu} data-apercu-export="">
         {!valide ? 'Choisissez deux dates, la première avant la seconde.'
-          : enErreur ? <span style={{ color: 'var(--danger-text)' }}>Lecture impossible pour l'instant. Nouvel essai en cours.</span>
+          : enErreur ? <span style={{ color: 'var(--danger-text)' }}>Nous n’avons pas pu lire ces informations pour l’instant. Nouvel essai en cours.</span>
             : !pret ? 'Chargement…'
               : (
                 <>
                   <span>{joursVentes}</span> <span>{pluriel(joursVentes, 'jour de ventes,', 'jours de ventes,')}</span>{' '}
-                  <span>{lignesAchats.length}</span> <span>{pluriel(lignesAchats.length, 'facture d\'achat', 'factures d\'achat')}</span>
+                  <span>{lignesAchats.length}</span> <span>{pluriel(lignesAchats.length, 'facture d’achat', 'factures d’achat')}</span>
                   {' '}(<span>{nbAVerifier}</span> <span>à vérifier</span>),{' '}
                   {nbCharges == null
                     ? <span>charges fixes pas encore activées.</span>
@@ -199,7 +199,7 @@ export default function FenetreExportCompta({
       <p style={fs.remarque}>
         {direction
           ? 'Coût du personnel en total seulement, sans salaire par personne.'
-          : 'Coût du personnel non inclus, réservé à la direction.'}
+          : 'Le coût du personnel est exclu de ce total. Seule la direction peut le consulter.'}
       </p>
     </Fenetre>
   );

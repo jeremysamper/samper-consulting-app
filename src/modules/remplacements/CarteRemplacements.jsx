@@ -104,7 +104,7 @@ export default function CarteRemplacements({ service, userId, chef = false, nomD
                 <Creneau d={d} />
                 <div style={s.detail}>
                   {suivi.cle === 'acceptee' && <><span data-no-translate>{nomDe(suivi.remplacant)}</span> <span>a accepté.</span></>}
-                  {suivi.cle === 'tous_refusent' && <span>Tout le monde a refusé. Proposez à d'autres personnes.</span>}
+                  {suivi.cle === 'tous_refusent' && <span>Toutes les personnes contactées ont refusé. Vous pouvez proposer ce remplacement à d’autres collègues.</span>}
                   {suivi.cle === 'attente' && (
                     <>
                       <span>En attente de réponse :</span> <span data-no-translate>{suivi.attente}</span>

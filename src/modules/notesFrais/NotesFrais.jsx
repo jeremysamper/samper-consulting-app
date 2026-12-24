@@ -76,7 +76,7 @@ export default function NotesFrais({ user, etablissement }) {
 
   if (statut === 'absent') {
     return (
-      <div className="ndf-page"><p className="phrase">Notes de frais indisponibles pour le moment.</p></div>
+      <div className="ndf-page"><p className="phrase">Les notes de frais ne sont pas disponibles pour le moment.</p></div>
     );
   }
 
@@ -87,10 +87,10 @@ export default function NotesFrais({ user, etablissement }) {
   // Ce que dit le bandeau quand il n'a pas de note à montrer. À la première
   // visite d'une personne de l'équipe : le geste, en deux phrases.
   let phrase = null;
-  if (statut === 'erreur') phrase = "Les notes n'ont pas pu être lues. Nouvel essai en cours.";
+  if (statut === 'erreur') phrase = "Nous n’avons pas pu récupérer les notes. Nouvel essai en cours.";
   else if (chargement) phrase = 'Chargement…';
-  else if (!aTraiter.nombre && gere) phrase = 'Aucune note à traiter.';
-  else if (!aTraiter.nombre && traitees.nombre) phrase = "Vous n'avez aucune note à traiter.";
+  else if (!aTraiter.nombre && gere) phrase = 'Vous n’avez aucune note à traiter.';
+  else if (!aTraiter.nombre && traitees.nombre) phrase = "Vous n’avez aucune note à traiter.";
   else if (!aTraiter.nombre) phrase = 'Photographiez le ticket et notez son total. La direction le traite ensuite.';
 
   return (

@@ -37,14 +37,14 @@ export const simule = {
   id: 'simule',
   nom: 'Terminal simulé',
   simulation: true,
-  description: "Aucun appareil, aucun argent : pour s'entraîner en mode test.",
+  description: "Vous pouvez vous entraîner en mode test sans appareil ni argent réel.",
   champsSecret: [{ cle: 'cle', libelle: "Clé d'essai", aide: 'Huit caractères au moins. Ce que vous voulez : ce terminal ne parle à personne.', min: 8, max: 200 }],
   codeJumelage: { libelle: 'Code de jumelage', aide: 'Six lettres ou chiffres, par exemple ESSAI1.' },
   cleDe: (secret) => secret?.cle,
 
   async jumeler({ code }) {
     if (!/^[A-Z0-9]{6}$/.test(String(code || ''))) {
-      return { fait: false, message: 'Code de jumelage refusé : six lettres majuscules ou chiffres.' };
+      return { fait: false, message: 'Vérifiez le code de jumelage. Il doit contenir six lettres majuscules ou chiffres.' };
     }
     return { fait: true };
   },
@@ -68,7 +68,7 @@ export const simule = {
     if (s === 4) throw new Error('simulation : réseau coupé');
     if (s === 3) return a >= SILENCE_MS ? accord(transaction) : { statut: 'en_cours', idPrestataire: idDe(transaction) };
     if (a < ATTENTE_MS) return { statut: 'en_cours', idPrestataire: idDe(transaction) };
-    if (s === 1) return { statut: 'refuse', idPrestataire: idDe(transaction), message: 'Carte refusée (simulation).' };
+    if (s === 1) return { statut: 'refuse', idPrestataire: idDe(transaction), message: 'La carte a été refusée pendant la simulation.' };
     if (s === 2) return { statut: 'annule', idPrestataire: idDe(transaction), message: 'Annulé sur le terminal (simulation).' };
     if (s === 6) return { statut: 'expire', idPrestataire: idDe(transaction), message: 'Délai du terminal dépassé (simulation).' };
     return accord(transaction);

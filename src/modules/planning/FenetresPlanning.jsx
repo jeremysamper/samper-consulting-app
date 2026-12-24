@@ -235,7 +235,8 @@ export default function FenetresPlanning({
       )}
 
       {showBulkDeleteConfirm && (
-        <Fenetre id="planning-supprimer-selection" titre="Supprimer les horaires sélectionnés ?" onClose={() => setShowBulkDeleteConfirm(false)} largeur={420}>
+        // titre-libre : formulation validée par Jérémy, 24.12.2026.
+        <Fenetre id="planning-supprimer-selection" titre="Voulez-vous supprimer les horaires sélectionnés ?" onClose={() => setShowBulkDeleteConfirm(false)} largeur={420}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div style={{ fontSize: 'var(--t2)', color: 'var(--text2)', lineHeight: 1.5 }}>
                 <strong>{selectedIds.size > 1 ? `${selectedIds.size} horaires seront supprimés.` : `${selectedIds.size} horaire sera supprimé.`}</strong> <span>Cette action est définitive.</span>

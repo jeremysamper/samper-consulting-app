@@ -73,8 +73,8 @@ export default function Briefing({ user, etablissement }) {
         </div>
       </div>
 
-      {etat.statut === 'chargement' && <p style={s.info} aria-live="polite">Préparation du briefing…</p>}
-      {etat.statut === 'erreur' && <p style={s.info} role="alert">Briefing indisponible. Réessayez dans un instant.</p>}
+      {etat.statut === 'chargement' && <p style={s.info} aria-live="polite">Nous préparons le briefing…</p>}
+      {etat.statut === 'erreur' && <p style={s.info} role="alert">Votre briefing n’est pas disponible pour le moment. Réessayez plus tard.</p>}
       {etat.statut === 'pret' && (
         <div className="bandeaux">
           {etat.sections.map((sec) => (

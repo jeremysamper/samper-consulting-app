@@ -96,7 +96,7 @@ export default function FicheRecette({
   // portions décimales (6,666…), qui partiraient telles quelles dans le PDF.
   const sortirPdf = (options) => {
     if (!pdfUtils?.exportRecettePdf) {
-      notifyLegacy('Export PDF indisponible pour le moment.', 'error');
+      notifyLegacy('L’export PDF n’est pas disponible pour le moment.', 'error');
       return;
     }
     pdfUtils.exportRecettePdf(buildRecettePdfData(recette, { portions: Math.round(echelle.portions * 100) / 100 }), { etablissement, ...options });
@@ -147,7 +147,7 @@ export default function FicheRecette({
                 telephone && canFiches && { items: [{ titre: 'Modifier', onClick: onModifier }] },
                 { items: [
                   { titre: 'Télécharger le PDF', detail: 'La fiche technique sur une page.', onClick: () => sortirPdf({ filename: `Fiche_${slug(recette.nom)}.pdf` }) },
-                  { titre: 'Imprimer', detail: 'La même fiche, envoyée à l\'imprimante.', onClick: () => sortirPdf({ autoPrint: true }) },
+                  { titre: 'Imprimer', detail: 'La même fiche, envoyée à l’imprimante.', onClick: () => sortirPdf({ autoPrint: true }) },
                 ] },
                 { items: [
                   canFiches && recette.statut === 'archivée' && { titre: 'Désarchiver', onClick: onDesarchiver },
@@ -319,7 +319,7 @@ function Corps({ recette, statut, titre, propres, basePortions, echelle, setEche
           {propres && <LigneAllergenes ids={recette.allergenesIds} libelle="Allergènes de cette recette :" vide="aucun déclaré" className="fr-propres" />}
           {probables.length > 0 && (
             <p className="fr-probables no-print" role="note" data-allergenes-probables="">
-              <span>{probables.length > 1 ? 'Allergènes probables non déclarés, à vérifier' : 'Allergène probable non déclaré, à vérifier'}</span>
+              <span>{probables.length > 1 ? 'Vérifiez ces allergènes possibles qui ne figurent pas dans la déclaration.' : 'Allergène probable non déclaré, à vérifier'}</span>
               {' : '}
               {probables.map((p, i) => (
                 <React.Fragment key={p.id}>
@@ -340,7 +340,7 @@ function Corps({ recette, statut, titre, propres, basePortions, echelle, setEche
           </div>
           {etapes.length > 0
             ? <ol className="fr-etapes">{etapes.map((e, i) => <li key={i}><span className="fr-numero" data-no-translate="">{i + 1}</span><span>{e}</span></li>)}</ol>
-            : <p className="fr-doux">Aucune étape écrite sur cette fiche.</p>}
+            : <p className="fr-doux">Vous n’avez pas encore décrit les étapes sur cette fiche.</p>}
           {recette.dressage && (
             <div className="fr-dressage">
               <h3>Dressage</h3>
@@ -394,17 +394,17 @@ function Congelation({ recette, user }) {
   const [enCours, setEnCours] = React.useState(false);
   const enregistrer = async (val) => {
     const legacySB = dbService.getBridge();
-    if (!legacySB) { notifyLegacy('Base de données indisponible.', 'error'); return; }
+    if (!legacySB) { notifyLegacy('La base de données n’est pas disponible pour le moment.', 'error'); return; }
     const prev = congelable;
     setCongelable(val);
     setEnCours(true);
     try {
       await legacySB.db.upsertRecette({ ...recette, congelable: val, modifiePar: user?.id || null });
-      notifyLegacy('Qualification congélation enregistrée.', 'success');
+      notifyLegacy('Vos indications sur la congélation sont enregistrées.', 'success');
     } catch (err) {
       console.error('[saveCongelable]', err);
       setCongelable(prev);
-      notifyLegacy(messageErreur(err, 'recettes', 'Enregistrement impossible.'), 'error');
+      notifyLegacy(messageErreur(err, 'recettes', 'Vos modifications n’ont pas été enregistrées.'), 'error');
     }
     setEnCours(false);
   };
@@ -420,7 +420,7 @@ function Congelation({ recette, user }) {
           <button type="button" className="fr-bouton" aria-pressed={congelable === false} disabled={enCours} onClick={() => enregistrer(false)}>Non congelable</button>
         </div>
       ) : congelable == null && (
-        <p className="fr-doux no-print">Non renseigné. À compléter par le consultant ou le patron.</p>
+        <p className="fr-doux no-print">Cette information manque encore. Votre consultant ou le patron peut la compléter.</p>
       )}
     </section>
   );
@@ -440,7 +440,7 @@ function DureesDeVie({ recette, user, durees, onEnregistrees }) {
 
   const enregistrer = async () => {
     const legacySB = dbService.getBridge();
-    if (!legacySB) { notifyLegacy('Base de données indisponible.', 'error'); return; }
+    if (!legacySB) { notifyLegacy('La base de données n’est pas disponible pour le moment.', 'error'); return; }
     const entier = (v) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? n : NaN; };
     const frais = entier(saisie.frais);
     const decongele = entier(saisie.decongele);
@@ -448,7 +448,7 @@ function DureesDeVie({ recette, user, durees, onEnregistrees }) {
     // décongélation deviennent indisponibles à l'étiquetage).
     const congele = saisie.congele.trim() === '' ? null : entier(saisie.congele);
     if (!(frais > 0) || !(decongele > 0) || (congele !== null && !(congele > 0))) {
-      notifyLegacy('Les durées de vie doivent être des nombres de jours supérieurs à zéro.', 'warning');
+      notifyLegacy('Indiquez les durées de vie en jours, avec une valeur supérieure à zéro.', 'warning');
       return;
     }
     setEnCours(true);
@@ -461,10 +461,10 @@ function DureesDeVie({ recette, user, durees, onEnregistrees }) {
         modifiePar: user?.id || null,
       });
       onEnregistrees({ frais, congele, decongele });
-      notifyLegacy('Durées de vie enregistrées.', 'success');
+      notifyLegacy('Les durées de vie ont été enregistrées.', 'success');
     } catch (err) {
       console.error('[saveDurees]', err);
-      notifyLegacy(messageErreur(err, 'recettes', 'Enregistrement impossible.'), 'error');
+      notifyLegacy(messageErreur(err, 'recettes', 'Vos modifications n’ont pas été enregistrées.'), 'error');
     }
     setEnCours(false);
   };

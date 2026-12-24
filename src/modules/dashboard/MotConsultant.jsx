@@ -44,7 +44,7 @@ export default function MotConsultant({ message, consultant, onPublier }) {
     <Section
       id="tdb-mot"
       titre="Mot du consultant"
-      sousTitre={texte && !edition ? null : "Visible par toute l'équipe de l'établissement"}
+      sousTitre={texte && !edition ? null : "Visible par toute l’équipe de l’établissement"}
       action={consultant && !edition ? (
         <button type="button" className="tdb-lien" onClick={ouvrir} style={s.modifier}>
           {texte ? 'Modifier' : 'Écrire'}
@@ -54,7 +54,7 @@ export default function MotConsultant({ message, consultant, onPublier }) {
       {edition ? (
         <div>
           <textarea
-            aria-label="Message à l'équipe"
+            aria-label="Message à l’équipe"
             value={brouillon}
             onChange={(e) => setBrouillon(e.target.value)}
             placeholder="Priorités de la semaine, rappel, félicitations…"
@@ -83,7 +83,7 @@ export default function MotConsultant({ message, consultant, onPublier }) {
           </figcaption>
         </figure>
       ) : (
-        <p style={s.vide}>Aucun message. Écrivez-en un pour toute l&apos;équipe.</p>
+        <p style={s.vide}>Aucun message pour le moment. Vous pouvez en écrire un à toute l’équipe.</p>
       )}
     </Section>
   );

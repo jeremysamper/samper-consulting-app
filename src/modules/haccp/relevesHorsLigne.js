@@ -117,7 +117,7 @@ export async function rejouerFile({ elements, envoyer, retirer, garder, avertir 
       const res = await envoyer(el);
       error = res?.error || null;
     } catch (err) {
-      error = err || new Error('envoi impossible');
+      error = err || new Error('Nous n’avons pas pu terminer l’envoi.');
     }
     const issue = issueRejeu(error, el.attempts || 0);
     if (issue === 'reessayer') {
@@ -143,7 +143,7 @@ export async function rejouerFile({ elements, envoyer, retirer, garder, avertir 
 
 export function phraseAttente(n) {
   return n > 1
-    ? `${n} relevés attendent le réseau. Ils partiront seuls.`
+    ? `Vous êtes hors ligne. Vos ${n} relevés seront envoyés automatiquement au retour de la connexion.`
     : `${n} relevé attend le réseau. Il partira seul.`;
 }
 
@@ -169,7 +169,7 @@ function valeurLisible(v) {
 }
 
 export function phraseRefus(element) {
-  const zone = element?.zoneNom || 'zone inconnue';
+  const zone = element?.zoneNom;
   const heure = String(element?.heure || '').slice(0, 5);
-  return `Le relevé hors ligne du ${dateCourte(element?.date)} à ${heure} (${zone} : ${valeurLisible(element?.valeur)} °C) n'a pas été enregistré. Notez-le à la main et prévenez le chef.`;
+  return `Relevé hors ligne du ${dateCourte(element?.date)} à ${heure} (${zone ? `${zone} à ` : ''}${valeurLisible(element?.valeur)} °C) non enregistré. ${zone ? '' : 'Nous n’avons pas reconnu cette zone. '}Notez-le sur papier et prévenez le chef.`;
 }

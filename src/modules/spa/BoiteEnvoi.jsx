@@ -76,7 +76,7 @@ export default function BoiteEnvoi({ etablissementId, etat, erreurService, onRec
       t.traitee = true;
       setEnCours(null);
       if (info.ok) setChanger(false);
-      notify(info.message || (info.ok ? 'Boîte connectée.' : 'La connexion n\'a pas abouti.'), info.ok ? 'success' : 'error');
+      notify(info.message || (info.ok ? 'Boîte connectée.' : 'La connexion n’a pas abouti.'), info.ok ? 'success' : 'error');
     };
     let canal = null;
     try {
@@ -122,7 +122,7 @@ export default function BoiteEnvoi({ etablissementId, etat, erreurService, onRec
     if (error || !data?.url) {
       try { w?.close(); } catch { /* déjà fermée */ }
       setEnCours(null);
-      notify(error || 'La connexion n\'a pas pu démarrer. Réessayez.', 'error');
+      notify(error || 'La connexion n’a pas pu démarrer. Réessayez dans un instant.', 'error');
       return;
     }
     tentative.current = { debut: Date.now(), traitee: false };
@@ -144,7 +144,7 @@ export default function BoiteEnvoi({ etablissementId, etat, erreurService, onRec
   async function relierSmtp(e) {
     e.preventDefault();
     if (!smtp || enCours) return;
-    if (!smtp.adresse.trim() || !smtp.motDePasse) { notify("Saisissez l'adresse e-mail et son mot de passe.", 'warning'); return; }
+    if (!smtp.adresse.trim() || !smtp.motDePasse) { notify("Saisissez l’adresse e-mail et son mot de passe.", 'warning'); return; }
     setEnCours('smtp');
     try {
       const { data, error } = await appelerMailer('boite_smtp', {
@@ -155,12 +155,12 @@ export default function BoiteEnvoi({ etablissementId, etat, erreurService, onRec
       });
       if (error || !data?.ok) {
         setSmtp((p) => (p ? { ...p, motDePasse: '' } : p));
-        notify(error || "L'adresse n'a pas pu être reliée. Réessayez.", 'error');
+        notify(error || "Nous n’avons pas pu relier l’adresse. Réessayez dans un instant.", 'error');
         return;
       }
       setSmtp(null);
       setChanger(false);
-      notify(`Adresse reliée : un e-mail d'essai vient de partir vers ${data.adresse}.`, 'success');
+      notify(`Votre adresse est connectée. Nous venons d’envoyer un e-mail d’essai à ${data.adresse}.`, 'success');
       onRecharger();
     } finally {
       setEnCours(null);
@@ -170,7 +170,7 @@ export default function BoiteEnvoi({ etablissementId, etat, erreurService, onRec
   async function deconnecter() {
     const b = etat?.boite;
     if (!b || enCours) return;
-    if (!window.confirm(`Déconnecter ${b.adresse} ?\n\nLes e-mails ${txt.lieu} ne partiront plus de cette adresse.`)) return;
+    if (!window.confirm(`Voulez-vous déconnecter ${b.adresse} ?\n\nLes e-mails ${txt.lieu} ne partiront plus de cette adresse.`)) return;
     setEnCours('deconnexion');
     try {
       const { error } = await appelerMailer('boite_deconnexion', { etablissementId });
@@ -189,7 +189,7 @@ export default function BoiteEnvoi({ etablissementId, etat, erreurService, onRec
     );
   }
   if (!etat) {
-    return <p className="spa-note" aria-live="polite">Vérification de votre adresse e-mail…</p>;
+    return <p className="spa-note" aria-live="polite">Nous vérifions votre adresse e-mail…</p>;
   }
 
   const b = etat.boite;
@@ -220,13 +220,16 @@ export default function BoiteEnvoi({ etablissementId, etat, erreurService, onRec
     return (
       <div className="spa-liaison">
         <div className="spa-liaison-texte">
-          <Etat ton="danger">Votre adresse e-mail n'est plus connectée</Etat>
+          <Etat ton="danger">Votre adresse e-mail n’est plus connectée</Etat>
           <b data-no-translate>{b.adresse}</b>
           <p className="spa-note">
             {parMotDePasse
-              ? 'Mot de passe refusé. Saisissez-le à nouveau.'
-              : 'Cliquez sur « Reconnecter », puis acceptez à nouveau.'}{' '}
-            {etat.resend ? 'En attendant, les e-mails partent d\'une adresse de secours, à votre nom.' : 'En attendant, aucun e-mail ne part.'}
+              ? (etat.resend
+                ? 'Ressaisissez votre mot de passe. En attendant, vos e-mails partent à votre nom depuis une adresse de secours.'
+                : 'Mot de passe refusé. Les envois sont suspendus. Ressaisissez votre mot de passe pour les reprendre.')
+              : (etat.resend
+                ? 'Cliquez sur « Reconnecter » et confirmez. Entre-temps, une adresse de secours envoie vos e-mails à votre nom.'
+                : 'Cliquez sur « Reconnecter », puis acceptez à nouveau. En attendant, aucun e-mail ne part.')}
             {consultant && b.derniereErreur && <span style={{ display: 'block', marginTop: 4 }}>Détail&nbsp;: {b.derniereErreur}</span>}
           </p>
         </div>
@@ -259,12 +262,12 @@ export default function BoiteEnvoi({ etablissementId, etat, erreurService, onRec
         {smtpDispo ? (
           <ol className="spa-etapes">
             <li>Cliquez sur le nom de votre messagerie : Gmail, Outlook ou Infomaniak.</li>
-            <li>Connectez-vous avec l'adresse e-mail {txt.lieu} (pour Infomaniak : l'adresse et son mot de passe).</li>
+            <li>Connectez-vous avec l’adresse e-mail {txt.lieu} (pour Infomaniak : l’adresse et son mot de passe).</li>
           </ol>
         ) : (
           <ol className="spa-etapes">
             <li>Cliquez sur « Connecter Gmail » ou « Connecter Outlook ».</li>
-            <li>Connectez-vous avec l'adresse e-mail {txt.lieu}.</li>
+            <li>Connectez-vous avec l’adresse e-mail {txt.lieu}.</li>
             <li>Acceptez les droits demandés.</li>
           </ol>
         )}
@@ -319,7 +322,7 @@ export default function BoiteEnvoi({ etablissementId, etat, erreurService, onRec
             </div>
             {smtp.autre ? (
               <div style={{ marginTop: 12 }}>
-                <label style={st.label} htmlFor={`${idChamp}-hote`}>Serveur d'envoi de l'hébergeur</label>
+                <label style={st.label} htmlFor={`${idChamp}-hote`}>Serveur d’envoi de l’hébergeur</label>
                 <input
                   id={`${idChamp}-hote`}
                   type="text"
@@ -337,7 +340,7 @@ export default function BoiteEnvoi({ etablissementId, etat, erreurService, onRec
               </Btn>
             )}
             <p className="spa-note" style={{ marginTop: 8 }}>
-              Mot de passe de votre messagerie. S&apos;il est refusé, créez un mot de passe d&apos;application chez Infomaniak. Un e-mail d&apos;essai vérifie la connexion.
+              Entrez le mot de passe de votre messagerie. En cas de refus, créez un mot de passe d’application chez Infomaniak. Un e-mail test vérifie la connexion.
             </p>
             <div style={{ marginTop: 12 }}>
               <Btn variant="primary" type="submit" disabled={Boolean(enCours)}>{enCours === 'smtp' ? 'Vérification…' : 'Relier l\'adresse'}</Btn>
@@ -347,21 +350,21 @@ export default function BoiteEnvoi({ etablissementId, etat, erreurService, onRec
         <p className="spa-note" style={{ marginTop: 10 }}>
           Outlook convient aussi aux adresses Hotmail et Microsoft.{' '}
           {!b && (etat.resend
-            ? 'En attendant, les e-mails partent d\'une adresse de secours, à votre nom.'
+            ? 'En attendant, les e-mails partent d’une adresse de secours, à votre nom.'
             : 'Sans adresse connectée, aucun e-mail ne part.')}
         </p>
         {consultant && (aucuneConnexion || !connexions.google || !connexions.microsoft) && (
           <div style={{ marginTop: 12 }}>
             <Encart>
-              Pas encore activé : les accès{' '}
+              {smtpDispo ? 'Créez les accès' : 'Pour activer cette option, créez les accès'}{' '}
               {Object.entries(FOURNISSEURS).filter(([id]) => !connexions[id]).map(([, f]) => f.editeur).join(' et ')}
-              {' '}sont à créer une seule fois, pour {txt.tous}.{smtpDispo ? ' Infomaniak fonctionne déjà.' : ''}
+              {' '}une seule fois pour {txt.tous}.{smtpDispo ? ' En attendant, vous pouvez utiliser Infomaniak.' : ''}
             </Encart>
           </div>
         )}
         {!consultant && aucuneConnexion && !smtpDispo && (
           <div style={{ marginTop: 12 }}>
-            <Encart>Connexion d&apos;une adresse indisponible. Votre consultant peut l&apos;activer.</Encart>
+            <Encart>Vous ne pouvez pas encore connecter d’adresse. Votre consultant peut activer cette option.</Encart>
           </div>
         )}
       </div>

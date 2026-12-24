@@ -87,7 +87,7 @@ export function useDemandesGroupes(etabId, actif = true) {
     const { data, error } = await supabase.from(TABLE).delete().eq('id', id).select('id');
     if (error && !RELATION_ABSENTE.has(error.code)) {
       console.error('[groupe_demandes] suppression', error);
-      return { error: "La demande n'a pas été supprimée. Réessayez." };
+      return { error: "La demande n’a pas été supprimée. Réessayez dans un instant." };
     }
     // La base ne lève rien quand le rôle ne peut pas supprimer : aucune ligne.
     if (!error && !data?.length && (await supabase.from(TABLE).select('id').eq('id', id).maybeSingle()).data) {

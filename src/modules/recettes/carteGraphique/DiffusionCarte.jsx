@@ -54,13 +54,13 @@ export function QrDesTables({ etablissement, adresse, peutChangerQr = false }) {
       const pages = pagesChevalets(entrees, { maison: etablissement?.nom, adresse, origine: ORIGINE_PUBLIQUE });
       await pdfUtils.exportChevaletsTablesPdf({ pages }, { filename });
     } catch {
-      notify('La planche n\'a pas pu être créée. Réessayez.', 'error');
+      notify('Nous n’avons pas pu créer la planche. Réessayez dans un instant.', 'error');
     }
   });
 
   const changer = (t) => {
     const nom = libelleTable(t.nom);
-    if (!window.confirm(`Changer le QR de la ${nom.charAt(0).toLowerCase()}${nom.slice(1)} ? L'ancien QR ne mènera plus à cette table : imprimez son nouveau chevalet.`)) return;
+    if (!window.confirm(`Changer le QR code de la ${nom.charAt(0).toLowerCase()}${nom.slice(1)} ? L’ancien ne mènera plus à cette table. Imprimez le nouveau chevalet.`)) return;
     geste(`qr-${t.id}`, async () => {
       const { data, error } = await changerQrTable(t.id);
       if (error || !data) { notify(messageErreurQr(error), 'error'); return; }
@@ -75,15 +75,15 @@ export function QrDesTables({ etablissement, adresse, peutChangerQr = false }) {
 
   return (
     <div data-reglage-ancre="qr-tables">
-      {lecture === 'lecture' && <p className="phrase">Lecture des tables…</p>}
+      {lecture === 'lecture' && <p className="phrase">Nous récupérons la liste des tables…</p>}
       {lecture === 'erreur' && (
         <div className="pile-tete">
-          <p className="phrase" data-ton="danger" role="alert" style={{ flex: '1 1 260px' }}>Tables non lues. Vérifiez la connexion, puis réessayez.</p>
+          <p className="phrase" data-ton="danger" role="alert" style={{ flex: '1 1 260px' }}>Nous n’avons pas pu récupérer les tables. Vérifiez votre connexion et réessayez.</p>
           <Btn onClick={charger}>Réessayer</Btn>
         </div>
       )}
       {lecture === 'pret' && tables.length === 0 && (
-        <p className="phrase">Aucune table. Ajoutez-les dans Réservations, plan de salle.</p>
+        <p className="phrase">Aucune table pour le moment. Vous pouvez ajouter vos tables dans Réservations, sur le plan de salle.</p>
       )}
       {lecture === 'pret' && tables.length > 0 && (
         <>
@@ -113,12 +113,12 @@ export function QrDesTables({ etablissement, adresse, peutChangerQr = false }) {
                       items: [
                         {
                           titre: 'Imprimer son chevalet',
-                          detail: 'Une page A4 avec ce seul chevalet.',
+                          detail: 'Vous pouvez imprimer ce chevalet seul sur une page A4.',
                           onClick: () => imprimer([t], `chevalet-${adresse}-${String(t.nom).replace(/[^a-z0-9-]+/gi, '-')}.pdf`),
                         },
                         peutChangerQr && {
                           titre: 'Changer le QR de cette table',
-                          detail: 'En cas de vol ou de photo du QR. L\'ancien ne fonctionnera plus.',
+                          detail: 'En cas de vol ou de photo du QR. L’ancien ne fonctionnera plus.',
                           onClick: () => changer(t),
                         },
                       ],
@@ -140,10 +140,10 @@ export function QrDesTables({ etablissement, adresse, peutChangerQr = false }) {
 export function CodeDuSite({ adresse }) {
   const code = codeWidgetCarte(adresse);
   const copier = async () => {
-    try { await navigator.clipboard.writeText(code); notify('Code copié.', 'success'); } catch { notify('Le code n\'a pas pu être copié.', 'error'); }
+    try { await navigator.clipboard.writeText(code); notify('Le code a été copié.', 'success'); } catch { notify('Nous n’avons pas pu copier le code.', 'error'); }
   };
   return (
-    <Precisions titre="Montrer la carte sur le site de la maison">
+    <Precisions titre="Afficher la carte sur le site de votre établissement">
       <p>Collez ce code sur votre site pour afficher un bouton « Voir la carte ».</p>
       <pre className="cg-code" data-no-translate="">{code}</pre>
       <div className="cg-gestes" style={{ paddingTop: 0 }}><Btn onClick={copier}>Copier le code</Btn></div>

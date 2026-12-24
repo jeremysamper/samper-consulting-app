@@ -44,8 +44,8 @@ class Garde extends React.Component {
       return (
         <main className="migration-page">
           <section className="migration-panel">
-            <h1>La démo a rencontré une erreur.</h1>
-            <p className="intro">Rechargez la page. Les données de démonstration repartent de zéro avec « Réinitialiser ».</p>
+            <h1>La démonstration a rencontré un problème.</h1>
+            <p className="intro">Rechargez la page. Vous pouvez repartir de zéro avec « Réinitialiser ».</p>
             <button type="button" className="ui-btn ui-btn--primary migration-bouton" onClick={() => window.location.reload()}>Recharger la page</button>
           </section>
         </main>

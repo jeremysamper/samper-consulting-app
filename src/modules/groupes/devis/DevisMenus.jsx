@@ -71,7 +71,7 @@ export function FenetreAjouterMenu({ menus, typeGroupe, onChoisir, onClose }) {
     <Fenetre id="dv-ajouter-menu" titre="Ajouter un menu" sousTitre="Une copie entre dans le devis, le menu modèle ne change pas." onClose={onClose} largeur={520}>
       <div style={st.section}>
         <div style={s.groupe}>{metaType(typeGroupe).label}</div>
-        {duType.length ? duType.map(choix) : <p style={s.vide}>Aucun menu composé pour ce type de groupe.</p>}
+        {duType.length ? duType.map(choix) : <p style={s.vide}>Vous n’avez pas encore composé de menu pour ce type de groupe.</p>}
       </div>
       {autres.map(([t, liste]) => (
         <div key={t} style={st.section}>
@@ -148,7 +148,7 @@ export function FenetreChoixPlat({
 
       <div style={st.section}>
         <div style={s.groupe}>Dans les autres menus, {toutes ? 'toutes les rubriques' : plurielSection(section).toLowerCase()}</div>
-        {!dansMenus.length && <p style={s.vide}>Aucun plat ne correspond.</p>}
+        {!dansMenus.length && <p style={s.vide}>Nous n’avons trouvé aucun plat qui corresponde à votre recherche.</p>}
         {dansMenus.map((b) => (
           <div key={b.menu.id || `${b.menu.typeGroupe}-${b.menu.numero}`} style={st.section}>
             <div style={{ ...st.sectionTitre, color: 'var(--text3)' }}>

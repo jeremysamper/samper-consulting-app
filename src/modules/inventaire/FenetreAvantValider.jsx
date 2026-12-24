@@ -90,12 +90,12 @@ export default function FenetreAvantValider({ inventaire, perimetre, reference, 
         <section style={st.bloc}>
           <p style={{ ...st.phrase, ...st.alerte }}>
             {signalees.length > 1
-              ? <><N>{signalees.length}</N> <span>valeurs inhabituelles. Vérifiez la quantité et l&apos;unité.</span></>
-              : <span>1 valeur inhabituelle. Vérifiez la quantité et l&apos;unité.</span>}
+              ? <><N>{signalees.length}</N> <span>valeurs inhabituelles. Vérifiez la quantité et l’unité.</span></>
+              : <span>1 valeur inhabituelle. Vérifiez la quantité et l’unité.</span>}
           </p>
           <ListeProduits
             produits={signalees}
-            detail={p => <><span>avant</span> <N>CHF{' '}{chf(p.valeurAvant)}</N>, <span>aujourd'hui</span> <N>CHF{' '}{chf(p.valeur)}</N></>}
+            detail={p => <><span>avant</span> <N>CHF{' '}{chf(p.valeurAvant)}</N>, <span>aujourd’hui</span> <N>CHF{' '}{chf(p.valeur)}</N></>}
             onToucher={onRevenir}
           />
         </section>
@@ -106,7 +106,7 @@ export default function FenetreAvantValider({ inventaire, perimetre, reference, 
           <p style={st.phrase}>
             {nonComptes.length > 1
               ? <><N>{nonComptes.length}</N> <span>produits ne sont pas comptés. Ils seront enregistrés à zéro.</span></>
-              : <span>1 produit n'est pas compté. Il sera enregistré à zéro.</span>}
+              : <span>1 produit n’est pas compté. Il sera enregistré à zéro.</span>}
           </p>
           <ListeProduits produits={nonComptes} affiches={0} onToucher={onRevenir} />
         </section>

@@ -119,7 +119,7 @@ export default function ImportDocumentsAchats({
         createdBy: user?.id || null,
       };
       if (!doc.lignes.length) {
-        majTravail(travail.key, { statut: 'erreur', message: 'Aucune ligne de produit lisible.', alerte: res.lisibilite && res.lisibilite !== 'bonne' ? ALERTE_PHOTO : '' });
+        majTravail(travail.key, { statut: 'erreur', message: 'Nous n’avons pas pu lire les lignes de produits.', alerte: res.lisibilite && res.lisibilite !== 'bonne' ? ALERTE_PHOTO : '' });
         return;
       }
       const doublon = trouverDoublon(docsRef.current || [], doc);
@@ -151,7 +151,7 @@ export default function ImportDocumentsAchats({
       inscrireGeste(etabId, 'facture_lue', doc.lignes.length);
       majTravail(travail.key, {
         statut: 'ok',
-        message: `${doc.fournisseurNom || 'Fournisseur non lu'}, ${doc.lignes.length} ligne${doc.lignes.length > 1 ? 's' : ''}`
+        message: `${doc.fournisseurNom ? `${doc.fournisseurNom},` : 'Nous n’avons pas pu récupérer le fournisseur.'} ${doc.lignes.length} ligne${doc.lignes.length > 1 ? 's' : ''}`
           + (doc.dateDocument ? `, ${dateCH(doc.dateDocument)}` : ', date non lue')
           + (pieceGardee ? '' : estPdfFichier(travail.fichiers[0]) ? ', PDF non conservé' : ', photo non conservée'),
         alerte: res.lisibilite === 'mauvaise' ? ALERTE_PHOTO
@@ -248,8 +248,7 @@ export default function ImportDocumentsAchats({
 
       {tableAbsente && (
         <p className="phrase" data-ton="warning" role="alert">
-          La table des documents d'achat n'existe pas encore sur la base : la migration
-          « 20260928_achats_documents » est à appliquer. En attendant, rien ne peut être enregistré ici.
+          Enregistrement indisponible. Demandez au support d’activer les documents d’achat avec la mise à jour « 20260928_achats_documents ».
         </p>
       )}
 

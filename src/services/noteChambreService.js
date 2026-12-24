@@ -10,17 +10,17 @@ import { supabase } from './supabase.js';
 
 const MESSAGES_NOTE = {
   'note: connexion requise': 'Votre session a expiré. Reconnectez-vous.',
-  'note: compte sans rôle': "Votre compte n'a pas de rôle. Demandez à la direction.",
-  'note: accès refusé': "Vous n'avez pas les droits pour cette action.",
+  'note: compte sans rôle': "Votre compte n’a pas de rôle. Demandez à la direction.",
+  'note: accès refusé': "Vous n’avez pas les droits pour cette action.",
   'note: ticket ou séjour manquant': 'Choisissez un séjour.',
   'note: ticket introuvable': 'Ce ticket est introuvable.',
   'note: ticket de test': 'Un ticket de test ne va jamais sur une note.',
-  'note: ticket non encaissé': "Ce ticket n'est pas encaissé.",
+  'note: ticket non encaissé': "Ce ticket n’est pas encaissé.",
   'note: ticket trop ancien': 'Ce ticket date de plus de 14 jours : ajoutez-le à la main sur la note.',
   'note: séjour introuvable': 'Ce séjour est introuvable.',
-  'note: séjour pas en maison': "Ce séjour n'est plus en maison.",
-  'note: aucun paiement sur la chambre': "Ce ticket n'a pas de paiement sur la chambre.",
-  'note: ticket déjà porté sur une autre note': "Ce ticket est déjà sur la note d'une autre chambre.",
+  'note: séjour pas en maison': "Le client a déjà quitté l’établissement.",
+  'note: aucun paiement sur la chambre': "Ce ticket n’a pas de paiement sur la chambre.",
+  'note: ticket déjà porté sur une autre note': "Ce ticket est déjà sur la note d’une autre chambre.",
 };
 
 function messageNote(error, repli) {
@@ -39,7 +39,7 @@ export async function porterTicketSurNote(ticketId, sejourId) {
     p_ticket_id: ticketId,
     p_sejour_id: sejourId,
   });
-  if (error) return { data: null, error: messageNote(error, "Le ticket n'a pas pu être porté sur la note. Réessayez.") };
+  if (error) return { data: null, error: messageNote(error, "Nous n’avons pas pu porter le ticket sur la note. Réessayez dans un instant.") };
   return { data, error: null };
 }
 
@@ -49,13 +49,13 @@ export async function listerTicketsAPorter(etablissementId) {
   const { data, error } = await supabase.rpc('sejour_tickets_a_porter', {
     p_etablissement_id: etablissementId,
   });
-  if (error) return { data: null, error: messageNote(error, 'Les tickets ne se lisent pas. Réessayez.') };
+  if (error) return { data: null, error: messageNote(error, 'Nous n’avons pas pu récupérer vos tickets. Réessayez dans un instant.') };
   return { data: Array.isArray(data) ? data : [], error: null };
 }
 
 // Contre-lignes des tickets annulés après leur report. Rend le nombre ajouté.
 export async function verifierReportsSejour(sejourId) {
   const { data, error } = await supabase.rpc('sejour_reports_verifier', { p_sejour_id: sejourId });
-  if (error) return { data: null, error: messageNote(error, "La note n'a pas pu être vérifiée.") };
+  if (error) return { data: null, error: messageNote(error, "Nous n’avons pas pu vérifier la note.") };
   return { data: Number(data) || 0, error: null };
 }

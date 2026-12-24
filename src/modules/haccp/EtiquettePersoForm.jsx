@@ -99,7 +99,7 @@ const EtiquettePersoForm = ({ etiquette, existantes = [], busy = false, onSave, 
                 autoFocus
               />
               <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', lineHeight: 1.4 }}>
-                Imprimé en tête de l&apos;étiquette.
+                Imprimé en tête de l’étiquette.
               </div>
             </div>
 
@@ -126,7 +126,7 @@ const EtiquettePersoForm = ({ etiquette, existantes = [], busy = false, onSave, 
               </div>
             ) : (
               <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', lineHeight: 1.5 }}>
-                Sans cette durée, pas d&apos;étiquette Surgélation ni Décongélation.
+                Sans cette durée, pas d’étiquette Surgélation ni Décongélation.
               </div>
             )}
 

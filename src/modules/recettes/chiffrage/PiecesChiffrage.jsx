@@ -111,7 +111,7 @@ function PrixALaMain({ ing, onPrix }) {
 // prix (écrit ici quand il ne vient pas du catalogue) et coût.
 export function Ingredients({ recette, produitIndex, onPrix }) {
   const lignes = recette.ingredients || [];
-  if (!lignes.length) return <p className="phrase">Cette recette n'a pas encore d'ingrédient.</p>;
+  if (!lignes.length) return <p className="phrase">Cette recette n’a pas encore d’ingrédient.</p>;
   const portions = Number(recette.portions) || 0;
   return (
     <div className="bandes">

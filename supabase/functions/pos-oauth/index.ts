@@ -159,10 +159,10 @@ async function traiter(req: Request): Promise<Response> {
     if (url.searchParams.get('action') === 'ping') {
       // Gate : ne pas révéler la configuration des secrets à un appelant anonyme.
       const { data: { user: pingUser } } = await userClient(req.headers.get('Authorization') ?? '').auth.getUser();
-      if (!pingUser) return json({ error: 'Non authentifié' }, 401);
+      if (!pingUser) return json({ error: 'Connectez-vous pour continuer.' }, 401);
       const { data: pingProf } = await adminClient()
         .from('profiles').select('role, actif').eq('id', pingUser.id).maybeSingle();
-      if (pingProf?.role !== 'consultant' || pingProf?.actif === false) return json({ error: 'Accès refusé' }, 403);
+      if (pingProf?.role !== 'consultant' || pingProf?.actif === false) return json({ error: 'Vous n’avez pas accès à cette fonction.' }, 403);
       const configured = !!(
         Deno.env.get('LS_CLIENT_ID') &&
         Deno.env.get('LS_CLIENT_SECRET') &&
@@ -184,7 +184,7 @@ small{color:#6b7280;font-size:12px;font-weight:400;display:block;margin-top:6px;
 </style></head><body>
 <div class="box">
   <div class="icon">❌</div>
-  <p>Autorisation refusée<small>${errorDesc.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</small></p>
+  <p>L’autorisation n’a pas été accordée.<small>${errorDesc.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</small></p>
 </div>
 <script>
   try { window.opener && window.opener.postMessage({
@@ -199,7 +199,7 @@ small{color:#6b7280;font-size:12px;font-weight:400;display:block;margin-top:6px;
 
     const code  = url.searchParams.get('code');
     const state = url.searchParams.get('state');
-    if (!code || !state) return new Response('Paramètres manquants', { status: 400 });
+    if (!code || !state) return new Response('Indiquez les paramètres pour continuer.', { status: 400 });
 
     let stateData: { etablissementId: string; providerId: string };
     try { stateData = JSON.parse(atob(state)); }
@@ -259,7 +259,7 @@ small{color:#6b7280;font-size:12px;font-weight:400;display:block;margin-top:6px;
   </p>
   <p style="color:#374151;font-size:13px;margin:0 0 16px">
     Votre compte Lightspeed contient ${locations.length} restaurants.<br>
-    La sélection se fait dans l'application Samper - cette fenêtre va se fermer.
+    Vous pourrez faire votre choix dans l’application Samper. Cette fenêtre va se fermer.
   </p>
 </div>
 <script>
@@ -288,7 +288,7 @@ height:100vh;margin:0;background:#fef2f2;}.box{padding:28px 32px;border-radius:1
 background:#fff;box-shadow:0 4px 24px rgba(0,0,0,.1);text-align:center;}
 .icon{font-size:42px;margin-bottom:12px;}p{color:#b91c1c;font-weight:600;font-size:14px;margin:0;}
 </style></head><body>
-<div class="box"><div class="icon">❌</div><p>Erreur lors de la connexion.<br>
+<div class="box"><div class="icon">❌</div><p>Nous n’avons pas pu vous connecter. Réessayez dans un instant.<br>
 ${errMsg.replace(/</g, '&lt;')}</p></div>
 <script>
   try { window.opener && window.opener.postMessage({
@@ -303,16 +303,16 @@ ${errMsg.replace(/</g, '&lt;')}</p></div>
   // ── POST : actions ───────────────────────────────────────────────
   if (req.method === 'POST') {
     const authHeader = req.headers.get('Authorization') ?? '';
-    if (!authHeader) return json({ error: 'Non authentifié' }, 401);
+    if (!authHeader) return json({ error: 'Connectez-vous pour continuer.' }, 401);
     const userSupa = userClient(authHeader);
     const { data: { user }, error: authErr } = await userSupa.auth.getUser();
-    if (authErr || !user) return json({ error: 'Session invalide' }, 401);
+    if (authErr || !user) return json({ error: 'Votre session n’est plus valide. Reconnectez-vous pour continuer.' }, 401);
 
     let body: Record<string, string>;
     try { body = await req.json(); } catch { return json({ error: 'Body invalide' }, 400); }
 
     const { action, etablissementId, providerId } = body;
-    if (!action || !etablissementId || !providerId) return json({ error: 'Paramètres manquants' }, 400);
+    if (!action || !etablissementId || !providerId) return json({ error: 'Indiquez les paramètres pour continuer.' }, 400);
 
     const admin = adminClient();
 
@@ -322,10 +322,10 @@ ${errMsg.replace(/</g, '&lt;')}</p></div>
     // plus la caisse de son ancien etablissement.
     const { data: callerProfile, error: profErr } = await admin
       .from('profiles').select('etablissement_ids, actif').eq('id', user.id).maybeSingle();
-    if (profErr) return json({ error: `Profil illisible : ${profErr.message}` }, 500);
-    if (callerProfile?.actif === false) return json({ error: 'Compte desactive' }, 403);
+    if (profErr) return json({ error: `Nous n’avons pas pu ouvrir votre profil. ${profErr.message}` }, 500);
+    if (callerProfile?.actif === false) return json({ error: 'Votre compte est désactivé. Contactez votre responsable.' }, 403);
     const callerEtabs: string[] = Array.isArray(callerProfile?.etablissement_ids) ? callerProfile!.etablissement_ids : [];
-    if (!callerEtabs.includes(etablissementId)) return json({ error: 'Acces refuse pour cet etablissement' }, 403);
+    if (!callerEtabs.includes(etablissementId)) return json({ error: 'Vous n’avez pas accès à cet établissement.' }, 403);
 
     // ── get_auth_url ─────────────────────────────────────────────
     if (action === 'get_auth_url') {
@@ -394,7 +394,7 @@ ${errMsg.replace(/</g, '&lt;')}</p></div>
         .eq('provider_id', providerId)
         .maybeSingle();
       if (connErr) return json({ error: connErr.message }, 500);
-      if (!conn)   return json({ error: 'Aucune connexion trouvée' }, 404);
+      if (!conn)   return json({ error: 'Nous n’avons trouvé aucune connexion.' }, 404);
 
       let accessToken = conn.access_token_enc;
       const expiresAt = conn.token_expires_at ? new Date(conn.token_expires_at) : null;
@@ -454,5 +454,5 @@ ${errMsg.replace(/</g, '&lt;')}</p></div>
     return json({ error: `Action inconnue : ${action}` }, 400);
   }
 
-  return json({ error: 'Méthode non supportée' }, 405);
+  return json({ error: 'Cette méthode n’est pas disponible.' }, 405);
 }

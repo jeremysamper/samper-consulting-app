@@ -198,7 +198,7 @@ export default function GroupeFiche({
 
   function exporterCourses() {
     if (!donneesPretes) { notify('La liste est encore en cours de calcul.', 'info'); return; }
-    if (!liste.items.length) { notify('Aucun ingrédient à lister pour ces choix.', 'info'); return; }
+    if (!liste.items.length) { notify('Vous n’avez aucun ingrédient à lister pour ces choix.', 'info'); return; }
     const entete = enTeteCourses(groupe);
     const remarques = [];
     if (production.aChoisir.length) {
@@ -216,7 +216,7 @@ export default function GroupeFiche({
     if (liste.nonChiffres.length) {
       remarques.push({
         label: 'À commander à la main',
-        texte: `Plats sans fiche technique, absents du calcul : ${liste.nonChiffres.join(' ; ')}.`,
+        texte: `Ces plats n’ont pas de fiche technique. Ils ne sont pas inclus dans le calcul. ${liste.nonChiffres.join(' ; ')}`,
       });
     }
     if (liste.aVerifier.length) {
@@ -263,7 +263,7 @@ export default function GroupeFiche({
         <div style={fen.colonne}>
           {jamaisOuverte && (
             <div style={st.vide} data-groupe-jamais-ouverte="">
-              Cette fiche n'a pas encore été ouverte sur cet appareil.
+              Cette fiche n’a pas encore été ouverte sur cet appareil.
             </div>
           )}
           {!jamaisOuverte && (<>
@@ -283,7 +283,7 @@ export default function GroupeFiche({
           )}
           {groupe.annule && !report && (
             <div style={{ ...st.encart, ...st.encartDanger }}>
-              <span>Groupe annulé.</span>{canEdit && <> <span>Vous pouvez le rétablir dans « Gérer ».</span></>}
+              <span>Le groupe a été annulé.</span>{canEdit && <> <span>Vous pouvez le rétablir dans « Gérer ».</span></>}
             </div>
           )}
 
@@ -313,7 +313,7 @@ export default function GroupeFiche({
               <div style={st.trace}>
                 {groupe.statut === 'a_lire' && (groupe.modifieAt
                   ? `Modifié le ${horodatage(groupe.modifieAt)} : à relire par la brigade.`
-                  : 'Pas encore lu par la brigade.')}
+                  : 'La brigade n’a pas encore consulté ces informations.')}
                 {groupe.statut !== 'a_lire' && groupe.luAt
                   && `Lu par ${userDisplayName(groupe.luPar)} le ${horodatage(groupe.luAt)}`}
                 {groupe.statut === 'pret' && groupe.pretAt
@@ -354,7 +354,7 @@ export default function GroupeFiche({
               )}
               {effectif.ecart === 'menu_change' && (
                 <div style={{ ...st.encart, ...st.encartAttention }} data-menu-ecart="">
-                  Le menu de ce groupe a changé depuis le devis <span data-no-translate>{groupe.menuPersonnalise?.devisNumero || ''}</span> : la cuisine lit le menu modèle.
+                  Le menu a changé depuis le devis <span data-no-translate>{groupe.menuPersonnalise?.devisNumero || ''}</span>. La cuisine voit le menu modèle.
                   {canEdit && onRevenirModele && !groupe.annule && !horsLigne && (
                     <> <button type="button" onClick={() => onRevenirModele(groupe)} style={st.lienBouton}>Oublier le menu du devis</button></>
                   )}
@@ -388,7 +388,7 @@ export default function GroupeFiche({
               )}
               {avecChoix && production.aChoisir.length > 0 && (
                 <div style={{ ...st.encart, ...st.encartAttention }}>
-                  Pas encore choisi&nbsp;: {production.aChoisir.join(', ')}.
+                  Il vous reste à choisir {production.aChoisir.join(', ')}.
                 </div>
               )}
 
@@ -484,14 +484,14 @@ export default function GroupeFiche({
                 )}
                 {!avecChoix && groupe.menuNumero && sections.length > 0 && (
                   <div style={st.aide}>
-                    Menu de la saison. Les choix du client restent à cocher.
+                    Voici le menu de saison. Il vous reste à cocher les choix du client.
                   </div>
                 )}
                 {!avecChoix && groupe.menuNumero && !sections.length && (
                   <div style={st.vide}>
                     {menusStatus === 'ready'
-                      ? "Ce menu n'a pas encore été composé (onglet Menus)."
-                      : menusStatus === 'error' ? 'Menu indisponible pour le moment (connexion ?).' : 'Chargement du menu…'}
+                      ? "Ce menu n’a pas encore été composé (onglet Menus)."
+                      : menusStatus === 'error' ? 'Le menu n’est pas disponible pour le moment. Vérifiez votre connexion.' : 'Nous chargeons le menu…'}
                   </div>
                 )}
                 {!avecChoix && sections.length > 0 && (
@@ -631,12 +631,12 @@ export default function GroupeFiche({
 function ListeCourses({ liste, groupe, menu, production, estimation, chargement, indisponible }) {
   if (chargement) return <div style={st.vide}>Calcul de la liste…</div>;
   // Une liste vide née d'une lecture en échec aurait l'air juste : on le dit.
-  if (indisponible) return <div style={st.vide}>Liste indisponible pour le moment (connexion ?).</div>;
+  if (indisponible) return <div style={st.vide}>La liste n’est pas disponible pour le moment. Vérifiez votre connexion.</div>;
   // Les plats écrits dans le déroulé se commandent aussi, avec ou sans menu.
   const ecrits = production.postes.some((p) => p.moment);
-  if (!groupe.menuNumero && !ecrits) return <div style={st.vide}>Choisissez d'abord un menu pour ce groupe.</div>;
+  if (!groupe.menuNumero && !ecrits) return <div style={st.vide}>Choisissez d’abord un menu pour ce groupe.</div>;
   if (!(menu?.lignes || []).length && !ecrits) {
-    return <div style={st.vide}>Ce menu n'a pas encore été composé : aucune liste à calculer.</div>;
+    return <div style={st.vide}>Ce menu n’a pas encore été composé : aucune liste à calculer.</div>;
   }
   const { adultes, enfants } = production.convives;
 
@@ -644,18 +644,19 @@ function ListeCourses({ liste, groupe, menu, production, estimation, chargement,
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {groupe.menuNumero ? (
         <div style={fen.texte}>
-          Quantités calculées sur les plats choisis, pour <strong style={{ fontWeight: 'var(--g3)' }}>{adultes} convives</strong>
-          {enfants ? ` (les ${enfants} enfants ont leur menu à part)` : ''}, à partir des fiches techniques, arrondies au-dessus.
+          {enfants ? 'Les fiches des plats choisis donnent les quantités pour ' : 'Quantités pour '}
+          <strong style={{ fontWeight: 'var(--g3)' }}>{adultes} convives</strong>
+          {enfants ? `, arrondies au supérieur. Les ${enfants} enfants ont leur propre menu.` : ', d’après les fiches des plats choisis. Nous arrondissons au supérieur.'}
           {ecrits && <> <span>Les plats du déroulé suivent le nombre de leur moment.</span></>}
         </div>
       ) : <div style={fen.texte}>Quantités calculées sur les plats du déroulé, à partir des fiches techniques, arrondies au-dessus.</div>}
 
       {groupe.menuNumero && !(menu?.lignes || []).length ? (
-        <div style={{ ...st.encart, ...st.encartAttention }}>{"Ce menu n'a pas encore été composé (onglet Menus)."}</div>
+        <div style={{ ...st.encart, ...st.encartAttention }}>{"Ce menu n’a pas encore été composé (onglet Menus)."}</div>
       ) : null}
       {production.aChoisir.length > 0 && (
         <div style={{ ...st.encart, ...st.encartAttention }}>
-          Pas encore choisi, absent du calcul&nbsp;: {production.aChoisir.join(', ')}.
+          Ce choix reste à faire et n’entre pas encore dans le calcul ({production.aChoisir.join(', ')}).
         </div>
       )}
       {estimation && (
@@ -666,7 +667,7 @@ function ListeCourses({ liste, groupe, menu, production, estimation, chargement,
 
       {liste.nonChiffres.length > 0 && (
         <div style={{ ...st.encart, ...st.encartAttention }}>
-          Plats sans fiche technique, à commander à part&nbsp;: {liste.nonChiffres.join(' ; ')}.
+          Ces plats n’ont pas de fiche technique. Pensez à les commander séparément. {liste.nonChiffres.join(' ; ')}
         </div>
       )}
       {liste.aVerifier.length > 0 && (
@@ -674,7 +675,7 @@ function ListeCourses({ liste, groupe, menu, production, estimation, chargement,
           Fiches sans nombre de portions, non comptées&nbsp;: {liste.aVerifier.join(', ')}.
         </div>
       )}
-      {!liste.items.length && <div style={st.vide}>Aucun ingrédient à lister.</div>}
+      {!liste.items.length && <div style={st.vide}>Vous n’avez aucun ingrédient à lister.</div>}
 
       {liste.groupes.map((g) => (
         <div key={g.categorie}>

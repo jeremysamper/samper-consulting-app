@@ -149,14 +149,13 @@ export default function LightspeedSetupGuide({ onClose }) {
                 <CodeLine value={REDIRECT_URI} />
               </div>
               <div>
-                <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', marginBottom: 2 }}>Scopes requis</div>
+                <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', marginBottom: 2 }}>Accordez les autorisations demandées pour continuer.</div>
                 <CodeLine value={SCOPES} />
               </div>
               <div style={{
                 fontSize: 'var(--t1)', color: 'var(--warning-text)',  borderLeft: '2px solid var(--warning-bd)',  padding: '7px 0 7px 12px', marginTop: 2,
               }}>
-                Notez le <strong>Client ID</strong> et le <strong>Client Secret</strong> après création :
-                vous en aurez besoin à l'étape&nbsp;2.
+                Gardez le <strong>Client ID</strong> et le <strong>Client Secret</strong> pour l’étape&nbsp;2.
               </div>
             </div>
           </div>
@@ -200,8 +199,7 @@ export default function LightspeedSetupGuide({ onClose }) {
               <div style={{
                 fontSize: 'var(--t1)', color: 'var(--info-text)',  borderLeft: '2px solid var(--info-bd)',  padding: '7px 0 7px 12px', marginTop: 2,
               }}>
-                Une fois les secrets ajoutés, rechargez cette page : le bouton
-                "Connecter" s'activera automatiquement.
+                Une fois les secrets ajoutés, rechargez la page. Vous pourrez alors utiliser le bouton « Connecter ».
               </div>
             </div>
           </div>
@@ -213,13 +211,13 @@ export default function LightspeedSetupGuide({ onClose }) {
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
               <StepBadge n="3" />
               <div style={{ fontWeight: 'var(--g3)', fontSize: 'var(--t2)', color: 'var(--text)' }}>
-                Autoriser la connexion dans l'application
+                Autoriser la connexion dans l’application
               </div>
             </div>
             <div style={{ paddingLeft: 36, fontSize: 'var(--t2)', color: 'var(--text)', lineHeight: 1.7 }}>
-              Cliquez sur <strong>« Connecter Lightspeed »</strong> dans cette page.<br />
-              Vous serez redirigé vers Lightspeed pour autoriser l'accès.<br />
-              Une fois l'accès autorisé, vous revenez automatiquement ici et le module de caisse est opérationnel.
+              Cliquez sur <strong>« Connecter Lightspeed »</strong>.<br />
+              Autorisez l’accès dans Lightspeed.<br />
+              Vous reviendrez ici automatiquement et la caisse sera prête.
             </div>
           </div>
 

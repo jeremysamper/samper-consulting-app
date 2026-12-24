@@ -57,7 +57,7 @@ export default function PreparerListe({
       {recettesManquantes.length > 0 && onVoirRecettes && (
         <div className="pile-tete">
           <p className="phrase" style={{ flex: '1 1 180px' }}>
-            <N>{recettesManquantes.length}</N> <span>{recettesManquantes.length > 1 ? 'recettes des cartes ne sont pas dans la liste.' : 'recette des cartes n\'est pas dans la liste.'}</span>
+            <N>{recettesManquantes.length}</N> <span>{recettesManquantes.length > 1 ? 'recettes des cartes ne sont pas dans la liste.' : 'recette des cartes n’est pas dans la liste.'}</span>
           </p>
           <Btn onClick={onVoirRecettes}>Voir et ajouter</Btn>
         </div>
@@ -70,15 +70,15 @@ export default function PreparerListe({
           </p>
           {nbRangeables > 0 && onRangerSansZone && (
             <Btn onClick={onRangerSansZone}>
-              <span><span>Ranger d'après leur nom</span> <N>{nbRangeables}</N> <span>produits sans zone</span></span>
+              <span><span>Ranger d’après leur nom</span> <N>{nbRangeables}</N> <span>produits sans zone</span></span>
             </Btn>
           )}
           <SearchToggle value={recherche} onChange={setRecherche} placeholder="Chercher un produit" />
         </div>
       )}
 
-      {lignes.length === 0 && <p className="phrase">Aucun produit dans cet inventaire. Ajoutez-les avec « Ajouter des produits ».</p>}
-      {lignes.length > 0 && groupes.length === 0 && <p className="phrase">Aucun produit ne correspond.</p>}
+      {lignes.length === 0 && <p className="phrase">Votre inventaire est vide. Vous pouvez le compléter avec « Ajouter des produits ».</p>}
+      {lignes.length > 0 && groupes.length === 0 && <p className="phrase">Nous n’avons pas trouvé de produit correspondant à votre recherche.</p>}
 
       {/* Mots des noms composés (aria-labelledby) : traduits une fois, jamais
           assemblés avec le nom d'un produit. */}

@@ -37,8 +37,8 @@ test('appels par tablée : une table réunie revient à sa principale', () => {
 
 test('annonce et appels neufs', () => {
   assert.equal(annonceAppel(appel('a', 'tb-7', 'serveur', 0)), 'Table 7 : appelle le serveur.');
-  assert.equal(annonceAppel(appel('b', 'tb-t', 'addition', 0, 'Terrasse 2')), "Table Terrasse 2 : demande l'addition.");
-  assert.equal(annonceAppel(appel('c', 'tb-t', 'addition', 0, 'Table haute')), "Table haute : demande l'addition.");
+  assert.equal(annonceAppel(appel('b', 'tb-t', 'addition', 0, 'Terrasse 2')), 'Table Terrasse 2 : demande l’addition.');
+  assert.equal(annonceAppel(appel('c', 'tb-t', 'addition', 0, 'Table haute')), 'Table haute : demande l’addition.');
   const liste = [appel('a', 'tb-1', 'serveur', 2), appel('b', 'tb-2', 'addition', 1)];
   assert.deepEqual(appelsNeufs(null, liste), []);
   assert.deepEqual(appelsNeufs(new Set(['a']), liste).map((a) => a.id), ['b']);

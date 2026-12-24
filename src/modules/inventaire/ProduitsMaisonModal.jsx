@@ -76,7 +76,7 @@ export default function ProduitsMaisonModal({ lignes, recettes, refs, canEdit, o
               </Btn>
             ) : null}
           >
-            {liees.length === 0 && <p>Aucun produit maison. Ajoutez-en avec « Ajouter des produits », ou liez une ligne ci-dessous.</p>}
+            {liees.length === 0 && <p>Aucun produit maison. Touchez « Ajouter des produits » ou reliez une ligne ci-dessous.</p>}
             {liees.map(({ l, recette, calcul, actuel, aJour }) => (
               <Rangee
                 key={l.id} brut titre={l.produit}
@@ -136,7 +136,7 @@ export default function ProduitsMaisonModal({ lignes, recettes, refs, canEdit, o
           )}
 
           <Precisions titre="Prix estimés">
-            <p>Un ingrédient n&apos;est pas lié au catalogue. Son prix vient du produit de même nom, sinon de la fiche.</p>
+            <p>Un ingrédient n’est pas lié au catalogue. Son prix vient du produit de même nom, sinon de la fiche.</p>
           </Precisions>
         </div>
     </Fenetre>

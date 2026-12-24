@@ -59,7 +59,7 @@ export default function FilEquipe({
       </div>
 
       <div style={sm.messages} ref={filRef} role="log" aria-live="polite" aria-label={libelle}>
-        {messages.length === 0 && <p style={sm.filRole}>Aucun message pour l'instant. Écrivez le premier.</p>}
+        {messages.length === 0 && <p style={sm.filRole}>Aucun message pour l’instant. Vous pouvez écrire le premier.</p>}
         {messages.map((m) => {
           const mine = m.createdBy === userId;
           const day = formatDay(m.createdAt);
@@ -88,7 +88,7 @@ export default function FilEquipe({
         {nomsMentions.length > 0 && (
           <div style={st.mentions} data-mentions="">
             <span style={{ minWidth: 0, flex: 1 }}>
-              <span>Pour l'équipe du soir :</span>{' '}<span data-no-translate>{nomsMentions.join(', ')}</span>
+              <span>Pour l’équipe du soir :</span>{' '}<span data-no-translate>{nomsMentions.join(', ')}</span>
             </span>
             {onRetirerMentions && (
               <Btn variant="ghost" onClick={onRetirerMentions} style={{ minHeight: cible, flexShrink: 0 }}>Retirer les noms</Btn>

@@ -269,7 +269,7 @@ const Roles = ({ user, etablissement }) => {
       try {
         await legacySB.db.setPermissionsUtilisateur(id, ecartsRef.current[id] || {});
       } catch (err) {
-        notifyLegacy(`Droits de ${personne.prenom} ${personne.nom} non enregistrés. ${messageErreur(err, 'rôles')}`, 'error');
+        notifyLegacy(`Nous n’avons pas pu enregistrer les droits de ${personne.prenom} ${personne.nom}. ${messageErreur(err, 'rôles')}`, 'error');
         const retour = { ...ecartsRef.current };
         if (avant && Object.keys(avant).length) retour[id] = avant; else delete retour[id];
         ecartsRef.current = retour;
@@ -324,7 +324,7 @@ const Roles = ({ user, etablissement }) => {
         const wantsPassword = !!(u.password && u.password.length);
 
         if (wantsPassword && u.password.length < 6) {
-          alertLegacy('Le mot de passe doit contenir au moins 6 caractères.');
+          alertLegacy('Choisissez un mot de passe d’au moins 6 caractères.');
           return;
         }
 
@@ -350,7 +350,7 @@ const Roles = ({ user, etablissement }) => {
             role: u.role, poste: u.poste, avatar,
             etablissement_ids: u.etablissementIds, actif: u.actif !== false,
           });
-        } catch (err) { notifyLegacy('Mise à jour impossible. ' + messageErreur(err, 'rôles'), 'error'); return; }
+        } catch (err) { notifyLegacy(`Nous n’avons pas pu terminer la mise à jour. ${messageErreur(err, 'rôles')}`, 'error'); return; }
 
         if (emailChanged || wantsPassword) {
           const parts = [];
@@ -361,7 +361,7 @@ const Roles = ({ user, etablissement }) => {
       } else {
         // Nouveau compte : créer via Edge Function
         if (!u.password || u.password.length < 6) {
-          alertLegacy('Mot de passe requis (6 caractères minimum).');
+          alertLegacy('Choisissez un mot de passe de 6 caractères minimum.');
           return;
         }
         try {
@@ -372,9 +372,9 @@ const Roles = ({ user, etablissement }) => {
             role: u.role, poste: u.poste || null,
             etablissement_ids: u.etablissementIds,
           });
-          alertLegacy(`Utilisateur ${u.prenom} ${u.nom} créé avec succès.\n\nTransmettez-lui :\nEmail : ${u.email}\nMot de passe : ${u.password}\n\nIl pourra se connecter immédiatement.`);
+          alertLegacy(`Compte de ${u.prenom} ${u.nom} créé.\n\nTransmettez-lui l’e-mail ${u.email} et le mot de passe\n${u.password}\n\nL’accès est immédiat.`);
         } catch (err) {
-          notifyLegacy('Compte non créé. ' + messageErreur(err, 'rôles'), 'error');
+          notifyLegacy(`Nous n’avons pas pu créer le compte. ${messageErreur(err, 'rôles')}`, 'error');
           return;
         }
       }
@@ -393,10 +393,9 @@ const Roles = ({ user, etablissement }) => {
 
   const deleteUser = async (u) => {
     if (u.id === user.id) { alertLegacy('Vous ne pouvez pas supprimer votre propre compte.'); return; }
-    if (u.role === 'consultant') { notifyLegacy('Impossible de supprimer un compte consultant.', 'error'); return; }
+    if (u.role === 'consultant') { notifyLegacy('Vous ne pouvez pas supprimer un compte consultant.', 'error'); return; }
     if (!confirmLegacy(
-      `Supprimer le compte de ${u.prenom} ${u.nom} ?\n\n` +
-      'Le compte d\'authentification et toutes ses données seront supprimés définitivement.'
+      `Supprimer définitivement le compte de connexion de ${u.prenom} ${u.nom} et toutes ses données ?`
     )) return;
 
     if (legacySB) {
@@ -406,7 +405,7 @@ const Roles = ({ user, etablissement }) => {
         // Repli sans la fonction de suppression : seul le profil est parti.
         if (res?.method === 'db_fallback') notifyLegacy(res.message, 'warning');
       } catch (err) {
-        notifyLegacy('Suppression impossible. ' + messageErreur(err, 'rôles'), 'error');
+        notifyLegacy(`Nous n’avons pas pu terminer la suppression. ${messageErreur(err, 'rôles')}`, 'error');
       }
     } else {
       setUtilisateurs(prev => prev.filter(x => x.id !== u.id));
@@ -444,7 +443,7 @@ const Roles = ({ user, etablissement }) => {
   const listePersonnes = (
     <div className="roles-equipe">
       <h2 className="roles-equipe-titre"><Compte titre="Équipe" n={personnes.length} /></h2>
-      {personnes.length === 0 && <p className="phrase">Aucune personne trouvée.</p>}
+      {personnes.length === 0 && <p className="phrase">Nous n’avons trouvé aucune personne.</p>}
       {personnes.map((u) => {
         const role = getRoleInfo(u.role);
         const ajustee = !!(ecartsParId && ecartsParId[u.id] && Object.keys(ecartsParId[u.id]).length);
@@ -578,10 +577,10 @@ const Roles = ({ user, etablissement }) => {
                   items: [
                     { titre: 'Modifier le compte', detail: 'Nom, e-mail, rôle, poste et établissements.', onClick: () => openEditUser(u) },
                     u.actif === false
-                      ? { titre: 'Activer', detail: "La personne retrouve son accès à l'app.", onClick: () => toggleUserActif(u) }
+                      ? { titre: 'Activer', detail: "La personne retrouve son accès à l’application.", onClick: () => toggleUserActif(u) }
                       : { titre: 'Désactiver', detail: 'La personne ne peut plus se connecter. Son historique reste.', onClick: () => toggleUserActif(u) },
                     !estConsultant && u.actif !== false && peutInviterPin(u.id)
-                      && { titre: 'Code PIN', detail: "Pour entrer sur les appareils de l'établissement et pointer à la borne.", onClick: () => ouvrirCodePin(u) },
+                      && { titre: 'Code PIN', detail: 'Pour entrer sur les appareils de l’établissement et pointer à la borne.', onClick: () => ouvrirCodePin(u) },
                   ],
                 },
                 {
@@ -607,7 +606,7 @@ const Roles = ({ user, etablissement }) => {
             </div>
             {erreurEcarts && (
               <div role="alert" className="bandeau-alerte" style={encadreStyle('erreur')}>
-                <span>Droits personnels non lus. Modification bloquée.</span>
+                <span>Droits indisponibles. Réessayez plus tard pour les modifier.</span>
                 <Btn onClick={() => reloadRef.current?.()}>Réessayer</Btn>
               </div>
             )}
@@ -620,9 +619,9 @@ const Roles = ({ user, etablissement }) => {
               </GroupeListe>
             ))}
             <Precisions titre="Droits des modules">
-              <p>L'interrupteur ouvre ou ferme le module dans le menu de la personne.</p>
+              <p>L’interrupteur ouvre ou ferme le module dans le menu de la personne.</p>
               <p>« Modifier » permet de créer, de changer et de supprimer. Sans cette case, la personne consulte seulement.</p>
-              <p>Enregistrement automatique. Le chiffre à côté d&apos;un espace indique les modules ouverts.</p>
+              <p>Enregistrement automatique. Le chiffre près de chaque espace indique le nombre de modules accessibles.</p>
             </Precisions>
           </>
         )}
@@ -675,11 +674,11 @@ const Roles = ({ user, etablissement }) => {
                 </div>
                 <div><label style={stFenetre.label} htmlFor="roles-poste">Poste</label><input id="roles-poste" type="text" style={stFenetre.champ} value={editingUser.poste} placeholder="Cheffe de partie" onChange={e => setEditingUser({ ...editingUser, poste: e.target.value })} /></div>
               </div>
-              {editingUser.id && <p className="phrase" style={{ paddingBlock: 0 }}>L&apos;e-mail sert aussi à se connecter.</p>}
+              {editingUser.id && <p className="phrase" style={{ paddingBlock: 0 }}>L’e-mail sert aussi à se connecter.</p>}
               <div>
                 <label style={{ ...stFenetre.label, display: 'block', marginBottom: 6 }} htmlFor="roles-passe">{editingUser.id ? 'Nouveau mot de passe' : 'Mot de passe temporaire'}</label>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-                  <input id="roles-passe" type="text" style={{ ...stFenetre.champ, flex: 1, minWidth: 0 }} value={editingUser.password || ''} placeholder={editingUser.id ? 'Laisser vide pour ne pas changer' : '6 caractères au moins'}
+                  <input id="roles-passe" type="text" style={{ ...stFenetre.champ, flex: 1, minWidth: 0 }} value={editingUser.password || ''} placeholder={editingUser.id ? 'Laissez ce champ vide pour garder la valeur actuelle.' : '6 caractères au moins'}
                     onChange={e => setEditingUser({ ...editingUser, password: e.target.value })} />
                   <Btn onClick={() => {
                     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';

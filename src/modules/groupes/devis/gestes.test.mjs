@@ -261,7 +261,7 @@ test('préparation de l’enregistrement : contenu propre, lignes projetées, nb
   assert.ok(!memeTotal(10, 10.01));
 
   assert.match(preparerEnregistrement({ form: { clientNom: ' ' }, contenu: base(), ...ctx }).erreur, /nom du client/);
-  assert.match(preparerEnregistrement({ form, contenu: base(), taux: [], date: DATE_CAS }).erreur, /^Taux de TVA non lus/);
+  assert.match(preparerEnregistrement({ form, contenu: base(), taux: [], date: DATE_CAS }).erreur, /pas pu récupérer les taux de TVA/);
   const sansTaux = majLigne(base(), 'a', { tvaCode: null, tvaTaux: null });
   assert.equal(preparerEnregistrement({ form, contenu: sansTaux, ...ctx }).erreur, 'Une ligne est sans taux de TVA : choisissez son taux.');
   const deux = majLigne(sansTaux, 'b', { tvaCode: null, tvaTaux: null });

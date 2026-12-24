@@ -35,7 +35,7 @@ export function actionsSelection({
       quitterModes();
       setShowBulkDeleteConfirm(false);
     } catch (err) {
-      notifyLegacy('Suppression impossible. ' + messageErreur(err, 'planning'), 'error');
+      notifyLegacy(`Nous n’avons pas pu terminer la suppression. ${messageErreur(err, 'planning')}`, 'error');
     } finally {
       setBulkDeleting(false);
     }

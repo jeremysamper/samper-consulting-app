@@ -60,7 +60,7 @@ export function useReservationsJour(etablissementId, date, { refreshKey = 0, onC
       res = await reservations.findByDate(date);
     } catch (e) {
       console.error('[useReservationsJour] lecture des réservations', e);
-      res = { data: null, error: 'Erreur technique. Réessayez ou contactez le support.' };
+      res = { data: null, error: 'Nous avons rencontré un problème technique. Vous pouvez réessayer ou contacter le support.' };
     }
 
     if (res.error) {
@@ -119,7 +119,7 @@ export function useReservationsJour(etablissementId, date, { refreshKey = 0, onC
   // le bandeau des demandes et la semaine se relisent. Rend vrai si la
   // demande a bien été traitée.
   const traiter = useCallback(async (resa, evenement) => {
-    if (evenement === 'refus' && !window.confirm(`Refuser la demande de ${resa.nom} ?`)) return false;
+    if (evenement === 'refus' && !window.confirm(`Voulez-vous refuser la demande de ${resa.nom} ?`)) return false;
     const res = await traiterDemande(resa, evenement);
     if (res.error) { notify(res.error, 'error'); return false; }
     notify(res.message, res.ton);

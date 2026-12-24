@@ -18,7 +18,7 @@ const pct = (v) => (v == null ? null : v / 100);
 export const familleComptabilite = {
   id: 'comptabilite',
   libelle: 'Comptabilité',
-  journee: 'le jour de la vente saisie ou clôturée',
+  journee: 'La date retenue est celle de la vente saisie ou clôturée.',
   calculer(donnees, tranches) {
     return tranches.map((t) => ({ ...donnees.syntheseDe({ type: 'libre', debut: t.debut, fin: t.fin }), debut: t.debut, fin: t.fin }));
   },
@@ -27,52 +27,52 @@ export const familleComptabilite = {
       id: 'comptabilite.ca_ttc', libelle: 'Ventes TVA comprise', unite: 'chf', nature: 'flux',
       valeur: (p) => p.ventes?.ttc ?? null,
       ventilations: [{ id: 'taux', libelle: 'Par taux de TVA', parts: (p) => (p.ventes?.parTaux || []).map((t) => ({ cle: `t${t.taux}`, libelle: `${String(t.taux).replace('.', ',')} %`, brut: true, valeur: t.ttc })) }],
-      phrase: 'Ventes du jour, saisies ou lues en caisse, notes de séjour comprises.',
+      phrase: 'Ventes du jour en caisse ou saisies à la main, notes de séjour comprises.',
     },
     {
       id: 'comptabilite.ca_ht', libelle: 'Chiffre d\'affaires hors TVA', unite: 'chf', nature: 'flux',
       valeur: (p) => p.ca,
-      phrase: 'Ventes, TVA déduite. Arrondis de quelques centimes possibles.',
+      phrase: 'Vos ventes sont présentées hors TVA. Les arrondis peuvent entraîner un écart de quelques centimes.',
     },
     {
       id: 'comptabilite.matiere', libelle: 'Coût matière', unite: 'chf', nature: 'flux',
       valeur: (p) => p.matiere?.ht ?? null,
-      phrase: 'Achats hors TVA, à la date de la facture.',
+      phrase: 'Retrouvez vos achats hors TVA à la date de chaque facture.',
     },
     {
       id: 'comptabilite.matiere_pct', libelle: 'Coût matière en % du chiffre', unite: 'pct', nature: 'taux',
       valeur: (p) => pct(p.ratios?.matierePct),
-      phrase: 'Coût matière divisé par le chiffre d\'affaires hors TVA.',
+      phrase: 'Divisez votre coût matière par votre chiffre d’affaires hors TVA.',
     },
     {
       id: 'comptabilite.marge_brute', libelle: 'Marge brute', unite: 'chf', nature: 'taux',
       valeur: (p) => p.margeBrute,
-      phrase: 'Chiffre d\'affaires hors TVA moins le coût matière. n/a sans vente ou sans facture.',
+      phrase: 'Retirez votre coût matière du chiffre d’affaires hors TVA. Sans vente ou sans facture, vous verrez « n/a ».',
     },
     {
       id: 'comptabilite.charges', libelle: 'Charges fixes hors TVA', unite: 'chf', nature: 'flux',
       valeur: (p) => p.charges,
-      phrase: 'Charges fixes saisies, réparties par jour.',
+      phrase: 'Les charges fixes que vous avez saisies sont réparties par jour.',
     },
     {
       id: 'comptabilite.personnel', libelle: 'Coût du personnel estimé', unite: 'chf', nature: 'flux', reserve: 'direction',
       valeur: (p) => p.personnel,
-      phrase: 'Estimation : heures pointées, salaires et charges sociales. Réservé à la direction.',
+      phrase: 'Estimation réservée à la direction. Le calcul inclut les heures pointées, les salaires et les charges sociales.',
     },
     {
       id: 'comptabilite.personnel_pct', libelle: 'Coût du personnel en % du chiffre', unite: 'pct', nature: 'taux', reserve: 'direction',
       valeur: (p) => pct(p.ratios?.personnelPct),
-      phrase: 'Coût du personnel estimé divisé par le chiffre d\'affaires hors TVA. Réservé à la direction.',
+      phrase: 'Direction uniquement. Divisez le coût estimé du personnel par le chiffre d’affaires hors TVA.',
     },
     {
       id: 'comptabilite.tva_estimee', libelle: 'TVA estimée à payer', unite: 'chf', nature: 'flux',
       valeur: (p) => p.tvaEstimee ?? null,
-      phrase: 'TVA des ventes moins TVA des achats, ou taux de la dette fiscale nette. Arrondis de quelques centimes possibles.',
+      phrase: 'Le calcul dépend de votre méthode. La TVA des achats est déduite de celle des ventes. Avec la dette fiscale nette, le taux prévu s’applique. Les arrondis peuvent créer un écart de quelques centimes.',
     },
     {
       id: 'comptabilite.resultat', libelle: 'Résultat estimé', unite: 'chf', nature: 'taux',
       valeur: (p) => p.resultat,
-      phrase: 'Marge brute moins les charges fixes. Pour la direction, coût du personnel estimé déduit aussi.',
+      phrase: 'La marge brute est diminuée des charges fixes. La direction voit aussi la déduction du coût estimé du personnel.',
     },
   ],
 };

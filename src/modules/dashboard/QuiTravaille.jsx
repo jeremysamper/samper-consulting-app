@@ -109,8 +109,8 @@ export default function QuiTravaille({
   // deux colonnes (tableau.css), Midi à gauche, Soir et les absences à droite.
   const corps = (
     <>
-      {echec && <Vide>Le planning n&apos;a pas pu être lu pour l&apos;instant.</Vide>}
-      {!echec && !groupes.length && <Vide>Personne au planning aujourd&apos;hui.</Vide>}
+      {echec && <Vide>Nous n’avons pas pu récupérer le planning pour l’instant.</Vide>}
+      {!echec && !groupes.length && <Vide>Personne au planning aujourd’hui.</Vide>}
       <div className={`tdb-equipe-services${deuxColonnes ? ' tdb-equipe-services--deux' : ''}`}>
         {!echec && blocs}
         {voirTout}

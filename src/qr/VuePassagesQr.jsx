@@ -51,7 +51,7 @@ export default function VuePassagesQr({ etablissement, avant = null }) {
         {barre}
         {etat.statut === 'lecture' ? <p className="phrase">Lecture en cours</p> : (
           <div className="bandeau-alerte" role="alert">
-            <span>Les passages par les QR codes n'ont pas pu être lus. Vérifiez la connexion puis réessayez.</span>
+            <span>Nous n’avons pas pu lire les passages par les QR codes. Vérifiez votre connexion puis réessayez.</span>
             <Btn onClick={lire}>Réessayer</Btn>
           </div>
         )}
@@ -69,7 +69,7 @@ export default function VuePassagesQr({ etablissement, avant = null }) {
     <div data-stat-qr={resume.total ? 'pret' : 'vide'}>
       {barre}
       {resume.total === 0 ? (
-        <section className="bandeau"><p className="phrase">Aucun passage par les QR codes sur cette période.</p></section>
+        <section className="bandeau"><p className="phrase">Aucun de vos QR codes n’a été utilisé sur cette période.</p></section>
       ) : (
         <BandeCouleurs>
           <CarteCouleur

@@ -68,25 +68,25 @@ export default function SejourNote({ sejour: s, chambre, tarif, reglages, occupa
       }
     }
     const auto = lignesAutomatiques(s, tarif, reglages, occupants);
-    if (!auto.length) return { error: 'Rien à calculer : choisissez un tarif ou un prix par nuit sur le séjour, et des taxes dans les réglages.' };
+    if (!auto.length) return { error: 'Sur le séjour, choisissez un tarif ou un prix par nuit. Dans Réglages, précisez les taxes.' };
     for (const l of auto) {
       const r = await lignes.inserer({ sejour_id: s.id, ...l });
       if (r.error) return r;
     }
-    notify('Nuitées et taxes calculées.', 'success');
+    notify('Les nuitées et taxes ont été calculées.', 'success');
     return { error: null };
   });
 
   const ajouterLigne = () => lancer(async () => {
     const prix = Number(String(f.prix).replace(',', '.'));
     const quantite = Number(String(f.quantite).replace(',', '.'));
-    if (!f.libelle.trim()) return { error: 'Le libellé est obligatoire.' };
-    if (!(quantite > 0)) return { error: 'La quantité doit être positive.' };
-    if (!Number.isFinite(prix)) return { error: 'Le prix est obligatoire.' };
+    if (!f.libelle.trim()) return { error: 'Indiquez le libellé pour continuer.' };
+    if (!(quantite > 0)) return { error: 'Indiquez une quantité positive.' };
+    if (!Number.isFinite(prix)) return { error: 'Indiquez le prix pour continuer.' };
     const signe = f.type === 'remise' ? -Math.abs(prix) : Math.abs(prix);
     const r = await lignes.inserer({ sejour_id: s.id, jour: f.jour || zurichToday(), type: f.type, libelle: f.libelle.trim(), quantite, prix_unitaire: signe, tva_taux: f.type === 'extra' ? (reglages?.tvaTaux ?? null) : null });
     if (r.error) return r;
-    notify('Ligne ajoutée.', 'success');
+    notify('La ligne a été ajoutée.', 'success');
     setMode(null);
     setF((p) => ({ ...p, libelle: '', prix: '', quantite: 1 }));
     return { error: null };
@@ -94,10 +94,10 @@ export default function SejourNote({ sejour: s, chambre, tarif, reglages, occupa
 
   const encaisser = () => lancer(async () => {
     const montant = Number(String(f.montant).replace(',', '.'));
-    if (!(montant > 0)) return { error: 'Le montant encaissé doit être positif.' };
+    if (!(montant > 0)) return { error: 'Saisissez un montant positif pour cet encaissement.' };
     const r = await lignes.inserer({ sejour_id: s.id, jour: f.jour || zurichToday(), type: 'paiement', libelle: `Encaissement, ${f.moyen}`, quantite: 1, prix_unitaire: -montant, tva_taux: null });
     if (r.error) return r;
-    notify('Encaissement enregistré.', 'success');
+    notify('L’encaissement a été enregistré.', 'success');
     setMode(null);
     setF((p) => ({ ...p, montant: '' }));
     return { error: null };
@@ -105,7 +105,7 @@ export default function SejourNote({ sejour: s, chambre, tarif, reglages, occupa
 
   const supprimer = (l) => lancer(async () => {
     const r = await lignes.supprimer(l.id);
-    if (!r.error) { notify('Ligne supprimée.', 'success'); setASupprimer(null); }
+    if (!r.error) { notify('La ligne a été supprimée.', 'success'); setASupprimer(null); }
     return r;
   });
 
@@ -121,7 +121,7 @@ export default function SejourNote({ sejour: s, chambre, tarif, reglages, occupa
         mention: reglages?.mentionNote || '',
       }, { etablissement, filename: `note-${(s.nomHote || 'sejour').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${s.arrivee}.pdf` });
     } catch (e) {
-      setErreur(e?.message || 'Impression impossible.');
+      setErreur(e?.message || 'Nous n’avons pas pu lancer l’impression.');
     }
   };
 
@@ -138,7 +138,7 @@ export default function SejourNote({ sejour: s, chambre, tarif, reglages, occupa
       </>
     ),
     ligne: <>{revenir}<Btn variant="primary" onClick={ajouterLigne} disabled={enCours}>Ajouter la ligne</Btn></>,
-    encaisser: <>{revenir}<Btn variant="primary" onClick={encaisser} disabled={enCours}>Enregistrer l'encaissement</Btn></>,
+    encaisser: <>{revenir}<Btn variant="primary" onClick={encaisser} disabled={enCours}>Enregistrer l’encaissement</Btn></>,
   };
   // Le type d'une ligne ne se lit que s'il n'est pas déjà dans son libellé.
   const typeUtile = (l) => {
@@ -166,7 +166,7 @@ export default function SejourNote({ sejour: s, chambre, tarif, reglages, occupa
           {peutGerer && (aCalculer || peutSupprimer) && (
             <div className="hotel-note-tarif">
               <p className="phrase">
-                {tarif ? <><span>Tarif</span> <span data-no-translate>{tarif.nom}</span></> : s.prixNuit != null ? <span>Prix convenu</span> : <span>Aucun tarif choisi sur le séjour</span>}
+                {tarif ? <><span>Tarif</span> <span data-no-translate>{tarif.nom}</span></> : s.prixNuit != null ? <span>Prix convenu</span> : <span>Vous n’avez pas encore choisi de tarif pour ce séjour.</span>}
                 {s.prixNuit != null || tarif ? <>, <span data-no-translate>CHF {chf(s.prixNuit != null ? s.prixNuit : tarif.prixNuit)}</span> <span>par nuit</span></> : null}
               </p>
               <Btn variant={aCalculer ? 'primary' : 'ghost'} onClick={calculer} disabled={enCours} ariaLabel={dejaCalcule ? 'Recalculer nuitées et taxes' : undefined}>
@@ -174,8 +174,8 @@ export default function SejourNote({ sejour: s, chambre, tarif, reglages, occupa
               </Btn>
             </div>
           )}
-          {peutGerer && dejaCalcule && !peutSupprimer && <p className="phrase">Nuitées et taxes calculées. Pour corriger, ajoutez une remise ou un extra, ou demandez un recalcul à la direction.</p>}
-          {mesLignes.length === 0 && <p className="phrase">Aucune ligne sur cette note.</p>}
+          {peutGerer && dejaCalcule && !peutSupprimer && <p className="phrase">Nuitées et taxes calculées. Ajoutez une remise ou un extra, ou demandez un nouveau calcul à la direction.</p>}
+          {mesLignes.length === 0 && <p className="phrase">Vous n’avez aucune ligne sur cette note.</p>}
           {mesLignes.length > 0 && (
             <div className="fenetre-bandes">
               <div className="bandes">
@@ -211,7 +211,7 @@ export default function SejourNote({ sejour: s, chambre, tarif, reglages, occupa
             <div><dt>Encaissé</dt><dd data-no-translate>CHF {chf(totaux.encaisse)}</dd></div>
             <div data-solde=""><dt>Solde dû</dt><dd data-no-translate>CHF {chf(totaux.solde)}</dd></div>
           </dl>
-          {totaux.tva > 0 && <p className="phrase"><span>dont TVA</span> <span data-no-translate>{String(reglages?.tvaTaux ?? '').replace('.', ',')} %</span> <span>sur l'hébergement :</span> <span data-no-translate>CHF {chf(totaux.tva)}</span></p>}
+          {totaux.tva > 0 && <p className="phrase"><span>dont TVA</span> <span data-no-translate>{String(reglages?.tvaTaux ?? '').replace('.', ',')} %</span> <span>sur l’hébergement :</span> <span data-no-translate>CHF {chf(totaux.tva)}</span></p>}
         </>
       )}
 

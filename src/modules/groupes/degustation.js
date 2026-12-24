@@ -30,9 +30,9 @@ export const TAG_DEGUSTATION = { type_tag: 'occasion', valeur: 'dégustation', l
 export const HEURE_SERVICE = { midi: '12:30', soir: '19:30' };
 
 export const FORMULES = [
-  { v: 'offerte', label: 'Offerte aux mariés', detail: 'Les deux mariés goûtent le menu, rien à payer.' },
+  { v: 'offerte', label: 'Offerte aux mariés', detail: 'Nous offrons la dégustation du menu aux deux mariés.' },
   { v: 'maries_offerts', label: 'Mariés offerts, convives payants', detail: 'Les autres personnes paient leur couvert.' },
-  { v: 'payante', label: 'Payante pour tous', detail: 'Chaque couvert se paie, mariés compris.' },
+  { v: 'payante', label: 'Payante pour tous', detail: 'Les couverts des mariés sont payants, comme ceux des invités.' },
 ];
 
 const entier = (v) => (Number.isFinite(Number(v)) ? Math.round(Number(v)) : 0);
@@ -130,9 +130,11 @@ export function mailPrecisionMenu({ source, date = '', service = 'soir', etablis
   ].join('\n'));
   const corps = [
     'Bonjour,',
-    `Pour préparer votre dégustation${quand ? ` du ${quand}` : ''}, nous avons besoin de vos choix pour le menu de votre mariage${mariage}${menu}.`,
+    quand
+      ? `Pour la dégustation du ${quand}, quels plats avez-vous choisis pour votre menu de mariage${mariage}${menu} ?`
+      : `Quels plats souhaitez-vous goûter pour votre menu de mariage${mariage}${menu} ?`,
     ...rubriques,
-    'Merci de nous indiquer vos choix avant la dégustation : nous préparerons exactement ces plats.',
+    'Indiquez vos choix avant la dégustation. Nous préparerons les plats sélectionnés.',
     `Avec nos meilleures salutations,\n\n${String(etablissementNom || '').trim()}`.trim(),
   ].join('\n\n');
   return {

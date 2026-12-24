@@ -73,8 +73,8 @@ export default function GrilleChambres({ dims, vigilances = null, filtre, onFilt
         <SearchToggle value={recherche} onChange={onRecherche} placeholder="Chambre, client" />
       </div>
       {etatLecture && <Vide>{etatLecture}</Vide>}
-      {!etatLecture && dims.length === 0 && <Vide>Aucune chambre. Ajoutez-les dans les réglages.</Vide>}
-      {!etatLecture && dims.length > 0 && visibles.length === 0 && <Vide>Aucune chambre ne correspond.</Vide>}
+      {!etatLecture && dims.length === 0 && <Vide>Aucune chambre pour le moment. Vous pouvez ajouter vos chambres dans les réglages.</Vide>}
+      {!etatLecture && dims.length > 0 && visibles.length === 0 && <Vide>Nous n’avons pas trouvé de chambre correspondant à votre recherche.</Vide>}
       {groupes.map((g) => (
         <section key={g.etage || 'sans'} className="groupe">
           <h2 className="groupe-titre" style={{ paddingBottom: 10 }}>

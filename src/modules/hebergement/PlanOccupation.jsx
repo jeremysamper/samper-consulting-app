@@ -31,7 +31,7 @@ export default function PlanOccupation({ chambres, sejours, aujourdhui, peutGere
   const actives = chambres.filter((c) => c.actif);
 
   if (!actives.length) {
-    return <Vide>Aucune chambre. Ajoutez-les dans les réglages.</Vide>;
+    return <Vide>Aucune chambre pour le moment. Vous pouvez ajouter vos chambres dans les réglages.</Vide>;
   }
 
   const lignes = lignesDuPlan({ chambres, sejours, debut, n, aujourdhui });

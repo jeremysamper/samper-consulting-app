@@ -57,7 +57,7 @@ export function motAction(operation, n) {
   return n > 1 ? `${nom.toLowerCase()}s` : nom;
 }
 
-export const libelleActeur = (l) => l?.acteur_nom || (l?.acteur_id ? 'Compte inconnu' : 'Système');
+export const libelleActeur = (l) => l?.acteur_nom || (l?.acteur_id ? 'Nous n’avons pas reconnu ce compte.' : 'Système');
 const clePersonne = (l) => l?.acteur_id || (l?.acteur_nom ? `nom:${l.acteur_nom}` : 'systeme');
 
 // Les personnes présentes dans les lignes, triées par nom : options du filtre.

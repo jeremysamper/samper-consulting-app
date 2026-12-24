@@ -96,13 +96,13 @@ export default function ExportModal({
           soldes = choisis.map(p => soldePersonne({ userId: p.id, debut, fin, contrats, shifts, absences, aujourdhui }));
         }
         const res = await exporterExcel({ nomFichier: `heures-${base}.xlsx`, debut, fin, personnes: choisis, shifts, nomDe, groupeNomDe, soldes });
-        if (!res.lignes) notifyLegacy('Aucun horaire sur cette période : le classeur est vide.', 'warning');
+        if (!res.lignes) notifyLegacy('Vous n’avez pas d’horaire sur cette période. Le classeur est donc vide.', 'warning');
         if (!soldes) notifyLegacy('Contrats pas encore lus : le classeur part sans la feuille des soldes.', 'warning');
       }
       onClose();
     } catch (err) {
       console.error('[Planning export]', err);
-      if (doc === 'excel') notifyLegacy('Export Excel impossible. ' + messageErreur(err, 'planning'), 'error');
+      if (doc === 'excel') notifyLegacy(`Nous n’avons pas pu créer le fichier Excel. ${messageErreur(err, 'planning')}`, 'error');
     } finally {
       setEnCours(false);
     }
@@ -110,11 +110,11 @@ export default function ExportModal({
 
   const optionsDoc = peutExporterEquipe
     ? [
-        { v: 'equipe', label: 'Planning de l\'équipe', detail: 'PDF, une semaine par page, toute l\'équipe ou une catégorie.' },
+        { v: 'equipe', label: 'Planning de l\'équipe', detail: 'PDF, une semaine par page, toute l’équipe ou une catégorie.' },
         { v: 'personnes', label: 'Planning par personne', detail: 'PDF, une page par personne, à remettre ou à afficher.' },
         { v: 'pointages', label: 'Pointages', detail: 'PDF, arrivées, départs et écarts, jour par jour.' },
         { v: 'excel', label: 'Heures pour les salaires', detail: 'Excel : total par personne, horaires et solde.' },
-        { v: 'ccnt', label: 'Relevé CCNT', detail: 'Le relevé mensuel d\'une personne, conforme CCNT.' },
+        { v: 'ccnt', label: 'Relevé CCNT', detail: 'Le relevé mensuel d’une personne, conforme CCNT.' },
       ]
     : [{ v: 'personnes', label: 'Mon planning', detail: 'PDF de mes horaires.' }];
 

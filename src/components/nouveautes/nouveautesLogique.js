@@ -29,9 +29,9 @@ const POINTS_EQUIPE = {
   picto: 'points',
   titre: 'Gagnez des points',
   lignes: [
-    ["Un rond vert", { n: '+2' }, "à côté d'une tâche : elle vous rapporte des points."],
-    ["Ils se gagnent avec les relevés des températures, la traçabilité, les factures, les pertes et l'inventaire."],
-    ["Pointer à l'heure vous rapporte aussi", { n: '2' }, "points."],
+    ["Un rond vert", { n: '+2' }, 'à côté d’une tâche : elle vous rapporte des points.'],
+    ["Gagnez des points en notant les températures, la traçabilité, les factures, les pertes et les inventaires."],
+    ['Pointer à l’heure vous rapporte aussi', { n: '2' }, "points."],
     ["Les points ne comptent que les jours où vous êtes au planning."],
     ["Avec vos points, choisissez du matériel pro dans la boutique."],
   ],
@@ -42,7 +42,7 @@ const POINTS_GESTION = {
   picto: 'points',
   titre: 'Points & boutique',
   lignes: [
-    ["L'équipe gagne des points à chaque tâche faite dans l'app."],
+    ["L’équipe gagne des points à chaque tâche faite dans l’application."],
     ["Elle les échange contre du matériel pro dans la boutique."],
   ],
 };
@@ -68,9 +68,9 @@ const MODULES = [
     droit: (d) => d.has('caisse') || d.has('kds'),
     lignes: [
       ["À la caisse : choisissez la table, ajoutez les plats, puis appuyez sur Envoyer."],
-      ["En cuisine, chaque table arrive sur un seul bon."],
+      ["En cuisine, vous recevez un seul bon pour chaque table."],
       ["Quand la cuisine coche un plat, le serveur est prévenu."],
-      ["En fin de repas, encaissez ; en fin de journée, clôturez la caisse."],
+      ["Encaissez à la fin du repas et clôturez la caisse en fin de journée."],
     ],
   },
   {
@@ -81,8 +81,8 @@ const MODULES = [
     lignes: [
       ["Touchez un produit : il entre dans la commande."],
       ["Ou écrivez-le avec sa quantité, comme sur le papier."],
-      ["La quantité et l'unité se changent en bas de l'écran."],
-      ["Le PDF est prêt à envoyer au fournisseur."],
+      ["Vous pouvez changer la quantité et l’unité en bas de l’écran."],
+      ["Vous pouvez envoyer le PDF à votre fournisseur."],
     ],
   },
   {
@@ -91,7 +91,7 @@ const MODULES = [
     titre: 'Messages',
     droit: (d) => d.has('messages'),
     lignes: [
-      ["La bulle en haut de l'écran ouvre vos messages."],
+      ["La bulle en haut de l’écran ouvre vos messages."],
       ["Écrivez directement à un collègue."],
       ["Les réponses arrivent en direct."],
     ],

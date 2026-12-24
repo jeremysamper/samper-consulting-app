@@ -45,8 +45,8 @@ export async function construireSynthese({ rapport, etablissement, reglages, com
   p.texte(`Du ${dateCH(rapport.periode.debut)} au ${dateCH(rapport.periode.fin)}, édité le ${dateHeureCH(date.toISOString())}`, { gris: true });
   if (rapport.provisoire) {
     p.espace(4);
-    p.texte(`Rapport provisoire : ${nb(rapport.provisoires.length, 'jour n\'est pas clôturé', 'jours ne sont pas clôturés')} (${rapport.provisoires.map(dateCH).join(', ')}).`, { gras: true });
-    p.texte('Un jour non clôturé peut encore changer. Il n\'entre pas dans la sortie comptable.', { gris: true });
+    p.texte(`Rapport provisoire : ${nb(rapport.provisoires.length, 'jour n’est pas clôturé', 'jours ne sont pas clôturés')} (${rapport.provisoires.map(dateCH).join(', ')}).`, { gras: true });
+    p.texte('Un jour non clôturé peut encore changer. Il n’entre pas dans la sortie comptable.', { gris: true });
   }
   p.filet(9);
 
@@ -82,8 +82,8 @@ export async function construireSynthese({ rapport, etablissement, reglages, com
     bloc('Moyens de paiement');
     m.lignes.forEach((l) => paire(`${l.nom} (${l.nombre})${l.annulations ? `, dont annulé ${chf(-l.annulations)}` : ''}`, chf(l.net)));
     paire('Net encaissé', chf(m.net), { gras: true });
-    paire('Pourboires saisis, hors chiffre d\'affaires', chf(m.pourboires), { gris: true });
-    if (m.arrondis) paire('Écarts d\'arrondi aux 5 centimes', chf(m.arrondis), { gris: true });
+    paire('Pourboires saisis, hors chiffre d’affaires', chf(m.pourboires), { gris: true });
+    if (m.arrondis) paire('Écarts d’arrondi aux 5 centimes', chf(m.arrondis), { gris: true });
     if (rapport.ecartsCaisse?.lignes.length) {
       paire(`Écarts de caisse (${nb(rapport.ecartsCaisse.lignes.length, 'clôture', 'clôtures')})`, chf(rapport.ecartsCaisse.total), { gras: true });
       rapport.ecartsCaisse.lignes.filter((e) => e.ecart).forEach((e) => paire(`${dateCH(e.jour)}, clôture n° ${e.numeroRetenu}`, chf(e.ecart), { gris: true }));
@@ -93,7 +93,7 @@ export async function construireSynthese({ rapport, etablissement, reglages, com
     const b = rapport.bons;
     if (b) {
       const auJour = rapport.jourCourant && rapport.periode.fin > rapport.jourCourant ? rapport.jourCourant : rapport.periode.fin;
-      bloc("Bons cadeaux, hors chiffre d'affaires");
+      bloc("Bons cadeaux, hors chiffre d’affaires");
       b.vendus.moyens.forEach((l) => paire(`Vendus, ${l.nom} (${nb(l.nombre, 'bon', 'bons')})`, chf(l.montant)));
       if (!b.vendus.nombre) paire('Vendus', chf(0));
       if (b.recredites.nombre) {
@@ -115,7 +115,7 @@ export async function construireSynthese({ rapport, etablissement, reglages, com
       + `${rapport.provisoires.includes(x.jour) ? ', provisoire' : ''}`,
     chf(x.ttc),
   ));
-  if (!rapport.services.length) p.texte('Aucun service sur cette période.', { gris: true });
+  if (!rapport.services.length) p.texte('Vous n’avez aucun service sur cette période.', { gris: true });
 
   const pl = rapport.plats;
   bloc('Plats vendus');
@@ -145,7 +145,7 @@ export async function construireSynthese({ rapport, etablissement, reglages, com
 
   place(40);
   p.filet(12);
-  p.texte('Chiffres calculés sur les tickets encaissés et les clôtures de caisse. Les tickets du mode test ne comptent nulle part.', { taille: 7, gris: true });
-  p.texte('Ce document prépare les chiffres pour la fiduciaire : il ne tient pas les comptes et n\'établit pas le décompte TVA officiel.', { taille: 7, gris: true });
+  p.texte('Les chiffres viennent des tickets encaissés et des clôtures. Les tickets de test sont exclus.', { taille: 7, gris: true });
+  p.texte('Ce document prépare les chiffres pour la fiduciaire. Les comptes et le décompte officiel de TVA restent à établir.', { taille: 7, gris: true });
   return doc;
 }

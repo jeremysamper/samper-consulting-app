@@ -1,7 +1,7 @@
 {
   "name": "Jouanet",
   "short_name": "Jouanet",
-  "description": "Application de gestion pour restaurants et hôtels",
+  "description": "Gérez votre restaurant ou votre hôtel avec Jouanet.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#000D13",

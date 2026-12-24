@@ -342,19 +342,19 @@ export function useAuth() {
       const data = await withTimeout(authService.signIn(email, password), null, 15000);
 
       if (!data?.user) {
-        throw new Error('Connexion trop lente. Vérifiez votre connexion internet puis réessayez.');
+        throw new Error('La connexion est trop lente. Vérifiez votre accès à Internet, puis réessayez.');
       }
 
       const nextProfile = await withTimeout(profileService.getProfile(data.user.id), null, 15000);
 
       if (!nextProfile) {
         await authService.signOut();
-        throw new Error('Compte créé mais profil introuvable. Contactez le consultant.');
+        throw new Error('Compte créé, mais profil introuvable. Contactez le support.');
       }
 
       if (nextProfile.actif === false) {
         await authService.signOut();
-        throw new Error('Ce compte a été désactivé. Contactez le consultant.');
+        throw new Error('Compte désactivé. Contactez le support pour en savoir plus.');
       }
 
       // Compte protégé par un code : l'entrée attend l'étape « code ».
@@ -383,7 +383,7 @@ export function useAuth() {
     const pending = mfaPendingRef.current;
     if (!pending) throw new Error('Reconnectez-vous pour saisir un nouveau code.');
     const data = await withTimeout(authService.verifyTotp(pending.factorId, code), null, 15000);
-    if (!data) throw new Error('Connexion trop lente. Vérifiez votre connexion internet puis réessayez.');
+    if (!data) throw new Error('La connexion est trop lente. Vérifiez votre accès à Internet, puis réessayez.');
     finishMfaRef.current(data);
   }
 

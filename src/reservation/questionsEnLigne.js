@@ -71,17 +71,17 @@ export function nettoyerQuestions(brut) {
 export function erreurQuestion(question) {
   const libelle = typeof question?.libelle === 'string' ? question.libelle.trim() : '';
   if (!libelle) return 'Donnez un nom à cette question.';
-  if (libelle.toLowerCase() === LIBELLE_RESERVE) return 'Ce nom de question est réservé : choisissez-en un autre.';
-  if (libelle.length > LIMITES.longueur) return 'Le nom de la question dépasse 40 caractères.';
-  if (/[\r\n]/.test(libelle) || libelle.includes(SEPARATEUR)) return 'Retirez le signe deux-points du nom de la question.';
+  if (libelle.toLowerCase() === LIBELLE_RESERVE) return 'Ce nom de question est déjà réservé. Choisissez-en un autre.';
+  if (libelle.length > LIMITES.longueur) return 'Limitez le nom de votre question à 40 caractères.';
+  if (/[\r\n]/.test(libelle) || libelle.includes(SEPARATEUR)) return 'Enlevez le signe deux-points du nom de votre question.';
   const choix = (Array.isArray(question?.choix) ? question.choix : [])
     .map((c) => (typeof c === 'string' ? c.trim() : ''))
     .filter(Boolean);
-  if (choix.length < LIMITES.choixMin) return 'Ajoutez au moins deux choix à cette question.';
-  if (choix.length > LIMITES.choixMax) return 'Six choix au plus par question.';
-  if (choix.some((c) => c.length > LIMITES.longueur)) return 'Un choix dépasse 40 caractères.';
+  if (choix.length < LIMITES.choixMin) return 'Proposez au moins deux réponses à cette question.';
+  if (choix.length > LIMITES.choixMax) return 'Vous pouvez proposer jusqu’à six réponses par question.';
+  if (choix.some((c) => c.length > LIMITES.longueur)) return 'Raccourcissez les réponses qui dépassent 40 caractères.';
   if (choix.some((c) => /[\r\n]/.test(c) || c.includes(SEPARATEUR))) return 'Retirez le signe deux-points des choix.';
-  if (new Set(choix.map((c) => c.toLowerCase())).size < choix.length) return 'Deux choix portent le même nom.';
+  if (new Set(choix.map((c) => c.toLowerCase())).size < choix.length) return 'Deux réponses portent le même nom. Renommez l’une d’elles pour les distinguer.';
   return null;
 }
 

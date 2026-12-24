@@ -32,7 +32,7 @@ export async function pdfDevis(devis, ctx, v2 = null) {
     const opts = { reglages: ctx.reglages, etablissementNom: nomEtab(ctx), ...v2 };
     payload = v2.comparatif ? payloadComparatif(devis, opts) : payloadDevisV2(devis, opts);
     if (!payload) {
-      notify('Le devis ne se calcule pas : le PDF ne peut pas être produit.', 'error');
+      notify('Le calcul du devis a échoué. Le PDF ne peut pas encore être créé.', 'error');
       return false;
     }
     if (Number(v2.version) >= 1) suffixe = `-v${Number(v2.version)}`;
@@ -74,5 +74,5 @@ export function ouvrirBrouillon(type, doc, ctx) {
   // quand l'onglet s'ouvre, et le blocage ne se verrait plus.
   const w = window.open(lienGmail(m), '_blank');
   if (w) w.opener = null;
-  else notify("Le navigateur a bloqué l'ouverture de Gmail : autorisez les fenêtres pour cette page.", 'warning');
+  else notify("Le navigateur a bloqué l’ouverture de Gmail : autorisez les fenêtres pour cette page.", 'warning');
 }

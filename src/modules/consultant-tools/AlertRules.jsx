@@ -33,7 +33,7 @@ function Horaire({ regle }) {
 function Derniere({ iso }) {
   if (!iso) return <span>jamais déclenchée</span>;
   const minutes = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
-  if (minutes < 60) return <span>dernière alerte il y a moins d'une heure</span>;
+  if (minutes < 60) return <span>dernière alerte il y a moins d’une heure</span>;
   const heures = Math.floor(minutes / 60);
   const n = heures < 24 ? heures : Math.floor(heures / 24);
   const unite = heures < 24 ? (n > 1 ? 'heures' : 'heure') : (n > 1 ? 'jours' : 'jour');
@@ -90,10 +90,10 @@ export default function AlertRules({ etablissement }) {
   const fermer = React.useCallback(() => setEdition(null), []);
 
   const supprimer = async (id) => {
-    if (!confirmLegacy("Supprimer cette alerte ? Les messages qu'elle a déjà envoyés dans la cloche disparaissent aussi.")) return;
+    if (!confirmLegacy("Voulez-vous supprimer cette alerte ? Les messages qu’elle a déjà envoyés dans la cloche disparaissent aussi.")) return;
     const { error: refus } = await deleteRule(id);
     if (refus) notify(refus, 'error');
-    else notify('Alerte supprimée.', 'success');
+    else notify('Votre alerte a été supprimée.', 'success');
   };
 
   const basculer = async (id) => {
@@ -105,13 +105,13 @@ export default function AlertRules({ etablissement }) {
     const ouverte = edition === 'neuve' ? null : edition;
     const { error: refus } = ouverte ? await updateRule(ouverte.id, donnees) : await createRule(donnees);
     if (refus) { notify(refus, 'error'); return false; }
-    notify(ouverte ? 'Alerte modifiée.' : 'Alerte créée.', 'success');
+    notify(ouverte ? 'Votre alerte a été modifiée.' : 'Votre alerte a été créée.', 'success');
     fermer();
     return true;
   };
 
   if (loading) return <p className="phrase">Chargement…</p>;
-  if (error && !rules.length) return <p className="phrase" data-ton="danger">Les alertes n'ont pas pu être lues. Vérifiez la connexion, puis rouvrez cette page.</p>;
+  if (error && !rules.length) return <p className="phrase" data-ton="danger">Nous n’avons pas pu récupérer les alertes. Vérifiez votre connexion, puis rouvrez cette page.</p>;
 
   const visibles = rules.filter((r) => {
     if (gravite !== 'all' && r.severity !== gravite) return false;
@@ -137,7 +137,7 @@ export default function AlertRules({ etablissement }) {
           <p className="phrase">
             {rules.length
               ? "Elles arrivent dans la cloche des personnes choisies."
-              : "Aucune alerte. Exemples : pointage oublié, relevé manquant, stock trop bas."}
+              : "Aucune alerte. Les oublis de pointage, relevés manquants et stocks trop bas apparaîtront ici."}
           </p>
         )}
         <Btn variant="primary" onClick={() => setEdition('neuve')}>Nouvelle alerte</Btn>
@@ -153,7 +153,7 @@ export default function AlertRules({ etablissement }) {
               onBasculer={() => basculer(r.id)}
             />
           ))}
-          {!visibles.length && <p>Aucune alerte ne correspond à ces filtres.</p>}
+          {!visibles.length && <p>Aucune de vos alertes ne correspond à ces filtres.</p>}
         </div>
       )}
 

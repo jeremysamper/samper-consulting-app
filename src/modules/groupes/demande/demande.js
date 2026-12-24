@@ -303,7 +303,7 @@ const motsUtiles = (t) => (t.match(/[a-z]{4,}|\d+/g) || []).some((x) => !MOTS_CR
 export function pourLaBrigade(d) {
   const lignes = [];
   if (LANGUES[d.langue]) lignes.push(`${LANGUE_DU_CLIENT}${LANGUES[d.langue]}`);
-  if (d.surprise) lignes.push("Surprise : ne rien dire avant l'arrivée");
+  if (d.surprise) lignes.push("C’est une surprise. Gardez le secret jusqu’à l’arrivée.");
   if (d.age && d.type === 'anniversaire' && !d.reste.some((r) => r.includes(`${d.age} ans`))) lignes.push(`Pour ses ${d.age} ans`);
   if (d.nbMin && d.nbMax && d.nbMin !== d.nbMax) lignes.push(`Entre ${d.nbMin} et ${d.nbMax} personnes annoncées`);
   // Un menu dit, mais que la maison n'a pas pour ce type de groupe.

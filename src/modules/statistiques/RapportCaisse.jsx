@@ -51,7 +51,7 @@ export default function RapportCaisse({ etablissement }) {
   if (lecture.status === 'error') {
     return (
       <div className="bandeau-alerte" role="alert" data-stat-rapport-caisse="error">
-        <span>Les réglages de la caisse n'ont pas pu être lus.</span>
+        <span>Nous n’avons pas pu récupérer les réglages de la caisse.</span>
         <Btn onClick={() => setTour((n) => n + 1)}>Réessayer</Btn>
       </div>
     );

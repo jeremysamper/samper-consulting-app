@@ -128,7 +128,7 @@ function TeteService({ svc = null, n }) {
       {svc && <b>{SERVICE_META[svc].label}</b>}
       {n > 0
         ? <><strong data-no-translate="">{n}</strong> <span>{n > 1 ? 'couverts' : 'couvert'}</span></>
-        : <span>Aucune réservation</span>}
+        : <span>Vous n’avez aucune réservation.</span>}
     </span>
   );
 }
@@ -269,7 +269,7 @@ export default function VueSemaine({ etablissementId, onDayClick, onOpenResa, re
       {!loading && semaineVide && (
         <div style={{ textAlign: 'center', padding: '48px 24px' }}>
           <div style={{ fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)', fontFamily: 'var(--font)', marginBottom: 6 }}>
-            Aucune réservation cette semaine
+            Vous n’avez aucune réservation cette semaine.
           </div>
           <div style={{ fontSize: 'var(--t2)', color: 'var(--text2)' }}>
             {onNouvelle

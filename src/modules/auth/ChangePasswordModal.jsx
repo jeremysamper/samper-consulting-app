@@ -48,7 +48,7 @@ export default function ChangePasswordModal({ email, onClose }) {
     if (!current) { refuser('Saisissez votre mot de passe actuel.', champActuel); return; }
     const invalid = validateNewPassword(password, confirmation);
     if (invalid) { refuser(invalid, password.length < MIN_PASSWORD_LENGTH ? champNeuf : champConfirmation); return; }
-    if (current === password) { refuser('Le nouveau mot de passe doit être différent de l’ancien.', champNeuf); return; }
+    if (current === password) { refuser('Choisissez un mot de passe différent de l’ancien.', champNeuf); return; }
 
     setLoading(true);
     try {
@@ -57,15 +57,15 @@ export default function ChangePasswordModal({ email, onClose }) {
       } catch (_) {
         // On ne relaie pas le message Supabase ici : la seule cause utile est
         // « ce n'est pas le bon mot de passe actuel ».
-        refuser('Mot de passe actuel incorrect.', champActuel);
+        refuser('Vérifiez le mot de passe actuel.', champActuel);
         return;
       }
 
       await authService.updatePassword(password);
-      notify('Mot de passe mis à jour', 'success');
+      notify('Votre mot de passe a été mis à jour.', 'success');
       if (ouvert.current) onClose();
     } catch (err) {
-      refuser(authErrorMessage(err, 'Impossible de mettre à jour le mot de passe.'), champNeuf);
+      refuser(authErrorMessage(err, 'Nous n’avons pas pu mettre à jour votre mot de passe.'), champNeuf);
     } finally {
       if (ouvert.current) setLoading(false);
     }

@@ -100,7 +100,7 @@ export default function AcceptationDevis({ devis, ctx, dejaAccepte, contexteTaux
           nbPax: Number(devis.nbPax), allergenesIds: [], allergiesNote: '', modifications: '',
           commentaires: `Devis ${devis.numero}`,
         }, champs);
-        if (r.error) { notify(`Le groupe n'a pas été créé : ${r.error} Le devis n'est pas accepté.`, 'error'); return; }
+        if (r.error) { notify(`Le groupe n’a pas été créé : ${r.error} Le devis n’est pas accepté.`, 'error'); return; }
         gid = r.data.id;
       } else if (choix === 'relier') {
         gid = groupeId || null;
@@ -108,11 +108,11 @@ export default function AcceptationDevis({ devis, ctx, dejaAccepte, contexteTaux
         const { champs } = ecritureGroupeDepuisDevis(pourGroupe, { menuDe: ctx.menuDe, groupe });
         if (groupe && Object.keys(champs).length) {
           if (!ctx.canEditGroupes || !ctx.appliquerDevisAuGroupe) {
-            notify("Vous n'avez pas le droit de modifier les groupes : le devis n'est pas accepté.", 'error');
+            notify("Votre rôle ne permet pas de modifier les groupes. Le devis n’a donc pas été accepté.", 'error');
             return;
           }
           const r = await ctx.appliquerDevisAuGroupe(gid, champs);
-          if (r.error) { notify(`Le groupe n'a pas été modifié : ${r.error} Le devis n'est pas accepté.`, 'error'); return; }
+          if (r.error) { notify(`Le groupe n’a pas été modifié : ${r.error} Le devis n’est pas accepté.`, 'error'); return; }
         }
       }
       if (gid) {
@@ -127,7 +127,7 @@ export default function AcceptationDevis({ devis, ctx, dejaAccepte, contexteTaux
           facturation.reload();
         }
       }
-      notify(choix === 'creer' ? 'Devis accepté, groupe ajouté au calendrier.' : (dejaAccepte ? 'Devis relié au groupe.' : 'Devis accepté.'), 'success');
+      notify(choix === 'creer' ? 'Devis accepté, groupe ajouté au calendrier.' : (dejaAccepte ? 'Devis relié au groupe.' : 'Votre devis a été accepté.'), 'success');
       onAccepte?.();
       onFermer();
     } finally {
@@ -147,7 +147,7 @@ export default function AcceptationDevis({ devis, ctx, dejaAccepte, contexteTaux
       ),
     } : null,
     proches.length ? { v: 'relier', label: 'Relier à un groupe déjà au calendrier' } : null,
-    !dejaAccepte ? { v: 'sans', label: 'Accepter sans groupe pour l\'instant', detail: 'Le groupe se relie plus tard, depuis le devis.' } : null,
+    !dejaAccepte ? { v: 'sans', label: 'Accepter sans groupe pour l’instant', detail: 'Vous pourrez associer le groupe plus tard depuis le devis.' } : null,
   ];
 
   return (
@@ -168,8 +168,8 @@ export default function AcceptationDevis({ devis, ctx, dejaAccepte, contexteTaux
           {proposees.length > 0 && (
             <div style={sf.encart('alerte')}>
               {proposees.length > 1
-                ? <><span data-no-translate>{proposees.length}</span> options sans réponse. Retenez-les ici, sinon elles seront refusées.</>
-                : <>Une option sans réponse. Retenez-la ici, sinon elle sera refusée.</>}
+                ? <>Vous avez <span data-no-translate>{proposees.length}</span> options en attente. Cochez celles à garder. Les autres seront refusées.</>
+                : <>Une option attend votre réponse. Sélectionnez-la ici si vous souhaitez la garder. Sinon, elle sera refusée.</>}
             </div>
           )}
           <div>

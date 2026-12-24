@@ -111,7 +111,7 @@ function pageNeutre({ titre, maison, langues }) {
 
 export function pageIntrouvable() {
   return pageNeutre({
-    titre: 'Carte introuvable',
+    titre: 'Nous n’avons pas retrouvé cette carte.',
     langues: [
       { lang: 'fr', titre: 'Cette adresse ne mène à aucune carte.', texte: 'Vérifiez le QR code ou demandez au personnel.' },
       { lang: 'en', titre: 'This address does not lead to any menu.', texte: 'Please check the QR code or ask the staff.' },
@@ -137,7 +137,7 @@ export function pagePanne({ site = null } = {}) {
   return pageNeutre({
     titre: 'Un instant',
     langues: [
-      { lang: 'fr', titre: "La carte n'est pas disponible pour le moment.", texte: 'Réessayez dans quelques instants, ou demandez la carte au personnel.', site, lien: 'Aller sur' },
+      { lang: 'fr', titre: "La carte n’est pas disponible pour le moment.", texte: 'Réessayez dans quelques instants, ou demandez la carte au personnel.', site, lien: 'Aller sur' },
       { lang: 'en', titre: 'The menu is not available at the moment.', texte: 'Please try again in a few moments, or ask the staff for the menu.', site, lien: 'Go to' },
       { lang: 'de', titre: 'Die Karte ist im Moment nicht verfügbar.', texte: 'Bitte versuchen Sie es in wenigen Augenblicken erneut oder fragen Sie das Personal.', site, lien: 'Weiter zu' },
     ],

@@ -43,7 +43,7 @@ export default function FeuilleCommande({ lignes, actifId, onRegler, onRecrire, 
       <div className="bandes">
         {lignes.length === 0 && (
           <div className="commande-vide">
-            <p>Rien à commander pour l'instant</p>
+            <p>Vous n’avez rien à commander pour le moment.</p>
             <p className="phrase">Touchez les produits de la carte, ou écrivez-les : un produit et sa quantité.</p>
           </div>
         )}

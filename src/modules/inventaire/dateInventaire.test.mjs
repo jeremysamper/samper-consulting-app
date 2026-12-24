@@ -53,5 +53,5 @@ test('C3 : la date posée par la base est prise, seulement avec les règles du l
 });
 
 test('C6 : la phrase dit la date posée, au format suisse', () => {
-  assert.equal(phraseDatePosee('2026-12-01'), "La date de l'inventaire devient le 01.12.2026, jour du premier comptage. Vous pouvez la changer.");
+  assert.equal(phraseDatePosee('2026-12-01'), 'La date de l’inventaire devient le 01.12.2026, jour du premier comptage. Vous pouvez la changer.');
 });

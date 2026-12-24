@@ -93,7 +93,7 @@ test('écriture : une mise à jour que la RLS filtre (aucune ligne rendue) est u
 test('messageErreur : catégorie qui sert, code de TVA inconnu, droits', () => {
   assert.match(messageErreur({ code: '23503' }), /désactivez/);
   assert.equal(messageErreur({ code: '23514', message: 'Code de TVA inconnu : XX' }), 'Code de TVA inconnu : XX');
-  assert.match(messageErreur({ code: '23514', message: 'new row violates check constraint' }), /refusée/);
+  assert.match(messageErreur({ code: '23514', message: 'new row violates check constraint' }), /n’a pas été acceptée/);
   assert.match(messageErreur({ code: '42501', message: 'row-level security' }), /droits/);
 });
 

@@ -83,13 +83,13 @@ export default function FenetreNote({ note, etabId, userId, gere, onClose, onEcr
     if (!ouvertRef.current) {
       // Fenêtre fermée pendant l'écriture : son issue arrive en message, qui
       // nomme la note par son montant.
-      if (error) notify(`La note de CHF ${chf(valeur)} n'a pas été enregistrée. ${messageNote(error)}`, 'error');
-      else notify(`Note de CHF ${chf(valeur)} enregistrée.`, 'success');
+      if (error) notify(`La note de CHF ${chf(valeur)} n’a pas été enregistrée. ${messageNote(error)}`, 'error');
+      else notify(`Votre note de CHF ${chf(valeur)} a été enregistrée.`, 'success');
       return;
     }
     setEnCours(false);
     if (error) { setErreur(messageNote(error)); return; }
-    notify(nouvelle ? "Note enregistrée. En attente de traitement." : 'Note enregistrée.', 'success');
+    notify(nouvelle ? "Note enregistrée. En attente de traitement." : 'Votre note a été enregistrée.', 'success');
     onClose();
   };
 
@@ -101,7 +101,7 @@ export default function FenetreNote({ note, etabId, userId, gere, onClose, onEcr
     const { error } = await changerStatut(note, versTraitee ? STATUT_TRAITE : STATUT_A_TRAITER);
     onEcrit?.();
     if (!ouvertRef.current) {
-      if (error) notify(`La note de CHF ${chf(note.montant)} n'a pas changé de section. ${messageNote(error)}`, 'error');
+      if (error) notify(`La note de CHF ${chf(note.montant)} n’a pas changé de section. ${messageNote(error)}`, 'error');
       return;
     }
     setEnCours(false);
@@ -118,14 +118,14 @@ export default function FenetreNote({ note, etabId, userId, gere, onClose, onEcr
     const { error } = await supprimerNote(note);
     onEcrit?.();
     if (!ouvertRef.current) {
-      if (error) notify(`La note de CHF ${chf(note.montant)} n'a pas été supprimée. ${messageNote(error)}`, 'error');
-      else notify(`Note de CHF ${chf(note.montant)} supprimée.`, 'success');
+      if (error) notify(`La note de CHF ${chf(note.montant)} n’a pas été supprimée. ${messageNote(error)}`, 'error');
+      else notify(`Votre note de CHF ${chf(note.montant)} a été supprimée.`, 'success');
       return;
     }
     setEnCours(false);
     setConfirmeSuppr(false);
     if (error) { setErreur(messageNote(error)); return; }
-    notify('Note supprimée.', 'success');
+    notify('Votre note a été supprimée.', 'success');
     onClose();
   };
 
@@ -175,7 +175,7 @@ export default function FenetreNote({ note, etabId, userId, gere, onClose, onEcr
               <img src={image} alt="Photo du ticket" style={s.photo} />
             </a>
           ) : (
-            <div style={s.tuile}>{image === undefined ? 'Chargement de la photo…' : "La photo n'a pas pu être affichée."}</div>
+            <div style={s.tuile}>{image === undefined ? 'Nous chargeons la photo…' : "Nous n’avons pas pu afficher la photo."}</div>
           )}
           {!lectureSeule && (
             <div style={s.photoActions}>
@@ -185,7 +185,7 @@ export default function FenetreNote({ note, etabId, userId, gere, onClose, onEcr
           )}
         </div>
       ) : lectureSeule ? (
-        <div style={s.tuile}>Aucune photo pour ce ticket.</div>
+        <div style={s.tuile}>Vous n’avez aucune photo pour ce ticket.</div>
       ) : (
         <button type="button" style={s.prendre} onClick={() => inputRef.current?.click()} disabled={enCours}>
           <Camera size={26} strokeWidth={1.75} aria-hidden="true" />

@@ -40,7 +40,7 @@ export const QUESTIONS = [
   {
     id: 'cout_personnel',
     libelle: 'Coût du personnel',
-    detail: "Coût estimé et part du chiffre d'affaires, par semaine",
+    detail: "Coût estimé et part du chiffre d’affaires, par semaine",
     demande: {
       periode: 'mois', pas: 'semaine', comparaison: 'precedente',
       chiffres: ['comptabilite.personnel', 'comptabilite.personnel_pct'],

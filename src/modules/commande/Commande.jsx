@@ -185,7 +185,7 @@ const Commande = ({ user, etablissement }) => {
     e.preventDefault();
     const lues = lireLignes(texte);
     if (lues.length) { ajouter(lues); return; }
-    if (texte.trim()) direAuChamp('Il manque le nom du produit.');
+    if (texte.trim()) direAuChamp('Indiquez le nom du produit.');
     champ.current?.focus();
   };
   const choisirProposition = (produit) => {
@@ -196,7 +196,7 @@ const Commande = ({ user, etablissement }) => {
     if (!ecrit.trim()) { onRetirer(ligne); return; }
     const changements = corriger(lire(), etabId, ligne, ecrit, trouver);
     if (changements?.length) changer(changements);
-    else if (!changements) dire('Il manque le nom du produit.');
+    else if (!changements) dire('Indiquez le nom du produit.');
   };
 
   // ── Au téléphone : la carte ou la feuille ──
@@ -239,7 +239,7 @@ const Commande = ({ user, etablissement }) => {
     const tete = `Commande du ${jour}${etablissement?.nom ? ', ' + etablissement.nom : ''}`;
     const blocs = parRayon(commande).map(g => [g.categorie, ...g.items.map(l => `${ecrireQuantite(l.quantite, uniteDe(l))} ${l.nom}`.trim())].join('\n'));
     try { await navigator.clipboard.writeText([tete, ...blocs].join('\n\n')); notifyLegacy('La liste est copiée.', 'success'); }
-    catch { notifyLegacy('La liste n\'a pas pu être copiée.', 'error'); }
+    catch { notifyLegacy('Nous n’avons pas pu copier la liste.', 'error'); }
   };
   const viderCommande = () => {
     dire('La commande est vide.', changer(vider(lire())));
@@ -250,7 +250,7 @@ const Commande = ({ user, etablissement }) => {
   if (statut === 'error') {
     return (
       <div className="bandeau-alerte">
-        <span>La commande n'a pas pu être lue.</span>
+        <span>Nous n’avons pas pu récupérer la commande.</span>
         <Btn onClick={relancer}>Réessayer</Btn>
       </div>
     );
@@ -304,13 +304,13 @@ const Commande = ({ user, etablissement }) => {
             </div>
             {liste !== FONDS && fiches.status === 'error' ? (
               <div className="bandeau-alerte">
-                <span>Les fiches n'ont pas pu être lues.</span>
+                <span>Nous n’avons pas pu récupérer les fiches.</span>
                 <Btn onClick={() => setEssaiFiches(n => n + 1)}>Réessayer</Btn>
               </div>
             ) : !besoins ? (
-              <p className="phrase">Chargement des fiches…</p>
+              <p className="phrase">Nous chargeons les fiches…</p>
             ) : besoins.groupes.length === 0 ? (
-              <p className="phrase">Aucun plat sur cette carte.</p>
+              <p className="phrase">Vous n’avez pas encore ajouté de plat à cette carte.</p>
             ) : liste === FONDS || tri === 'rayon' ? (
               <ProduitsParRayon rayons={rayons} {...suiteTouches} />
             ) : (

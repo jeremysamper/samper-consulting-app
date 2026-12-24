@@ -28,7 +28,7 @@ export default function SectionSpaEmails({ user, etablissement }) {
         onRecharger={chargerEtat}
         consultant={user?.role === 'consultant'}
       />
-      {(status === 'absent' || clients.status === 'absent') && <Encart ton="alerte">Cette partie n'est pas encore activée.</Encart>}
+      {(status === 'absent' || clients.status === 'absent') && <Encart ton="alerte">Vous n’avez pas encore accès à cette fonction.</Encart>}
       {status === 'loading' && <p className="spa-note">Chargement…</p>}
       {status !== 'loading' && status !== 'absent' && clients.status !== 'absent' && (
         <Anniversaires

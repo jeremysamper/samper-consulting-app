@@ -118,7 +118,7 @@ export default function SejourOccupants({ sejour: s, chambre, hote, hotes, occup
 
   const enregistrer = async () => {
     setErreur('');
-    if (!`${f.prenom}${f.nom}`.trim()) { setErreur('Le nom ou le prénom est obligatoire.'); return; }
+    if (!`${f.prenom}${f.nom}`.trim()) { setErreur('Indiquez au moins le nom ou le prénom.'); return; }
     if (f.arrivee < s.arrivee || f.depart > s.depart || f.depart <= f.arrivee) { setErreur('Les dates de la personne doivent rester dans celles du séjour.'); return; }
     setEnCours(true);
     const valeurs = {
@@ -130,7 +130,7 @@ export default function SejourOccupants({ sejour: s, chambre, hote, hotes, occup
     const res = form.occupant ? await occupants.modifier(form.occupant.id, valeurs) : await occupants.inserer(valeurs);
     setEnCours(false);
     if (res.error) { setErreur(res.error); return; }
-    notify(form.occupant ? 'Personne modifiée.' : 'Personne ajoutée au registre.', 'success');
+    notify(form.occupant ? 'La personne a été modifiée.' : 'Personne ajoutée au registre.', 'success');
     setForm(null);
   };
 
@@ -153,7 +153,7 @@ export default function SejourOccupants({ sejour: s, chambre, hote, hotes, occup
         occupants: liste.map((o) => ({ ...o })),
       }, { etablissement, filename: `bulletin-${(s.nomHote || 'sejour').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${s.arrivee}.pdf` });
     } catch (e) {
-      setErreur(e?.message || 'Impression impossible.');
+      setErreur(e?.message || 'Nous n’avons pas pu lancer l’impression.');
     }
   };
 
@@ -174,7 +174,7 @@ export default function SejourOccupants({ sejour: s, chambre, hote, hotes, occup
       largeur={620}
       pied={form ? (aRetirer ? (
         <>
-          <p className="phrase" data-ton="danger" style={{ marginRight: 'auto' }}>Retirer du registre ?</p>
+          <p className="phrase" data-ton="danger" style={{ marginRight: 'auto' }}>Voulez-vous retirer du registre ?</p>
           <Btn onClick={() => setARetirer(false)}>Annuler</Btn>
           <Btn variant="danger" onClick={() => supprimer(form.occupant)}>Retirer</Btn>
         </>
@@ -191,14 +191,14 @@ export default function SejourOccupants({ sejour: s, chambre, hote, hotes, occup
         </>
       ) : (
         <>
-          {mesOccupants.length > 0 && <Btn style={{ marginRight: 'auto' }} onClick={() => bulletin(mesOccupants)}>Bulletins d'arrivée</Btn>}
+          {mesOccupants.length > 0 && <Btn style={{ marginRight: 'auto' }} onClick={() => bulletin(mesOccupants)}>Bulletins d’arrivée</Btn>}
           {peutGerer && <Btn variant="primary" onClick={() => ouvrir(null)}>Ajouter une personne</Btn>}
         </>
       )}
     >
       {!form && reprise && (
         <>
-          <p className="phrase">Vérifiez la pièce d'identité de chaque personne avant d'enregistrer.</p>
+          <p className="phrase">Vérifiez la pièce d’identité de chaque personne avant d’enregistrer.</p>
           {aReprendre.length === 0 && <p className="phrase">Toutes les personnes du dernier séjour sont inscrites.</p>}
           <div className="cases cases--une">
             {aReprendre.map((o) => (
@@ -214,7 +214,7 @@ export default function SejourOccupants({ sejour: s, chambre, hote, hotes, occup
           {tronque && <p className="phrase" data-ton="danger">Le registre est trop long pour être lu en entier. Vérifiez les chiffres.</p>}
         </>
       )}
-      {!form && !reprise && mesOccupants.length === 0 && <p className="phrase">Personne n'est encore inscrite au registre pour ce séjour.</p>}
+      {!form && !reprise && mesOccupants.length === 0 && <p className="phrase">Personne n’est encore inscrite au registre pour ce séjour.</p>}
       {!form && !reprise && mesOccupants.length > 0 && (
         <div className="fenetre-bandes">
           <div className="bandes">
@@ -231,7 +231,7 @@ export default function SejourOccupants({ sejour: s, chambre, hote, hotes, occup
                   </>
                 )}
                 geste={(
-                  <button type="button" className="picto" onClick={() => bulletin([o])} aria-label="Bulletin d'arrivée" title="Bulletin d'arrivée">
+                  <button type="button" className="picto" onClick={() => bulletin([o])} aria-label="Bulletin d’arrivée" title="Bulletin d’arrivée">
                     <Printer size={18} strokeWidth={1.75} aria-hidden="true" />
                   </button>
                 )}

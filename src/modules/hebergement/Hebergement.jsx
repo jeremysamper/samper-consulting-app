@@ -134,7 +134,7 @@ export default function Hebergement({ user, etablissement }) {
       reservations: reservations.rows.filter((r) => !dejaLies.has(r.id) && autour(r.dateService) && r.statut !== 'annulee').slice(0, 100).map((r) => ({ id: r.id, libelle: libelleReservation(r) })),
       groupes: groupes.rows.filter((g) => !dejaLies.has(g.id) && !g.annule && autour(g.dateEvenement)).slice(0, 100).map((g) => ({ id: g.id, libelle: libelleGroupe(g) })),
       onLier: async (type, cibleId) => { const r = await liens.inserer({ sejour_id: s.id, type, cible_id: cibleId }); if (r.error) notify(r.error, 'error'); else notify(type === 'groupe' ? 'Groupe relié au séjour.' : 'Réservation reliée au séjour.', 'success'); },
-      onDetacher: async (l) => { const r = await liens.supprimer(l.id); if (r.error) notify(r.error, 'error'); else notify('Lien retiré.', 'success'); },
+      onDetacher: async (l) => { const r = await liens.supprimer(l.id); if (r.error) notify(r.error, 'error'); else notify('Le lien a été retiré.', 'success'); },
     };
   };
 
@@ -226,7 +226,7 @@ export default function Hebergement({ user, etablissement }) {
     if (groupeId && crees.length) {
       const resLiens = await liens.insererPlusieurs(crees.map((x) => ({ sejour_id: x.id, type: 'groupe', cible_id: groupeId })));
       if (resLiens.error) {
-        notify('Les séjours sont créés. Le lien au groupe n\'a pas pu être posé : reliez-le depuis une fiche.', 'warning');
+        notify('Les séjours sont créés. Le lien au groupe n’a pas pu être posé : reliez-le depuis une fiche.', 'warning');
         return { error: null };
       }
     }
@@ -235,7 +235,7 @@ export default function Hebergement({ user, etablissement }) {
   };
   const affecter = async (s, chambreId) => {
     const res = await sejours.modifier(s.id, { chambre_id: chambreId });
-    if (!res.error) notify(chambreId ? 'Chambre affectée.' : 'Chambre retirée.', 'success');
+    if (!res.error) notify(chambreId ? 'La chambre a été affectée.' : 'La chambre a été retirée.', 'success');
     return res;
   };
   const changerStatut = async (s, statut) => {
@@ -254,7 +254,7 @@ export default function Hebergement({ user, etablissement }) {
     if (chambre && chambre.statutMenage !== 'a_faire') {
       const resChambre = await chambres.modifier(chambre.id, { statut_menage: 'a_faire' });
       if (resChambre.error) {
-        notify(`Check-out fait, mais la chambre n'a pas pu être remise à faire. ${resChambre.error}`, 'warning');
+        notify(`Départ enregistré. La chambre n’est pas repassée en « À faire ». ${resChambre.error}`, 'warning');
         return { error: null };
       }
     }
@@ -265,7 +265,7 @@ export default function Hebergement({ user, etablissement }) {
   const tuiles = [
     {
       id: 'aujourdhui', libelle: 'Aujourd\'hui', Icone: LayoutDashboard,
-      etat: enNombre(points.length, 'point à traiter', 'points à traiter', 'Rien à traiter'),
+      etat: enNombre(points.length, 'point à traiter', 'points à traiter', 'Vous n’avez rien à traiter.'),
       onClick: () => setEcran('aujourdhui'),
     },
     {
@@ -273,17 +273,17 @@ export default function Hebergement({ user, etablissement }) {
       etat: <><span>{cpt.occupees}</span> <span>sur</span> <span>{cpt.total}</span> <span>{cpt.occupees > 1 ? 'occupées ce soir' : 'occupée ce soir'}</span></>,
       onClick: () => setEcran('chambres'),
     },
-    { id: 'arrivees', libelle: 'Arrivées du jour', Icone: LogIn, etat: enNombre(arrivees.length, 'séjour', 'séjours', 'Aucune arrivée'), onClick: () => setEcran('arrivees') },
-    { id: 'departs', libelle: 'Départs du jour', Icone: LogOut, etat: enNombre(departs.length, 'séjour', 'séjours', 'Aucun départ'), onClick: () => setEcran('departs') },
+    { id: 'arrivees', libelle: 'Arrivées du jour', Icone: LogIn, etat: enNombre(arrivees.length, 'séjour', 'séjours', 'Vous n’avez aucune arrivée.'), onClick: () => setEcran('arrivees') },
+    { id: 'departs', libelle: 'Départs du jour', Icone: LogOut, etat: enNombre(departs.length, 'séjour', 'séjours', 'Vous n’avez aucun départ.'), onClick: () => setEcran('departs') },
     {
       id: 'en_maison', libelle: 'En maison', Icone: BedDouble,
-      etat: <>{enNombre(presents.length, 'séjour', 'séjours', 'Aucun séjour')}, {enNombre(couverts, 'couvert petit-déjeuner demain', 'couverts petit-déjeuner demain', 'aucun petit-déjeuner demain')}</>,
+      etat: <>{enNombre(presents.length, 'séjour', 'séjours', 'Vous n’avez aucun séjour.')}{presents.length ? (couverts ? ', ' : '. ') : ' '}{enNombre(couverts, 'couvert petit-déjeuner demain', 'couverts petit-déjeuner demain', 'Vous n’avez aucun petit-déjeuner demain.')}</>,
       onClick: () => setEcran('en_maison'),
     },
     // Lot 16 du panel : les quatorze prochaines nuits de toutes les chambres.
     { id: 'plan', libelle: 'Plan d\'occupation', Icone: CalendarRange, etat: <span>Quatorze prochaines nuits</span>, onClick: () => setEcran('plan') },
     { id: 'nouveau', libelle: 'Nouveau séjour', Icone: Plus, visible: peutGerer, onClick: () => setForm({ sejour: null }) },
-    { id: 'hotes', libelle: 'Hôtes', Icone: Users, etat: enNombre(hotes.rows.filter((x) => !x.archive).length, 'fiche', 'fiches', 'Aucun hôte'), onClick: () => setEcran('hotes') },
+    { id: 'hotes', libelle: 'Hôtes', Icone: Users, etat: enNombre(hotes.rows.filter((x) => !x.archive).length, 'fiche', 'fiches', 'Vous n’avez aucun hôte.'), onClick: () => setEcran('hotes') },
     { id: 'registre', libelle: 'Registre et statistiques', Icone: BookOpen, visible: direction, etat: <span>Nuitées, HESTA, taxes du mois</span>, onClick: () => setEcran('registre') },
     {
       id: 'tickets', libelle: 'Tickets à porter', Icone: Receipt,
@@ -319,12 +319,12 @@ export default function Hebergement({ user, etablissement }) {
   };
   const leverVigilance = async (v, motif) => {
     const res = await vigilances.modifier(v.id, { statut: 'levee', motif_levee: motif });
-    if (!res.error) notify('Vigilance levée.', 'success');
+    if (!res.error) notify('La vigilance a été levée.', 'success');
     return res;
   };
   const changerAllergies = async (s, etat) => {
     const res = await sejours.modifier(s.id, { allergies_etat: etat });
-    if (!res.error) notify(etat === 'aucune' ? 'Aucune allergie : c\'est noté.' : etat === 'refus' ? 'Refus de répondre : c\'est noté.' :'Allergies déclarées : écrivez chacune en vigilance.', 'success');
+    if (!res.error) notify(etat === 'aucune' ? 'Nous avons bien noté qu’aucune allergie n’a été signalée.' : etat === 'refus' ? 'Nous avons bien noté que la personne ne souhaite pas répondre.' :'Allergies déclarées : écrivez chacune en vigilance.', 'success');
     return res;
   };
   const vigilancesFenetre = vigForm || vigLever;
@@ -355,16 +355,16 @@ export default function Hebergement({ user, etablissement }) {
   const ficheChambreDims = ficheChambre ? dims.find((d) => d.chambre.id === ficheChambre.id) || null : null;
 
   const etatLecture = sejours.status === 'absent' || chambres.status === 'absent'
-    ? 'Le socle hôtel n\'est pas encore activé sur la base de données.'
-    : sejours.status === 'error' ? 'Les séjours n\'ont pas pu être lus. Nouvel essai en cours…'
-      : chambres.status === 'error' ? 'Les chambres n\'ont pas pu être lues. Nouvel essai en cours…' : null;
+    ? 'Le socle hôtel n’est pas encore activé sur la base de données.'
+    : sejours.status === 'error' ? 'Nous n’avons pas pu récupérer les séjours. Nouvel essai en cours…'
+      : chambres.status === 'error' ? 'Vos chambres sont indisponibles. Nous réessayons…' : null;
   // Lot 16 du panel : le plan ne se dessine que sur une lecture réussie des
   // chambres et des séjours (une lecture en échec ne se lit jamais « libre »).
   const planPret = chambres.status === 'ready' && sejours.status === 'ready';
 
   return (
     <section className="hebergement" style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0, maxWidth: '100%' }}>
-      {!etabId && <Vide>Aucun établissement sélectionné.</Vide>}
+      {!etabId && <Vide>Choisissez un établissement pour continuer.</Vide>}
 
       {etabId && ecran === ECRAN_ACCUEIL && (
         <PageHotel>
@@ -373,12 +373,12 @@ export default function Hebergement({ user, etablissement }) {
             <BandeCouleurs data-hotel-couleurs="">
               <CarteCouleur
                 ton="soleil" titre="Arrivées" sous="Sept prochains jours" valeur={arriveesSemaine} unite={arriveesSemaine > 1 ? 'arrivées' : 'arrivée'}
-                vide={arriveesSemaine ? null : 'Aucune arrivée dans les sept prochains jours.'}
+                vide={arriveesSemaine ? null : 'Vous n’avez aucune arrivée dans les sept prochains jours.'}
                 barres={{ valeurs: arriveesParJour, libelles: semaine.map((d) => jourAbrege(d, aujourdhui)), fort: 0 }}
                 onOuvrir={() => setEcran('arrivees')} libelleOuvrir="Ouvrir les arrivées"
               />
               <CarteCouleur
-                titre="Départs du jour" vide={departs.length ? null : 'Aucun départ aujourd\'hui.'} onOuvrir={() => setEcran('departs')} libelleOuvrir="Ouvrir les départs"
+                titre="Départs du jour" vide={departs.length ? null : 'Vous n’avez pas de départ prévu aujourd’hui.'} onOuvrir={() => setEcran('departs')} libelleOuvrir="Ouvrir les départs"
                 lignes={departs.slice(0, 4).map((s) => ({
                   id: s.id, titre: <span data-no-translate>{s.nomHote}</span>,
                   detail: chambreDe(s) ? <><span>Chambre</span> <span data-no-translate>{chambreDe(s).numero}</span></> : <span>Sans chambre</span>,
@@ -404,7 +404,7 @@ export default function Hebergement({ user, etablissement }) {
       {etabId && ecran !== ECRAN_ACCUEIL && (
         <EcranTache
           titre={TITRES[ecran] || ''}
-          etat={ecran === 'en_maison' ? enNombre(couverts, 'couvert petit-déjeuner demain', 'couverts petit-déjeuner demain', 'Aucun petit-déjeuner demain') : null}
+          etat={ecran === 'en_maison' ? enNombre(couverts, 'couvert petit-déjeuner demain', 'couverts petit-déjeuner demain', 'Vous n’avez aucun petit-déjeuner demain.') : null}
           onRetour={retourAccueil}
           actions={peutGerer && !['hotes', 'tarifs', 'registre', 'tickets'].includes(ecran) ? (
             <Btn variant="primary" onClick={() => setForm({ sejour: null })} style={{ minHeight: 48, padding: '10px 16px', fontSize: 14 }}>
@@ -417,7 +417,7 @@ export default function Hebergement({ user, etablissement }) {
 
       {etabId && ecran === 'arrivees' && (
         <>
-          {listeDe(arrivees, 'Aucune arrivée aujourd\'hui.')}
+          {listeDe(arrivees, 'Vous n’avez pas d’arrivée prévue aujourd’hui.')}
           {prochains.length > 0 && (
             <>
               <div style={h.sousTitre}>Prochaines arrivées</div>
@@ -448,7 +448,7 @@ export default function Hebergement({ user, etablissement }) {
           etatLecture={planPret ? null : (etatLecture || 'Chargement…')}
         />
       )}
-      {etabId && ecran === 'departs' && listeDe(departs, 'Aucun départ aujourd\'hui.')}
+      {etabId && ecran === 'departs' && listeDe(departs, 'Vous n’avez pas de départ prévu aujourd’hui.')}
       {etabId && ecran === 'plan' && (planPret ? (
         <PlanOccupation
           chambres={trierChambres(chambres.rows)} sejours={sejours.rows} aujourdhui={aujourdhui} peutGerer={peutGerer}
@@ -459,7 +459,7 @@ export default function Hebergement({ user, etablissement }) {
       {etabId && ecran === 'tickets' && avecCaisse && (
         <TicketsAPorter etabId={etabId} tickets={ticketsAPorter} onPorte={lignes.reload} />
       )}
-      {etabId && ecran === 'en_maison' && listeDe(presents, 'Personne en maison pour l\'instant.')}
+      {etabId && ecran === 'en_maison' && listeDe(presents, 'Vous n’avez pas d’hôte sur place pour le moment.')}
       {/* La liste des chambres à créer et modifier reste dans la page des
           réglages (section 'hebergement_chambres') ; l'écran « chambres » est
           la grille du cockpit. */}

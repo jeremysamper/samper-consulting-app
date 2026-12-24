@@ -48,7 +48,7 @@ export default function ClientsResa({ etablissementId, canEdit, peutEffacer = fa
   const charger = useCallback(async () => {
     if (!etablissementId) return;
     const lecture = lectures.lancer(etablissementId);
-    const res = await clients.list().catch(() => ({ data: null, error: 'Erreur technique. Réessayez.' }));
+    const res = await clients.list().catch(() => ({ data: null, error: 'Nous avons rencontré un problème technique. Réessayez dans un instant.' }));
     if (res.error) {
       if (!lecture.signalerEchec()) return;
       if (afficheRef.current) setNonActualise(true); else setErreur(res.error);
@@ -108,15 +108,15 @@ export default function ClientsResa({ etablissementId, canEdit, peutEffacer = fa
 
       {nonActualise && <BandeauNonActualise onRetry={charger} />}
       {erreur && <p className="phrase" data-ton="danger" role="alert">{erreur}</p>}
-      {liste === null && !erreur && <p className="phrase">Chargement des clients…</p>}
+      {liste === null && !erreur && <p className="phrase">Nous récupérons votre liste de clients…</p>}
 
       {liste !== null && (
         <div className="bandes">
           {visibles.length === 0 && (
             <p>
               {(liste || []).length === 0
-                ? 'Aucun client. Une réservation avec un e-mail ou un téléphone crée une fiche.'
-                : 'Aucun client trouvé. Essayez un autre mot ou un autre filtre.'}
+                ? 'Ajoutez un e-mail ou un téléphone à la réservation. Jouanet créera la fiche client.'
+                : 'Nous n’avons trouvé aucun client. Essayez un autre mot ou un autre filtre.'}
             </p>
           )}
           {visibles.map((c) => (

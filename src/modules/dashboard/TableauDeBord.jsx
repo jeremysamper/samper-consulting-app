@@ -177,7 +177,7 @@ export default function TableauDeBord({ user, etablissement, setPage }) {
     // Pointage à la borne seulement : le bouton le dit au lieu de pointer.
     if (maison.pointage.borneSeulement) { setErreurPointage(MESSAGE_BORNE); notify(MESSAGE_BORNE, 'info'); return; }
     const bridge = dbService.getBridge();
-    if (!bridge?.db) { setErreurPointage('Connexion à la base indisponible.'); return; }
+    if (!bridge?.db) { setErreurPointage('Nous n’arrivons pas à joindre la base de données pour le moment.'); return; }
     const rappel = type === 'depart' ? confirmationDepart(shift, zurichNowMinutes()) : null;
     if (!(await confirmation.demander({ type, nom: monNom, rappel }))) return;
     const champ = type === 'arrivee' ? 'pointageDebut' : 'pointageFin';
@@ -194,13 +194,13 @@ export default function TableauDeBord({ user, etablissement, setPage }) {
       if (res.mode === 'online') {
         const confirme = bridge.db.mapShiftFromDB(res.row);
         d.remplacerShift(confirme);
-        notify(type === 'arrivee' ? `Arrivée pointée à ${confirme.pointageDebut}.` : `Départ pointé à ${confirme.pointageFin}. Bonne fin de journée !`, 'success');
+        notify(type === 'arrivee' ? `Vous avez pointé votre arrivée à ${confirme.pointageDebut}.` : `Vous avez pointé votre départ à ${confirme.pointageFin}. Bonne fin de journée !`, 'success');
       } else {
-        notify('Pointage enregistré : il sera envoyé au retour du réseau.', 'warning');
+        notify('Votre pointage est enregistré. Il sera envoyé dès que la connexion reviendra.', 'warning');
       }
     } catch (err) {
       d.remplacerShift(shift);
-      const refus = estRefusBorne(err) ? MESSAGE_BORNE : `Pointage refusé. ${messageErreur(err, 'pointage')}`;
+      const refus = estRefusBorne(err) ? MESSAGE_BORNE : `Nous n’avons pas pu accepter votre pointage. ${messageErreur(err, 'pointage')}`;
       setErreurPointage(refus);
       notify(refus, 'error');
     } finally {
@@ -214,7 +214,7 @@ export default function TableauDeBord({ user, etablissement, setPage }) {
     setErreurPointage('');
     if (maison.pointage.borneSeulement) { setErreurPointage(MESSAGE_BORNE); notify(MESSAGE_BORNE, 'info'); return; }
     const bridge = dbService.getBridge();
-    if (!bridge?.db) { setErreurPointage('Connexion à la base indisponible.'); return; }
+    if (!bridge?.db) { setErreurPointage('Nous n’arrivons pas à joindre la base de données pour le moment.'); return; }
     const rappel = confirmationHorsPlanning(mesShifts, zurichNowMinutes());
     if (!(await confirmation.demander({ type: 'horsPlanning', nom: monNom, rappel }))) return;
     const provisoire = horaireHorsPlanning({ etablissementId: etabId, userId: user?.id, date: aujourdhui });
@@ -225,13 +225,13 @@ export default function TableauDeBord({ user, etablissement, setPage }) {
       if (res.mode === 'online') {
         const confirme = bridge.db.mapShiftFromDB(res.row);
         d.remplacerShift(confirme);
-        notify(`Arrivée pointée à ${confirme.pointageDebut}. Ajoutée au planning.`, 'success');
+        notify(`Vous avez pointé votre arrivée à ${confirme.pointageDebut}. Nous l’avons ajoutée au planning.`, 'success');
       } else {
-        notify('Pointage enregistré : il sera envoyé au retour du réseau.', 'warning');
+        notify('Votre pointage est enregistré. Il sera envoyé dès que la connexion reviendra.', 'warning');
       }
     } catch (err) {
       d.retirerShift(provisoire.id);
-      const refus = estRefusBorne(err) ? MESSAGE_BORNE : `Pointage refusé. ${messageErreur(err, 'pointage')}`;
+      const refus = estRefusBorne(err) ? MESSAGE_BORNE : `Nous n’avons pas pu accepter votre pointage. ${messageErreur(err, 'pointage')}`;
       setErreurPointage(refus);
       notify(refus, 'error');
     } finally {
@@ -245,10 +245,10 @@ export default function TableauDeBord({ user, etablissement, setPage }) {
     try {
       await bridge.db.setConsultantMessage(etabId, texte, user.id);
       d.maj('message', { message: texte, updatedBy: user.id, updatedAt: new Date().toISOString() });
-      notify(texte ? 'Message publié pour toute l\'équipe.' : 'Message retiré.', 'success');
+      notify(texte ? 'Toute l’équipe peut maintenant lire votre message.' : 'Votre message a été retiré.', 'success');
       return true;
     } catch (err) {
-      notify(`Le message n'a pas pu être publié. ${messageErreur(err, 'tableau de bord')}`, 'error');
+      notify(`Nous n’avons pas pu publier le message. ${messageErreur(err, 'tableau de bord')}`, 'error');
       return false;
     }
   }
@@ -331,7 +331,7 @@ export default function TableauDeBord({ user, etablissement, setPage }) {
     // un comptage en cours n'entre jamais dans le stock. Sans aucun inventaire
     // validé, la tuile le dit.
     aucunValide: !derniers.length,
-    detail: !plusAncien ? 'Aucun inventaire validé'
+    detail: !plusAncien ? 'Vous n’avez pas encore d’inventaire validé.'
       : derniers.length > 1 ? `${derniers.length} zones, la plus ancienne au ${new Date(`${plusAncien.date}T12:00:00`).toLocaleDateString('fr-CH')}`
         : `Au ${new Date(`${plusAncien.date}T12:00:00`).toLocaleDateString('fr-CH')}`,
   };
@@ -426,7 +426,7 @@ export default function TableauDeBord({ user, etablissement, setPage }) {
       {enEchec && <div className="tdb-marge"><BandeauNonActualise onRetry={d.recharger} /></div>}
 
       {!d.pret ? (
-        <p className="tdb-marge" style={s.chargement} aria-live="polite">Chargement du tableau de bord…</p>
+        <p className="tdb-marge" style={s.chargement} aria-live="polite">Nous chargeons le tableau de bord…</p>
       ) : (
         <GrilleWidgets
           t={t}

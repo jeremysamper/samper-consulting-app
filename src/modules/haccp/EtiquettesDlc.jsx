@@ -128,7 +128,7 @@ const messageErreurPerso = (err) => {
   if (err?.code === '42501' || /row.level security/i.test(err?.message || '')) {
     return 'Votre rôle ne permet pas cette action.';
   }
-  return 'Enregistrement impossible. Réessayez.';
+  return 'Vos modifications n’ont pas été enregistrées. Réessayez dans un instant.';
 };
 
 const EtiquettesDlc = ({ etabId, legacySB, user }) => {
@@ -395,7 +395,7 @@ const EtiquettesDlc = ({ etabId, legacySB, user }) => {
   // l'écran courant ne montre pas : on demande confirmation dès qu'il y en a.
   const viderLot = () => {
     if (lotMultiMode && !confirmLegacy(
-      `Vider le lot entier ?\n\n${compteurs.nbEtiquettes} étiquettes réparties sur ${compteurs.parMode.length} modes seront désélectionnées.`,
+      `Vider le lot ?\n\nVous désélectionnerez ${compteurs.nbEtiquettes} étiquettes dans ${compteurs.parMode.length} modes.`,
     )) return;
     setLots(lotsVides());
   };
@@ -430,7 +430,7 @@ const EtiquettesDlc = ({ etabId, legacySB, user }) => {
         for (let i = 0; i < n; i += 1) etiquettes.push({ lignes });
       });
     });
-    if (!etiquettes.length) { notifyLegacy('Aucune étiquette à générer.', 'warning'); return; }
+    if (!etiquettes.length) { notifyLegacy('Vous n’avez aucune étiquette à générer.', 'warning'); return; }
 
     const modesDuLot = compteurs.parMode.map(c => c.mode);
     const seulMode = modesDuLot.length === 1 ? modesDuLot[0] : null;
@@ -496,7 +496,7 @@ const EtiquettesDlc = ({ etabId, legacySB, user }) => {
     // Les étiquettes déjà collées sur les bacs restent valables : c'est le
     // modèle qui part, pas la traçabilité. Le dire évite l'hésitation.
     if (!confirmLegacy(
-      `Supprimer l'étiquette « ${etiquette.nom} » ?\n\nLes étiquettes déjà imprimées restent valables.`,
+      `Voulez-vous supprimer l’étiquette « ${etiquette.nom} » ?\n\nLes étiquettes déjà imprimées restent valables.`,
     )) return;
     try {
       await legacySB.db.deleteEtiquettePerso(etiquette.id);
@@ -516,7 +516,7 @@ const EtiquettesDlc = ({ etabId, legacySB, user }) => {
     }
   };
 
-  if (status === 'loading') return <div style={{ padding: 40, textAlign: 'center', color: 'var(--text2)' }}>Chargement des recettes…</div>;
+  if (status === 'loading') return <div style={{ padding: 40, textAlign: 'center', color: 'var(--text2)' }}>Nous chargeons les recettes…</div>;
 
   // Une seule écriture de la ligne pour les trois blocs : cases Divers et
   // étiquettes maison ne sont pas un affichage à part, ce sont des lignes comme
@@ -561,7 +561,7 @@ const EtiquettesDlc = ({ etabId, legacySB, user }) => {
               style={es.quantite}
               value={quantites[r.id]}
               onChange={e => setQuantite(r.id, e.target.value)}
-              aria-label={`Nombre d'étiquettes pour ${r.nom}`}
+              aria-label={`Nombre d’étiquettes pour ${r.nom}`}
             />
             <button type="button" style={es.pas} onClick={() => setQuantite(r.id, quantites[r.id] + 1)} aria-label="Ajouter une étiquette">+</button>
           </span>
@@ -602,7 +602,7 @@ const EtiquettesDlc = ({ etabId, legacySB, user }) => {
       {status === 'error' && (
         <div className="bandeau-alerte" role="status">
           <span>
-            <strong>Liste des préparations indisponible</strong>
+            <strong>La liste des préparations n’est pas disponible pour le moment.</strong>
             <span style={{ display: 'block', marginTop: 3 }}>
               Nouvel essai en cours. Votre sélection est gardée et les cases Divers restent imprimables.
             </span>
@@ -669,10 +669,10 @@ const EtiquettesDlc = ({ etabId, legacySB, user }) => {
         {persoVisibles.length === 0 && (
           <p>
             {status !== 'ready'
-              ? 'Liste indisponible pour le moment.'
+              ? 'La liste n’est pas disponible pour le moment.'
               : perso.length === 0
-                ? 'Aucune étiquette maison. Ajoutez-en une pour les préparations sans fiche recette.'
-                : 'Aucune étiquette maison ne correspond à la recherche.'}
+                ? 'Vous n’avez pas encore d’étiquette maison. Vous pouvez en créer une pour les préparations sans fiche recette.'
+                : 'Nous n’avons trouvé aucune étiquette maison correspondant à votre recherche.'}
           </p>
         )}
       </GroupeListe>
@@ -684,10 +684,10 @@ const EtiquettesDlc = ({ etabId, legacySB, user }) => {
         {visibles.length === 0 && (
           <p>
             {status !== 'ready'
-              ? 'Liste indisponible pour le moment, nouvel essai en cours.'
+              ? 'Nous ne pouvons pas encore afficher votre liste. Nous réessayons.'
               : recettes.length === 0
-                ? 'Aucune recette dans cet établissement.'
-                : 'Aucune préparation ne correspond à la recherche.'}
+                ? 'Vous n’avez aucune recette dans cet établissement.'
+                : 'Nous n’avons trouvé aucune préparation correspondant à votre recherche.'}
           </p>
         )}
         {visibles.map(r => renderLigne(r))}

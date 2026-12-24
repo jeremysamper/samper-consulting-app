@@ -1,4 +1,5 @@
 import { supabase } from './supabase.js';
+import { phraseBase } from '../utils/messagesBase.js';
 import { messagePortions } from '../modules/caisse/rupture.js';
 import { APPEL_MAX_MS } from '../modules/caisse/appelsTable.js';
 
@@ -22,16 +23,16 @@ import { APPEL_MAX_MS } from '../modules/caisse/appelsTable.js';
 export const ATTENTE_MAX_MS = 3 * 60 * 60 * 1000;
 
 const MESSAGES = {
-  'caisse: acces refuse': "Vous n'avez pas les droits pour cette action.",
-  'commande_qr: commande introuvable': 'Cette commande a disparu. Rechargez la liste.',
-  'commande_qr: motif de 3 a 200 signes': 'Le motif doit faire entre 3 et 200 signes.',
-  'commande_qr: table disparue, commande a refuser': "Cette table n'est plus dans le plan de salle. Refusez la commande et prévenez le client.",
-  'commande_qr: un produit a disparu, commande a refuser': "Un produit de cette commande n'existe plus. Refusez-la et prenez la commande à la main.",
-  'commande_qr: ticket introuvable': "Le ticket n'a pas pu être ouvert. Réessayez.",
-  'appel: introuvable': 'Cet appel a disparu. La liste se met à jour.',
-  '23505': 'Cette adresse est déjà prise. Changez-la.',
-  '42501': "Seule la direction modifie ces réglages.",
-  '23514': 'Réglage refusé : vérifiez les plages horaires.',
+  'caisse: acces refuse': "Vous n’avez pas les droits pour cette action.",
+  'commande_qr: commande introuvable': 'Cette commande ne figure plus dans la liste. Actualisez-la pour voir les commandes en cours.',
+  'commande_qr: motif de 3 a 200 signes': 'Expliquez le motif en 3 à 200 caractères.',
+  'commande_qr: table disparue, commande a refuser': "Cette table ne figure plus sur votre plan de salle. Refusez la commande et prévenez le client.",
+  'commande_qr: un produit a disparu, commande a refuser': "Un des produits commandés n’existe plus. Refusez la commande, puis reprenez-la directement avec le client.",
+  'commande_qr: ticket introuvable': "Nous n’avons pas pu ouvrir le ticket. Réessayez dans un instant.",
+  'appel: introuvable': 'Cet appel ne figure plus dans la liste. Nous l’actualisons.',
+  '23505': 'Cette adresse est déjà utilisée. Choisissez-en une autre.',
+  '42501': "Seule la direction peut modifier ces réglages.",
+  '23514': 'Vérifiez les plages horaires avant d’enregistrer ce réglage.',
 };
 
 function messageErreur(error, repli) {
@@ -44,8 +45,8 @@ function messageErreur(error, repli) {
   // Lot 12 : produit dont le compteur du jour ne suffit plus à l'acceptation.
   const portions = messagePortions(brut);
   if (portions) return portions;
-  if (/^caisse: /.test(brut)) return brut;
-  return repli || 'Erreur technique. Réessayez.';
+  if (/^caisse: /.test(brut)) return phraseBase(brut) || brut;
+  return repli || 'Nous avons rencontré un problème technique. Réessayez dans un instant.';
 }
 
 export const REGLAGES_QR_DEFAUT = {
@@ -60,7 +61,7 @@ export async function lireReglagesQr(etablissementId) {
     .select(COLONNES_REGLAGES)
     .eq('etablissement_id', etablissementId)
     .maybeSingle();
-  if (error) return { data: null, error: messageErreur(error, 'Réglages illisibles. Réessayez.') };
+  if (error) return { data: null, error: messageErreur(error, 'Nous n’avons pas pu afficher vos réglages. Réessayez dans un instant.') };
   return { data: data ? { ...REGLAGES_QR_DEFAUT, ...data } : { ...REGLAGES_QR_DEFAUT }, error: null };
 }
 
@@ -95,19 +96,19 @@ export async function listerEnAttente(etablissementId) {
     .eq('statut', 'a_valider')
     .gte('created_at', depuis)
     .order('created_at', { ascending: true });
-  if (error) return { data: null, error: messageErreur(error, 'Commandes QR illisibles.') };
+  if (error) return { data: null, error: messageErreur(error, 'Nous n’avons pas pu lire les commandes passées par QR code.') };
   return { data: data || [], error: null };
 }
 
 export async function accepterCommande(commandeId) {
   const { data, error } = await supabase.rpc('commande_qr_accepter', { p_commande_id: commandeId });
-  if (error) return { data: null, error: messageErreur(error, "La commande n'a pas pu être acceptée. Réessayez.") };
+  if (error) return { data: null, error: messageErreur(error, "Nous n’avons pas pu accepter la commande. Réessayez dans un instant.") };
   return { data, error: null };
 }
 
 export async function refuserCommande(commandeId, motif) {
   const { data, error } = await supabase.rpc('commande_qr_refuser', { p_commande_id: commandeId, p_motif: motif });
-  if (error) return { data: null, error: messageErreur(error, "La commande n'a pas pu être refusée. Réessayez.") };
+  if (error) return { data: null, error: messageErreur(error, "Nous n’avons pas pu refuser la commande. Réessayez dans un instant.") };
   return { data, error: null };
 }
 
@@ -126,12 +127,12 @@ export async function listerAppelsOuverts(etablissementId) {
     .is('traite_at', null)
     .gte('created_at', depuis)
     .order('created_at', { ascending: true });
-  if (error) return { data: null, error: messageErreur(error, 'Appels des tables illisibles.') };
+  if (error) return { data: null, error: messageErreur(error, 'Nous n’avons pas pu récupérer les appels des tables.') };
   return { data: data || [], error: null };
 }
 
 export async function traiterAppel(appelId) {
   const { data, error } = await supabase.rpc('caisse_appel_traiter', { p_appel_id: appelId });
-  if (error) return { data: null, error: messageErreur(error, "L'appel n'a pas pu être marqué. Réessayez.") };
+  if (error) return { data: null, error: messageErreur(error, "Nous n’avons pas pu enregistrer le statut de cet appel. Réessayez dans un instant.") };
   return { data, error: null };
 }

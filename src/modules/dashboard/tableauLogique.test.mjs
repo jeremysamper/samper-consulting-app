@@ -176,11 +176,11 @@ test('reperesDuJour : vide, non lu, absences en échec', () => {
     avecCouverts: true, avecGroupes: true, avecPlanning: true,
   });
   assert.deepEqual(vide.map((x) => [x.vide, x.echec, x.texte]), [
-    [true, false, 'Aucune réservation aujourd\'hui'],
-    [true, false, 'Aucun groupe aujourd\'hui'],
-    [true, false, 'Personne au planning aujourd\'hui'],
+    [true, false, 'Vous n’avez pas de réservation aujourd’hui.'],
+    [true, false, 'Vous n’avez aucun groupe aujourd’hui.'],
+    [true, false, 'Personne au planning aujourd’hui'],
   ]);
-  assert.deepEqual(vide[2].detail, [{ t: 'Aucune absence' }]);
+  assert.deepEqual(vide[2].detail, [{ t: 'Vous n’avez aucune absence.' }]);
 
   const nonLu = (s) => s === 'shifts' || s === 'couverts';
   const echec = reperesDuJour({
@@ -188,9 +188,9 @@ test('reperesDuJour : vide, non lu, absences en échec', () => {
     avecCouverts: true, avecGroupes: true, avecPlanning: true, nonLu,
   });
   assert.deepEqual(echec.map((x) => [x.id, x.vide, x.echec, x.texte]), [
-    ['couverts', false, true, 'Réservations indisponibles pour l\'instant'],
-    ['groupes', true, false, 'Aucun groupe aujourd\'hui'],
-    ['equipe', false, true, 'Planning indisponible pour l\'instant'],
+    ['couverts', false, true, 'Les réservations ne sont pas disponibles pour l’instant.'],
+    ['groupes', true, false, 'Vous n’avez aucun groupe aujourd’hui.'],
+    ['equipe', false, true, 'Vous ne pouvez pas consulter le planning pour le moment.'],
   ]);
   // Absences en échec : rien n'est dit des absences.
   assert.equal(echec[2].detail, null);
@@ -225,7 +225,7 @@ test('aFaire et chiffresGestion : inchangés', () => {
   ]);
   assert.equal(items[0].titre, 'Relevé de 08:00 pas terminé');
   assert.equal(items[0].detail, '1 zone sur 2, Ouverture');
-  assert.equal(items[2].titre, 'Karim n\'a pas pointé');
+  assert.equal(items[2].titre, 'Karim n’a pas pointé');
 
   const c = chiffresGestion({
     pertes: [{ date: '2026-10-02', quantite: 2, valeurUnit: 7.5, valide: false }, { date: '2026-09-28', quantite: 1, valeurUnit: 10, valide: true }],

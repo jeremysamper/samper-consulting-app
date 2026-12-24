@@ -27,14 +27,14 @@ const RETRY_MAX_MS = 30000;
 
 const MESSAGES_ERREUR = {
   '42501': 'Seuls ceux qui gèrent le planning peuvent saisir les contrats.',
-  '23505': 'Cette personne a déjà un contrat sans date de fin : indiquez d\'abord la fin de l\'ancien.',
-  '23514': 'Valeurs refusées : taux entre 1 et 100, heures par semaine entre 1 et 60, fin après le début.',
+  '23505': 'Cette personne a déjà un contrat sans date de fin : indiquez d’abord la fin de l’ancien.',
+  '23514': 'Vérifiez le taux (1 à 100) et les heures par semaine (1 à 60). La fin doit suivre le début.',
 };
 
 function messageErreur(error) {
   console.error('[contrats] erreur Supabase', error);
   if (RELATION_ABSENTE.has(error.code)) return 'Les contrats ne sont pas encore activés sur la base de données.';
-  return MESSAGES_ERREUR[String(error.code || '')] || 'Erreur technique. Réessayez ou contactez le support.';
+  return MESSAGES_ERREUR[String(error.code || '')] || 'Nous avons rencontré un problème technique. Vous pouvez réessayer ou contacter le support.';
 }
 
 export function mapContratFromDB(r) {

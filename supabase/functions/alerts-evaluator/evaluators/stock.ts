@@ -86,8 +86,8 @@ export async function evalStock(
     shouldFire: true,
     title: `Stock critique : ${product_name}`,
     message:
-      `Stock réel : ${stockReel} ${uniteStr} (seuil : ${threshold} ${uniteStr}). ` +
-      `Un réapprovisionnement est recommandé.`,
+      `Il vous reste ${stockReel} ${uniteStr} en stock pour un seuil de ${threshold} ${uniteStr}. ` +
+      `Pensez à vous réapprovisionner.`,
     linkModule: 'inventaire',
   };
 }

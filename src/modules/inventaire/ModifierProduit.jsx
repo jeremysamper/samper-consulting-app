@@ -128,7 +128,7 @@ export default function ModifierProduit({ ligne, zone = '', lignes, canGerer, on
           <label style={{ ...st.champ, flex: '1 1 120px' }}>
             <span style={st.libelle}>Prix unitaire (CHF)</span>
             <input type="text" inputMode="decimal" value={prix} onChange={e => setPrix(e.target.value)} onFocus={e => e.target.select()} style={st.input} />
-            {prixInvalide && <span style={st.alerte}>Prix illisible.</span>}
+            {prixInvalide && <span style={st.alerte}>Nous n’avons pas pu lire ce prix.</span>}
           </label>
         )}
       </div>

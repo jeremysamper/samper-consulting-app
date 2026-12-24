@@ -153,7 +153,7 @@ async function lireDemande() {
 
 async function demanderATous() {
   const db = dbService.getDb();
-  if (!db?.setSetting) throw new Error('Connexion indisponible');
+  if (!db?.setSetting) throw new Error('La connexion n’est pas disponible pour le moment.');
   const quand = new Date().toISOString();
   await db.setSetting(CLE_DEMANDE, quand);
   // Cet appareil vient de la demander : il l'a déjà.

@@ -23,8 +23,8 @@ function TarifForm({ tarif, categories, tarifs, onClose }) {
   const nombre = (v) => Number(String(v).replace(',', '.'));
   const enregistrer = async () => {
     setErreur('');
-    if (!f.nom.trim()) { setErreur('Le nom du tarif est obligatoire.'); return; }
-    if (!(nombre(f.prixNuit) >= 0)) { setErreur('Le prix par nuit est obligatoire.'); return; }
+    if (!f.nom.trim()) { setErreur('Indiquez le nom du tarif pour continuer.'); return; }
+    if (!(nombre(f.prixNuit) >= 0)) { setErreur('Indiquez le prix par nuit pour continuer.'); return; }
     setEnCours(true);
     const valeurs = {
       nom: f.nom.trim(), categorie: f.categorie.trim() || null, pension: f.pension, prix_nuit: nombre(f.prixNuit),
@@ -34,7 +34,7 @@ function TarifForm({ tarif, categories, tarifs, onClose }) {
     const res = tarif ? await tarifs.modifier(tarif.id, valeurs) : await tarifs.inserer(valeurs);
     setEnCours(false);
     if (res.error) { setErreur(res.error); return; }
-    notify(tarif ? 'Tarif modifié.' : 'Tarif créé.', 'success');
+    notify(tarif ? 'Le tarif a été modifié.' : 'Le tarif a été créé.', 'success');
     onClose();
   };
   return (
@@ -95,11 +95,11 @@ function ReglagesForm({ reglages, etabId }) {
     const res = existant ? await reglages.modifier(etabId, valeurs) : await reglages.inserer(valeurs);
     setEnCours(false);
     if (res.error) { setErreur(res.error); return; }
-    notify('Réglages enregistrés.', 'success');
+    notify('Vos réglages ont été enregistrés.', 'success');
   };
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <h2 className="groupe-titre">Taxes et réglages de l'hôtel</h2>
+      <h2 className="groupe-titre">Taxes et réglages de l’hôtel</h2>
       <div style={h.grille}>
         <Champ label="Commune"><input style={h.saisie} value={f.commune} onChange={champ('commune')} /></Champ>
         <Champ label="Numéro HESTA (OFS)"><input style={h.saisie} value={f.numeroHesta} onChange={champ('numeroHesta')} /></Champ>
@@ -107,7 +107,7 @@ function ReglagesForm({ reglages, etabId }) {
         <Champ label="Taxe de séjour, enfant (CHF par nuit)"><input type="number" min="0" step="0.05" inputMode="decimal" style={h.saisie} value={f.taxeSejourEnfant} onChange={champ('taxeSejourEnfant')} /></Champ>
         <Champ label="Exonéré avant (ans)"><input type="number" min="0" max="18" inputMode="numeric" style={h.saisie} value={f.ageEnfantExonere} onChange={champ('ageEnfantExonere')} /></Champ>
         <Champ label="Tarif enfant avant (ans)"><input type="number" min="0" max="18" inputMode="numeric" style={h.saisie} value={f.ageEnfantReduit} onChange={champ('ageEnfantReduit')} /></Champ>
-        <Champ label="Taxe d'hébergement cantonale (CHF par nuit)"><input type="number" min="0" step="0.05" inputMode="decimal" style={h.saisie} value={f.taxeHebergement} onChange={champ('taxeHebergement')} /></Champ>
+        <Champ label="Taxe d’hébergement cantonale (CHF par nuit)"><input type="number" min="0" step="0.05" inputMode="decimal" style={h.saisie} value={f.taxeHebergement} onChange={champ('taxeHebergement')} /></Champ>
         <Champ label="TVA hébergement (%)"><input type="number" min="0" step="0.1" inputMode="decimal" style={h.saisie} value={f.tvaTaux} onChange={champ('tvaTaux')} /></Champ>
         <Champ label="Mention au pied de la note" large><textarea style={{ ...h.saisie, minHeight: 56 }} value={f.mentionNote} onChange={champ('mentionNote')} placeholder="Merci de votre séjour. Taxes communales et cantonales incluses." /></Champ>
       </div>
@@ -145,7 +145,7 @@ export default function TarifsGestion({ tarifs, reglages, chambres, etabId }) {
                   , <span>{libelleDe(PENSIONS, t.pension)}</span>
                   , <span>{t.personnesIncluses}</span> <span>{t.personnesIncluses > 1 ? 'personnes incluses' : 'personne incluse'}</span>
                   {t.valableDu && <>, <span>dès le</span> <span data-no-translate>{dateCourte(t.valableDu)}</span></>}
-                  {t.valableAu && <>, <span>jusqu'au</span> <span data-no-translate>{dateCourte(t.valableAu)}</span></>}
+                  {t.valableAu && <>, <span>jusqu’au</span> <span data-no-translate>{dateCourte(t.valableAu)}</span></>}
                 </>
               )}
               droite={(
@@ -158,7 +158,7 @@ export default function TarifsGestion({ tarifs, reglages, chambres, etabId }) {
           ))}
         </GroupeListe>
       )}
-      {tarifs.status === 'ready' && !tarifs.rows.length && <Vide>Aucun tarif. Ajoutez un prix par nuit pour chaque catégorie de chambre.</Vide>}
+      {tarifs.status === 'ready' && !tarifs.rows.length && <Vide>Aucun tarif pour l’instant. Vous pouvez indiquer le prix par nuit de chaque catégorie de chambre.</Vide>}
       {reglages.status !== 'absent' && <ReglagesForm reglages={reglages} etabId={etabId} />}
       {form && <TarifForm tarif={form.tarif} categories={categories} tarifs={tarifs} onClose={() => setForm(null)} />}
     </section>

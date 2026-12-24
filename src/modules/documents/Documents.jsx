@@ -226,16 +226,16 @@ const Documents = ({ user, etablissement }) => {
     demandeDossier.current = null;
     const dossier = trouverDossier(allDocs, d.nom);
     if (dossier) { setSearch(''); setCurrentFolder(dossier.id); return; }
-    if (!canWrite || !legacySB || !peutReglerVisibilite(user.role)) { notifyLegacy(`Aucun dossier « ${d.nom} » pour le moment.`, 'info'); return; }
+    if (!canWrite || !legacySB || !peutReglerVisibilite(user.role)) { notifyLegacy(`Vous n’avez aucun dossier « ${d.nom} » pour le moment.`, 'info'); return; }
     const reserve = DOSSIERS_RESERVES.includes(cleNom(d.nom));
     legacySB.db.createFolder({ etablissementId: etabId, parentId: null, nom: d.nom, userId: user.id, rolesVisibles: reserve ? [] : undefined })
       .then((cree) => {
         setAllDocs(prev => (prev.some(x => x.id === cree.id) ? prev : [...prev, cree]));
         setSearch('');
         setCurrentFolder(cree.id);
-        notifyLegacy(`Dossier « ${d.nom} » créé.`, 'success');
+        notifyLegacy(`Votre dossier « ${d.nom} » a été créé.`, 'success');
       })
-      .catch((err) => notifyLegacy('Dossier non créé. ' + messageErreur(err, 'documents'), 'error'));
+      .catch((err) => notifyLegacy(`Nous n’avons pas pu créer le dossier. ${messageErreur(err, 'documents')}`, 'error'));
   }, [status, tourDossier, allDocs, canWrite, legacySB, etabId, user.id]);
 
   // Dossier courant supprimé ou déplacé hors d'atteinte (autre poste) : retour
@@ -311,7 +311,7 @@ const Documents = ({ user, etablissement }) => {
         ok += 1;
       } catch (err) {
         console.error('[Documents upload]', err);
-        notifyLegacy(`« ${file.name} » n'a pas pu être importé. ${messageErreur(err, 'documents')}`, 'error');
+        notifyLegacy(`Nous n’avons pas pu importer « ${file.name} ». ${messageErreur(err, 'documents')}`, 'error');
       }
     }
     setUpload(null);
@@ -339,7 +339,7 @@ const Documents = ({ user, etablissement }) => {
       if (nature === 'pdf' || nature === 'image') setApercu({ doc, url });
       else browserWindow?.open(url, '_blank');
     } catch (err) {
-      notifyLegacy('Ouverture impossible. ' + messageErreur(err, 'documents'), 'error');
+      notifyLegacy(`Nous n’avons pas pu ouvrir cet élément. ${messageErreur(err, 'documents')}`, 'error');
     }
   };
 
@@ -352,7 +352,7 @@ const Documents = ({ user, etablissement }) => {
       a: etablissement?.email || '',
       cc: '',
       objet: `Document : ${doc.nom}`,
-      message: `Bonjour,\n\nVeuillez trouver ci-joint le document « ${doc.nom} ».\n\nMeilleures salutations`,
+      message: `Bonjour, vous trouverez en pièce jointe le document « ${doc.nom} ».\n\nMeilleures salutations`,
     });
     if (etablissement?.email || !legacySB?.db?.listEtablissements) return;
     try {
@@ -386,7 +386,7 @@ const Documents = ({ user, etablissement }) => {
       a.click();
       a.remove();
     } catch (err) {
-      notifyLegacy('Téléchargement impossible. ' + messageErreur(err, 'documents'), 'error');
+      notifyLegacy(`Nous n’avons pas pu télécharger le fichier. ${messageErreur(err, 'documents')}`, 'error');
     }
   };
 
@@ -404,10 +404,10 @@ const Documents = ({ user, etablissement }) => {
     try {
       const maj = await legacySB.db.setDocumentRolesVisibles(visibilite.doc.id, visibilite.roles);
       setAllDocs(prev => prev.map(d => (d.id === maj.id ? { ...d, rolesVisibles: maj.rolesVisibles } : d)));
-      notifyLegacy(!maj.rolesVisibles ? "Dossier visible par toute l'équipe." : maj.rolesVisibles.length ? 'Dossier réservé aux rôles choisis.' : 'Dossier réservé à la direction.', 'success');
+      notifyLegacy(!maj.rolesVisibles ? "Dossier visible par toute l’équipe." : maj.rolesVisibles.length ? 'Dossier réservé aux rôles choisis.' : 'Seule la direction a accès à ce dossier.', 'success');
       setVisibilite(null);
     } catch (err) {
-      notifyLegacy('Réglage non enregistré. ' + messageErreur(err, 'documents'), 'error');
+      notifyLegacy(`Nous n’avons pas pu enregistrer le réglage. ${messageErreur(err, 'documents')}`, 'error');
     } finally {
       setBusy(false);
     }
@@ -423,7 +423,7 @@ const Documents = ({ user, etablissement }) => {
       setNouveauDossier(null);
       recharger();
     } catch (err) {
-      notifyLegacy('Création impossible. ' + messageErreur(err, 'documents'), 'error');
+      notifyLegacy(`Nous n’avons pas pu terminer la création. ${messageErreur(err, 'documents')}`, 'error');
     } finally { setBusy(false); }
   };
 
@@ -443,7 +443,7 @@ const Documents = ({ user, etablissement }) => {
       setRenommage(null);
       recharger();
     } catch (err) {
-      notifyLegacy('Renommage impossible. ' + messageErreur(err, 'documents'), 'error');
+      notifyLegacy(`Nous n’avons pas pu enregistrer le nouveau nom. ${messageErreur(err, 'documents')}`, 'error');
     } finally { setBusy(false); }
   };
 
@@ -461,7 +461,7 @@ const Documents = ({ user, etablissement }) => {
       notifyLegacy(`« ${doc.nom} » déplacé dans ${dest}.`, 'success');
       recharger();
     } catch (err) {
-      notifyLegacy('Déplacement impossible. ' + messageErreur(err, 'documents'), 'error');
+      notifyLegacy(`Nous n’avons pas pu terminer le déplacement. ${messageErreur(err, 'documents')}`, 'error');
     } finally { setBusy(false); }
   };
 
@@ -469,7 +469,7 @@ const Documents = ({ user, etablissement }) => {
     const contenus = docs.filter(d => d.type === 'folder').flatMap(d => descendants(d.id));
     const nbFichiers = contenus.filter(d => d.type === 'file').length;
     const nbDossiers = contenus.filter(d => d.type === 'folder').length;
-    const tete = docs.length === 1 ? `Supprimer « ${docs[0].nom} » ?` : `Supprimer ${pluriel(docs.length, 'élément')} ?`;
+    const tete = docs.length === 1 ? `Voulez-vous supprimer « ${docs[0].nom} » ?` : `Voulez-vous supprimer ${pluriel(docs.length, 'élément')} ?`;
     if (!contenus.length) return `${tete}\n\nCette action est définitive.`;
     const detail = [nbFichiers && pluriel(nbFichiers, 'fichier'), nbDossiers && pluriel(nbDossiers, 'sous-dossier')].filter(Boolean).join(' et ');
     return `${tete}\n\nLe contenu sera supprimé avec : ${detail}. Cette action est définitive.`;
@@ -482,7 +482,7 @@ const Documents = ({ user, etablissement }) => {
     let ok = 0;
     for (const doc of docs) {
       try { await legacySB.db.deleteDocument(doc); ok += 1; }
-      catch (err) { console.error('[Documents delete]', err); notifyLegacy(`« ${doc.nom} » n'a pas pu être supprimé. ${messageErreur(err, 'documents')}`, 'error'); }
+      catch (err) { console.error('[Documents delete]', err); notifyLegacy(`Nous n’avons pas pu supprimer « ${doc.nom} ». ${messageErreur(err, 'documents')}`, 'error'); }
     }
     setBusy(false);
     if (sel.active) sel.exit();
@@ -511,7 +511,7 @@ const Documents = ({ user, etablissement }) => {
     return (
       <div style={ds.vide}>
         <div style={ds.videTitre}>Accès restreint</div>
-        <div style={ds.videTexte}>Votre rôle n'a pas accès aux documents.</div>
+        <div style={ds.videTexte}>Votre rôle n’a pas accès aux documents.</div>
       </div>
     );
   }
@@ -686,7 +686,7 @@ const Documents = ({ user, etablissement }) => {
       {status === 'error' && (
         <div style={ds.banniere}>
           <span style={{ flex: 1, minWidth: 0 }}>
-            <strong>Documents indisponibles pour le moment.</strong> Nouvel essai en cours.
+            <strong>Les documents ne sont pas disponibles pour le moment.</strong> Nouvel essai en cours.
           </span>
           <button type="button" style={ds.btnGhost} onClick={recharger}>Réessayer</button>
         </div>
@@ -711,16 +711,16 @@ const Documents = ({ user, etablissement }) => {
 
       {/* ── Contenu ── */}
       {status === 'loading' ? (
-        <div style={ds.vide}><div style={ds.videTexte}>Chargement des documents…</div></div>
+        <div style={ds.vide}><div style={ds.videTexte}>Nous chargeons les documents…</div></div>
       ) : liste.length === 0 ? (
         <div style={ds.vide}>
           <div style={ds.videTitre}>
-            {recherche ? `Aucun document ne correspond à « ${recherche} »`
-              : status === 'error' ? 'Documents indisponibles'
+            {recherche ? `Aucun document ne correspond à « ${recherche} ».`
+              : status === 'error' ? 'Les documents ne sont pas disponibles pour le moment.'
                 : currentFolder ? 'Ce dossier est vide' : 'Aucun document'}
           </div>
           {canWrite && !recherche && status !== 'error' && (
-            <div style={ds.videTexte}>Importez des PDF ou des photos, ou glissez-les ici depuis l'ordinateur.</div>
+            <div style={ds.videTexte}>Importez des PDF ou des photos, ou glissez-les ici depuis l’ordinateur.</div>
           )}
         </div>
       ) : (
@@ -800,7 +800,7 @@ const Documents = ({ user, etablissement }) => {
                 ))}
               </div>
             )}
-            <div style={ds.aide}>Le consultant et le patron voient tous les dossiers. Sans rôle coché, eux seuls y ont accès. Même règle pour les sous-dossiers.</div>
+            <div style={ds.aide}>Sans rôle coché, seuls le patron et le consultant verront ce dossier et ses sous-dossiers. Ils ont accès à tous les dossiers.</div>
           </div>
         </Fenetre>
       )}
@@ -832,7 +832,7 @@ const Documents = ({ user, etablissement }) => {
               <div>
                 <label style={ds.champLabel} htmlFor="documents-envoi-a">Destinataire</label>
                 <input id="documents-envoi-a" type="email" style={ds.champ} value={envoi.a} placeholder="email@etablissement.ch" onChange={e => setEnvoi({ ...envoi, a: e.target.value })} />
-                {!envoi.a && <div style={ds.aide}>Aucune adresse enregistrée pour cet établissement : saisissez-la ici.</div>}
+                {!envoi.a && <div style={ds.aide}>Vous pouvez saisir ici l’adresse qui manque à cet établissement.</div>}
               </div>
               <div>
                 <label style={ds.champLabel} htmlFor="documents-envoi-cc">Copie (Cc)</label>
@@ -846,7 +846,7 @@ const Documents = ({ user, etablissement }) => {
                 <label style={ds.champLabel} htmlFor="documents-envoi-message">Message</label>
                 <textarea id="documents-envoi-message" rows={7} style={{ ...ds.champ, resize: 'vertical', lineHeight: 1.5 }} value={envoi.message} onChange={e => setEnvoi({ ...envoi, message: e.target.value })} />
               </div>
-              <div style={ds.aide}>Le fichier « {envoi.doc.nom} » part joint au message, ou en lien de téléchargement s'il est trop lourd.</div>
+              <div style={ds.aide}>Le fichier « {envoi.doc.nom} » part joint au message, ou en lien de téléchargement s’il est trop lourd.</div>
             </div>
         </Fenetre>
       )}
@@ -903,7 +903,7 @@ const Documents = ({ user, etablissement }) => {
                 onKeyDown={e => { if (e.key === 'Enter') renommer(); }}
               />
               {renommage.doc.type === 'file' && extensionDe(renommage.doc.nom) && (
-                <div style={ds.aide}>L'extension .{extensionDe(renommage.doc.nom)} est conservée.</div>
+                <div style={ds.aide}>L’extension .{extensionDe(renommage.doc.nom)} est conservée.</div>
               )}
             </div>
         </Fenetre>

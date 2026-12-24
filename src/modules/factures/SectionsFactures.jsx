@@ -50,7 +50,7 @@ export function SectionFacturesTextes({ user, etablissement, signaler, revenir }
   // Un brouillon appartient à son client : en changer l'abandonne, on le dit.
   const changerClient = (id) => {
     if (id === clientId) return;
-    if (modifieRef.current() && !confirmLegacy('Abandonner les changements non enregistrés ?')) return;
+    if (modifieRef.current() && !confirmLegacy('Voulez-vous abandonner les changements non enregistrés ?')) return;
     choisirClientTextes(id);
   };
 
@@ -120,7 +120,7 @@ function EditeurTextes({ clientId, client, modifieRef, signaler, revenir }) {
       revenir?.();
     } catch (err) {
       console.error('[Factures] enregistrement des textes', err);
-      notify('Enregistrement impossible : ' + err.message, 'error');
+      notify(`Nous n’avons pas pu enregistrer vos modifications : ${err.message}.`, 'error');
     } finally {
       setOccupe(false);
     }
@@ -182,7 +182,7 @@ function EditeurTextes({ clientId, client, modifieRef, signaler, revenir }) {
           variant="danger"
           style={{ flex: '0 0 auto', marginRight: 'auto' }}
           onClick={() => {
-            if (confirmLegacy('Restaurer les textes par défaut pour cet établissement ?')) {
+            if (confirmLegacy('Voulez-vous restaurer les textes par défaut pour cet établissement ?')) {
               setBrouillon({ ...DEFAULT_FACTURE_TEXTS });
             }
           }}
@@ -240,8 +240,8 @@ export function SectionFacturesEmail({ user, revenir }) {
         onChange={() => regler('enabled', !reglages.enabled)}
         label="Message au client"
         detail={reglages.enabled
-          ? "Après l'envoi dans Documents, le message s'ouvre déjà rempli."
-          : "Aucun message n'est proposé après l'envoi dans Documents."}
+          ? "Après l’envoi dans Documents, vous pourrez relire le message déjà rempli."
+          : "Aucun message ne vous sera proposé après l’envoi dans Documents."}
       >Message au client</LigneInterrupteur>
 
       <div style={s.corps} data-factures-champs="">
@@ -281,7 +281,7 @@ export function SectionFacturesEmail({ user, revenir }) {
         </div>
 
         <div>
-          <p className="phrase" style={{ paddingTop: 0 }}>Remplis automatiquement à l&apos;envoi. Touchez un mot pour l&apos;ajouter.</p>
+          <p className="phrase" style={{ paddingTop: 0 }}>Remplis automatiquement à l’envoi. Touchez un mot pour l’ajouter.</p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0 6px', marginLeft: -8 }} data-no-translate="">
             {EMAIL_VARS.map(v => <Btn key={v} style={{ marginInline: 0 }} onClick={() => insererVariable(v)}>{`{{${v}}}`}</Btn>)}
           </div>
@@ -295,7 +295,7 @@ export function SectionFacturesEmail({ user, revenir }) {
           variant="danger"
           style={{ flex: '0 0 auto', marginRight: 'auto' }}
           onClick={() => {
-            if (confirmLegacy('Restaurer l\'objet et le message par défaut ?')) {
+            if (confirmLegacy('Voulez-vous restaurer l’objet et le message par défaut ?')) {
               regler('template', DEFAULT_EMAIL_TEMPLATE);
               regler('subject', DEFAULT_EMAIL_SUBJECT);
             }
@@ -305,7 +305,7 @@ export function SectionFacturesEmail({ user, revenir }) {
         </Btn>
         {revenir
           ? <Btn onClick={() => revenir()}>Revenir à la facture</Btn>
-          : <span style={{ color: 'var(--text2)', fontSize: 'var(--t2)' }}>Chaque changement s'enregistre tout de suite.</span>}
+          : <span style={{ color: 'var(--text2)', fontSize: 'var(--t2)' }}>Jouanet enregistre chacune de vos modifications au fur et à mesure.</span>}
       </div>
     </div>
   );

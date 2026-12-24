@@ -48,8 +48,7 @@ export async function evalPertes(
     shouldFire: true,
     title: 'Pertes élevées',
     message:
-      `Total des pertes sur ${period_days} jour(s) : ${total.toFixed(2)} CHF ` +
-      `(seuil : ${threshold_chf} CHF).`,
+      `Sur ${period_days} jour(s), vos pertes atteignent ${total.toFixed(2)} CHF. Vous avez fixé un seuil de ${threshold_chf} CHF.`,
     linkModule: 'pertes',
   };
 }

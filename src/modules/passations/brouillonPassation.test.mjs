@@ -36,9 +36,9 @@ test('brouillon complet : pertes, relevé hors norme, tâches, réservations', (
 });
 
 test('rien à dire : une phrase, jamais un texte inventé', () => {
-  assert.deepEqual(brouillonPassation({}), { texte: 'Rien de particulier à signaler pour ce service.', sections: 0 });
+  assert.deepEqual(brouillonPassation({}), { texte: 'Vous n’avez rien de particulier à signaler pour ce service.', sections: 0 });
   const r = brouillonPassation({ aujourdhui: '2026-11-18', prochain: { jour: '2026-11-18', service: 'soir' } });
-  assert.equal(r.texte, "Ce soir : aucune réservation pour l'instant.");
+  assert.equal(r.texte, 'Ce soir : aucune réservation pour l’instant.');
 });
 
 // Lot 6b : le pôle choisit les rubriques.

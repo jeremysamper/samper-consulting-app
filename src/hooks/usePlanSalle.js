@@ -22,14 +22,13 @@ import { tailleParDefaut } from '../modules/salle/planEchelle.js';
 // technique » générique : c'est une installation incomplète, pas une panne,
 // et la personne qui la lit doit savoir quoi faire.
 const MESSAGE_SCHEMA_ABSENT =
-  'Le plan de salle n’est pas encore installé sur la base. '
-  + 'Les migrations 20260817_plan_salle et 20260817_plan_salle_espaces doivent être appliquées.';
+  'Pour activer le plan de salle, contactez le support. Mises à jour requises · 20260817_plan_salle et 20260817_plan_salle_espaces.';
 
 const MESSAGES = {
   '23505': 'Doublon : cette table est déjà attribuée, ou une salle porte déjà ce nom.',
   '23503': 'Réservation ou table introuvable.',
   '23514': 'Valeur hors limites (nom vide, places ou position invalides).',
-  '42501': "Vous n'avez pas les droits pour modifier le plan de salle.",
+  '42501': "Vous n’avez pas les droits pour modifier le plan de salle.",
   // Table absente : 42P01 côté Postgres, PGRST205 côté cache de schéma PostgREST
   '42P01':    MESSAGE_SCHEMA_ABSENT,
   'PGRST205': MESSAGE_SCHEMA_ABSENT,
@@ -49,7 +48,7 @@ function mapError(error) {
   if (/schema cache|does not exist|relation .* does not exist/.test(texte)) {
     return MESSAGE_SCHEMA_ABSENT;
   }
-  return 'Erreur technique. Réessayez ou contactez le support.';
+  return 'Nous avons rencontré un problème technique. Vous pouvez réessayer ou contacter le support.';
 }
 
 // Gabarits par forme, à l'échelle de la salle : planEchelle.js, sans

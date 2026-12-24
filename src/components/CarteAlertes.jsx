@@ -93,21 +93,21 @@ function CarteEtat({ user, etabId, onPlusTard, bas }) {
           </>
         )}
       >
-        Alertes de l&apos;établissement et réservations en ligne, même app fermée.
+        Alertes de l’établissement et réservations en ligne, même app fermée.
       </Cadre>
     );
   }
   if (etat === 'ios-a-installer' && !vu.ios) {
     return (
       <Cadre bas={bas} titre="Alertes sur cet appareil" gestes={<Btn onClick={() => compris(cleIos, 'ios')}>Compris</Btn>}>
-        Sur iPhone et iPad : dans Safari, touchez Partager, puis « Sur l&apos;écran d&apos;accueil ». Ouvrez l&apos;app depuis cette icône.
+        Sur iPhone ou iPad, ouvrez Safari. Touchez Partager, puis « Sur l’écran d’accueil ». Ouvrez Jouanet avec cette icône.
       </Cadre>
     );
   }
   if (etat === 'refuse' && !vu.refus) {
     return (
       <Cadre bas={bas} titre="Notifications bloquées sur cet appareil" gestes={<Btn onClick={() => compris(cleRefus, 'refus')}>Compris</Btn>}>
-        Autorisez les notifications dans les réglages de l&apos;appareil, puis revenez ici.
+        Autorisez les notifications dans les réglages de l’appareil, puis revenez ici.
       </Cadre>
     );
   }

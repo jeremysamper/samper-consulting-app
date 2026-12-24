@@ -96,7 +96,7 @@ export default function SectionReglagesRepas({ etablissement }) {
       </Ligne>
       <Ligne colonne titre="Carte du room service" aide="Articles proposés à la commande, avec leur prix. Un article hors carte reste possible.">
         <div style={stm.liste}>
-          {carte.length === 0 && <p style={stm.vide}>Aucun article : chaque commande se tape.</p>}
+          {carte.length === 0 && <p style={stm.vide}>Vous n’avez pas encore d’article. Vous devez donc saisir chaque commande à la main.</p>}
           {carte.map((a) => (
             <div key={a.libelle} style={stm.ligne} data-valeur-liste="">
               <span style={stm.texte}><span data-no-translate="">{a.libelle}</span> <span style={st.prix} data-no-translate="">CHF {chf(a.prix)}</span></span>

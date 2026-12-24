@@ -201,7 +201,7 @@ export default function DupliquerModal({ semaine, existants, employees, estAbsen
               onChange={setQuoi}
               options={[
                 { v: 'personne', label: 'Semaine d\'une personne' },
-                { v: 'jour', label: 'Journée', detail: 'Horaires de toute l\'équipe, vers d\'autres jours.' },
+                { v: 'jour', label: 'Journée', detail: 'Horaires de toute l’équipe, vers d’autres jours.' },
                 { v: 'semaine', label: 'Toute la semaine' },
               ]}
             />
@@ -252,7 +252,7 @@ export default function DupliquerModal({ semaine, existants, employees, estAbsen
           )}
 
           <div>
-            <div style={st.label}>Si quelqu'un a déjà un horaire</div>
+            <div style={st.label}>Si quelqu’un a déjà un horaire</div>
             <Options
               nom="dupliquer-existants"
               valeur={remplacer ? 'remplacer' : 'garder'}
@@ -268,7 +268,7 @@ export default function DupliquerModal({ semaine, existants, employees, estAbsen
             {nonActualise
               ? NON_ACTUALISE
               : autre.sources.length === 0
-              ? 'Rien à dupliquer ici.'
+              ? 'Vous n’avez rien à dupliquer ici.'
               : autre.aCreer.length === 0
                 ? (quoi === 'jour' && joursCibles.size === 0 ? 'Choisissez au moins un jour.'
                   : autre.joursPasses ? <Resume parts={resumeDuplication(autre, { copies: CREES, remplaces: REMPLACES })} />

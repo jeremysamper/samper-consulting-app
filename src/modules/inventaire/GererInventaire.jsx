@@ -26,7 +26,7 @@ export default function GererInventaire({
     gerer.aInventaire && { titre: 'Renommer le périmètre', detail: <><span>Change ce nom sur tous ses inventaires :</span> <span data-no-translate="">{perimetreActif}</span></>, onClick: gerer.onRenommer },
     gerer.aInventaire && gerer.estValide && { titre: 'Rouvrir cet inventaire', detail: 'Retour à « en cours », modifiable', onClick: gerer.onRouvrir },
     gerer.aInventaire && gerer.aRecettes && { titre: 'Produits maison (fiches recettes)', detail: 'Relier les préparations à leur fiche.', onClick: gerer.onProduitsMaison },
-    canImportXlsx && { titre: 'Importer un classeur XLSX', detail: 'Met à jour cet inventaire, ou en crée un depuis un classeur Sec / Positif / Négatif.', onClick: gerer.onImporterXlsx },
+    canImportXlsx && { titre: 'Importer un classeur XLSX', detail: 'Avec un classeur Sec / Positif / Négatif, actualisez cet inventaire ou créez-en un autre.', onClick: gerer.onImporterXlsx },
     canImportXlsx && { titre: 'Télécharger le modèle XLSX', detail: 'Le fichier à remplir avant un import.', onClick: gerer.onModeleXlsx },
     gerer.aInventaire && gerer.peutSupprimer && { titre: 'Supprimer cet inventaire', onClick: gerer.onSupprimer, danger: true },
   ].filter(Boolean);
@@ -61,7 +61,7 @@ export default function GererInventaire({
             droite={<ChevronRight size={18} strokeWidth={2} aria-hidden="true" style={{ color: 'var(--text3)' }} />}
           />
         ))}
-        {!gestes.length && <p>Aucun inventaire à gérer pour le moment.</p>}
+        {!gestes.length && <p>Vous n’avez aucun inventaire à gérer pour le moment.</p>}
       </div>
     </div>
   );

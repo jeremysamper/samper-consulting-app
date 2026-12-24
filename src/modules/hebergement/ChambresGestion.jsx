@@ -22,7 +22,7 @@ function ChambreForm({ chambre, onEnregistrer, onClose }) {
 
   const enregistrer = async () => {
     setErreur('');
-    if (!String(f.numero).trim()) { setErreur('Le numéro est obligatoire.'); return; }
+    if (!String(f.numero).trim()) { setErreur('Indiquez le numéro pour continuer.'); return; }
     setEnCours(true);
     const res = await onEnregistrer({
       numero: String(f.numero).trim(),
@@ -94,9 +94,9 @@ export default function ChambresGestion({ chambres, peutGerer, onCreer, onModifi
           </Btn>
         </div>
       )}
-      {chambres.status === 'ready' && !triees.length && <Vide>Aucune chambre. Créez la première avec le bouton ci-dessus.</Vide>}
+      {chambres.status === 'ready' && !triees.length && <Vide>Vous n’avez pas encore de chambre. Vous pouvez créer la première avec le bouton ci-dessus.</Vide>}
       {chambres.status === 'loading' && <Vide>Chargement…</Vide>}
-      {chambres.status === 'error' && <Vide>Les chambres n'ont pas pu être lues. Nouvel essai en cours…</Vide>}
+      {chambres.status === 'error' && <Vide>Vos chambres sont indisponibles. Nous réessayons…</Vide>}
       {etages.map((etage) => (
         <GroupeListe
           key={etage || 'sans'} style={{ paddingTop: 0 }}

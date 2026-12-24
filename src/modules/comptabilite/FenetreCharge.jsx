@@ -69,7 +69,7 @@ export default function FenetreCharge({ etabId, charge, aujourdhui, onClose, onE
     try {
       const { error } = await enregistrerCharge(etabId, { ...f, montant, jourEcheance: jour, fin: f.fin || null });
       if (error) { notify(error, 'error'); return; }
-      notify(charge ? 'Charge modifiée.' : 'Charge ajoutée.', 'success');
+      notify(charge ? 'La charge a été modifiée.' : 'La charge a été ajoutée.', 'success');
       onEnregistre?.();
       onClose();
     } finally {
@@ -108,13 +108,13 @@ export default function FenetreCharge({ etabId, charge, aujourdhui, onClose, onE
         <Mots nom="TVA" valeur={f.tvaTaux} onChange={v => set('tvaTaux', v)} options={TAUX_CHARGES.map(t => ({ v: t, label: tauxTexte(t) }))} />
       </Champ>
       <div style={st.grille}>
-        <Champ id="compta-charge-jour" label="Jour d'échéance (facultatif)">
+        <Champ id="compta-charge-jour" label="Jour d’échéance (facultatif)">
           <input id="compta-charge-jour" style={fs.champ} type="number" inputMode="numeric" min="1" max="31" step="1" value={f.jourEcheance} onChange={e => set('jourEcheance', e.target.value)} />
         </Champ>
         <Champ id="compta-charge-debut" label="Depuis le">
           <input id="compta-charge-debut" style={fs.champ} type="date" value={f.debut || ''} onChange={e => set('debut', e.target.value)} />
         </Champ>
-        <Champ id="compta-charge-fin" label="Jusqu'au (facultatif)">
+        <Champ id="compta-charge-fin" label="Jusqu’au (facultatif)">
           <input id="compta-charge-fin" style={fs.champ} type="date" value={f.fin || ''} min={f.debut || undefined} onChange={e => set('fin', e.target.value)} />
         </Champ>
       </div>
@@ -126,7 +126,7 @@ export default function FenetreCharge({ etabId, charge, aujourdhui, onClose, onE
       </Champ>
       {!valide && (f.montant !== '' || !f.libelle.trim()) && (
         <div style={{ ...fs.remarque, color: 'var(--danger-text)' }}>
-          À vérifier : libellé, montant, dates et jour d&apos;échéance (1 à 31).
+          À vérifier : libellé, montant, dates et jour d’échéance (1 à 31).
         </div>
       )}
     </Fenetre>

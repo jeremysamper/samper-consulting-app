@@ -172,13 +172,13 @@ const LIBELLES = {
   meme_role: () => ({ texte: 'Même rôle', valeur: null }),
   libre: () => ({ texte: 'Libre à cette heure', valeur: null }),
   repos_ok: () => ({ texte: 'Repos de 11 h respecté', valeur: null }),
-  sans_compte: () => ({ texte: 'Pas de compte dans l\'app', valeur: null }),
+  sans_compte: () => ({ texte: 'Aucun compte Jouanet n’est associé à cette personne.', valeur: null }),
   absence: () => ({ texte: 'Absent ce jour', valeur: null }),
   chevauchement: (r) => ({ texte: 'Déjà au planning', valeur: (r.horaires || []).map(plage).join(', ') || null }),
   repos_avant: (r) => ({ texte: 'Repos trop court avant', valeur: heuresCH(r.heures) }),
   repos_apres: (r) => ({ texte: 'Repos trop court après', valeur: heuresCH(r.heures) }),
   demande_conge: () => ({ texte: 'Demande de congé en attente', valeur: null }),
-  sans_contrat: () => ({ texte: 'Pas de contrat saisi', valeur: null }),
+  sans_contrat: () => ({ texte: 'Vous n’avez pas encore renseigné de contrat.', valeur: null }),
   heures_depassees: (r) => ({ texte: 'Dépasse son contrat', valeur: `${heuresCH(r.heures)} / ${heuresCH(r.contrat)}` }),
 };
 

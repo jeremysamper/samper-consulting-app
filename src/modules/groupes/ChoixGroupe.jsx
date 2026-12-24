@@ -223,7 +223,7 @@ export default function ChoixGroupe({
     try {
       const { error } = await onSave(groupe.id, { choix: aEnvoyer, nbVegetariens: v, nbEnfants: e });
       if (!ouvertRef.current) {
-        notify(error ? `Choix de « ${nom} » non enregistrés : ${error}` : `Choix de « ${nom} » enregistrés.`, error ? 'error' : 'success');
+        notify(error ? `Nous n’avons pas pu enregistrer le choix de « ${nom} » : ${error}` : `Vos choix pour « ${nom} » ont été enregistrés.`, error ? 'error' : 'success');
         return;
       }
       if (error) { notify(error, 'error'); return; }
@@ -237,7 +237,7 @@ export default function ChoixGroupe({
   if (!menu) {
     return (
       <div style={st.vide}>
-        Aucun menu. Choisissez-le avec « Modifier », puis cochez les choix du client.
+        Touchez « Modifier » pour choisir le menu. Cochez ensuite les choix du client.
       </div>
     );
   }
@@ -270,7 +270,7 @@ export default function ChoixGroupe({
             <input
               type="text" inputMode="numeric" value={brouillon.nbEnfants} disabled={!canEdit}
               onChange={(e) => changerConvives('nbEnfants', e.target.value)}
-              placeholder="0" aria-label="Nombre d'enfants"
+              placeholder="0" aria-label="Nombre d’enfants"
               style={{ ...st.champ, width: 64, textAlign: 'center', minHeight: 44 }}
             />
             <span>enfants</span>
@@ -321,7 +321,7 @@ export default function ChoixGroupe({
                   type="text" value={l.libelle} disabled={!canEdit}
                   autoFocus={nouvelleLigneRef.current === l.id}
                   onChange={(e) => changerLigneLibre(l.id, { libelle: e.target.value })}
-                  placeholder="Ex. gâteau d'anniversaire, bouteille de champagne"
+                  placeholder="Ex. gâteau d’anniversaire, bouteille de champagne"
                   aria-label="Demande spéciale"
                   style={{ ...st.champ, minHeight: 44, flex: '1 1 220px', minWidth: 0 }}
                 />
@@ -583,7 +583,7 @@ function Rubrique({
               {optionsVege.map((l) => <option key={l.id} value={l.id}>{l.libelle}</option>)}
             </select>
           ) : (
-            <span style={st.detail}>Aucune option végétarienne. À préciser dans les modifications.</span>
+            <span style={st.detail}>Aucune option végétarienne n’est prévue. Vous pouvez la préciser dans les modifications.</span>
           )}
         </label>
       )}

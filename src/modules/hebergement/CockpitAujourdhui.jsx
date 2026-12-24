@@ -108,7 +108,7 @@ function ATraiter({ points, onPoint }) {
   return (
     <Bloc titre="À traiter maintenant" compte={points.length || null} ton={points.length ? 'nuit' : null} data-hotel-a-traiter="">
       {points.length === 0
-        ? <div style={h.vide}>Rien à traiter pour l'instant.</div>
+        ? <div style={h.vide}>Vous n’avez rien à traiter pour l’instant.</div>
         : <div className="deux-colonnes">{visibles.map((p) => <PointATraiter key={p.id} p={p} onPoint={onPoint} />)}</div>}
       {(reste > 0 || tout) && points.length > MAX_POINTS && (
         <Btn variant="ghost" onClick={() => setTout((v) => !v)} style={{ minHeight: 44, marginLeft: -8 }}>
@@ -147,7 +147,7 @@ function Journee({ j, dims, onOuvrirSejour, onVoirTout }) {
   );
   return (
     <Bloc titre="Journée" data-hotel-journee="">
-      {vide && <div style={h.vide}>Ni départ, ni arrivée, ni table aujourd'hui.</div>}
+      {vide && <div style={h.vide}>Ni départ, ni arrivée, ni table aujourd’hui.</div>}
       <div className="hotel-colonnes">
         <SectionJournee titre="Départs" lignes={j.departs} onVoirTout={() => onVoirTout('departs')}>
           {j.departs.slice(0, MAX_JOURNEE).map((x) => ligneSejour(x, x.fait ? 'success' : 'warning', x.fait ? 'Check-out fait' : 'Check-out à faire'))}
@@ -199,7 +199,7 @@ function CarteDemandes({ demandes, total, numeroDe, maintenantIso, onOuvrir, onD
   return (
     <CarteCouleur titre="Demandes" onOuvrir={onOuvrir} libelleOuvrir="Ouvrir les demandes" data-hotel-demandes=""
       sous={<><Nombre>{total}</Nombre><Espace /><span>{total > 1 ? 'ouvertes' : 'ouverte'}</span></>}
-      vide={demandes.length ? null : 'Aucune demande ouverte.'}>
+      vide={demandes.length ? null : 'Vous n’avez aucune demande en cours.'}>
       <div>
         {demandes.slice(0, MAX_CARTE).map((d) => {
           const retard = t != null && d.echeance && Date.parse(d.echeance) < t;
@@ -221,7 +221,7 @@ function CarteTechnique({ ordres, total, horsService, numeroDe, onOuvrir, onOrdr
       sous={horsService
         ? <><Nombre>{horsService}</Nombre><Espace /><span>{horsService > 1 ? 'chambres hors service' : 'chambre hors service'}</span></>
         : <><Nombre>{total}</Nombre><Espace /><span>{total > 1 ? 'interventions ouvertes' : 'intervention ouverte'}</span></>}
-      vide={ordres.length ? null : 'Aucune intervention ouverte.'}>
+      vide={ordres.length ? null : 'Vous n’avez aucune intervention ouverte.'}>
       <div>
         {ordres.slice(0, MAX_CARTE).map((o) => (
           <Ligne

@@ -50,7 +50,7 @@ test('damier : vide sans allergène à montrer, un allergène écrit à la main 
 test('fiche : plat sans recette = demander à l\'équipe, jamais « aucun »', () => {
   const f = ficheClient({ id: 'p', nom: 'Plat du jour', prix: null, recettes: [] }, recettes, {}, null);
   assert.equal(f.sansFiche, true);
-  assert.match(f.allergenes, /^Demandez à l'équipe/);
+  assert.match(f.allergenes, /^Avant de commander, posez la question à notre équipe/);
   assert.equal(f.prix, '');
   // Recette archivée : la base ne la rend pas, le plat est donc sans fiche.
   const g = ficheClient({ id: 'q', nom: 'X', recettes: ['r-archivee'] }, recettes, {}, null);
@@ -199,7 +199,7 @@ test('réponse d\'un appel : prévenu, déjà prévenu, refus en phrase', () => 
   assert.deepEqual(reponseAppel('serveur', { ok: true }), { ok: true, texte: GESTES.serveur.fait });
   assert.deepEqual(reponseAppel('addition', { ok: true, deja: true }), { ok: true, texte: GESTES.addition.deja });
   assert.equal(reponseAppel('serveur', { erreur: 'indisponible' }).ok, false);
-  assert.match(reponseAppel('serveur', { erreur: 'trop_vite' }).texte, /Patientez/);
+  assert.match(reponseAppel('serveur', { erreur: 'trop_vite' }).texte, /Attendez une minute/);
   assert.match(reponseAppel('serveur', null).texte, /connexion/);
   assert.equal(GESTES.serveur.question('Table 7'), 'Voulez-vous appeler le serveur à la table 7 ?');
 });
@@ -242,12 +242,12 @@ const VERSIONS = [
 ];
 
 test('lot 4 : le français de la page reste celui du lot 3', () => {
-  assert.equal(AUCUN_ALLERGENE, 'Aucun allergène déclaré sur nos fiches.');
-  assert.equal(SANS_FICHE, 'Demandez à l\'équipe avant de commander.');
+  assert.equal(AUCUN_ALLERGENE, 'Nos fiches ne mentionnent aucun allergène.');
+  assert.equal(SANS_FICHE, 'Avant de commander, posez la question à notre équipe.');
   assert.deepEqual(LIBELLES_ACCORD, { vin: 'Vin', cocktail: 'Cocktail', spiritueux: 'Spiritueux', the: 'Thé', sans_alcool: 'Sans alcool' });
   assert.equal(articlesLibelle(1), '1 article');
   assert.equal(articlesLibelle(3), '3 articles');
-  assert.equal(GESTES.addition.question('Table 7'), 'Voulez-vous demander l\'addition pour la table 7 ?');
+  assert.equal(GESTES.addition.question('Table 7'), 'Voulez-vous demander l’addition pour la table 7 ?');
 });
 
 test('lot 4 : la fiche dans la langue de la carte', () => {

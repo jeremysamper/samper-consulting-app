@@ -109,7 +109,7 @@ export default function ReservationForm({
       set('clientId', data.id);
       setNouveau(null);
       setRecherche('');
-      notify('Client créé. Sa fiche se complète plus tard (date de naissance, accord e-mail).', 'success');
+      notify('Fiche créée. Vous pourrez ajouter la date de naissance et l’accord du client pour les e-mails plus tard.', 'success');
     } finally {
       setEnCours(false);
     }
@@ -117,9 +117,9 @@ export default function ReservationForm({
 
   async function enregistrer() {
     if (!form.clientId) { notify('Choisissez ou créez le client.', 'error'); return; }
-    if (!form.dateRdv || !form.heureDebut) { notify('Choisissez le jour et l\'heure.', 'error'); return; }
-    if (!Number.isFinite(duree) || duree < 5 || duree > 600) { notify('Durée invalide (5 à 600 minutes).', 'error'); return; }
-    if (conflits.length && !window.confirm(`Ce créneau chevauche ${conflits.length} autre${conflits.length > 1 ? 's' : ''} rendez-vous. Enregistrer quand même ?`)) return;
+    if (!form.dateRdv || !form.heureDebut) { notify('Choisissez le jour et l’heure.', 'error'); return; }
+    if (!Number.isFinite(duree) || duree < 5 || duree > 600) { notify('Choisissez une durée entre 5 et 600 minutes.', 'error'); return; }
+    if (conflits.length && !window.confirm(`Ce créneau chevauche ${conflits.length} autre${conflits.length > 1 ? 's' : ''} rendez-vous. Voulez-vous enregistrer quand même ?`)) return;
     setEnCours(true);
     try {
       const { error } = await onSave({ ...form, dureeMin: duree });
@@ -132,8 +132,8 @@ export default function ReservationForm({
   }
 
   const pret = form.clientId && form.dateRdv && form.heureDebut;
-  const reste = !form.clientId && !form.heureDebut ? "Il reste à choisir le client et l'heure."
-    : !form.clientId ? 'Il reste à choisir le client.' : "Il reste à choisir l'heure.";
+  const reste = !form.clientId && !form.heureDebut ? "Il reste à choisir le client et l’heure."
+    : !form.clientId ? 'Il reste à choisir le client.' : "Il reste à choisir l’heure.";
 
   return (
     <Modale
@@ -247,7 +247,7 @@ export default function ReservationForm({
         {(autreSoin || !soinsActifs.length) && (
           <input
             style={{ ...st.champ, marginTop: soinsActifs.length ? 10 : 0 }}
-            placeholder={soinsActifs.length ? 'Nom du soin' : 'Soin (la carte des soins se remplit dans son onglet)'}
+            placeholder={soinsActifs.length ? 'Nom du soin' : 'Vous pouvez ajouter vos soins dans l’onglet Carte des soins.'}
             value={form.soinLibelle}
             onChange={(e) => set('soinLibelle', e.target.value)}
             aria-label="Soin en texte libre"
@@ -344,8 +344,8 @@ export default function ReservationForm({
         )}
       </Etape>
 
-      <Etape titre="Note pour l'équipe">
-        <textarea style={{ ...st.zone, minHeight: 60 }} value={form.notes} onChange={(e) => set('notes', e.target.value)} placeholder="Offert, en duo, arrivée plus tôt…" aria-label="Note pour l'équipe" />
+      <Etape titre="Note pour l’équipe">
+        <textarea style={{ ...st.zone, minHeight: 60 }} value={form.notes} onChange={(e) => set('notes', e.target.value)} placeholder="Offert, en duo, arrivée plus tôt…" aria-label="Note pour l’équipe" />
         {soinChoisi?.description && <div style={st.aide} data-no-translate>{soinChoisi.description}</div>}
       </Etape>
     </Modale>

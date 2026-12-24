@@ -590,7 +590,7 @@ function buildParts(task: string, payload: Record<string, unknown>): Part[] {
   if (task === 'ocr-recipe') {
     const imageBase64 = payload.imageBase64 as string;
     const mediaType = payload.mediaType as string;
-    if (!imageBase64 || !mediaType) throw new Error('Image manquante.');
+    if (!imageBase64 || !mediaType) throw new Error('Ajoutez une image pour continuer.');
     return [
       { kind: 'image', mediaType, base64: imageBase64 },
       { kind: 'text', text: 'Extrais la ou les recettes de cette image au format JSON demandé.' },
@@ -625,7 +625,7 @@ function buildParts(task: string, payload: Record<string, unknown>): Part[] {
     const pages = brut
       .filter(p => p && p.imageBase64 && p.mediaType)
       .slice(0, MAX_PAGES_FACTURE);
-    if (!pages.length) throw new Error('Aucune image ni texte de facture exploitable.');
+    if (!pages.length) throw new Error('Nous n’avons pas pu lire la facture à partir de cette image ou de ce texte.');
 
     const parts: Part[] = pages.map(p => ({
       kind: 'image' as const,
@@ -644,7 +644,7 @@ function buildParts(task: string, payload: Record<string, unknown>): Part[] {
   if (task === 'lire-afficheur') {
     const imageBase64 = payload.imageBase64 as string | undefined;
     const mediaType = payload.mediaType as string | undefined;
-    if (!imageBase64 || !mediaType) throw new Error("Photo de l'afficheur manquante.");
+    if (!imageBase64 || !mediaType) throw new Error("Ajoutez une photo de l’afficheur pour continuer.");
     return [
       { kind: 'image', mediaType, base64: imageBase64 },
       { kind: 'text', text: "Quelle température cet afficheur montre-t-il ?" },
@@ -665,13 +665,13 @@ function buildParts(task: string, payload: Record<string, unknown>): Part[] {
   }
   if (task === 'detect-allergens') {
     const ingredients = Array.isArray(payload.ingredients) ? (payload.ingredients as string[]) : [];
-    if (!ingredients.length) throw new Error("Liste d'ingrédients vide.");
+    if (!ingredients.length) throw new Error("Liste d’ingrédients vide.");
     const nom = payload.recipeName ? `Recette : ${payload.recipeName}\n` : '';
     return [{ kind: 'text', text: `${nom}Ingrédients :\n- ${ingredients.join('\n- ')}` }];
   }
   if (task === 'generate-haccp') {
     const name = payload.recipeName as string;
-    if (!name) throw new Error('Recette manquante.');
+    if (!name) throw new Error('Choisissez une recette pour continuer.');
     const ingredients = Array.isArray(payload.ingredients) ? (payload.ingredients as string[]) : [];
     const etapes = Array.isArray(payload.etapes) ? (payload.etapes as string[]) : [];
     const etapesText = etapes.length
@@ -686,7 +686,7 @@ function buildParts(task: string, payload: Record<string, unknown>): Part[] {
   }
   if (task === 'suggest-recipe') {
     const name = payload.recipeName as string;
-    if (!name) throw new Error('Recette manquante.');
+    if (!name) throw new Error('Choisissez une recette pour continuer.');
     const ingredients = Array.isArray(payload.ingredients) ? (payload.ingredients as string[]) : [];
     const etapes = Array.isArray(payload.etapes) ? (payload.etapes as string[]) : [];
     const catalogue = Array.isArray(payload.catalogue) ? (payload.catalogue as string[]) : [];
@@ -701,13 +701,13 @@ function buildParts(task: string, payload: Record<string, unknown>): Part[] {
   if (task === 'match-product') {
     const ingredient = payload.ingredient as string;
     const products = Array.isArray(payload.products) ? (payload.products as { id: string; nom: string }[]) : [];
-    if (!ingredient || !products.length) throw new Error('Ingrédient ou catalogue manquant.');
+    if (!ingredient || !products.length) throw new Error('Il manque l’ingrédient ou le catalogue. Vérifiez les deux avant de continuer.');
     const list = products.map(p => `- [${p.id}] ${p.nom}`).join('\n');
     return [{ kind: 'text', text: `Ingrédient à rapprocher : "${ingredient}"\n\nCatalogue :\n${list}` }];
   }
   if (task === 'generate-fiche-salle') {
     const name = payload.recipeName as string;
-    if (!name) throw new Error('Recette manquante.');
+    if (!name) throw new Error('Choisissez une recette pour continuer.');
     const ingredients = Array.isArray(payload.ingredients) ? (payload.ingredients as string[]) : [];
     const etapes = Array.isArray(payload.etapes) ? (payload.etapes as string[]) : [];
     const allergenes = Array.isArray(payload.allergenes) ? (payload.allergenes as string[]) : [];
@@ -752,7 +752,7 @@ function buildParts(task: string, payload: Record<string, unknown>): Part[] {
     const { nom } = TRANSLATE_TARGETS[translateTarget(payload)];
     const texts = Array.isArray(payload.texts) ? (payload.texts as string[]) : [];
     const list = texts.map(t => String(t || '')).filter(Boolean).slice(0, 60);
-    if (!list.length) throw new Error('Rien à traduire.');
+    if (!list.length) throw new Error('Vous n’avez rien à traduire.');
     return [{
       kind: 'text',
       text: `Traduis en ${nom} ces ${list.length} ${estCarte(payload) ? 'textes de la carte' : 'entrées'}, dans le même ordre :\n`
@@ -813,27 +813,27 @@ Deno.serve(async (req: Request) => appliquerCors(req, await traiter(req)));
 
 async function traiter(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
-  if (req.method !== 'POST') return json({ error: 'Méthode non autorisée' }, 405);
+  if (req.method !== 'POST') return json({ error: 'Vous ne pouvez pas utiliser cette méthode pour cette demande.' }, 405);
 
   // ── Authentification ──
   const authHeader = req.headers.get('Authorization') || '';
   const supabaseUrl = Deno.env.get('SUPABASE_URL');
   const anonKey = Deno.env.get('SUPABASE_ANON_KEY');
-  if (!authHeader || !supabaseUrl || !anonKey) return json({ error: 'Non authentifié' }, 401);
+  if (!authHeader || !supabaseUrl || !anonKey) return json({ error: 'Connectez-vous pour continuer.' }, 401);
   const supabase = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: authHeader } } });
   const { data: { user }, error: authErr } = await supabase.auth.getUser();
-  if (authErr || !user) return json({ error: 'Session invalide' }, 401);
+  if (authErr || !user) return json({ error: 'Votre session n’est plus valide. Reconnectez-vous pour continuer.' }, 401);
 
   // ── Fournisseur + clé ──
   const provider = (env('AI_PROVIDER') || 'anthropic').toLowerCase();
   if (!PROVIDERS[provider as keyof typeof PROVIDERS]) {
-    return json({ error: `Fournisseur inconnu : ${provider}` }, 500);
+    return json({ error: `Nous n’avons pas reconnu le fournisseur ${provider}.` }, 500);
   }
   const apiKey = provider === 'openai'
     ? env('OPENAI_API_KEY')
     : env('ANTHROPIC_API_KEY');
   if (!apiKey) {
-    return json({ error: `Service de lecture non configuré (clé ${provider} manquante).` }, 503);
+    return json({ error: `Il manque la clé ${provider} pour configurer le service de lecture.` }, 503);
   }
   const model = env('AI_MODEL') || PROVIDERS[provider as keyof typeof PROVIDERS].model;
 
@@ -845,7 +845,7 @@ async function traiter(req: Request): Promise<Response> {
     task = body.task;
     payload = body.payload || {};
   } catch {
-    return json({ error: 'Corps de requête invalide' }, 400);
+    return json({ error: 'Nous n’avons pas pu lire le contenu de la requête. Vérifiez son format.' }, 400);
   }
   const cfg = TASKS[task];
   if (!cfg) return json({ error: `Tâche inconnue : ${task}` }, 400);
@@ -859,7 +859,7 @@ async function traiter(req: Request): Promise<Response> {
   const role = profile && profile.actif !== false ? (profile.role ?? '') : '';
   const allowedRoles = TASK_ROLES[task] ?? CONSULTANT_ONLY;
   if (!allowedRoles.includes(role)) {
-    return json({ error: 'Accès refusé : rôle non autorisé pour cette tâche.' }, 403);
+    return json({ error: 'Votre rôle ne vous permet pas d’effectuer cette tâche.' }, 403);
   }
 
   let parts: Part[];
@@ -901,14 +901,14 @@ async function traiter(req: Request): Promise<Response> {
     text = await appeler(system, parts);
   } catch (e) {
     console.error('[ai-proxy]', e);
-    return json({ error: 'Erreur du service de lecture.' }, 502);
+    return json({ error: 'Le service de lecture a rencontré un problème. Réessayez dans un instant.' }, 502);
   }
 
   let result: unknown;
   try {
     result = JSON.parse(text);
   } catch {
-    return json({ error: 'Réponse non exploitable.', raw: text.slice(0, 400) }, 502);
+    return json({ error: 'Nous n’avons pas pu utiliser la réponse reçue.', raw: text.slice(0, 400) }, 502);
   }
 
   // Facture dont les lignes ne recoupent pas le total : une relecture, si la

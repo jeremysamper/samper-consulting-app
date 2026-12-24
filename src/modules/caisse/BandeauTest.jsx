@@ -18,7 +18,7 @@ export default function BandeauTest({ onQuitter, enCours = false }) {
         <span style={st.texte}>
           <span style={st.titre}>MODE TEST :</span>
           <span style={st.detail}>
-            rien n'est enregistré dans les chiffres
+            rien n’est enregistré dans les chiffres
           </span>
         </span>
         {onQuitter && <Btn variant="ghost" onClick={onQuitter} disabled={enCours} style={st.btn}>Quitter le mode test</Btn>}

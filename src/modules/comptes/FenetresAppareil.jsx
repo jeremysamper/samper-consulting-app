@@ -29,7 +29,8 @@ export function FenetreDeconnecter({ poste, role, onClose, onFait }) {
   };
   return (
     <Fenetre
-      id="appareil-deconnecter" titre="Déconnecter l'appareil ?" sousTitre={<NomAppareil poste={poste} />} onClose={onClose}
+      // titre-libre : formulation validée par Jérémy, 24.12.2026.
+      id="appareil-deconnecter" titre="Voulez-vous déconnecter l’appareil ?" sousTitre={<NomAppareil poste={poste} />} onClose={onClose}
       pied={(
         <>
           <Btn onClick={onClose}>{enCours ? 'Fermer' : 'Annuler'}</Btn>
@@ -37,7 +38,7 @@ export function FenetreDeconnecter({ poste, role, onClose, onFait }) {
         </>
       )}
     >
-      <div style={st.apercu}>Les prénoms ne s&apos;y affichent plus et les sessions ouvertes par code s&apos;y ferment.</div>
+      <div style={st.apercu}>Les prénoms ne s’y affichent plus et les sessions ouvertes par code s’y ferment.</div>
     </Fenetre>
   );
 }

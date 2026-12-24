@@ -32,7 +32,7 @@ export default function ColleListe({ onAjouter, onClose }) {
         onChange={(e) => setTexte(e.target.value)}
         rows={7}
         placeholder={'200 g farine\n3 œufs\nlait 25 cl\nsel'}
-        aria-label="Liste d'ingrédients"
+        aria-label="Liste d’ingrédients"
         style={{ ...st.champ, minHeight: 150, resize: 'vertical' }}
       />
       {lignes.length > 0 && (

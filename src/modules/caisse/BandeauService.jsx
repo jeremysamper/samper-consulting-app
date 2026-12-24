@@ -21,10 +21,10 @@ import { heureCourte } from './clients.js';
 const N = ({ children, style }) => <span data-no-translate="" style={style}>{children}</span>;
 
 const VOLETS = {
-  arrivees: { titre: 'Arrivées', un: 'arrivée', plusieurs: 'arrivées', vide: "Personne n'est encore arrivé pour ce service." },
-  prevues: { titre: 'Prévues', un: 'prévue', plusieurs: 'prévues', vide: "Plus aucune réservation n'est attendue pour ce service." },
-  retard: { titre: 'En retard', un: 'en retard', plusieurs: 'en retard', vide: "Aucune réservation n'est en retard." },
-  noShow: { titre: 'No-show', un: 'no-show', plusieurs: 'no-show', vide: "Aucun no-show pour ce service." },
+  arrivees: { titre: 'Arrivées', un: 'arrivée', plusieurs: 'arrivées', vide: "Personne n’est encore arrivé pour ce service." },
+  prevues: { titre: 'Prévues', un: 'prévue', plusieurs: 'prévues', vide: "Plus aucune réservation n’est attendue pour ce service." },
+  retard: { titre: 'En retard', un: 'en retard', plusieurs: 'en retard', vide: "Vous n’avez aucune réservation en retard." },
+  noShow: { titre: 'No-show', un: 'no-show', plusieurs: 'no-show', vide: "Vous n’avez aucune réservation marquée « no-show » pour ce service." },
 };
 
 // Tables d'une réservation, par leur nom, dans l'ordre du plan.

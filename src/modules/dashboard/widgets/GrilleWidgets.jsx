@@ -218,7 +218,7 @@ function ModePersonnaliser({ t, poste, ctx, vu, disposition, listeDepart, enregi
         <p className="tdb-mode-aide">Glissez un widget par sa poignée ou utilisez les flèches, puis touchez « Terminé ».</p>
         <div className="tdb-mode-actions">
           <Btn onClick={() => setGalerie(true)}><Plus size={18} strokeWidth={1.75} aria-hidden="true" />Ajouter un widget</Btn>
-          <Btn onClick={() => { setBrouillon(null); setRaccourcis(null); setAnnonce({ verbe: 'Disposition d\'origine rétablie' }); }}>Rétablir</Btn>
+          <Btn onClick={() => { setBrouillon(null); setRaccourcis(null); setAnnonce({ verbe: 'Disposition d’origine rétablie' }); }}>Rétablir</Btn>
           <Btn onClick={onQuitter} disabled={enCours}>Annuler</Btn>
           <Btn variant="primary" onClick={terminer} disabled={enCours}>Terminé</Btn>
         </div>
@@ -226,7 +226,7 @@ function ModePersonnaliser({ t, poste, ctx, vu, disposition, listeDepart, enregi
       <p aria-live="polite" style={srOnly}>{annonce && <>{annonce.nom && <><span>{annonce.nom}</span>{' : '}</>}<span>{annonce.verbe}</span></>}</p>
 
       <div ref={grilleRef} className="tdb-bandeaux tdb-bandeaux--edition" data-tdb-disposition="edition">
-        {!visibles.length && <p className="tdb-mode-vide">Aucun widget. « Ajouter un widget » ouvre la galerie.</p>}
+        {!visibles.length && <p className="tdb-mode-vide">Votre tableau de bord est vide. Touchez « Ajouter un widget » et choisissez-le dans la galerie.</p>}
         <Bandes liste={visibles} rendre={(x) => {
           const i = visibles.findIndex((y) => y.id === x.id);
           const w = REGISTRE_PAR_ID.get(x.id);
@@ -330,7 +330,8 @@ function ModePersonnaliser({ t, poste, ctx, vu, disposition, listeDepart, enregi
       {confirmer && (
         <Fenetre
           id="tdb-quitter-personnaliser"
-          titre="Quitter sans enregistrer ?"
+          // titre-libre : formulation validée par Jérémy, 24.12.2026.
+          titre="Voulez-vous quitter sans enregistrer ?"
           onClose={() => { setConfirmer(false); setRetour((n) => n + 1); }}
           pied={(
             <>

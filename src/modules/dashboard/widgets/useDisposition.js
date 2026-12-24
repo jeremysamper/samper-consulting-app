@@ -42,14 +42,14 @@ export function useDisposition(userId) {
   const envoyer = useCallback(async (disposition, { silencieux = false } = {}) => {
     const db = dbService.getDb();
     try {
-      if (!db?.setUserSetting) throw new Error('Connexion à la base indisponible.');
+      if (!db?.setUserSetting) throw new Error('Nous n’arrivons pas à joindre la base de données pour le moment.');
       await db.setUserSetting(CLE, disposition);
       ecrireLocal(userId, disposition, false);
       setEtat((prec) => (prec.disposition === disposition ? { disposition, enAttente: false } : prec));
       return true;
     } catch (err) {
       if (!silencieux) {
-        notify(`Le tableau de bord n'a pas pu être enregistré : il reste sur cet appareil. ${messageErreur(err, 'tableau de bord')}`, 'error');
+        notify(`Nous n’avons pas pu enregistrer le tableau de bord : il reste sur cet appareil. ${messageErreur(err, 'tableau de bord')}`, 'error');
       }
       return false;
     }

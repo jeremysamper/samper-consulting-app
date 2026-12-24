@@ -82,7 +82,7 @@ export default function AtelierQr({ espace, lien, onClose }) {
 
   const formats = [
     { id: 'pdf', label: 'PDF', detail: 'Vectoriel, à imprimer tel quel.', extension: 'pdf' },
-    { id: 'svg', label: 'SVG', detail: "Vectoriel, pour l'imprimeur.", extension: 'svg' },
+    { id: 'svg', label: 'SVG', detail: "Vectoriel, pour l’imprimeur.", extension: 'svg' },
     { id: 'png', label: 'PNG', detail: '3 000 pixels de large, pour un document ou un écran.', extension: 'png' },
     variante !== 'inverse' ? { id: 'png-transparent', label: 'PNG transparent', detail: 'Sans fond, à poser sur un visuel.', extension: 'png' } : null,
   ].filter(Boolean);
@@ -107,7 +107,7 @@ export default function AtelierQr({ espace, lien, onClose }) {
       }
     } catch (e) {
       console.error('[qr] export', e);
-      notify("Le fichier n'a pas pu être préparé. Réessayez.", 'error');
+      notify("Nous n’avons pas pu préparer le fichier. Réessayez dans un instant.", 'error');
     } finally {
       setEnCours(false);
     }
@@ -126,7 +126,7 @@ export default function AtelierQr({ espace, lien, onClose }) {
       <div style={sa.apercu} data-atelier-apercu="">
         {svg
           ? <img src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`} alt={`QR code de ${adresse}`} style={sa.image} />
-          : <span style={{ fontSize: 'var(--t2)', color: 'var(--text2)' }}>Aucun aperçu : couleurs refusées.</span>}
+          : <span style={{ fontSize: 'var(--t2)', color: 'var(--text2)' }}>Nous ne pouvons pas afficher l’aperçu avec ces couleurs. Choisissez-en d’autres.</span>}
       </div>
       <div style={fst.section}>
         <div style={fst.label}>Format</div>

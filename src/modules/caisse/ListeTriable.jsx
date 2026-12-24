@@ -108,8 +108,8 @@ export default function ListeTriable({ items, cle, onOrdonner, rendu, desactive 
             {!desactive && (
               <button
                 type="button"
-                aria-label="Glisser pour changer l'ordre"
-                title="Glisser pour changer l'ordre"
+                aria-label="Glisser pour changer l’ordre"
+                title="Glisser pour changer l’ordre"
                 style={st.poignee}
                 onPointerDown={(e) => appui(e, id)}
                 onKeyDown={(e) => clavier(e, id)}

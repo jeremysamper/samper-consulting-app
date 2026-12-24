@@ -95,9 +95,9 @@ test('classeur : cinq feuilles, le Résumé seul sélectionné, Résumé égal �
   assert.equal(valeurDe(r, 'Marge brute'), s.margeBrute);
   assert.equal(valeurDe(r, 'Coût du personnel estimé'), s.personnel);
   assert.equal(valeurDe(r, 'Charges fixes hors TVA'), s.charges);
-  assert.equal(valeurDe(r, 'Résultat d\'exploitation estimé'), s.resultat);
+  assert.equal(valeurDe(r, 'Résultat d’exploitation estimé'), s.resultat);
   assert.equal(valeurDe(r, 'TVA estimée à payer sur la période'), s.tvaEstimee);
-  assert.equal(valeurDe(r, 'Coût matière en % du chiffre d\'affaires'), Math.round(s.ratios.matierePct * 100) / 100);
+  assert.equal(valeurDe(r, 'Coût matière en % du chiffre d’affaires'), Math.round(s.ratios.matierePct * 100) / 100);
   assert.equal(typeof s.ca, 'number');
 });
 
@@ -170,11 +170,11 @@ test('personnel partiel et TVA incomplète : le Résumé et l\'État TVA le dise
   const incomplete = { ...tva, couverture: { avec: 1, attendus: 92 }, ventesCompletes: false };
   const s2 = { ...s, personnelPartiel: true, avantPersonnel: false, tvaComplete: false, tvaCouverture: { avec: 1, attendus: 92 } };
   const f = feuillesCompta({ periode: OCT, synthese: s2, parJour, lignesAchats, etatTva: incomplete });
-  const res = f.resume.rangs.find(x => x.cellules[0] === 'Résultat d\'exploitation estimé');
+  const res = f.resume.rangs.find(x => x.cellules[0] === 'Résultat d’exploitation estimé');
   assert.ok(res.cellules[2].includes('personnel partiel'));
   const tvaRang = f.resume.rangs.find(x => x.cellules[0] === 'TVA estimée à payer sur la période');
-  assert.ok(tvaRang.cellules[2].startsWith('TVA incomplète, chiffre d\'affaires connu 1 jours sur 92'));
-  assert.ok(f.etatTva.rangs.some(x => x.cellules[0] === 'Chiffre d\'affaires connu 1 jours sur 92 : TVA incomplète.'));
+  assert.ok(tvaRang.cellules[2].startsWith('TVA incomplète, chiffre d’affaires connu 1 jours sur 92'));
+  assert.ok(f.etatTva.rangs.some(x => x.cellules[0] === 'Chiffre d’affaires connu 1 jours sur 92 : TVA incomplète.'));
   // Complète : aucune réserve.
   const f2 = feuillesCompta({ periode: OCT, synthese: s, parJour, lignesAchats, etatTva: { ...tva, couverture: { avec: 20, attendus: 20 }, ventesCompletes: true } });
   assert.ok(!f2.etatTva.rangs.some(x => String(x.cellules[0] || '').includes('TVA incomplète')));

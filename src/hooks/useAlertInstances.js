@@ -61,7 +61,7 @@ export function useAlertInstances(etablissementId) {
 
         if (instancesRes.error) {
           console.error('[useAlertInstances] fetch', instancesRes.error);
-          setError('Erreur lors du chargement des alertes.');
+          setError('Nous n’avons pas pu afficher vos alertes. Réessayez dans un instant.');
         } else {
           setAlerts(instancesRes.data || []);
         }
@@ -71,7 +71,7 @@ export function useAlertInstances(etablissementId) {
         }
       } catch (err) {
         console.error('[useAlertInstances] load', err);
-        if (mounted) setError('Erreur technique.');
+        if (mounted) setError('Nous avons rencontré un problème technique.');
       } finally {
         if (mounted) setLoading(false);
       }

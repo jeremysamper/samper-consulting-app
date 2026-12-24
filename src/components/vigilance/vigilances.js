@@ -41,7 +41,7 @@ export const NATURES = [
   { id: 'intolerance', label: 'Intolérance alimentaire', niveau: 'information', services: ['cuisine', 'restaurant'], allergenes: true },
   { id: 'regime', label: 'Régime alimentaire', niveau: 'information', services: ['cuisine', 'restaurant'] },
   { id: 'preference', label: 'Préférence', niveau: 'information', services: ['cuisine', 'restaurant'] },
-  { id: 'allergie_entretien', label: 'Allergie aux produits d\'entretien', niveau: 'critique', services: ['etages'] },
+  { id: 'allergie_entretien', label: 'Allergie aux produits d’entretien', niveau: 'critique', services: ['etages'] },
   { id: 'securite_sante', label: 'Sécurité ou santé', niveau: 'critique', services: ['etages'] },
   { id: 'controle', label: 'Contrôle à faire', niveau: 'controle_strict', services: ['etages'] },
   { id: 'information', label: 'Information', niveau: 'information', services: [] },
@@ -205,7 +205,7 @@ export function valeursVigilance(f, ctx) {
   if (!libelle) return { erreur: 'Donnez un titre court à la vigilance (par exemple : Arachides).' };
   if (libelle.length > 200) return { erreur: 'Le titre tient en 200 caractères.' };
   if (!NIVEAUX_ID[f.niveau]) return { erreur: 'Choisissez un niveau.' };
-  if (!NATURES_ID[f.nature]) return { erreur: 'Choisissez une nature.' };
+  if (!NATURES_ID[f.nature]) return { erreur: 'Choisissez le type de signalement.' };
   const personnes = ctx.personnes || [];
   const choisie = personnes.find((p) => p.cle === f.personneCle) || null;
   const texte = String(f.personneTexte || '').trim();
@@ -213,7 +213,7 @@ export function valeursVigilance(f, ctx) {
   // 16.5 : personne concernée obligatoire quand la chambre a plusieurs occupants.
   const plusieurs = (Number(ctx.sejour?.nbAdultes) || 0) + (Number(ctx.sejour?.nbEnfants) || 0) > 1;
   if ((f.nature === 'allergie_alimentaire' || f.nature === 'intolerance') && plusieurs && !choisie && !texte) {
-    return { erreur: 'Plusieurs personnes dans la chambre : dites qui est concerné.' };
+    return { erreur: 'Plusieurs personnes occupent cette chambre. Précisez de qui il s’agit.' };
   }
   const services = (f.services || []).filter((s) => SERVICES_ID[s]);
   const personne = (choisie?.nom || texte || '').slice(0, 120) || null;
@@ -229,7 +229,7 @@ export function valeursVigilance(f, ctx) {
   };
   if (f.ficheHote) {
     const hoteId = choisie?.hoteId || (!choisie ? ctx.hote?.id : null) || null;
-    if (!hoteId) return { erreur: 'Cette personne n\'a pas de fiche hôte : la vigilance reste sur ce séjour.' };
+    if (!hoteId) return { erreur: 'Cette personne n’a pas de fiche hôte. Vous retrouverez ce point de vigilance uniquement dans ce séjour.' };
     // Le séjour où elle est née est gardé aussi : pendant ce séjour, chaque
     // service la retrouve sans lire les fiches des occupants.
     return { valeurs: { ...base, cible_type: 'hote', hote_id: hoteId, sejour_id: ctx.sejour?.id || null, consentement: true } };
@@ -239,7 +239,7 @@ export function valeursVigilance(f, ctx) {
   if (choisie?.occupantId) return { valeurs: { ...base, cible_type: 'occupant', occupant_id: choisie.occupantId, sejour_id: ctx.sejour?.id || null, consentement: false } };
   if (ctx.sejour?.id) return { valeurs: { ...base, cible_type: 'sejour', sejour_id: ctx.sejour.id, consentement: false } };
   if (ctx.chambre?.id) return { valeurs: { ...base, cible_type: 'chambre', chambre_id: ctx.chambre.id, consentement: false } };
-  return { erreur: 'Aucun séjour ni chambre pour cette vigilance.' };
+  return { erreur: 'Aucun séjour ni aucune chambre ne sont associés à ce point de vigilance.' };
 }
 
 // Les personnes qu'on peut nommer : l'hôte principal, puis les occupants

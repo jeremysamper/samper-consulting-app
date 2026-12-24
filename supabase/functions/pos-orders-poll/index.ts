@@ -75,9 +75,9 @@ async function traiter(req: Request): Promise<Response> {
 
   // ── Auth utilisateur ────────────────────────────────────────────
   const authHeader = req.headers.get('Authorization') ?? '';
-  if (!authHeader) return json({ error: 'Non authentifié' }, 401);
+  if (!authHeader) return json({ error: 'Connectez-vous pour continuer.' }, 401);
   const { data: { user }, error: authErr } = await userClient(authHeader).auth.getUser();
-  if (authErr || !user) return json({ error: 'Session invalide' }, 401);
+  if (authErr || !user) return json({ error: 'Votre session n’est plus valide. Reconnectez-vous pour continuer.' }, 401);
 
   // ── Body ─────────────────────────────────────────────────────────
   let body: { etablissementId?: string; connectionId?: string; dryRun?: boolean };
@@ -119,11 +119,11 @@ async function traiter(req: Request): Promise<Response> {
   // Un compte désactivé (actif = false) est refusé, comme par les helpers RLS.
   const { data: prof, error: profErr } = await admin
     .from('profiles').select('role, etablissement_ids, actif').eq('id', user.id).maybeSingle();
-  if (profErr) return json({ error: `Profil illisible : ${profErr.message}` }, 500);
-  if (prof?.actif === false) return json({ error: 'Compte désactivé' }, 403);
+  if (profErr) return json({ error: `Nous n’avons pas pu ouvrir votre profil. ${profErr.message}` }, 500);
+  if (prof?.actif === false) return json({ error: 'Votre compte a été désactivé.' }, 403);
   const callerEtabs: string[] = Array.isArray(prof?.etablissement_ids) ? prof!.etablissement_ids : [];
-  if (!callerEtabs.includes(etablissementId)) return json({ error: 'Accès refusé pour cet établissement' }, 403);
-  if (!KITCHEN_ROLES.includes(prof?.role)) return json({ error: 'Rôle non autorisé' }, 403);
+  if (!callerEtabs.includes(etablissementId)) return json({ error: 'Vous n’avez pas accès à cet établissement.' }, 403);
+  if (!KITCHEN_ROLES.includes(prof?.role)) return json({ error: 'Votre rôle ne vous donne pas accès à cette fonction.' }, 403);
 
   // ── Dry-run : plan depuis la fixture, AUCUN write, aucun appel LS ──
   if (dryRun) {
@@ -139,7 +139,7 @@ async function traiter(req: Request): Promise<Response> {
   }
 
   // ── Flux réel : nécessite une connexion active ────────────────────
-  if (!conn) return json({ error: 'Aucune connexion Lightspeed pour cet établissement' }, 404);
+  if (!conn) return json({ error: 'Vous n’avez aucune connexion Lightspeed pour cet établissement.' }, 404);
   if (conn.status !== 'connected') return json({ error: 'Connexion Lightspeed non active' }, 400);
 
   const locationId = conn.ls_business_location_id ?? '';

@@ -558,7 +558,7 @@ export function apparier(lignes, factures) {
     const { facture, indices } = possibles[0];
     const raisons = [];
     if (!indices.reference && !indices.nom) raisons.push('Le nom ne correspond pas');
-    if (!indices.date) raisons.push(facture.regleLe ? 'La date est loin du règlement' : 'La date est loin de l\'échéance');
+    if (!indices.date) raisons.push(facture.regleLe ? 'La date est loin du règlement' : 'La date est loin de l’échéance');
     if (ambigu || possibles.length > 1) raisons.push('Plusieurs factures possibles');
     aConfirmer.push({ ligne, facture, indices, raisons });
   });

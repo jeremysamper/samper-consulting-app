@@ -28,7 +28,7 @@ export default function SectionSpaEnLigne({ etablissement }) {
   return (
     <div>
       {absent ? (
-        <Encart ton="alerte">Le module Spa n'est pas encore activé pour cet établissement.</Encart>
+        <Encart ton="alerte">Votre établissement n’a pas encore activé le module Spa.</Encart>
       ) : (
         <ReglagesEnLigne
           etablissement={etablissement}

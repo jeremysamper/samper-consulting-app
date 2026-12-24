@@ -48,8 +48,8 @@ test('ordre des réponses : absent, déjà reçu, validé, ligne absente, périm
   assert.deepEqual(b.saisir('inv-1', 'zz', 1), { status: 'not_applied', raison: 'ligne_absente', regles: 2 });
   const perime = b.saisir('inv-1', 'a', 3, '2026-12-09T09:00:00.000Z');
   assert.deepEqual(perime, { status: 'stale', compteLeEnBase: '2026-12-09T09:30:00Z', compteLeSoumis: '2026-12-09T09:00:00.000Z', regles: 2 });
-  assert.throws(() => b.saisir('inv-1', 'a', -1), /Quantité invalide/);
-  assert.throws(() => b.saisir('inv-1', 'a', null), /Quantité invalide/);
+  assert.throws(() => b.saisir('inv-1', 'a', -1), /Vérifiez la quantité saisie/);
+  assert.throws(() => b.saisir('inv-1', 'a', null), /Vérifiez la quantité saisie/);
   assert.throws(() => b.saisir('inv-1', 'a', 1, null), /requis/);
 });
 
@@ -98,7 +98,7 @@ test('quantité par zone : la zone est écrite, le produit vaut la somme', () =>
   assert.deepEqual(l.parZone, { Cave: { q: 1.5, le: '2026-12-09T09:00:00Z' }, Bar: { q: 0.75, le: '2026-12-09T09:05:00Z' } });
   assert.deepEqual([l.stockReel, l.valeur, l.compteLe], [2.25, 22.5, '2026-12-09T09:05:00Z']);
   assert.equal(b.saisirZone('inv-1', 'a', 'Cave', 9, '2026-12-09T08:00:00.000Z').status, 'stale');
-  assert.throws(() => b.saisirZone('inv-1', 'a', ' ', 1), /Zone requise/);
+  assert.throws(() => b.saisirZone('inv-1', 'a', ' ', 1), /Choisissez une zone/);
 });
 
 test('modification : ajout, déjà présente, suppression, ligne absente, opération inconnue', () => {
@@ -114,7 +114,7 @@ test('modification : ajout, déjà présente, suppression, ligne absente, opéra
   assert.deepEqual(b.modifier('inv-1', 'n1', 'maj', { produit: 'x' }), { status: 'not_applied', raison: 'ligne_absente', regles: 2 });
   assert.deepEqual(b.modifier('inv-x', 'a', 'maj', {}), { status: 'not_applied', raison: 'inventaire_absent', regles: 2 });
   assert.deepEqual(b.modifier('inv-v', 'a', 'maj', { unite: 'g' }), { status: 'not_applied', raison: 'inventaire_valide', regles: 2 });
-  assert.throws(() => b.modifier('inv-1', 'a', 'renommer'), /Opération inconnue/);
+  assert.throws(() => b.modifier('inv-1', 'a', 'renommer'), /Nous ne reconnaissons pas l’opération/);
   const id = uuid();
   assert.equal(b.modifier('inv-1', 'a', 'maj', { produit: 'A' }, undefined, id).status, 'applied');
   assert.deepEqual(b.modifier('inv-1', 'a', 'maj', { produit: 'A' }, undefined, id), { status: 'duplicate', regles: 2 });

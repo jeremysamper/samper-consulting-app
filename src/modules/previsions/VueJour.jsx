@@ -168,7 +168,7 @@ export default function VueJour({
       {vue === 'liste' && !loading && !error && actives.length === 0 && (
         <div className="bandes">
           <p>
-            <span>Aucune réservation ce jour.</span>
+            <span>Vous n’avez pas de réservation pour cette date.</span>
             {onNouvelle && canEdit && <> <Btn onClick={onNouvelle}>Nouvelle réservation</Btn></>}
           </p>
         </div>

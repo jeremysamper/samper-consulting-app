@@ -489,7 +489,7 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
   };
 
   const submitControl = async () => {
-    if (!formCtrl.heure) { alertLegacy('Renseignez l\'heure.'); return; }
+    if (!formCtrl.heure) { alertLegacy('Renseignez l’heure.'); return; }
     if (!formCtrl.templateId) { alertLegacy('Sélectionnez un contrôle.'); return; }
     const newCtrl = {
       etablissementId: etabId,
@@ -526,7 +526,7 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
       const saved = legacySB ? await legacySB.db.upsertHaccpControl(nouveau) : { id: 'ct' + Date.now(), ...nouveau };
       setControls(prev => [saved, ...prev]);
       if (canManage) setAnnulables(prev => ({ ...prev, [saved.id]: Date.now() + ANNULATION_CONTROLE_MS }));
-      notifyLegacy('Contrôle noté', 'success');
+      notifyLegacy('Le contrôle a été noté.', 'success');
     } catch (err) {
       notifyLegacy(messageErreur(err, 'haccp'), 'error');
     } finally {
@@ -544,7 +544,7 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
     if (annulationEnCours || !canManage) return;
     if (!(annulables[id] > Date.now())) {
       oublierAnnulable(id);
-      notifyLegacy("Trop tard pour annuler : supprimez-le dans l'historique.", 'warning');
+      notifyLegacy("Le délai d’annulation est passé. Vous pouvez encore supprimer cet élément dans l’historique.", 'warning');
       return;
     }
     setAnnulationEnCours(id);
@@ -554,13 +554,13 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
         const restants = await legacySB.db.listHaccpControls(etabId, { strict: true });
         if (restants.some(c => c.id === id)) {
           oublierAnnulable(id);
-          notifyLegacy('Pas annulé : la suppression a été refusée.', 'error');
+          notifyLegacy('La suppression a été refusée. Votre action n’a pas été annulée.', 'error');
           return;
         }
       }
       setControls(prev => prev.filter(c => c.id !== id));
       oublierAnnulable(id);
-      notifyLegacy('Contrôle annulé', 'success');
+      notifyLegacy('Le contrôle a été annulé.', 'success');
     } catch (err) {
       notifyLegacy(messageErreur(err, 'haccp'), 'error');
     } finally {
@@ -579,7 +579,7 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
       try {
         const saved = await legacySB.db.upsertHaccpZone(payload);
         setZones(prev => prev.find(x => x.id === saved.id) ? prev.map(x => x.id === saved.id ? saved : x) : [...prev, saved]);
-      } catch (err) { notifyLegacy('Frigo ou appareil non enregistré. ' + messageErreur(err, 'haccp'), 'error'); return; }
+      } catch (err) { notifyLegacy(`Nous n’avons pas pu enregistrer ce frigo ou cet appareil. ${messageErreur(err, 'haccp')}`, 'error'); return; }
     } else {
       setZones(prev => prev.find(x=>x.id===z.id) ? prev.map(x=>x.id===z.id?z:x) : [...prev,z]);
     }
@@ -587,7 +587,7 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
   };
   const deleteZone = async (id) => {
     if (!peutSupprimerHistorique) return;
-    if (!confirmLegacy('Supprimer ce frigo ou appareil ? Ses relevés seront aussi supprimés.')) return;
+    if (!confirmLegacy('Voulez-vous supprimer ce frigo ou appareil ? Ses relevés seront aussi supprimés.')) return;
     if (legacySB) {
       try { await legacySB.db.deleteHaccpZone(id); }
       catch (err) { notifyLegacy(messageErreur(err, 'haccp'), 'error'); return; }
@@ -615,7 +615,7 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
   };
   const deleteCtrl = async (id) => {
     if (!peutSupprimerHistorique) return;
-    if (!confirmLegacy('Supprimer ce contrôle ?')) return;
+    if (!confirmLegacy('Voulez-vous supprimer ce contrôle ?')) return;
     if (legacySB) {
       try { await legacySB.db.deleteHaccpTpl(id); }
       catch (err) { notifyLegacy(messageErreur(err, 'haccp'), 'error'); return; }
@@ -634,7 +634,7 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
       try {
         const saved = await legacySB.db.upsertHaccpCreneau(payload);
         setCreneaux(prev => prev.find(x => x.id === saved.id) ? prev.map(x => x.id === saved.id ? saved : x) : [...prev, saved]);
-      } catch (err) { notifyLegacy('Créneau non enregistré. ' + messageErreur(err, 'haccp'), 'error'); return; }
+      } catch (err) { notifyLegacy(`Nous n’avons pas pu enregistrer le créneau. ${messageErreur(err, 'haccp')}`, 'error'); return; }
     } else {
       setCreneaux(prev => prev.find(x => x.id === c.id) ? prev.map(x => x.id === c.id ? c : x) : [...prev, c]);
     }
@@ -642,7 +642,7 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
   };
 
   const deleteCreneau = async (id) => {
-    if (!confirmLegacy('Supprimer ce créneau ? Les relevés déjà enregistrés sont conservés.')) return;
+    if (!confirmLegacy('Voulez-vous supprimer ce créneau ? Les relevés déjà enregistrés sont conservés.')) return;
     if (legacySB) {
       try { await legacySB.db.deleteHaccpCreneau(id); }
       catch (err) { notifyLegacy(messageErreur(err, 'haccp'), 'error'); return; }
@@ -674,14 +674,14 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
       try { created.push(await legacySB.db.upsertHaccpCreneau(c)); }
       catch (err) { console.error('[appliquerPresetCreneaux]', c.label, err); }
     }
-    if (created.length === 0) { notifyLegacy('Aucun créneau créé.', 'error'); return; }
+    if (created.length === 0) { notifyLegacy('Aucun créneau n’a été créé.', 'error'); return; }
     setCreneaux(prev => [...prev, ...created]);
     notifyLegacy(`${created.length} créneaux créés (${preset.label}).`, 'success');
   };
 
   const deleteReleve = async (id) => {
     if (!canManage || idsEnAttente.has(id)) return;
-    if (!confirmLegacy('Supprimer ce relevé ?')) return;
+    if (!confirmLegacy('Voulez-vous supprimer ce relevé ?')) return;
     if (legacySB) {
       try { await legacySB.db.deleteHaccpReleve(id); }
       catch (err) { notifyLegacy(messageErreur(err, 'haccp'), 'error'); return; }
@@ -693,7 +693,7 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
   // ─── Mode sélection : suppression et export Excel des relevés en lot ───
   const supprimerRelevesSelection = async () => {
     if (!canManage || sel.count === 0) return;
-    if (!confirmLegacy(sel.count > 1 ? `Supprimer ${sel.count} relevés ?` : 'Supprimer ce relevé ?')) return;
+    if (!confirmLegacy(sel.count > 1 ? `Voulez-vous supprimer ${sel.count} relevés ?` : 'Voulez-vous supprimer ce relevé ?')) return;
     setBulkBusy(true);
     const faits = new Set();
     for (const id of Array.from(sel.ids)) {
@@ -729,7 +729,7 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
       await exportRowsToXlsx(`haccp-releves-${todayStr}.xlsx`, 'Relevés HACCP', headers, data, [22, 12, 8, 12, 22, 12, 32]);
       notifyLegacy(`Relevés exportés en Excel : ${rows.length}.`, 'success');
     } catch (err) {
-      notifyLegacy('Export impossible. ' + messageErreur(err, 'haccp'), 'error');
+      notifyLegacy(`Nous n’avons pas pu exporter vos données. ${messageErreur(err, 'haccp')}`, 'error');
     }
     setBulkBusy(false);
   };
@@ -739,7 +739,7 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
   // relevés groupés par jour, anomalies en rouge, stats de conformité en tête.
   const runRelevesExport = async (period) => {
     const source = period === 'jour' ? todayReleves : monthReleves;
-    if (!source.length) { notifyLegacy('Aucun relevé pour cette période.', 'warning'); return; }
+    if (!source.length) { notifyLegacy('Vous n’avez aucun relevé pour cette période.', 'warning'); return; }
     const rows = source.slice().sort((a, b) =>
       (a.date || '').localeCompare(b.date || '') || (a.heure || '').localeCompare(b.heure || ''));
     const byDate = new Map();
@@ -783,7 +783,7 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
   };
   const deleteControlRecord = async (id) => {
     if (!canManage) return;
-    if (!confirmLegacy('Supprimer ce contrôle enregistré ?')) return;
+    if (!confirmLegacy('Voulez-vous supprimer ce contrôle enregistré ?')) return;
     if (legacySB) {
       try { await legacySB.db.deleteHaccpControl(id); }
       catch (err) { notifyLegacy(messageErreur(err, 'haccp'), 'error'); return; }
@@ -945,12 +945,12 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
   const voitDocuments = peutOuvrirDocuments(user, etablissement, getPermissionsForRole(user?.role));
   const exportsRegistre = (cible) => [
     { titre: 'Télécharger le PDF', detail: cible === 'releves' ? 'Journalier ou mensuel, au choix ensuite.' : 'La vue affichée.', onClick: () => cible === 'releves' ? setExportRelevesMode('pdf') : pdfUtils?.exportElementToPdf(cible, 'registre-haccp.pdf') },
-    { titre: 'Imprimer', detail: 'Le même registre, envoyé à l\'imprimante.', onClick: () => cible === 'releves' ? setExportRelevesMode('print') : pdfUtils?.printElement(cible, 'Registre HACCP') },
+    { titre: 'Imprimer', detail: 'Le même registre, envoyé à l’imprimante.', onClick: () => cible === 'releves' ? setExportRelevesMode('print') : pdfUtils?.printElement(cible, 'Registre HACCP') },
   ];
   // Plan 15, lot 5 : le dossier HACCP de Documents (certificats, analyses,
   // attestations), pour qui ouvre Documents.
   const dossierDocuments = voitDocuments
-    && { titre: 'Dossier HACCP dans Documents', detail: 'Certificats, analyses et attestations de la maison.', Icone: Folder, onClick: () => ouvrirDossier(DOSSIERS_MODULES.haccp) };
+    && { titre: 'Dossier HACCP dans Documents', detail: 'Retrouvez les certificats, les analyses et les attestations de votre établissement.', Icone: Folder, onClick: () => ouvrirDossier(DOSSIERS_MODULES.haccp) };
   const boutonExporter = (cible) => (
     <GestesTete
       id="haccp-gestes" titre="Exporter le registre"
@@ -999,9 +999,9 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
     tournee: tourneeGuide
       ? <><N>{tourneeGuide.label}</N>, <N>{activeZones.length}</N> frigos et appareils</>
       : <><N>{activeZones.length}</N> frigos et appareils</>,
-    etiquettes: <>Choisissez la préparation. La date limite se calcule automatiquement.</>,
+    etiquettes: <>Choisissez la préparation. Jouanet calcule automatiquement la date limite.</>,
     tracabilite: canWrite
-      ? <>Photographiez l&apos;étiquette des produits reçus ou ouverts.</>
+      ? <>Photographiez l’étiquette des produits reçus ou ouverts.</>
       : <>Étiquettes des produits reçus ou ouverts.</>,
     controles: <>Cochez chaque contrôle quand il est fait.</>,
     releves: <>Relevés jour par jour.</>,
@@ -1237,7 +1237,7 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
             {creneaux.length === 0 ? (
               <div>
                 <p style={{margin:0,fontSize: 'var(--t2)',color:'var(--text2)',lineHeight:1.5}}>
-                  Choisissez les heures de relevé. L&apos;équipe est prévenue quand un relevé est à faire ou en retard.
+                  Choisissez les heures de relevé. L’équipe est prévenue quand un relevé est à faire ou en retard.
                 </p>
                 {CRENEAUX_PRESETS.map(p=>(
                   <Choix
@@ -1299,7 +1299,7 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
             ))}
           </GroupeListe>
 
-          <p style={{margin:'16px 0 0',fontSize: 'var(--t2)',color:'var(--text2)',lineHeight:1.5}}>Réglages communs à toute l&apos;équipe. Seul le consultant peut supprimer un frigo ou un contrôle. Vous pouvez le mettre hors service.</p>
+          <p style={{margin:'16px 0 0',fontSize: 'var(--t2)',color:'var(--text2)',lineHeight:1.5}}>Ces réglages concernent toute l’équipe. Vous pouvez désactiver un frigo ou un contrôle. Pour le supprimer, contactez votre consultant.</p>
         </div>
       )}
 

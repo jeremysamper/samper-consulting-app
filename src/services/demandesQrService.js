@@ -11,8 +11,8 @@ import { supabase } from './supabase.js';
 // Lectures : { data, error }, jamais un tableau vide en cas d'échec.
 
 const MESSAGES = {
-  42501: 'Seule la direction modifie ces réglages.',
-  23514: 'Réglage refusé : 40 demandes au plus, de 60 caractères chacune.',
+  42501: 'Seule la direction peut modifier ces réglages.',
+  23514: 'Vous pouvez prévoir jusqu’à 40 demandes de 60 caractères chacune.',
 };
 
 function messageErreur(error, repli) {
@@ -21,7 +21,7 @@ function messageErreur(error, repli) {
   const code = String(error.code || '');
   if (MESSAGES[code]) return MESSAGES[code];
   if (/DEMANDES_QR_REFUSE/.test(String(error.message || ''))) return MESSAGES[42501];
-  return repli || 'Erreur technique. Réessayez.';
+  return repli || 'Nous avons rencontré un problème technique. Réessayez dans un instant.';
 }
 
 export const REGLAGES_DEMANDES_QR_DEFAUT = { actif: false, libelles: [] };
@@ -32,7 +32,7 @@ export async function lireReglagesDemandesQr(etabId) {
     .select('etablissement_id, actif, libelles, updated_at')
     .eq('etablissement_id', etabId)
     .maybeSingle();
-  if (error) return { data: null, error: messageErreur(error, 'Réglages illisibles. Réessayez.') };
+  if (error) return { data: null, error: messageErreur(error, 'Nous n’avons pas pu afficher vos réglages. Réessayez dans un instant.') };
   return {
     data: data ? { actif: data.actif === true, libelles: Array.isArray(data.libelles) ? data.libelles : [] } : { ...REGLAGES_DEMANDES_QR_DEFAUT },
     error: null,
@@ -57,7 +57,7 @@ export async function lireJetonsChambres(etabId) {
     .from('demandes_qr_chambres')
     .select('chambre_id, jeton')
     .eq('etablissement_id', etabId);
-  if (error) return { data: null, error: messageErreur(error, 'Les QR des chambres ne se lisent pas. Réessayez.') };
+  if (error) return { data: null, error: messageErreur(error, 'Nous n’avons pas pu récupérer les QR codes des chambres. Réessayez dans un instant.') };
   const jetons = {};
   (data || []).forEach((r) => { jetons[r.chambre_id] = r.jeton; });
   return { data: jetons, error: null };

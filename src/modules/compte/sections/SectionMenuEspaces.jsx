@@ -77,8 +77,8 @@ export function MenuEspacesPerso({ user, etablissement }) {
   );
   // `suivre` : l'ancien menu personnel, gardé, ne s'applique plus aux espaces.
   const revenir = async () => {
-    if (!window.confirm("Revenir au menu de l'établissement ? Votre rangement sera effacé.")) return false;
-    return dire(await enregistrerEspacesPerso({ v: VERSION_ESPACES, liste: [], suivre: true, depart: garde?.depart || null }), "Vous suivez de nouveau le menu de l'établissement.");
+    if (!window.confirm("Voulez-vous revenir au menu de l’établissement ? Votre rangement sera effacé.")) return false;
+    return dire(await enregistrerEspacesPerso({ v: VERSION_ESPACES, liste: [], suivre: true, depart: garde?.depart || null }), "Vous suivez de nouveau le menu de l’établissement.");
   };
   const choisirDepart = async (id) => dire(await enregistrerEspacesPerso({ ...(garde || { v: VERSION_ESPACES, liste: [] }), depart: id || null }), 'Enregistré.');
 
@@ -87,7 +87,7 @@ export function MenuEspacesPerso({ user, etablissement }) {
       <p className="nav-organizer-intro">
         {mienne
           ? "Votre menu personnel dans cet établissement."
-          : "Vous utilisez le menu de l'établissement. Changez son ordre pour vous seul."}
+          : "Vous utilisez le menu de l’établissement. Changez son ordre pour vous seul."}
       </p>
       <Ligne colonne titre="Espace ouvert au démarrage" aide="Pour vous, dans cet établissement.">
         <ChoixPilules label="Espace ouvert au démarrage" valeur={garde?.depart || ''} options={[DEPART_METIER, ...espaces.menu.espaces]} onChange={choisirDepart} />
@@ -111,17 +111,17 @@ export function MenuEspacesMaison({ user, etablissement }) {
 
   const enregistrer = async (groupes) => {
     const { liste, horsMenu } = configEspacesDepuisEdition(groupes, { menuAvant: construireEspaces(tous, config, { tous: true }), montres: new Set(items.map((i) => i.id)), configAvant: config });
-    return dire(await enregistrerEspacesMaison({ liste, horsMenu }), "Le menu de l'établissement est enregistré pour toute l'équipe.");
+    return dire(await enregistrerEspacesMaison({ liste, horsMenu }), "Le menu de l’établissement est enregistré pour toute l’équipe.");
   };
   const revenir = async () => {
-    if (!window.confirm("Revenir au menu par défaut pour toute l'équipe ? Le rangement des espaces sera effacé.")) return false;
-    return dire(await enregistrerEspacesMaison({ liste: [], horsMenu: [] }), 'Menu par défaut rétabli.');
+    if (!window.confirm("Voulez-vous revenir au menu par défaut pour toute l’équipe ? Le rangement des espaces sera effacé.")) return false;
+    return dire(await enregistrerEspacesMaison({ liste: [], horsMenu: [] }), 'Le menu par défaut a été rétabli.');
   };
 
   return (
     <div style={s.pile}>
-      <p className="nav-organizer-intro">Menu de toute l&apos;équipe. Chacun ne voit que ses modules et peut ranger son menu.</p>
-      <Ligne colonne titre="Espace ouvert au démarrage" aide="Pour la direction. Les autres arrivent dans l'espace de leur métier.">
+      <p className="nav-organizer-intro">Menu de toute l’équipe. Chacun ne voit que ses modules et peut ranger son menu.</p>
+      <Ligne colonne titre="Espace ouvert au démarrage" aide="Pour la direction. Les autres arrivent dans l’espace de leur métier.">
         <ChoixPilules label="Espace ouvert au démarrage" valeur={garde?.depart || ''} options={[DEPART_METIER, ...ESPACES]} onChange={async (id) => dire(await enregistrerEspacesMaison({ depart: id || null }), 'Enregistré.')} />
       </Ligne>
       <Rangement depart={depart} items={items} onEnregistrer={enregistrer} onRevenir={garde?.liste.length ? revenir : null} libelleRevenir="Revenir au menu par défaut" />

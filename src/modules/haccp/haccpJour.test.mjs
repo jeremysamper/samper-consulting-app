@@ -124,8 +124,8 @@ test('verdicts en mots', () => {
   assert.deepEqual(verdictReleve(frigo, 9), { ton: 'danger', mot: 'Trop chaud', sens: 'haut' });
   assert.deepEqual(verdictReleve(frigo, -1), { ton: 'danger', mot: 'Trop froid', sens: 'bas' });
   assert.deepEqual(verdictReleve(frigo, 3), { ton: 'ok', mot: 'Bon', sens: null });
-  assert.equal(verdictReleve(ZONES[6], 50).mot, 'Pas assez chaud');
-  assert.equal(verdictReleve(ZONES[7], 70).mot, 'Pas assez chaud');
+  assert.equal(verdictReleve(ZONES[6], 50).mot, 'La température est trop basse.');
+  assert.equal(verdictReleve(ZONES[7], 70).mot, 'La température est trop basse.');
   const ph = zone('p', 'pH', 'custom', 5, 4, 7, true, 'pH');
   assert.deepEqual(verdictReleve(ph, 9), { ton: 'danger', mot: 'Trop haut', sens: 'haut' });
   assert.equal(verdictReleve(ph, 3).mot, 'Trop bas');
@@ -226,7 +226,7 @@ test('frigo trop chaud : à relever de nouveau tant qu\'un relevé bon ne suit p
   // Congélateur trop chaud, bain-marie pas assez chaud : le mot suit la zone.
   const congel = { id: 'cg', zoneId: 'z2', date: TODAY, heure: '11:22', valeur: -10, conforme: false };
   const bain = { id: 'bm', zoneId: 'z7', date: TODAY, heure: '11:20', valeur: 50, conforme: false };
-  assert.deepEqual(jour([chaud, congel, bain], '11:25').aRevoir.map(a => a.mot), ['Pas assez chaud', 'Trop chaud', 'Trop chaud']);
+  assert.deepEqual(jour([chaud, congel, bain], '11:25').aRevoir.map(a => a.mot), ['La température est trop basse.', 'Trop chaud', 'Trop chaud']);
 });
 
 // Le tableau de bord (src/modules/dashboard/tableauLogique.js, aFaire) et la

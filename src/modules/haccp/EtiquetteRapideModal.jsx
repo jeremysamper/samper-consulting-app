@@ -117,9 +117,7 @@ const EtiquetteRapideModal = ({ recette, etabId, user, onClose }) => {
 
           {!eligible ? (
             <div style={encadreStyle('alerte')}>
-              <strong>{motifNonEligible(recette)}</strong> : cette préparation ne peut pas
-              sortir en {mode.label.toLowerCase()}. La durée de surgélation se renseigne
-              dans la fiche, rubrique durées de vie.
+              <strong>{motifNonEligible(recette)}</strong>. {recette.nom} ne peut pas sortir en {mode.label.toLowerCase()}. Complétez la durée de surgélation dans « Durées de vie ».
             </div>
           ) : (
             <>
@@ -139,7 +137,7 @@ const EtiquetteRapideModal = ({ recette, etabId, user, onClose }) => {
               ))}
 
               <div style={hs.field}>
-                <label style={hs.fLabel}>Nombre d'étiquettes</label>
+                <label style={hs.fLabel}>Nombre d’étiquettes</label>
                 <div style={rs.ligne}>
                   <button type="button" style={rs.stepBtn} onClick={() => pasQuantite(-1)} aria-label="Retirer une étiquette">−</button>
                   <input
@@ -150,7 +148,7 @@ const EtiquetteRapideModal = ({ recette, etabId, user, onClose }) => {
                     style={rs.qteInput}
                     value={quantite}
                     onChange={e => changerQuantite(e.target.value)}
-                    aria-label="Nombre d'étiquettes"
+                    aria-label="Nombre d’étiquettes"
                   />
                   <button type="button" style={rs.stepBtn} onClick={() => pasQuantite(1)} aria-label="Ajouter une étiquette">+</button>
                 </div>
@@ -159,7 +157,7 @@ const EtiquetteRapideModal = ({ recette, etabId, user, onClose }) => {
               <div style={rs.apercu}>
                 <div>{`${duree} ${duree > 1 ? 'jours' : 'jour'}`}, <span>{mode.label}</span>, <span>{mode.temperature}</span></div>
                 <div style={{ fontSize: 'var(--t3)', fontWeight: 'var(--g3)' }}>
-                  À consommer jusqu'au {formatDateFr(dlc)}
+                  À consommer jusqu’au {formatDateFr(dlc)}
                 </div>
                 {mode.avertissement && <div style={{ fontWeight: 'var(--g3)' }}>{mode.avertissement}</div>}
               </div>

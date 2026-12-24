@@ -49,29 +49,29 @@ class Refus extends Error {
 }
 
 async function lirePersonne(autorisation: string | null) {
-  if (!autorisation) throw new Refus(401, 'Session requise.');
+  if (!autorisation) throw new Refus(401, 'Connectez-vous pour continuer.');
   const client = createClient(URL_SUPABASE, CLE_ANON, {
     global: { headers: { Authorization: autorisation } },
     auth: { autoRefreshToken: false, persistSession: false },
   });
   const { data } = await client.auth.getUser();
   const id = data?.user?.id;
-  if (!id) throw new Refus(401, 'Session requise.');
+  if (!id) throw new Refus(401, 'Connectez-vous pour continuer.');
   const { data: profil, error } = await admin
     .from('profiles')
     .select('id, role, etablissement_ids, actif')
     .eq('id', id)
     .maybeSingle();
-  if (error) throw new Refus(500, 'Profil illisible.');
+  if (error) throw new Refus(500, 'Nous n’avons pas pu lire ce profil.');
   if (!profil || profil.actif === false || !ROLES_ENVOI.includes(profil.role)) {
-    throw new Refus(403, "L'envoi de documents est réservé au consultant.");
+    throw new Refus(403, "Seul le consultant peut envoyer des documents.");
   }
   return { id, etablissements: Array.isArray(profil.etablissement_ids) ? profil.etablissement_ids : [] };
 }
 
 async function envoyer(personne: { id: string; etablissements: string[] }, corps: Record<string, unknown>) {
   const documentId = typeof corps.documentId === 'string' ? corps.documentId : '';
-  if (!documentId) throw new Refus(400, 'Document manquant.');
+  if (!documentId) throw new Refus(400, 'Indiquez le document pour continuer.');
 
   const demande = verifierDemande({ a: corps.a, cc: corps.cc, objet: corps.objet, message: corps.message });
   if ('erreur' in demande) throw new Refus(400, demande.erreur as string);
@@ -81,9 +81,9 @@ async function envoyer(personne: { id: string; etablissements: string[] }, corps
     .select('id, etablissement_id, type, nom, storage_path, taille')
     .eq('id', documentId)
     .maybeSingle();
-  if (error) throw new Refus(500, 'Document illisible.');
-  if (!doc || doc.type !== 'file' || !doc.storage_path) throw new Refus(404, 'Document introuvable.');
-  if (!personne.etablissements.includes(doc.etablissement_id)) throw new Refus(403, 'Document hors de vos établissements.');
+  if (error) throw new Refus(500, 'Nous n’avons pas pu lire ce document.');
+  if (!doc || doc.type !== 'file' || !doc.storage_path) throw new Refus(404, 'Nous n’avons pas retrouvé ce document.');
+  if (!personne.etablissements.includes(doc.etablissement_id)) throw new Refus(403, 'Ce document n’appartient à aucun des établissements auxquels vous avez accès.');
 
   const dryRun = corps.dryRun === true;
   if (!dryRun && !CLE_BREVO) throw new Refus(503, "Brevo n'est pas encore relié : la clé BREVO_API_KEY manque côté serveur.");
@@ -93,13 +93,13 @@ async function envoyer(personne: { id: string; etablissements: string[] }, corps
   let lien: string | null = null;
   if (mode === 'jointe') {
     const { data: fichier, error: errFichier } = await admin.storage.from('documents').download(doc.storage_path);
-    if (errFichier || !fichier) throw new Refus(502, 'Fichier illisible dans Documents.');
+    if (errFichier || !fichier) throw new Refus(502, 'Nous n’avons pas pu ouvrir ce fichier dans Documents.');
     piece = { nom: doc.nom, contenu: encodeBase64(new Uint8Array(await fichier.arrayBuffer())) };
   } else {
     const { data: signe, error: errLien } = await admin.storage
       .from('documents')
       .createSignedUrl(doc.storage_path, LIEN_JOURS * 24 * 3600, { download: doc.nom });
-    if (errLien || !signe?.signedUrl) throw new Refus(502, 'Lien de téléchargement impossible à créer.');
+    if (errLien || !signe?.signedUrl) throw new Refus(502, 'Nous n’avons pas pu créer votre lien de téléchargement.');
     lien = signe.signedUrl;
   }
 
@@ -130,7 +130,7 @@ async function envoyer(personne: { id: string; etablissements: string[] }, corps
     });
   } catch (e) {
     journal('brevo_injoignable', { ...trace, erreur: (e as Error)?.name || 'Error' });
-    throw new Refus(502, "Brevo ne répond pas. L'envoi n'est pas parti, réessayez.");
+    throw new Refus(502, "Brevo ne répond pas. L’envoi n’est pas parti, réessayez.");
   }
   let retour: Record<string, unknown> = {};
   try { retour = await reponse.json(); } catch { retour = {}; }
@@ -140,7 +140,7 @@ async function envoyer(personne: { id: string; etablissements: string[] }, corps
     // est la seule trace de la cause : il entre au journal, borné.
     journal('brevo_refus', { ...trace, statut: reponse.status, code: retour.code ?? null, motif: motif.slice(0, 300) });
     if (reponse.status === 401) throw new Refus(502, 'Brevo refuse la clé : vérifiez BREVO_API_KEY.');
-    throw new Refus(502, `Brevo a refusé l'envoi : ${motif}`);
+    throw new Refus(502, `Brevo n’a pas accepté votre envoi. ${motif}`);
   }
   journal('envoye', { ...trace, statut: reponse.status });
   return { ok: true, messageId: typeof retour.messageId === 'string' ? retour.messageId : null, mode };
@@ -162,10 +162,10 @@ Deno.serve(async (req) => {
     const action = corps.action;
     if (action === 'etat') return repondre(200, { configure: Boolean(CLE_BREVO), expediteur: EXPEDITEUR.email });
     if (action === 'envoyer') return repondre(200, await envoyer(personne, corps));
-    return repondre(400, { error: 'Action inconnue.' });
+    return repondre(400, { error: 'Nous n’avons pas reconnu cette action.' });
   } catch (e) {
     if (e instanceof Refus) return repondre(e.statut, { error: e.message });
     journal('erreur', { erreur: (e as Error)?.name || 'Error' });
-    return repondre(500, { error: 'Erreur du serveur.' });
+    return repondre(500, { error: 'Le serveur a rencontré un problème. Réessayez dans un instant.' });
   }
 });

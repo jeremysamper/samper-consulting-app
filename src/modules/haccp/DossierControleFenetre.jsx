@@ -83,7 +83,7 @@ export default function DossierControleFenetre({ etablissement, etabId, legacySB
       if (montee.current) onClose();
     } catch (err) {
       console.error('[HACCP dossier du contrôle]', err);
-      notifyLegacy('Le dossier n\'a pas pu être préparé. ' + messageErreur(err, 'haccp'), 'error');
+      notifyLegacy(`Nous n’avons pas pu préparer le dossier. ${messageErreur(err, 'haccp')}`, 'error');
     } finally {
       if (montee.current) setEnCours(false);
     }
@@ -93,13 +93,13 @@ export default function DossierControleFenetre({ etablissement, etabId, legacySB
     <Fenetre
       id="haccp-dossier-controle"
       titre="Dossier du contrôle"
-      sousTitre="Le PDF à remettre à l'inspecteur du contrôle des denrées."
+      sousTitre="Le PDF à remettre à l’inspecteur du contrôle des denrées."
       onClose={onClose}
       pied={(
         <>
           <button type="button" style={st.secondaire} onClick={onClose}>Annuler</button>
           <button type="button" style={{ ...st.primaire, opacity: erreur || enCours ? 0.65 : 1 }} disabled={!!erreur || enCours} onClick={telecharger}>
-            {enCours ? 'Préparation du dossier…' : 'Télécharger le PDF'}
+            {enCours ? 'Nous préparons le dossier…' : 'Télécharger le PDF'}
           </button>
         </>
       )}
@@ -120,11 +120,11 @@ export default function DossierControleFenetre({ etablissement, etabId, legacySB
         <div role="alert" style={{ ...st.remarque, color: 'var(--danger-strong)' }}>{erreur}</div>
       ) : (
         <div style={st.remarque}>
-          Par défaut, les <N>{DUREE_DOSSIER_JOURS}</N> derniers jours. Sur cette période : <N>{nbReleves}</N> {nbReleves > 1 ? 'relevés' : 'relevé'} et <N>{nbControles}</N> {nbControles > 1 ? 'contrôles' : 'contrôle'}.
+          Par défaut, vous voyez les <N>{DUREE_DOSSIER_JOURS}</N> derniers jours. Cette période compte <N>{nbReleves}</N> {nbReleves > 1 ? 'relevés' : 'relevé'} et <N>{nbControles}</N> {nbControles > 1 ? 'contrôles' : 'contrôle'}.
         </div>
       )}
       <div style={st.remarque}>
-        Contient les relevés, les contrôles, les actions correctives, la traçabilité et les durées de vie. La dernière page liste les documents à fournir en plus.
+        Ce dossier regroupe relevés, contrôles, mesures correctives, traçabilité et durées de vie. Les pièces à joindre figurent en dernière page.
       </div>
     </Fenetre>
   );

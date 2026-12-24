@@ -308,7 +308,7 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
       setFormules([]);
       if (!formulesEchecDit.current) {
         formulesEchecDit.current = true;
-        notify("Les formules n'ont pas pu être lues. Les produits restent en vente un par un.", 'warning');
+        notify("Nous n’avons pas pu récupérer les formules. Les produits restent en vente un par un.", 'warning');
       }
     } else {
       setFormules(f.data);
@@ -340,7 +340,7 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
     } catch (e) {
       console.error('[caisse] document', e);
       fenetre?.close();
-      notify("Le document n'a pas pu être produit. Réessayez.", 'error');
+      notify("Nous n’avons pas pu créer le document. Réessayez dans un instant.", 'error');
     }
   }, []);
   const quittance = React.useCallback((id, client) => ouvrirPdf(async () => {
@@ -625,8 +625,8 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
     caisse.testEtat(etabId, poste, cleTest).then(({ data, error }) => {
       if (!vivant || error || data?.actif !== false) return;
       sortirDuTestIci(enFormation
-        ? 'La formation est terminée. La caisse vend de nouveau pour de vrai.'
-        : 'Le mode test a pris fin sur ce poste. Il vend de nouveau pour de vrai.');
+        ? 'La formation est terminée. La caisse enregistre à nouveau vos ventes.'
+        : 'Vous avez quitté le mode test sur ce poste. Les ventes sont de nouveau comptabilisées.');
     });
     return () => { vivant = false; };
   }, [etabId, cleTest, poste, sortirDuTestIci, enFormation]);
@@ -643,12 +643,12 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
   // réglages, section Caisse. L'écran repart sans ticket, sur la clé rendue.
   async function entrerEnTest() {
     if (testEnCours || modeTest || !peutActiverTest) return;
-    if (!window.confirm('Passer ce poste en mode test ? Les tickets ouverts ici ne compteront pas dans les chiffres. Les autres postes continuent de vendre normalement.')) return;
+    if (!window.confirm('Activer le mode test ici ? Ces tickets ne compteront pas dans les ventes. Les autres postes restent en service.')) return;
     setTestEnCours(true);
     try {
       const { data, error } = await caisse.testEntrer(etabId, poste);
       if (error) { notify(error, 'error'); return; }
-      if (!data?.cle) { notify("Le mode test n'a pas pu être activé. Réessayez.", 'error'); return; }
+      if (!data?.cle) { notify("Nous n’avons pas pu activer le mode test. Réessayez dans un instant.", 'error'); return; }
       retenirModeTest(etabId, data.cle);
       lectureTickets.current += 1;
       setTickets([]);
@@ -670,7 +670,7 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
       const { error } = await caisse.testSortir(etabId, poste, cleTest, false);
       if (error) { notify(error, 'error'); return; }
       sortirDuTestIci(null);
-      notify('Mode test quitté. Ce poste vend de nouveau pour de vrai.', 'success');
+      notify('Vous avez quitté le mode test. Les ventes de ce poste sont de nouveau comptabilisées.', 'success');
       if (peutActiverTest) setProposerVider(true);
     } finally {
       setTestEnCours(false);
@@ -679,7 +679,7 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
 
   async function viderLesTests() {
     if (testEnCours || !peutActiverTest) return;
-    if (!window.confirm('Supprimer tous les tickets de test de la maison, sur tous les postes ? Les vrais tickets ne sont pas touchés.')) return;
+    if (!window.confirm('Supprimer les tickets de test sur tous les postes ? Vos tickets de vente seront conservés.')) return;
     setTestEnCours(true);
     try {
       const { error } = await caisse.viderTests(etabId, poste);
@@ -899,7 +899,7 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
 
   const bandeauTest = modeTest && !enFormation && (
     serviceMobile
-      ? <p className="service-test-label" role="status">Mode test, ventes d'exercice</p>
+      ? <p className="service-test-label" role="status">Mode test, ventes d’exercice</p>
       : <BandeauTest onQuitter={quitterModeTest} enCours={testEnCours} />
   );
 
@@ -1036,7 +1036,7 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
         {proposerVider && peutActiverTest && !modeTest && (
           <div className="caisse-avis" data-caisse-vider-tests="">
             <p style={st.propositionTexte}>
-              Les tickets de test s&apos;effacent en 24 heures. Vous pouvez les vider maintenant.
+              Les tickets de test s’effacent en 24 heures. Vous pouvez les vider maintenant.
             </p>
             <span style={st.propositionActions}>
               <Btn disabled={testEnCours} onClick={viderLesTests} style={st.btn44}>Vider les tickets de test</Btn>
@@ -1055,7 +1055,7 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
         {enRetard.length > 0 && (
           <div className="caisse-avis" data-caisse-non-cloturee="">
             <p style={st.propositionTexte}>
-              <span>La caisse du</span> <span style={st.num}>{dateCH(enRetard[0].jour)}</span> <span>n'est pas clôturée.</span>
+              <span>La caisse du</span> <span style={st.num}>{dateCH(enRetard[0].jour)}</span> <span>n’est pas clôturée.</span>
               {enRetard.length > 1 && <>{' '}<span style={st.num}>{enRetard.length}</span> <span>jours attendent leur clôture.</span></>}
             </p>
           </div>
@@ -1065,10 +1065,10 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
         {!modeTest && formationLue && manquesLegal.length > 0 && (
           <div className="caisse-avis" data-caisse-legal-manquant="">
             <p style={st.propositionTexte}>
-              <span>Avant le premier vrai ticket, complétez les coordonnées de la maison imprimées sur la quittance.</span>
-              {' '}<span>Il manque :</span> <ListeManques manques={manquesLegal} />.{' '}
+              <span>Avant le premier encaissement réel, complétez les coordonnées à imprimer sur la quittance.</span>
+              {' '}<span>Il manque</span> <ListeManques manques={manquesLegal} />.{' '}
               {peutHabiller
-                ? <span>Elles se saisissent dans les réglages de la caisse, rubrique TVA et clôture.</span>
+                ? <span>Vous pouvez les saisir dans les réglages de la caisse, sous « TVA et clôture ».</span>
                 : <span>Prévenez la direction.</span>}
             </p>
           </div>
@@ -1089,7 +1089,7 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
             {/* Sans plan dessiné, le bandeau du service se pose seul. */}
             {!serviceMobile && reservations.length > 0 && rendreBandeau()}
             {!modeTest && !serviceMobile && rendreCommandesQr()}
-            <p style={st.vide}>Aucune table. Dessinez la salle dans Réservations, ou utilisez « Vente directe ».</p>
+            <p style={st.vide}>Aucune table. Dessinez votre salle dans Réservations ou choisissez « Vente directe ».</p>
           </>
         )}
         {quiTable && (
@@ -1120,7 +1120,7 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
         titre="Choisir la nouvelle table"
         onRetour={() => { setModeTables('ouvrir'); setEcran('ticket'); }}
       >
-        {avecTables ? vuePlan() : <p style={st.vide}>Aucune table dans le plan de salle.</p>}
+        {avecTables ? vuePlan() : <p style={st.vide}>Votre plan de salle ne contient encore aucune table. Vous pouvez les placer dans Réservations.</p>}
       </EcranTache>
       </>
     );
@@ -1191,7 +1191,7 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
             nomTable={(id) => tables.find((x) => x.id === id)?.nom || null}
           />
         )}
-        {!tickets.length && <p style={st.vide}>{serviceMobile ? 'Choisissez une table pour ouvrir une commande.' : 'Aucun ticket ouvert.'}</p>}
+        {!tickets.length && <p style={st.vide}>{serviceMobile ? 'Choisissez une table pour ouvrir une commande.' : 'Vous n’avez aucun ticket ouvert.'}</p>}
         {serviceMobile && !tickets.length && <Btn variant="ghost" onClick={retourAccueil} style={st.btn44}>Voir les tables</Btn>}
         {tickets.length > 0 && (
         <div className="caisse-liste">
@@ -1326,7 +1326,7 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
         relire={rechargerReservations} nomsTables={nomsDesTables} resasService={resasService}
         actions={!modeTest} onPoser={poserStatut} statutEnCours={statutEnCours} delaiMinutes={reglages.delai_no_show_min} />
     : ongletAux === 'fiches'
-      ? (fichesAutorisees ? <React.Suspense fallback={<p role="status">Chargement des fiches…</p>}>
+      ? (fichesAutorisees ? <React.Suspense fallback={<p role="status">Nous chargeons les fiches…</p>}>
           <FichesEnService key={etabId} user={user} etablissement={etablissement} lectureService
             cartesService={cartesEnVente} carteServiceId={carteServiceId} onCarteServiceChange={setCarteServiceId} />
         </React.Suspense> : <p className="service-etat">Les fiches salle ne sont pas accessibles avec votre profil dans cet établissement.</p>)

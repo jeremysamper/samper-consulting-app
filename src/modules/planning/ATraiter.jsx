@@ -50,12 +50,12 @@ function CarteDemande({ demande, absences, shifts, nomDe, occupe, onDecider }) {
       <div style={st.detail}>
         {c.autresAbsents.length
           ? <><span>Absences ces jours-là :</span> <span data-no-translate>{c.autresAbsents.map(nomDe).join(', ')}</span>.</>
-          : <span>Aucune autre absence ces jours-là.</span>}
+          : <span>Vous n’avez aucune autre absence ces jours-là.</span>}
       </div>
       <div style={st.detail}>
         {c.services.length
           ? <><span data-no-translate>{c.services.length}</span> <span>{c.services.length > 1 ? 'services prévus ces jours-là, à pourvoir si vous acceptez.' : 'service prévu ces jours-là, à pourvoir si vous acceptez.'}</span></>
-          : <span>Aucun service prévu ces jours-là.</span>}
+          : <span>Vous n’avez aucun service prévu ces jours-là.</span>}
       </div>
       <Decision occupe={occupe} onRefuser={() => onDecider(false)} onAccepter={() => onDecider(true)} />
     </div>
@@ -123,7 +123,7 @@ export default function ATraiter({ demandes = [], echanges = [], absences = [], 
             nomDe={nomDe}
             occupe={occupe === d.id}
             onDecider={(accepter) => agir(d.id, async () => (await onDeciderDemande(d.id, accepter)).error,
-              accepter ? 'Demande acceptée : l\'absence est au planning.' : 'Demande refusée.')}
+              accepter ? 'Demande acceptée : l’absence est au planning.' : 'Votre demande a été refusée.')}
           />
         ))}
         {aValider.map((e) => (
@@ -134,7 +134,7 @@ export default function ATraiter({ demandes = [], echanges = [], absences = [], 
             nomDe={nomDe}
             occupe={occupe === e.id}
             onDecider={(accepter) => agir(e.id, () => onDeciderEchange(e.id, accepter),
-              accepter ? 'Échange validé : le planning est à jour.' : 'Échange refusé.')}
+              accepter ? 'Échange validé : le planning est à jour.' : 'L’échange a été refusé.')}
           />
         ))}
       </div>}

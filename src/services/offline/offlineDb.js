@@ -41,7 +41,7 @@ const BLOCKED_TIMEOUT_MS = 4000;
 
 function openDb() {
   if (typeof indexedDB === 'undefined') {
-    return Promise.reject(new Error('Stockage hors-ligne indisponible sur cet appareil'));
+    return Promise.reject(new Error('Cet appareil ne peut pas enregistrer vos données hors ligne.'));
   }
   if (!dbPromise) {
     dbPromise = new Promise((resolve, reject) => {
@@ -49,7 +49,7 @@ function openDb() {
       let blockedTimer = null;
       request.onblocked = () => {
         blockedTimer = setTimeout(() => {
-          reject(new Error("Stockage hors-ligne occupé par un autre onglet de l'app : fermez-le puis réessayez"));
+          reject(new Error("Un autre onglet de Jouanet utilise déjà le stockage hors ligne. Fermez cet onglet, puis réessayez."));
         }, BLOCKED_TIMEOUT_MS);
       };
       request.onupgradeneeded = () => {

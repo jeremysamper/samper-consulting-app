@@ -141,7 +141,7 @@ export async function syncPendingPunches() {
       // que la personne fasse saisir l'heure par la direction.
       if (estRefusBorne(error)) {
         console.warn('[punchSync] Pointage refusé au rejeu (borne seulement)', item);
-        notify(`Pointage hors ligne du ${momentDuGeste(item.eventAt)} refusé : le pointage se fait à la borne de l'établissement. Prévenez la direction pour qu'elle le saisisse.`, 'warning');
+        notify(`Pointage hors ligne du ${momentDuGeste(item.eventAt)} refusé. Le pointage se fait à la borne. Demandez à la direction de saisir l’heure manquante.`, 'warning');
         await punchQueue.remove(item.clientUuid);
         continue;
       }

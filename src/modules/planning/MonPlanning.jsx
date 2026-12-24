@@ -97,7 +97,7 @@ export default function MonPlanning({ userId, shifts, horairesCouvrent = null, a
               <div className="mh-heures">{prochain.debut} à {prochain.fin}{prochain.pause ? `, pause ${prochain.pause} min` : ''}</div>
             </>
           ) : (
-            <div className="mh-quand">Aucun service prévu pour l'instant.</div>
+            <div className="mh-quand">Vous n’avez aucun service prévu pour l’instant.</div>
           )}
         </section>
 
@@ -115,7 +115,7 @@ export default function MonPlanning({ userId, shifts, horairesCouvrent = null, a
                       : <><span data-no-translate>{nomDe(e.demandeur)}</span> propose son service du {jourLong(x.date).toLowerCase()}, de <span data-no-translate>{x.debut} à {x.fin}</span>.</>}
                   </span>
                   {e.repreneur === userId
-                    ? <Btn small disabled={enCours === e.id} onClick={() => agir(e.id, () => echanges.retirer(e.id), 'Reprise annulée.')}>Me retirer</Btn>
+                    ? <Btn small disabled={enCours === e.id} onClick={() => agir(e.id, () => echanges.retirer(e.id), 'La reprise a été annulée.')}>Me retirer</Btn>
                     : <Btn small disabled={enCours === e.id} onClick={() => agir(e.id, () => echanges.reprendre(e.id), 'Demande envoyée. La personne qui gère le planning va valider.')}>Reprendre ce service</Btn>}
                 </div>
               ))}
@@ -139,7 +139,7 @@ export default function MonPlanning({ userId, shifts, horairesCouvrent = null, a
           aujourdhui="Revenir à cette semaine"
         />
         <div className="mh-doux">
-          <span>{totalSemaine ? `${formatDuree(totalSemaine)} prévues` : 'Aucun horaire'}</span>
+          <span>{totalSemaine ? `${formatDuree(totalSemaine)} prévues` : 'Vous n’avez aucun horaire.'}</span>
           {pointeesSemaine > 0 && <span data-semaine-pointee=""><span data-no-translate>{formatDuree(pointeesSemaine)}</span> <span>pointées</span></span>}
           <EtatPublicationEmploye etat={etatPublication} />
           {onExporter && (
@@ -175,13 +175,13 @@ export default function MonPlanning({ userId, shifts, horairesCouvrent = null, a
                         <LignePointe shift={x} duree={dureePointee(x)} dejaDit />
                         {avecEchanges && x.date >= aujourdhui && (() => {
                           const e = parShift.get(x.id);
-                          if (!e) return <Btn small className="mh-geste" disabled={enCours === x.id} onClick={() => agir(x.id, () => echanges.proposer(x.id), "Service proposé à l'équipe. Vous restez au planning jusqu'à la validation.")}>Proposer l'échange</Btn>;
+                          if (!e) return <Btn small className="mh-geste" disabled={enCours === x.id} onClick={() => agir(x.id, () => echanges.proposer(x.id), "Service proposé à l’équipe. Vous restez au planning jusqu’à la validation.")}>Proposer l'échange</Btn>;
                           return (
                             <span className="mh-ligne">
                               {e.statut === 'repris'
                                 ? <><span data-no-translate>{nomDe(e.repreneur)}</span> reprend ce service, en attente de validation.</>
-                                : "Proposé à l'équipe."}
-                              {' '}<Btn small disabled={enCours === e.id} onClick={() => agir(e.id, () => echanges.retirer(e.id), 'Échange annulé.')}>Annuler l'échange</Btn>
+                                : "Proposé à l’équipe."}
+                              {' '}<Btn small disabled={enCours === e.id} onClick={() => agir(e.id, () => echanges.retirer(e.id), 'L’échange a été annulé.')}>Annuler l’échange</Btn>
                             </span>
                           );
                         })()}
@@ -213,7 +213,7 @@ function LigneSolde({ solde }) {
       <div className="mh-doux">
         {retards.nombre > 0
           ? <span><span data-no-translate>{retards.nombre}</span> <span>{retards.nombre > 1 ? 'retards' : 'retard'}</span>, <span data-no-translate>{retards.minutes}</span> <span>min</span></span>
-          : <span>Aucun retard</span>}
+          : <span>Vous n’avez aucun retard.</span>}
         {/* Horaires passés sans pointage complet : comptés sur leurs heures
             prévues (soldesHeures.js), et dits comme tels. */}
         {solde.avecContrat && solde.horairesNonPointes > 0 && (

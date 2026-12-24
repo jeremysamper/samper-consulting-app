@@ -196,7 +196,7 @@ export function WidgetReleves({ t, taille }) {
         <p style={w.pied}>
           {r.prochain
             ? <><span>Prochain relevé à</span>{' '}<span data-no-translate>{heureParlee(r.prochain)}</span></>
-            : <span>Plus de relevé prévu aujourd&apos;hui</span>}
+            : <span>Plus de relevé prévu aujourd’hui</span>}
         </p>
       )}
     </section>
@@ -215,7 +215,7 @@ export function WidgetPertesSemaines({ t, taille }) {
         <h2 id="tdb-w-pertes" className="tdb-titre" style={w.titre}>Pertes du mois</h2>
         <LienModule onClick={t.peutOuvrir('pertes') ? () => t.ouvrir('pertes') : null}>Voir tout</LienModule>
       </div>
-      {!p.total ? <Vide>Aucune perte ce mois-ci</Vide> : (
+      {!p.total ? <Vide>Vous n’avez aucune perte ce mois-ci.</Vide> : (
         <>
           <p style={w.ligneChiffre}>
             <span style={w.grandChiffre} data-no-translate>{p.total}</span>
@@ -256,7 +256,7 @@ export function WidgetGroupes({ t, taille }) {
         valeur={liste.length}
         libelle={liste.length > 1 ? 'groupes à venir' : 'groupe à venir'}
         detail={premier ? <><span>{`${quand.charAt(0).toUpperCase()}${quand.slice(1)} :`}</span>{' '}<span data-no-translate>{premier.nom}</span></> : null}
-        texte={premier ? null : 'Aucun groupe à venir'}
+        texte={premier ? null : 'Vous n’avez aucun groupe à venir.'}
         onClick={ouvrir}
       />
     );
@@ -264,7 +264,7 @@ export function WidgetGroupes({ t, taille }) {
   const n = LIGNES_LISTE[taille] || 2;
   return (
     <Section id="tdb-w-groupes" titre="Groupes à venir" sousTitre="Ces prochaines semaines" action={<LienModule onClick={ouvrir}>Voir tout</LienModule>}>
-      {!liste.length && <Vide>Aucun groupe dans les quatre prochaines semaines.</Vide>}
+      {!liste.length && <Vide>Vous n’avez aucun groupe dans les quatre prochaines semaines.</Vide>}
       {liste.slice(0, n).map((g) => (
         <div key={g.id} className="tdb-filet" style={w.ligne}>
           <span style={{ minWidth: 0, flex: '1 1 auto' }}>
@@ -290,7 +290,7 @@ export function WidgetAbsences({ t, taille }) {
   const n = LIGNES_LISTE[taille] || 2;
   return (
     <Section id="tdb-w-absences" titre="Absences" action={<LienModule onClick={t.peutOuvrir('planning') ? () => t.ouvrir('planning') : null}>Voir tout</LienModule>}>
-      {!liste.length && <Vide>Aucune absence aujourd&apos;hui ni dans les sept prochains jours.</Vide>}
+      {!liste.length && <Vide>Aucune absence n’est prévue aujourd’hui ni dans les sept prochains jours.</Vide>}
       {liste.slice(0, n).map((a) => {
         const m = metaMotif(a.motif);
         return (
@@ -341,7 +341,7 @@ function FichesTouchees({ h, n }) {
   if (h.fiches === undefined) return null;
   if (h.fiches === null) return <span style={w.ligneDetail}>Produit non relié au catalogue : effet sur les fiches non chiffré.</span>;
   const fiches = h.fiches;
-  if (!fiches.length) return <span style={w.ligneDetail}>Aucune fiche n&apos;utilise ce produit.</span>;
+  if (!fiches.length) return <span style={w.ligneDetail}>Vous n’utilisez ce produit dans aucune fiche.</span>;
   if (!h.suitCatalogue) {
     return (
       <span style={w.ligneDetail}>
@@ -372,10 +372,10 @@ export function WidgetHaussesPrix({ t, taille }) {
     <Section
       id="tdb-w-hausses"
       titre="Hausses de prix"
-      sousTitre={<><span>Prix d&apos;achat en hausse de</span>{' '}<span data-no-translate>{`${(seuil || 0).toLocaleString('fr-CH', { maximumFractionDigits: 1 })} %`}</span>{' '}<span>ou plus, factures et bons à voir</span></>}
+      sousTitre={<><span>Repérez les hausses d’au moins</span>{' '}<span data-no-translate>{`${(seuil || 0).toLocaleString('fr-CH', { maximumFractionDigits: 1 })} %`}</span>. <span>Vérifiez les factures et les bons concernés.</span></>}
       action={<LienModule onClick={versHausses}>Voir les hausses</LienModule>}
     >
-      {!liste.length && <Vide>Aucune hausse de prix à voir.</Vide>}
+      {!liste.length && <Vide>Vous n’avez pas de hausse de prix à vérifier.</Vide>}
       {liste.slice(0, n).map((h) => {
         const parUnite = PRIX_PAR[h.unite] || '';
         return (
@@ -407,7 +407,7 @@ function BaremeTempsGagne({ detail, onClose }) {
   const parGeste = new Map(detail.map((d) => [d.geste, d]));
   return (
     <Fenetre id="tdb-temps-gagne" titre="Calcul du temps gagné" onClose={onClose} largeur={560}>
-      <p style={w.detail}>Chaque tâche faite par l&apos;app compte une durée estimée, relecture déduite. Total de la semaine en cours.</p>
+      <p style={w.detail}>Temps gagné cette semaine grâce aux tâches automatisées, après déduction de la relecture.</p>
       {GESTES.map((g) => {
         const b = BAREME[g];
         const d = parGeste.get(g);
@@ -450,7 +450,7 @@ export function WidgetTempsGagne({ t, taille }) {
         <span style={w.grandChiffre} data-no-translate>{total}</span>
         <span style={w.sur}>gagnées depuis lundi</span>
       </p>
-      {!tg.detail.length && <Vide>Aucun temps gagné cette semaine.</Vide>}
+      {!tg.detail.length && <Vide>Aucun gain de temps n’a été enregistré cette semaine.</Vide>}
       {tg.detail.slice(0, n).map((d) => (
         <div key={d.geste} className="tdb-filet" style={w.ligne} data-temps-gagne={d.geste}>
           <span style={{ minWidth: 0, flex: '1 1 auto' }}>
@@ -474,9 +474,9 @@ export function WidgetBriefing({ t }) {
     <Section id="tdb-w-briefing" titre="Briefing du service">
       <p style={w.detail}>
         {couverts > 0
-          ? <><span data-no-translate>{couverts}</span>{' '}<span>{couverts > 1 ? "couverts réservés aujourd'hui." : "couvert réservé aujourd'hui."}</span>{' '}</>
+          ? <><span data-no-translate>{couverts}</span>{' '}<span>{couverts > 1 ? "couverts réservés aujourd’hui." : "couvert réservé aujourd’hui."}</span>{' '}</>
           : null}
-        <span>Réservations, équipe et points à surveiller.</span>
+        <span>Faites le point sur les réservations, l’équipe et les sujets à surveiller.</span>
       </p>
       <div style={{ marginTop: 12 }}><Btn onClick={() => t.ouvrir('briefing')}>Ouvrir le briefing</Btn></div>
     </Section>
@@ -503,7 +503,7 @@ export function WidgetMessages({ t }) {
       ) : (
         <p style={{ ...w.detail, display: 'flex', alignItems: 'center', gap: 6 }}>
           <CircleCheck size={16} strokeWidth={2} aria-hidden="true" style={{ color: 'var(--success-strong)' }} />
-          <span>Aucun message non lu</span>
+          <span>Vous avez lu tous vos messages.</span>
         </p>
       )}
     </section>
@@ -565,14 +565,14 @@ export function WidgetMesPoints({ t, taille }) {
             <span data-no-translate style={{ overflowWrap: 'anywhere' }}>{prochain.cadeau.nom}</span>
           </>
         ) : (
-          <span>{proposes.length ? 'Tous les cadeaux de la boutique sont à votre portée.' : "La boutique n'a pas encore de cadeau."}</span>
+          <span>{proposes.length ? 'Tous les cadeaux de la boutique sont à votre portée.' : "La boutique n’a pas encore de cadeau."}</span>
         )}
       </p>
       {mois && (
         <div style={{ minWidth: 0 }}>
           <p style={{ ...w.detail, marginBottom: 4 }}><span>Ce mois :</span>{' '}<Points n={mois.gagnes} signe /></p>
           {derniers.length === 0 ? (
-            <p style={w.detail}>Aucun geste compté pour l&apos;instant.</p>
+            <p style={w.detail}>Nous n’avons pas encore comptabilisé d’action.</p>
           ) : derniers.map((m, i) => (
             <div key={m.id} style={{ ...ligneStyle({ serree: true, derniere: i === derniers.length - 1 }), padding: '4px 0' }}>
               <span style={{ ...w.ligneDetail, flex: 1, minWidth: 0, color: 'var(--text)', overflowWrap: 'anywhere' }}>{m.libelle || libelleAction(m.action)}</span>
@@ -593,7 +593,7 @@ export function WidgetRaccourcis({ t, taille }) {
   return (
     <section className="tdb-panneau tdb-widget-carte" aria-labelledby="tdb-w-raccourcis" style={w.carte}>
       <h2 id="tdb-w-raccourcis" className="tdb-titre" style={w.titre}>Raccourcis</h2>
-      {!liste.length && <Vide>Aucun raccourci choisi.</Vide>}
+      {!liste.length && <Vide>Vous n’avez pas encore choisi vos raccourcis.</Vide>}
       <div className="tdb-raccourcis">
         {liste.map((m) => {
           const Icone = getModuleIcon(m.id);

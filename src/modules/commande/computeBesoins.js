@@ -152,7 +152,7 @@ export const STAPLES_SECS = [
 ].map(nom => ({ nom, categorie: 'Épicerie sèche', unite: '' }));
 
 export const STAPLES_HYGIENE = [
-  'Éponges', 'Tampons à récurer', "Paille de fer (laine d'acier)", 'Liquide vaisselle',
+  'Éponges', 'Tampons à récurer', "Paille de fer (laine d’acier)", 'Liquide vaisselle',
   'Dégraissant', 'Désinfectant surfaces', 'Nettoyant multi-usage', 'Détartrant',
   'Film alimentaire', 'Papier cuisson', 'Papier aluminium', 'Poches sous vide',
   'Gants jetables', 'Essuie-tout', 'Sacs poubelle',

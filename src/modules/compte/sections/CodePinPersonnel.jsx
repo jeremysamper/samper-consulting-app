@@ -57,16 +57,16 @@ export default function CodePinPersonnel({ sessionPin = false }) {
 
   return (
     <div data-code-pin="">
-      <Ligne colonne ancre="code-pin" titre="Code PIN" aide="Le même code à 4 chiffres pour entrer sur les appareils de l'établissement et pour pointer à la borne. Ne le partagez pas.">
+      <Ligne colonne ancre="code-pin" titre="Code PIN" aide="Ce PIN à 4 chiffres sert à entrer sur les appareils de l’établissement et à pointer à la borne. Ne le partagez pas.">
         {!etat?.illisible && (
           <div style={st.etat}>
             {etat === null ? 'Chargement…' : etat.defini
               ? <><span>Code choisi le</span> <span data-no-translate="">{zurichDateHeure(etat.maj_le).date}</span></>
-              : 'Pas encore de code'}
+              : 'Vous n’avez pas encore de code.'}
           </div>
         )}
         {sessionPin ? (
-          <p style={{ ...st.message, color: 'var(--text2)' }}>Pour le changer, connectez-vous avec votre compte personnel.</p>
+          <p style={{ ...st.message, color: 'var(--text2)' }}>Pour changer votre code, connectez-vous avec votre mot de passe.</p>
         ) : ouvert ? (
           <div style={st.formulaire}>
             <Input

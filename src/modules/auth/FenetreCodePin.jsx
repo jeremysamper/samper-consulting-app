@@ -13,13 +13,13 @@ import { messageRpcPin, phraseGesteRefuse } from './messagesPin.js';
 // authentification (décision du 11.12.2026).
 export function raisonSansCodePin(personne, moi) {
   if (personne?.role === 'patron' && moi?.role !== 'consultant' && String(moi?.id) !== String(personne.id)) {
-    return 'Seuls le consultant et ce patron peuvent créer son code.';
+    return 'Le titulaire du compte ou le consultant peut créer ce code.';
   }
   const miennes = (moi?.etablissementIds || []).map(String);
   if (moi?.role === 'patron' && (personne?.etablissementIds || []).some((id) => !miennes.includes(String(id)))) {
-    return 'Cette personne travaille aussi dans une maison que vous ne dirigez pas. Son code vient du consultant.';
+    return 'Demandez au support de lui envoyer son code d’invitation.';
   }
-  return 'Vous ne pouvez pas créer de code pour cette personne.';
+  return 'Vous ne pouvez pas créer ce code. Contactez le support.';
 }
 
 function codeLisible(code) {
@@ -53,7 +53,7 @@ export default function FenetreCodePin({ personne, etablissementId, aPin = false
       const r = await inviterPin(personne.id, etablissementId);
       onCree?.();
       if (!ouvert.current) {
-        notify("Le code d'invitation a été créé, mais la fenêtre était fermée. Créez-en un nouveau pour l'afficher.", 'warning');
+        notify("La fenêtre s’est fermée trop tôt. Créez un nouveau code d’invitation.", 'warning');
         return;
       }
       setResultat(r);
@@ -69,7 +69,7 @@ export default function FenetreCodePin({ personne, etablissementId, aPin = false
     setEtat('effacement');
     try {
       await effacerPin(personne.id, etablissementId);
-      notify('Code PIN effacé.', 'success');
+      notify('Le code PIN a été effacé.', 'success');
       onCree?.();
       if (ouvert.current) onClose();
     } catch (err) {
@@ -105,24 +105,24 @@ export default function FenetreCodePin({ personne, etablissementId, aPin = false
           <div style={s.code} data-no-translate="">{codeLisible(resultat.code)}</div>
           {fin && (
             <div style={s.ligne}>
-              <span>Valable jusqu&apos;au</span> <span data-no-translate="">{`${fin.date}, ${fin.heure}`}</span>
+              <span>Valable jusqu’au</span> <span data-no-translate="">{`${fin.date}, ${fin.heure}`}</span>
             </div>
           )}
           <div style={st.remarque}>{aPin
-            ? "Notez ce code, il ne s'affichera plus. Sur l'appareil, la personne touche son nom, « Code PIN oublié ? », puis « Code d'invitation »."
-            : "Notez ce code, il ne s'affichera plus. Sur l'appareil, la personne touche son nom, puis saisit ce code."}</div>
+            ? 'Notez ce code. Il ne s’affichera plus. Sur l’appareil, la personne touche son nom, « Code PIN oublié ? », puis « Code d’invitation ».'
+            : 'Notez ce code. Il ne s’affichera plus. Sur l’appareil, la personne touche son nom, puis saisit ce code.'}</div>
         </>
       ) : etat === 'effacer' || etat === 'effacement' ? (
         <>
-          <div style={s.ligne}>Cette personne ne pourra plus entrer ni pointer avec son code actuel. Ses sessions ouvertes par code se ferment.</div>
-          <div style={st.remarque}>Son nom reste affiché. Elle choisira un nouveau code avec un code d&apos;invitation, ou dans Mon compte.</div>
+          <div style={s.ligne}>Cette personne ne pourra plus entrer ni pointer avec son PIN actuel. Les sessions ouvertes avec ce PIN seront fermées.</div>
+          <div style={st.remarque}>Son nom reste affiché. Elle choisira un nouveau PIN avec une invitation, ou dans Réglages › Mon compte.</div>
         </>
       ) : (
         <>
-          <div style={s.ligne}>Un code d&apos;invitation permet à cette personne de choisir son code à 4 chiffres. Le même code sert à entrer dans l&apos;app et à pointer à la borne.</div>
-          <div style={st.remarque}>Il est valable 24 heures et ne sert qu&apos;une fois. Il remplace le code d&apos;invitation précédent.</div>
-          {aPin && <div style={st.remarque}>Son code PIN actuel reste valable jusqu&apos;à ce qu&apos;elle en choisisse un autre.</div>}
-          {aPin && permis && <Btn variant="danger" style={{ marginLeft: -8, justifySelf: 'start' }} disabled={etat === 'envoi'} onClick={() => setEtat('effacer')}>Effacer son code actuel</Btn>}
+          <div style={s.ligne}>La personne utilise l’invitation pour choisir son PIN à 4 chiffres. Ce PIN sert à entrer dans l’app et à pointer à la borne.</div>
+          <div style={st.remarque}>Ce code remplace le précédent. Il est valable une seule fois, pendant 24 heures.</div>
+          {aPin && <div style={st.remarque}>Le PIN actuel reste valable jusqu’au choix du nouveau.</div>}
+          {aPin && permis && <Btn variant="danger" style={{ marginLeft: -8, justifySelf: 'start' }} disabled={etat === 'envoi'} onClick={() => setEtat('effacer')}>Effacer le PIN actuel</Btn>}
           {!permis && <p className="phrase" data-ton="warning" style={{ paddingBlock: 0 }}>{phraseGesteRefuse(role)}</p>}
         </>
       )}

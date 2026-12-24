@@ -86,11 +86,11 @@ async function traiter(req: Request): Promise<Response> {
 
   // Auth utilisateur
   const authHeader = req.headers.get('Authorization') ?? '';
-  if (!authHeader) return json({ error: 'Non authentifié' }, 401);
+  if (!authHeader) return json({ error: 'Connectez-vous pour continuer.' }, 401);
 
   const userSupa = userClient(authHeader);
   const { data: { user }, error: authErr } = await userSupa.auth.getUser();
-  if (authErr || !user) return json({ error: 'Session invalide' }, 401);
+  if (authErr || !user) return json({ error: 'Votre session n’est plus valide. Reconnectez-vous pour continuer.' }, 401);
 
   // Body
   let body: { connectionId?: string; days?: number; dryRun?: boolean };
@@ -98,7 +98,7 @@ async function traiter(req: Request): Promise<Response> {
 
   const { connectionId, days = 14, dryRun = false } = body;
   if (!connectionId) return json({ error: 'connectionId requis' }, 400);
-  if (days < 1 || days > 90) return json({ error: 'days doit être entre 1 et 90' }, 400);
+  if (days < 1 || days > 90) return json({ error: 'Pour le champ « days », choisissez une valeur entre 1 et 90.' }, 400);
 
   const lsEnv = env('LS_ENV') ?? 'demo';
   const admin = adminClient();
@@ -110,7 +110,7 @@ async function traiter(req: Request): Promise<Response> {
     .eq('id', connectionId)
     .single() as { data: PosConnection | null; error: unknown };
 
-  if (connErr || !conn) return json({ error: 'Connexion introuvable' }, 404);
+  if (connErr || !conn) return json({ error: 'Nous n’avons pas retrouvé cette connexion.' }, 404);
 
   // Verifier que le caller a acces a l'etablissement de cette connexion (evite l'IDOR :
   // conn est charge via service-role, sans filtrage RLS par etablissement).
@@ -118,10 +118,10 @@ async function traiter(req: Request): Promise<Response> {
   // les helpers RLS qui l'ecartent.
   const { data: callerProfile, error: profErr } = await admin
     .from('profiles').select('etablissement_ids, actif').eq('id', user.id).maybeSingle();
-  if (profErr) return json({ error: `Profil illisible : ${profErr.message}` }, 500);
-  if (callerProfile?.actif === false) return json({ error: 'Compte desactive' }, 403);
+  if (profErr) return json({ error: `Nous n’avons pas pu ouvrir votre profil. ${profErr.message}` }, 500);
+  if (callerProfile?.actif === false) return json({ error: 'Votre compte est désactivé. Contactez votre responsable.' }, 403);
   const callerEtabs: string[] = Array.isArray(callerProfile?.etablissement_ids) ? callerProfile!.etablissement_ids : [];
-  if (!callerEtabs.includes(conn.etablissement_id)) return json({ error: 'Acces refuse pour cet etablissement' }, 403);
+  if (!callerEtabs.includes(conn.etablissement_id)) return json({ error: 'Vous n’avez pas accès à cet établissement.' }, 403);
 
   if (conn.status !== 'connected') return json({ error: 'Connexion non active' }, 400);
 

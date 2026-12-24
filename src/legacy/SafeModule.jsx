@@ -22,7 +22,7 @@ class ModuleErrorBoundary extends React.Component {
     if (this.state.error) {
       return (
         <section className="module-placeholder">
-          <p>Ce module n&apos;a pas pu s&apos;afficher. Rechargez la page. Si le problème revient, prévenez votre consultant.</p>
+          <p>Ce module ne s’affiche pas. Rechargez la page. Si le problème persiste, contactez le support.</p>
           <div>
             <Btn variant="primary" onClick={rechargerApp}>Recharger la page</Btn>
           </div>

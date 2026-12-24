@@ -121,7 +121,7 @@ export function synthese({ periode, aujourdhui, ventes = null, docs = [], charge
   const manques = [];
   const ajouter = (id, n, texte, ecran) => manques.push({ id, n, texte, ecran });
   const jours = ventes?.manquants?.length || 0;
-  if (jours) ajouter('jours', jours, pluriel(jours, 'jour sans chiffre d\'affaires', 'jours sans chiffre d\'affaires'), 'ventes');
+  if (jours) ajouter('jours', jours, pluriel(jours, 'jour sans chiffre d’affaires', 'jours sans chiffre d’affaires'), 'ventes');
   if (achats.sansHt) ajouter('sansHt', achats.sansHt, pluriel(achats.sansHt, 'facture sans montant hors TVA', 'factures sans montant hors TVA'), 'achats');
   if (achats.sansTaux) ajouter('sansTaux', achats.sansTaux, pluriel(achats.sansTaux, 'facture sans taux de TVA', 'factures sans taux de TVA'), 'achats');
   if (personnel?.sansCout) ajouter('sansCout', personnel.sansCout, pluriel(personnel.sansCout, 'personne sans salaire ni coût moyen', 'personnes sans salaire ni coût moyen'), 'personnel');
@@ -129,9 +129,9 @@ export function synthese({ periode, aujourdhui, ventes = null, docs = [], charge
   const prevues = Math.round(personnel?.heuresPrevues || 0);
   if (prevues) ajouter('nonPointees', prevues, pluriel(prevues, 'heure prévue non pointée', 'heures prévues non pointées'), 'personnel');
   if (personnel?.apresMinuit) ajouter('apresMinuit', personnel.apresMinuit, pluriel(personnel.apresMinuit, 'horaire après minuit non compté', 'horaires après minuit non comptés'), 'personnel');
-  if (charges && !charges.length) ajouter('aucuneCharge', 0, 'aucune charge fixe saisie', 'charges');
+  if (charges && !charges.length) ajouter('aucuneCharge', 0, 'Vous n’avez aucune charge fixe saisie.', 'charges');
   if (doublons.length) ajouter('doublons', doublons.length, pluriel(doublons.length, 'possible doublon avec une charge fixe', 'possibles doublons avec une charge fixe'), 'achats');
-  if (periode.type === 'inventaire' && stock.valeur == null) ajouter('inventaire', 0, 'pas d\'inventaire au début ou à la fin', 'ensemble');
+  if (periode.type === 'inventaire' && stock.valeur == null) ajouter('inventaire', 0, 'pas d’inventaire au début ou à la fin', 'ensemble');
 
   return {
     periode,

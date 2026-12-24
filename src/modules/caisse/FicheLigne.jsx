@@ -113,8 +113,8 @@ export default function FicheLigne({
             </div>
             {s.choix.length === 0 && (
               <p style={st.aide}>
-                <span>Rangez des produits dans la catégorie</span> <span data-no-translate>{s.source}</span>
-                <span> : ils s&apos;afficheront ici.</span>
+                <span>Vous retrouverez ici les produits que vous ajouterez à la catégorie</span> <span data-no-translate>{s.source}</span>
+                .
               </p>
             )}
           </Bloc>

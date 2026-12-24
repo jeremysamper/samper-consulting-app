@@ -39,10 +39,10 @@ export default function MasquesModal({ employees, masques, masquer, afficher, ro
     <div role="region" aria-label="Personnes masquées" style={{ minWidth: 0 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div style={s.aide}>
-            Une personne masquée disparaît du planning et du pointage pour toute l&apos;équipe. Ses horaires sont gardés et elle peut toujours pointer.
+            L’équipe ne verra plus cette personne au planning ni au pointage. Elle garde ses horaires et peut toujours pointer.
           </div>
 
-          {!tries.length && <div style={s.vide}>Aucun équipier dans cet établissement.</div>}
+          {!tries.length && <div style={s.vide}>Vous n’avez aucun équipier dans cet établissement.</div>}
 
           <div>
             {tries.map((emp) => {

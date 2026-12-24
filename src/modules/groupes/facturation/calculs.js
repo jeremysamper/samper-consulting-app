@@ -136,7 +136,7 @@ export function totalLignes(lignes, mode = 'ttc') {
   }
   if (mode !== 'ht') throw erreurTotal('22023', `Mode de prix inconnu : ${mode ?? 'nul'}`);
   if (liste.some((l) => typeof l.tvaTaux !== 'number' || !Number.isFinite(l.tvaTaux))) {
-    throw erreurTotal('23514', 'Taux de TVA manquant');
+    throw erreurTotal('23514', 'Choisissez le taux de TVA pour continuer.');
   }
   const bases = new Map();
   liste.forEach((l) => {

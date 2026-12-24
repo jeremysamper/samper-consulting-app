@@ -48,10 +48,10 @@ export async function agentDisponible(etabId) {
 
 // Dépose un lot dans la file. Retourne l'id du lot créé.
 export async function envoyerLot({ etabId, pdfBase64, nbEtiquettes, mode, userId }) {
-  if (!etabId) throw new Error('Établissement inconnu.');
+  if (!etabId) throw new Error('Nous n’avons pas reconnu cet établissement.');
   if (!pdfBase64) throw new Error('PDF vide.');
   if (pdfBase64.length > TAILLE_MAX_BASE64) {
-    throw new Error('Lot trop volumineux pour l\'impression directe.');
+    throw new Error('Lot trop volumineux pour l’impression directe.');
   }
   const { data, error } = await supabase
     .from('print_jobs')

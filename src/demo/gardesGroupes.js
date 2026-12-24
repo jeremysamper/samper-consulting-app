@@ -29,8 +29,8 @@ export const COLONNES_A_RELIRE = [
 // La démo ne relit pas les cases Modifier de Rôles & accès.
 export const ROLES_GERER_GROUPES = ['consultant', 'patron', 'resp_cuisine', 'hote', 'cuisinier'];
 
-export const REFUS_GROUPES = "Vous n'avez pas le droit de modifier les groupes. Demandez-le au patron ou au consultant (Rôles & accès, case Modifier).";
-export const REFUS_ETABLISSEMENT = "Un groupe ne change pas d'établissement.";
+export const REFUS_GROUPES = "Pour gérer les groupes, demandez au patron ou au consultant le droit « Modifier » dans Rôles & accès.";
+export const REFUS_ETABLISSEMENT = "Vous ne pouvez pas transférer un groupe vers un autre établissement.";
 
 const ENTIERS = new Set(['menu_numero', 'menu_type_numero', 'nb_pax', 'nb_vegetariens', 'nb_enfants']);
 

@@ -100,7 +100,9 @@ export default function GroupesModal({ groupesEtab, personnes, comptes, canGerer
     if (!ok) return false;
     const detaches = Number(bilan?.postes_detaches) || 0;
     notify(
-      `Catégorie « ${g.nom} » supprimée.${detaches ? ` ${pluriel(detaches, 'compte partagé a', 'comptes partagés ont')} perdu ce rattachement.` : ''}`,
+      detaches
+        ? `Catégorie « ${g.nom} » supprimée. ${pluriel(detaches, 'compte partagé a', 'comptes partagés ont')} perdu ce rattachement.`
+        : `La catégorie « ${g.nom} » a été supprimée.`,
       'success'
     );
     return true;
@@ -117,13 +119,13 @@ export default function GroupesModal({ groupesEtab, personnes, comptes, canGerer
   }
 
   return (
-    <div role="region" aria-label="Catégories de l'équipe" style={ui.liste}>
+    <div role="region" aria-label="Catégories de l’équipe" style={ui.liste}>
       <section className="groupe" style={{ paddingTop: 0 }}>
         <div className="groupe-tete">
           <h2 className="groupe-titre"><Compte titre="Catégories" n={groupes.length} /></h2>
           {canGerer && <Btn ariaLabel="Ajouter une catégorie" disabled={!!enCours} onClick={() => setFenetre({ type: 'categorie', groupe: null })}>Ajouter</Btn>}
         </div>
-        {!groupes.length && <p className="phrase">Aucune catégorie. Ajoutez-en une pour ranger l&apos;équipe.</p>}
+        {!groupes.length && <p className="phrase">Vous n’avez pas encore de catégorie. Vous pouvez en créer une pour organiser votre équipe.</p>}
         <ListeTriable
           items={groupes} cle={(g) => g.id} desactive={!canGerer || groupes.length < 2}
           onOrdonner={(ids) => agir('ordre', () => ordonnerGroupes(ids))}
@@ -133,7 +135,7 @@ export default function GroupesModal({ groupesEtab, personnes, comptes, canGerer
             return (
               <Rangee
                 titre={g.nom} data-categorie={g.id} onClick={canGerer ? () => setFenetre({ type: 'categorie', groupe: g }) : null}
-                detail={rolesG.length ? rolesG.map(libelleRole).join(', ') : "Aucun rôle d'office"}
+                detail={rolesG.length ? rolesG.map(libelleRole).join(', ') : "Vous n’avez pas défini de rôle par défaut."}
                 droite={<><span data-no-translate="">{nb}</span> <span>{nb > 1 ? 'personnes' : 'personne'}</span></>}
               />
             );
@@ -143,8 +145,8 @@ export default function GroupesModal({ groupesEtab, personnes, comptes, canGerer
       </section>
 
       <section className="groupe">
-        <div className="groupe-tete"><h2 className="groupe-titre">Catégories de l&apos;équipe</h2></div>
-        {!tries.length && <p className="phrase">Aucun équipier dans cet établissement.</p>}
+        <div className="groupe-tete"><h2 className="groupe-titre">Catégories de l’équipe</h2></div>
+        {!tries.length && <p className="phrase">Vous n’avez aucun équipier dans cet établissement.</p>}
         <div className="bandes">
           {tries.map((p) => {
             const explicite = affectations.get(p.id);
@@ -179,7 +181,7 @@ export default function GroupesModal({ groupesEtab, personnes, comptes, canGerer
               <Btn ariaLabel="Ajouter un compte partagé" disabled={!!enCours} onClick={() => setFenetre({ type: 'compte', compte: null })}>Ajouter</Btn>
             )}
           </div>
-          {!comptesPostes.length && <p className="phrase">Aucun compte partagé.</p>}
+          {!comptesPostes.length && <p className="phrase">Vous n’avez aucun compte partagé.</p>}
           <div className="bandes">
             {comptesPostes.map((c) => (
               <Rangee
@@ -189,8 +191,8 @@ export default function GroupesModal({ groupesEtab, personnes, comptes, canGerer
             ))}
           </div>
           <Precisions titre="Compte partagé">
-            <p>Un compte partagé, comme celui de l&apos;iPad de la salle, pointe pour les catégories cochées. Chacun peut aussi pointer sur son compte.</p>
-            <p>Un compte partagé n&apos;apparaît plus dans le planning.</p>
+            <p>Le compte partagé permet de pointer pour les catégories cochées. Chacun peut aussi utiliser son compte personnel.</p>
+            <p>Un compte partagé n’apparaît plus dans le planning.</p>
           </Precisions>
         </section>
       )}
@@ -309,7 +311,7 @@ function FenetreCategorie({ groupe, groupes, rolesOffice, rolesModifiables, role
             </div>
             {quittent.map((q) => <span key={q.role} style={fst.remarque}>{`Le rôle ${libelleRole(q.role)} quitte ${nomDe(q.depuis)}.`}</span>)}
           </div>
-        ) : <span style={fst.remarque}>Réglage des rôles indisponible pour le moment.</span>}
+        ) : <span style={fst.remarque}>Le réglage des rôles n’est pas disponible pour le moment.</span>}
       </form>
     </Fenetre>
   );
@@ -335,9 +337,9 @@ function FenetreSuppression({ groupe, groupes, etabId, personnes, affectations, 
   const lignes = [];
   if (bilan.affectees.length) lignes.push(`${pluriel(bilan.affectees.length, 'personne y est placée', 'personnes y sont placées')} à la main.`);
   if (bilan.parRole.length) lignes.push(bilan.parRole.length > 1 ? `${bilan.parRole.length} personnes y entrent par leur rôle.` : '1 personne y entre par son rôle.');
-  if (bilan.roles.length) lignes.push(`Rôles d'office : ${bilan.roles.map(libelleRole).join(', ')}.`);
+  if (bilan.roles.length) lignes.push(`Rôles par défaut · ${bilan.roles.map(libelleRole).join(', ')}`);
   if (bilan.comptes.length) lignes.push(`Comptes de pointage partagés : ${bilan.comptes.map(nomCompte).join(', ')}.`);
-  if (bilan.pourboires) lignes.push('La règle de partage des pourboires de la caisse cite cette catégorie. Elle passera à revoir : vous la corrigerez dans Réglages, Caisse, Pourboires.');
+  if (bilan.pourboires) lignes.push('Cette catégorie sert à répartir les pourboires. Revoyez la règle dans Réglages › Caisse › Pourboires.');
 
   async function confirmer() {
     if (!choixFait || envoi) return;
@@ -350,7 +352,7 @@ function FenetreSuppression({ groupe, groupes, etabId, personnes, affectations, 
   return (
     <Fenetre
       id="categorie-suppression"
-      titre={`Supprimer « ${groupe.nom} » ?`}
+      titre={`Voulez-vous supprimer « ${groupe.nom} » ?`}
       onClose={onClose}
       pied={(
         <>
@@ -360,7 +362,7 @@ function FenetreSuppression({ groupe, groupes, etabId, personnes, affectations, 
       )}
     >
       {bilan.vide ? (
-        <p style={fen.texte}>Catégorie vide : ni personne, ni rôle, ni compte partagé.</p>
+        <p style={fen.texte}>Vous n’avez encore associé ni personne, ni rôle, ni compte partagé à cette catégorie.</p>
       ) : (
         <>
           <div style={s.bloc}>
@@ -368,7 +370,7 @@ function FenetreSuppression({ groupe, groupes, etabId, personnes, affectations, 
             {lignes.map((l) => <span key={l} style={fen.texte}>{l}</span>)}
           </div>
           <div style={s.bloc}>
-            <span style={fst.label}>Nouvelle catégorie de l&apos;équipe</span>
+            <span style={fst.label}>Nouvelle catégorie de l’équipe</span>
             <Options
               nom="Catégorie d'accueil"
               valeur={accueil}
@@ -381,8 +383,8 @@ function FenetreSuppression({ groupe, groupes, etabId, personnes, affectations, 
                 })),
                 {
                   v: '',
-                  label: "Sans catégorie d'accueil",
-                  detail: 'Les personnes reprennent la catégorie de leur rôle ou restent sans catégorie. Les comptes partagés sont détachés.',
+                  label: "Sans catégorie d’accueil",
+                  detail: 'Chacun reprend la catégorie de son rôle, s’il en a une. Les comptes partagés sont détachés.',
                 },
               ]}
             />
@@ -451,7 +453,7 @@ function FenetreCompte({ compte, disponibles, groupes, depart, onClose, onValide
                 <label key={g.id}><input type="checkbox" checked={coches.has(g.id)} onChange={() => basculer(g.id)} /><span>{g.nom}</span></label>
               ))}
             </div>
-            {compte && !coches.size && <p className="phrase" data-ton="warning" role="status">Sans catégorie, ce compte n&apos;est plus partagé.</p>}
+            {compte && !coches.size && <p className="phrase" data-ton="warning" role="status">Sans catégorie, ce compte n’est plus partagé.</p>}
           </div>
         )}
       </form>

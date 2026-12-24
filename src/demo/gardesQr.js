@@ -81,7 +81,7 @@ export function refusQr(type, table, nouvelle, ancienne, { db, uid }) {
   }
   if (table === 'espaces_publics') {
     if (type === 'UPDATE' && (nouvelle.espace !== ancienne.espace || nouvelle.etablissement_id !== ancienne.etablissement_id)) {
-      return refus("L'espace public d'une maison ne change jamais", '42501');
+      return refus("Vous ne pouvez pas changer l’espace public de votre établissement.", '42501');
     }
     if (nouvelle.site_officiel != null && !urlQrValide(nouvelle.site_officiel)) return refus('espaces_publics_site_forme', '23514');
     if (nouvelle.identite != null && !identiteValide(nouvelle.identite)) return refus('carte_digitale_identite_valide', '23514');
@@ -91,7 +91,7 @@ export function refusQr(type, table, nouvelle, ancienne, { db, uid }) {
     return null;
   }
   if (type === 'UPDATE' && (nouvelle.id !== ancienne.id || nouvelle.code !== ancienne.code || nouvelle.etablissement_id !== ancienne.etablissement_id)) {
-    return refus("Le code et la maison d'un lien permanent ne changent jamais", '42501');
+    return refus("Vous ne pouvez pas changer le code ou l’établissement associés à un lien permanent.", '42501');
   }
   const nom = String(nouvelle.nom ?? '');
   if (!nom.trim() || nom.length > 80) return refus('qr_liens_nom_forme', '23514');
@@ -136,7 +136,7 @@ export function journalQr(evt, { uid, maintenant, cle }) {
 // Un lien vers la carte digitale rend { statut: 'ok', menu } quand la maison a
 // une version en ligne, sinon « inactif » (lot 3, D-6).
 export function resoudreQrDemo(db, a, { jourZurich, maintenant = new Date() }) {
-  if (!['qr', 'carte'].includes(a.p_source ?? 'qr')) throw refus('Source de passage inconnue', '22023');
+  if (!['qr', 'carte'].includes(a.p_source ?? 'qr')) throw refus('Nous ne reconnaissons pas l’origine de cette visite.', '22023');
   const espace = String(a.p_espace || '').toLowerCase();
   const code = String(a.p_code || '').toLowerCase();
   const mot = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/;

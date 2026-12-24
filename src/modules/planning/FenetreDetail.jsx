@@ -131,7 +131,7 @@ export default function FenetreDetail({
               </dl>
             </section>
             {closDOffice(selectedShift) && (
-              <div style={{ color: 'var(--warning-text)' }}>{LIBELLE_CLOS_D_OFFICE}. Corrigez ou confirmez l&apos;heure avec « Corriger manuellement ».</div>
+              <div style={{ color: 'var(--warning-text)' }}>{LIBELLE_CLOS_D_OFFICE}. Corrigez ou confirmez l’heure avec « Corriger manuellement ».</div>
             )}
             <DetailAVerifier shift={selectedShift} />
             {peutRemplacerShift(selectedShift) && (
@@ -158,7 +158,7 @@ export default function FenetreDetail({
               </div>
             )}
             <div style={{ fontSize: 'var(--t2)', color: 'var(--text2)', lineHeight: 1.45 }}>
-              En cas d&apos;oubli de pointage. Laissez vide pour effacer une heure.
+              Vous pouvez corriger un oubli de pointage ici. Pour effacer une heure, laissez le champ vide.
             </div>
           </section>
         )}

@@ -90,7 +90,7 @@ export default function AgendaSpa({
                 <span data-no-translate>{actifs.length}</span> <span>{actifs.length > 1 ? 'soins' : 'soin'}</span><span>, </span>
                 <span data-no-translate>{dureeLisible(minutesSpa(actifs))}</span> <span>en cabine</span>
               </>
-            ) : <span>Aucun soin prévu</span>}
+            ) : <span>Vous n’avez aucun soin prévu.</span>}
           </span>
         )}
         {!mobile && (
@@ -120,7 +120,7 @@ export default function AgendaSpa({
       </div>
 
       {status === 'error' && (
-        <div style={{ paddingBlock: 16 }}><Encart ton="danger">Agenda non lu. Nouvel essai en cours.</Encart></div>
+        <div style={{ paddingBlock: 16 }}><Encart ton="danger">Nous n’avons pas pu récupérer l’agenda. Nouvel essai en cours.</Encart></div>
       )}
 
       {planning ? (
@@ -301,7 +301,7 @@ function FilDuJour({ date, estAujourdhui, maintenant, actifs, status, clientsPar
     if (status !== 'ready') return null;
     return (
       <EtatVide
-        texte={estAujourdhui ? "Aucun soin prévu aujourd'hui." : 'Aucun soin prévu ce jour.'}
+        texte={estAujourdhui ? "Vous n’avez aucun soin prévu aujourd’hui." : 'Vous n’avez pas de soin prévu à cette date.'}
         action={peutCreer && (
           <Btn onClick={() => onNouveau({ date })} style={{ marginLeft: -8 }}>
             <Plus size={18} strokeWidth={1.75} aria-hidden="true" /> <span>Réserver un soin</span>

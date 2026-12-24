@@ -229,7 +229,7 @@ export default function Borne() {
           <p className="borne-date" data-no-translate>{dateDuJour(lang)}</p>
         </div>
         <div className="borne-pied">
-          <p className="borne-consigne">Touchez votre nom, puis tapez votre code PIN pour pointer votre arrivée ou votre départ.</p>
+          <p className="borne-consigne">Touchez votre nom, puis saisissez votre code PIN pour pointer votre arrivée ou votre départ.</p>
           {enFile > 0 ? (
             <p className="borne-file">
               <span>Pointages en attente du réseau :</span>
@@ -243,7 +243,7 @@ export default function Borne() {
       <section className="borne-pave" data-etape={enListe ? 'liste' : undefined}>
         {quitter ? (
           <div className="borne-quitter-fenetre" role="dialog" aria-modal="true" aria-labelledby="borne-quitter-titre">
-            <p id="borne-quitter-titre" className="borne-pave-titre">Ouvrir l'application sur cet appareil ?</p>
+            <p id="borne-quitter-titre" className="borne-pave-titre">Voulez-vous ouvrir l’application sur cet appareil ?</p>
             <p className="borne-quitter-texte">Une connexion sera demandée. La borne revient au prochain lancement.</p>
             <div className="borne-quitter-actions">
               <button type="button" className="borne-btn" onClick={() => setQuitter(false)}>Rester sur la borne</button>
@@ -264,7 +264,7 @@ export default function Borne() {
             <p className="borne-pave-titre">{enAttente ? "Trop d'essais" : 'Votre nom'}</p>
             {attente}
             {!personnes.length ? (
-              <p className="borne-vide" role="status">{lecture ? 'Chargement…' : 'Aucun compte à afficher. Vérifiez la connexion, ou prévenez la direction.'}</p>
+              <p className="borne-vide" role="status">{lecture ? 'Chargement…' : 'Aucun compte affiché. Vérifiez votre connexion ou prévenez la direction.'}</p>
             ) : (
               <div className="borne-noms" role="group" aria-label="Équipe">
                 {personnes.map((p, i) => (

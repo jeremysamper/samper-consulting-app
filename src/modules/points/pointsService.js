@@ -14,12 +14,12 @@ function verifier({ data, error }) {
 }
 
 // Message lisible d'une erreur de RPC (les messages de la base sont en français).
-export function messageErreurPoints(err, repli = "L'opération n'a pas abouti.") {
+export function messageErreurPoints(err, repli = "L’opération n’a pas abouti.") {
   if (err?.code === '23505') return 'Un cadeau porte déjà ce nom dans cette boutique.';
   if (err?.code === '23514') return 'Le coût va de 100 à 10 000 points.';
   const m = String(err?.message || '').trim();
   if (!m) return repli;
-  if (/fetch|network|Failed to/i.test(m)) return 'Pas de réseau : réessayez dans un instant.';
+  if (/fetch|network|Failed to/i.test(m)) return 'Vous êtes hors ligne. Réessayez dans un instant.';
   return m;
 }
 

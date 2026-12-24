@@ -42,7 +42,7 @@ function Couleurs({ p, soldeDepart, dateSolde }) {
     <BandeCouleurs data-huit-semaines="">
       <CarteCouleur
         ton="soleil" titre="Sorties prévues" sous="par quinzaine, sur huit semaines" valeur={chfEntier(sorties)} unite="CHF"
-        vide={sorties > 0 ? null : 'Aucune sortie prévue dans les huit prochaines semaines.'}
+        vide={sorties > 0 ? null : 'Vous n’avez aucune sortie prévue dans les huit prochaines semaines.'}
         barres={{
           valeurs: quinzaines.map(q => somme(q, s => s.sorties.total)),
           textes: quinzaines.map(q => chfEntier(somme(q, s => s.sorties.total))),
@@ -52,7 +52,7 @@ function Couleurs({ p, soldeDepart, dateSolde }) {
       />
       <CarteCouleur
         titre="Solde estimé"
-        vide={soldeDepart == null ? 'Importez un relevé bancaire pour partir du solde réel.' : soldeA(0) == null ? 'Pas assez de jours de chiffre d\'affaires pour estimer les entrées.' : null}
+        vide={soldeDepart == null ? 'Importez un relevé bancaire pour partir du solde réel.' : soldeA(0) == null ? 'Il nous manque des jours de chiffre d’affaires pour estimer vos entrées.' : null}
         lignes={[
           { id: 'depart', titre: 'Dernier relevé', detail: dateSolde ? dateCH(dateSolde) : null, droite: montant(soldeDepart) },
           { id: 'quatre', titre: 'Dans quatre semaines', droite: montant(soldeA(3)) },
@@ -61,9 +61,9 @@ function Couleurs({ p, soldeDepart, dateSolde }) {
       />
       <CarteCouleur
         ton="ciel" titre="Reste après les sorties"
-        sous={connues ? <><span>sur</span> <Chf v={entrees} entier /> <span>d'entrées estimées</span></> : null}
+        sous={connues ? <><span>sur</span> <Chf v={entrees} entier /> <span>d’entrées estimées</span></> : null}
         valeur={reste < 0 ? <span style={{ color: 'var(--danger-text)' }}>{chfEntier(reste)}</span> : chfEntier(reste)} unite="CHF"
-        vide={connues ? null : 'Pas assez de jours de chiffre d\'affaires pour estimer les entrées.'}
+        vide={connues ? null : 'Il nous manque des jours de chiffre d’affaires pour estimer vos entrées.'}
         arc={connues && reste >= 0 && entrees > 0 ? { total: entrees, parts } : null}
       />
     </BandeCouleurs>
@@ -109,7 +109,7 @@ export default function EcranTresorerie({
       )}
       {tvaIncompletes.map(d => (
         <p key={d.periode.debut} className="phrase" data-ton="warning" data-tva-incomplete="">
-          <span>{d.periode.libelle}</span> <span>: chiffre d&apos;affaires incomplet, TVA à vérifier.</span>
+          <span>{d.periode.libelle}</span> <span>: chiffre d’affaires incomplet, TVA à vérifier.</span>
         </p>
       ))}
 
@@ -145,8 +145,8 @@ export default function EcranTresorerie({
                       cle: x.facture.id,
                       texte: (
                         <>
-                          <span data-no-translate>{x.facture.fournisseurNom || 'Fournisseur non lu'}</span>
-                          {x.enRetard ? <>, <span style={{ color: 'var(--danger-text)' }}>en retard</span></> : <>, <span>le</span> <span>{dateCH(x.facture.dateEcheance)}</span></>}
+                          <span data-no-translate>{x.facture.fournisseurNom || 'Nous n’avons pas pu récupérer le fournisseur.'}</span>
+                          {x.enRetard ? <>{x.facture.fournisseurNom ? ', ' : ' '}<span style={{ color: 'var(--danger-text)' }}>en retard</span></> : <>{x.facture.fournisseurNom ? ', ' : ' '}<span>le</span> <span>{dateCH(x.facture.dateEcheance)}</span></>}
                           {', '}{x.montant == null ? <span>TTC à saisir</span> : <Chf v={x.montant} />}
                         </>
                       ),
@@ -172,7 +172,7 @@ export default function EcranTresorerie({
       </GroupeListe>
       {p.sansEcheance.n > 0 && (
         <p className="phrase">
-          <span>{p.sansEcheance.n}</span> <span>{pluriel(p.sansEcheance.n, 'facture sans échéance n\'est pas placée dans les semaines.', 'factures sans échéance ne sont pas placées dans les semaines.')}</span>
+          <span>{p.sansEcheance.n}</span> <span>{pluriel(p.sansEcheance.n, 'facture sans échéance n’est pas placée dans les semaines.', 'factures sans échéance ne sont pas placées dans les semaines.')}</span>
         </p>
       )}
 
@@ -187,8 +187,8 @@ export default function EcranTresorerie({
         </p>
         <p>
           {ca.moyenne != null
-            ? 'Entrées estimées : moyenne du chiffre d\'affaires des 28 derniers jours.'
-            : 'Pas assez de jours de chiffre d\'affaires pour estimer les entrées.'}
+            ? 'Entrées estimées : moyenne du chiffre d’affaires des 28 derniers jours.'
+            : 'Il nous manque des jours de chiffre d’affaires pour estimer vos entrées.'}
         </p>
         <p>
           {!direction ? 'Salaires : réservés à la direction, pas comptés ici.'

@@ -44,7 +44,7 @@ export default function DemenagementJouanet() {
   return (
     <>
       <BandeCoque ton="info" gestes={<Btn onClick={() => setOuvert(true)}><span>Passer sur <span data-no-translate="">Jouanet</span></span></Btn>}>
-        L&apos;app s&apos;appelle maintenant <span data-no-translate="">Jouanet</span> et change d&apos;adresse.
+        Votre application s’appelle désormais <span data-no-translate="">Jouanet</span> et change d’adresse.
       </BandeCoque>
       {ouvert && <FenetreDemenagement onClose={() => setOuvert(false)} />}
     </>
@@ -86,17 +86,17 @@ function FenetreDemenagement({ onClose }) {
   return (
     <Fenetre id="demenagement-jouanet" titre="Passer sur Jouanet" onClose={onClose} largeur={520} pied={pied}>
       <p style={s.texte}>
-        <span>Nouvelle adresse de l&apos;app :</span> <span data-no-translate="">jouanet.com</span>. <span>Faites le changement en dehors du service.</span>
+        <span>Nouvelle adresse de l’application :</span> <span data-no-translate="">jouanet.com</span>. <span>Faites le changement en dehors du service.</span>
       </p>
 
       <div className="phrase" role="status" style={pret ? { color: 'var(--success-text)' } : undefined}>
         {!resume && <span>Lecture des envois en attente.</span>}
         {resume?.illisible && (
-          <span>Envois en attente non lus. Rechargez l&apos;app, puis rouvrez cette fenêtre.</span>
+          <span>Nous n’avons pas pu récupérer les envois en attente. Rechargez l’app, puis rouvrez cette fenêtre.</span>
         )}
         {resume && !resume.illisible && resume.enAttente.length > 0 && (
           <span>
-            <span>En attente d&apos;envoi :</span> {resume.enAttente.join(', ')}. <span>Gardez l&apos;appareil connecté. Le bouton s&apos;active quand tout est envoyé.</span>
+            <span>Envois en attente ·</span> {resume.enAttente.join(', ')}. <span>Restez connecté. Le bouton sera disponible une fois les envois terminés.</span>
           </span>
         )}
         {pret && <span>Tout est envoyé. Vous pouvez changer.</span>}
@@ -109,11 +109,11 @@ function FenetreDemenagement({ onClose }) {
       )}
 
       <ol style={s.etapes}>
-        <li>Touchez « Ouvrir Jouanet ». La nouvelle adresse s&apos;ouvre dans Safari.</li>
-        <li>Connectez-vous avec votre e-mail et votre mot de passe. En cas d&apos;oubli, touchez « Mot de passe oublié ».</li>
-        <li>Touchez Partager, puis « Sur l&apos;écran d&apos;accueil ».</li>
-        <li>Refaites les réglages de cet appareil : établissement, poste, borne de pointage, langue et notifications.</li>
-        <li>Supprimez l&apos;ancienne icône de l&apos;écran d&apos;accueil : appui long, puis Supprimer.</li>
+        <li>Touchez « Ouvrir Jouanet ». La nouvelle adresse s’ouvre dans Safari.</li>
+        <li>Connectez-vous avec votre e-mail et votre mot de passe. En cas d’oubli, touchez « Mot de passe oublié ».</li>
+        <li>Touchez Partager, puis « Sur l’écran d’accueil ».</li>
+        <li>Revoyez les réglages de cet appareil. Choisissez l’établissement, le poste, la borne de pointage, la langue et les notifications.</li>
+        <li>Supprimez l’ancienne icône de l’écran d’accueil : appui long, puis Supprimer.</li>
       </ol>
     </Fenetre>
   );

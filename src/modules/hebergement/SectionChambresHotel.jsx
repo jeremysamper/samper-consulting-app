@@ -15,8 +15,8 @@ export default function SectionChambresHotel({ user, etablissement }) {
       <ChambresGestion
         chambres={chambres}
         peutGerer={canManageModule(user?.role, 'hebergement')}
-        onCreer={(valeurs) => chambres.inserer(valeurs).then((r) => { if (!r.error) notify('Chambre créée.', 'success'); return r; })}
-        onModifier={(id, valeurs) => chambres.modifier(id, valeurs).then((r) => { if (!r.error) notify('Chambre modifiée.', 'success'); return r; })}
+        onCreer={(valeurs) => chambres.inserer(valeurs).then((r) => { if (!r.error) notify('La chambre a été créée.', 'success'); return r; })}
+        onModifier={(id, valeurs) => chambres.modifier(id, valeurs).then((r) => { if (!r.error) notify('La chambre a été modifiée.', 'success'); return r; })}
       />
     </section>
   );

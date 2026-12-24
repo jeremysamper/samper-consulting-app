@@ -174,7 +174,7 @@ export function useParametresEnLigne(etabId) {
   // joursFermesDe(enBase) : les jours fermés à écrire, d'après ceux que la base
   // porte à cet instant.
   const enregistrer = useCallback(async (p, joursFermesDe) => {
-    const technique = { error: 'Erreur technique. Réessayez ou contactez le support.' };
+    const technique = { error: 'Nous avons rencontré un problème technique. Vous pouvez réessayer ou contacter le support.' };
     const lue = await supabase.from('reservation_en_ligne_parametres')
       .select('jours_fermes').eq('etablissement_id', etabId).maybeSingle();
     if (lue.error) {
@@ -190,7 +190,7 @@ export function useParametresEnLigne(etabId) {
     if (error) {
       console.error('[resa en ligne] enregistrement des réglages', error);
       if (error.code === '23505') return { error: 'Cette adresse de réservation est déjà prise par un autre restaurant.' };
-      if (error.code === '23514') return { error: 'Une des valeurs est refusée : vérifiez l\'adresse (lettres minuscules, chiffres et tirets) et les nombres.' };
+      if (error.code === '23514') return { error: 'Vérifiez les nombres et l’adresse. L’adresse accepte les minuscules, les chiffres et les tirets.' };
       if (error.code === '42501') return { error: REFUS_DROITS };
       return technique;
     }
@@ -208,7 +208,7 @@ export function useParametresEnLigne(etabId) {
 export async function modifierDates(etabId, changement) {
   const enPanne = (quoi, error) => {
     console.error(`[resa en ligne] ${quoi} des dates exceptionnelles`, error);
-    return { error: error.code === '42501' ? REFUS_DROITS : 'Erreur technique. Réessayez ou contactez le support.' };
+    return { error: error.code === '42501' ? REFUS_DROITS : 'Nous avons rencontré un problème technique. Vous pouvez réessayer ou contacter le support.' };
   };
   const table = () => supabase.from('reservation_en_ligne_parametres');
   const lue = await table().select('*').eq('etablissement_id', etabId).maybeSingle();
@@ -282,17 +282,17 @@ export async function traiterDemande(resa, evenement) {
   if (error) {
     console.error('[resa en ligne] traitement de la demande', error);
     return {
-      error: error.code === '42501' ? "Vous n'avez pas les droits pour cette action." : 'Erreur technique. Réessayez ou contactez le support.',
+      error: error.code === '42501' ? "Vous n’avez pas les droits pour cette action." : 'Nous avons rencontré un problème technique. Vous pouvez réessayer ou contacter le support.',
     };
   }
-  const base = evenement === 'confirmation' ? `Réservation de ${resa.nom} confirmée.` : `Demande de ${resa.nom} refusée.`;
+  const base = evenement === 'confirmation' ? `Votre réservation de ${resa.nom} a été confirmée.` : `Votre demande de ${resa.nom} a été refusée.`;
   if (!resa.email && !resa.telephone) return { error: null, message: `${base} Sans e-mail ni téléphone, le client ne peut pas être prévenu.`, ton: 'warning' };
   const { data } = await appelerMailer('resa_statut', {
     etablissementId: resa.etablissement_id, reservationId: resa.id, evenement,
   });
   const b = bilanEnvoi(data, resa);
   if (b.partis) {
-    const panne = b.smsEnPanne ? " Le SMS n'est pas parti." : b.mailEnEchec ? " L'e-mail n'est pas parti." : '';
+    const panne = b.smsEnPanne ? " Le SMS n’est pas parti." : b.mailEnEchec ? " L’e-mail n’est pas parti." : '';
     return { error: null, message: `${base} Le client a reçu un ${b.partis}.${panne}`, ton: panne ? 'warning' : 'success' };
   }
   if (!resa.email && data?.sms?.raison === 'sans_mobile') {
@@ -314,9 +314,9 @@ export async function envoyerConfirmation(resa, evenement = 'creation') {
   const { data } = await appelerMailer('resa_confirmation', { reservationId: resa.id, evenement });
   const b = bilanEnvoi(data, resa);
   const notes = [];
-  if (b.mailNonBranche) notes.push("L'envoi d'e-mails n'est pas encore branché pour cet établissement.");
-  if (b.mailEnEchec) notes.push("L'e-mail de confirmation n'a pas pu partir.");
-  if (b.smsEnPanne) notes.push("Le SMS de confirmation n'a pas pu partir.");
+  if (b.mailNonBranche) notes.push("Vous n’avez pas encore de service d’envoi d’e-mails connecté pour cet établissement.");
+  if (b.mailEnEchec) notes.push("Nous n’avons pas pu envoyer l’e-mail de confirmation.");
+  if (b.smsEnPanne) notes.push("Nous n’avons pas pu envoyer le SMS de confirmation.");
   const partis = b.partis ? ` Confirmation envoyée par ${b.partis}.` : '';
   return { suffixe: `${partis}${notes.map((n) => ` ${n}`).join('')}`, ton: notes.length ? 'warning' : 'success' };
 }
@@ -346,12 +346,12 @@ export function messageWebmaster({ nomEtab, slug, couleur }) {
     corps: [
       'Bonjour,',
       '',
-      `Nous ouvrons la réservation de tables en ligne (${nom}). Pourriez-vous l'ajouter sur notre site ?`,
+      `Nous ouvrons la réservation de tables en ligne (${nom}). Pourriez-vous l’ajouter sur notre site ?`,
       '',
       'Le plus simple : mettre ce lien sur le bouton « Réserver » du site, et dans le menu :',
       lienReservation(slug),
       '',
-      'Pour afficher un bouton qui ouvre la réservation par-dessus le site, sans le quitter, il suffit de coller ce code là où le bouton doit apparaître :',
+      'Collez ce code à l’emplacement du bouton. Vos clients pourront réserver sans quitter la page.',
       codeBouton(slug, couleur),
       '',
       'Ou, pour afficher la réservation directement dans une page :',

@@ -19,10 +19,10 @@ import { useReglageModifie } from '../../services/reglagesSignal.js';
 // ─────────────────────────────────────────────────────────────────────────────
 
 const MESSAGES = {
-  'ios-a-installer': "Dans Safari, touchez Partager, puis « Sur l'écran d'accueil ». Ouvrez l'app depuis son icône et revenez ici.",
-  'non-supporte': 'Notifications impossibles avec ce navigateur. Utilisez Chrome, Edge, Firefox ou Safari.',
+  'ios-a-installer': "Dans Safari, touchez Partager puis « Sur l’écran d’accueil ». Ouvrez Jouanet via l’icône et revenez ici.",
+  'non-supporte': 'Votre navigateur ne gère pas ces notifications. Utilisez Chrome, Edge, Firefox ou Safari.',
   refuse: "Notifications bloquées sur cet appareil. Autorisez-les dans les réglages du navigateur.",
-  'tablette-partagee': "Cet appareil sert à toute l'équipe. Activez les notifications sur votre téléphone.",
+  'tablette-partagee': "Cet appareil sert à toute l’équipe. Activez les notifications sur votre téléphone.",
 };
 // Le mode d'emploi de l'iPhone, repris tel quel par l'invitation de la Caisse.
 export const MESSAGE_IOS = MESSAGES['ios-a-installer'];
@@ -43,7 +43,7 @@ const TEXTES = {
   },
   lesDeux: {
     titre: 'Réservations en ligne et plats prêts',
-    inactif: 'Une notification à chaque réservation en ligne et quand vos plats sont prêts, même app fermée.',
+    inactif: 'Recevez les alertes de réservation en ligne et de plats prêts, même quand Jouanet est fermé.',
     actif: 'Activées sur cet appareil.',
   },
 };
@@ -74,7 +74,7 @@ export function useNotificationsAppareil(etablissementId, user, options = {}) {
       if (error) { notify(error, 'error'); setEtat(await etatPush(etablissementId)); return; }
       setEtat('actif');
       const t = await testerPush(pageEssai);
-      notify(t.error ? 'Notifications activées sur cet appareil.' : 'Notifications activées : une notification d\'essai arrive.', 'success');
+      notify(t.error ? 'Notifications activées sur cet appareil.' : 'Notifications activées : une notification d’essai arrive.', 'success');
     } finally {
       setEnCours(false);
     }
@@ -85,7 +85,7 @@ export function useNotificationsAppareil(etablissementId, user, options = {}) {
     try {
       const { data, error } = await testerPush(pageEssai);
       if (error) notify(error, 'error');
-      else notify(data?.envoyes ? 'Notification d\'essai envoyée.' : 'Aucun appareil n\'a pu être joint.', data?.envoyes ? 'success' : 'warning');
+      else notify(data?.envoyes ? 'La notification d’essai a été envoyée.' : 'Nous n’avons réussi à joindre aucun appareil.', data?.envoyes ? 'success' : 'warning');
     } finally {
       setEnCours(false);
     }

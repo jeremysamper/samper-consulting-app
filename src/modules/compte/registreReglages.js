@@ -117,14 +117,14 @@ const toutLeMonde = () => true;
 export const SECTIONS = [
   // ── Moi ──
   {
-    id: 'mon_compte', libelle: 'Mon compte', detail: 'Nom, téléphone, mot de passe, double authentification, code PIN',
+    id: 'mon_compte', libelle: 'Mon compte', detail: 'Modifiez votre nom, votre téléphone et votre mot de passe. Gérez la double authentification et le code PIN.',
     motsCles: 'profil sécurité code pin pointage borne badgeuse déconnexion fond d’écran personnel image dépoli opaque', groupe: 'moi', portee: 'personne', garde: toutLeMonde,
     charger: () => import('./sections/SectionMonCompte.jsx'),
   },
   {
     // 02.12.2026 : le menu de la personne dans l'établissement ouvert
     // (user_settings), pour tout compte. Il l'emporte sur celui de la maison.
-    id: 'menu_perso', libelle: 'Mon menu', detail: "L'ordre des modules dans vos espaces, pour vous seul",
+    id: 'menu_perso', libelle: 'Mon menu', detail: "Rangez les modules de vos espaces dans l’ordre qui vous convient. Ce choix ne concerne que vous.",
     motsCles: 'organiser ranger ordre barre latérale quatre espaces cuisine salle chambres administratif démarrage', groupe: 'moi', portee: 'personne',
     garde: (ctx) => Boolean(ctx.etablissement?.id),
     charger: () => import('./sections/SectionMenuEspaces.jsx').then((m) => ({ default: m.MenuEspacesPerso })),
@@ -132,29 +132,29 @@ export const SECTIONS = [
 
   // ── Cet appareil ──
   {
-    id: 'apparence', libelle: 'Apparence', detail: 'Thème, taille du texte, densité, couleur des actions, animations, contraste',
+    id: 'apparence', libelle: 'Apparence', detail: 'Ajustez le thème, la taille du texte et la densité. Réglez la couleur des actions, les animations et le contraste.',
     motsCles: 'mode sombre clair police écriture couleur accessibilité', groupe: 'appareil', portee: 'appareil', garde: toutLeMonde,
     charger: () => import('./sections/SectionApparence.jsx'),
   },
   {
-    id: 'langue', libelle: 'Langue', detail: "Original, English, Español, Deutsch, Italiano ou Português, pour l'affichage",
+    id: 'langue', libelle: 'Langue', detail: "Choisissez la langue · Original, English, Español, Deutsch, Italiano ou Português.",
     motsCles: 'traduction anglais espagnol allemand italien portugais', groupe: 'appareil', portee: 'appareil', garde: toutLeMonde,
     charger: () => import('./sections/SectionLangue.jsx'),
   },
   {
-    id: 'demarrage', libelle: 'Démarrage', detail: "La page qui s'ouvre au lancement de l'app",
+    id: 'demarrage', libelle: 'Démarrage', detail: "Choisissez la page à afficher quand vous ouvrez Jouanet.",
     motsCles: 'accueil page de départ ouverture', groupe: 'appareil', portee: 'appareil', garde: toutLeMonde,
     charger: () => import('./sections/SectionDemarrage.jsx'),
   },
   {
-    id: 'menu_gestes', libelle: 'Menu et gestes', detail: 'Présentation, menu déplié, geste de retour par le bord',
+    id: 'menu_gestes', libelle: 'Menu et gestes', detail: 'Personnalisez le menu et son ouverture par défaut. Réglez le geste de retour en bord d’écran.',
     motsCles: 'barre latérale tablette téléphone ordinateur glisser', groupe: 'appareil', portee: 'appareil', garde: toutLeMonde,
     charger: () => import('./sections/SectionMenuGestes.jsx'),
   },
   // L'app se met à jour seule à 4 h du matin (src/pwa/majAuto.js) : ici, on
   // cherche ou on installe sans attendre la nuit.
   {
-    id: 'mise_a_jour', libelle: 'Mise à jour', detail: "Rechercher une nouvelle version, l'installer sans attendre la nuit",
+    id: 'mise_a_jour', libelle: 'Mise à jour', detail: "Vérifiez si une mise à jour est disponible. Vous pouvez l’installer sans attendre la nuit.",
     motsCles: 'version actualiser rafraîchir recharger forcer installer nouveauté écran blanc bug', groupe: 'appareil', portee: 'appareil', garde: toutLeMonde,
     charger: () => import('./sections/SectionMiseAJour.jsx'),
   },
@@ -164,7 +164,7 @@ export const SECTIONS = [
   // Réservations), les plats prêts de la caisse (seulement ceux qu'elle a
   // envoyés) et les alertes qui la visent. Aucun droit ne change.
   {
-    id: 'notifications', libelle: 'Notifications', detail: 'Être prévenu des réservations en ligne, des plats prêts et des messages',
+    id: 'notifications', libelle: 'Notifications', detail: 'Recevez une alerte pour les réservations en ligne, les plats prêts et les nouveaux messages.',
     motsCles: 'alerte vibration push message', groupe: 'appareil', portee: 'appareil',
     garde: (ctx) => ouvreLeModule('previsions')(ctx) || ouvreLeModule('caisse')(ctx) || ouvreLeModule('messages')(ctx),
     charger: () => import('../previsions/SectionNotificationsAppareil.jsx'),
@@ -176,12 +176,12 @@ export const SECTIONS = [
   // de son équipe, l'identifiant de son établissement et ses appareils connectés
   // (gardes des RPC pin_*, etablissement_acces_* et poste_*).
   {
-    id: 'roles', libelle: 'Utilisateurs', detail: 'Personnes, droits et codes PIN',
+    id: 'roles', libelle: 'Utilisateurs', detail: 'Gérez les accès, les droits et les codes PIN de votre équipe.',
     motsCles: 'équipe personnes rôles droits permissions brigade prénoms invitation', groupe: 'maison', portee: 'maison', garde: gereLesComptes,
     charger: () => import('./sections/SectionRoles.jsx'),
   },
   {
-    id: 'parametres', libelle: 'Établissement', detail: 'Informations, identifiant de connexion, appareils et modules',
+    id: 'parametres', libelle: 'Établissement', detail: 'Retrouvez les coordonnées, l’identifiant, les appareils et les modules de votre établissement.',
     motsCles: 'paramètres module activer connexion mot de passe tablette partagée poste partagé appareil', groupe: 'maison', portee: 'maison', garde: gereLesComptes,
     charger: () => import('./sections/SectionParametres.jsx'),
   },
@@ -189,7 +189,7 @@ export const SECTIONS = [
   // automatiques), Lightspeed, terminal de paiement. Consultant et patron,
   // comme la fonction connexions_acces de la base.
   {
-    id: 'connexions', libelle: 'Connexions', detail: 'Lightspeed, e-mails et SMS par Brevo, terminal de paiement',
+    id: 'connexions', libelle: 'Connexions', detail: 'Connectez Lightspeed, Brevo pour vos e-mails et SMS, et votre terminal de paiement.',
     motsCles: 'brevo lightspeed caisse reliée terminal tpe sms e-mail email intégration clé api adyen mypos sumup',
     groupe: 'maison', portee: 'maison',
     garde: (ctx) => Boolean(ctx.etablissement?.id) && estDirectionMaison(ctx.user?.role),
@@ -197,13 +197,13 @@ export const SECTIONS = [
   },
   // Première configuration (22.12.2026) : consultant et patron, comme la page.
   {
-    id: 'premiere_configuration', libelle: 'Mise en route', detail: "Configurer l'établissement, reprendre là où vous vous êtes arrêté",
+    id: 'premiere_configuration', libelle: 'Mise en route', detail: "Configurez votre établissement à votre rythme. Vous pouvez reprendre là où vous en étiez.",
     motsCles: 'première configuration commencer démarrer installation priorités type établissement', groupe: 'maison', portee: 'maison',
     garde: (ctx) => Boolean(ctx.etablissement?.id) && estDirectionMaison(ctx.user?.role),
     charger: () => import('./sections/SectionConfiguration.jsx'),
   },
   {
-    id: 'taxes_maison', libelle: 'TVA et taxes', detail: 'Statut, taux datés par prestation, taxes locales',
+    id: 'taxes_maison', libelle: 'TVA et taxes', detail: 'Réglez votre statut TVA, les taux par prestation, leurs dates d’application et les taxes locales.',
     motsCles: 'tva taxe séjour hébergement taux assujetti commune impôt', groupe: 'maison', portee: 'maison',
     garde: (ctx) => Boolean(ctx.etablissement?.id) && estDirectionMaison(ctx.user?.role),
     charger: () => import('./sections/SectionTaxes.jsx'),
@@ -212,14 +212,14 @@ export const SECTIONS = [
   // comme la RLS de la table. Lus par l'évaluateur d'alertes, le planning, le
   // tableau de bord et Statistiques.
   {
-    id: 'horaires_fermetures', libelle: 'Horaires et fermetures', detail: 'Jours de fermeture et vacances : ni alerte ni relevé attendu ces jours-là',
+    id: 'horaires_fermetures', libelle: 'Horaires et fermetures', detail: 'Indiquez vos jours de fermeture et vos vacances. Vous n’aurez ni alerte ni relevé à faire ces jours-là.',
     motsCles: 'fermé fermeture vacances congés jour de repos ouverture', groupe: 'maison', portee: 'maison',
     garde: (ctx) => Boolean(ctx.etablissement?.id) && estDirectionMaison(ctx.user?.role),
     charger: () => import('./sections/SectionsMaison.jsx').then((m) => ({ default: m.SectionHorairesFermetures })),
     signaux: ['reglages_maison'],
   },
   {
-    id: 'objectifs', libelle: 'Objectifs', detail: 'Coût matière, coût du personnel et chiffre visés, tracés dans Statistiques',
+    id: 'objectifs', libelle: 'Objectifs', detail: 'Fixez vos objectifs de coût matière, de personnel et de chiffre d’affaires. Suivez-les dans Statistiques.',
     motsCles: 'cible budget food cost ratio masse salariale chiffre affaires', groupe: 'maison', portee: 'maison',
     garde: (ctx) => Boolean(ctx.etablissement?.id) && estDirectionMaison(ctx.user?.role),
     charger: () => import('./sections/SectionsMaison.jsx').then((m) => ({ default: m.SectionObjectifs })),
@@ -229,13 +229,13 @@ export const SECTIONS = [
   // dont la destination se change ici. Consultant et patron de la maison,
   // comme la RLS de qr_liens ; le consultant seul crée l'espace et les liens.
   {
-    id: 'qr_permanents', libelle: 'Carte digitale et QR codes', detail: 'Les QR imprimés de la maison et leur destination, à changer sans réimprimer',
+    id: 'qr_permanents', libelle: 'Carte digitale et QR codes', detail: 'Choisissez la page que chaque QR code doit ouvrir, sans avoir à le réimprimer.',
     motsCles: 'qr permanent lien imprimé destination carte digitale carte interactive réservation scan passages', groupe: 'maison', portee: 'maison',
     garde: (ctx) => Boolean(ctx.etablissement?.id) && peutModifierQr(ctx.user?.role),
     charger: () => import('../../qr/EcranQr.jsx'),
   },
   {
-    id: 'logo', libelle: "Logo de l'établissement", detail: "Dans la barre latérale, sur la page d'accueil et sur les factures",
+    id: 'logo', libelle: "Logo de l'établissement", detail: "Retrouvez votre logo dans la barre latérale, sur la page d’accueil et sur vos factures.",
     motsCles: 'image marque', groupe: 'maison', portee: 'maison',
     garde: (ctx) => peutChangerLogo(ctx.user?.role, ctx.shellMode),
     charger: () => import('./sections/SectionCoque.jsx').then((m) => ({ default: m.SectionLogo })),
@@ -243,13 +243,13 @@ export const SECTIONS = [
   {
     // 02.12.2026 : le menu de l'établissement (reglages_maison.menu, écrit par
     // consultant et patron : RLS de la table), sur tous les appareils.
-    id: 'menu_maison', libelle: "Menu de l'établissement", detail: "L'ordre des modules dans les quatre espaces, pour toute l'équipe",
+    id: 'menu_maison', libelle: "Menu de l'établissement", detail: "Choisissez l’ordre des modules dans les quatre espaces pour toute l’équipe.",
     motsCles: 'organiser ranger ordre barre latérale quatre espaces cuisine salle chambres administratif démarrage', groupe: 'maison', portee: 'maison',
     garde: (ctx) => Boolean(ctx.etablissement?.id) && estDirectionMaison(ctx.user?.role),
     charger: () => import('./sections/SectionMenuEspaces.jsx').then((m) => ({ default: m.MenuEspacesMaison })),
   },
   {
-    id: 'alertes', libelle: 'Alertes', detail: "Les règles qui préviennent la direction et l'équipe",
+    id: 'alertes', libelle: 'Alertes', detail: "Choisissez dans quels cas prévenir la direction et l’équipe.",
     groupe: 'maison', portee: 'maison', garde: administre,
     charger: () => import('./sections/SectionAlertes.jsx'),
   },
@@ -259,7 +259,7 @@ export const SECTIONS = [
   // de sa section d'origine (gardeReprise, plus bas).
   {
     id: 'reprendre_reglages', libelle: "Reprendre d'un autre établissement",
-    detail: "Copier ici les réglages d'un autre de vos établissements, section par section",
+    detail: "Vous pouvez reprendre les réglages d’un autre de vos établissements, une rubrique à la fois.",
     motsCles: 'copier dupliquer autre maison établissement site restaurant', groupe: 'maison', portee: 'maison',
     garde: (ctx) => gardeReprise(ctx),
     charger: () => import('./sections/SectionReprendre.jsx'),
@@ -267,45 +267,45 @@ export const SECTIONS = [
 
   // ── Les modules ──
   {
-    id: 'caisse', libelle: 'Caisse', detail: 'Catégories, produits, modes, paiement, terminal, TVA, clôture et commande par QR',
+    id: 'caisse', libelle: 'Caisse', detail: 'Configurez les produits, les catégories et les modes de vente. Réglez les paiements, le terminal, la TVA, la clôture et les commandes par QR code.',
     motsCles: 'mode test tpe ticket qr commande boissons formule menu pourboires partage', groupe: 'modules', portee: 'maison', module: 'caisse',
     garde: (ctx) => ouvreLeModule('caisse')(ctx) && peutHabillerCaisse(ctx.user?.role),
     charger: () => import('../caisse/SectionReglagesCaisse.jsx'),
   },
   {
-    id: 'planning_modeles', libelle: "Planning : modèles d'horaires", onglet: "Modèles d'horaires", detail: 'Les heures de Midi, Soir, Coupure, Longue',
+    id: 'planning_modeles', libelle: "Planning : modèles d’horaires", onglet: "Modèles d'horaires", detail: 'Indiquez les horaires de vos services Midi, Soir, Coupure et Longue.',
     groupe: 'modules', portee: 'maison', module: 'planning',
     garde: (ctx) => ouvreLeModule('planning')(ctx) && peutEcrirePlanning(ctx.user?.role),
     charger: () => import('../planning/SectionsPlanning.jsx').then((m) => ({ default: m.SectionModeles })),
   },
   {
-    id: 'planning_groupes', libelle: "Planning : catégories de l'équipe", onglet: 'Catégories', detail: "Salle, Cuisine ou les vôtres, leurs rôles d'office et les comptes de pointage partagés",
+    id: 'planning_groupes', libelle: "Planning : catégories de l’équipe", onglet: 'Catégories', detail: "Gardez Salle et Cuisine ou créez des équipes. Choisissez les rôles par défaut et les comptes de pointage partagés.",
     groupe: 'modules', portee: 'maison', module: 'planning',
     garde: (ctx) => ouvreLeModule('planning')(ctx) && peutOuvrirGroupes(ctx.user?.role),
     charger: () => import('../planning/SectionsPlanning.jsx').then((m) => ({ default: m.SectionGroupes })),
   },
   {
-    id: 'planning_contrats', libelle: 'Planning : contrats', onglet: 'Contrats', detail: 'Taux, heures par semaine et vacances de chacun',
+    id: 'planning_contrats', libelle: 'Planning : contrats', onglet: 'Contrats', detail: 'Renseignez le taux d’activité, les heures par semaine et les vacances de chaque personne.',
     groupe: 'modules', portee: 'maison', module: 'planning',
     garde: (ctx) => ouvreLeModule('planning')(ctx) && peutEcrirePlanning(ctx.user?.role),
     charger: () => import('../planning/SectionsPlanning.jsx').then((m) => ({ default: m.SectionContrats })),
   },
   {
-    id: 'planning_pointage', libelle: 'Planning : pointage', onglet: 'Pointage', detail: 'Arrivée en avance, arrondi, borne de pointage',
+    id: 'planning_pointage', libelle: 'Planning : pointage', onglet: 'Pointage', detail: 'Réglez les arrivées en avance, les arrondis et la borne de pointage.',
     motsCles: 'pointer arrondi avance heures comptées salaires borne badgeuse tablette code', groupe: 'modules', portee: 'maison', module: 'planning',
     garde: (ctx) => ouvreLeModule('planning')(ctx) && estDirectionPlanning(ctx.user?.role),
     charger: () => import('../planning/SectionsReglesPlanning.jsx').then((m) => ({ default: m.SectionPointage })),
     signaux: ['reglages_maison'],
   },
   {
-    id: 'reservation_en_ligne', libelle: 'Réservation en ligne', onglet: 'Réservation en ligne', detail: "Boîte d'envoi, SMS, horaires, capacité, lien à partager",
+    id: 'reservation_en_ligne', libelle: 'Réservation en ligne', onglet: 'Réservation en ligne', detail: "Configurez la boîte d’envoi, les SMS, les horaires et la capacité. Retrouvez aussi le lien à partager.",
     motsCles: 'ouverture fermeture exceptionnelle date fermer ouvrir midi soir journée',
     groupe: 'modules', portee: 'maison', module: 'previsions',
     garde: (ctx) => ouvreLeModule('previsions')(ctx) && peutReglerEnLigne(ctx.user?.role),
     charger: () => import('../previsions/SectionReservationEnLigne.jsx'),
   },
   {
-    id: 'plan_salle', libelle: 'Réservations : plan de salle', onglet: 'Plan de salle', detail: 'Salles, tables, décor et places de bar du plan de base',
+    id: 'plan_salle', libelle: 'Réservations : plan de salle', onglet: 'Plan de salle', detail: 'Placez les salles, tables, décors et places de bar sur votre plan de base.',
     groupe: 'modules', portee: 'maison', module: 'previsions',
     garde: (ctx) => ouvreLeModule('previsions')(ctx) && peutGererReservations(ctx.user?.role),
     charger: () => import('../previsions/SectionPlanSalle.jsx'),
@@ -315,7 +315,7 @@ export const SECTIONS = [
   // ouvre Réservations, dans une maison avec Hébergement (sans séjours, la
   // source ne ferait rien).
   {
-    id: 'previsions_couverts', libelle: 'Réservations : prévision des couverts', onglet: 'Prévision des couverts', detail: 'Hôtes en pension comptés dans la prévision',
+    id: 'previsions_couverts', libelle: 'Réservations : prévision des couverts', onglet: 'Prévision des couverts', detail: 'Choisissez si vous souhaitez inclure les hôtes en pension dans vos prévisions.',
     motsCles: 'prévision couverts pension demi-pension hôtes séjours hôtel', groupe: 'modules', portee: 'maison', module: 'previsions',
     garde: (ctx) => ouvreLeModule('previsions')(ctx) && estDirectionModules(ctx.user?.role) && isPageActiveForEtab(ctx.etablissement, 'hebergement'),
     charger: () => import('../previsions/SectionPrevisionCouverts.jsx'),
@@ -324,7 +324,7 @@ export const SECTIONS = [
   // Gestion de l'inventaire (14.11.2026) : la fenêtre « Gérer » de l'accueil du
   // module, avec sa garde (droit « Modifier » de l'Inventaire).
   {
-    id: 'inventaire_gerer', libelle: 'Inventaire', detail: 'Périmètres, réouverture, produits maison, import Excel, suppression',
+    id: 'inventaire_gerer', libelle: 'Inventaire', detail: 'Réglez les périmètres, les produits maison et l’import Excel. Gérez la réouverture et la suppression des inventaires.',
     groupe: 'modules', portee: 'maison', module: 'inventaire',
     garde: (ctx) => ouvreLeModule('inventaire')(ctx) && peutGererInventaire(ctx.user?.role, ctx.permissions),
     charger: () => import('../inventaire/SectionGererInventaire.jsx'),
@@ -332,32 +332,32 @@ export const SECTIONS = [
   // Hausses de prix fournisseur (18.11.2026) : le seuil d'alerte de
   // l'établissement, pour qui voit les hausses dans Factures & achats.
   {
-    id: 'achats_hausses', libelle: 'Hausses de prix', onglet: 'Hausses de prix', detail: "Seuil d'alerte sur les prix des fournisseurs",
+    id: 'achats_hausses', libelle: 'Hausses de prix', onglet: 'Hausses de prix', detail: "Choisissez à partir de quelle hausse de prix fournisseur vous souhaitez être prévenu.",
     motsCles: 'alerte augmentation fournisseur seuil facture', groupe: 'modules', portee: 'maison', module: 'achats',
     garde: (ctx) => ouvreLeModule('achats')(ctx) && peutReglerFactures(ctx.user?.role),
     charger: () => import('../factures-achats/SectionHaussesPrix.jsx'),
   },
   {
-    id: 'achats_paiement', libelle: "Conditions de paiement", onglet: "Conditions de paiement", detail: "Délai de paiement de la maison et par fournisseur",
+    id: 'achats_paiement', libelle: "Conditions de paiement", onglet: "Conditions de paiement", detail: "Fixez un délai de paiement pour votre établissement ou adaptez-le à chaque fournisseur.",
     motsCles: "échéance délai paiement fournisseur jours", groupe: 'modules', portee: 'maison', module: 'achats',
     garde: (ctx) => ouvreLeModule('achats')(ctx) && peutReglerFactures(ctx.user?.role),
     charger: () => import('../factures-achats/SectionConditionsPaiement.jsx'),
     signaux: ['achats_paiement','table:fournisseurs'],
   },
   {
-    id: 'achats_categories', libelle: "Catégories de charges", onglet: "Catégories de charges", detail: "Les catégories proposées pour une charge fixe, et leur nom",
+    id: 'achats_categories', libelle: "Catégories de charges", onglet: "Catégories de charges", detail: "Choisissez les catégories proposées pour vos charges fixes et donnez-leur un nom.",
     motsCles: "charge fixe loyer énergie catégorie", groupe: 'modules', portee: 'maison', module: 'achats',
     garde: (ctx) => ouvreLeModule('achats')(ctx) && peutReglerFactures(ctx.user?.role),
     charger: () => import('../factures-achats/SectionCategoriesCharges.jsx'),
   },
   {
-    id: 'comptabilite', libelle: 'Comptabilité', detail: 'Méthode de TVA, charges sociales, coût horaire moyen',
+    id: 'comptabilite', libelle: 'Comptabilité', detail: 'Précisez votre méthode de TVA, vos charges sociales et votre coût horaire moyen.',
     groupe: 'modules', portee: 'maison', module: 'comptabilite',
     garde: (ctx) => ouvreLeModule('comptabilite')(ctx) && peutReglerFactures(ctx.user?.role),
     charger: () => import('../comptabilite/SectionReglagesCompta.jsx'),
   },
   {
-    id: 'haccp', libelle: 'HACCP', detail: 'Frigos et appareils, heures de relevé, contrôles',
+    id: 'haccp', libelle: 'HACCP', detail: 'Ajoutez vos frigos et appareils. Choisissez les horaires des relevés et les contrôles.',
     motsCles: 'température relevé', groupe: 'modules', portee: 'maison', module: 'haccp',
     garde: (ctx) => ouvreLeModule('haccp')(ctx) && peutConfigurerHaccp(ctx.user?.role),
     charger: () => import('../haccp/SectionReglagesHaccp.jsx'),
@@ -367,34 +367,34 @@ export const SECTIONS = [
   // réglages de reglages_modules s'écrivent par la direction de la maison
   // (consultant, patron, resp_cuisine), comme la RLS.
   {
-    id: 'cartes', libelle: "Cartes & Recettes", detail: "Ordre des onglets, carte d'accueil, cartes cachées, archives",
+    id: 'cartes', libelle: "Cartes & Recettes", detail: "Rangez les onglets, choisissez la carte d’accueil et gérez les cartes masquées ou archivées.",
     motsCles: "onglets ordre accueil par défaut cachée masquée archive", groupe: 'modules', portee: 'maison', module: 'cartes',
     garde: (ctx) => ouvreLeModule('cartes')(ctx) && peutGererCartes(ctx.user?.role),
     charger: () => import('../recettes/SectionReglagesCartes.jsx'),
   },
   {
-    id: 'pertes', libelle: "Pertes", detail: "Motifs, qui valide, seuil d'alerte",
+    id: 'pertes', libelle: "Pertes", detail: "Définissez les motifs de perte, les personnes qui les valident et le seuil d’alerte.",
     motsCles: "motif valider alerte seuil gaspillage", groupe: 'modules', portee: 'maison', module: 'pertes',
     garde: (ctx) => ouvreLeModule('pertes')(ctx) && estDirectionModules(ctx.user?.role),
     charger: () => import('../pertes/SectionReglagesPertes.jsx'),
     signaux: ['reglages_modules:pertes'],
   },
   {
-    id: 'mep', libelle: "Mise en place", detail: "Postes et modèles de liste",
+    id: 'mep', libelle: "Mise en place", detail: "Organisez vos postes et préparez vos modèles de liste.",
     motsCles: "poste modèle liste préparation", groupe: 'modules', portee: 'maison', module: 'mep',
     garde: (ctx) => ouvreLeModule('mep')(ctx) && estDirectionModules(ctx.user?.role),
     charger: () => import('../mep/SectionReglagesMep.jsx'),
     signaux: ['reglages_modules:mep','table:mep_modeles'],
   },
   {
-    id: 'groupes', libelle: "Groupes", onglet: 'Alertes et types', detail: "Délai d'alerte, états de préparation, types de groupe",
+    id: 'groupes', libelle: "Groupes", onglet: 'Alertes et types', detail: "Réglez le délai d’alerte, les étapes de préparation et les types de groupe.",
     motsCles: "alerte délai statut type mariage séminaire", groupe: 'modules', portee: 'maison', module: 'groupes',
     garde: (ctx) => ouvreLeModule('groupes')(ctx) && estDirectionModules(ctx.user?.role),
     charger: () => import('../groupes/SectionReglagesGroupes.jsx'),
     signaux: ['reglages_modules:groupes'],
   },
   {
-    id: 'sop', libelle: "SOP", detail: "Fréquence, qui la fait, rappel de chaque procédure",
+    id: 'sop', libelle: "SOP", detail: "Pour chaque procédure, choisissez la fréquence, la personne responsable et le rappel.",
     motsCles: "procédure checklist rappel fréquence rôle", groupe: 'modules', portee: 'maison', module: 'sop',
     garde: (ctx) => ouvreLeModule('sop')(ctx) && estDirectionModules(ctx.user?.role),
     charger: () => import('../sop/SectionReglagesSop.jsx'),
@@ -408,21 +408,21 @@ export const SECTIONS = [
     signaux: ['reglages_modules:fiches_salle'],
   },
   {
-    id: 'catalogue', libelle: "Catalogue", detail: "Catégories et unités de la maison",
+    id: 'catalogue', libelle: "Catalogue", detail: "Définissez les catégories et les unités que vous utilisez dans votre établissement.",
     motsCles: "catégorie unité produit bouteille carton", groupe: 'modules', portee: 'maison', module: 'catalogue',
     garde: (ctx) => ouvreLeModule('catalogue')(ctx) && estDirectionModules(ctx.user?.role),
     charger: () => import('../catalogue/SectionReglagesCatalogue.jsx'),
     signaux: ['reglages_modules:catalogue'],
   },
   {
-    id: 'kds', libelle: "KDS", detail: "Son, bon en attente et en retard, postes",
+    id: 'kds', libelle: "KDS", detail: "Choisissez le son et les postes à alerter pour les bons en attente ou en retard.",
     motsCles: "cuisine passe bon retard son poste", groupe: 'modules', portee: 'maison', module: 'kds',
     garde: (ctx) => ouvreLeModule('kds')(ctx) && estDirectionModules(ctx.user?.role),
     charger: () => import('../kds/SectionReglagesKds.jsx'),
     signaux: ['reglages_modules:kds'],
   },
   {
-    id: 'points', libelle: "Points", detail: "Allumer les points, barème, plafonds, participants",
+    id: 'points', libelle: "Points", detail: "Activez les points, puis choisissez le barème, les plafonds et les participants.",
     motsCles: "points boutique cadeaux barème", groupe: 'modules', portee: 'maison', module: 'points',
     garde: (ctx) => ouvreLeModule('points')(ctx) && peutGererPoints(ctx.user?.role, canManageModule(ctx.user?.role, 'points')),
     charger: () => import('../points/SectionReglagesPoints.jsx'),
@@ -430,7 +430,7 @@ export const SECTIONS = [
   {
     // Lot 5 : le journal se lit par le consultant et le patron (garde dure de
     // la page) ; eux seuls règlent sa vue et son export.
-    id: 'journal', libelle: "Journal d'activité", detail: "Vue d'office et format de l'export",
+    id: 'journal', libelle: "Journal d'activité", detail: "Choisissez la vue et le format d’export à utiliser par défaut.",
     motsCles: "journal activité export csv excel regrouper", groupe: 'modules', portee: 'maison', module: 'journal',
     garde: ouvreLeModule('journal'),
     charger: () => import('../journal/SectionReglagesJournal.jsx'),
@@ -439,35 +439,35 @@ export const SECTIONS = [
   {
     // Lot 5 : la vue d'office de la maison ; écrite par la direction de la
     // maison qui ouvre le module (RLS de reglages_modules).
-    id: 'statistiques', libelle: 'Statistiques', detail: "Vue d'office de la maison",
+    id: 'statistiques', libelle: 'Statistiques', detail: "Choisissez la vue par défaut pour votre établissement.",
     motsCles: "statistiques vue défaut analyse question", groupe: 'modules', portee: 'maison', module: 'statistiques',
     garde: (ctx) => ouvreLeModule('statistiques')(ctx) && estDirectionModules(ctx.user?.role),
     charger: () => import('../statistiques/SectionReglagesStatistiques.jsx'),
     signaux: ['reglages_modules:statistiques'],
   },
   {
-    id: 'spa_en_ligne', libelle: 'Spa : réservation en ligne', onglet: 'Réservation en ligne', detail: 'Ouverture, horaires, délais, praticiens, lien à partager',
+    id: 'spa_en_ligne', libelle: 'Spa : réservation en ligne', onglet: 'Réservation en ligne', detail: 'Réglez les horaires d’ouverture, les délais et les praticiens disponibles. Retrouvez le lien à partager.',
     groupe: 'modules', portee: 'maison', module: 'spa',
     garde: (ctx) => ouvreLeModule('spa')(ctx) && estDirectionSpa(ctx.user?.role),
     charger: () => import('../spa/SectionSpaEnLigne.jsx'),
     signaux: ['spa_parametres'],
   },
   {
-    id: 'spa_emails', libelle: 'Spa : e-mails', onglet: 'E-mails', detail: "Boîte d'envoi, bons d'anniversaire, adresse de réponse, signature",
+    id: 'spa_emails', libelle: 'Spa : e-mails', onglet: 'E-mails', detail: "Réglez l’envoi des e-mails, l’adresse de réponse, la signature et les bons d’anniversaire.",
     groupe: 'modules', portee: 'maison', module: 'spa',
     garde: (ctx) => ouvreLeModule('spa')(ctx) && estDirectionSpa(ctx.user?.role),
     charger: () => import('../spa/SectionSpaEmails.jsx'),
     signaux: ['spa_parametres', 'spa_boite'],
   },
   {
-    id: 'hebergement_tarifs', libelle: 'Hébergement : tarifs et taxes', onglet: 'Tarifs et taxes', detail: 'Tarifs par nuit, taxe de séjour, TVA, numéro HESTA',
+    id: 'hebergement_tarifs', libelle: 'Hébergement : tarifs et taxes', onglet: 'Tarifs et taxes', detail: 'Indiquez vos tarifs par nuit, la taxe de séjour, la TVA et votre numéro HESTA.',
     groupe: 'modules', portee: 'maison', module: 'hebergement',
     garde: (ctx) => ouvreLeModule('hebergement')(ctx) && estDirectionHotel(ctx.user?.role),
     charger: () => import('../hebergement/SectionTarifsHotel.jsx'),
     signaux: ['table:tarifs', 'table:hotel_reglages'],
   },
   {
-    id: 'hebergement_chambres', libelle: 'Hébergement : chambres', onglet: 'Chambres', detail: 'Numéros, catégories, capacité, chambres en service',
+    id: 'hebergement_chambres', libelle: 'Hébergement : chambres', onglet: 'Chambres', detail: 'Gérez les numéros de chambre, les catégories et les capacités. Choisissez les chambres à mettre en service.',
     groupe: 'modules', portee: 'maison', module: 'hebergement',
     garde: (ctx) => ouvreLeModule('hebergement')(ctx) && estDirectionHotel(ctx.user?.role),
     charger: () => import('../hebergement/SectionChambresHotel.jsx'),
@@ -478,49 +478,49 @@ export const SECTIONS = [
   // laisse écrire que la direction de l'hôtel (déclencheur) ; les sections ne
   // sont proposées qu'à elle, comme ses autres réglages.
   {
-    id: 'etages', libelle: 'Étages', detail: 'Temps de ménage et linge par type de chambre',
+    id: 'etages', libelle: 'Étages', detail: 'Précisez le temps de ménage et le linge à prévoir pour chaque type de chambre.',
     motsCles: 'ménage temps tournée linge draps serviettes catégorie chambre', groupe: 'modules', portee: 'maison', module: 'etages',
     garde: (ctx) => ouvreLeModule('etages')(ctx) && estDirectionHotel(ctx.user?.role),
     charger: () => import('../etages/SectionReglagesEtages.jsx'),
     signaux: ['reglages_modules:etages', 'table:chambres'],
   },
   {
-    id: 'demandes', libelle: 'Demandes', detail: 'Demandes courantes, pôle, priorité et délai',
+    id: 'demandes', libelle: 'Demandes', detail: 'Pour chaque demande habituelle, choisissez le pôle, la priorité et le délai de réponse.',
     motsCles: 'catégorie délai échéance priorité pôle demande courante', groupe: 'modules', portee: 'maison', module: 'demandes',
     garde: (ctx) => ouvreLeModule('demandes')(ctx) && estDirectionHotel(ctx.user?.role),
     charger: () => import('../demandes/SectionReglagesDemandes.jsx'),
     signaux: ['reglages_modules:demandes'],
   },
   {
-    id: 'repas', libelle: 'Repas hôtel', detail: 'Horaires des repas, heures et carte du room service',
+    id: 'repas', libelle: 'Repas hôtel', detail: 'Réglez les horaires des repas et du service en chambre. Choisissez la carte du room service.',
     motsCles: 'horaire petit-déjeuner déjeuner dîner room service carte menu livraison frais', groupe: 'modules', portee: 'maison', module: 'repas',
     garde: (ctx) => ouvreLeModule('repas')(ctx) && estDirectionHotel(ctx.user?.role),
     charger: () => import('../repas/SectionReglagesRepas.jsx'),
     signaux: ['reglages_modules:repas'],
   },
   {
-    id: 'activites_forfaits', libelle: 'Activités : forfaits', detail: 'Les forfaits et ce que chacun donne',
+    id: 'activites_forfaits', libelle: 'Activités : forfaits', detail: 'Précisez ce que vous proposez dans chaque forfait.',
     groupe: 'modules', portee: 'maison', module: 'activites',
     garde: (ctx) => ouvreLeModule('activites')(ctx) && estDirectionHotel(ctx.user?.role),
     charger: () => import('../activites/SectionForfaits.jsx'),
     signaux: ['table:forfaits', 'table:forfait_droits'],
   },
   {
-    id: 'passations_taches', libelle: 'Passations : tâches récurrentes', detail: 'Tâches régulières, par pôle',
+    id: 'passations_taches', libelle: 'Passations : tâches récurrentes', detail: 'Organisez les tâches régulières de chaque pôle.',
     groupe: 'modules', portee: 'maison', module: 'passations',
     garde: (ctx) => ouvreLeModule('passations')(ctx) && peutGererPassations(ctx.user?.role),
     charger: () => import('../passations/SectionTachesRecurrentes.jsx'),
     signaux: ['table:taches_recurrentes'],
   },
   {
-    id: 'technique_equipements', libelle: 'Technique : équipements', onglet: 'Équipements', detail: 'Équipements suivis par la technique',
+    id: 'technique_equipements', libelle: 'Technique : équipements', onglet: 'Équipements', detail: 'Retrouvez les équipements que suit votre équipe technique.',
     groupe: 'modules', portee: 'maison', module: 'technique',
     garde: (ctx) => ouvreLeModule('technique')(ctx) && peutGererTechnique(ctx.user?.role),
     charger: () => import('../technique/SectionEquipements.jsx'),
     signaux: ['table:equipements'],
   },
   {
-    id: 'technique_plans', libelle: 'Technique : plans de préventif', onglet: 'Plans de préventif', detail: 'Les tâches qui reviennent : périodicité, équipement, dernière fois',
+    id: 'technique_plans', libelle: 'Technique : plans de préventif', onglet: 'Plans de préventif', detail: 'Par tâche, précisez la fréquence, l’équipement et la date du dernier passage.',
     groupe: 'modules', portee: 'maison', module: 'technique',
     garde: (ctx) => ouvreLeModule('technique')(ctx) && peutGererTechnique(ctx.user?.role),
     charger: () => import('../technique/SectionPlansPreventif.jsx'),
@@ -530,7 +530,7 @@ export const SECTIONS = [
   // section ne laisse écrire l'identité (IBAN) qu'au consultant et au patron.
   {
     id: 'groupes_facturation', libelle: 'Groupes : devis et factures', onglet: 'Devis et factures',
-    detail: 'Raison sociale, adresse, IBAN, TVA, délais, conditions, catalogue, modèles et messages types',
+    detail: 'Indiquez votre raison sociale, l’adresse, l’IBAN, la TVA et les conditions de paiement. Fixez les délais. Retrouvez ici le catalogue, les modèles et les messages types.',
     motsCles: 'facture devis acompte qr iban tva mariage séminaire catalogue prestation catégorie modèle', groupe: 'modules', portee: 'maison', module: 'groupes',
     garde: (ctx) => ouvreLeModule('groupes')(ctx) && canManageModule(ctx.user?.role, 'factures_groupes'),
     charger: () => import('../groupes/facturation/SectionFacturationGroupes.jsx'),
@@ -538,13 +538,13 @@ export const SECTIONS = [
   // Facturation client : l'écran Factures est réservé au consultant, ses deux
   // sections aussi (même garde que la page 'factures').
   {
-    id: 'factures_textes', libelle: 'Factures : textes du document', onglet: 'Textes du document', detail: 'Émetteur, bloc client, paiement, QR-facture et signature, client par client',
+    id: 'factures_textes', libelle: 'Factures : textes du document', onglet: 'Textes du document', detail: 'Adaptez à chaque client les coordonnées des deux parties, le paiement, la QR-facture et la signature.',
     groupe: 'modules', portee: 'personne', module: 'factures',
     garde: ouvreLeModule('factures'),
     charger: () => import('../factures/SectionsFactures.jsx').then((m) => ({ default: m.SectionFacturesTextes })),
   },
   {
-    id: 'factures_email', libelle: "Factures : e-mail d'envoi", onglet: "E-mail d'envoi", detail: 'Notification du client, objet, copie et message type',
+    id: 'factures_email', libelle: "Factures : e-mail d’envoi", onglet: "E-mail d'envoi", detail: 'Choisissez comment prévenir le client. Adaptez l’objet, les destinataires en copie et le message.',
     groupe: 'modules', portee: 'personne', module: 'factures',
     garde: ouvreLeModule('factures'),
     charger: () => import('../factures/SectionsFactures.jsx').then((m) => ({ default: m.SectionFacturesEmail })),
@@ -563,19 +563,19 @@ export const RENVOIS = [
   // contenu : ils restent dans le module, la recherche y mène.
   {
     id: 'renvoi_groupes_menus', libelle: 'Menus types des groupes', page: 'groupes',
-    ou: "Dans Groupes, l'onglet « Menus »",
+    ou: "Dans Groupes, ouvrez l’onglet « Menus ».",
     motsCles: 'menu groupe mariage banquet composer',
     garde: (ctx) => ouvreLeModule('groupes')(ctx) && estDirectionModules(ctx.user?.role),
   },
   {
     id: 'renvoi_planning_masques', libelle: 'Personnes masquées du planning', page: 'planning',
-    ou: 'Dans le Planning, le menu « Gérer »',
+    ou: 'Dans le Planning, ouvrez le menu « Gérer ».',
     motsCles: 'masquer cacher retirer équipier affichage',
     garde: (ctx) => ouvreLeModule('planning')(ctx) && estDirectionPlanning(ctx.user?.role),
   },
   {
     id: 'renvoi_caisse_mode_test', libelle: 'Passer un poste en mode test', page: 'caisse',
-    ou: 'Dans la Caisse, le menu « Plus »',
+    ou: 'Dans la Caisse, ouvrez le menu « Plus ».',
     motsCles: 'essai formation test poste caisse',
     garde: (ctx) => ouvreLeModule('caisse')(ctx) && ROLES_MODE_TEST.includes(ctx.user?.role),
   },

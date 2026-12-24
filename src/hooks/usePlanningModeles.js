@@ -20,13 +20,13 @@ const TABLE = 'planning_modeles';
 const RELATION_ABSENTE = new Set(['42P01', 'PGRST205', 'PGRST202']);
 const RETRY_MIN_MS = 4000;
 const RETRY_MAX_MS = 30000;
-const REFUS = 'Seuls ceux qui gèrent le planning peuvent régler les modèles d\'horaires.';
+const REFUS = 'Seuls ceux qui gèrent le planning peuvent régler les modèles d’horaires.';
 
 function messageErreur(error) {
   console.error('[usePlanningModeles] erreur Supabase', error);
-  if (RELATION_ABSENTE.has(error.code)) return 'Les modèles d\'horaires ne sont pas encore activés sur la base de données.';
+  if (RELATION_ABSENTE.has(error.code)) return 'Les modèles d’horaires ne sont pas encore activés sur la base de données.';
   if (String(error.code) === '42501') return REFUS;
-  return 'Erreur technique. Réessayez ou contactez le support.';
+  return 'Nous avons rencontré un problème technique. Vous pouvez réessayer ou contacter le support.';
 }
 
 // Segment propre : heures HH:MM, pause entière, type connu ou 'simple'.

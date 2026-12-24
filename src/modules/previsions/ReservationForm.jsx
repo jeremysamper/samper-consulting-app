@@ -85,11 +85,11 @@ const EMAIL_OK = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 function validateForm(form) {
   const errors = [];
-  if (!form.nom.trim())                         errors.push('Le nom est obligatoire.');
-  if (!form.date)                               errors.push('La date est obligatoire.');
-  if (!form.heure)                              errors.push("L'heure d'arrivée est obligatoire.");
-  if (form.couverts < 1 || form.couverts > 50) errors.push('Le nombre de couverts doit être entre 1 et 50.');
-  if (form.email.trim() && !EMAIL_OK.test(form.email.trim())) errors.push("L'e-mail semble incorrect.");
+  if (!form.nom.trim())                         errors.push('Indiquez le nom pour continuer.');
+  if (!form.date)                               errors.push('Choisissez la date pour continuer.');
+  if (!form.heure)                              errors.push("Choisissez l’heure d’arrivée pour continuer.");
+  if (form.couverts < 1 || form.couverts > 50) errors.push('Indiquez le nombre de couverts, entre 1 et 50.');
+  if (form.email.trim() && !EMAIL_OK.test(form.email.trim())) errors.push("Vérifiez l’adresse e-mail. Elle semble incorrecte.");
   return errors.length === 0 ? { ok: true } : { ok: false, errors };
 }
 
@@ -188,7 +188,7 @@ export default function ReservationForm({
     if (ouvertRef.current) { notify(msg, 'error'); return; }
     const nom  = form.nom.trim();
     const quoi = initialResa
-      ? `Modification de la résa ${nom} ${partiel ? 'incomplète' : 'non enregistrée'}`
+      ? (partiel ? `Modification de la résa ${nom} incomplète` : `Nous n’avons pas pu enregistrer vos modifications pour la réservation ${nom}`)
       : `Résa ${nom} non enregistrée`;
     notify(`${quoi} : ${msg}`, 'error');
   };
@@ -271,11 +271,11 @@ export default function ReservationForm({
   async function enregistrerAccord(resa) {
     if (!form.accordActus || !form.email.trim()) return;
     if (!resa?.client_id) {
-      notify("Réservation enregistrée, mais la fiche client n'a pas été trouvée : notez l'accord depuis l'onglet Clients.", 'warning');
+      notify("Réservation enregistrée. Fiche introuvable. Notez l’accord dans l’onglet Clients.", 'warning');
       return;
     }
     const { error } = await fichesClients.setConsentement(resa.client_id, true, 'equipe');
-    if (error) notify(`Accord pour les actualités non enregistré : ${error}`, 'warning');
+    if (error) notify(`Nous n’avons pas pu enregistrer l’accord pour les actualités : ${error}`, 'warning');
   }
 
   async function submit(keepOpen) {
@@ -339,7 +339,7 @@ export default function ReservationForm({
         const statut = passage && form.date <= aujourdhui ? 'arrive' : 'confirme';
         const { data: resa, error: eResa } = await reservations.create({ ...payload, statut });
         if (eResa || !resa) {
-          echec(eResa || 'Erreur lors de la création de la réservation.');
+          echec(eResa || 'Nous n’avons pas pu créer votre réservation. Réessayez dans un instant.');
           return;
         }
         await enregistrerAccord(resa);
@@ -353,11 +353,11 @@ export default function ReservationForm({
             if (eRollback) {
               console.error('[ReservationForm] ROLLBACK ÉCHOUÉ', resa.id, eRollback);
               notify(
-                "Les étiquettes n'ont pas été enregistrées et la réservation n'a pas pu être annulée. Supprimez-la à la main.",
+                "Les étiquettes n’ont pas été enregistrées. L’annulation a échoué. Supprimez la réservation vous-même.",
                 'error'
               );
             } else {
-              echec(eTags || "Étiquettes non enregistrées, réservation annulée.");
+              echec(eTags || "Les étiquettes n’ont pas été enregistrées. La réservation a été annulée.");
             }
             return;
           }
@@ -412,10 +412,10 @@ export default function ReservationForm({
       </div>
 
       <div>
-        <div style={{ ...st.label, marginBottom: 5 }}>Heure d'arrivée</div>
+        <div style={{ ...st.label, marginBottom: 5 }}>Heure d’arrivée</div>
         {!form.heureCustom ? (
           // « Autre heure » termine la dernière rangée.
-          <div className="touches resa-cases" style={{ '--n': 4 }} role="group" aria-label="Heure d'arrivée">
+          <div className="touches resa-cases" style={{ '--n': 4 }} role="group" aria-label="Heure d’arrivée">
             {suggestions.map((h) => (
               <button key={h} type="button" aria-pressed={form.heure === h} onClick={() => set('heure', h)}>{h}</button>
             ))}
@@ -428,7 +428,7 @@ export default function ReservationForm({
           </div>
         ) : (
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <input type="time" aria-label="Heure d'arrivée" value={form.heure} onChange={(e) => set('heure', e.target.value)} style={{ ...st.champ, width: 'auto' }} />
+            <input type="time" aria-label="Heure d’arrivée" value={form.heure} onChange={(e) => set('heure', e.target.value)} style={{ ...st.champ, width: 'auto' }} />
             <Btn onClick={() => setForm((p) => ({ ...p, heureCustom: false, heure: suggestions[0] }))}>Retour aux suggestions</Btn>
           </div>
         )}

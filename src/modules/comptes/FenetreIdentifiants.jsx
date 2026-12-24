@@ -39,20 +39,20 @@ export default function FenetreIdentifiants({ etab, acces, role, onClose, onFait
     e.preventDefault();
     jouer(() => definirAccesEtablissement(etab.id, identifiant, motDePasse), () => {
       if (ouvert.current && motDePasse) { setEtape('fait'); return; }
-      notify('Identifiants enregistrés.', 'success');
+      notify('Les identifiants ont été enregistrés.', 'success');
       if (ouvert.current) onClose();
     });
   };
   const supprimer = () => jouer(async () => { await retirerAccesEtablissement(etab.id); return null; }, () => {
-    notify('Identifiant supprimé.', 'success');
+    notify('L’identifiant a été supprimé.', 'success');
     if (ouvert.current) onClose();
   });
   const copier = async () => {
     try {
       await navigator.clipboard.writeText(`Identifiant : ${identifiant.trim().toLowerCase()}\nMot de passe : ${motDePasse}`);
-      notify('Identifiants copiés.', 'success');
+      notify('Les identifiants ont été copiés.', 'success');
     } catch {
-      notify('Copie impossible. Notez les identifiants.', 'warning');
+      notify('Nous n’avons pas pu copier le contenu. Notez les identifiants.', 'warning');
     }
   };
 
@@ -67,7 +67,7 @@ export default function FenetreIdentifiants({ etab, acces, role, onClose, onFait
     retrait: (
       <>
         <Btn onClick={() => { setErreur(null); setEtape('saisie'); }}>Retour</Btn>
-        <Btn variant="danger" disabled={enCours} onClick={supprimer}>{enCours ? 'Suppression…' : "Supprimer l'identifiant"}</Btn>
+        <Btn variant="danger" disabled={enCours} onClick={supprimer}>{enCours ? 'Suppression…' : "Supprimer l’identifiant"}</Btn>
       </>
     ),
     fait: (
@@ -95,7 +95,7 @@ export default function FenetreIdentifiants({ etab, acces, role, onClose, onFait
               <input
                 id="etab-mot-de-passe" style={{ ...st.champ, flex: '1 1 180px', width: 'auto', minWidth: 0 }} value={motDePasse} onChange={(e) => setMotDePasse(e.target.value)}
                 type="text" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} required={!acces}
-                placeholder={acces ? 'Laisser vide pour ne pas changer' : '10 caractères au moins'}
+                placeholder={acces ? 'Laissez ce champ vide pour garder la valeur actuelle.' : '10 caractères au moins'}
               />
               <Btn onClick={() => setMotDePasse(genererMotDePasse())}>Générer</Btn>
             </div>
@@ -104,7 +104,7 @@ export default function FenetreIdentifiants({ etab, acces, role, onClose, onFait
         </form>
       )}
       {etape === 'retrait' && (
-        <p style={s.texte}>Cet identifiant n&apos;ouvrira plus l&apos;app. Les appareils déjà connectés le restent.</p>
+        <p style={s.texte}>Cet identifiant n’ouvrira plus l’application. Les appareils déjà connectés le restent.</p>
       )}
       {etape === 'fait' && (
         <>
@@ -112,7 +112,7 @@ export default function FenetreIdentifiants({ etab, acces, role, onClose, onFait
             <dt>Identifiant</dt><dd data-no-translate="">{identifiant.trim().toLowerCase()}</dd>
             <dt>Mot de passe</dt><dd data-no-translate="" style={s.secret}>{motDePasse}</dd>
           </dl>
-          <p style={s.texte}>Notez le mot de passe, il ne s&apos;affichera plus. Sur la page de connexion, choisissez « Établissement », puis saisissez-les.</p>
+          <p style={s.texte}>Notez le mot de passe. Il ne s’affichera plus. Pour vous connecter, choisissez « Établissement », puis entrez votre identifiant et ce mot de passe.</p>
         </>
       )}
       {erreur && <p className="phrase" data-ton="danger" role="alert" style={{ paddingBlock: 0 }}>{erreur}</p>}

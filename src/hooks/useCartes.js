@@ -170,7 +170,7 @@ export function useCartes(etabId, { role, genre = 'mets' } = {}) {
         // si la dernière lecture avait échoué (réseau revenu entre-temps).
         setStatus('ready');
         return saved;
-      } catch (err) { notifyLegacy('Carte non créée. ' + messageErreur(err, 'cartes'), 'error'); return null; }
+      } catch (err) { notifyLegacy(`Nous n’avons pas pu créer la carte. ${messageErreur(err, 'cartes')}`, 'error'); return null; }
     }
     const all = readLegacyStorage('sc_cartes', demoData.cartes) || [];
     all.push(carte);
@@ -189,7 +189,7 @@ export function useCartes(etabId, { role, genre = 'mets' } = {}) {
       try {
         const saved = await legacySB.db.upsertCarte(next);
         setAllCartes(prev => prev.map(c => (c.id === id ? saved : c)));
-      } catch (err) { notifyLegacy('Carte non enregistrée. ' + messageErreur(err, 'cartes'), 'error'); }
+      } catch (err) { notifyLegacy(`Nous n’avons pas pu enregistrer la carte. ${messageErreur(err, 'cartes')}`, 'error'); }
       return;
     }
     const all = (readLegacyStorage('sc_cartes', demoData.cartes) || []).map(c => (c.id === id ? next : c));
@@ -205,14 +205,14 @@ export function useCartes(etabId, { role, genre = 'mets' } = {}) {
     const flag = archived !== false;
     if (legacySB) {
       try { await legacySB.db.setCarteArchive(id, flag); }
-      catch (err) { notifyLegacy('Carte non archivée. ' + messageErreur(err, 'cartes'), 'error'); return false; }
+      catch (err) { notifyLegacy(`Nous n’avons pas pu archiver cette carte. ${messageErreur(err, 'cartes')}`, 'error'); return false; }
     } else {
       const all = (readLegacyStorage('sc_cartes', demoData.cartes) || []).map(c => (c.id === id ? { ...c, archive: flag } : c));
       demoData.cartes = all;
       writeLegacyStorage('sc_cartes', all);
     }
     setAllCartes(prev => prev.map(c => (c.id === id ? { ...c, archive: flag } : c)));
-    notifyLegacy(flag ? 'Carte archivée. Vous pouvez la restaurer dans Réglages, Cartes & Recettes.' : 'Carte restaurée.', 'success');
+    notifyLegacy(flag ? 'Votre carte est archivée. Vous pouvez la restaurer dans Réglages, sous Cartes & Recettes.' : 'Votre carte a été restaurée.', 'success');
     return true;
   }, [legacySB, demoData]);
 
@@ -230,8 +230,8 @@ export function useCartes(etabId, { role, genre = 'mets' } = {}) {
         const colonneAbsente = err?.code === '42703' || err?.code === 'PGRST204';
         notifyLegacy(
           colonneAbsente
-            ? 'Masquage de carte indisponible : la mise à jour de la base n\'a pas encore été appliquée.'
-            : 'Carte non masquée. ' + messageErreur(err, 'cartes'),
+            ? 'Vous pourrez masquer une carte dès que la base de données aura été mise à jour.'
+            : `Nous n’avons pas pu masquer cette carte. ${messageErreur(err, 'cartes')}`,
           'error',
         );
         return false;
@@ -244,8 +244,8 @@ export function useCartes(etabId, { role, genre = 'mets' } = {}) {
     setAllCartes(prev => prev.map(c => (c.id === id ? { ...c, masquee: flag } : c)));
     notifyLegacy(
       flag
-        ? 'Carte cachée : seul le consultant la voit désormais.'
-        : 'Carte de nouveau visible par toute l\'équipe.',
+        ? 'Votre carte est masquée. Seul votre consultant peut encore la voir.'
+        : 'Toute l’équipe peut à nouveau voir cette carte.',
       'success',
     );
     return true;
@@ -274,7 +274,7 @@ export function useCartes(etabId, { role, genre = 'mets' } = {}) {
     }
     try {
       await legacySB.db.setCartesOrdre(ids);
-      notifyLegacy('Ordre des cartes enregistré.', 'success');
+      notifyLegacy('L’ordre des cartes a été enregistré.', 'success');
       return true;
     } catch (err) {
       setAllCartes(avant);
@@ -283,8 +283,8 @@ export function useCartes(etabId, { role, genre = 'mets' } = {}) {
       const colonneAbsente = err?.code === '42703' || err?.code === 'PGRST204';
       notifyLegacy(
         colonneAbsente
-          ? 'Ordre des cartes indisponible : la mise à jour de la base n\'a pas encore été appliquée.'
-          : 'Ordre des cartes non enregistré. ' + messageErreur(err, 'cartes'),
+          ? 'Vous pourrez réorganiser vos cartes dès que la base de données aura été mise à jour.'
+          : `Nous n’avons pas pu enregistrer l’ordre des cartes. ${messageErreur(err, 'cartes')}`,
         'error',
       );
       return false;
@@ -294,7 +294,7 @@ export function useCartes(etabId, { role, genre = 'mets' } = {}) {
   const deleteCarte = React.useCallback(async (id) => {
     if (legacySB) {
       try { await legacySB.db.deleteCarte(id); }
-      catch (err) { notifyLegacy('Carte non supprimée. ' + messageErreur(err, 'cartes'), 'error'); return; }
+      catch (err) { notifyLegacy(`Nous n’avons pas pu supprimer la carte. ${messageErreur(err, 'cartes')}`, 'error'); return; }
     } else {
       const all = (readLegacyStorage('sc_cartes', demoData.cartes) || []).filter(c => c.id !== id);
       demoData.cartes = all;

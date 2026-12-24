@@ -28,7 +28,7 @@ const TABLES = ['groupe_devis', 'groupe_factures', 'groupe_paiements'];
 const MESSAGES_ERREUR = {
   '23503': 'Ce document est encore lié à des factures ou à des paiements.',
   '23505': 'Ce numéro existe déjà.',
-  '23514': 'Une des valeurs saisies est refusée.',
+  '23514': 'Vérifiez les informations saisies. L’une des valeurs n’a pas été acceptée.',
 };
 
 function messageErreur(error) {
@@ -39,9 +39,9 @@ function messageErreur(error) {
   // en français) ; une policy RLS refusée ne dit que « row-level security ».
   if (String(error.code) === '42501') {
     const m = String(error.message || '');
-    return /row-level security|permission denied/i.test(m) ? "Vous n'avez pas les droits pour cette action." : m;
+    return /row-level security|permission denied/i.test(m) ? "Vous n’avez pas les droits pour cette action." : m;
   }
-  return MESSAGES_ERREUR[String(error.code || '')] || 'Erreur technique. Réessayez ou contactez le support.';
+  return MESSAGES_ERREUR[String(error.code || '')] || 'Nous avons rencontré un problème technique. Vous pouvez réessayer ou contacter le support.';
 }
 
 const texte = (v) => { const t = String(v ?? '').trim(); return t || null; };
@@ -413,7 +413,7 @@ export function useFacturationGroupes(etablissementId, { actif = true } = {}) {
       async supprimerDevis(id) {
         const { data, error } = await supabase.from('groupe_devis').delete().eq('id', id).select('id');
         if (error) return { error: messageErreur(error) };
-        if (!data?.length) return { error: "Vous n'avez pas les droits pour cette action." };
+        if (!data?.length) return { error: "Vous n’avez pas les droits pour cette action." };
         setDevis((l) => l.filter((x) => x.id !== id));
         return { error: null };
       },
@@ -456,7 +456,7 @@ export function useFacturationGroupes(etablissementId, { actif = true } = {}) {
       async supprimerFacture(id) {
         const { data, error } = await supabase.from('groupe_factures').delete().eq('id', id).select('id');
         if (error) return { error: messageErreur(error) };
-        if (!data?.length) return { error: "Vous n'avez pas les droits pour cette action." };
+        if (!data?.length) return { error: "Vous n’avez pas les droits pour cette action." };
         setFactures((l) => l.filter((x) => x.id !== id));
         return { error: null };
       },
@@ -473,7 +473,7 @@ export function useFacturationGroupes(etablissementId, { actif = true } = {}) {
       async supprimerPaiement(id) {
         const { data, error } = await supabase.from('groupe_paiements').delete().eq('id', id).select('id');
         if (error) return { error: messageErreur(error) };
-        if (!data?.length) return { error: "Vous n'avez pas les droits pour cette action." };
+        if (!data?.length) return { error: "Vous n’avez pas les droits pour cette action." };
         setPaiements((l) => l.filter((x) => x.id !== id));
         return { error: null };
       },

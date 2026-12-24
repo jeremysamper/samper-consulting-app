@@ -57,9 +57,9 @@ export function creerRpcInventaire({ ErreurRpc, maintenantMs = () => Date.now() 
   function saisir(ctx, a, avecZone) {
     if (!a.p_client_uuid || !a.p_compte_le) throw new ErreurRpc('client_uuid et compte_le sont requis');
     const zone = avecZone ? String(a.p_zone || '').trim() : '';
-    if (avecZone && !zone) throw new ErreurRpc('Zone requise');
+    if (avecZone && !zone) throw new ErreurRpc('Choisissez une zone pour continuer.');
     const quantite = a.p_stock_reel == null ? NaN : Number(a.p_stock_reel);
-    if (!(quantite >= 0)) throw new ErreurRpc(`Quantité invalide : ${a.p_stock_reel}`);
+    if (!(quantite >= 0)) throw new ErreurRpc(`Vérifiez la quantité saisie (${a.p_stock_reel}).`);
     const inv = ctx.db.inventaires.find((i) => i.id === a.p_inventaire_id);
     if (!inv) return refus('inventaire_absent');
     if (saisiesVues.has(a.p_client_uuid)) return { status: 'duplicate', ...REGLES };
@@ -95,7 +95,7 @@ export function creerRpcInventaire({ ErreurRpc, maintenantMs = () => Date.now() 
     inventaire_modifier_ligne(ctx, a) {
       const valeurs = a.p_valeurs || {};
       if (!a.p_client_uuid || !a.p_fait_le || !a.p_ligne_id) throw new ErreurRpc('client_uuid, fait_le et ligne_id sont requis');
-      if (!OPERATIONS.includes(a.p_operation)) throw new ErreurRpc(`Opération inconnue : ${a.p_operation}`);
+      if (!OPERATIONS.includes(a.p_operation)) throw new ErreurRpc(`Nous ne reconnaissons pas l’opération « ${a.p_operation} ».`);
       const inv = ctx.db.inventaires.find((i) => i.id === a.p_inventaire_id);
       if (!inv) return refus('inventaire_absent');
       if (inv.statut === 'validé') return refus('inventaire_valide');

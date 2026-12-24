@@ -28,7 +28,7 @@ export const ZoneForm = ({ zone, onSave, onDelete, onCancel }) => {
   const [f, setF] = React.useState(zone || { nom:'', type:'froid', cible:'', min:'', max:'', unite:'°C', icone:'❄', actif:true });
 
   const handleSave = () => {
-    if (!f.nom.trim() || f.cible === '') { alertLegacy('Nom et température cible obligatoires.'); return; }
+    if (!f.nom.trim() || f.cible === '') { alertLegacy('Indiquez le nom et la température cible.'); return; }
     onSave({
       ...f,
       id: f.id || 'z'+Date.now(),
@@ -79,7 +79,7 @@ export const ZoneForm = ({ zone, onSave, onDelete, onCancel }) => {
                 </div>
                 <div style={hs.field}>
                   <label style={hs.fLabel}>Max autorisé</label>
-                  <ChampTemperature zone={f} step="0.5" style={hs.fInput} placeholder="Vide = aucun"
+                  <ChampTemperature zone={f} step="0.5" style={hs.fInput} placeholder="Si vous laissez ce champ vide, aucun élément ne sera retenu."
                     valeur={f.max} onValeur={max=>setF({...f,max})}/>
                 </div>
                 <div style={hs.field}>
@@ -114,7 +114,7 @@ export const CtrlForm = ({ ctrl, onSave, onDelete, onCancel }) => {
   const [f, setF] = React.useState(ctrl || { label:'', type:'hygiene', frequence:'Quotidien', actif:true, description:'' });
 
   const handleSave = () => {
-    if (!f.label.trim()) { alertLegacy('Intitulé obligatoire.'); return; }
+    if (!f.label.trim()) { alertLegacy('Donnez un nom à cet élément pour continuer.'); return; }
     onSave({ ...f, id: f.id || 'c'+Date.now() });
   };
 
@@ -173,7 +173,7 @@ export const CreneauForm = ({ creneau, creneaux = [], onSave, onDelete, onCancel
   });
 
   const handleSave = () => {
-    if (!f.label.trim()) { alertLegacy('Nom du créneau obligatoire.'); return; }
+    if (!f.label.trim()) { alertLegacy('Indiquez le nom du créneau pour continuer.'); return; }
     if (heureEnMinutes(f.heure) == null) { alertLegacy('Renseignez une heure valide.'); return; }
     const doublon = creneaux.find(c => c.id !== f.id && c.heure === f.heure);
     if (doublon) { alertLegacy(`Un créneau existe déjà à ${f.heure} (« ${doublon.label} »).`); return; }
@@ -208,7 +208,7 @@ export const CreneauForm = ({ creneau, creneaux = [], onSave, onDelete, onCancel
               <input type="time" style={{ ...hs.fInput, fontSize: 'var(--t3)', maxWidth: 180 }}
                 value={f.heure} onChange={e => setF({ ...f, heure: e.target.value })} />
               <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', lineHeight: 1.4 }}>
-                Un relevé reste possible à une autre heure.
+                Vous pouvez aussi faire un relevé à une autre heure.
               </div>
             </div>
 

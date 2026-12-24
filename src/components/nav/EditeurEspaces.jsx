@@ -134,7 +134,7 @@ function Colonne({ groupe, g, vid, nomDe, absents, dragId, slot, onPoigneeDown, 
             </div>
           );
         })}
-        {groupe.ids.length === 0 ? <p className="nav-organizer-empty">Espace vide : il ne se montre pas dans l'app.</p> : null}
+        {groupe.ids.length === 0 ? <p className="nav-organizer-empty">Cet espace est vide. Il apparaîtra dans Jouanet quand il contiendra des modules.</p> : null}
       </div>
       {absents.length ? (
         <select

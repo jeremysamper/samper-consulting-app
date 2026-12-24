@@ -130,7 +130,7 @@ test('formulaire : cible occupant, fiche hôte avec accord, séjour, chambre', (
   assert.equal(fiche.valeurs.sejour_id, 's1');
 
   assert.match(valeursVigilance({ ...base, personneCle: 'occupant:o2', ficheHote: true }, { sejour, hote: { id: 'h1' }, personnes }).erreur, /pas de fiche/);
-  assert.match(valeursVigilance({ ...base }, { sejour, hote: { id: 'h1' }, personnes }).erreur, /qui est concerné/);
+  assert.match(valeursVigilance({ ...base }, { sejour, hote: { id: 'h1' }, personnes }).erreur, /Précisez de qui il s’agit/);
   assert.equal(valeursVigilance({ ...base, personneTexte: 'Le fils' }, { sejour, personnes }).valeurs.cible_type, 'sejour');
   assert.equal(valeursVigilance({ ...base, libelle: '  ' }, { sejour, personnes }).erreur.startsWith('Donnez'), true);
   const regime = valeursVigilance({ niveau: 'information', nature: 'regime', libelle: 'Sans porc', allergenes: ['lait'], services: ['cuisine'] }, { sejour, personnes });

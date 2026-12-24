@@ -90,7 +90,7 @@ export async function lirePartagePourboires(etablissementId, periode, { regle, t
     ({ shifts } = await lirePeriode(etablissementId, periode.debut, periode.fin));
   } catch (e) {
     console.error('[caisse] heures du partage des pourboires', e);
-    return { data: null, error: "Les heures pointées n'ont pas pu être lues. Réessayez." };
+    return { data: null, error: "Nous n’avons pas pu récupérer les heures pointées. Réessayez dans un instant." };
   }
   const parPersonne = new Map();
   (shifts || []).forEach((s) => {
@@ -142,7 +142,7 @@ export async function construireDossier({ etablissement, reglages, debut, fin })
   const etabId = etablissement?.id;
   const { data: donnees, error } = await lireFenetre(etabId, periode.debut, periode.fin);
   if (error) return { data: null, error };
-  if (donnees.niveau !== 'direction') return { data: null, error: "Vous n'avez pas les droits pour cette action." };
+  if (donnees.niveau !== 'direction') return { data: null, error: "Vous n’avez pas les droits pour cette action." };
   const rapport = rapportCaisse(donnees, periode);
   const { data: chaine } = await caisse.verifierChaine(etabId);
   let pdf = null;

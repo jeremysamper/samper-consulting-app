@@ -101,7 +101,7 @@ export default function DansLaListe({ lignes, statut, neuve, onAjouter, onRegler
         </div>
       ) : (
         <div className="bandes" ref={bandes}>
-          {lignes.length === 0 && <p>{statut === 'loading' ? 'Chargement des préparations…' : "Touchez une recette pour l'ajouter à la liste."}</p>}
+          {lignes.length === 0 && <p>{statut === 'loading' ? 'Nous chargeons les préparations…' : "Touchez une recette pour l'ajouter à la liste."}</p>}
           {[...lignes].reverse().map((l) => <Ligne key={l.id} ligne={l} onRegler={onRegler} onRetirer={onRetirer} />)}
         </div>
       )}

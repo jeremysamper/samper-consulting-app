@@ -40,8 +40,8 @@ export default function SeanceForm({ client, reservation = null, seance = null, 
   const vide = !['observations', 'produits', 'ressenti', 'recommandations'].some((k) => form[k].trim());
 
   async function enregistrer() {
-    if (!form.dateSeance) { notify('La date de la séance est obligatoire.', 'error'); return; }
-    if (vide && !window.confirm('Le compte rendu est vide. Enregistrer quand même ?')) return;
+    if (!form.dateSeance) { notify('Choisissez la date de la séance pour continuer.', 'error'); return; }
+    if (vide && !window.confirm('Le compte rendu est vide. Voulez-vous enregistrer quand même ?')) return;
     setEnCours(true);
     try {
       const { error } = await onSave({
@@ -50,7 +50,7 @@ export default function SeanceForm({ client, reservation = null, seance = null, 
         reservationId: reservation?.id || seance?.reservationId || null,
       });
       if (error) { notify(error, 'error'); return; }
-      notify('Compte rendu enregistré.', 'success');
+      notify('Votre compte rendu a été enregistré.', 'success');
       onClose();
     } finally {
       setEnCours(false);

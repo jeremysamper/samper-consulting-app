@@ -193,12 +193,12 @@ function lienSite(site, libelle) {
 export function pageNeutre({ statut, site } = {}) {
   const inactif = statut === 'inactif';
   return page({
-    titre: inactif ? 'Lien inactif' : 'Lien inconnu',
+    titre: inactif ? 'Lien inactif' : 'Nous n’avons pas reconnu ce lien.',
     langues: [
       {
         lang: 'fr',
-        titre: inactif ? "Ce lien n'est pas actif pour le moment." : 'Ce lien ne mène à aucune page.',
-        texte: site ? "Vous trouverez toutes les informations sur le site de l'établissement." : 'Vérifiez le QR code ou demandez au personnel.',
+        titre: inactif ? "Ce lien n’est pas actif pour le moment." : 'Ce lien ne mène à aucune page.',
+        texte: site ? "Vous trouverez toutes les informations sur le site de l’établissement." : 'Vérifiez le QR code ou demandez au personnel.',
         lien: lienSite(site, 'Aller sur'),
       },
       {
@@ -235,7 +235,7 @@ export function pageSecours() {
     titre: 'Un instant',
     rafraichir: true,
     langues: [
-      { lang: 'fr', titre: 'Un instant, s’il vous plaît.', texte: 'Le service est momentanément indisponible. La page se recharge toute seule dans quelques secondes.' },
+      { lang: 'fr', titre: 'Un instant, s’il vous plaît.', texte: 'Le service est momentanément indisponible. La page se rechargera automatiquement dans quelques secondes.' },
       { lang: 'en', titre: 'One moment, please.', texte: 'The service is temporarily unavailable. This page will reload by itself in a few seconds.' },
       { lang: 'de', titre: 'Einen Moment, bitte.', texte: 'Der Dienst ist vorübergehend nicht erreichbar. Die Seite lädt sich in wenigen Sekunden von selbst neu.' },
     ],

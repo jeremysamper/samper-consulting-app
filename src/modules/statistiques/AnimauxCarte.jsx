@@ -69,7 +69,7 @@ function CaseAnimal({ animal, plats, part }) {
             ))}
           </tbody>
         </table>
-      ) : <p className="animal-vide">Aucun plat sur cette période.</p>}
+      ) : <p className="animal-vide">Vous n’avez aucun plat sur cette période.</p>}
       {plats.length > PLATS_VISIBLES && (
         <Btn className="animal-suite" onClick={() => setTout((v) => !v)}>
           {tout ? 'Voir moins' : <span><span>Voir les</span> <span data-no-translate>{plats.length}</span> <span>plats</span></span>}
@@ -121,7 +121,7 @@ export default function AnimauxCarte({ etablissement, role, avant = null }) {
 
       {enEchec.length > 0 && (
         <div className="bandeau-alerte" role="alert">
-          <span>Ventes ou coûts non lus. Vérifiez la connexion, puis réessayez.</span>
+          <span>Nous n’avons pas pu récupérer les ventes ou coûts. Vérifiez votre connexion et réessayez.</span>
           <Btn onClick={() => enEchec.forEach(reessayer)}>Réessayer</Btn>
         </div>
       )}
@@ -159,7 +159,7 @@ export default function AnimauxCarte({ etablissement, role, avant = null }) {
             <p>Bien vendu : au moins 70 % de la moyenne des ventes de sa catégorie.</p>
             <p>Bonne marge : au moins la marge moyenne par portion de sa catégorie, selon les ventes.</p>
             <p>Marge : prix de vente TVA comprise, moins le coût des ingrédients. Ventes lues en caisse.</p>
-            {resultat.incomplets > 0 && <p>Coût incomplet : un ingrédient sans prix. La vraie marge est plus basse.</p>}
+            {resultat.incomplets > 0 && <p>Il manque le prix d’un ingrédient. Votre marge réelle est donc inférieure à la marge affichée.</p>}
             <p>Méthode de Kasavana et Smith, 1982.</p>
           </Precisions>
         </>

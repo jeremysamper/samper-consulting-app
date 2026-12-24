@@ -351,7 +351,7 @@ Deno.serve(async (req: Request) => appliquerCors(req, await traiter(req)));
 
 async function traiter(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
-  if (req.method !== 'POST') return json({ error: 'Méthode non autorisée' }, 405);
+  if (req.method !== 'POST') return json({ error: 'Vous ne pouvez pas utiliser cette méthode pour cette demande.' }, 405);
 
   let body: Record<string, unknown> = {};
   try { body = await req.json(); } catch { /* corps vide */ }
@@ -361,7 +361,7 @@ async function traiter(req: Request): Promise<Response> {
   // ── Appel de la base : nouvelle réservation en ligne ──
   if (action === 'nouvelle_resa') {
     const cfg = await lireConfig(sb);
-    if (!cfg || !body.secret || String(body.secret) !== cfg.secret_interne) return json({ error: 'Non autorisé.' }, 401);
+    if (!cfg || !body.secret || String(body.secret) !== cfg.secret_interne) return json({ error: 'Votre profil ne permet pas cette action.' }, 401);
     const { data: r } = await sb.from('reservations')
       .select('id, etablissement_id, nom, date_service, heure_arrivee, nb_couverts, statut, origine')
       .eq('id', String(body.reservationId || '')).maybeSingle();
@@ -377,9 +377,12 @@ async function traiter(req: Request): Promise<Response> {
     const n = Number(r.nb_couverts || 0);
     const res = await envoyer(sb, abonnes, {
       titre: demande ? 'Nouvelle demande de réservation' : 'Nouvelle réservation en ligne',
-      corps: `${r.nom || 'Client'}, ${n} pers., ${jourCourt(r.date_service)} à ${String(r.heure_arrivee).slice(0, 5)}`
-        + (etab?.nom ? `\n${etab.nom}` : '')
-        + (demande ? '\nÀ confirmer dans Réservations' : ''),
+      corps: demande
+        ? `${r.nom || 'Client'} souhaite réserver pour ${n} personne${n > 1 ? 's' : ''} le ${jourCourt(r.date_service)} à ${String(r.heure_arrivee).slice(0, 5)}.`
+          + (etab?.nom ? `\n${etab.nom}` : '')
+          + '\nVous pouvez confirmer la demande dans Réservations.'
+        : `${r.nom || 'Client'}, ${n} pers., ${jourCourt(r.date_service)} à ${String(r.heure_arrivee).slice(0, 5)}`
+          + (etab?.nom ? `\n${etab.nom}` : ''),
       url: `/?page=previsions&etab=${encodeURIComponent(r.etablissement_id)}`,
       tag: `resa-${r.id}`,
     });
@@ -390,25 +393,25 @@ async function traiter(req: Request): Promise<Response> {
   // ── Appel de alerts-evaluator : nouvelles alertes ──
   if (action === 'alertes') {
     const cfg = await lireConfig(sb);
-    if (!cfg || !body.secret || String(body.secret) !== cfg.secret_interne) return json({ error: 'Non autorisé.' }, 401);
+    if (!cfg || !body.secret || String(body.secret) !== cfg.secret_interne) return json({ error: 'Votre profil ne permet pas cette action.' }, 401);
     const dryRun = body.dryRun === true;
     const ids = dryRun && Array.isArray(body.instanceIds) ? body.instanceIds.map(String).slice(0, 50) : null;
     try {
       return json({ ok: true, ...(await envoyerAlertes(sb, dryRun, ids)) });
     } catch (e) {
       console.error('[notifications] alertes', e instanceof Error ? e.message : String(e));
-      return json({ error: 'Lecture des alertes impossible.' }, 500);
+      return json({ error: 'Nous n’avons pas pu récupérer les alertes.' }, 500);
     }
   }
 
   // ── Appel de la base : des plats de la caisse cochés au KDS ──
   if (action === 'plats_prets') {
     const cfg = await lireConfig(sb);
-    if (!cfg || !body.secret || String(body.secret) !== cfg.secret_interne) return json({ error: 'Non autorisé.' }, 401);
+    if (!cfg || !body.secret || String(body.secret) !== cfg.secret_interne) return json({ error: 'Votre profil ne permet pas cette action.' }, 401);
     const ticketId = String(body.ticketId || '');
     const suite = Number(body.suite);
     if (!UUID.test(ticketId) || !Number.isInteger(suite) || suite < 1 || suite > 9) {
-      return json({ error: 'Ticket ou suite invalide.' }, 400);
+      return json({ error: 'Vérifiez le ticket ou la suite sélectionnés.' }, 400);
     }
     try {
       // Les rappels de la rafale partent en tâche de fond : la base, qui
@@ -425,16 +428,16 @@ async function traiter(req: Request): Promise<Response> {
       return json({ ok: true, ...res });
     } catch (e) {
       console.error('[notifications] plats_prets', e instanceof Error ? e.message : String(e));
-      return json({ error: 'Lecture des avis impossible.' }, 500);
+      return json({ error: 'Nous n’avons pas pu récupérer les avis.' }, 500);
     }
   }
 
   // ── Appel de la base : une semaine du planning publiée ──
   if (action === 'planning_publie') {
     const cfg = await lireConfig(sb);
-    if (!cfg || !body.secret || String(body.secret) !== cfg.secret_interne) return json({ error: 'Non autorisé.' }, 401);
+    if (!cfg || !body.secret || String(body.secret) !== cfg.secret_interne) return json({ error: 'Votre profil ne permet pas cette action.' }, 401);
     const publicationId = String(body.publicationId || '');
-    if (!UUID.test(publicationId)) return json({ error: 'Publication invalide.' }, 400);
+    if (!UUID.test(publicationId)) return json({ error: 'Nous n’avons pas reconnu cette publication.' }, 400);
     try {
       const res = await traiterPublication({
         sb,
@@ -445,17 +448,17 @@ async function traiter(req: Request): Promise<Response> {
       return json({ ok: true, ...res });
     } catch (e) {
       console.error('[notifications] planning_publie', e instanceof Error ? e.message : String(e));
-      return json({ error: 'Lecture de la publication impossible.' }, 500);
+      return json({ error: 'Nous n’avons pas pu afficher cette publication.' }, 500);
     }
   }
 
   // ── Actions de l'équipe : session obligatoire ──
   const qui = await appelant(req, sb);
-  if (!qui) return json({ error: 'Session invalide.' }, 401);
+  if (!qui) return json({ error: 'Votre session n’est plus valide. Reconnectez-vous pour continuer.' }, 401);
 
   if (action === 'cle') {
     const vapid = await clesVapid(sb);
-    if (!vapid) return json({ error: 'Notifications non configurées sur le serveur.' }, 503);
+    if (!vapid) return json({ error: 'Les notifications ne sont pas encore configurées sur le serveur.' }, 503);
     return json({ cle: await webpush.exportApplicationServerKey(vapid.cles) });
   }
 
@@ -463,26 +466,26 @@ async function traiter(req: Request): Promise<Response> {
     const { data: abos } = await sb.from('push_abonnements')
       .select('id, user_id, endpoint, p256dh, auth').eq('user_id', qui.uid);
     const liste = (abos || []) as Abonnement[];
-    if (!liste.length) return json({ error: 'Aucun appareil abonné pour ce compte.' }, 400);
+    if (!liste.length) return json({ error: 'Vous n’avez pas encore activé les notifications sur un appareil pour ce compte.' }, 400);
     // L'essai lancé depuis la caisse (personne sans Réservations) y ramène et
     // porte le motif de vibration des plats prêts. Défaut inchangé.
     const page = PAGES_ESSAI.includes(String(body.page)) ? String(body.page) : 'previsions';
     const res = await envoyer(sb, liste, page === 'caisse'
       ? {
         titre: 'Notifications activées',
-        corps: 'Vous serez prévenu ici quand vos plats sont prêts, et des alertes qui vous sont destinées.',
+        corps: 'Vous serez prévenu ici dès qu’un plat est prêt. Vos autres alertes apparaîtront aussi ici.',
         url: '/?page=caisse',
         tag: 'test',
         vibration: VIBRATION,
       }
       : {
         titre: 'Notifications activées',
-        corps: 'Vous serez prévenu ici des réservations en ligne et des alertes qui vous sont destinées.',
+        corps: 'Vous recevrez ici les réservations en ligne et les alertes qui vous concernent.',
         url: '/?page=previsions',
         tag: 'test',
       });
     return json({ ok: true, ...res });
   }
 
-  return json({ error: 'Action inconnue.' }, 400);
+  return json({ error: 'Nous n’avons pas reconnu cette action.' }, 400);
 }

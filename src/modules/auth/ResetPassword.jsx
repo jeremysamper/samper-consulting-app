@@ -39,12 +39,12 @@ export default function ResetPassword({ ready, hasSession, email, linkErrorCode,
     setLoading(true);
     try {
       await authService.updatePassword(password);
-      notify('Mot de passe mis à jour', 'success');
+      notify('Votre mot de passe a été mis à jour.', 'success');
       // La session ouverte par le lien reste valable : on entre dans l'app sans
       // refaire saisir l'identifiant qui vient d'être choisi.
       onDismiss();
     } catch (err) {
-      setError(authErrorMessage(err, 'Impossible de mettre à jour le mot de passe.'));
+      setError(authErrorMessage(err, 'Nous n’avons pas pu mettre à jour votre mot de passe.'));
     } finally {
       setLoading(false);
     }
@@ -54,7 +54,7 @@ export default function ResetPassword({ ready, hasSession, email, linkErrorCode,
     return (
       <CadreConnexion etape="verification">
         <Titre>Nouveau mot de passe</Titre>
-        <p className="cx-texte" role="status">Vérification du lien…</p>
+        <p className="cx-texte" role="status">Nous vérifions le lien…</p>
       </CadreConnexion>
     );
   }
@@ -63,8 +63,8 @@ export default function ResetPassword({ ready, hasSession, email, linkErrorCode,
     return (
       <CadreConnexion etape="lien-mort">
         <Titre>Lien expiré</Titre>
-        <p className="cx-texte">Un lien est valable une heure, pour une seule utilisation.</p>
-        <p className="cx-texte">Demandez-en un nouveau avec « Mot de passe oublié ? », puis ouvrez l&apos;e-mail sur ce même appareil.</p>
+        <p className="cx-texte">Vous avez une heure pour utiliser ce lien. Il ne fonctionne qu’une fois.</p>
+        <p className="cx-texte">Touchez « Mot de passe oublié ? » pour obtenir un nouveau lien. Ouvrez l’e-mail sur cet appareil.</p>
         <button type="button" className="cx-action" onClick={onDismiss}>Retour à la connexion</button>
       </CadreConnexion>
     );

@@ -85,7 +85,7 @@ export default function EtabSwitcher({ etabs = [], current, onSelect, title, bet
             onClick={(e) => { e.stopPropagation(); setOpen((v) => !v); }}
             aria-haspopup="menu"
             aria-expanded={open}
-            title="Changer d'établissement"
+            title="Changer d’établissement"
           >
             {body}
           </button>

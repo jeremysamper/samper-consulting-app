@@ -5,6 +5,7 @@ import { MESSAGES_BONS_CADEAUX } from '../modules/caisse/bonsCadeaux/codeBon.js'
 import { messagePortions } from '../modules/caisse/rupture.js';
 import { isNetworkError } from './offline/offlineNet.js';
 import { toutesLesPages } from '../utils/lirePages.js';
+import { phraseBase } from '../utils/messagesBase.js';
 import { signalementsDe } from '../modules/caisse/clients.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -20,7 +21,7 @@ import { signalementsDe } from '../modules/caisse/clients.js';
 // ─────────────────────────────────────────────────────────────────────────────
 
 const MESSAGES = {
-  '42501': "Vous n'avez pas les droits pour cette action.",
+  '42501': "Vous n’avez pas les droits pour cette action.",
   '23514': 'Valeur hors limites (quantité, prix ou suite invalide).',
   '23503': 'Ticket ou article introuvable.',
   '23505': 'Ce nom existe déjà.',
@@ -37,100 +38,100 @@ const estRefusModeTest = (error) => String(error?.message || '') === MODE_TEST_I
 const MESSAGES_RPC = {
   // Bons cadeaux : le paiement par bon passe par caisse_encaisser.
   ...MESSAGES_BONS_CADEAUX,
-  'caisse: acces refuse': "Vous n'avez pas les droits pour cette action.",
+  'caisse: acces refuse': "Vous n’avez pas les droits pour cette action.",
   // Formats de vente (Carte des boissons, migration 20261122).
-  'caisse: format inconnu pour ce plat': "Ce format n'existe plus pour ce produit. Rechargez la caisse et choisissez de nouveau.",
-  'caisse: ce produit se vend dans un format': 'Ce produit se vend dans un format. Touchez sa case et choisissez le format.',
-  'caisse: une ligne porte un seul format': 'Une ligne ne porte qu\'un seul format.',
-  "caisse: le format d'une ligne ne change pas (retirer la ligne et la reposer)": 'Le format ne se change pas sur une ligne. Retirez la ligne et ajoutez le bon format.',
+  'caisse: format inconnu pour ce plat': "Ce format n’existe plus pour ce produit. Rechargez la caisse et choisissez de nouveau.",
+  'caisse: ce produit se vend dans un format': 'Touchez la case du produit pour choisir son format de vente.',
+  'caisse: une ligne porte un seul format': 'Choisissez un seul format par ligne.',
+  "caisse: le format d'une ligne ne change pas (retirer la ligne et la reposer)": 'Pour changer de format, retirez la ligne, puis ajoutez le produit au bon format.',
   'caisse: table inconnue pour cet etablissement': 'Cette table ne fait plus partie du plan de salle.',
-  'caisse: reservation introuvable': 'Réservation introuvable.',
-  "caisse: reservation d'un autre jour": "Cette réservation n'est pas du jour.",
-  "caisse: cette reservation n'est pas attendue": "Cette réservation n'est plus attendue (annulée, partie ou no-show).",
-  'caisse: fiche client introuvable': 'Fiche client introuvable ou archivée.',
-  'caisse: nombre de couverts invalide': 'Nombre de couverts invalide (de 1 à 99).',
+  'caisse: reservation introuvable': 'Nous n’avons pas retrouvé cette réservation.',
+  "caisse: reservation d'un autre jour": "Cette réservation n’est pas du jour.",
+  "caisse: cette reservation n'est pas attendue": "Cette réservation n’est plus attendue (annulée, partie ou no-show).",
+  'caisse: fiche client introuvable': 'Nous n’avons pas retrouvé cette fiche client ou archivée.',
+  'caisse: nombre de couverts invalide': 'Indiquez le nombre de couverts, entre 1 et 99.',
   'caisse: le nom ne peut pas etre vide': 'Le nom ne peut pas être vide.',
-  'caisse: nom trop long': 'Nom trop long.',
-  'caisse: ticket introuvable': 'Ticket introuvable.',
-  'caisse: ce statut ne se pose pas depuis la caisse': 'Ce statut ne se pose pas depuis la caisse.',
-  'caisse: le statut de cette reservation ne se change pas ici': 'Le statut de cette réservation se change dans Réservations.',
-  'caisse: reservation de groupe, nom et couverts se corrigent dans Groupes': "Réservation d'un groupe : le nom et les couverts se corrigent dans Groupes.",
-  'caisse: correction non enregistree': "La correction n'a pas été enregistrée. Réessayez.",
+  'caisse: nom trop long': 'Raccourcissez le nom.',
+  'caisse: ticket introuvable': 'Nous n’avons pas retrouvé ce ticket.',
+  'caisse: ce statut ne se pose pas depuis la caisse': 'Vous ne pouvez pas attribuer ce statut depuis la caisse.',
+  'caisse: le statut de cette reservation ne se change pas ici': 'Vous pouvez changer le statut de cette réservation dans Réservations.',
+  'caisse: reservation de groupe, nom et couverts se corrigent dans Groupes': "Modifiez le nom et le nombre de couverts de cette réservation dans Groupes.",
+  'caisse: correction non enregistree': "La correction n’a pas été enregistrée. Réessayez dans un instant.",
   // Libérer la table (migration 20261126_caisse_liberer_table).
-  'caisse: une table se libere sans ticket ouvert': "Annulez ou encaissez d'abord le ticket de cette table.",
+  'caisse: une table se libere sans ticket ouvert': "Annulez ou encaissez d’abord le ticket de cette table.",
   'caisse: un ticket ouvert porte encore cette reservation': 'Un ticket ouvert porte encore cette réservation : la table reste occupée.',
   // v6 : mode test, annonce des suites, retour « prêt ».
-  [MODE_TEST_INACTIF]: "Le mode test n'est plus actif sur ce poste.",
+  [MODE_TEST_INACTIF]: "Le mode test n’est plus actif sur ce poste. Vous êtes revenu en mode réel.",
   'caisse: poste invalide': 'Ce poste est mal identifié. Rechargez la page.',
-  "caisse: un ticket de test s'ouvre depuis un poste en mode test": "Un ticket de test s'ouvre depuis un poste en mode test.",
+  "caisse: un ticket de test s'ouvre depuis un poste en mode test": "Pour ouvrir un ticket de test, utilisez un poste en mode test.",
   "caisse: le drapeau de test d'un ticket ne change jamais": "Un ticket de test reste un ticket de test.",
-  'caisse: formation reservee au consultant': 'Seul le consultant ouvre ou termine la formation de la caisse.',
-  'caisse: un ticket de test et un ticket reel ne se reunissent pas': 'Un ticket de test et un vrai ticket ne se réunissent pas.',
-  "caisse: l'etat cuisine d'une ligne ne s'ecrit pas depuis l'ecran": "L'état cuisine d'une ligne ne se change pas ici.",
-  "caisse: une ligne annoncee ne part que par l'envoi du bon": "Une ligne annoncée en cuisine ne part que par l'envoi du bon.",
+  'caisse: formation reservee au consultant': 'Pour démarrer ou terminer la formation en caisse, contactez votre consultant.',
+  'caisse: un ticket de test et un ticket reel ne se reunissent pas': 'Vous ne pouvez pas réunir un ticket de test et un ticket réel.',
+  "caisse: l'etat cuisine d'une ligne ne s'ecrit pas depuis l'ecran": "Vous ne pouvez pas modifier ici l’état de préparation de cette ligne.",
+  "caisse: une ligne annoncee ne part que par l'envoi du bon": "Pour transmettre une ligne annoncée en cuisine, envoyez le bon.",
   // v7 : encaissement, remises, annulation tracée, clôture.
   'caisse: ticket deja encaisse': 'Ce ticket est déjà encaissé.',
-  "caisse: un ticket vide ne s'encaisse pas": "Un ticket vide ne s'encaisse pas.",
-  'caisse: paiements invalides': 'Paiement incomplet. Réessayez.',
-  'caisse: moyen de paiement inconnu': 'Moyen de paiement inconnu.',
-  'caisse: montant de paiement invalide': 'Montant de paiement invalide.',
+  "caisse: un ticket vide ne s'encaisse pas": "Un ticket vide ne s’encaisse pas.",
+  'caisse: paiements invalides': 'Paiement incomplet. Réessayez dans un instant.',
+  'caisse: moyen de paiement inconnu': 'Nous n’avons pas reconnu ce moyen de paiement.',
+  'caisse: montant de paiement invalide': 'Vérifiez le montant du paiement.',
   'caisse: especes recues insuffisantes': 'Les espèces reçues ne couvrent pas le montant dû.',
-  "caisse: le prix d'une ligne se baisse par une remise, avec un motif": "Le prix d'une ligne se baisse par une remise, avec un motif.",
-  "caisse: la TVA, les remises et les offerts ne s'ecrivent pas depuis l'ecran": 'Une remise ou un offert se pose par un responsable, avec un motif.',
-  "caisse: pourboire, rendu et arrondi passent par l'encaissement": "Le pourboire et le rendu se saisissent à l'encaissement.",
-  'caisse: un motif est obligatoire (3 a 200 caracteres)': 'Un motif est obligatoire.',
-  'caisse: un motif est obligatoire (3 a 300 caracteres)': 'Un motif est obligatoire.',
-  'caisse: pourcentage de remise invalide': 'Pourcentage de remise invalide.',
-  'caisse: montant de remise invalide': 'Montant de remise invalide.',
-  'caisse: aucune ligne a remiser': 'Aucune ligne à remiser.',
+  "caisse: le prix d'une ligne se baisse par une remise, avec un motif": "Pour réduire le prix d’une ligne, appliquez une remise et indiquez son motif.",
+  "caisse: la TVA, les remises et les offerts ne s'ecrivent pas depuis l'ecran": 'Seul un responsable peut accorder une remise ou offrir un article. Il doit en préciser le motif.',
+  "caisse: pourboire, rendu et arrondi passent par l'encaissement": "Vous pouvez saisir le pourboire et la monnaie rendue au moment d’encaisser.",
+  'caisse: un motif est obligatoire (3 a 200 caracteres)': 'Indiquez le motif pour continuer.',
+  'caisse: un motif est obligatoire (3 a 300 caracteres)': 'Indiquez le motif pour continuer.',
+  'caisse: pourcentage de remise invalide': 'Vérifiez le pourcentage de remise.',
+  'caisse: montant de remise invalide': 'Vérifiez le montant de la remise.',
+  'caisse: aucune ligne a remiser': 'Vous n’avez aucune ligne sur laquelle appliquer une remise.',
   'caisse: la remise depasse le montant (utiliser offert)': 'La remise dépasse le montant : utilisez « Offert ».',
-  'caisse: ligne introuvable sur ce ticket': 'Ligne introuvable sur ce ticket.',
+  'caisse: ligne introuvable sur ce ticket': 'Nous n’avons pas retrouvé cette ligne sur ce ticket.',
   'caisse: ticket deja annule': 'Ce ticket est déjà annulé.',
-  "caisse: seul un ticket encaisse s'annule ici": "Seul un ticket encaissé s'annule ici.",
-  "caisse: un ticket de test ne s'annule pas ici": "Un ticket de test ne s'annule pas.",
-  "caisse: un ticket encaisse s'annule avec un motif, depuis l'historique": "Un ticket encaissé s'annule avec un motif, depuis l'historique.",
-  'caisse: un ticket encaisse ne se modifie plus': 'Ce ticket est encaissé : il ne se modifie plus.',
-  'caisse: un ticket encaisse ne se supprime pas': 'Un ticket encaissé ne se supprime pas.',
-  "caisse: le paiement d'un ticket encaisse ne se retire pas": "Le paiement d'un ticket encaissé ne se retire pas.",
-  "caisse: ce jour n'a pas encore commence": "Ce jour n'a pas encore commencé.",
+  "caisse: seul un ticket encaisse s'annule ici": "Vous pouvez annuler ici uniquement les tickets déjà encaissés.",
+  "caisse: un ticket de test ne s'annule pas ici": "Vous ne pouvez pas annuler un ticket de test.",
+  "caisse: un ticket encaisse s'annule avec un motif, depuis l'historique": "Pour annuler un ticket encaissé, ouvrez l’historique et indiquez le motif.",
+  'caisse: un ticket encaisse ne se modifie plus': 'Vous ne pouvez plus modifier ce ticket, car il est déjà encaissé.',
+  'caisse: un ticket encaisse ne se supprime pas': 'Vous ne pouvez pas supprimer un ticket déjà encaissé.',
+  "caisse: le paiement d'un ticket encaisse ne se retire pas": "Vous ne pouvez pas retirer le paiement d’un ticket déjà encaissé.",
+  "caisse: ce jour n'a pas encore commence": "Ce jour n’a pas encore commencé.",
   'caisse: ce jour est deja cloture (une cloture complementaire demande un motif)': 'Ce jour est déjà clôturé. Une correction demande un motif.',
-  'caisse: comptage des especes invalide': 'Comptage des espèces invalide.',
+  'caisse: comptage des especes invalide': 'Vérifiez le comptage des espèces.',
   'caisse: motif invalide (3 a 300 caracteres)': 'Motif trop court ou trop long.',
-  'caisse: plat inconnu pour cet etablissement': "Ce produit n'est plus à la carte de la maison.",
+  'caisse: plat inconnu pour cet etablissement': "Vous ne proposez plus ce produit sur votre carte.",
   // Lot 01 du panel : vente à emporter et commande d'avance.
-  'caisse: heure de retrait invalide': "Cette heure de retrait n'est pas valable. Choisissez une heure d'aujourd'hui.",
-  "caisse: le numero de retrait ne s'ecrit pas depuis l'ecran": 'Le numéro de retrait se pose au premier envoi en cuisine.',
-  "caisse: le retrait d'un ticket clos ne se modifie plus": "Ce ticket est clos : le nom et l'heure ne se changent plus.",
+  'caisse: heure de retrait invalide': "Cette heure de retrait n’est pas valable. Choisissez une heure d’aujourd’hui.",
+  "caisse: le numero de retrait ne s'ecrit pas depuis l'ecran": 'Le numéro de retrait est attribué au premier envoi en cuisine.',
+  "caisse: le retrait d'un ticket clos ne se modifie plus": "Ce ticket est clos. Vous ne pouvez plus en modifier le nom ni l’heure.",
   'caisse: un numero de retrait pose ne change plus': 'Le numéro de retrait ne change plus.',
   // Lot 09 du panel : formules à prix fixe.
   'caisse: connexion requise': 'Votre session a expiré. Reconnectez-vous.',
   'caisse: formule incomplete': 'Cette formule est incomplète. Choisissez un produit par étape.',
   'caisse: groupe de formule deja pris': 'Cette formule est déjà posée sur un autre ticket. Rouvrez la feuille et réessayez.',
-  "caisse: le ticket n'est pas ouvert": "Ce ticket n'est plus ouvert.",
-  'caisse: formule indisponible': "Cette formule n'est plus proposée. Rechargez la caisse.",
+  "caisse: le ticket n'est pas ouvert": "Ce ticket n’est plus ouvert.",
+  'caisse: formule indisponible': "Cette formule n’est plus proposée. Rechargez la caisse.",
   'caisse: un produit par etape': 'Choisissez un produit par étape.',
   "caisse: produit hors de l'etape": "Ce produit ne fait plus partie de cette étape. Rechargez la caisse.",
-  'caisse: produit indisponible': "Ce produit n'est plus en vente.",
+  'caisse: produit indisponible': "Ce produit n’est plus en vente.",
   'caisse: produit en rupture': 'Ce produit est en rupture. Choisissez-en un autre.',
-  'caisse: une formule se pose par sa fonction': 'Une formule se pose depuis sa case, en une fois.',
-  "caisse: une ligne de formule se retire avec sa formule": 'Une ligne de formule se retire avec toute sa formule.',
-  "caisse: la quantite d'une ligne de formule ne change pas": "La quantité d'une ligne de formule ne change pas.",
-  'caisse: ticket fige, lignes comprises': 'Ce ticket est clos : il ne se corrige plus.',
-  'caisse: ligne deja envoyee (retrait par la direction seulement)': 'Une ligne est déjà partie en cuisine. Seule la direction peut retirer cette formule.',
+  'caisse: une formule se pose par sa fonction': 'Touchez la case de la formule pour l’ajouter en une fois.',
+  "caisse: une ligne de formule se retire avec sa formule": 'Pour retirer une ligne de la formule, vous devez retirer la formule entière.',
+  "caisse: la quantite d'une ligne de formule ne change pas": "La quantité d’une ligne de formule ne change pas.",
+  'caisse: ticket fige, lignes comprises': 'Vous ne pouvez plus corriger ce ticket, car il est clos.',
+  'caisse: ligne deja envoyee (retrait par la direction seulement)': 'Une ligne est déjà partie en cuisine. Pour retirer cette formule, adressez-vous à la direction.',
   'caisse: une formule porte de 1 a 6 etapes': 'Une formule compte de une à six étapes.',
-  "caisse: le nom d'une etape compte de 1 a 30 caracteres": "Le nom d'une étape compte de 1 à 30 caractères.",
-  "caisse: le mode d'une etape va de 1 a 9": "Le mode d'envoi d'une étape n'est pas valable.",
+  "caisse: le nom d'une etape compte de 1 a 30 caracteres": "Le nom d’une étape compte de 1 à 30 caractères.",
+  "caisse: le mode d'une etape va de 1 a 9": "Le mode d’envoi d’une étape n’est pas valable.",
   'caisse: une etape propose de 1 a 40 produits': 'Une étape propose de 1 à 40 produits.',
-  "caisse: produit d'etape illisible": "Un produit de l'étape est illisible. Cochez-le de nouveau.",
+  "caisse: produit d'etape illisible": "Un produit de l’étape est illisible. Cochez-le de nouveau.",
   'caisse: formule partagee entre deux tickets': 'Cette formule est répartie sur deux tickets. Réunissez les tickets avant de la retirer.',
   // Lot 12 du panel : disponibilité d'un produit (caisse_poser_disponibilite).
   'caisse: nombre de portions invalide': 'Le nombre de portions va de 1 à 999.',
-  'caisse: etat de disponibilite inconnu': "Cet état n'existe pas. Rechargez la caisse.",
+  'caisse: etat de disponibilite inconnu': "Cet état n’existe pas. Rechargez la caisse.",
   // Lot 19 du panel : garde de la clé « pourboires » de caisse_reglages.
-  'caisse: seuls le consultant et le patron changent la regle des pourboires': 'Seuls le consultant et le patron peuvent changer la règle des pourboires.',
+  'caisse: seuls le consultant et le patron changent la regle des pourboires': 'Pour modifier la règle de partage des pourboires, adressez-vous au patron ou au consultant.',
   // Lot 07 du panel : espèces gardées sans réseau, rejouées au retour.
-  'caisse: hors ligne, especes seulement': "Sans réseau, seules les espèces se gardent sur l'appareil.",
-  'caisse: hors ligne, pas de ticket de test': "Un ticket de test ne s'encaisse pas hors ligne.",
+  'caisse: hors ligne, especes seulement': "Sans connexion, votre appareil peut seulement conserver les encaissements en espèces.",
+  'caisse: hors ligne, pas de ticket de test': "Un ticket de test ne s’encaisse pas hors ligne.",
 };
 
 // v9 : les refus qui parlent d'un terminal de paiement sont dits par
@@ -143,17 +144,17 @@ function mapError(error, fallback) {
   const brut = String(error.message || '');
   if (MESSAGES_RPC[brut]) return MESSAGES_RPC[brut];
   if (/^caisse: /.test(brut) && REFUS_TERMINAL.test(brut)) return messageTpe(brut);
-  if (/^caisse: ticket \w+ fige$/.test(brut)) return 'Ce ticket est clos : il ne se corrige plus.';
-  if (/^caisse: les paiements ne font pas le total/.test(brut)) return 'Les paiements ne font pas le total du ticket. Rechargez le ticket et réessayez.';
+  if (/^caisse: ticket \w+ fige$/.test(brut)) return 'Vous ne pouvez plus corriger ce ticket, car il est clos.';
+  if (/^caisse: les paiements ne font pas le total/.test(brut)) return 'Le total des paiements ne correspond pas au montant du ticket. Rechargez le ticket, puis réessayez.';
   const portions = messagePortions(brut);
   if (portions) return portions;
-  if (/^caisse: chaine d'integrite rompue/.test(brut)) return "La chaîne d'intégrité de la caisse est rompue. Prévenez le consultant avant d'encaisser.";
+  if (/^caisse: chaine d'integrite rompue/.test(brut)) return "La chaîne d’intégrité de la caisse est rompue. Prévenez le consultant avant d’encaisser.";
   const code = String(error.code || '');
   if (MESSAGES[code]) return MESSAGES[code];
   // Les gardes de la base (déclencheurs caisse_*) lèvent des messages en
-  // français déjà lisibles : les montrer tels quels.
-  if (/^caisse/.test(String(error.message || ''))) return error.message;
-  return fallback || 'Erreur technique. Réessayez.';
+  // français lisible : dits par messagesBase.js, ou tels quels s'ils sont neufs.
+  if (/^caisse/.test(brut)) return phraseBase(brut) || error.message;
+  return fallback || 'Nous avons rencontré un problème technique. Réessayez dans un instant.';
 }
 
 // Tickets ouverts de l'établissement, avec leurs lignes.
@@ -167,7 +168,7 @@ export async function listTicketsOuverts(etablissementId, { test = false } = {})
     .eq('statut', 'ouvert')
     .eq('test', Boolean(test))
     .order('created_at', { ascending: true });
-  if (error) return { data: null, error: mapError(error, 'Tickets illisibles. Réessayez.') };
+  if (error) return { data: null, error: mapError(error, 'Nous n’avons pas pu afficher vos tickets. Réessayez dans un instant.') };
   const tickets = (data || []).map((t) => ({
     ...t,
     lignes: [...(t.caisse_lignes || [])].sort((a, b) =>
@@ -215,7 +216,7 @@ export async function creerVenteDirecte({ etablissementId, ticketId, nom = null,
       return { data: t, error: null };
     }
     // nouvelId : l'identifiant est pris, la feuille en tire un neuf.
-    return { data: null, error: "Le ticket n'a pas pu être ouvert. Réessayez.", nouvelId: true };
+    return { data: null, error: "Nous n’avons pas pu ouvrir le ticket. Réessayez dans un instant.", nouvelId: true };
   }
   return { data: null, error: mapError(error) };
 }
@@ -247,7 +248,7 @@ export async function ouvrirTicket({
   if (error) {
     return {
       data: null,
-      error: mapError(error, "La table n'a pas pu être ouverte. Réessayez."),
+      error: mapError(error, "Nous n’avons pas pu ouvrir la table. Réessayez dans un instant."),
       modeTestInactif: estRefusModeTest(error),
     };
   }
@@ -265,7 +266,7 @@ export async function testEntrer(etablissementId, poste) {
   const { data, error } = await supabase.rpc('caisse_test_entrer', {
     p_etablissement_id: etablissementId, p_poste: poste,
   });
-  if (error) return { data: null, error: mapError(error, "Le mode test n'a pas pu être activé. Réessayez.") };
+  if (error) return { data: null, error: mapError(error, "Nous n’avons pas pu activer le mode test. Réessayez dans un instant.") };
   return { data, error: null };
 }
 
@@ -273,7 +274,7 @@ export async function testSortir(etablissementId, poste, cle, vider = false) {
   const { data, error } = await supabase.rpc('caisse_test_sortir', {
     p_etablissement_id: etablissementId, p_poste: poste, p_cle: cle || null, p_vider: Boolean(vider),
   });
-  if (error) return { data: null, error: mapError(error, "Le mode test n'a pas pu être quitté. Réessayez.") };
+  if (error) return { data: null, error: mapError(error, "Nous n’avons pas pu quitter le mode test. Réessayez dans un instant.") };
   return { data, error: null };
 }
 
@@ -284,7 +285,7 @@ export async function viderTests(etablissementId, poste) {
   const { data, error } = await supabase.rpc('caisse_vider_tests', {
     p_etablissement_id: etablissementId, p_poste: poste,
   });
-  if (error) return { data: null, error: mapError(error, "Les tickets de test n'ont pas pu être vidés. Réessayez.") };
+  if (error) return { data: null, error: mapError(error, "Nous n’avons pas pu vider les tickets de test. Réessayez dans un instant.") };
   return { data, error: null };
 }
 
@@ -293,7 +294,7 @@ export async function testEtat(etablissementId, poste, cle) {
   const { data, error } = await supabase.rpc('caisse_test_etat', {
     p_etablissement_id: etablissementId, p_poste: poste, p_cle: cle || null,
   });
-  if (error) return { data: null, error: mapError(error, 'État du mode test illisible.') };
+  if (error) return { data: null, error: mapError(error, 'Nous n’avons pas pu vérifier si le mode test est actif.') };
   return { data, error: null };
 }
 
@@ -309,7 +310,7 @@ export async function lireFormation(etablissementId) {
     .select('depuis, par_nom')
     .eq('etablissement_id', etablissementId)
     .maybeSingle();
-  if (error) return { data: null, error: mapError(error, 'Formation de la caisse illisible.') };
+  if (error) return { data: null, error: mapError(error, 'Nous n’avons pas pu charger la formation à la caisse.') };
   return { data: data || null, error: null };
 }
 
@@ -317,7 +318,7 @@ export async function reglerFormation(etablissementId, actif) {
   const { data, error } = await supabase.rpc('caisse_formation_regler', {
     p_etablissement_id: etablissementId, p_actif: Boolean(actif),
   });
-  if (error) return { data: null, error: mapError(error, "La formation n'a pas pu être réglée. Réessayez.") };
+  if (error) return { data: null, error: mapError(error, "Nous n’avons pas pu configurer la formation. Réessayez dans un instant.") };
   return { data, error: null };
 }
 
@@ -330,7 +331,7 @@ export async function listJournalTests(etablissementId, limite = 30) {
     .eq('etablissement_id', etablissementId)
     .order('created_at', { ascending: false })
     .limit(limite);
-  if (error) return { data: null, error: mapError(error, 'Journal du mode test illisible.') };
+  if (error) return { data: null, error: mapError(error, 'Nous n’avons pas pu ouvrir le journal du mode test.') };
   return { data: data || [], error: null };
 }
 
@@ -348,7 +349,7 @@ export async function corrigerReservation({ etablissementId, reservationId, tick
     p_couverts: couverts,
     p_statut: statut,
   });
-  if (error) return { data: null, error: mapError(error, "La correction n'a pas pu être enregistrée. Réessayez.") };
+  if (error) return { data: null, error: mapError(error, "Nous n’avons pas pu enregistrer la correction. Réessayez dans un instant.") };
   return { data, error: null };
 }
 
@@ -364,7 +365,7 @@ export async function listReservations(etablissementId, dates) {
     .neq('statut', 'annule')
     .order('date_service', { ascending: true })
     .order('heure_arrivee', { ascending: true });
-  if (error) return { data: null, error: mapError(error, 'Réservations illisibles. Réessayez.') };
+  if (error) return { data: null, error: mapError(error, 'Nous n’avons pas pu afficher vos réservations. Réessayez dans un instant.') };
   return { data: data || [], error: null };
 }
 
@@ -380,7 +381,7 @@ export async function listAllergenesFiches(etablissementId) {
     .eq('etablissement_id', etablissementId)
     .order('id')
     .range(de, a));
-  if (error) return { data: null, error: mapError(error, 'Allergènes des fiches illisibles.') };
+  if (error) return { data: null, error: mapError(error, 'Nous n’avons pas pu récupérer les allergènes indiqués sur les fiches.') };
   return { data: new Map((data || []).map((r) => [r.id, Array.isArray(r.allergenes_ids) ? r.allergenes_ids : []])), error: null };
 }
 
@@ -397,7 +398,7 @@ export async function listClients(etablissementId) {
     .order('nom', { ascending: true })
     .order('id', { ascending: true })
     .range(de, a));
-  if (error) return { data: null, error: mapError(error, 'Fichier clients illisible. Réessayez.') };
+  if (error) return { data: null, error: mapError(error, 'Nous n’avons pas pu ouvrir votre fichier clients. Réessayez dans un instant.') };
   return { data: data || [], error: null };
 }
 
@@ -423,7 +424,7 @@ export async function listTicketsClient(clientId, reservationIds = []) {
     ? requete.or(`client_id.eq.${clientId},reservation_id.in.(${ids.join(',')})`)
     : requete.eq('client_id', clientId);
   const { data, error } = await requete;
-  if (error) return { data: null, error: mapError(error, 'Tickets illisibles. Réessayez.') };
+  if (error) return { data: null, error: mapError(error, 'Nous n’avons pas pu afficher vos tickets. Réessayez dans un instant.') };
   return { data: data || [], error: null };
 }
 
@@ -536,7 +537,7 @@ export async function upsertBouton({ etablissementId, platId, nomCourt, couleur,
       picto: picto || null,
       ...(photoUrl !== undefined ? { photo_url: photoUrl } : null),
     }, { onConflict: 'plat_id' });
-  if (error) return { error: mapError(error, "L'habillage n'a pas pu etre enregistre.") };
+  if (error) return { error: mapError(error, "Nous n’avons pas pu enregistrer l’habillage.") };
   return { error: null };
 }
 
@@ -550,7 +551,7 @@ export async function poserRupture({ etablissementId, platId, mettre }) {
   const { data, error } = await supabase.rpc('caisse_poser_rupture', {
     p_etablissement_id: etablissementId, p_plat_id: platId, p_rupture: Boolean(mettre),
   });
-  if (error) return { error: mapError(error, mettre ? "La rupture n'a pas pu être enregistrée." : "Le produit n'a pas pu être remis en vente.") };
+  if (error) return { error: mapError(error, mettre ? "Nous n’avons pas pu enregistrer la rupture." : "Nous n’avons pas pu remettre en vente le produit.") };
   return { error: null, data: data ?? null };
 }
 
@@ -562,7 +563,7 @@ export async function poserDisponibilite({ etablissementId, platId, etat, portio
     p_etablissement_id: etablissementId, p_plat_id: platId, p_etat: etat,
     p_portions: etat === 'portions' ? Number(portions) : null,
   });
-  if (error) return { error: mapError(error, "La disponibilité n'a pas pu être enregistrée.") };
+  if (error) return { error: mapError(error, "Nous n’avons pas pu enregistrer la disponibilité.") };
   return { error: null, data: data ?? null };
 }
 
@@ -576,7 +577,7 @@ export async function listCategories(etablissementId) {
     .select('*')
     .eq('etablissement_id', etablissementId)
     .order('ordre', { ascending: true });
-  if (error) return { data: null, error: mapError(error, 'Catégories illisibles. Réessayez.') };
+  if (error) return { data: null, error: mapError(error, 'Nous n’avons pas pu afficher vos catégories. Réessayez dans un instant.') };
   return { data: data || [], error: null };
 }
 
@@ -591,7 +592,7 @@ export async function creerCategories(etablissementId, categories) {
     picto: c.picto || null,
   }));
   const { data, error } = await supabase.from('caisse_categories').insert(lignes).select();
-  if (error) return { data: null, error: mapError(error, "La catégorie n'a pas pu être créée.") };
+  if (error) return { data: null, error: mapError(error, "Nous n’avons pas pu créer la catégorie.") };
   return { data: data || [], error: null };
 }
 
@@ -599,14 +600,14 @@ export async function creerCategories(etablissementId, categories) {
 // ligne rendue, le droit manque.
 export async function majCategorie(id, partial) {
   const { data, error } = await supabase.from('caisse_categories').update(partial).eq('id', id).select();
-  if (error) return { error: mapError(error, "La catégorie n'a pas pu être modifiée.") };
+  if (error) return { error: mapError(error, "Nous n’avons pas pu modifier la catégorie.") };
   if (!data?.length) return { error: MESSAGES['42501'] };
   return { error: null };
 }
 
 export async function supprimerCategorie(id) {
   const { data, error } = await supabase.from('caisse_categories').delete().eq('id', id).select();
-  if (error) return { error: mapError(error, "La catégorie n'a pas pu être supprimée.") };
+  if (error) return { error: mapError(error, "Nous n’avons pas pu supprimer la catégorie.") };
   if (!data?.length) return { error: MESSAGES['42501'] };
   return { error: null };
 }
@@ -616,7 +617,7 @@ export async function ordonnerCategories(ids) {
   const resultats = await Promise.all((ids || []).map((id, i) =>
     supabase.from('caisse_categories').update({ ordre: i }).eq('id', id).select('id')));
   const rate = resultats.find((r) => r.error || !r.data?.length);
-  if (rate) return { error: rate.error ? mapError(rate.error, "L'ordre n'a pas pu être enregistré.") : MESSAGES['42501'] };
+  if (rate) return { error: rate.error ? mapError(rate.error, "Nous n’avons pas pu enregistrer l’ordre.") : MESSAGES['42501'] };
   return { error: null };
 }
 
@@ -629,7 +630,7 @@ export async function rangerProduits(etablissementId, platIds, categorieId) {
   }));
   if (!lignes.length) return { error: null };
   const { data, error } = await supabase.from('caisse_boutons').upsert(lignes, { onConflict: 'plat_id' }).select('plat_id');
-  if (error) return { error: mapError(error, "Le rangement n'a pas pu être enregistré.") };
+  if (error) return { error: mapError(error, "Nous n’avons pas pu enregistrer le rangement.") };
   if ((data || []).length !== lignes.length) return { error: MESSAGES['42501'] };
   return { error: null };
 }
@@ -641,7 +642,7 @@ export async function ordonnerProduits(etablissementId, platIds) {
   }));
   if (!lignes.length) return { error: null };
   const { data, error } = await supabase.from('caisse_boutons').upsert(lignes, { onConflict: 'plat_id' }).select('plat_id');
-  if (error) return { error: mapError(error, "L'ordre n'a pas pu être enregistré.") };
+  if (error) return { error: mapError(error, "Nous n’avons pas pu enregistrer l’ordre.") };
   if ((data || []).length !== lignes.length) return { error: MESSAGES['42501'] };
   return { error: null };
 }
@@ -655,7 +656,7 @@ export async function getReglages(etablissementId) {
     .select('config')
     .eq('etablissement_id', etablissementId)
     .maybeSingle();
-  if (error) return { data: null, error: mapError(error, 'Réglages illisibles. Réessayez.') };
+  if (error) return { data: null, error: mapError(error, 'Nous n’avons pas pu afficher vos réglages. Réessayez dans un instant.') };
   return { data: data?.config || {}, error: null };
 }
 
@@ -664,7 +665,7 @@ export async function saveReglages(etablissementId, config) {
     .from('caisse_reglages')
     .upsert({ etablissement_id: etablissementId, config }, { onConflict: 'etablissement_id' })
     .select('etablissement_id');
-  if (error) return { error: mapError(error, "Les réglages n'ont pas pu être enregistrés.") };
+  if (error) return { error: mapError(error, "Nous n’avons pas pu enregistrer les réglages.") };
   if (!data?.length) return { error: MESSAGES['42501'] };
   return { error: null };
 }
@@ -678,7 +679,7 @@ export async function listFormules(etablissementId) {
     .select('*')
     .eq('etablissement_id', etablissementId)
     .order('created_at', { ascending: true });
-  if (error) return { data: null, error: mapError(error, 'Formules illisibles. Réessayez.') };
+  if (error) return { data: null, error: mapError(error, 'Nous n’avons pas pu afficher vos formules. Réessayez dans un instant.') };
   return { data: data || [], error: null };
 }
 
@@ -698,7 +699,7 @@ export async function enregistrerFormule(formule) {
     ? supabase.from('caisse_formules').update(corps).eq('id', formule.id)
     : supabase.from('caisse_formules').insert({ ...corps, etablissement_id: formule.etablissementId });
   const { data, error } = await requete.select('*');
-  if (error) return { data: null, error: mapError(error, "La formule n'a pas pu être enregistrée.") };
+  if (error) return { data: null, error: mapError(error, "Nous n’avons pas pu enregistrer la formule.") };
   if (!data?.length) return { data: null, error: MESSAGES['42501'] };
   return { data: data[0], error: null };
 }
@@ -709,7 +710,7 @@ export async function archiverFormule(id) {
     .update({ archivee: true })
     .eq('id', id)
     .select('id');
-  if (error) return { error: mapError(error, "La formule n'a pas pu être archivée.") };
+  if (error) return { error: mapError(error, "Nous n’avons pas pu archiver la formule.") };
   if (!data?.length) return { error: MESSAGES['42501'] };
   return { error: null };
 }
@@ -721,7 +722,7 @@ export async function poserFormule({ ticketId, formuleId, choix, groupe }) {
   const { data, error } = await supabase.rpc('caisse_poser_formule', {
     p_ticket_id: ticketId, p_formule_id: formuleId, p_choix: choix, p_groupe: groupe,
   });
-  if (error) return { data: null, error: mapError(error, "La formule n'a pas pu être ajoutée. Réessayez.") };
+  if (error) return { data: null, error: mapError(error, "Nous n’avons pas pu ajouter la formule. Réessayez dans un instant.") };
   return { data, error: null };
 }
 
@@ -731,7 +732,7 @@ export async function retirerFormule({ ticketId, groupe }) {
   const { data, error } = await supabase.rpc('caisse_retirer_formule', {
     p_ticket_id: ticketId, p_groupe: groupe,
   });
-  if (error) return { data: null, error: mapError(error, "La formule n'a pas pu être retirée. Réessayez.") };
+  if (error) return { data: null, error: mapError(error, "Nous n’avons pas pu retirer la formule. Réessayez dans un instant.") };
   return { data, error: null };
 }
 
@@ -742,7 +743,7 @@ export async function envoyerBon(ticketId, suite) {
     p_ticket_id: ticketId,
     p_suite: suite,
   });
-  if (error) return { data: null, error: mapError(error, "L'envoi du bon a échoué. Réessayez.") };
+  if (error) return { data: null, error: mapError(error, "Nous n’avons pas pu envoyer le bon. Réessayez dans un instant.") };
   return { data, error: null };
 }
 
@@ -754,7 +755,7 @@ export async function reclamerSuite(ticketId, suite) {
     p_ticket_id: ticketId,
     p_suite: suite,
   });
-  if (error) return { data: null, error: mapError(error, "La suite n'a pas pu être réclamée. Réessayez.") };
+  if (error) return { data: null, error: mapError(error, "Nous n’avons pas pu réclamer la suite. Réessayez dans un instant.") };
   return { data, error: null };
 }
 
@@ -784,7 +785,7 @@ export async function listSuitesLignes(ligneIds) {
       .from('caisse_lignes')
       .select('id, suite, created_at, plat_id')
       .in('id', ids.slice(i, i + 80));
-    if (error) return { data: null, error: mapError(error, 'Suites illisibles. Réessayez.') };
+    if (error) return { data: null, error: mapError(error, 'Nous n’avons pas pu afficher les suites. Réessayez dans un instant.') };
     (data || []).forEach((l) => lignes.set(l.id, { suite: Number(l.suite) || 1, ordre: l.created_at || '', platId: l.plat_id || null }));
   }
   return { data: lignes, error: null };
@@ -802,7 +803,7 @@ export async function listSignalementsTickets(ticketIds) {
       .from('caisse_tickets')
       .select('id, resa_clients(allergies), reservations(id, origine, groupe_evenement_id, notes_libres, reservation_tags(type_tag, valeur), resa_clients(allergies))')
       .in('id', ids.slice(i, i + 80));
-    if (error) return { data: null, error: mapError(error, 'Allergies des tables illisibles. Réessayez.') };
+    if (error) return { data: null, error: mapError(error, 'Nous n’avons pas pu afficher les allergies signalées à vos tables. Réessayez dans un instant.') };
     (data || []).forEach((t) => tickets.set(t.id, signalementsDe(t)));
   }
   return { data: tickets, error: null };
@@ -819,7 +820,7 @@ export async function listCategoriesPlats(platIds) {
       .from('plats')
       .select('id, categorie')
       .in('id', ids.slice(i, i + 80));
-    if (error) return { data: null, error: mapError(error, 'Plats illisibles. Réessayez.') };
+    if (error) return { data: null, error: mapError(error, 'Nous n’avons pas pu afficher vos plats. Réessayez dans un instant.') };
     (data || []).forEach((p) => plats.set(p.id, p.categorie || null));
   }
   return { data: plats, error: null };
@@ -856,7 +857,7 @@ export async function encaisserTicket(ticketId, paiements, aEmporter = null) {
   });
   // reseau : l'appel n'a pas atteint la base (pas de code). L'écran passe
   // alors en « sans réseau » (lot 07) ; rien n'est mis en file sans un geste.
-  if (error) return { data: null, error: mapError(error, "L'encaissement a échoué. Réessayez."), reseau: isNetworkError(error) };
+  if (error) return { data: null, error: mapError(error, "Nous n’avons pas pu encaisser ce ticket. Vérifiez le paiement avant de réessayer."), reseau: isNetworkError(error) };
   return { data, error: null };
 }
 
@@ -894,10 +895,10 @@ export async function encaisserHorsLigne({ clientUuid, etablissementId, ticketId
 export function messageRefus(motif) {
   const brut = String(motif || '');
   if (MESSAGES_RPC[brut]) return MESSAGES_RPC[brut];
-  if (/^caisse: ticket \w+ fige$/.test(brut)) return 'Ce ticket est clos : il ne se corrige plus.';
+  if (/^caisse: ticket \w+ fige$/.test(brut)) return 'Vous ne pouvez plus corriger ce ticket, car il est clos.';
   if (/^caisse: les paiements ne font pas le total/.test(brut)) return 'Les paiements ne font pas le total du ticket.';
   if (/^caisse: /.test(brut) && REFUS_TERMINAL.test(brut)) return messageTpe(brut);
-  return brut.replace(/^caisse: /, '') || 'La caisse a refusé cette vente.';
+  return phraseBase(brut) || brut.replace(/^caisse: /, '') || 'La caisse a refusé la vente. Vérifiez le ticket avant de poursuivre.';
 }
 
 // Remise ou offert, avec motif (consultant, patron, resp_cuisine).
@@ -906,14 +907,14 @@ export async function remise({ ticketId, ligneId = null, genre, valeur = null, m
   const { data, error } = await supabase.rpc('caisse_remise', {
     p_ticket_id: ticketId, p_ligne_id: ligneId, p_genre: genre, p_valeur: valeur, p_motif: motif,
   });
-  if (error) return { data: null, error: mapError(error, "La remise n'a pas pu être posée. Réessayez.") };
+  if (error) return { data: null, error: mapError(error, "Nous n’avons pas pu appliquer la remise. Réessayez dans un instant.") };
   return { data, error: null };
 }
 
 // Annulation tracée d'un ticket encaissé (consultant, patron), motif obligatoire.
 export async function annulerTicket(ticketId, motif) {
   const { data, error } = await supabase.rpc('caisse_annuler_ticket', { p_ticket_id: ticketId, p_motif: motif });
-  if (error) return { data: null, error: mapError(error, "Le ticket n'a pas pu être annulé. Réessayez.") };
+  if (error) return { data: null, error: mapError(error, "Nous n’avons pas pu annuler le ticket. Réessayez dans un instant.") };
   return { data, error: null };
 }
 
@@ -921,7 +922,7 @@ export async function annulerTicket(ticketId, motif) {
 // { jour, cloture, tickets_du_jour, a_cloturer: [{ jour, tickets }], ouverts }.
 export async function journee(etablissementId) {
   const { data, error } = await supabase.rpc('caisse_journee', { p_etablissement_id: etablissementId });
-  if (error) return { data: null, error: mapError(error, 'État de la caisse illisible.') };
+  if (error) return { data: null, error: mapError(error, 'Nous n’avons pas pu vérifier l’état de votre caisse.') };
   return { data, error: null };
 }
 
@@ -931,7 +932,7 @@ export async function cloturerJour({ etablissementId, jour, especesComptees, fon
     p_etablissement_id: etablissementId, p_jour: jour, p_especes_comptees: especesComptees,
     p_fond_caisse: fondCaisse, p_motif: motif,
   });
-  if (error) return { data: null, error: mapError(error, "La clôture n'a pas pu être enregistrée. Réessayez.") };
+  if (error) return { data: null, error: mapError(error, "Nous n’avons pas pu enregistrer la clôture. Réessayez dans un instant.") };
   return { data, error: null };
 }
 
@@ -942,7 +943,7 @@ export async function listClotures(etablissementId, limite = 31) {
     .eq('etablissement_id', etablissementId)
     .order('numero', { ascending: false })
     .limit(limite);
-  if (error) return { data: null, error: mapError(error, 'Clôtures illisibles. Réessayez.') };
+  if (error) return { data: null, error: mapError(error, 'Nous n’avons pas pu afficher vos clôtures. Réessayez dans un instant.') };
   return { data: data || [], error: null };
 }
 
@@ -956,7 +957,7 @@ export async function verifierChaine(etablissementId) {
     const { data, error } = await supabase.rpc('caisse_verifier_chaine', {
       p_etablissement_id: etablissementId, p_depuis: depuis,
     });
-    if (error) return { data: null, error: mapError(error, "Le contrôle n'a pas pu être lancé. Réessayez.") };
+    if (error) return { data: null, error: mapError(error, "Nous n’avons pas pu lancer le contrôle. Réessayez dans un instant.") };
     defauts.push(...(data?.defauts || []));
     if (data?.complet !== false || !data?.rang_suivant) {
       return { data: { ...data, defauts: defauts.slice(0, 20), ok: defauts.length === 0 }, error: null };
@@ -982,7 +983,7 @@ export async function listTicketsHistorique(etablissementId, { jour = null, nume
   if (numero != null) requete = requete.eq('numero', numero);
   else if (jour) requete = requete.eq('jour_exploitation', jour);
   const { data, error } = await requete;
-  if (error) return { data: null, error: mapError(error, 'Historique illisible. Réessayez.') };
+  if (error) return { data: null, error: mapError(error, 'Nous n’avons pas pu ouvrir votre historique. Réessayez dans un instant.') };
   return { data: data || [], error: null };
 }
 
@@ -993,7 +994,7 @@ export async function getTicketComplet(id) {
     .select('*, caisse_lignes(*), caisse_paiements(*), salle_tables(nom)')
     .eq('id', id)
     .maybeSingle();
-  if (error || !data) return { data: null, error: mapError(error || { message: 'caisse: ticket introuvable' }, 'Ticket illisible. Réessayez.') };
+  if (error || !data) return { data: null, error: mapError(error || { message: 'caisse: ticket introuvable' }, 'Nous n’avons pas pu afficher ce ticket. Réessayez dans un instant.') };
   const tri = (a, b) => String(a.created_at).localeCompare(String(b.created_at)) || String(a.id).localeCompare(String(b.id));
   // v9 : un paiement « terminal relié » porte sa transaction (marque, quatre
   // derniers chiffres, autorisation, remboursement). Lue seulement si le
@@ -1035,9 +1036,9 @@ export async function fusionnerTickets(sourceId, cibleId) {
     .from('caisse_lignes')
     .update({ ticket_id: cibleId })
     .eq('ticket_id', sourceId);
-  if (e1) return { error: mapError(e1, 'La fusion a échoué. Réessayez.') };
+  if (e1) return { error: mapError(e1, 'Nous n’avons pas pu réunir les tickets. Réessayez dans un instant.') };
   const { error: e2 } = await supabase.from('caisse_tickets').delete().eq('id', sourceId);
-  if (e2) return { error: mapError(e2, 'Lignes fusionnées, ancien ticket à supprimer à la main.') };
+  if (e2) return { error: mapError(e2, 'Les lignes ont été regroupées. Il vous reste à supprimer l’ancien ticket manuellement.') };
   return { error: null };
 }
 
@@ -1051,8 +1052,8 @@ export async function rapportDonnees(etablissementId, debut, fin) {
   });
   if (error) {
     const message = String(error.message || '') === 'caisse: periode de rapport invalide'
-      ? 'Période de rapport invalide.'
-      : mapError(error, 'Rapport illisible. Réessayez.');
+      ? 'Vérifiez les dates du rapport.'
+      : mapError(error, 'Nous n’avons pas pu ouvrir votre rapport. Réessayez dans un instant.');
     return { data: null, error: message };
   }
   return { data, error: null };
@@ -1069,6 +1070,6 @@ export async function clotureDuJour(etablissementId, jour) {
     .eq('jour_exploitation', jour)
     .is('complement_de', null)
     .maybeSingle();
-  if (error || !data) return { data: null, error: error ? mapError(error, 'Clôture illisible.') : null };
+  if (error || !data) return { data: null, error: error ? mapError(error, 'Nous n’avons pas pu lire cette clôture.') : null };
   return { data: { numero: data.numero, jour: data.jour_exploitation, netTtc: Number(data.totaux?.net?.ttc ?? 0) }, error: null };
 }

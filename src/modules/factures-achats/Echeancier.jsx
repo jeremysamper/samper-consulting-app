@@ -61,7 +61,7 @@ export default function Echeancier({ docs: docsLus, aujourdhui, onRegler }) {
         <h2 className="groupe-titre">
           {aRegler
             ? <><span>{aRegler}</span> <span>{pluriel(aRegler, 'facture à régler', 'factures à régler')}</span></>
-            : aucune ? 'Aucune facture enregistrée pour l\'instant.' : 'Toutes les factures sont réglées.'}
+            : aucune ? 'Aucune facture n’a été enregistrée pour l’instant.' : 'Toutes les factures sont réglées.'}
         </h2>
         <Btn variant={aRegler ? 'primary' : 'ghost'} onClick={onRegler}>Régler les factures</Btn>
       </div>
@@ -82,7 +82,7 @@ export default function Echeancier({ docs: docsLus, aujourdhui, onRegler }) {
 
       {aRegler > 0 && (
         <Precisions titre="Classement des factures">
-          <p>Factures non réglées, TVA comprise, par semaine d&apos;échéance. Une facture sans montant TVA comprise n&apos;est pas comptée.</p>
+          <p>Factures impayées par semaine d’échéance. Seules les factures avec un montant TTC sont comptées.</p>
         </Precisions>
       )}
     </section>

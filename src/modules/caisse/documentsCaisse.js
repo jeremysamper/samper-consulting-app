@@ -286,7 +286,7 @@ export async function construireCloture({ cloture, etablissement, reglages, bouc
 
   bloc('Moyens de paiement des ventes');
   (t.moyens || []).forEach((m) => p.paire(`${libelleMoyen(m)} (${m.nombre})`, chf(m.montant)));
-  if (Number(t.arrondis)) p.paire('dont écarts d\'arrondi aux 5 centimes', chf(t.arrondis), { gris: true });
+  if (Number(t.arrondis)) p.paire('dont écarts d’arrondi aux 5 centimes', chf(t.arrondis), { gris: true });
 
   // v9 : les cartes, par terminal relié d'un côté, saisies à la main de
   // l'autre. Le bloc n'existe que si un terminal relié a encaissé ou si un
@@ -302,13 +302,13 @@ export async function construireCloture({ cloture, etablissement, reglages, bouc
       const b = bouclementDe(x.terminal_id);
       if (b) {
         p.paire('Bouclement du terminal, saisi à la main', chf(b.montant), { gris: true });
-        p.paire('Écart, bouclement moins caisse', chf(ecartBouclement(x.net, b.montant)), { gris: true });
+        p.paire('Pour vérifier l’écart, soustrayez le montant en caisse du bouclement.', chf(ecartBouclement(x.net, b.montant)), { gris: true });
       }
     });
-    bouclesSeuls.forEach((b) => p.paire('Bouclement d\'un terminal sans carte ce jour, saisi à la main', chf(b.montant), { gris: true }));
+    bouclesSeuls.forEach((b) => p.paire('Bouclement d’un terminal sans carte ce jour, saisi à la main', chf(b.montant), { gris: true }));
     p.paire('Cartes par terminal relié', chf(c.relie?.net), { gras: true });
     p.paire(`Cartes saisies à la main, terminal non relié (${c.manuel?.nombre || 0})`, chf(c.manuel?.net));
-    if ((bouclements || []).length) p.texte('Le bouclement du terminal est saisi après la clôture : il n\'entre pas dans les totaux figés.', { taille: 8, gris: true });
+    if ((bouclements || []).length) p.texte('Le bouclement du terminal est saisi après la clôture : il n’entre pas dans les totaux figés.', { taille: 8, gris: true });
   }
 
   if ((t.services || []).length) {
@@ -319,7 +319,7 @@ export async function construireCloture({ cloture, etablissement, reglages, bouc
   bloc('Remises, offerts, pourboires');
   p.paire(`Remises (${nb(t.remises?.lignes, 'ligne', 'lignes')})`, chf(t.remises?.montant));
   p.paire(`Offerts (${nb(t.offerts?.lignes, 'ligne', 'lignes')}), valeur`, chf(t.offerts?.valeur));
-  p.paire('Pourboires saisis, hors chiffre d\'affaires', chf(t.pourboires?.total));
+  p.paire('Pourboires saisis, hors chiffre d’affaires', chf(t.pourboires?.total));
   (t.pourboires?.par_moyen || []).forEach((m) => p.paire(`dont ${libelleMoyen(m).toLowerCase()}`, chf(m.montant), { gris: true }));
   if (t.abandons?.tickets) p.paire(`Tickets abandonnés avant encaissement (${t.abandons.tickets}), lignes déjà envoyées`, chf(t.abandons.montant));
   if (t.ouverts?.tickets) p.paire(`Tickets encore ouverts à la clôture (${t.ouverts.tickets}), reportés au jour suivant`, chf(t.ouverts.montant));
@@ -341,7 +341,7 @@ export async function construireCloture({ cloture, etablissement, reglages, bouc
   // le bon se dépense). Une clôture figée avant le 19.11.2026 n'a pas la clé.
   const bc = t.bons_cadeaux || null;
   if (bc && (Number(bc.vendus?.nombre) || Number(bc.rendus?.nombre) || Number(bc.utilises?.nombre))) {
-    bloc("Bons cadeaux, hors chiffre d'affaires");
+    bloc("Bons cadeaux, hors chiffre d’affaires");
     p.paire(`${nb(bc.vendus?.nombre, 'bon vendu', 'bons vendus')}`, chf(bc.vendus?.montant), { gras: true });
     (bc.vendus?.moyens || []).forEach((m) => p.paire(`dont ${libelleMoyen(m).toLowerCase()}`, chf(m.montant), { gris: true }));
     if (Number(bc.rendus?.nombre)) {

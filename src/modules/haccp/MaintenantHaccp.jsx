@@ -118,7 +118,7 @@ export default function MaintenantHaccp({
     return (
       <section data-haccp-maintenant="" className="haccp-maintenant doux" style={{ minWidth: 0 }}>
         <Panneau style={st.panneau}>
-          <Encadre ton="alerte" titre="Impossible de lire les relevés" style={st.panneauTexte}>
+          <Encadre ton="alerte" titre="Nous n’avons pas pu récupérer vos relevés." style={st.panneauTexte}>
             <div style={st.panneauLigne}>Vérifiez le réseau, puis réessayez.</div>
           </Encadre>
           <Btn variant="ghost" disabled={reessaiEnCours} onClick={reessayer} style={st.panneauBouton}>
@@ -142,8 +142,8 @@ export default function MaintenantHaccp({
       // Le consultant règle les frigos par « Réglages », en tête de l'accueil :
       // la carte ne porte pas un second bouton vers la même section.
       <Carte ton="neutre">
-        <Titre>Aucun frigo enregistré</Titre>
-        {!isConsultant && <div style={st.ligne}>La direction les ajoute dans Réglages. Les étiquettes et les contrôles sont déjà disponibles.</div>}
+        <Titre>Vous n’avez pas encore enregistré de frigo. Vous pouvez en ajouter dans les réglages HACCP.</Titre>
+        {!isConsultant && <div style={st.ligne}>La direction peut les ajouter dans Réglages. Vous pouvez déjà utiliser les étiquettes et les contrôles.</div>}
       </Carte>
     );
   }
@@ -154,7 +154,7 @@ export default function MaintenantHaccp({
     return (
       <Carte ton="neutre" bouton={canWrite ? <Btn data-haccp-action="releve" style={st.geste} onClick={onReleve}>Faire un relevé</Btn> : null}>
         <Titre data-haccp-ferme="">{ferme}</Titre>
-        <div style={st.ligne}>Aucun relevé attendu aujourd&apos;hui.</div>
+        <div style={st.ligne}>Vous n’avez aucun relevé attendu aujourd’hui.</div>
       </Carte>
     );
   }
@@ -191,7 +191,7 @@ export default function MaintenantHaccp({
   const boutonHorsTournee = aRevoir.length
     ? boutonReleve('Relever de nouveau')
     : boutonReleve('Faire un relevé', false);
-  const lectureSeule = !canWrite && <div style={st.ligneDiscrete}>Seule l'équipe de cuisine note les relevés.</div>;
+  const lectureSeule = !canWrite && <div style={st.ligneDiscrete}>Seule l’équipe de cuisine note les relevés.</div>;
 
   // ─── Sans heures de relevé : toutes les zones, une fois par jour ───
   if (!etat.tournees.length) {
@@ -204,7 +204,7 @@ export default function MaintenantHaccp({
         pied={(
           <div className="haccp-tournees haccp-tournees--une detail">
             <div style={{ ...cs.tuile, ...st.tuile }}>
-              <span style={{ ...st.ligne, minWidth: 0 }}><N>{etat.zonesFaitesJour}</N> sur <N>{etat.totalZones}</N> frigos et appareils relevés aujourd'hui</span>
+              <span style={{ ...st.ligne, minWidth: 0 }}><N>{etat.zonesFaitesJour}</N> sur <N>{etat.totalZones}</N> frigos et appareils relevés aujourd’hui</span>
               <Anneau
                 part={etat.totalZones ? etat.zonesFaitesJour / etat.totalZones : 0}
                 couleur={aJour ? ENCRES.ok : ENCRES.neutre} piste="var(--carte-nuit-piste)"
@@ -213,7 +213,7 @@ export default function MaintenantHaccp({
           </div>
         )}
       >
-        <Titre ton={aJour ? tonAJour : 'neutre'} ok={aJour && coche} etat={!aJour ? <>À faire aujourd'hui</> : coche ? <>Fait</> : etatAJour}>Relevé des températures</Titre>
+        <Titre ton={aJour ? tonAJour : 'neutre'} ok={aJour && coche} etat={!aJour ? <>À faire aujourd’hui</> : coche ? <>Fait</> : etatAJour}>Relevé des températures</Titre>
         {lignesARevoir}
         {isConsultant && <div style={st.ligneDiscrete}>Choisissez les heures de relevé dans Réglages.</div>}
         {lectureSeule}
@@ -231,7 +231,7 @@ export default function MaintenantHaccp({
   const manquent = (t) => <Manquent manque={t.total - t.faites} total={t.total} />;
   const lignesManquees = manquees.map(t => (
     <div key={t.id} style={st.manque}>
-      <div style={st.ligneForte}>Pas fait aujourd'hui : relevé de <N>{t.heure}</N></div>
+      <div style={st.ligneForte}>Il vous reste à faire le relevé de <N>{t.heure}</N> aujourd’hui.</div>
       <div style={st.ligne}>{manquent(t)}</div>
     </div>
   ));

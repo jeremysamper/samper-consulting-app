@@ -85,13 +85,13 @@ test('confirmationAvant : rien pour une arrivée prévue', () => {
 test('textesConfirmation : chaque pointage, pour soi ou pour quelqu\'un d\'autre', () => {
   const arrivee = textesConfirmation({ type: 'arrivee' });
   assert.equal(arrivee.oui, 'Pointer mon arrivée');
-  assert.equal(arrivee.titre, 'Pointer votre arrivée ?');
+  assert.equal(arrivee.titre, 'Voulez-vous pointer votre arrivée ?');
   assert.equal(arrivee.rappel, null);
   assert.equal(textesConfirmation({ type: 'depart' }).oui, 'Pointer mon départ');
   assert.equal(textesConfirmation({ type: 'horsPlanning' }).oui, 'Pointer mon arrivée');
   assert.match(textesConfirmation({ type: 'horsPlanning' }).phrase, /hors planning/);
   assert.equal(textesConfirmation({ type: 'arrivee', pourMoi: false }).oui, 'Pointer son arrivée');
-  assert.equal(textesConfirmation({ type: 'depart', pourMoi: false }).titre, 'Pointer le départ de cette personne ?');
+  assert.equal(textesConfirmation({ type: 'depart', pourMoi: false }).titre, 'Voulez-vous pointer le départ de cette personne ?');
   // Les rappels du lot D restent dans la même fenêtre.
   assert.equal(textesConfirmation({ type: 'depart', rappel: { type: 'depart', heure: '17:58' } }).rappel, 'Vous avez pointé votre arrivée à');
   assert.equal(textesConfirmation({ type: 'horsPlanning', rappel: { type: 'horsPlanning', heure: '17:21' } }).rappel, 'Vous avez pointé votre départ à');

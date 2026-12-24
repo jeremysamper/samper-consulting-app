@@ -157,26 +157,26 @@ export default function ImportLauncher({
           } else if (result.recipes && result.recipes.length) {
             aggregated.push(...result.recipes);
           } else {
-            pasLu('aucune fiche trouvée.');
+            pasLu('Nous n’avons trouvé aucune fiche.');
           }
         } else if (kind === 'pdf') {
           const { parsePdf } = await import('./PdfImporter.js');
           const result = await parsePdf(await file.arrayBuffer());
           if (result.scanned) pasLu('PDF scanné, sans texte à lire.');
           else if (result.recipes && result.recipes.length) aggregated.push(...result.recipes);
-          else pasLu('aucune fiche trouvée.');
+          else pasLu('Nous n’avons trouvé aucune fiche.');
         } else if (kind === 'photo' && iaPermise) {
           const { ocrRecipe } = await import('../../../services/aiService.js');
           const result = await ocrRecipe(file);
           if (result.recipes && result.recipes.length) aggregated.push(...result.recipes);
-          else pasLu('aucune fiche trouvée sur la photo.');
+          else pasLu('Nous n’avons trouvé aucune fiche sur la photo.');
         } else if (kind === 'photo') {
           pasLu('les photos ne sont pas lues ici. Remplissez le modèle Excel.');
         } else {
-          pasLu('ce format ne se lit pas ici. Utilisez le modèle Excel.');
+          pasLu('Vous ne pouvez pas ouvrir ce format ici. Utilisez le modèle Excel.');
         }
       } catch (err) {
-        pasLu(messageErreur(err, 'import des recettes', 'fichier illisible.'));
+        pasLu(messageErreur(err, 'import des recettes', 'Nous n’avons pas pu lire ce fichier.'));
       }
     }
 
@@ -193,7 +193,7 @@ export default function ImportLauncher({
       setRecipes(marquerDoublons(aggregated));
       setStep('preview');
     } else {
-      setParseError(notes.length ? '' : 'Aucune fiche trouvée.');
+      setParseError(notes.length ? '' : 'Nous n’avons trouvé aucune fiche.');
     }
   };
 
@@ -219,11 +219,11 @@ export default function ImportLauncher({
     }
     try {
       const built = buildFromMapping(mappingData.rows, mappingData.headerRowIndex, mapping);
-      if (!built.length) { setParseError('Aucune fiche construite avec ces colonnes.'); return; }
+      if (!built.length) { setParseError('Nous n’avons pas pu créer de fiche à partir de ces colonnes.'); return; }
       setRecipes(marquerDoublons(built));
       setStep('preview');
     } catch (err) {
-      setParseError('Colonnes invalides. ' + messageErreur(err, 'import des recettes'));
+      setParseError(`Vérifiez les colonnes de votre fichier. ${messageErreur(err, 'import des recettes')}`);
     }
   };
 
@@ -266,7 +266,7 @@ export default function ImportLauncher({
           if (res.value.raison) aReprendre.push({ nom, raison: res.value.raison });
         } else {
           console.error('[import recette]', res.reason);
-          aReprendre.push({ nom, raison: messageErreur(res.reason, 'import des recettes', 'fiche non créée.') });
+          aReprendre.push({ nom, raison: messageErreur(res.reason, 'import des recettes', 'Nous n’avons pas pu créer la fiche.') });
         }
       });
       setProgress({ done, total: list.length, imported, ranges });
@@ -278,13 +278,13 @@ export default function ImportLauncher({
       if (!ouvert.current) notify(imported > 1 ? `${imported} fiches importées.` : 'Une fiche importée.', aReprendre.length ? 'warning' : 'success');
       if (onImported) onImported();
     } else if (!ouvert.current) {
-      notify('Aucune fiche importée.', 'error');
+      notify('Nous n’avons importé aucune fiche.', 'error');
     }
   };
 
   const aImporter = recipes.filter(r => r._selected !== false && isRecipeValid(r));
   const importAllValid = () => {
-    if (!aImporter.length) { notify('Aucune fiche valide cochée.', 'warning'); return; }
+    if (!aImporter.length) { notify('Cochez une fiche valide pour continuer.', 'warning'); return; }
     runImport(aImporter);
   };
 
@@ -293,7 +293,7 @@ export default function ImportLauncher({
       const { telechargerModeleFiches } = await import('./modeleFiches.js');
       await telechargerModeleFiches();
     } catch (err) {
-      notify('Téléchargement impossible. ' + messageErreur(err, 'import des recettes'), 'error');
+      notify(`Nous n’avons pas pu télécharger le fichier. ${messageErreur(err, 'import des recettes')}`, 'error');
     }
   };
 
@@ -343,7 +343,7 @@ export default function ImportLauncher({
       {step === 'choose' && (
         <>
           <p className="phrase" style={{ paddingTop: 0 }}>
-            Dans le modèle : le nom de la fiche une seule fois, puis une ligne par ingrédient et par étape. Plusieurs fichiers possibles.
+            Écrivez le nom de la fiche une seule fois. Prévoyez une ligne par ingrédient et par étape.
           </p>
           <input
             ref={fileInputRef}
@@ -382,7 +382,7 @@ export default function ImportLauncher({
 
       {step === 'mapping' && mappingData && (
         <>
-          <p className="phrase" style={{ paddingTop: 0 }}>Colonnes non reconnues. Indiquez où se trouve chaque information.</p>
+          <p className="phrase" style={{ paddingTop: 0 }}>Nous n’avons pas reconnu les colonnes. Pouvez-vous nous indiquer où trouver chaque information ?</p>
           <div className="dep-colonnes">
             {Object.entries(FIELD_LABELS).map(([field, label]) => (
               <label key={field} style={fst.section}>
@@ -425,7 +425,7 @@ export default function ImportLauncher({
             </div>
             <p className="phrase">
               {carte
-                ? 'Chaque fiche arrive en brouillon et crée un plat sur cette carte.'
+                ? 'Chaque fiche arrive en brouillon et crée un plat sur votre carte.'
                 : 'Fiches importées en brouillon, à rattacher ensuite à des plats.'}
             </p>
             <NonLus lignes={fileNotes} />
@@ -439,7 +439,7 @@ export default function ImportLauncher({
           <Anneau part={progress.total ? progress.done / progress.total : 0} taille={56} />
           <span>
             <N>{progress.done}</N> <span>sur</span> <N>{progress.total}</N> <span>{progress.total > 1 ? 'fiches' : 'fiche'}</span>
-            <span className="rangee-detail">Vous pouvez fermer cette fenêtre : l'import continue.</span>
+            <span className="rangee-detail">Vous pouvez fermer cette fenêtre : l’import continue.</span>
           </span>
         </div>
       )}
@@ -449,7 +449,7 @@ export default function ImportLauncher({
           <p className="phrase" role="status" style={{ paddingTop: 0 }}>
             <N>{progress.imported}</N> <span>{progress.imported > 1 ? 'fiches importées' : 'fiche importée'}</span>
             {carte && progress.ranges > 0 && <>, <span>dont</span> <N>{progress.ranges}</N> <span>{progress.ranges > 1 ? 'rangées dans' : 'rangée dans'}</span> <N>{carte.nom}</N></>}.
-            {cancelRef.current && <> <span>Vous avez arrêté l'import en route.</span></>}
+            {cancelRef.current && <> <span>Vous avez arrêté l’import en route.</span></>}
           </p>
           {echecs.length > 0 && (
             <div>

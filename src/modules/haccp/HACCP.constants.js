@@ -77,7 +77,7 @@ export const CRENEAUX_PRESETS = [
   {
     id: 'simple',
     label: 'Service unique',
-    sub: 'Un seul shift : tournée d\'ouverture et tournée de fermeture',
+    sub: 'Un seul shift : tournée d’ouverture et tournée de fermeture',
     creneaux: [
       { label: 'Ouverture', heure: '06:30' },
       { label: 'Fermeture', heure: '15:00' },

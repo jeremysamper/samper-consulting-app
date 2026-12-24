@@ -53,7 +53,7 @@ function FenetreDemande({ userId, aujourdhui, lignes, onDemander, onClose }) {
     <Fenetre
       id="planning-demande-conge"
       titre="Demander un congé"
-      sousTitre="Réponse donnée par le responsable du planning."
+      sousTitre="Le responsable du planning a répondu à votre demande."
       onClose={onClose}
       pied={(
         <>
@@ -107,11 +107,11 @@ export default function MesConges({ userId, aujourdhui, lignes = [], onDemander,
   const miennes = mesDemandes({ lignes, userId, aujourdhui });
 
   async function retirer(a) {
-    if (!confirmLegacy(`Retirer votre demande (${metaMotif(a.motif).label.toLowerCase()}, ${periodeAbsence(a)}) ?`)) return;
+    if (!confirmLegacy(`Voulez-vous retirer votre demande (${metaMotif(a.motif).label.toLowerCase()}, ${periodeAbsence(a)}) ?`)) return;
     setRetrait(a.id);
     try {
       const { error } = await onRetirer(a.id);
-      notify(error || 'Demande retirée.', error ? 'error' : 'success');
+      notify(error || 'Votre demande a été retirée.', error ? 'error' : 'success');
     } finally {
       setRetrait(null);
     }
@@ -124,7 +124,7 @@ export default function MesConges({ userId, aujourdhui, lignes = [], onDemander,
           <Btn onClick={() => setOuvert(true)} style={st.demander}>Demander un congé</Btn>
         </div>
         {miennes.length === 0 ? (
-          <div style={st.vide}>Aucune demande en cours.</div>
+          <div style={st.vide}>Vous n’avez aucune demande en cours.</div>
         ) : (
           <div className="mh-liste">
             {miennes.map((a) => (

@@ -50,8 +50,8 @@ export async function evalReservation(
     shouldFire: true,
     title: `${count} réservation${s ? 's' : ''} non confirmée${s ? 's' : ''}`,
     message:
-      `${count} réservation${s ? 's sont' : ' est'} en attente de confirmation ` +
-      `depuis plus de ${delay_hours}h.`,
+      `${count} réservation${s ? 's attendent' : ' attend'} votre confirmation ` +
+      `depuis plus de ${delay_hours} h.`,
     linkModule: 'previsions',
   };
 }

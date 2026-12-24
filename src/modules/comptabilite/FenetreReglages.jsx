@@ -37,7 +37,7 @@ export default function FenetreReglages({ etabId, userId, reglages, absente, onC
     try {
       const { error } = await enregistrerReglages(etabId, { methodeTva: f.methodeTva, tauxTdfn: tdfn, chargesSocialesPct: charges, coutHoraireMoyen: cout }, userId);
       if (error) { notify(error, 'error'); return; }
-      notify('Réglages enregistrés.', 'success');
+      notify('Vos réglages ont été enregistrés.', 'success');
       onEnregistre?.();
       onClose();
     } finally {
@@ -81,7 +81,7 @@ export default function FenetreReglages({ etabId, userId, reglages, absente, onC
             </div>
           )}
           <div style={st.bloc}>
-            <label htmlFor="compta-charges-sociales" style={fs.label}>Charges sociales de l'employeur (%)</label>
+            <label htmlFor="compta-charges-sociales" style={fs.label}>Charges sociales de l’employeur (%)</label>
             <input id="compta-charges-sociales" style={fs.champ} inputMode="decimal" autoComplete="off" value={f.chargesSocialesPct} onChange={e => set('chargesSocialesPct', e.target.value)} />
             <span style={fs.remarque}>Estimation prudente ; votre fiduciaire connaît le taux exact.</span>
           </div>

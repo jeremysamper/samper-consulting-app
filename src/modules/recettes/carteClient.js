@@ -22,17 +22,17 @@ import { slug } from '../../utils/recettePdfData.js';
 export const TITRE_TABLEAU = 'Allergènes';
 export const PREFIXE_ALLERGENES = 'Allergènes : ';
 // Plat sans fiche sur la carte : jamais une ligne vide, qui se lirait « aucun ».
-export const MENTION_SANS_FICHE_CARTE = 'Allergènes : demandez à l\'équipe.';
+export const MENTION_SANS_FICHE_CARTE = 'Allergènes : demandez à l’équipe.';
 // Plat sans fiche dans le tableau, à la place des cases.
-export const MENTION_SANS_FICHE_TABLEAU = 'Allergènes non renseignés : demandez à l\'équipe.';
+export const MENTION_SANS_FICHE_TABLEAU = 'Allergènes non renseignés : demandez à l’équipe.';
 // Phrase posée une fois sous la dernière catégorie de la carte.
 export const PHRASE_ALLERGIES_CARTE = 'Pour toute allergie ou intolérance, adressez-vous à notre équipe avant de commander.';
 export const MENTION_PRIX = 'Prix en CHF.';
 export const COLONNE_AUTRES = 'Autres mentions';
 // Légende sous le tableau des allergènes.
 export const LEGENDE_TABLEAU = [
-  'Une ligne sans marque : aucun allergène déclaré sur les fiches de la maison.',
-  'Document établi d\'après les fiches recettes. Pour toute allergie ou intolérance, adressez-vous à notre équipe.',
+  'Une ligne sans marque signifie qu’aucun allergène n’est indiqué sur la fiche recette.',
+  'Ce document reprend nos fiches recettes. En cas d’allergie ou d’intolérance, parlez-en à notre équipe.',
 ];
 
 // Montant sur deux décimales, point décimal (« 46.00 », l'usage des cartes

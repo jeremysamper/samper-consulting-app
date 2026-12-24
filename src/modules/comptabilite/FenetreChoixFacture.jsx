@@ -44,7 +44,7 @@ export default function FenetreChoixFacture({ ligne, docs, lignes, enCours, onCh
         </>
       )}
     >
-      {!proches.length ? <p style={fs.apercu}>Aucune facture à rapprocher.</p> : (
+      {!proches.length ? <p style={fs.apercu}>Vous n’avez aucune facture à rapprocher.</p> : (
         <>
           <Options
             nom="Factures" valeur={choix} onChange={setChoix}

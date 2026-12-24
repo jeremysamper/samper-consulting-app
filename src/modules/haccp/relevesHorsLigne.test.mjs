@@ -103,7 +103,7 @@ test('rejouerFile : doublon ignoré par la base, retiré sans avis', async () =>
 
 test('phrases', () => {
   assert.equal(phraseAttente(1), '1 relevé attend le réseau. Il partira seul.');
-  assert.equal(phraseAttente(3), '3 relevés attendent le réseau. Ils partiront seuls.');
+  assert.equal(phraseAttente(3), 'Vous êtes hors ligne. Vos 3 relevés seront envoyés automatiquement au retour de la connexion.');
   assert.equal(phraseGardes(1, '14:02'), '1 relevé gardé sur cet appareil à 14:02. Il partira au retour du réseau.');
   assert.equal(phraseGardes(3, '14:02'), '3 relevés gardés sur cet appareil à 14:02. Ils partiront au retour du réseau.');
   const p = phraseRefus(el('a', 1));

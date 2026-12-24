@@ -149,14 +149,14 @@ export default function MessagerieBarre({ user, open, onOpenChange, unread = 0, 
       });
       composerRef.current?.focus();
     } catch (err) {
-      notifyLegacy('Message non envoyé. ' + messageErreur(err, 'messages'), 'error');
+      notifyLegacy(`Nous n’avons pas pu envoyer le message. ${messageErreur(err, 'messages')}`, 'error');
     } finally { setSending(false); }
   };
 
   const liste = (
     <div style={{ ...sm.liste, padding: 6 }}>
       {!charge && <div style={sm.vide}>Chargement…</div>}
-      {charge && contacts.length === 0 && <div style={sm.vide}>Aucun contact disponible.</div>}
+      {charge && contacts.length === 0 && <div style={sm.vide}>Vous n’avez aucun contact disponible.</div>}
       {contacts.map(({ id, profile, last, unread: nonLus }) => (
         <LignePersonne
           key={id}

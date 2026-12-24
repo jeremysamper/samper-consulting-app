@@ -53,7 +53,7 @@ export default function ChoixEtiquette({ recettes, chargement, onChoisir }) {
       ))}
       {visibles.length === 0 && (
         <p className="phrase">
-          {chargement || (match.active ? 'Aucune préparation ne correspond.' : 'Aucune préparation pour cet établissement.')}
+          {chargement || (match.active ? 'Nous n’avons trouvé aucune préparation correspondant à votre recherche.' : 'Vous n’avez pas encore de préparation pour cet établissement.')}
         </p>
       )}
     </div>

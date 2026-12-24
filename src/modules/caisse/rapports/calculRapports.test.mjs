@@ -325,7 +325,7 @@ test('jour non clôturé : provisoire partout, hors de la sortie comptable, sans
   assert.equal(periodeComplete(r), false);
   const feuilles = feuillesRapport(r);
   assert.ok(feuilles[0].rangs.some((x) => String(x.cellules[2] || '').startsWith('provisoire')));
-  assert.ok(feuilles[0].rangs.some((x) => String(x.cellules[0] || '').startsWith('Rapport provisoire : 1 jour n\'est pas clôturé (04.11.2026)')));
+  assert.ok(feuilles[0].rangs.some((x) => String(x.cellules[0] || '').startsWith('Rapport provisoire : 1 jour n’est pas clôturé (04.11.2026)')));
   assert.equal(feuilles.find((f) => f.id === 'services').rangs.filter((x) => x.cellules[7] === 'provisoire').length, 2);
   // Dossier fiduciaire : seul le mardi, clôturé, y entre.
   const dossier = feuillesDossier({ donnees: d, rapport: r });
@@ -421,7 +421,7 @@ test('classeur Excel du rapport : rechargé, mêmes montants que le rapport', ()
     ['Synthèse', 'Moyens de paiement', 'Plats vendus', 'Services', 'Heures', 'Personnes', 'Journal des écarts', 'Clients']);
   const synthese = cellules(strFromU8(zip['xl/worksheets/sheet1.xml']));
   assert.equal(synthese.A1, 'Synthèse : Caisse, du 3 au 4 novembre 2026');
-  assert.equal(valeurDe(synthese, 'Chiffre d\'affaires TVA comprise'), r.synthese.ttc);
+  assert.equal(valeurDe(synthese, 'Chiffre d’affaires TVA comprise'), r.synthese.ttc);
   assert.equal(valeurDe(synthese, 'Chiffre d\'affaires hors TVA'), 442.61);
   assert.equal(valeurDe(synthese, 'TVA'), 32.27);
   assert.equal(valeurDe(synthese, '   dont 8,1 %'), 399.88);
@@ -458,7 +458,7 @@ test('CSV du rapport : rechargés, conventions fr_CH, mêmes montants', () => {
   const services = lignesCsv(texteBrut(zip['services.csv']));
   assert.deepEqual(services[3], ['04.11.2026', 'Midi', '1.00', '1.00', '0.00', '-48.00', '50.00', 'clôturé']);
   const synthese = lignesCsv(texteBrut(zip['synthese.csv']));
-  assert.equal(synthese.find((l) => l[0] === 'Chiffre d\'affaires TVA comprise')[1], '474.88');
+  assert.equal(synthese.find((l) => l[0] === 'Chiffre d’affaires TVA comprise')[1], '474.88');
   // Le CSV d'un seul rapport est le même fichier.
   assert.equal(csvRapport(r, 'plats'), texteBrut(zip['plats-vendus.csv']));
   assert.equal(csvRapport(r, 'inconnu'), null);
@@ -709,11 +709,11 @@ test('bons cadeaux : une feuille dans l\'export et dans le dossier, une règle e
   assert.ok(feuillesDossier({ donnees, rapport: r }).some((x) => x.fichier === 'bons-cadeaux.csv'));
   const texte = texteLisezMoi({ rapport: r, etablissement: 'Maison', date: new Date('2026-11-19T10:00:00Z') });
   assert.match(texte, /bons-cadeaux\.csv/);
-  assert.match(texte, /Trois points ne sont pas confirmés/);
+  assert.match(texte, /ne confirment pas ces trois points/);
   // Sans bon, le dossier ne change pas.
   const sans = rapportCaisse(jeuEssai(), { type: 'libre', debut: J1, fin: J2 });
   assert.equal(feuillesRapport(sans).some((x) => x.id === 'bons'), false);
-  assert.match(texteLisezMoi({ rapport: sans, etablissement: 'Maison', date: new Date('2026-11-19T10:00:00Z') }), /Deux points ne sont pas confirmés/);
+  assert.match(texteLisezMoi({ rapport: sans, etablissement: 'Maison', date: new Date('2026-11-19T10:00:00Z') }), /ne confirment pas ces deux points/);
 });
 
 const optFormat = (id, valeur) => [{ type: 'format', id, valeur }];

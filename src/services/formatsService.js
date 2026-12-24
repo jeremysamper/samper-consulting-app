@@ -12,8 +12,8 @@ function message(error, fallback) {
   console.error('[formatsService]', error);
   if (error.code === '23505') return 'Deux formats portent le même nom. Changez-en un.';
   if (error.code === '23514') return 'Un format a un nom trop long ou un prix nul.';
-  if (error.code === '42501') return "Vous n'avez pas les droits pour cette action.";
-  return fallback || "Les formats n'ont pas été enregistrés. Réessayez.";
+  if (error.code === '42501') return "Vous n’avez pas les droits pour cette action.";
+  return fallback || "Les formats n’ont pas été enregistrés. Réessayez dans un instant.";
 }
 
 // Tous les formats de l'établissement, rangés par plat, ordre puis libellé.
@@ -25,7 +25,7 @@ export async function listFormats(etablissementId) {
     .order('plat_id', { ascending: true })
     .order('ordre', { ascending: true })
     .order('libelle', { ascending: true });
-  if (error) return { data: null, error: message(error, 'Les formats des boissons ne se sont pas chargés.') };
+  if (error) return { data: null, error: message(error, 'Nous n’avons pas pu charger les formats de vos boissons.') };
   return { data: data || [], error: null };
 }
 

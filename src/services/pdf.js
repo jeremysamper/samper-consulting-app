@@ -275,7 +275,7 @@ export const pdfUtils = {
         logging: false,
       });
       if (!canvas || canvas.width === 0 || canvas.height === 0) {
-        throw new Error('L\'export n\'a rien trouvé à mettre sur la page. Affichez ce que vous voulez exporter, puis réessayez.');
+        throw new Error('L’export n’a rien trouvé à mettre sur la page. Affichez ce que vous voulez exporter, puis réessayez.');
       }
       return canvas;
     };
@@ -349,7 +349,7 @@ export const pdfUtils = {
       // nouvelle passe html2canvas : la voie rapide le reste.
       const canvas = await capturer(0, hauteurCss);
       if (estVide(canvas)) {
-        throw new Error('La capture est ressortie vide : la zone à exporter n’a rien de visible, ou le cadrage de la capture est faux.');
+        throw new Error('Capture vide. Vérifiez le cadrage et le contenu visible dans la zone à exporter.');
       }
       const echelle = canvas.width / largeurCss;
       bandes.forEach(([debut, hauteur], p) => {
@@ -372,7 +372,7 @@ export const pdfUtils = {
       if (hauteur < 1) break; // reliquat sous le pixel : pas de page vide
       const canvas = await capturer(debut, hauteur, ECHELLE_PAGINEE);
       if (p === 0 && estVide(canvas)) {
-        throw new Error('La capture est ressortie vide : la zone à exporter n’a rien de visible, ou le cadrage de la capture est faux.');
+        throw new Error('Capture vide. Vérifiez le cadrage et le contenu visible dans la zone à exporter.');
       }
       if (p > 0) pdf.addPage();
       poser(canvas, margin, (canvas.height * imgWidth) / canvas.width);
@@ -825,7 +825,7 @@ export const pdfUtils = {
   printElement(elementId, title = 'Document', options = {}) {
     const element = document.getElementById(elementId);
     if (!element) {
-      notifyLegacy('Zone à imprimer introuvable : ' + elementId, 'error');
+      notifyLegacy(`Nous n’avons pas retrouvé cette zone à imprimer : ${elementId}.`, 'error');
       return;
     }
 
@@ -834,7 +834,7 @@ export const pdfUtils = {
     const noBrand = !!options.noBrandHeader;
     const noHeader = !!options.noHeader;
     const printWindow = getBrowserWindow()?.open('', '_blank', 'width=1100,height=900');
-    if (!printWindow) { notifyLegacy('Impossible d’ouvrir la fenêtre d’impression.', 'error'); return; }
+    if (!printWindow) { notifyLegacy('Nous n’avons pas pu ouvrir la fenêtre d’impression.', 'error'); return; }
     const clone = this._prepareClone(element);
 
     // noHeader = aucun en-tête du tout (le contenu cloné parle de lui-même)
@@ -877,7 +877,7 @@ export const pdfUtils = {
   // ── EXPORT PDF
   async exportElementToPdf(elementId, fileName = 'document.pdf', options = {}) {
     const element = document.getElementById(elementId);
-    if (!element) { notifyLegacy('Zone à exporter introuvable : ' + elementId, 'error'); return; }
+    if (!element) { notifyLegacy(`Nous n’avons pas retrouvé cette zone à exporter : ${elementId}.`, 'error'); return; }
 
     const title = options.title || fileName.replace(/\.pdf$/i, '').replace(/[-_]/g, ' ');
     const etab = options.etablissement || this._getCurrentEtablissement();
@@ -903,7 +903,7 @@ export const pdfUtils = {
       pdf.save(fileName);
     } catch (err) {
       console.error('[pdf exportElementToPdf]', err);
-      notifyLegacy('Export PDF échoué : ' + (err?.message || 'erreur inconnue'), 'error');
+      notifyLegacy('Export PDF échoué : ' + (err?.message || 'Une erreur est survenue. Nous n’avons pas pu en identifier la cause.'), 'error');
       throw err;
     } finally {
       try { document.body.removeChild(container); } catch (e) { /* déjà retiré */ }
@@ -913,7 +913,7 @@ export const pdfUtils = {
   // ── EXPORT PDF en Blob (pour upload programmatique)
   async elementToBlobPDF(elementId, options = {}) {
     const element = document.getElementById(elementId);
-    if (!element) throw new Error('Zone à exporter introuvable : ' + elementId);
+    if (!element) throw new Error(`Nous n’avons pas retrouvé cette zone à exporter : ${elementId}.`);
 
     const title = options.title || 'Document';
     const etab = options.etablissement || this._getCurrentEtablissement();
@@ -1261,7 +1261,7 @@ export const pdfUtils = {
       return doc;
     } catch (err) {
       console.error('[pdf exportRecettePdf]', err);
-      notifyLegacy('Export PDF échoué : ' + (err?.message || 'erreur inconnue'), 'error');
+      notifyLegacy('Export PDF échoué : ' + (err?.message || 'Une erreur est survenue. Nous n’avons pas pu en identifier la cause.'), 'error');
       throw err;
     }
   },
@@ -1271,7 +1271,7 @@ export const pdfUtils = {
   async exportRecettesPdf(recettes, options = {}) {
     try {
       const list = (recettes || []).filter(Boolean);
-      if (!list.length) { notifyLegacy('Aucune fiche à exporter.', 'warning'); return null; }
+      if (!list.length) { notifyLegacy('Vous n’avez aucune fiche à exporter.', 'warning'); return null; }
       const jsPDF = await this._loadJsPdf();
       const etab = options.etablissement || this._getCurrentEtablissement();
       const logoDataUrl = options.logoDataUrl !== undefined
@@ -1293,7 +1293,7 @@ export const pdfUtils = {
       return doc;
     } catch (err) {
       console.error('[pdf exportRecettesPdf]', err);
-      notifyLegacy('Export PDF échoué : ' + (err?.message || 'erreur inconnue'), 'error');
+      notifyLegacy('Export PDF échoué : ' + (err?.message || 'Une erreur est survenue. Nous n’avons pas pu en identifier la cause.'), 'error');
       throw err;
     }
   },
@@ -1322,7 +1322,7 @@ export const pdfUtils = {
   async exportEtiquettesDlcPdf(etiquettes, options = {}) {
     try {
       const list = (etiquettes || []).filter(e => e && Array.isArray(e.lignes) && e.lignes.length);
-      if (!list.length) { notifyLegacy('Aucune étiquette à générer.', 'warning'); return null; }
+      if (!list.length) { notifyLegacy('Vous n’avez aucune étiquette à générer.', 'warning'); return null; }
       const jsPDF = await this._loadJsPdf();
       const { doc } = this._dessinerLotEtiquettes(jsPDF, list, options);
       const filename = options.filename || 'etiquettes-dlc.pdf';
@@ -1371,7 +1371,7 @@ export const pdfUtils = {
       return { doc, url, ouvert };
     } catch (err) {
       console.error('[pdf exportEtiquettesDlcPdf]', err);
-      notifyLegacy('Génération des étiquettes échouée : ' + (err?.message || 'erreur inconnue'), 'error');
+      notifyLegacy('Génération des étiquettes échouée : ' + (err?.message || 'Une erreur est survenue. Nous n’avons pas pu en identifier la cause.'), 'error');
       throw err;
     }
   },
@@ -1799,7 +1799,7 @@ export const pdfUtils = {
       return doc;
     } catch (err) {
       console.error('[pdf exportNoteSejourPdf]', err);
-      notifyLegacy('Export PDF échoué : ' + (err?.message || 'erreur inconnue'), 'error');
+      notifyLegacy('Export PDF échoué : ' + (err?.message || 'Une erreur est survenue. Nous n’avons pas pu en identifier la cause.'), 'error');
       throw err;
     }
   },
@@ -1834,7 +1834,7 @@ export const pdfUtils = {
     const lignes = Array.isArray(payload.lignes) ? payload.lignes : [];
     if (!lignes.length) {
       setBrandFont(doc, 'data'); doc.setFontSize(BRAND.size.body); doc.setTextColor(...PDF.stone);
-      doc.text('Aucune ligne sur cette note.', M + 2.5, y + 2);
+      doc.text('Vous n’avez aucune ligne sur cette note.', M + 2.5, y + 2);
       y += 8;
     }
     lignes.forEach((l, index) => {
@@ -1870,7 +1870,7 @@ export const pdfUtils = {
     });
     if (payload.tva != null && payload.tvaTaux) {
       setBrandFont(doc, 'data'); doc.setFontSize(BRAND.size.note); doc.setTextColor(...PDF.stone);
-      this._texteDroite(doc, `dont TVA ${String(payload.tvaTaux).replace('.', ',')} % sur l'hébergement : CHF ${chf(payload.tva)} (taxes non soumises)`, colMont, y);
+      this._texteDroite(doc, `dont TVA ${String(payload.tvaTaux).replace('.', ',')} % sur l’hébergement : CHF ${chf(payload.tva)} (taxes non soumises)`, colMont, y);
       y += 6;
     }
     if (payload.mention) {
@@ -1919,7 +1919,7 @@ export const pdfUtils = {
       return doc;
     } catch (err) {
       console.error('[pdf exportDocumentGroupePdf]', err);
-      notifyLegacy('Export PDF échoué : ' + (err?.message || 'erreur inconnue'), 'error');
+      notifyLegacy('Export PDF échoué : ' + (err?.message || 'Une erreur est survenue. Nous n’avons pas pu en identifier la cause.'), 'error');
       throw err;
     }
   },
@@ -1988,7 +1988,7 @@ export const pdfUtils = {
     const lignes = Array.isArray(payload.lignes) ? payload.lignes : [];
     if (!lignes.length) {
       setBrandFont(doc, 'data'); doc.setFontSize(BRAND.size.body); doc.setTextColor(...PDF.stone);
-      doc.text('Aucune ligne.', colLib, y + 2);
+      doc.text('Vous n’avez aucune ligne.', colLib, y + 2);
       y += 8;
     }
     lignes.forEach((l, index) => {
@@ -2029,7 +2029,7 @@ export const pdfUtils = {
       lignesTotaux.push(['Reste à payer', payload.reste, true]);
     }
     const tvaLignes = ht
-      ? ['Prix hors taxes.', ...(Number(payload.ecart) ? [`Écart d'arrondi de TVA : ${Number(payload.ecart).toFixed(2)}`] : []),
+      ? ['Prix hors taxes.', ...(Number(payload.ecart) ? [`Écart d’arrondi de TVA : ${Number(payload.ecart).toFixed(2)}`] : []),
         ...(payload.assujettiTva === false ? ['Non assujetti à la TVA.'] : [])]
       : payload.assujettiTva === false
         ? ['Non assujetti à la TVA.']
@@ -2137,7 +2137,7 @@ export const pdfUtils = {
       y += 4;
       corps();
       ensureSpace(LINE_H + 2);
-      doc.text(txt("Le détail de chaque variante suit, chacune à partir d'une nouvelle page."), M, y);
+      doc.text(txt("Le détail de chaque variante suit, chacune à partir d’une nouvelle page."), M, y);
       return;
     }
 
@@ -2197,7 +2197,7 @@ export const pdfUtils = {
     const categories = Array.isArray(p.categories) ? p.categories : [];
     if (!categories.length) {
       corps(BRAND.size.body, PDF.stone);
-      doc.text('Aucune ligne.', colLib, y + 2);
+      doc.text('Vous n’avez aucune ligne.', colLib, y + 2);
       y += 8;
     }
     categories.forEach((cat) => {
@@ -2363,7 +2363,7 @@ export const pdfUtils = {
       return doc;
     } catch (err) {
       console.error('[pdf exportFichePolicePdf]', err);
-      notifyLegacy('Export PDF échoué : ' + (err?.message || 'erreur inconnue'), 'error');
+      notifyLegacy('Export PDF échoué : ' + (err?.message || 'Une erreur est survenue. Nous n’avons pas pu en identifier la cause.'), 'error');
       throw err;
     }
   },
@@ -2378,7 +2378,7 @@ export const pdfUtils = {
     occupants.forEach((o, index) => {
       if (index > 0) doc.addPage();
       let y = this._enTeteDocument(doc, {
-        titre: "Bulletin d'arrivée",
+        titre: "Bulletin d’arrivée",
         sousTitre: payload.commune ? `Registre des nuitées, commune de ${pdfSafeText(String(payload.commune))}` : 'Registre des nuitées',
         meta: `du ${fr(o.arrivee || payload.arrivee)} au ${fr(o.depart || payload.depart)}${payload.chambre ? `, chambre ${payload.chambre}` : ''}`,
         etablissement: etabName,
@@ -2414,7 +2414,7 @@ export const pdfUtils = {
       doc.line(M + contentW / 2 + 6, y + 12, M + contentW, y + 12);
       y += 20;
       setBrandFont(doc, 'data'); doc.setFontSize(BRAND.size.note); doc.setTextColor(...PDF.stone);
-      const mention = "Données relevées au titre de la loi sur l'hébergement, la restauration et le commerce de détail de boissons alcoolisées (LHR, RS 935.1) ; conservées le temps prescrit, communiquées à la police sur demande, jamais utilisées à d'autres fins.";
+      const mention = "Ce relevé répond aux exigences de la LHR (RS 935.1). Cette loi concerne l’hébergement, la restauration et le commerce de détail de boissons alcoolisées. Les données sont conservées pendant la durée légale et transmises à la police sur demande. Elles ne servent à aucune autre fin.";
       doc.splitTextToSize(mention, contentW).forEach((t) => { doc.text(t, M, y); y += 3.8; });
     });
   },
@@ -2435,7 +2435,7 @@ export const pdfUtils = {
       return doc;
     } catch (err) {
       console.error('[pdf exportDecompteTaxeSejourPdf]', err);
-      notifyLegacy('Export PDF échoué : ' + (err?.message || 'erreur inconnue'), 'error');
+      notifyLegacy('Export PDF échoué : ' + (err?.message || 'Une erreur est survenue. Nous n’avons pas pu en identifier la cause.'), 'error');
       throw err;
     }
   },
@@ -2529,8 +2529,8 @@ export const pdfUtils = {
     const nbSans = d.sansInscrit?.sejours || 0;
     if (nbSans > 0) {
       remarques.push(nbSans > 1
-        ? `${nbSans} séjours n'ont aucune personne inscrite au registre. Leurs nuitées sont comptées d'après le nombre de personnes du séjour.`
-        : "1 séjour n'a aucune personne inscrite au registre. Ses nuitées sont comptées d'après le nombre de personnes du séjour.");
+        ? `${nbSans} séjours sans inscription au registre. Les nuitées sont calculées selon l’effectif de chaque séjour.`
+        : "1 séjour sans inscription au registre. Les nuitées sont calculées selon l’effectif du séjour.");
     }
     remarques.push('Taxes dues calculées aux taux actuels des réglages. Montants en CHF.');
     remarques.filter(Boolean).forEach((r) => {
@@ -2566,7 +2566,7 @@ export const pdfUtils = {
       return doc;
     } catch (err) {
       console.error('[pdf exportCommandePdf]', err);
-      notifyLegacy('Export PDF échoué : ' + (err?.message || 'erreur inconnue'), 'error');
+      notifyLegacy('Export PDF échoué : ' + (err?.message || 'Une erreur est survenue. Nous n’avons pas pu en identifier la cause.'), 'error');
       throw err;
     }
   },
@@ -2619,7 +2619,7 @@ export const pdfUtils = {
 
     if (!groups.length) {
       setBrandFont(doc, 'data'); doc.setFontSize(BRAND.size.body); doc.setTextColor(...PDF.stone);
-      doc.text('Aucun produit dans la liste.', M, y + 4);
+      doc.text('Vous n’avez aucun produit dans la liste.', M, y + 4);
     }
 
     groups.forEach((group) => {
@@ -2696,7 +2696,7 @@ export const pdfUtils = {
       return doc;
     } catch (err) {
       console.error('[pdf exportMepPdf]', err);
-      notifyLegacy('Export PDF échoué : ' + (err?.message || 'erreur inconnue'), 'error');
+      notifyLegacy('Export PDF échoué : ' + (err?.message || 'Une erreur est survenue. Nous n’avons pas pu en identifier la cause.'), 'error');
       throw err;
     }
   },
@@ -2739,7 +2739,7 @@ export const pdfUtils = {
 
     if (!totalCount) {
       setBrandFont(doc, 'data'); doc.setFontSize(BRAND.size.body); doc.setTextColor(...PDF.stone);
-      doc.text('Aucune préparation dans cette liste.', M, y + 4);
+      doc.text('Votre liste ne contient encore aucune préparation.', M, y + 4);
     }
 
     sections.forEach((section) => {
@@ -2817,7 +2817,7 @@ export const pdfUtils = {
       return doc;
     } catch (err) {
       console.error('[pdf exportRecapCuisinePdf]', err);
-      notifyLegacy('Export PDF échoué : ' + (err?.message || 'erreur inconnue'), 'error');
+      notifyLegacy('Export PDF échoué : ' + (err?.message || 'Une erreur est survenue. Nous n’avons pas pu en identifier la cause.'), 'error');
       throw err;
     }
   },
@@ -2873,7 +2873,7 @@ export const pdfUtils = {
     if (payload.nonRenseignes) note(`Allergies non renseignées, à demander à la réception : ${payload.nonRenseignes}.`, PDF.alert);
     // Lot 4 de la refonte Hôtel : la réponse du check-in, jamais lue comme « aucune ».
     if (payload.aPreciser) note(`Allergies déclarées, pas encore écrites, à préciser avec la réception : ${payload.aPreciser}.`, PDF.alert);
-    if (payload.refus) note(`Le client n'a pas souhaité répondre sur ses allergies : ${payload.refus}.`, PDF.alert);
+    if (payload.refus) note(`Le client n’a pas souhaité répondre sur ses allergies : ${payload.refus}.`, PDF.alert);
     if (payload.mention) note(payload.mention);
     y += 3;
 
@@ -2969,7 +2969,7 @@ export const pdfUtils = {
       return doc;
     } catch (err) {
       console.error('[pdf exportGroupeMenuPdf]', err);
-      notifyLegacy('Export PDF échoué : ' + (err?.message || 'erreur inconnue'), 'error');
+      notifyLegacy('Export PDF échoué : ' + (err?.message || 'Une erreur est survenue. Nous n’avons pas pu en identifier la cause.'), 'error');
       throw err;
     }
   },
@@ -3183,7 +3183,7 @@ export const pdfUtils = {
       return doc;
     } catch (err) {
       console.error('[pdf exportCarteTablePdf]', err);
-      notifyLegacy('Export PDF échoué : ' + (err?.message || 'erreur inconnue'), 'error');
+      notifyLegacy('Export PDF échoué : ' + (err?.message || 'Une erreur est survenue. Nous n’avons pas pu en identifier la cause.'), 'error');
       throw err;
     }
   },
@@ -3211,7 +3211,7 @@ export const pdfUtils = {
       return doc;
     } catch (err) {
       console.error('[pdf exportAllergenesCartePdf]', err);
-      notifyLegacy('Export PDF échoué : ' + (err?.message || 'erreur inconnue'), 'error');
+      notifyLegacy('Export PDF échoué : ' + (err?.message || 'Une erreur est survenue. Nous n’avons pas pu en identifier la cause.'), 'error');
       throw err;
     }
   },
@@ -3241,7 +3241,7 @@ export const pdfUtils = {
       return doc;
     } catch (err) {
       console.error('[pdf exportChevaletsTablesPdf]', err);
-      notifyLegacy('Export PDF échoué : ' + (err?.message || 'erreur inconnue'), 'error');
+      notifyLegacy('Export PDF échoué : ' + (err?.message || 'Une erreur est survenue. Nous n’avons pas pu en identifier la cause.'), 'error');
       throw err;
     }
   },
@@ -3629,7 +3629,7 @@ export const pdfUtils = {
       return doc;
     } catch (err) {
       console.error('[pdf exportHaccpRelevesPdf]', err);
-      notifyLegacy('Export PDF échoué : ' + (err?.message || 'erreur inconnue'), 'error');
+      notifyLegacy('Export PDF échoué : ' + (err?.message || 'Une erreur est survenue. Nous n’avons pas pu en identifier la cause.'), 'error');
       throw err;
     }
   },
@@ -3700,7 +3700,7 @@ export const pdfUtils = {
 
     if (!days.length) {
       setBrandFont(doc, 'data'); doc.setFontSize(BRAND.size.body); doc.setTextColor(...PDF.stone);
-      doc.text('Aucun relevé pour cette période.', M, y + 4);
+      doc.text('Vous n’avez aucun relevé pour cette période.', M, y + 4);
     }
 
     days.forEach((day) => {
@@ -3778,7 +3778,7 @@ export const pdfUtils = {
       return doc;
     } catch (err) {
       console.error('[pdf exportPlanningPdf]', err);
-      notifyLegacy('Export PDF échoué : ' + (err?.message || 'erreur inconnue'), 'error');
+      notifyLegacy('Export PDF échoué : ' + (err?.message || 'Une erreur est survenue. Nous n’avons pas pu en identifier la cause.'), 'error');
       throw err;
     }
   },
@@ -3834,7 +3834,7 @@ export const pdfUtils = {
 
     if (!semaines.length) {
       setBrandFont(doc, 'data'); doc.setFontSize(BRAND.size.body); doc.setTextColor(...PDF.stone);
-      doc.text('Aucun horaire sur cette période.', M, y + 4);
+      doc.text('Vous n’avez aucun horaire sur cette période.', M, y + 4);
     }
 
     semaines.forEach((sem, si) => {
@@ -3927,7 +3927,7 @@ export const pdfUtils = {
     if (!personnes.length) {
       const y = this._entetePlanning(doc, payload, options);
       setBrandFont(doc, 'data'); doc.setFontSize(BRAND.size.body); doc.setTextColor(...PDF.stone);
-      doc.text('Aucun horaire sur cette période.', M, y + 4);
+      doc.text('Vous n’avez aucun horaire sur cette période.', M, y + 4);
     }
   },
 
@@ -3953,7 +3953,7 @@ export const pdfUtils = {
     };
     if (!jours.length) {
       setBrandFont(doc, 'data'); doc.setFontSize(BRAND.size.body); doc.setTextColor(...PDF.stone);
-      doc.text('Aucun horaire sur cette période.', M, y + 4);
+      doc.text('Vous n’avez aucun horaire sur cette période.', M, y + 4);
     }
     jours.forEach((j) => {
       if (y + 24 > bodyBottom) { doc.addPage(); y = this._entetePlanning(doc, payload, options); }
@@ -4015,7 +4015,7 @@ export const pdfUtils = {
       return doc;
     } catch (err) {
       console.error('[pdf exportSopExecutionPdf]', err);
-      notifyLegacy('Export PDF échoué : ' + (err?.message || 'erreur inconnue'), 'error');
+      notifyLegacy('Export PDF échoué : ' + (err?.message || 'Une erreur est survenue. Nous n’avons pas pu en identifier la cause.'), 'error');
       throw err;
     }
   },

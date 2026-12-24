@@ -209,7 +209,7 @@ const Chiffrage = ({ user, etablissement, depart = null, onModifierFiche = null,
     } catch (err) {
       console.error('[Chiffrage]', err);
       setSaveStatus('error');
-      setSaveError(messageErreur(err, 'chiffrage', 'Synchronisation impossible.'));
+      setSaveError(messageErreur(err, 'chiffrage', 'Nous n’avons pas pu synchroniser vos données.'));
       return false;
     }
   };
@@ -274,7 +274,7 @@ const Chiffrage = ({ user, etablissement, depart = null, onModifierFiche = null,
         const colonneAbsente = err?.code === '42703' || err?.code === 'PGRST204';
         notifyLegacy(
           colonneAbsente
-            ? 'Masquage de recette indisponible : la mise à jour de la base n\'a pas encore été appliquée.'
+            ? 'Vous pourrez masquer une recette dès que la base de données aura été mise à jour.'
             : 'Recette non masquée. ' + messageErreur(err, 'chiffrage'),
           'error',
         );
@@ -336,7 +336,7 @@ const Chiffrage = ({ user, etablissement, depart = null, onModifierFiche = null,
       await exportRowsToXlsx(`recettes-${new Date().toISOString().slice(0, 10)}.xlsx`, 'Recettes', headers, data, [30, 14, 12, 9, 16, 18, 18, 13, 14, 11]);
       notifyLegacy(`Recettes exportées en Excel : ${rows.length}.`, 'success');
     } catch (err) {
-      notifyLegacy('Export impossible. ' + messageErreur(err, 'chiffrage'), 'error');
+      notifyLegacy(`Nous n’avons pas pu exporter vos données. ${messageErreur(err, 'chiffrage')}`, 'error');
     }
     setRecBulkBusy(false);
   };
@@ -446,7 +446,7 @@ const Chiffrage = ({ user, etablissement, depart = null, onModifierFiche = null,
     if (ignores.size) parts.push(`${ignores.size} déjà présente${ignores.size > 1 ? 's' : ''} ignorée${ignores.size > 1 ? 's' : ''}`);
     if (liensRetires) parts.push(`${liensRetires} lien${liensRetires > 1 ? 's' : ''} plat retiré${liensRetires > 1 ? 's' : ''}`);
     if (ko) parts.push(`${ko} en erreur`);
-    notifyLegacy(parts.join(', ') || 'Aucune recette transférée.', ko ? 'warning' : 'success');
+    notifyLegacy(parts.join(', ') || 'Aucune recette n’a été transférée.', ko ? 'warning' : 'success');
   };
 
   // ═══ Cartes (dossiers de l'arbre) ═══
@@ -516,7 +516,7 @@ const Chiffrage = ({ user, etablissement, depart = null, onModifierFiche = null,
         titre={r.nom}
         sections={[{ items: [
           { titre: 'Télécharger le PDF', detail: 'La fiche technique sur une page, food cost compris.', onClick: () => exporterPdf(r, { filename: `Fiche_${slug(r.nom)}.pdf` }) },
-          { titre: 'Imprimer', detail: 'La même fiche, envoyée à l\'imprimante.', onClick: () => exporterPdf(r, { autoPrint: true }) },
+          { titre: 'Imprimer', detail: 'La même fiche, envoyée à l’imprimante.', onClick: () => exporterPdf(r, { autoPrint: true }) },
           isConsultant && (r.masquee === true
             ? { titre: 'Rendre visible', detail: 'La recette réapparaît dans Cartes & Recettes.', onClick: () => cacherRecette(r, false) }
             : { titre: 'Cacher', detail: 'Invisible dans Cartes & Recettes, toujours utilisée en production.', onClick: () => cacherRecette(r, true) }),
@@ -525,7 +525,7 @@ const Chiffrage = ({ user, etablissement, depart = null, onModifierFiche = null,
     </>
   );
   const cachee = (r) => r.masquee === true && (
-    <p className="phrase" data-ton="warning">Recette cachée dans Cartes & Recettes. Elle reste utilisée pour la mise en place, la commande, les étiquettes et les allergènes.</p>
+    <p className="phrase" data-ton="warning">Recette masquée dans Cartes & Recettes. Elle sert toujours à la mise en place, aux commandes, aux étiquettes et aux allergènes.</p>
   );
   const portions = (r) => (Number(r.portions) > 0 ? <><N>{r.portions}</N> <span>{Number(r.portions) > 1 ? 'portions' : 'portion'}</span></> : <span>portions à préciser</span>);
   const detailRecette = (r) => (
@@ -590,7 +590,7 @@ const Chiffrage = ({ user, etablissement, depart = null, onModifierFiche = null,
         />
       )}
       {platOuvert && !seule && sansPrix(calcul.nonChiffrees)}
-      {platOuvert && recettesDuPlat.length === 0 && <p className="phrase">Aucune recette n'est rattachée à ce plat.</p>}
+      {platOuvert && recettesDuPlat.length === 0 && <p className="phrase">Vous n’avez pas encore associé de recette à ce plat.</p>}
       {seule && (
         <div className="groupe">
           <h3 className="groupe-titre" style={{ paddingBottom: 10 }}><Compte titre="Ingrédients" n={(seule.ingredients || []).length} /></h3>
@@ -639,7 +639,7 @@ const Chiffrage = ({ user, etablissement, depart = null, onModifierFiche = null,
         return (
           <LigneListe
             key={p.id} nom={p.nom} foodCost={c.foodCost} choisie={platOuvert?.id === p.id} onClick={() => ouvrirPlat(p)}
-            detail={c.prix != null ? <N>{chf(c.prix)}</N> : c.cout == null ? <span>aucune recette</span> : <span>prix à écrire</span>}
+            detail={c.prix != null ? <N>{chf(c.prix)}</N> : c.cout == null ? <span>Vous n’avez pas encore de recette.</span> : <span>prix à écrire</span>}
           />
         );
       })}
@@ -648,7 +648,7 @@ const Chiffrage = ({ user, etablissement, depart = null, onModifierFiche = null,
         <LigneListe key={r.id} nom={r.nom} foodCost={r.foodCost} choisie={recetteOuverte?.id === r.id} onClick={() => ouvrirRecette(r)} detail={detailRecette(r)} />
       ))}
       {lues && platsListe.length === 0 && recettesListe.length === 0 && (
-        <p className="phrase">{cherche ? 'Aucun plat ni recette ne correspond.' : vueOuverte.plats ? 'Aucun plat sur cette carte.' : 'Aucune recette.'}</p>
+        <p className="phrase">{cherche ? 'Nous n’avons trouvé ni plat ni recette correspondant à votre recherche.' : vueOuverte.plats ? 'Vous n’avez pas encore ajouté de plat à cette carte.' : 'Vous n’avez pas encore de recette.'}</p>
       )}
     </div>
   );
@@ -681,7 +681,7 @@ const Chiffrage = ({ user, etablissement, depart = null, onModifierFiche = null,
       <div className="chf-liste">
         {/* La recherche reste là : filtrer, puis tout cocher. */}
         {barre}
-        {aCocher.length === 0 && <p className="phrase">Aucune recette ici.</p>}
+        {aCocher.length === 0 && <p className="phrase">Vous n’avez pas encore de recette ici.</p>}
         {aCocher.map(r => (
           <LigneListe key={r.id} nom={r.nom} foodCost={r.foodCost} detail={detailRecette(r)} coche={recSel.isSelected(r.id)} onCoche={() => recSel.toggle(r.id)} />
         ))}
@@ -694,7 +694,7 @@ const Chiffrage = ({ user, etablissement, depart = null, onModifierFiche = null,
       <EcranTache
         titre={seulAuTelephone ? (platOuvert || recetteOuverte).nom : 'Chiffrage'}
         etat={saveStatus === 'saving' ? 'Enregistrement…' : saveStatus === 'saved' ? 'Enregistré'
-          : !seulAuTelephone ? 'Coûts, prix de vente et marges' : platOuvert ? lignePlat : detailRecette(recetteOuverte)}
+          : !seulAuTelephone ? 'Comparez vos coûts, vos prix de vente et vos marges.' : platOuvert ? lignePlat : detailRecette(recetteOuverte)}
         onRetour={seulAuTelephone ? fermer : onRetour}
         retour={seulAuTelephone ? 'Toute la liste' : 'Retour'}
         actions={!recSel.active && !seulAuTelephone && (
@@ -705,7 +705,7 @@ const Chiffrage = ({ user, etablissement, depart = null, onModifierFiche = null,
             titre="Gérer le chiffrage"
             sections={[{ items: [
               { titre: 'Sélectionner des recettes', detail: isConsultant ? 'Pour les exporter en Excel, les cacher ou les transférer.' : 'Pour les exporter en Excel.', onClick: () => { setChoix(null); recSel.enter(); } },
-              reviewCount > 0 && { titre: 'Confirmer des produits', detail: 'Les ingrédients rapprochés du catalogue avec un doute.', onClick: () => setShowMatchReview(true) },
+              reviewCount > 0 && { titre: 'Confirmer des produits', detail: 'Vérifiez ces ingrédients. Le lien proposé avec votre catalogue reste à confirmer.', onClick: () => setShowMatchReview(true) },
               unlinkedCount > 0 && { titre: 'Relier les ingrédients au catalogue', detail: 'Leur prix suivra celui du catalogue.', onClick: () => setShowBulkLinker(true) },
             ].filter(Boolean) }]}
           />

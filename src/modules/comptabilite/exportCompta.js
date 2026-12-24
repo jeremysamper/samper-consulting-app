@@ -29,7 +29,7 @@ const nombre = (v) => (v != null && v !== '' && Number.isFinite(Number(v)) ? Num
 const NOMS_TAUX = { 8.1: 'Sur place', 2.6: 'À l\'emporter', 3.8: 'Hébergement' };
 const TAUX_VENTES = ['8.1', '2.6', '3.8'];
 
-export const PIED_EXPORT = 'La comptabilité de l\'app prépare vos chiffres et vos pièces pour la fiduciaire. Elle ne tient pas les comptes et n\'établit ni le décompte TVA officiel ni les salaires.';
+export const PIED_EXPORT = 'Jouanet rassemble les chiffres et pièces pour votre fiduciaire. La comptabilité, le décompte TVA officiel et les salaires restent à établir.';
 
 export const nomFichierCompta = (debut, fin, sorte) => (sorte === 'csv'
   ? `comptabilite_${debut}_${fin}_csv.zip`
@@ -61,24 +61,26 @@ function feuilleResume({ s, direction }) {
   const pct = (p) => (p == null ? null : round2(p));
   const rangs = [
     rang(['Chiffre d\'affaires hors TVA', s.ca, sources]),
-    rang(['Chiffre d\'affaires TVA comprise', v.ttc ?? null, '']),
+    rang(['Chiffre d’affaires TVA comprise', v.ttc ?? null, '']),
     ...(v.parTaux || []).map(t => rang([`   dont ${NOMS_TAUX[t.taux] || 'autre taux'} ${tauxTexte(t.taux)}, hors TVA`, t.ht, `TVA ${t.tva.toFixed(2)}`])),
-    rang(['Coût matière hors TVA', m.ht, `${m.factures} factures d'achat${m.sansHt ? `, dont ${m.sansHt} comptées TVA comprise faute de montant hors TVA` : ''}${m.bons ? ` ; ${m.bons} bons non additionnés` : ''}`]),
+    rang(['Coût matière hors TVA', m.ht, `${m.factures} factures d’achat${m.sansHt && m.bons
+      ? `. Montant hors TVA manquant sur ${m.sansHt} factures comptées TTC. ${m.bons} bons exclus.`
+      : `${m.sansHt ? `, dont ${m.sansHt} comptées TVA comprise faute de montant hors TVA` : ''}${m.bons ? ` ; ${m.bons} bons non additionnés` : ''}`}`]),
     rang(['   dont achats hors TVA', m.achatsHt, '']),
     rang(['   dont variation de stock', m.variationStock,
       stock.mode === 'inventaire' ? `inventaires validés du ${dateCH(stock.dateDebut)} et du ${dateCH(stock.dateFin)}`
-        : stock.mode === 'manque' ? 'pas d\'inventaire au début ou à la fin' : 'sans variation de stock']),
+        : stock.mode === 'manque' ? 'pas d’inventaire au début ou à la fin' : 'sans variation de stock']),
     rang(['Marge brute', s.margeBrute, ''], true),
     rang(['Coût du personnel estimé', s.personnel, personnelDetail]),
     rang(['Charges fixes hors TVA', s.charges, s.chargesDetail ? `${s.chargesDetail.lignes.length} charges réparties par mois` : 'pas encore lues']),
-    rang(['Résultat d\'exploitation estimé', s.resultat, [
+    rang(['Résultat d’exploitation estimé', s.resultat, [
       s.avantPersonnel ? 'avant personnel' : null, s.personnelPartiel ? 'personnel partiel' : null, s.avantCharges ? 'avant charges fixes' : null,
     ].filter(Boolean).join(', ')], true),
-    rang(['Coût matière en % du chiffre d\'affaires', pct(s.ratios.matierePct), '']),
-    rang(['Coût du personnel en % du chiffre d\'affaires', pct(s.ratios.personnelPct), '']),
+    rang(['Coût matière en % du chiffre d’affaires', pct(s.ratios.matierePct), '']),
+    rang(['Coût du personnel en % du chiffre d’affaires', pct(s.ratios.personnelPct), '']),
     rang(['TVA estimée à payer sur la période', s.tvaEstimee, [
       s.tvaComplete === false && s.tvaCouverture
-        ? `TVA incomplète, chiffre d'affaires connu ${s.tvaCouverture.avec} jours sur ${s.tvaCouverture.attendus}` : null,
+        ? `TVA incomplète, chiffre d’affaires connu ${s.tvaCouverture.avec} jours sur ${s.tvaCouverture.attendus}` : null,
       'estimation ; la fiduciaire établit le décompte officiel',
     ].filter(Boolean).join(' ; ')]),
   ];
@@ -169,7 +171,7 @@ function feuilleTva(e) {
   } else if (e.methode === 'tdfn') {
     rangs.push(
       rang(['Méthode : taux de la dette fiscale nette, décompte par semestre', null, null, null], true),
-      rang(['Chiffre d\'affaires TVA comprise', null, e.ventes.ttc, null]),
+      rang(['Chiffre d’affaires TVA comprise', null, e.ventes.ttc, null]),
       rang(['Taux de la dette fiscale nette', e.tauxTdfn, null, null]),
       rang(['TVA estimée à payer', null, null, e.due], true),
     );
@@ -186,16 +188,16 @@ function feuilleTva(e) {
       rang(['Factures d\'achat', 2.6, null, a.tva26]),
       rang(['Factures d\'achat', 8.1, null, a.tva81]),
       rang(['Factures d\'achat', 3.8, null, a.tva38]),
-      rang(['Factures d\'achat, autre taux', null, null, a.tvaAutre]),
+      rang(['Factures d’achat, autre taux', null, null, a.tvaAutre]),
       ...e.charges.map(c => rang(['Charges fixes (estimé)', c.taux, null, c.tva])),
       rang(['Total de l\'impôt préalable', null, null, e.prealable], true),
       vide(),
       rang(['TVA estimée à payer', null, null, e.due], true),
     );
-    if (e.achats.nonDeduites) rangs.push(rang([`${e.achats.nonDeduites} factures d'achat sans taux ne sont pas déduites : à vérifier dans Factures & achats.`, null, null, null]));
+    if (e.achats.nonDeduites) rangs.push(rang([`${e.achats.nonDeduites} factures d’achat sans taux ne sont pas déduites : à vérifier dans Factures & achats.`, null, null, null]));
   }
   if (e && e.couverture && e.ventesCompletes === false) {
-    rangs.push(vide(), rang([`Chiffre d'affaires connu ${e.couverture.avec} jours sur ${e.couverture.attendus} : TVA incomplète.`, null, null, null], true));
+    rangs.push(vide(), rang([`Chiffre d’affaires connu ${e.couverture.avec} jours sur ${e.couverture.attendus} : TVA incomplète.`, null, null, null], true));
   }
   rangs.push(vide(), rang(['Estimation. Votre fiduciaire établit le décompte officiel.', null, null, null]));
   return {

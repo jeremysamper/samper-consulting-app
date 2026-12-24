@@ -48,7 +48,7 @@ export async function fetchSharedTranslations(etablissementId, since, langue = '
     if (since) query = query.gte('created_at', since);
     return query.order('created_at', { ascending: true }).order('id', { ascending: true }).range(de, a);
   }, { max: SHARED_LIMIT });
-  if (error) throw new Error(error.message || 'Lecture du cache de traduction impossible.');
+  if (error) throw new Error(error.message || 'Nous n’avons pas pu lire les traductions en mémoire.');
 
   const rows = data || [];
   return {
@@ -73,7 +73,7 @@ export async function pushSharedTranslations(etablissementId, entries, langue = 
   const { error } = await supabase
     .from('traductions')
     .upsert(rows, { onConflict: 'etablissement_id,langue,source_hash', ignoreDuplicates: true });
-  if (error) throw new Error(error.message || 'Écriture du cache de traduction impossible.');
+  if (error) throw new Error(error.message || 'Nous n’avons pas pu mettre les traductions en mémoire.');
 }
 
 /**

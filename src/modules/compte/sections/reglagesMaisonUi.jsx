@@ -9,8 +9,8 @@ import '../reglages.css';
 
 export function EtatMaison({ status }) {
   const texte = status === 'absent'
-    ? "Ce réglage n'est pas encore activé sur la base de données."
-    : status === 'error' ? 'Les réglages de la maison ne se lisent pas pour le moment. Réessayez dans un instant.' : 'Chargement…';
+    ? "Ce réglage n’est pas encore activé sur la base de données."
+    : status === 'error' ? 'Nous n’arrivons pas à récupérer les réglages de votre établissement. Réessayez dans un instant.' : 'Chargement…';
   return <p style={st.note}>{texte}</p>;
 }
 

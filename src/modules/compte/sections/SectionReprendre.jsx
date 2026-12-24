@@ -32,7 +32,7 @@ import { CaseReglage } from './reglagesModulesUi.jsx';
 
 const JOURS = { 1: 'Lundi', 2: 'Mardi', 3: 'Mercredi', 4: 'Jeudi', 5: 'Vendredi', 6: 'Samedi', 7: 'Dimanche' };
 const SERVICES = { brunch: 'Brunch', midi: 'Midi', soir: 'Soir' };
-const AVANCE = { pointee: 'Comptée dès le pointage', prevue: "Comptée dès l'heure prévue" };
+const AVANCE = { pointee: 'Comptée dès le pointage', prevue: "Comptée dès l’heure prévue" };
 const CHAMPS_FICHE = [['temps', 'Temps de préparation'], ['accords', 'Accords mets & boissons'], ['allergenes', 'Allergènes']];
 const libelleDe = (liste, id) => liste.find((x) => x.id === id)?.label || null;
 const dateCH = (iso) => String(iso).split('-').reverse().join('.');
@@ -180,14 +180,14 @@ export default function SectionReprendre({ user, etablissement, permissions, she
       // pas les suivantes ; un autre établissement affiché non plus.
       if (!vivant.current) break;
       if (etabAffiche.current !== cible) {
-        resultats.push({ section: entree.section, ok: false, message: "L'établissement affiché a changé. Section non copiée." });
+        resultats.push({ section: entree.section, ok: false, message: "L’établissement affiché a changé. Section non copiée." });
         continue;
       }
       const ici = await lireReglagesEtab(supabase, cible, {
         avecObjectifs: entree.bloc === 'objectifs',
         modules: entree.module ? [entree.module] : [],
       });
-      if (!ici.ok) { resultats.push({ section: entree.section, ok: false, message: 'La lecture a échoué. Réessayez.' }); continue; }
+      if (!ici.ok) { resultats.push({ section: entree.section, ok: false, message: 'Nous n’avons pas pu lire ces données. Réessayez dans un instant.' }); continue; }
       const brutIci = brutDe(entree, ici);
       const valeur = valeurAEcrire(entree, brutDe(entree, lectureSource), brutIci);
       if (valeur == null) { resultats.push({ section: entree.section, ok: false, message: 'Non réglé là-bas' }); continue; }
@@ -217,7 +217,7 @@ export default function SectionReprendre({ user, etablissement, permissions, she
 
   if (!etabId) return null;
   if (!maisons.length) {
-    return <p style={st.note}>{manque && !etabsLus ? 'Chargement…' : 'Aucun autre établissement à proposer.'}</p>;
+    return <p style={st.note}>{manque && !etabsLus ? 'Chargement…' : 'Vous n’avez aucun autre établissement à proposer.'}</p>;
   }
 
   return (
@@ -225,7 +225,7 @@ export default function SectionReprendre({ user, etablissement, permissions, she
       <p style={st.intro}>
         Copie les réglages cochés. Chaque établissement reste ensuite indépendant.
       </p>
-      <Ligne colonne titre="Reprendre depuis" aide="Choisissez l'établissement dont vous reprenez les réglages.">
+      <Ligne colonne titre="Reprendre depuis" aide="Choisissez l’établissement dont vous reprenez les réglages.">
         <ChoixPilules
           label="Reprendre depuis"
           valeur={source}
@@ -238,7 +238,7 @@ export default function SectionReprendre({ user, etablissement, permissions, she
 
       {vue?.echec && (
         <div style={st.echec} data-reprise-echec="">
-          <p style={st.note}>La lecture a échoué. Réessayez.</p>
+          <p style={st.note}>Nous n’avons pas pu lire ces données. Réessayez dans un instant.</p>
           <Btn variant="ghost" style={ui.btn44} onClick={() => source && lire(source)}>Réessayer</Btn>
         </div>
       )}
@@ -246,7 +246,7 @@ export default function SectionReprendre({ user, etablissement, permissions, she
       {compteRendu && (
         <div style={st.bloc} data-reprise-compte-rendu="">
           <div style={ui.titre}>Compte rendu</div>
-          {compteRendu.length === 0 && <p style={st.note}>Aucune section n'a été écrite.</p>}
+          {compteRendu.length === 0 && <p style={st.note}>Nous n’avons enregistré aucune rubrique.</p>}
           {compteRendu.map((r) => (
             <div key={r.section} style={st.ligneCompte} data-reprise-resultat={r.ok ? 'reprise' : 'non_reprise'}>
               <span style={st.nomSection}>{libelleSection(r.section)}</span>
@@ -288,7 +288,7 @@ export default function SectionReprendre({ user, etablissement, permissions, she
                 </div>
               )}
               {l.entree.bloc === 'pointage' && (
-                <p style={st.message}>Le pointage à la borne seulement n&apos;est pas copié.</p>
+                <p style={st.message}>Le pointage à la borne seulement n’est pas copié.</p>
               )}
             </div>
           ))}
@@ -296,7 +296,7 @@ export default function SectionReprendre({ user, etablissement, permissions, she
             <div key={n.section} style={st.ligne} data-reprise-non={n.section}>
               <div style={st.entete}>
                 <span style={st.nomSection}>{libelleSection(n.section)}</span>
-                <span style={st.etat}>Propre à cette maison, non reprise.</span>
+                <span style={st.etat}>Ce réglage est propre à cet établissement. Il ne sera pas copié.</span>
               </div>
             </div>
           ))}

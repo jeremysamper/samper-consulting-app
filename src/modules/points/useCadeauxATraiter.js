@@ -43,7 +43,7 @@ export function useCadeauxATraiter({ etabId, enabled }) {
     try {
       await pointsService.traiterCommande(commandeId, 'remise');
       setEtat((e) => ({ ...e, commandes: e.commandes.filter((k) => k.id !== commandeId) }));
-      notify('Cadeau remis.', 'success');
+      notify('Le cadeau a été remis.', 'success');
       relire.current?.();
       return true;
     } catch (err) {

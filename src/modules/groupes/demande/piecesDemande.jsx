@@ -94,7 +94,7 @@ const NOMS_MANQUES = {
   date: 'date', choix: 'date à choisir', nombre: 'nombre de personnes', nom: 'nom', contact: 'nom ou téléphone',
 };
 export function ACompleter({ manquants }) {
-  if (manquants.includes('repartition')) return <p className="phrase" data-ton="danger" role="alert">Plus d&apos;enfants ou de végétariens que de personnes.</p>;
+  if (manquants.includes('repartition')) return <p className="phrase" data-ton="danger" role="alert">Vérifiez le nombre d’enfants et de végétariens. Il dépasse le nombre de personnes annoncé.</p>;
   return (
     <p className="phrase" data-ton="danger" role="alert">
       <span>À compléter</span> : {manquants.map((m, i) => <Fragment key={m}>{i > 0 && ', '}<span>{NOMS_MANQUES[m]}</span></Fragment>)}

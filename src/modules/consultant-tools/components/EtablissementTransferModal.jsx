@@ -105,7 +105,7 @@ export default function EtablissementTransferModal({
       )}
     >
       {etablissements.length === 0 ? (
-        <p className="phrase">Aucun autre établissement sur votre compte. Ajoutez-le dans Rôles et accès.</p>
+        <p className="phrase">Aucun autre établissement n’est associé à votre compte. Vous pouvez en ajouter un dans Rôles et accès.</p>
       ) : (
         <>
           <div role="radiogroup" aria-label="Établissement de destination">
@@ -145,7 +145,7 @@ export default function EtablissementTransferModal({
 
           {cible && statutDoublons === 'loading' && <p className="phrase" role="status">Recherche des recettes déjà présentes là-bas…</p>}
           {cible && statutDoublons === 'error' && (
-            <p style={encadreStyle('alerte')} role="alert">Recettes de cet établissement non lues. Les doublons ne peuvent pas être repérés.</p>
+            <p style={encadreStyle('alerte')} role="alert">Nous n’avons pas pu récupérer les recettes de cet établissement. Les doublons ne peuvent pas être repérés.</p>
           )}
           {cible && statutDoublons === 'ready' && nbDoublons > 0 && (
             <div className="cases cases--une">

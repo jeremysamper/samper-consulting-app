@@ -58,7 +58,7 @@ export default function ReperesHaccp({ etat, relevesDuJour = [], controles, dern
         valeur={faits}
         libelle={avecTournees
           ? <>{faits > 1 ? 'relevés faits sur' : 'relevé fait sur'} <N>{etat.totalJour}</N> prévus</>
-          : <>sur <N>{etat.totalZones}</N> frigos et appareils relevés aujourd'hui</>}
+          : <>sur <N>{etat.totalZones}</N> frigos et appareils relevés aujourd’hui</>}
       />
       {!aucunAujourdhui ? (
         <CarteRepere
@@ -77,12 +77,12 @@ export default function ReperesHaccp({ etat, relevesDuJour = [], controles, dern
           detail={<>dernier relevé le <N>{dateCourte(dernierReleveJour)}</N></>}
         />
       ) : !dernierReleveJour ? (
-        <CarteRepere data-repere="hors-plage" Icone={TriangleAlert} texte="Aucun relevé enregistré pour l'instant" />
+        <CarteRepere data-repere="hors-plage" Icone={TriangleAlert} texte="Aucun relevé n’a été enregistré pour l’instant." />
       ) : (
-        <CarteRepere data-repere="hors-plage" Icone={TriangleAlert} texte="Pas encore de relevé aujourd'hui" />
+        <CarteRepere data-repere="hors-plage" Icone={TriangleAlert} texte="Vous n’avez pas encore de relevé aujourd’hui." />
       )}
       {aucunAujourdhui ? (
-        <CarteRepere data-repere="a-revoir" Icone={RotateCcw} texte="Rien à vérifier tant qu'aucun relevé n'est fait" />
+        <CarteRepere data-repere="a-revoir" Icone={RotateCcw} texte="Vous pourrez vérifier les résultats dès le premier relevé." />
       ) : (
         <CarteRepere
           data-repere="a-revoir"
@@ -98,10 +98,10 @@ export default function ReperesHaccp({ etat, relevesDuJour = [], controles, dern
           Icone={ClipboardCheck}
           valeur={controles.faits}
           libelle={controles.faits > 1 ? 'contrôles faits' : 'contrôle fait'}
-          detail={<>sur <N>{controles.dus}</N> aujourd'hui</>}
+          detail={<>sur <N>{controles.dus}</N> aujourd’hui</>}
         />
       ) : (
-        <CarteRepere data-repere="controles" Icone={ClipboardCheck} texte="Aucun contrôle à faire aujourd'hui" />
+        <CarteRepere data-repere="controles" Icone={ClipboardCheck} texte="Vous n’avez aucun contrôle à faire aujourd’hui." />
       ))}
     </div>
   );

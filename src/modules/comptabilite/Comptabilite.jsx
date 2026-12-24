@@ -73,7 +73,7 @@ export default function Comptabilite({ user, etablissement, setPage }) {
     return (
       <section className="compta" data-compta-sans-droit="">
         <p className="phrase">
-          Accès réservé à la direction et au droit « Régler les factures ».
+          Accès réservé à la direction et aux personnes ayant le droit « Régler les factures ».
         </p>
       </section>
     );
@@ -215,7 +215,7 @@ function ModuleCompta({ user, etablissement, setPage, direction, peutEcrire }) {
   const libellePrec = comparaison ? libellePeriode(comparaison) : '';
   const actions = peutEcrire
     ? [
-      { id: 'exporter', label: 'Exporter', detail: 'Ventes, factures d\'achat, charges fixes et état TVA pour la fiduciaire.', onClick: () => ouvrirExport() },
+      { id: 'exporter', label: 'Exporter', detail: 'Ventes, factures d’achat, charges fixes et état TVA pour la fiduciaire.', onClick: () => ouvrirExport() },
       // Les réglages s'ouvrent par la page des réglages seule (section 'comptabilite').
     ]
     : [];

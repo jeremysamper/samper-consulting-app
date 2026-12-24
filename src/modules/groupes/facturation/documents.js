@@ -21,43 +21,33 @@ export const VARIABLES_MAIL = ['client', 'contact', 'numero', 'objet', 'montant'
 export const MAILS_DEFAUT = {
   devis: {
     sujet: 'Devis {{numero}}, {{objet}}',
-    corps: `Bonjour {{contact}},
+    corps: `Bonjour {{contact}}, merci pour votre demande.
 
-Merci pour votre demande. Vous trouverez en pièce jointe notre devis {{numero}} pour {{objet}}.
+Voici le devis {{numero}} pour {{objet}}. Il s’élève à {{montant}} et reste valable jusqu’au {{validite}}.
 
-Montant : {{montant}}
-Ce devis est valable jusqu'au {{validite}}.
+Répondez-nous pour confirmer ou adapter le menu ou l’organisation.
 
-Pour confirmer, il suffit de répondre à ce message. Nous restons à votre disposition pour adapter le menu ou l'organisation.
-
-Avec nos meilleures salutations,
+Meilleures salutations,
 
 {{etablissement}}`,
   },
   facture: {
     sujet: 'Facture {{numero}}, {{objet}}',
-    corps: `Bonjour {{contact}},
+    corps: `Bonjour {{contact}}, voici la facture {{numero}} pour {{objet}} en pièce jointe.
 
-Vous trouverez en pièce jointe la facture {{numero}} pour {{objet}}.
+Merci de régler {{montant}} au plus tard le {{echeance}}. Le bulletin avec QR code figure en bas de page.
 
-Montant : {{montant}}
-À payer jusqu'au {{echeance}}.
-
-Le bulletin de paiement avec QR code se trouve au bas de la facture.
-
-Avec nos meilleures salutations,
+Meilleures salutations,
 
 {{etablissement}}`,
   },
   relance: {
     sujet: 'Rappel, facture {{numero}}',
-    corps: `Bonjour {{contact}},
+    corps: `Bonjour {{contact}}, la facture {{numero}} pour {{objet}} est arrivée à échéance le {{echeance}}. Sauf erreur, il reste {{reste}} à régler.
 
-Sauf erreur de notre part, la facture {{numero}} pour {{objet}}, échue le {{echeance}}, n'est pas encore réglée. Le montant restant est de {{reste}}.
+Vous trouverez la facture en pièce jointe. Si vous avez déjà payé, ignorez ce rappel.
 
-Si le paiement est déjà parti, merci de ne pas tenir compte de ce message. Vous trouverez la facture en pièce jointe.
-
-Avec nos meilleures salutations,
+Meilleures salutations,
 
 {{etablissement}}`,
   },
@@ -223,9 +213,9 @@ export function payloadFacture(facture, { reglages, etablissementNom, paiements,
     assujettiTva: reglages?.assujettiTva !== false,
     dejaPaye: e.paye > 0 ? e.paye : 0,
     reste: e.reste,
-    echeanceTexte: facture.echeance && e.etat !== 'payee' ? `À payer jusqu'au ${dateFr(facture.echeance)}.` : (e.etat === 'payee' ? 'Facture réglée, merci.' : ''),
+    echeanceTexte: facture.echeance && e.etat !== 'payee' ? `À payer jusqu’au ${dateFr(facture.echeance)}.` : (e.etat === 'payee' ? 'Nous avons bien reçu votre paiement. Merci.' : ''),
     paiementTexte: facture.modePrevu === 'virement' && iban && e.etat !== 'payee'
-      ? `Par virement : ${iban}, en indiquant le numéro ${facture.numero}.`
+      ? `Vous pouvez effectuer un virement sur ${iban} en indiquant le numéro ${facture.numero}.`
       : (facture.modePrevu !== 'virement' && e.etat !== 'payee' ? `Paiement prévu : ${labelMode(facture.modePrevu).toLowerCase()}.` : ''),
     mention: facture.mention || reglages?.mentionFacture || '',
     annuleeTexte: facture.statut === 'annulee' ? `Facture annulée le ${dateFr(String(facture.annuleeLe || '').slice(0, 10))}${facture.motifAnnulation ? ` : ${facture.motifAnnulation}` : ''}` : '',

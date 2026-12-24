@@ -77,7 +77,7 @@ export default function BoutonFiche({
       return;
     }
     const db = dbService.getDb();
-    if (!db?.uploadRecettePhoto) { notify("L'envoi de photo n'est pas disponible.", 'error'); return; }
+    if (!db?.uploadRecettePhoto) { notify("Vous ne pouvez pas envoyer de photo pour le moment.", 'error'); return; }
     setEnvoiPhoto(true);
     try {
       let fichier = heic ? await convertHeicToJpeg(original) : original;
@@ -87,7 +87,7 @@ export default function BoutonFiche({
       setPhoto(url);
     } catch (err) {
       console.error('[caisse] photo de la case', err);
-      notify("La photo n'a pas pu être envoyée. Réessayez.", 'error');
+      notify("Nous n’avons pas pu envoyer la photo. Réessayez dans un instant.", 'error');
     } finally {
       setEnvoiPhoto(false);
     }
@@ -111,10 +111,10 @@ export default function BoutonFiche({
         {onDisponibilite && disponibilite && (
           <div style={st.dispo} data-caisse-fiche-rupture={disponibilite.etat}>
             <p style={st.dispoTexte}>
-              {disponibilite.etat === 'epuise' && 'Épuisé jusqu\'à nouvel arrivage. La case reste grisée sur toutes les caisses.'}
-              {disponibilite.etat === 'rupture' && 'En rupture jusqu\'à demain matin. La case est grisée sur toutes les caisses.'}
+              {disponibilite.etat === 'epuise' && 'Épuisé jusqu’à nouvel arrivage. La case reste grisée sur toutes les caisses.'}
+              {disponibilite.etat === 'rupture' && 'En rupture jusqu’à demain matin. La case est grisée sur toutes les caisses.'}
               {disponibilite.etat === 'compte' && (
-                <><span>Portions restantes aujourd&apos;hui :</span> <span data-no-translate>{disponibilite.restant}</span></>
+                <><span>Portions restantes aujourd’hui :</span> <span data-no-translate>{disponibilite.restant}</span></>
               )}
               {disponibilite.etat === 'en_vente' && 'En vente sur toutes les caisses.'}
             </p>
@@ -154,9 +154,9 @@ export default function BoutonFiche({
             />
           </div>
           <span style={fst.remarque}>
-            {photo === null && photoFiche && 'La case montre la photo de la fiche du plat.'}
-            {photo === null && !photoFiche && "La fiche du plat n'a pas de photo. La case garde sa couleur et son picto."}
-            {photo === '' && 'La case garde sa couleur et son picto, sans photo.'}
+            {photo === null && photoFiche && 'Vous voyez sur la touche la photo de la fiche du plat.'}
+            {photo === null && !photoFiche && "Votre fiche n’a pas de photo. La touche conservera sa couleur et son icône."}
+            {photo === '' && 'Sans photo, la touche conserve sa couleur et son icône.'}
             {photo && 'Photo propre à la caisse.'}
           </span>
         </div>

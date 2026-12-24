@@ -85,7 +85,7 @@ export default function MesPoints({ user, etablissement, permissions = null, bar
       setACommander(null);
       charger();
     } catch (err) {
-      notify(messageErreurPoints(err, "La commande n'a pas abouti."), 'error');
+      notify(messageErreurPoints(err, "La commande n’a pas abouti."), 'error');
     } finally {
       setEnvoi(false);
     }
@@ -97,14 +97,14 @@ export default function MesPoints({ user, etablissement, permissions = null, bar
       notify('Commande annulée : vos points sont rendus.', 'success');
       charger();
     } catch (err) {
-      notify(messageErreurPoints(err, "L'annulation n'a pas abouti."), 'error');
+      notify(messageErreurPoints(err, "L’annulation n’a pas abouti."), 'error');
     }
   };
 
   if (!donnees) {
     return (
       <>
-        <p className="phrase">{echec ? 'Points non lus.' : 'Chargement…'}</p>
+        <p className="phrase">{echec ? 'Nous n’avons pas pu récupérer les points.' : 'Chargement…'}</p>
         {echec && <div><Btn onClick={charger}>Réessayer</Btn></div>}
       </>
     );
@@ -150,7 +150,7 @@ export default function MesPoints({ user, etablissement, permissions = null, bar
               </div>
             </>
           ) : (
-            <div>{proposes.length ? 'Tous les cadeaux de la boutique sont à votre portée.' : "La boutique n'a pas encore de cadeau."}</div>
+            <div>{proposes.length ? 'Tous les cadeaux de la boutique sont à votre portée.' : "La boutique n’a pas encore de cadeau."}</div>
           )}
         </div>
       </section>
@@ -166,7 +166,7 @@ export default function MesPoints({ user, etablissement, permissions = null, bar
           {proposes.length > 0 && <SegmentedTabs tabs={FILTRES_BOUTIQUE} active={filtre} onChange={setFiltre} size="sm" />}
         </div>
         {!visibles.length ? (
-          <p className="phrase">{proposes.length ? 'Aucun cadeau dans cette rangée.' : "La direction n'a pas encore mis de cadeau en boutique."}</p>
+          <p className="phrase">{proposes.length ? 'Vous n’avez aucun cadeau dans cette rangée.' : "La direction n’a pas encore ajouté de cadeau à la boutique."}</p>
         ) : (
           <Vitrine
             cadeaux={visibles} data-points-filtre={filtre}
@@ -206,8 +206,8 @@ export default function MesPoints({ user, etablissement, permissions = null, bar
         titre="Classement"
         outils={maPlace?.rang ? <span className="points-doux"><span>Votre place :</span> <b data-no-translate style={{ color: 'var(--text)' }}>{maPlace.rang}</b></span> : null}
       >
-        {!rangs && <p role="status">Le classement n'est pas lu pour le moment.</p>}
-        {rangs && !classement.length && <p>Aucun point gagné pour le moment.</p>}
+        {!rangs && <p role="status">Nous ne pouvons pas afficher le classement pour le moment.</p>}
+        {rangs && !classement.length && <p>Vous n’avez aucun point gagné pour le moment.</p>}
         {rangs && classement.length > 0 && !maPlace?.rang && <p>Vous entrez au classement avec vos premiers points.</p>}
         {rangs && classement.length > 0 && maPlace?.rang && !rangs.liste.length && <p>Tout le monde est sur le podium.</p>}
         {rangs && rangs.liste.map((p) => (
@@ -240,7 +240,7 @@ export default function MesPoints({ user, etablissement, permissions = null, bar
         </section>
         <section className="bandeau">
           <h2 className="groupe-titre">Historique</h2>
-          {!mouvements.length && <p className="phrase">Aucun mouvement.</p>}
+          {!mouvements.length && <p className="phrase">Vous n’avez aucun mouvement.</p>}
           {passes.map((m) => (
             <Rangee
               key={m.id} titre={m.libelle || libelleAction(m.action)}
@@ -253,7 +253,7 @@ export default function MesPoints({ user, etablissement, permissions = null, bar
 
       {credits && (
         <Fenetre id="points-credits" titre="Crédits des photos" onClose={() => setCredits(false)}>
-          <p style={st.remarque}>Photos des produits, d'après les originaux ci-dessous, chacune sous sa licence.</p>
+          <p style={st.remarque}>Photos des produits, d’après les originaux ci-dessous, chacune sous sa licence.</p>
           {proposes.filter((c) => c.photoUrl && c.photoCredit).map((c) => (
             <Rangee
               key={c.id} brut titre={c.nom} detail={<span data-no-translate>{c.photoCredit}</span>}
@@ -265,7 +265,8 @@ export default function MesPoints({ user, etablissement, permissions = null, bar
       {aCommander && (
         <Fenetre
           id="points-commander"
-          titre="Commander ce cadeau ?"
+          // titre-libre : formulation validée par Jérémy, 24.12.2026.
+          titre="Voulez-vous commander ce cadeau ?"
           onClose={() => setACommander(null)}
           pied={(
             <>

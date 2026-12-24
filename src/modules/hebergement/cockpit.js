@@ -162,8 +162,8 @@ export function aTraiter({ dims, chambres = [], sejours = [], demandes = [], ord
         id: `pas-prete-${s.id}`,
         gravite: d.menage === 'en_cours' && !encoreLa ? GRAVITE.attention : GRAVITE.urgent,
         type: 'arrivee_pas_prete', chambreId: s.chambreId, numero: d.chambre.numero, sejourId: s.id,
-        titre: 'Arrivée aujourd\'hui, chambre pas prête', nom: s.nomHote,
-        detail: encoreLa ? 'Le client précédent est encore en maison.' : d.menage === 'en_cours' ? 'Ménage en cours.'
+        titre: 'Arrivée aujourd’hui, chambre pas prête', nom: s.nomHote,
+        detail: encoreLa ? 'Le client précédent n’a pas encore quitté l’établissement.' : d.menage === 'en_cours' ? 'Ménage en cours.'
           : d.controlesBloquants?.length && estPrete(d.chambre) ? 'Contrôle à valider.' : 'Ménage pas commencé.',
       });
     }

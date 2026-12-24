@@ -71,7 +71,7 @@ Deno.serve(async (req: Request) => appliquerCors(req, await traiter(req)));
 
 async function traiter(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
-  if (req.method !== 'POST') return json({ error: 'Méthode non autorisée' }, 405);
+  if (req.method !== 'POST') return json({ error: 'Vous ne pouvez pas utiliser cette méthode pour cette demande.' }, 405);
 
   const admin = adminClient();
   const agent = await resoudreAgent(req, admin);
@@ -107,7 +107,7 @@ async function traiter(req: Request): Promise<Response> {
     });
     if (error) {
       console.error('[print-agent next]', error);
-      return json({ error: 'Lecture de la file impossible' }, 500);
+      return json({ error: 'Nous n’avons pas pu afficher les commandes en attente.' }, 500);
     }
     const lot = Array.isArray(data) ? data[0] : data;
     if (!lot || !lot.id) return json({ job: null });
@@ -136,16 +136,16 @@ async function traiter(req: Request): Promise<Response> {
       .update({
         statut: ok ? 'imprime' : 'erreur',
         termine_at: new Date().toISOString(),
-        erreur: ok ? null : String(body.erreur || 'Erreur inconnue').slice(0, 500),
+        erreur: ok ? null : String(body.erreur || 'Une erreur est survenue. Nous n’avons pas pu en identifier la cause.').slice(0, 500),
       })
       .eq('id', jobId)
       .eq('etablissement_id', agent.etablissement_id); // un agent ne clôture que ses lots
     if (error) {
       console.error('[print-agent done]', error);
-      return json({ error: 'Mise à jour impossible' }, 500);
+      return json({ error: 'Nous n’avons pas pu terminer la mise à jour.' }, 500);
     }
     return json({ ok: true });
   }
 
-  return json({ error: 'Action inconnue' }, 400);
+  return json({ error: 'Nous n’avons pas reconnu cette action.' }, 400);
 }

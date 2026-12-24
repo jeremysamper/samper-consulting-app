@@ -131,17 +131,17 @@ export default function EcartsPanel({
               </div>
               <div style={st.kpiNote}>
                 {deltaValeur > 0
-                  ? `Le stock vaut plus qu'à l'inventaire « ${perimetreActif} » du ${dateCH(previousInv.date)}.`
+                  ? `Le stock vaut plus qu’à l’inventaire « ${perimetreActif} » du ${dateCH(previousInv.date)}.`
                   : deltaValeur < 0
-                    ? `Le stock vaut moins qu'à l'inventaire « ${perimetreActif} » du ${dateCH(previousInv.date)}.`
-                    : `Même valeur qu'à l'inventaire « ${perimetreActif} » du ${dateCH(previousInv.date)}.`}
+                    ? `Le stock vaut moins qu’à l’inventaire « ${perimetreActif} » du ${dateCH(previousInv.date)}.`
+                    : `Même valeur qu’à l’inventaire « ${perimetreActif} » du ${dateCH(previousInv.date)}.`}
               </div>
             </div>
           )}
           {/* Lot B, B6 : ni chiffres d'écart ni consommation avant la validation. */}
           {!estValide && (
             <div style={st.kpiCard} className="inv-kpi" data-cadre="">
-              <div style={st.kpiNote}>Écarts et consommation : après la validation de l&apos;inventaire.</div>
+              <div style={st.kpiNote}>Écarts et consommation : après la validation de l’inventaire.</div>
             </div>
           )}
           {estValide && (<>
@@ -162,7 +162,7 @@ export default function EcartsPanel({
           <div style={st.kpiCard} className="inv-kpi" data-cadre="">
             <div style={st.kpiLabel}>Sans changement</div>
             <div style={{...st.kpiVal, color:'var(--success-text)'}}>{totNul} / {synthese.avecDifference}</div>
-            <div style={st.kpiNote}>Produits comptés comme au dernier comptage.</div>
+            <div style={st.kpiNote}>Les quantités de ces produits reprennent celles de votre dernier comptage.</div>
           </div>
           </>)}
         </div>

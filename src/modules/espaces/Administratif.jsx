@@ -120,14 +120,14 @@ export default function Administratif({ user, etablissement, peut, active, tete 
         <div className="paire">
           {validations.length > 0 && (
             <Carte titre="À valider" etat={etatValidations} onReessayer={() => { absences.reload(); notes.relire(); horaires.reload(); pertes.reload(); }}
-              vide={enAttente.length ? null : 'Rien à valider pour le moment.'} ton="nuit" data-accueil="validations">
+              vide={enAttente.length ? null : 'Vous n’avez rien à valider pour le moment.'} ton="nuit" data-accueil="validations">
               <Liste>
                 {enAttente.map((v) => <Ligne key={v.id} titre={v.titre} droite={<Nombre>{v.n}</Nombre>} onClick={v.ouvrir} />)}
               </Liste>
             </Carte>
           )}
           {gerePlanning && (
-            <Carte titre="Équipe du jour" etat={etatDesLectures(horaires.status)} onReessayer={horaires.reload} vide={equipe ? null : 'Personne n\'est prévu aujourd\'hui.'}
+            <Carte titre="Équipe du jour" etat={etatDesLectures(horaires.status)} onReessayer={horaires.reload} vide={equipe ? null : 'Personne n’est prévu aujourd’hui.'}
               onOuvrir={() => allerA('planning', 'planning')} libelleOuvrir="Ouvrir le planning">
               <Liste>
                 <Ligne titre="Personnes prévues" droite={<Nombre>{equipe}</Nombre>} />
@@ -136,7 +136,7 @@ export default function Administratif({ user, etablissement, peut, active, tete 
             </Carte>
           )}
           {avecMesHoraires && (
-            <Carte titre="Mes prochains horaires" etat={etatDesLectures(miens.status)} onReessayer={miens.reload} vide={miens.data?.length ? null : 'Aucun horaire dans les sept prochains jours.'}
+            <Carte titre="Mes prochains horaires" etat={etatDesLectures(miens.status)} onReessayer={miens.reload} vide={miens.data?.length ? null : 'Vous n’avez pas de service prévu dans les sept prochains jours.'}
               onOuvrir={() => allerA('planning', 'horaires')} libelleOuvrir="Ouvrir mes horaires" data-accueil="mes-horaires">
               <Liste>
                 {[...new Set((miens.data || []).map((s) => s.date))].map((date) => (
@@ -146,13 +146,13 @@ export default function Administratif({ user, etablissement, peut, active, tete 
             </Carte>
           )}
           {voitVentes && (
-            <Carte titre="Ventes des 7 derniers jours" ton="soleil" etat={etatVentes} echec="Les ventes n'ont pas pu être lues." data-accueil="ventes"
+            <Carte titre="Ventes des 7 derniers jours" ton="soleil" etat={etatVentes} echec="Nous n’avons pas pu récupérer vos ventes." data-accueil="ventes"
               onReessayer={() => { manuel.reload(); pos.reload(); sejours.reload(); }}
-              vide={ventes.total == null ? 'Aucune vente enregistrée sur cette période.' : null}>
+              vide={ventes.total == null ? 'Vous n’avez enregistré aucune vente sur cette période.' : null}>
               <div className="esp-chiffres"><Chiffre total valeur={chfLong(ventes.total)} /></div>
               <p className="esp-muet">
-                {ventes.ecart == null ? 'Pas encore de semaine à comparer.' : (
-                  <><span data-no-translate="">{ventes.ecart > 0 ? '+' : ''}{ventes.ecart} %</span>{' '}<span>sur la semaine d'avant, jours comparés :</span>{' '}<span data-no-translate="">{ventes.comparables}</span></>
+                {ventes.ecart == null ? 'Vous n’avez pas encore de semaine de référence pour comparer vos chiffres.' : (
+                  <><span data-no-translate="">{ventes.ecart > 0 ? '+' : ''}{ventes.ecart} %</span>{' '}<span>sur la semaine d’avant, jours comparés :</span>{' '}<span data-no-translate="">{ventes.comparables}</span></>
                 )}
               </p>
               <div style={{ marginTop: 16 }}>
@@ -171,7 +171,7 @@ export default function Administratif({ user, etablissement, peut, active, tete 
             </Carte>
           )}
           {voitAchats && !achats.tableAbsente && (
-            <Carte titre="Factures à régler" compte={depenses.aRegler.n || null} etat={etatAchats} onReessayer={achats.reload} vide={depenses.aRegler.n ? null : 'Aucune facture à régler.'}
+            <Carte titre="Factures à régler" compte={depenses.aRegler.n || null} etat={etatAchats} onReessayer={achats.reload} vide={depenses.aRegler.n ? null : 'Vous n’avez aucune facture à régler.'}
               onOuvrir={() => allerA('achats')} libelleOuvrir="Ouvrir les factures et achats" data-accueil="depenses">
               <p className="esp-muet"><span>Total à régler :</span> <Nombre>{chfLong(depenses.aRegler.montant)}</Nombre></p>
               <Liste>
@@ -184,7 +184,7 @@ export default function Administratif({ user, etablissement, peut, active, tete 
           )}
           {factureGroupes && (
             <Carte titre="Devis à revoir" compte={aRevoir.length || null} etat={etatFacturation} onReessayer={() => { facturation.reload(); groupes.reload(); }} data-accueil="devis"
-              vide={aRevoir.length ? null : 'Les devis suivent l\'effectif de leur groupe.'} onOuvrir={() => allerA('groupes')} libelleOuvrir="Ouvrir les groupes">
+              vide={aRevoir.length ? null : 'Les devis suivent l’effectif de leur groupe.'} onOuvrir={() => allerA('groupes')} libelleOuvrir="Ouvrir les groupes">
               <Liste>
                 {aRevoir.map(({ devis, groupe, prevus, actuels }) => (
                   <Ligne key={devis.id} repere={dateCourte(groupe.dateEvenement)} titre={<span data-no-translate="">{groupe.nom}</span>}

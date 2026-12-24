@@ -107,14 +107,14 @@ export default function MenuAffichage({ etablissementId = null, isDark, onToggle
               {filet}
               <button type="button" role="menuitem" tabIndex={-1} aria-expanded={langues} className="menu-affichage-entree" style={s.entree} onClick={(e) => { e.stopPropagation(); setLangues((v) => !v); }}>
                 <span style={s.picto} aria-hidden="true"><Languages size={18} strokeWidth={2} /></span>
-                <span style={s.libelle}>Langue d&apos;affichage</span>
+                <span style={s.libelle}>Langue d’affichage</span>
                 <span style={s.valeur} data-no-translate="">{current.label}</span>
                 <ChevronDown size={16} strokeWidth={2} aria-hidden="true" style={langues ? s.retourne : undefined} />
               </button>
             </>
           ) : null}
           {complet && !langues ? null : (
-            <div role="group" aria-label="Langue d'affichage" data-no-translate="">
+            <div role="group" aria-label="Langue d’affichage" data-no-translate="">
               {MODES_LANGUE.map((mode) => {
                 const actif = mode.id === lang;
                 return (

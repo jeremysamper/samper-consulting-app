@@ -27,9 +27,9 @@ export default function FondPersonnel() {
     try {
       const prochain = await produire();
       const ok = await sauver(prochain);
-      setMessage(ok ? 'Apparence enregistrée.' : 'Impossible d’enregistrer l’apparence. Réessayez.');
+      setMessage(ok ? 'L’apparence a été enregistrée.' : 'Nous n’avons pas pu enregistrer vos préférences d’affichage. Réessayez dans un instant.');
     } catch {
-      setMessage('Image illisible ou trop volumineuse. Choisissez une image de 20 Mo maximum.');
+      setMessage('Nous n’avons pas pu lire votre image. Vérifiez qu’elle s’ouvre bien et qu’elle ne dépasse pas 20 Mo.');
     } finally {
       operation.current = false;
       setEnCours(false);
@@ -38,8 +38,8 @@ export default function FondPersonnel() {
 
   return (
     <Ligne colonne ancre="fond-personnel" titre="Fond d’écran personnel" aide="Fond enregistré dans votre compte, visible sur tous vos appareils. Opaque masque l’image sans l’effacer.">
-      {statut === 'chargement' && <span role="status">Chargement de votre apparence…</span>}
-      {statut === 'erreur' && <div style={ui.aide}><span>Votre apparence est temporairement indisponible. </span><Btn onClick={reessayer}>Réessayer</Btn></div>}
+      {statut === 'chargement' && <span role="status">Nous chargeons vos préférences d’affichage…</span>}
+      {statut === 'erreur' && <div style={ui.aide}><span>Vos préférences d’affichage sont momentanément indisponibles. </span><Btn onClick={reessayer}>Réessayer</Btn></div>}
       {statut === 'pret' && (
         <>
           <ChoixPilules label="Rendu du fond" valeur={choix.mode} options={MODES} onChange={(mode) => modifier(() => ({ ...choix, mode }))} />

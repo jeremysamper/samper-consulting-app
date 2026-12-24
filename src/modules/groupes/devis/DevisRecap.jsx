@@ -72,11 +72,11 @@ export default function DevisRecap({
 
       {statutTaux === 'erreur' && (
         <div style={{ ...sf.encart('danger'), display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <span>Taux de TVA non lus. Calcul et enregistrement impossibles.</span>
+          <span>Taux de TVA indisponibles. Le devis n’a été ni calculé ni enregistré.</span>
           <span><button type="button" style={s.boutonSecondaire} onClick={onRelireTaux}>Réessayer</button></span>
         </div>
       )}
-      {statutTaux === 'chargement' && <p style={{ ...sf.remarque, margin: 0 }}>Lecture des taux de TVA…</p>}
+      {statutTaux === 'chargement' && <p style={{ ...sf.remarque, margin: 0 }}>Nous récupérons vos taux de TVA…</p>}
       {!calcul && statutTaux !== 'chargement' && totalEnregistre !== null && (
         <Montant libelle="Total enregistré" valeur={totalEnregistre} fort />
       )}
@@ -101,7 +101,7 @@ export default function DevisRecap({
               <p style={{ ...sf.remarque, margin: 0 }}>
                 {accepte
                   ? <>Variante retenue&nbsp;: {nomComptee || 'sans nom'}. Son total est celui du devis.</>
-                  : <>Avant l&apos;acceptation, le total est celui de la première variante.</>}
+                  : <>Avant l’acceptation, le total est celui de la première variante.</>}
               </p>
             </div>
           )}
@@ -172,7 +172,7 @@ export default function DevisRecap({
                   )}
                 </div>
               ))}
-              <p style={{ ...sf.remarque, margin: '4px 0 0' }}>Seules les options retenues comptent dans le total.</p>
+              <p style={{ ...sf.remarque, margin: '4px 0 0' }}>Le total tient compte uniquement des options que vous retenez.</p>
             </div>
           )}
 
@@ -201,8 +201,8 @@ export default function DevisRecap({
             <div style={{ ...sf.encart('info'), display: 'flex', flexDirection: 'column', gap: 8 }}>
               <span>
                 {calcul.ecartsTaux.length > 1
-                  ? <><span data-no-translate>{calcul.ecartsTaux.length}</span> lignes avec un taux de TVA différent de celui en vigueur à la date de l&apos;événement.</>
-                  : <>Une ligne avec un taux de TVA différent de celui en vigueur à la date de l&apos;événement.</>}
+                  ? <>Pour <span data-no-translate>{calcul.ecartsTaux.length}</span> lignes, la TVA diffère du taux en vigueur le jour de l’événement.</>
+                  : <>Vérifiez cette ligne. Son taux de TVA diffère de celui en vigueur à la date de l’événement.</>}
               </span>
               <span><button type="button" style={s.boutonSecondaire} onClick={onMajTaux}>Mettre à jour les taux</button></span>
             </div>

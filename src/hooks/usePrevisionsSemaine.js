@@ -95,7 +95,7 @@ export function usePrevisionsSemaine(etablissementId) {
       res = await reservations.findByRange(jours[0], jours[6]);
     } catch (e) {
       console.error('[usePrevisionsSemaine] lecture de la semaine', e);
-      res = { data: null, error: 'Erreur technique. Réessayez ou contactez le support.' };
+      res = { data: null, error: 'Nous avons rencontré un problème technique. Vous pouvez réessayer ou contacter le support.' };
     }
 
     if (res.error) {

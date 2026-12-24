@@ -91,7 +91,7 @@ export default function FenetreIdentite({ etabId, espace, nomMaison, couleurMais
   function enregistrer(e) {
     e?.preventDefault();
     if (refus.length) { setErreur(refus[0]); return; }
-    ecrire({ police: valeur.police, papier: valeur.papier, encre: valeur.encre, accent: valeur.accent }, "L'apparence de la carte est enregistrée.");
+    ecrire({ police: valeur.police, papier: valeur.papier, encre: valeur.encre, accent: valeur.accent }, "L’apparence de la carte est enregistrée.");
   }
 
   return (
@@ -130,7 +130,7 @@ export default function FenetreIdentite({ etabId, espace, nomMaison, couleurMais
         {erreur && !refus.includes(erreur) && <div style={si.erreur} role="alert">{erreur}</div>}
         {espace?.identite && (
           <button type="button" style={si.lien} disabled={enCours}
-            onClick={() => ecrire(null, "La carte reprend l'apparence par défaut.")}>
+            onClick={() => ecrire(null, "La carte reprend l’apparence par défaut.")}>
             Revenir à l'apparence par défaut
           </button>
         )}

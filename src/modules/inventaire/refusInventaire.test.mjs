@@ -27,7 +27,7 @@ test('A6 : la phrase suit le geste refusé', () => {
   assert.equal(phraseRefusValide(REFUS, 'modif'), PHRASE_INVENTAIRE_VALIDE_MODIF);
   assert.equal(phraseRefusValide({ status: 'not_applied', raison: 'ligne_absente' }, 'modif'), null);
   assert.equal(phraseRefusValide({ status: 'applied' }), null);
-  assert.equal(PHRASE_INVENTAIRE_VALIDE, "Cet inventaire est validé. La quantité n'est pas enregistrée.");
+  assert.equal(PHRASE_INVENTAIRE_VALIDE, 'Cet inventaire est validé. La quantité n’est pas enregistrée.');
 });
 
 test('B-1 : un refus ou un duplicate au rejeu fait relire l\'inventaire', () => {

@@ -579,16 +579,16 @@ function tauxDuPrix(o, { taux, date }) {
  */
 export function convertirMode(contenu, vers, ctx) {
   const base = normaliser(contenu);
-  if (vers !== 'ttc' && vers !== 'ht') return { erreur: 'Mode de prix inconnu.' };
+  if (vers !== 'ttc' && vers !== 'ht') return { erreur: 'Nous n’avons pas reconnu ce mode de prix.' };
   if ((base.prixMode === 'ht' ? 'ht' : 'ttc') === vers) return { contenu: base, n: 0, remiseGardee: false };
   const sans = lignesSansTaux(base).length;
   if (sans) {
     return { erreur: sans > 1
-      ? `${sans} lignes sans taux de TVA. Choisissez leur taux avant de changer de mode.`
-      : 'Une ligne sans taux de TVA. Choisissez son taux avant de changer de mode.' };
+      ? `Il manque le taux de TVA sur ${sans} lignes. Choisissez le taux de chaque ligne avant de changer de mode.`
+      : 'Il manque le taux de TVA sur une ligne. Choisissez son taux avant de changer de mode.' };
   }
   if (base.blocs.some((b) => b.type === 'forfait' && !etatForfait(b, base.convives).complet)) {
-    return { erreur: 'Forfait incomplet : la somme des parts doit être égale au prix.' };
+    return { erreur: 'Vérifiez la répartition de votre forfait. Le total des parts doit correspondre à son prix.' };
   }
   let n = 0;
   const conv = (prix, t) => {
@@ -776,10 +776,10 @@ export function raisonErreurs(erreurs) {
   const n = liste.filter((e) => e.motif === 'tva_a_choisir').length;
   if (n) return n > 1 ? `${n} lignes sans taux de TVA : choisissez un taux pour chacune.` : 'Une ligne est sans taux de TVA : choisissez son taux.';
   const f = liste.filter((e) => e.motif === 'forfait_incomplet').length;
-  if (f) return f > 1 ? `${f} forfaits sont incomplets : la somme des parts de chacun doit égaler son prix.` : 'Un forfait est incomplet : la somme de ses parts doit égaler son prix.';
-  if (liste.some((e) => e.motif === 'remise_illisible')) return 'Une remise de ligne est illisible.';
-  if (liste.some((e) => /^remise_globale/.test(e.motif))) return 'La remise globale est illisible ou dépasse le montant du devis.';
-  if (liste.length) return "Le devis contient un élément que cette version de l'app ne sait pas calculer.";
+  if (f) return f > 1 ? `Vérifiez ces ${f} forfaits. Pour chacun, la somme des parts doit égaler son prix.` : 'Un forfait est incomplet : la somme de ses parts doit égaler son prix.';
+  if (liste.some((e) => e.motif === 'remise_illisible')) return 'Nous n’avons pas pu lire cette remise de ligne.';
+  if (liste.some((e) => /^remise_globale/.test(e.motif))) return 'Vérifiez la remise globale. Nous ne pouvons pas la lire ou elle dépasse le montant du devis.';
+  if (liste.length) return "Le devis contient un élément que cette version de l’application ne sait pas calculer.";
   return '';
 }
 
@@ -787,9 +787,9 @@ export function raisonErreurs(erreurs) {
 // lignes projetées par le moteur, en une écriture ; nb_pax = adultes +
 // enfants. Rend { erreur } ou { donnees, total }.
 export function preparerEnregistrement({ form, contenu, taux, date }) {
-  if (!String(form?.clientNom || '').trim()) return { erreur: 'Le nom du client est obligatoire.' };
+  if (!String(form?.clientNom || '').trim()) return { erreur: 'Indiquez le nom du client pour continuer.' };
   const calcul = calculer(contenu, { taux, date });
-  if (!calcul) return { erreur: 'Taux de TVA non lus. Calcul du devis impossible.' };
+  if (!calcul) return { erreur: 'Nous n’avons pas pu récupérer les taux de TVA nécessaires au calcul de votre devis.' };
   if (calcul.erreurs.length) return { erreur: raisonErreurs(calcul.erreurs) };
   // Chaque variante doit se calculer : elle peut être retenue à l'acceptation.
   const enErreur = varianteEnErreur(contenu, { taux, date });

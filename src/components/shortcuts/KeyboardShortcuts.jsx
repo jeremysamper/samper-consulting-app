@@ -211,7 +211,7 @@ export function CommandPalette({ open, onClose, entries }) {
           <Kbd>Échap</Kbd>
         </div>
         <div className="cmdk-list" id="cmdk-list" role="listbox" ref={listRef} aria-label="Résultats">
-          {results.length === 0 && <div className="cmdk-empty">Aucun résultat pour « {query} »</div>}
+          {results.length === 0 && <div className="cmdk-empty">Nous n’avons trouvé aucun résultat pour « {query} ».</div>}
           {results.map((entry, index) => {
             const header = entry.group !== lastGroup ? entry.group : null;
             lastGroup = entry.group;

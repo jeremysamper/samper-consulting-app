@@ -50,22 +50,22 @@ export default function SectionReglagesEtages({ etablissement }) {
 
   return (
     <div style={ui.liste} data-section-reglages="etages">
-      <Ligne colonne titre="Temps de ménage par défaut" aide="Pour les chambres dont le type n'a pas de temps propre.">
+      <Ligne colonne titre="Temps de ménage par défaut" aide="Pour les chambres dont le type n’a pas de temps propre.">
         <div style={st.champs}>
           <label style={st.champBloc}>
             <span style={st.champLabel}>Départ</span>
-            <ChampEntier label="Temps d'un départ, en minutes" valeur={temps.depart} min={5} max={240} unite="min" desactive={enCours}
+            <ChampEntier label="Temps d’un départ, en minutes" valeur={temps.depart} min={5} max={240} unite="min" desactive={enCours}
               onValider={(n) => ecrire({ temps_defaut: { ...temps, depart: n } })} />
           </label>
           <label style={st.champBloc}>
             <span style={st.champLabel}>Recouche</span>
-            <ChampEntier label="Temps d'une recouche, en minutes" valeur={temps.recouche} min={5} max={240} unite="min" desactive={enCours}
+            <ChampEntier label="Temps d’une recouche, en minutes" valeur={temps.recouche} min={5} max={240} unite="min" desactive={enCours}
               onValider={(n) => ecrire({ temps_defaut: { ...temps, recouche: n } })} />
           </label>
         </div>
       </Ligne>
       {chambres.status === 'ready' && !categories.length && (
-        <Ligne colonne titre="Par type de chambre" aide="Donnez d'abord une catégorie à vos chambres, dans Hébergement : chambres.">
+        <Ligne colonne titre="Par type de chambre" aide="Donnez d’abord une catégorie à vos chambres, dans Hébergement : chambres.">
           <span />
         </Ligne>
       )}
@@ -78,17 +78,17 @@ export default function SectionReglagesEtages({ etablissement }) {
             colonne
             derniere={i === categories.length - 1}
             titre={<span data-no-translate>{categorie}</span>}
-            aide={<><span>{n}</span> <span>{n > 1 ? 'chambres. Le linge est proposé au départ d\'un hôte.' : 'chambre. Le linge est proposé au départ d\'un hôte.'}</span></>}
+            aide={<><span>{n}</span> <span>{n > 1 ? 'chambres. Le linge est proposé au départ d’un hôte.' : 'chambre. Le linge est proposé au départ d’un hôte.'}</span></>}
           >
             <div style={st.champs}>
               <label style={st.champBloc}>
                 <span style={st.champLabel}>Départ</span>
-                <ChampEntier label="Temps d'un départ, en minutes" valeur={t.depart} min={5} max={240} unite="min" desactive={enCours}
+                <ChampEntier label="Temps d’un départ, en minutes" valeur={t.depart} min={5} max={240} unite="min" desactive={enCours}
                   onValider={(v) => ecrireType(categorie, { depart: v })} />
               </label>
               <label style={st.champBloc}>
                 <span style={st.champLabel}>Recouche</span>
-                <ChampEntier label="Temps d'une recouche, en minutes" valeur={t.recouche} min={5} max={240} unite="min" desactive={enCours}
+                <ChampEntier label="Temps d’une recouche, en minutes" valeur={t.recouche} min={5} max={240} unite="min" desactive={enCours}
                   onValider={(v) => ecrireType(categorie, { recouche: v })} />
               </label>
               {LINGE_REGLE.map((l) => (

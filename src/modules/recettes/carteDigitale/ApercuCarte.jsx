@@ -14,12 +14,12 @@ import { lireApparenceMaison } from '../../../qr/liensQrService.js';
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function ApercuTelephone({ vue }) {
-  if (!vue) return <div style={sa.vide}>Aucune carte à montrer ce jour-là.</div>;
+  if (!vue) return <div style={sa.vide}>Vous n’avez pas prévu de carte pour cette date.</div>;
   const rien = !vue.suggestions.length && !vue.volets.length;
   return (
     <div style={sa.telephone} data-apercu-carte="">
       <div style={sa.tete} data-no-translate="">{vue.titre}</div>
-      {rien && <div style={sa.vide}>Aucun article visible ce jour-là.</div>}
+      {rien && <div style={sa.vide}>Aucun article n’est visible à cette date.</div>}
       {vue.suggestions.length > 0 && (
         <section style={sa.suggestions}>
           <div style={sa.rubrique}>Suggestions du moment</div>
@@ -84,7 +84,7 @@ export function ApercuPage({ vue, jour, apparence }) {
       return null;
     }
   }, [vue, jour, apparence]);
-  if (!html) return <div style={sa.vide}>Aucune carte à montrer ce jour-là.</div>;
+  if (!html) return <div style={sa.vide}>Vous n’avez pas prévu de carte pour cette date.</div>;
   return <iframe title="Aperçu de la page de la carte" srcDoc={html} sandbox="allow-same-origin" style={sa.cadre} data-apercu-carte="" data-no-translate="" />;
 }
 

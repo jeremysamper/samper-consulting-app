@@ -49,7 +49,7 @@ export default function CatalogueImportPreview({ produits, onChange }) {
           <span /><span>Produit</span><span>Catégorie</span><span>Conditionnement</span><span>Référence</span><span>Prix en CHF</span><span>Unité</span>
         </div>
         <div className="bandes">
-          {lignes.length === 0 && <p>Aucun produit dans cette liste.</p>}
+          {lignes.length === 0 && <p>Vous n’avez aucun produit dans cette liste.</p>}
           {lignes.map((p) => {
             const nom = p.nom || 'Produit sans nom';
             const prix = prixAffiche(p.prixUnitaire, p.uniteRef);
@@ -77,7 +77,7 @@ export default function CatalogueImportPreview({ produits, onChange }) {
                       <select className="cat-choix" value={p._dupAction || 'update'} onChange={(e) => patch(p._tempId, { _dupAction: e.target.value })} aria-label="Action pour ce produit">
                         <option value="update">Le mettre à jour</option>
                         <option value="create">En créer un autre</option>
-                        <option value="skip">Ne pas l'importer</option>
+                        <option value="skip">Ne pas l’importer</option>
                       </select>
                     </>
                   )}

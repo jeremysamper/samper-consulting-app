@@ -29,7 +29,7 @@ export default function FenetreComptes({ etab, equipe, masques, onClose, onFait 
     try {
       // Seules les personnes de la liste : un compte parti ne reste pas masqué.
       const suite = await definirComptesMasques(etab.id, equipe.map((p) => String(p.id)).filter((id) => caches.has(id)));
-      notify('Comptes affichés enregistrés.', 'success');
+      notify('Les comptes affichés ont été enregistrés.', 'success');
       onFait(suite);
       if (ouvert.current) onClose();
     } catch (err) {
@@ -48,7 +48,7 @@ export default function FenetreComptes({ etab, equipe, masques, onClose, onFait 
         </>
       )}
     >
-      <p className="phrase" style={{ paddingTop: 0 }}>Décochez une personne pour la masquer. Elle ne pourra plus entrer par code sur les appareils de l&apos;établissement, ni pointer à la borne.</p>
+      <p className="phrase" style={{ paddingTop: 0 }}>Décochez une personne pour la masquer. Elle ne pourra plus entrer par code sur les appareils de l’établissement, ni pointer à la borne.</p>
       <div className="cases">
         {equipe.map((p) => (
           <label key={p.id}>

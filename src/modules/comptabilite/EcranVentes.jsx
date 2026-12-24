@@ -42,7 +42,7 @@ export default function EcranVentes({ s, parJour, peutEcrire, couverturePrete, h
   return (
     <div className="pile">
       {v.ttc == null ? (
-        <p className="phrase">Aucune vente sur cette période. Saisissez le chiffre du jour ou reliez la caisse.</p>
+        <p className="phrase">Aucune vente pour cette période. Vous pouvez saisir le chiffre du jour ou connecter votre caisse.</p>
       ) : (
         <div className="tableau">
           <table data-ventes-taux="">

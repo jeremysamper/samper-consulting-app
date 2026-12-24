@@ -158,7 +158,7 @@ export function useMiseEnPlace(etablissement) {
       setItems(result);
     } catch (e) {
       console.error('[useMiseEnPlace]', e);
-      setError(messageErreur(e, 'ventes caisse', 'Chargement impossible.'));
+      setError(messageErreur(e, 'ventes caisse', 'Nous n’avons pas pu charger les données.'));
     } finally {
       setLoading(false);
     }

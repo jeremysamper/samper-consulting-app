@@ -19,10 +19,10 @@ import { messageErreur } from '../../utils/messageErreur.js';
 export const SUCCES_GARDE = 'Pointage gardé.';
 export const PHRASE_PROPRE_POINTAGE = 'Une autre personne de la direction doit vérifier votre pointage.';
 export const REFUS_GARDE = {
-  HORAIRE_INTROUVABLE: "Cet horaire n'existe plus.",
-  DROIT_REFUSE: "Vous n'avez pas le droit de garder ce pointage.",
+  HORAIRE_INTROUVABLE: "Cet horaire n’existe plus.",
+  DROIT_REFUSE: "Votre profil ne vous permet pas de conserver ce pointage.",
   PROPRE_POINTAGE: PHRASE_PROPRE_POINTAGE,
-  POINTAGE_INCOMPLET: "Ce pointage n'a pas encore d'arrivée et de départ.",
+  POINTAGE_INCOMPLET: "Ce pointage n’a pas encore d’arrivée et de départ.",
 };
 
 // Phrase d'un refus de la base ; une autre erreur (réseau, fonction absente)
@@ -36,7 +36,7 @@ export function messageRefusGarde(err) {
 // Garde un pointage. → { shift (forme du front), error (phrase) }
 export async function garderPointage(shiftId) {
   const bridge = dbService.getBridge();
-  if (!bridge?.db?.pointageGarder) return { shift: null, error: 'Connexion à la base indisponible.' };
+  if (!bridge?.db?.pointageGarder) return { shift: null, error: 'Nous n’arrivons pas à joindre la base de données pour le moment.' };
   try {
     const row = await bridge.db.pointageGarder(shiftId);
     return { shift: bridge.db.mapShiftFromDB(row), error: null };

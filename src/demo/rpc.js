@@ -280,7 +280,7 @@ const ligneOrigine = (ctx, origine, id) => ctx.db.sejour_lignes.find((l) => l.or
 // Empreinte de démonstration (FNV-1a) : la démo n'a rien à protéger, seule la
 // forme compte (le jeton n'est jamais gardé en clair).
 
-export const MESSAGE_BORNE_DEMO = "Le pointage se fait à la borne de l'établissement.";
+export const MESSAGE_BORNE_DEMO = "Vous pouvez pointer sur la borne de votre établissement.";
 
 export function empreinteDemo(texte) {
   let h = 0x811c9dc5;
@@ -386,13 +386,13 @@ function pertesFrequentes(ctx, a) {
 
 function relierIngredients(ctx, a) {
   const liens = a.p_liens;
-  if (!Array.isArray(liens) || liens.length > 5000) throw new ErreurRpc('Liens invalides.', '22023');
+  if (!Array.isArray(liens) || liens.length > 5000) throw new ErreurRpc('Vérifiez les liens indiqués.', '22023');
   if (liens.some((e) => !e || typeof e !== 'object' || !e.recette_id || !e.ingredient_id
     || (e.prix_unit != null && typeof e.prix_unit !== 'number') || (e.unite != null && typeof e.unite !== 'string') || (e.nom != null && typeof e.nom !== 'string'))) {
     throw new ErreurRpc('Chaque lien donne recette_id et ingredient_id ; prix_unit est un nombre, unite et nom des textes.', '22023');
   }
   const produit = (ctx.db.produits || []).find((p) => p.id === a.p_produit_id);
-  if (!produit) throw new ErreurRpc('Produit introuvable.', 'P0002');
+  if (!produit) throw new ErreurRpc('Nous n’avons pas retrouvé ce produit.', 'P0002');
   const attendus = new Set(liens.map((e) => `${e.recette_id}|${e.ingredient_id}`)).size;
   const parRecette = new Map();
   liens.forEach((e) => {
@@ -443,12 +443,12 @@ const RPC = {
   // avec elle, comme la cascade de la base.
   planning_groupe_supprimer: (ctx, a) => {
     const g = (ctx.db.planning_groupes || []).find((x) => x.id === a.p_groupe);
-    if (!g) throw new ErreurRpc('Catégorie introuvable', 'P0002');
-    if (!gereCategories(ctx)) throw new ErreurRpc('Gestion des catégories refusée', '42501');
+    if (!g) throw new ErreurRpc('Nous n’avons pas retrouvé cette catégorie.', 'P0002');
+    if (!gereCategories(ctx)) throw new ErreurRpc('Votre profil ne vous permet pas de gérer les catégories.', '42501');
     const etab = g.etablissement_id;
     const accueil = a.p_accueil || null;
     if (accueil && (accueil === g.id || !(ctx.db.planning_groupes || []).some((x) => x.id === accueil && x.etablissement_id === etab))) {
-      throw new ErreurRpc('Catégorie d\'accueil invalide', '22023');
+      throw new ErreurRpc('Vérifiez la catégorie d’accueil choisie.', '22023');
     }
     const rattaches = (t) => (ctx.db[t] || []).filter((x) => x.groupe_id === g.id);
     const postesAvant = rattaches('pointage_postes').length;
@@ -478,7 +478,7 @@ const RPC = {
   pointer_arrivee(ctx, a) {
     const s = ctx.db.shifts.find((x) => x.id === (a.shift_id || a.p_shift_id));
     if (borneSeulement(ctx, s?.etablissement_id)) throw new ErreurRpc(MESSAGE_BORNE_DEMO);
-    if (!s || s.pointage_debut) throw new ErreurRpc('Shift introuvable, non autorisé, ou déjà pointé');
+    if (!s || s.pointage_debut) throw new ErreurRpc('Nous n’avons pas retrouvé cet horaire. Vous n’y avez peut-être pas accès ou vous avez déjà pointé.');
     ctx.maj('shifts', s, { pointage_debut: heureZurich() });
     return { ...s };
   },
@@ -515,9 +515,9 @@ const RPC = {
 
   borne_declarer(ctx, a) {
     tablesBorne(ctx);
-    if (!estDirection(ctx)) throw new ErreurRpc('Seule la direction déclare une borne.');
+    if (!estDirection(ctx)) throw new ErreurRpc('Pour déclarer une borne, adressez-vous à la direction.');
     const nom = String(a.p_nom || '').trim();
-    if (!nom || nom.length > 60) throw new ErreurRpc('Donnez un nom à la borne (60 caractères au plus).');
+    if (!nom || nom.length > 60) throw new ErreurRpc('Donnez un nom de 60 caractères au maximum à la borne.');
     const jeton = jetonDemo();
     const b = ctx.inserer('bornes_pointage', {
       id: uuid(), etablissement_id: a.p_etablissement_id, nom, jeton_empreinte: empreinteDemo(jeton), creee_par: ctx.uid,
@@ -527,7 +527,7 @@ const RPC = {
   },
   borne_revoquer(ctx, a) {
     const db = tablesBorne(ctx);
-    if (!estDirection(ctx)) throw new ErreurRpc('Seule la direction révoque une borne.');
+    if (!estDirection(ctx)) throw new ErreurRpc('Seule la direction peut révoquer une borne.');
     const b = db.bornes_pointage.find((x) => x.id === a.p_borne_id);
     if (!b || b.revoquee_le) return false;
     ctx.maj('bornes_pointage', b, { revoquee_le: maintenant() });
@@ -542,11 +542,11 @@ const RPC = {
     const heure = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
     const creneauValide = (s) => heure.test(s?.debut ?? '') && heure.test(s?.fin ?? '') && s.fin !== s.debut
       && ['midi', 'soir', 'longue', 'simple'].includes(s?.typeShift) && /^[0-9]{1,3}$/.test(String(s?.pause ?? '0'));
-    if (!Array.isArray(a.p_modeles)) throw new ErreurRpc('Liste de modèles invalide', '22023');
-    if (a.p_modeles.length > 20) throw new ErreurRpc('Vingt modèles au plus', '22023');
+    if (!Array.isArray(a.p_modeles)) throw new ErreurRpc('Vérifiez la liste des modèles.', '22023');
+    if (a.p_modeles.length > 20) throw new ErreurRpc('Vous pouvez créer jusqu’à vingt modèles.', '22023');
     a.p_modeles.forEach((m) => {
-      if (!Array.isArray(m?.segments) || m.segments.length < 1 || m.segments.length > 2) throw new ErreurRpc('Un modèle a un ou deux créneaux', '22023');
-      if (!m.segments.every(creneauValide)) throw new ErreurRpc(`Créneau invalide dans « ${m.nom ?? ''} »`, '22023');
+      if (!Array.isArray(m?.segments) || m.segments.length < 1 || m.segments.length > 2) throw new ErreurRpc('Prévoyez un ou deux créneaux par modèle.', '22023');
+      if (!m.segments.every(creneauValide)) throw new ErreurRpc(`Vérifiez le créneau indiqué dans « ${m.nom ?? ''} ».`, '22023');
     });
     ctx.db.planning_modeles = ctx.db.planning_modeles.filter((m) => m.etablissement_id !== etab);
     (a.p_modeles || []).forEach((m, i) => ctx.inserer('planning_modeles', { ...m, etablissement_id: etab, ordre: i }));
@@ -622,7 +622,7 @@ const RPC = {
   },
   points_commander(ctx, a) {
     const cadeau = ctx.db.points_cadeaux.find((c) => c.id === a.p_cadeau_id);
-    if (!cadeau) throw new ErreurRpc('Cadeau introuvable');
+    if (!cadeau) throw new ErreurRpc('Nous n’avons pas retrouvé ce cadeau.');
     if (soldeDe(ctx, ctx.uid, cadeau.etablissement_id) < cadeau.cout) throw new ErreurRpc('points: solde insuffisant');
     return ctx.inserer('points_commandes', { etablissement_id: cadeau.etablissement_id, user_id: ctx.uid, cadeau_id: cadeau.id, cout: cadeau.cout, statut: 'demandee', note: null, traitee_par: null, traitee_le: null });
   },
@@ -1412,10 +1412,10 @@ const RPC = {
   // mêmes gardes et mêmes messages que les fonctions de la base.
   echange_proposer(ctx, a) {
     const s = ctx.db.shifts.find((x) => x.id === a.p_shift_id);
-    if (!s) throw new ErreurRpc('Horaire introuvable.', 'P0002');
-    if (s.user_id !== ctx.uid) throw new ErreurRpc('Seul votre propre horaire peut être proposé.', '42501');
-    if (!accesEtab(ctx, s.etablissement_id)) throw new ErreurRpc('Accès refusé.', '42501');
-    if (s.date < jourZurich()) throw new ErreurRpc('Cet horaire est passé.', '22023');
+    if (!s) throw new ErreurRpc('Nous n’avons pas retrouvé cet horaire.', 'P0002');
+    if (s.user_id !== ctx.uid) throw new ErreurRpc('Vous ne pouvez proposer que votre propre horaire.', '42501');
+    if (!accesEtab(ctx, s.etablissement_id)) throw new ErreurRpc('Vous n’avez pas accès à cette page.', '42501');
+    if (s.date < jourZurich()) throw new ErreurRpc('Cet horaire est déjà passé.', '22023');
     if ((ctx.db.echanges_horaires || []).some((e) => e.shift_id === s.id && OUVERTS.includes(e.statut))) {
       throw new ErreurRpc('duplicate key value violates unique constraint "echanges_horaires_un_ouvert_par_horaire"', '23505');
     }
@@ -1427,27 +1427,27 @@ const RPC = {
   },
   echange_reprendre(ctx, a) {
     const e = echangeDe(ctx, a.p_id);
-    if (!accesEtab(ctx, e.etablissement_id)) throw new ErreurRpc('Accès refusé.', '42501');
-    if (e.demandeur === ctx.uid) throw new ErreurRpc('Vous ne pouvez pas reprendre votre propre horaire.', '42501');
-    if (e.statut !== 'propose') throw new ErreurRpc('Cet horaire a déjà été repris.', '22023');
+    if (!accesEtab(ctx, e.etablissement_id)) throw new ErreurRpc('Vous n’avez pas accès à cette page.', '42501');
+    if (e.demandeur === ctx.uid) throw new ErreurRpc('Vous ne pouvez pas reprendre votre propre service.', '42501');
+    if (e.statut !== 'propose') throw new ErreurRpc('Quelqu’un a déjà repris cet horaire.', '22023');
     ctx.maj('echanges_horaires', e, { repreneur: ctx.uid, statut: 'repris', updated_at: maintenant() });
     return null;
   },
   echange_retirer(ctx, a) {
     const e = echangeDe(ctx, a.p_id);
-    if (!OUVERTS.includes(e.statut)) throw new ErreurRpc('Cet échange est déjà tranché.', '22023');
+    if (!OUVERTS.includes(e.statut)) throw new ErreurRpc('Une décision a déjà été prise pour cet échange.', '22023');
     if (e.demandeur === ctx.uid) ctx.maj('echanges_horaires', e, { statut: 'annule', updated_at: maintenant() });
     else if (e.repreneur === ctx.uid) ctx.maj('echanges_horaires', e, { statut: 'propose', repreneur: null, updated_at: maintenant() });
-    else throw new ErreurRpc('Accès refusé.', '42501');
+    else throw new ErreurRpc('Vous n’avez pas accès à cette page.', '42501');
     return null;
   },
   echange_decider(ctx, a) {
     const e = echangeDe(ctx, a.p_id);
-    if (!accesEtab(ctx, e.etablissement_id) || !gerePlanning(ctx)) throw new ErreurRpc('Seules les personnes qui gèrent le planning valident un échange.', '42501');
-    if (e.statut !== 'repris' || !e.repreneur) throw new ErreurRpc('Cet échange attend encore un collègue.', '22023');
+    if (!accesEtab(ctx, e.etablissement_id) || !gerePlanning(ctx)) throw new ErreurRpc('Seules les personnes qui gèrent le planning peuvent valider l’échange.', '42501');
+    if (e.statut !== 'repris' || !e.repreneur) throw new ErreurRpc('Un collègue doit encore se proposer pour cet échange.', '22023');
     if (a.p_accepter) {
       const s = ctx.db.shifts.find((x) => x.id === e.shift_id && x.user_id === e.demandeur);
-      if (!s) throw new ErreurRpc('L\'horaire a changé depuis la proposition.', '22023');
+      if (!s) throw new ErreurRpc('L’horaire a changé depuis votre proposition.', '22023');
       ctx.maj('shifts', s, { user_id: e.repreneur, updated_at: maintenant() });
     }
     ctx.maj('echanges_horaires', e, { statut: a.p_accepter ? 'valide' : 'refuse', decide_par: ctx.uid, decide_le: maintenant(), updated_at: maintenant() });
@@ -1471,19 +1471,19 @@ const RPC = {
   remplacement_proposer(ctx, a) {
     const s = shiftRemplacement(ctx, a.p_shift_id);
     gardeChefRemplacement(ctx, s.etablissement_id);
-    if (s.date < jourZurich()) throw new ErreurRpc('Cet horaire est passé.', '22023');
-    if (s.pointage_debut) throw new ErreurRpc('Cet horaire est déjà pointé.', '22023');
+    if (s.date < jourZurich()) throw new ErreurRpc('Cet horaire est déjà passé.', '22023');
+    if (s.pointage_debut) throw new ErreurRpc('Un pointage existe déjà pour cet horaire.', '22023');
     const note = String(a.p_message || '').trim() || null;
-    if (note && note.length > 300) throw new ErreurRpc('Le message dépasse 300 caractères.', '22023');
+    if (note && note.length > 300) throw new ErreurRpc('Raccourcissez votre message à 300 caractères maximum.', '22023');
     const ids = [...new Set((a.p_candidats || []).filter(Boolean))];
-    if (!ids.length) throw new ErreurRpc('Choisissez au moins une personne.', '22023');
-    if (ids.length > 20) throw new ErreurRpc('Vingt personnes au plus par envoi.', '22023');
+    if (!ids.length) throw new ErreurRpc('Choisissez au moins une personne pour continuer.', '22023');
+    if (ids.length > 20) throw new ErreurRpc('Choisissez jusqu’à vingt personnes par envoi.', '22023');
     const evals = new Map(evaluerRemplacement(ctx, s).map((e) => [e.candidat_id, e]));
     for (const id of ids) {
-      if (!evals.get(id)?.eligible) throw new ErreurRpc(`${nomRemplacement(ctx, id)} n'est pas disponible pour ce remplacement.`, '22023');
+      if (!evals.get(id)?.eligible) throw new ErreurRpc(`${nomRemplacement(ctx, id)} ne peut pas assurer ce remplacement.`, '22023');
     }
     let d = demandeOuverteDe(ctx, s.id);
-    if (d && d.statut === 'acceptee') throw new ErreurRpc('Quelqu\'un a déjà accepté. Validez ou annulez la demande.', '22023');
+    if (d && d.statut === 'acceptee') throw new ErreurRpc('Une personne a déjà accepté. Vous pouvez valider ou annuler la demande.', '22023');
     if (!d) {
       d = ctx.inserer('remplacement_demandes', {
         id: uuid(), etablissement_id: s.etablissement_id, shift_id: s.id, absent_id: s.user_id, jour: s.date, debut: hhmm(s.debut), fin: hhmm(s.fin),
@@ -1508,16 +1508,16 @@ const RPC = {
     return d.id;
   },
   remplacement_repondre(ctx, a) {
-    if (!ctx.uid) throw new ErreurRpc('Accès refusé.', '42501');
+    if (!ctx.uid) throw new ErreurRpc('Vous n’avez pas accès à cette page.', '42501');
     const p = (ctx.db.remplacement_propositions || []).find((x) => x.id === a.p_proposition_id);
     const d = p && (ctx.db.remplacement_demandes || []).find((x) => x.id === p.demande_id);
-    if (!p || !d) throw new ErreurRpc('Proposition introuvable.', 'P0002');
-    if (p.candidat_id !== ctx.uid) throw new ErreurRpc('Cette proposition ne vous est pas adressée.', '42501');
+    if (!p || !d) throw new ErreurRpc('Nous n’avons pas retrouvé cette proposition.', 'P0002');
+    if (p.candidat_id !== ctx.uid) throw new ErreurRpc('Cette proposition est destinée à une autre personne.', '42501');
     const moi = profilDe(ctx);
-    if (!moi || moi.actif === false || !accesEtab(ctx, d.etablissement_id)) throw new ErreurRpc('Accès refusé.', '42501');
-    if (d.statut === 'annulee') throw new ErreurRpc('Cette demande a été annulée.', '22023');
-    if (['acceptee', 'validee'].includes(d.statut)) throw new ErreurRpc('Ce remplacement est déjà pourvu. Merci.', '22023');
-    if (p.statut !== 'envoyee') throw new ErreurRpc('Vous avez déjà répondu.', '22023');
+    if (!moi || moi.actif === false || !accesEtab(ctx, d.etablissement_id)) throw new ErreurRpc('Vous n’avez pas accès à cette page.', '42501');
+    if (d.statut === 'annulee') throw new ErreurRpc('La demande a été annulée.', '22023');
+    if (['acceptee', 'validee'].includes(d.statut)) throw new ErreurRpc('Merci, un collègue a déjà accepté ce remplacement.', '22023');
+    if (p.statut !== 'envoyee') throw new ErreurRpc('Vous avez déjà donné votre réponse.', '22023');
     const cr = creneauRemplacement(d.jour, d.debut, d.fin);
     if (!a.p_accepter) {
       ctx.maj('remplacement_propositions', p, { statut: 'refusee', repondu_le: maintenant(), updated_at: maintenant() });
@@ -1525,8 +1525,8 @@ const RPC = {
       return 'refusee';
     }
     const s = horaireInchange(ctx, d);
-    if (!s) throw new ErreurRpc('L\'horaire a changé. Cette demande n\'est plus valable.', '22023');
-    if (!evaluerRemplacement(ctx, s, ctx.uid)[0]?.eligible) throw new ErreurRpc('Vous n\'êtes plus disponible sur ce créneau.', '22023');
+    if (!s) throw new ErreurRpc('L’horaire a changé. Votre demande n’est donc plus valable.', '22023');
+    if (!evaluerRemplacement(ctx, s, ctx.uid)[0]?.eligible) throw new ErreurRpc('Vous n’êtes plus disponible à cette heure.', '22023');
     ctx.maj('remplacement_propositions', p, { statut: 'acceptee', repondu_le: maintenant(), updated_at: maintenant() });
     ctx.maj('remplacement_demandes', d, { statut: 'acceptee', remplacant_id: ctx.uid, accepte_le: maintenant(), updated_at: maintenant() });
     for (const autre of propositionsDe(ctx, d.id).filter((x) => x.id !== p.id && x.statut === 'envoyee')) {
@@ -1539,12 +1539,12 @@ const RPC = {
   remplacement_valider(ctx, a) {
     const d = demandeRemplacement(ctx, a.p_demande_id);
     gardeChefRemplacement(ctx, d.etablissement_id);
-    if (d.statut !== 'acceptee' || !d.remplacant_id) throw new ErreurRpc('Personne n\'a encore accepté ce remplacement.', '22023');
+    if (d.statut !== 'acceptee' || !d.remplacant_id) throw new ErreurRpc('Vous n’avez pas encore de réponse positive pour ce remplacement.', '22023');
     const s = horaireInchange(ctx, d);
-    if (!s) throw new ErreurRpc('L\'horaire a changé depuis la demande. Annulez-la et recommencez.', '22023');
-    if (s.pointage_debut) throw new ErreurRpc('Cet horaire est déjà pointé.', '22023');
+    if (!s) throw new ErreurRpc('L’horaire a changé depuis votre demande. Annulez celle-ci, puis faites une nouvelle demande.', '22023');
+    if (s.pointage_debut) throw new ErreurRpc('Un pointage existe déjà pour cet horaire.', '22023');
     if (!evaluerRemplacement(ctx, s, d.remplacant_id)[0]?.eligible) {
-      throw new ErreurRpc(`${nomRemplacement(ctx, d.remplacant_id)} n'est plus disponible sur ce créneau.`, '22023');
+      throw new ErreurRpc(`${nomRemplacement(ctx, d.remplacant_id)} n’est plus disponible à cette heure.`, '22023');
     }
     ctx.maj('shifts', s, { user_id: d.remplacant_id, updated_at: maintenant() });
     ctx.maj('remplacement_demandes', d, { statut: 'validee', valide_par: ctx.uid, valide_le: maintenant(), updated_at: maintenant() });
@@ -1556,7 +1556,7 @@ const RPC = {
   remplacement_annuler(ctx, a) {
     const d = demandeRemplacement(ctx, a.p_demande_id);
     gardeChefRemplacement(ctx, d.etablissement_id);
-    if (!['ouverte', 'acceptee'].includes(d.statut)) throw new ErreurRpc('Cette demande est déjà close.', '22023');
+    if (!['ouverte', 'acceptee'].includes(d.statut)) throw new ErreurRpc('Cette demande est déjà terminée.', '22023');
     ctx.maj('remplacement_demandes', d, { statut: 'annulee', annule_par: ctx.uid, annule_le: maintenant(), updated_at: maintenant() });
     const cr = creneauRemplacement(d.jour, d.debut, d.fin);
     for (const p of propositionsDe(ctx, d.id).filter((x) => ['envoyee', 'acceptee'].includes(x.statut))) {
@@ -1737,12 +1737,12 @@ function nomRemplacement(ctx, id) {
 }
 function shiftRemplacement(ctx, id) {
   const s = ctx.db.shifts.find((x) => x.id === id);
-  if (!s) throw new ErreurRpc('Horaire introuvable.', 'P0002');
+  if (!s) throw new ErreurRpc('Nous n’avons pas retrouvé cet horaire.', 'P0002');
   return s;
 }
 function demandeRemplacement(ctx, id) {
   const d = (ctx.db.remplacement_demandes || []).find((x) => x.id === id);
-  if (!d) throw new ErreurRpc('Demande introuvable.', 'P0002');
+  if (!d) throw new ErreurRpc('Nous n’avons pas retrouvé cette demande.', 'P0002');
   return d;
 }
 const demandeOuverteDe = (ctx, shiftId) => (ctx.db.remplacement_demandes || []).find((d) => d.shift_id === shiftId && ['ouverte', 'acceptee'].includes(d.statut)) || null;
@@ -1750,11 +1750,11 @@ const propositionsDe = (ctx, demandeId) => (ctx.db.remplacement_propositions || 
 function gardeChefRemplacement(ctx, etab) {
   const p = profilDe(ctx);
   if (!p || p.actif === false || !accesEtab(ctx, etab) || !gerePlanning(ctx)) {
-    throw new ErreurRpc('Seules les personnes qui gèrent le planning remplacent un absent.', '42501');
+    throw new ErreurRpc('Pour remplacer une personne absente, adressez-vous à un responsable du planning.', '42501');
   }
   const e = (ctx.db.etablissements || []).find((x) => x.id === etab);
   if (!Array.isArray(e?.modules_actifs) || !e.modules_actifs.includes('remplacements')) {
-    throw new ErreurRpc('Remplacer un absent n\'est pas activé dans cet établissement.', '42501');
+    throw new ErreurRpc('Votre établissement n’a pas activé le remplacement des absents.', '42501');
   }
 }
 // L'horaire de la demande, s'il n'a pas changé depuis (personne, jour, heures).
@@ -1802,7 +1802,7 @@ function messageRemplacement(ctx, de, a, texte) {
 
 function echangeDe(ctx, id) {
   const e = (ctx.db.echanges_horaires || []).find((x) => x.id === id);
-  if (!e) throw new ErreurRpc('Échange introuvable.', 'P0002');
+  if (!e) throw new ErreurRpc('Nous n’avons pas retrouvé cet échange.', 'P0002');
   return e;
 }
 

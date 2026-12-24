@@ -32,7 +32,7 @@ export function datePoseeDe(reponse) {
 
 // Complément C6 : la phrase dite quand la base a posé la date, en ligne comme
 // au rejeu de la file.
-export const phraseDatePosee = (date) => `La date de l'inventaire devient le ${dateCH(date)}, jour du premier comptage. Vous pouvez la changer.`;
+export const phraseDatePosee = (date) => `La date de l’inventaire devient le ${dateCH(date)}, jour du premier comptage. Vous pouvez la changer.`;
 
 // D1 : à l'ouverture d'un inventaire en cours, faut-il proposer la date du
 // jour ? Oui s'il est déjà compté en partie et date de plus de trois jours.

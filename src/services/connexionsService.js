@@ -7,7 +7,7 @@ import { supabase } from './supabase.js';
 // jamais. Toute réponse est { data, error } avec un message affichable.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const INJOIGNABLE = 'Le serveur des connexions ne répond pas. Réessayez.';
+const INJOIGNABLE = 'Le serveur des connexions ne répond pas. Réessayez dans un instant.';
 
 async function appeler(action, etablissementId, charge = {}) {
   try {

@@ -58,8 +58,8 @@ export default function AllergenesFiche({ ids, variante = 'ligne', probables = n
       )}
       {probables?.length > 0 && (
         <p className="fv-probables no-print" role="note" data-allergenes-probables="">
-          <span>{probables.length > 1 ? 'Allergènes probables non déclarés, à vérifier' : 'Allergène probable non déclaré, à vérifier'}</span>
-          {' : '}
+          <span>{probables.length > 1 ? 'Vérifiez ces allergènes possibles qui ne figurent pas dans la déclaration.' : 'Allergène probable non déclaré, à vérifier'}</span>
+          {probables.length > 1 ? ' ' : ' : '}
           {probables.map((p, i) => (
             <React.Fragment key={p.id}>
               {i > 0 && ', '}

@@ -31,7 +31,7 @@ export function useVentesDemain(etablissement) {
         setCaisse({ loading: false, error: null, resultat: ventesCaisseParFiche({ ...data, dowDemain: dowDeJour(demain) }) });
       } catch (err) {
         if (!vivant) return;
-        setCaisse({ loading: false, error: messageErreur(err, 'mep ventes caisse', 'Lecture impossible.'), resultat: null });
+        setCaisse({ loading: false, error: messageErreur(err, 'mep ventes caisse', 'Nous n’avons pas pu lire ces informations.'), resultat: null });
       }
     })();
     return () => { vivant = false; };

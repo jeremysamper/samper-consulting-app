@@ -115,7 +115,7 @@ export function payloadFicheGroupe({ groupe, menu, production, ajuste = null, se
   if (production?.aChoisir?.length) {
     blocs.push({
       label: 'Choix à recevoir',
-      texte: `Pas encore choisi : ${production.aChoisir.join(', ')}.`,
+      texte: `Il vous reste à choisir ${production.aChoisir.join(', ')}.`,
       alerte: true,
     });
   }

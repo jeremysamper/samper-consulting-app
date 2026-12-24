@@ -146,7 +146,7 @@ export default function GrillePlanning({
                 <span>
                   {nbAPourvoir
                     ? <><span data-no-translate>{nbAPourvoir}</span> <span>{nbAPourvoir > 1 ? 'horaires' : 'horaire'}</span></>
-                    : <span>Aucun horaire</span>}
+                    : <span>Vous n’avez aucun horaire.</span>}
                 </span>
               </div>
               {DAYS.map(d => (

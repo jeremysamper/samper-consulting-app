@@ -44,7 +44,7 @@ function FenetreSalle({ salle, nbSupprimees, onClose, onRename, onDelete, onTail
     e?.preventDefault();
     const suite = nom.trim();
     if (!suite) {
-      notify('Le nom de la salle est obligatoire.', 'error');
+      notify('Indiquez le nom de la salle pour continuer.', 'error');
       jouer(nomRef.current, 'secousse');
       nomRef.current?.focus();
       return;
@@ -75,7 +75,7 @@ function FenetreSalle({ salle, nbSupprimees, onClose, onRename, onDelete, onTail
                 <span data-no-translate="">{nbSupprimees}</span>{' '}
                 <span>{nbSupprimees > 1 ? 'tables.' : 'table.'}</span>
               </>
-            ) : 'Supprimer cette salle ?'}
+            ) : 'Voulez-vous supprimer cette salle ?'}
           </p>
           <Btn onClick={() => setConfirme(false)}>Garder la salle</Btn>
           <Btn variant="danger" disabled={loading} onClick={supprimer}>Supprimer la salle</Btn>
@@ -140,11 +140,11 @@ export default function PlanSallesManager({
     <>
       <Fenetre
         id="plan-salles" titre="Salles" onClose={onClose}
-        sousTitre={salles.length > 1 ? 'Glissez une salle pour changer l\'ordre des onglets.' : null}
+        sousTitre={salles.length > 1 ? 'Glissez une salle pour changer l’ordre des onglets.' : null}
         pied={<Btn variant="primary" onClick={onClose}>Terminé</Btn>}
       >
         {salles.length === 0
-          ? <p className="phrase">Aucune salle. Créez la première ci-dessous.</p>
+          ? <p className="phrase">Vous n’avez pas encore de salle. Vous pouvez créer la première ci-dessous.</p>
           : (
             <div className="fenetre-bandes">
               <ListeTriable

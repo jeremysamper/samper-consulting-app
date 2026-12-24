@@ -32,7 +32,7 @@ export default function ReperesGroupes({ reperes }) {
           detail={<><N>{reperes.pax}</N> <span>{reperes.pax > 1 ? 'couverts' : 'couvert'}</span></>}
         />
       ) : (
-        <CarteRepere data-repere="a-venir" Icone={CalendarRange} texte="Aucun groupe à venir" />
+        <CarteRepere data-repere="a-venir" Icone={CalendarRange} texte="Vous n’avez aucun groupe à venir." />
       )}
       <CarteRepere data-repere="a-lire" Icone={BookOpen} valeur={reperes.aLire} libelle={lire.label} detail={precise(lire)} />
       <CarteRepere data-repere="a-preparer" Icone={ChefHat} valeur={reperes.aPreparer} libelle={preparer.label} detail={precise(preparer)} />

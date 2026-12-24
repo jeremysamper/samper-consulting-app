@@ -60,7 +60,7 @@ export default function ClientsSpa({
         />
       </div>
 
-      {status === 'error' && <Encart ton="danger">Clients non lus. Nouvel essai en cours.</Encart>}
+      {status === 'error' && <Encart ton="danger">Nous n’avons pas pu récupérer les clients. Nouvel essai en cours.</Encart>}
 
       {status === 'ready' && !clients.length && (
         <EtatVide
@@ -73,7 +73,7 @@ export default function ClientsSpa({
           )}
         />
       )}
-      {status === 'ready' && clients.length > 0 && !visibles.length && <EtatVide texte="Aucun client ne correspond." />}
+      {status === 'ready' && clients.length > 0 && !visibles.length && <EtatVide texte="Nous n’avons trouvé aucun client correspondant à votre recherche." />}
 
       {visibles.length > 0 && (
         <div className="bandes">
@@ -91,7 +91,7 @@ export default function ClientsSpa({
                 <span className="spa-client-suite">
                   {stat ? (
                     <><span data-no-translate>{stat.nb}</span> <span>{stat.nb > 1 ? 'séances, la dernière le' : 'séance, le'}</span> <span data-no-translate>{jourMois(stat.derniere)}</span></>
-                  ) : <span>Pas encore de séance</span>}
+                  ) : <span>Vous n’avez pas encore de séance.</span>}
                 </span>
                 <span className="spa-client-suite">
                   {anniv && anniv.jours <= 30 && (anniv.jours === 0

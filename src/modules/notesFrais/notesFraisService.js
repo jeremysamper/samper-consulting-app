@@ -40,13 +40,13 @@ function mapNote(r) {
   };
 }
 
-export function messageNote(error, repli = "L'enregistrement n'a pas abouti. Réessayez.") {
+export function messageNote(error, repli = "L’enregistrement n’a pas abouti. Réessayez dans un instant.") {
   if (!error) return null;
   console.error('[notesFrais]', error);
   const code = String(error.code || '');
-  if (RELATION_ABSENTE.has(code)) return "Notes de frais indisponibles pour le moment.";
-  if (code === '42501' || error.refus) return "Vous n'avez pas le droit de faire ce geste sur cette note.";
-  if (code === '23514') return 'Le montant doit être plus grand que zéro.';
+  if (RELATION_ABSENTE.has(code)) return "Les notes de frais ne sont pas disponibles pour le moment.";
+  if (code === '42501' || error.refus) return "Votre profil ne vous permet pas d’effectuer cette action sur la note.";
+  if (code === '23514') return 'Saisissez un montant supérieur à zéro.';
   if (error.photo) return error.photo;
   return repli;
 }
@@ -119,7 +119,7 @@ export function verifierFichier(fichier) {
   const image = ACCEPTED_MIME.has(fichier.type) || HEIC_EXTENSIONS.has(ext);
   const pdf = fichier.type === 'application/pdf' || ext === 'pdf';
   if (!image && !pdf) return 'Choisissez une photo ou un PDF du ticket.';
-  if (fichier.size > MAX_FILE_SIZE_MB * 1024 * 1024) return `Le fichier dépasse ${MAX_FILE_SIZE_MB} Mo.`;
+  if (fichier.size > MAX_FILE_SIZE_MB * 1024 * 1024) return `Choisissez un fichier de ${MAX_FILE_SIZE_MB} Mo maximum.`;
   return null;
 }
 
@@ -150,13 +150,13 @@ async function envoyerPhoto(etabId, fichier) {
     prepare = await preparerFichier(fichier);
   } catch (e) {
     console.error('[notesFrais] préparation de la photo', e);
-    return { chemin: null, error: { photo: "Photo non lue. Reprenez-la ou choisissez-en une autre." } };
+    return { chemin: null, error: { photo: "Nous n’avons pas pu lire la photo. Vous pouvez en prendre une nouvelle ou en choisir une autre." } };
   }
   const chemin = `${etabId}/${nouvelId()}.${prepare.ext}`;
   const { error } = await supabase.storage.from(BUCKET).upload(chemin, prepare.corps, { contentType: prepare.type, upsert: false });
   if (error) {
     console.error('[notesFrais] envoi de la photo', error);
-    return { chemin: null, error: { photo: "Photo non envoyée. Vérifiez le réseau, puis réessayez." } };
+    return { chemin: null, error: { photo: "Nous n’avons pas pu envoyer la photo. Vérifiez le réseau, puis réessayez." } };
   }
   return { chemin, error: null };
 }

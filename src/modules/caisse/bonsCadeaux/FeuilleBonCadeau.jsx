@@ -35,7 +35,7 @@ export default function FeuilleBonCadeau({ etablissementId, part, test = false, 
     try {
       const { data, error } = await trouverBonCadeau(etablissementId, code);
       if (error) { setErreur(error); return; }
-      if (!data) { setErreur(`Aucun bon ${code} dans cet établissement. Vérifiez le code.`); setLecteurCle((k) => k + 1); return; }
+      if (!data) { setErreur(`Nous n’avons pas retrouvé le bon ${code} dans cet établissement. Vérifiez le code saisi.`); setLecteurCle((k) => k + 1); return; }
       setBon(data);
       setMontant('');
     } finally {
@@ -90,10 +90,10 @@ export default function FeuilleBonCadeau({ etablissementId, part, test = false, 
             <span style={s.libelle}>Solde</span>
             <span style={s.solde}><span>{chf(bon.solde)}</span> <span style={s.devise}>CHF</span></span>
             {bon.valable_jusqu_au && (
-              <span style={s.detail}><span>Valable jusqu'au</span> <span style={s.num}>{dateCH(bon.valable_jusqu_au)}</span></span>
+              <span style={s.detail}><span>Valable jusqu’au</span> <span style={s.num}>{dateCH(bon.valable_jusqu_au)}</span></span>
             )}
           </div>
-          {etat === 'echu' && <p style={s.erreur}>Ce bon est échu. Le patron peut prolonger sa validité depuis Bons cadeaux.</p>}
+          {etat === 'echu' && <p style={s.erreur}>Ce bon est arrivé à échéance. Le patron peut prolonger sa validité dans Bons cadeaux.</p>}
           {etat === 'epuise' && <p style={s.erreur}>Ce bon est épuisé.</p>}
           {etat === 'annule' && <p style={s.erreur}>Ce bon est annulé.</p>}
           {deja && <p style={s.erreur}>Ce bon est déjà posé sur ce ticket.</p>}
@@ -104,9 +104,9 @@ export default function FeuilleBonCadeau({ etablissementId, part, test = false, 
                 <Input value={montant} onChange={(e) => setMontant(e.target.value)} placeholder={chf(propose)} inputMode="decimal" style={s.champ} />
               </label>
               {Number(bon.solde) < part && montant === '' && (
-                <p style={s.aide}><span>Le bon couvre</span> <span style={s.num}>{chf(propose)}</span> <span>CHF ; le reste se paie par un autre moyen.</span></p>
+                <p style={s.aide}><span>Le bon couvre</span> <span style={s.num}>{chf(propose)}</span> <span>CHF. Vous pouvez régler le solde avec un autre moyen de paiement.</span></p>
               )}
-              {test && <p style={s.aide}>Mode test : le bon n'est pas débité.</p>}
+              {test && <p style={s.aide}>Mode test : le bon n’est pas débité.</p>}
             </>
           )}
         </div>

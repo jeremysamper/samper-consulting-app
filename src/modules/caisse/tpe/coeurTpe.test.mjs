@@ -157,7 +157,7 @@ test('refusé : message du prestataire en clair', async () => {
   attendre(3500);
   const s = await appel(serveur, { action: 'statut', transaction_id: d.corps.transaction.id });
   assert.equal(s.corps.transaction.statut, 'refuse');
-  assert.equal(s.corps.transaction.message, 'Carte refusée (simulation).');
+  assert.equal(s.corps.transaction.message, 'La carte a été refusée pendant la simulation.');
   assert.equal(base.reste(tk), 100);
 });
 
@@ -269,7 +269,7 @@ test('refus de la base : le terminal n\'est jamais appelé', async () => {
       ['personne d\'une autre maison', serveurB, { ticket_id: tk, terminal_id: tSim, montant: 10 }, 403, /acces refuse/],
       ['cuisinier', cuisinier, { ticket_id: tk, terminal_id: tSim, montant: 10 }, 403, /acces refuse/],
       ['compte désactivé', inactif, { ticket_id: tk, terminal_id: tSim, montant: 10 }, 403, /acces refuse/],
-      ['identifiant mal écrit', serveur, { ticket_id: 'x', terminal_id: tSim, montant: 10 }, 400, /Identifiant invalide/],
+      ['identifiant mal écrit', serveur, { ticket_id: 'x', terminal_id: tSim, montant: 10 }, 400, /Vérifiez l’identifiant/],
     ];
     for (const [nom, qui, corps, statut, motif] of cas) {
       const r = await appel(qui, { action: 'demarrer', reference: ref(), ...corps });
@@ -376,7 +376,7 @@ test('secret : la clé d\'essai n\'est dans aucune réponse, aucun journal, aucu
   const panne = await appel(serveur, { action: 'statut', transaction_id: d.corps.transaction.id });
   db.lire = lire;
   assert.equal(panne.statut, 500);
-  assert.equal(panne.corps.error, 'Erreur technique. Réessayez.');
+  assert.equal(panne.corps.error, 'Nous avons rencontré un problème technique. Réessayez dans un instant.');
   await appel(patron, { action: 'terminal_etat', terminal_id: tSim });
 
   // Témoin : la recherche trouve la clé là où elle doit être, et seulement là.

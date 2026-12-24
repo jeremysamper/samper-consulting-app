@@ -31,7 +31,7 @@ export const HOTE_OK = /^(?=.{4,253}$)(?!\d+\.\d+\.\d+\.\d+$)([a-z0-9](?:[a-z0-9
 function avecDelai<T>(p: Promise<T>, quoi: string): Promise<T> {
   let minuterie: ReturnType<typeof setTimeout> | undefined;
   const delai = new Promise<never>((_, rejeter) => {
-    minuterie = setTimeout(() => rejeter(new ErreurSmtp(`Le serveur d'envoi ne répond pas (${quoi}).`)), DELAI_MS);
+    minuterie = setTimeout(() => rejeter(new ErreurSmtp(`Le serveur d’envoi ne répond pas (${quoi}).`)), DELAI_MS);
   });
   return Promise.race([p, delai]).finally(() => clearTimeout(minuterie));
 }
@@ -51,7 +51,7 @@ export async function smtp(compte: CompteSmtp, envoi?: { de: string; a: string; 
     conn = await avecDelai(Deno.connectTls({ hostname: compte.hote, port: PORT }), 'connexion');
   } catch (e) {
     if (e instanceof ErreurSmtp) throw e;
-    throw new ErreurSmtp(`Connexion au serveur d'envoi ${compte.hote} impossible : vérifiez son adresse.`);
+    throw new ErreurSmtp(`Nous n’arrivons pas à joindre le serveur d’envoi ${compte.hote}. Vérifiez son adresse.`);
   }
   const encodeur = new TextEncoder();
   const decodeur = new TextDecoder();
@@ -69,7 +69,7 @@ export async function smtp(compte: CompteSmtp, envoi?: { de: string; a: string; 
         }
       }
       const n = await avecDelai(conn.read(morceau), 'lecture');
-      if (n === null) throw new ErreurSmtp('Le serveur d\'envoi a coupé la connexion.');
+      if (n === null) throw new ErreurSmtp('Le serveur d’envoi a coupé la connexion.');
       tampon += decodeur.decode(morceau.subarray(0, n), { stream: true });
     }
   };
@@ -119,10 +119,10 @@ export async function smtp(compte: CompteSmtp, envoi?: { de: string; a: string; 
 // Message lisible par l'équipe. Le détail technique reste dans les journaux.
 export function messageSmtp(e: unknown) {
   if (e instanceof ErreurSmtp) {
-    if (e.authentification) return 'Adresse ou mot de passe refusé par le serveur d\'envoi.';
+    if (e.authentification) return 'Le serveur d’envoi n’a pas accepté vos identifiants. Vérifiez l’adresse et le mot de passe.';
     if (!e.code) return e.message;
-    if (e.code === 550 || e.code === 553) return `Adresse refusée par le serveur d'envoi (${e.message}).`;
-    return `Envoi refusé par le serveur d'envoi (${e.message}).`;
+    if (e.code === 550 || e.code === 553) return `Le serveur d’envoi n’a pas accepté cette adresse (${e.message}).`;
+    return `Le serveur n’a pas accepté votre envoi (${e.message}).`;
   }
-  return 'Le serveur d\'envoi n\'a pas répondu. Réessayez.';
+  return 'Le serveur d’envoi n’a pas répondu. Réessayez dans un instant.';
 }

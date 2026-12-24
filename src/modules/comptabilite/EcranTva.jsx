@@ -41,7 +41,7 @@ export default function EcranTva({ decomptes, defaut, etat, chargesAbsentes, cha
   const doublons = React.useMemo(() => (charges ? doublonsCharges(charges, achatsPeriode(docs, periode).liste) : []), [charges, docs, periode]);
 
   if (etat === 'loading') return <p className="phrase">Chargement…</p>;
-  if (etat === 'error') return <p className="phrase" data-ton="danger">Lecture impossible pour l'instant. Nouvel essai en cours.</p>;
+  if (etat === 'error') return <p className="phrase" data-ton="danger">Nous n’avons pas pu lire ces informations pour l’instant. Nouvel essai en cours.</p>;
 
   const achats = e.achats;
   const lignesAchats = COLONNES_ACHATS.filter(([k]) => achats[k] != null);
@@ -80,14 +80,14 @@ export default function EcranTva({ decomptes, defaut, etat, chargesAbsentes, cha
         {/* Trop peu de jours de ventes : la TVA due (et un crédit) n'est pas à prendre telle quelle. */}
         {incomplete && (
           <p className="phrase" data-ton="warning" data-tva-incomplete="">
-            <span>Chiffre d'affaires connu</span> <span>{cv.avec}</span> <span>{pluriel(cv.avec, 'jour sur', 'jours sur')}</span> <span>{cv.attendus}</span> <span>: TVA incomplète.</span>
+            <span>Chiffre d’affaires connu</span> <span>{cv.avec}</span> <span>{pluriel(cv.avec, 'jour sur', 'jours sur')}</span> <span>{cv.attendus}</span> <span>: TVA incomplète.</span>
           </p>
         )}
       </BandeauMontant>
 
       {effective && achats.nonDeduites > 0 && (
         <p className="phrase" data-ton="warning" data-non-deduites="">
-          <span>{achats.nonDeduites}</span> <span>{pluriel(achats.nonDeduites, 'facture d\'achat sans taux n\'est pas déduite : à vérifier dans Factures & achats.', 'factures d\'achat sans taux ne sont pas déduites : à vérifier dans Factures & achats.')}</span>
+          <span>{achats.nonDeduites}</span> <span>{pluriel(achats.nonDeduites, 'facture d’achat sans taux n’est pas déduite : à vérifier dans Factures & achats.', 'factures d’achat sans taux ne sont pas déduites : à vérifier dans Factures & achats.')}</span>
         </p>
       )}
       {effective && doublons.length > 0 && (
@@ -100,7 +100,7 @@ export default function EcranTva({ decomptes, defaut, etat, chargesAbsentes, cha
         <>
           <section className="groupe" data-tva-ventes="">
             <div className="groupe-tete"><h2 className="groupe-titre">TVA sur les ventes</h2></div>
-            {e.ventes.ttc == null ? <p className="phrase">Aucune vente connue sur cette période.</p> : (
+            {e.ventes.ttc == null ? <p className="phrase">Vous n’avez aucune vente connue sur cette période.</p> : (
               <div className="tableau">
                 <table>
                   <thead><tr><th>Taux</th><th className="num">Base hors TVA</th><th className="num">TVA</th></tr></thead>
@@ -129,7 +129,7 @@ export default function EcranTva({ decomptes, defaut, etat, chargesAbsentes, cha
         </>
       ) : (
         <GroupeListe data-tva-tdfn="">
-          <Rangee titre="Chiffre d'affaires TVA comprise" droite={<Chf v={e.ventes.ttc} />} />
+          <Rangee titre="Chiffre d’affaires TVA comprise" droite={<Chf v={e.ventes.ttc} />} />
           <Rangee
             titre="Taux de la dette fiscale nette"
             detail={e.tauxTdfn == null ? <span style={{ color: 'var(--warning-text)' }}>Saisissez votre taux de la dette fiscale nette dans les Réglages.</span> : null}
@@ -142,14 +142,14 @@ export default function EcranTva({ decomptes, defaut, etat, chargesAbsentes, cha
         {!incomplete && (
           <p>
             {cv
-              ? <><span>Chiffre d'affaires connu</span> <span>{cv.avec}</span> <span>{pluriel(cv.avec, 'jour sur', 'jours sur')}</span> <span>{cv.attendus}</span>.</>
-              : <><span>Chiffre d'affaires connu pour</span> <span>{e.ventes.nbJours}</span> <span>{pluriel(e.ventes.nbJours, 'jour de la période.', 'jours de la période.')}</span></>}
+              ? <><span>Chiffre d’affaires connu</span> <span>{cv.avec}</span> <span>{pluriel(cv.avec, 'jour sur', 'jours sur')}</span> <span>{cv.attendus}</span>.</>
+              : <><span>Chiffre d’affaires connu pour</span> <span>{e.ventes.nbJours}</span> <span>{pluriel(e.ventes.nbJours, 'jour de la période.', 'jours de la période.')}</span></>}
           </p>
         )}
         <p>
           {effective
             ? 'Méthode effective : TVA des ventes moins impôt préalable des achats et des charges fixes.'
-            : 'Taux de la dette fiscale nette : chiffre d\'affaires, TVA comprise, multiplié par votre taux.'}
+            : 'Taux de la dette fiscale nette : chiffre d’affaires, TVA comprise, multiplié par votre taux.'}
         </p>
         <p>Estimation. Votre fiduciaire établit le décompte officiel.</p>
       </Precisions>

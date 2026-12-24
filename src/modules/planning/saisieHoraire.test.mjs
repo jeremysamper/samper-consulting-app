@@ -53,5 +53,5 @@ test('correction : un départ dans la journée ne tombe pas le lendemain ; sans 
   assert.equal(refusCorrection('09:03', '14:33'), null);
   assert.equal(refusCorrection('09:03', null), null);
   assert.equal(refusCorrection(null, null), null);
-  assert.equal(refusCorrection(null, '00:15'), 'Renseignez d\'abord l\'heure d\'arrivée.');
+  assert.equal(refusCorrection(null, '00:15'), 'Renseignez d’abord l’heure d’arrivée.');
 });

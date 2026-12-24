@@ -202,7 +202,7 @@ export default function AjoutDevis({
             data-haut={place.haut ? '' : undefined} style={{ maxHeight: place.max }}
             onMouseDown={(e) => e.preventDefault()}
           >
-            {statutCatalogue === 'chargement' && <div className="dv-ajout-attente">Chargement du catalogue…</div>}
+            {statutCatalogue === 'chargement' && <div className="dv-ajout-attente">Nous chargeons le catalogue…</div>}
             {groupes.map((g) => (
               <div key={g.id} role="group" aria-labelledby={g.titre ? `${base}-g-${g.id}` : undefined} aria-label={g.titre ? undefined : 'Ligne libre'}>
                 {g.titre && <div id={`${base}-g-${g.id}`} className="dv-ajout-groupe" role="presentation">{g.titre}</div>}

@@ -7,10 +7,10 @@ function mapError(error) {
   console.error('[useReservationTags] erreur Supabase', error);
   const MESSAGES = {
     '23505': 'Ce tag existe déjà sur cette réservation.',
-    '23503': 'Réservation introuvable.',
-    '42501': "Vous n'avez pas les droits pour cette action.",
+    '23503': 'Nous n’avons pas retrouvé cette réservation.',
+    '42501': "Vous n’avez pas les droits pour cette action.",
   };
-  return MESSAGES[String(error.code || '')] || 'Erreur technique. Réessayez ou contactez le support.';
+  return MESSAGES[String(error.code || '')] || 'Nous avons rencontré un problème technique. Vous pouvez réessayer ou contacter le support.';
 }
 
 export function useReservationTags() {

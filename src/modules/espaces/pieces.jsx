@@ -35,7 +35,7 @@ export function etatDesLectures(...statuts) {
   return 'pret';
 }
 
-export function Carte({ titre, compte = null, onOuvrir, libelleOuvrir, etat = 'pret', onReessayer, echec = 'La lecture n\'a pas abouti.', vide = null, ton = null, className = '', children, ...props }) {
+export function Carte({ titre, compte = null, onOuvrir, libelleOuvrir, etat = 'pret', onReessayer, echec = 'Nous n’avons pas pu récupérer ces informations.', vide = null, ton = null, className = '', children, ...props }) {
   const id = React.useId();
   // Un bandeau de couleur garde la sienne quand il a quelque chose à dire.
   const couleur = ton && etat === 'pret' && !vide ? ` ton-${ton}` : '';

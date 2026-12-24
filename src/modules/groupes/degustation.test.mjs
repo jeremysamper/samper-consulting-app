@@ -150,7 +150,7 @@ test('demande de précision : mail au client et note de la réservation', () => 
   assert.equal(m.corps.includes('Entrées : 3 au choix, dont 1 végétarienne, une par convive.\n- Tartare\n- Velouté'), true);
   assert.equal(m.corps.endsWith('Avec nos meilleures salutations,\n\nBrasserie Démo'), true);
   // Sans date choisie : la phrase tient sans elle.
-  assert.equal(mailPrecisionMenu({ source }).corps.includes('Pour préparer votre dégustation, nous'), true);
+  assert.equal(mailPrecisionMenu({ source }).corps.includes('Quels plats souhaitez-vous goûter pour votre menu de mariage'), true);
 
   const avec = noteDegustation({ source, retenus: ['t'], formule: 'offerte', demandePreparee: true, aujourdhui: '2026-12-17' });
   assert.equal(avec.includes('Dessert : Tarte.\nMenu à préciser par le client : Entrées, Plats. Demande de précision préparée par e-mail le 17.12.2026.'), true);

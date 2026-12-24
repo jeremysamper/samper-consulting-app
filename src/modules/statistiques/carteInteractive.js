@@ -14,7 +14,7 @@ export const PERIODES_CARTE = [
   { id: '90', label: '90 jours', jours: 90, pas: 'mois' },
 ];
 
-export const PHRASE_INDICATIVE = 'Ces chiffres sont indicatifs : un même client peut ouvrir la carte plusieurs fois, et rien ne permet de le reconnaître.';
+export const PHRASE_INDICATIVE = 'Chiffres indicatifs. Un client peut ouvrir la carte plusieurs fois sans être reconnu.';
 
 const MOIS_COURTS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const JOUR_MS = 86400000;

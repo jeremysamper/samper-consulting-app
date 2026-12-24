@@ -36,7 +36,7 @@ function MentionCloture({ cloture, lignes }) {
       ) : lignes.length > 0 ? (
         <><span>La clôture de caisse n°</span> <span>{cloture.numero}</span> <span>a enregistré</span> <Chf v={cloture.netTtc} /> <span>ce jour-là. La saisie ci-dessus garde la main.</span></>
       ) : (
-        <><span>La clôture de caisse n°</span> <span>{cloture.numero}</span> <span>a enregistré</span> <Chf v={cloture.netTtc} /> <span>ce jour-là. Pour corriger, faites une clôture complémentaire en caisse.</span></>
+        <><span>La clôture n°</span> <span>{cloture.numero}</span> <span>indique</span> <Chf v={cloture.netTtc} /> <span>ce jour-là. Pour corriger ce montant, faites une clôture complémentaire.</span></>
       )}
     </p>
   );
@@ -59,7 +59,7 @@ function Formulaire({ etabId, jour, lignes, taux, peutEcrire, posTtc, cloture, o
     try {
       const { error } = await enregistrerChiffreJour(etabId, jour, lus);
       if (error) { notify(error, 'error'); return; }
-      notify(`Chiffre du ${dateCH(jour)} enregistré.`, 'success');
+      notify(`Le chiffre du ${dateCH(jour)} a été enregistré.`, 'success');
       onEnregistre?.();
     } finally {
       setEnCours(false);
@@ -105,7 +105,7 @@ function Formulaire({ etabId, jour, lignes, taux, peutEcrire, posTtc, cloture, o
             {enCours ? 'Enregistrement…' : 'Enregistrer'}
           </Btn>
         ) : (
-          <p>Saisie réservée au droit « Régler les factures ».</p>
+          <p>Pour saisir ce montant, demandez le droit « Régler les factures ».</p>
         )}
       </div>
     </div>
@@ -156,11 +156,11 @@ export default function EcranChiffreJour({
       </div>
 
       {!jourValide ? (
-        <p className="phrase">Choisissez un jour passé ou aujourd'hui.</p>
+        <p className="phrase">Choisissez un jour passé ou aujourd’hui.</p>
       ) : duJour.status === 'loading' ? (
         <p className="phrase">Chargement…</p>
       ) : duJour.status === 'error' ? (
-        <p className="phrase" data-ton="danger">Lecture impossible pour l'instant. Nouvel essai en cours.</p>
+        <p className="phrase" data-ton="danger">Nous n’avons pas pu lire ces informations pour l’instant. Nouvel essai en cours.</p>
       ) : (
         <Formulaire
           key={jour}

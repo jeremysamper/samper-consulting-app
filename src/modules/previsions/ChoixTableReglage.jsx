@@ -46,9 +46,9 @@ export default function ChoixTableReglage({ etablissementId, actif, salles: choi
           colonne titre="Salles proposées"
           aide={aucuneCochee ? <span style={{ color: 'var(--warning-text)' }}>Cochez au moins une salle.</span> : null}
         >
-          {erreur && <p className="phrase" data-ton="danger" style={{ paddingTop: 0 }}>Les salles n&apos;ont pas pu être lues. Réessayez dans un instant.</p>}
+          {erreur && <p className="phrase" data-ton="danger" style={{ paddingTop: 0 }}>Nous n’avons pas pu récupérer les salles. Réessayez dans un instant.</p>}
           {!erreur && salles === null && <p className="phrase" style={{ paddingTop: 0 }}>Chargement…</p>}
-          {!erreur && salles?.length === 0 && <p className="phrase" style={{ paddingTop: 0 }}>Aucune salle n&apos;est encore dessinée sur le plan de salle.</p>}
+          {!erreur && salles?.length === 0 && <p className="phrase" style={{ paddingTop: 0 }}>Vous n’avez pas encore dessiné de salle sur votre plan.</p>}
           {!erreur && salles?.length > 0 && (
             <div className="cases" role="group" aria-label="Salles ouvertes au choix">
               {salles.map((s) => (

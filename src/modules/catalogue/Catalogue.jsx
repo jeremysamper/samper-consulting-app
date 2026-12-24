@@ -84,7 +84,7 @@ const Catalogue = ({ user, etablissement }) => {
   // et le prix relevé s'affiche à part, sans partir à la traduction.
   // Seuils volontairement larges pour ne flagger que les VRAIS bugs d'import.
   const detectAberrantPrice = (prix, uniteRef) => {
-    if (prix == null || isNaN(prix)) return { texte: 'prix manquant' };
+    if (prix == null || isNaN(prix)) return { texte: 'Indiquez le prix pour continuer.' };
     if (prix <= 0) return { texte: 'prix nul ou négatif' };
     // Pour g et ml : le prix raisonnable est entre 0.0001 CHF/g et 5 CHF/g
     // (en dessous = facteur 1000 manquant ; au-dessus = unité pcs traitée comme g)
@@ -143,7 +143,7 @@ const Catalogue = ({ user, etablissement }) => {
     } catch (err) { notifyLegacy(messageErreur(err, 'catalogue'), 'error'); }
   };
   const deleteFourn = async (id) => {
-    if (!confirmLegacy('Supprimer ce fournisseur ? Les produits associés perdront le lien.')) return;
+    if (!confirmLegacy('Voulez-vous supprimer ce fournisseur ? Les produits associés perdront le lien.')) return;
     try { await legacySB.db.deleteFournisseur(id); } catch (err) { notifyLegacy(messageErreur(err, 'catalogue'), 'error'); }
   };
 
@@ -156,7 +156,7 @@ const Catalogue = ({ user, etablissement }) => {
     } catch (err) { notifyLegacy(messageErreur(err, 'catalogue'), 'error'); }
   };
   const deleteProd = async (id) => {
-    if (!confirmLegacy('Supprimer ce produit du catalogue ?')) return;
+    if (!confirmLegacy('Voulez-vous supprimer ce produit du catalogue ?')) return;
     try { await legacySB.db.deleteProduit(id); } catch (err) { notifyLegacy(messageErreur(err, 'catalogue'), 'error'); }
   };
 
@@ -410,7 +410,7 @@ const Catalogue = ({ user, etablissement }) => {
         totalScanned: imported.length,
       });
     } catch (err) {
-      notifyLegacy('Import impossible. ' + messageErreur(err, 'catalogue'), 'error');
+      notifyLegacy(`Nous n’avons pas pu importer votre fichier. ${messageErreur(err, 'catalogue')}`, 'error');
       console.error('[handleImportExcel]', err);
     } finally {
       setImporting(false);
@@ -467,7 +467,7 @@ const Catalogue = ({ user, etablissement }) => {
           if (!fournisseurId) return;
           const fourn = fournisseurs.find(f => f.id === fournisseurId);
           if (!fourn) return;
-          if (!confirmLegacy(`Attribuer "${fourn.nom}" à ${selected.size} produit${selected.size > 1 ? 's' : ''} sélectionné${selected.size > 1 ? 's' : ''} ?`)) return;
+          if (!confirmLegacy(`Voulez-vous attribuer "${fourn.nom}" à ${selected.size} produit${selected.size > 1 ? 's' : ''} sélectionné${selected.size > 1 ? 's' : ''} ?`)) return;
           let ok = 0;
           for (const prodId of selected) {
             const prod = produits.find(p => p.id === prodId);
@@ -488,8 +488,7 @@ const Catalogue = ({ user, etablissement }) => {
         variant="danger"
         onClick={async () => {
           if (!confirmLegacy(
-            `Supprimer définitivement ${selected.size} produit${selected.size > 1 ? 's' : ''} sélectionné${selected.size > 1 ? 's' : ''} ?\n\n` +
-            `Cette action est irréversible. Les liaisons avec les recettes seront aussi perdues.`
+            `Supprimer définitivement ${selected.size} ${selected.size > 1 ? 'produits et leurs liens' : 'produit et ses liens'} avec les recettes ?`
           )) return;
           let ok = 0;
           let errors = 0;
@@ -524,7 +523,7 @@ const Catalogue = ({ user, etablissement }) => {
 
   const nouveauFournisseur = () => { setEditFourn(null); setShowFournForm(true); };
   const imports = [
-    isConsultant && { titre: 'Scanner une facture', detail: 'Photo ou PDF d\'une facture : les produits et les prix sont lus pour vous.', onClick: () => setShowScan(true) },
+    isConsultant && { titre: 'Scanner une facture', detail: 'Photo ou PDF d’une facture : les produits et les prix sont lus pour vous.', onClick: () => setShowScan(true) },
     isConsultant && { titre: 'Import intelligent', detail: 'Un fichier de fournisseur, quelle que soit sa forme.', onClick: () => setShowAiImport(true) },
     !importing && { titre: 'Fichier Excel', detail: 'Le modèle du catalogue, une ligne par produit.', onClick: () => fileRef.current?.click() },
   ];
@@ -905,7 +904,7 @@ const ProduitForm = ({ prod, fournisseurs, etabId, onSave, onClose, categories =
     const strategie = form.strategiePrix || 'max';
     const refs = (pfRows || []).filter(pf => Number(pf.prixUnitaire) > 0);
     if (strategie === 'manuel') return 'Prix saisi à la main, sans les prix des fournisseurs.';
-    if (!refs.length) return 'Aucun prix fournisseur. Le prix saisi à la main est utilisé.';
+    if (!refs.length) return 'Aucun prix fournisseur n’est disponible. Le calcul utilise le prix que vous avez saisi.';
     if (strategie === 'moyenne') return refs.length > 1 ? `Moyenne de ${refs.length} références fournisseur.` : 'Une seule référence fournisseur.';
     const cible = refs.find(pf => Math.abs(Number(pf.prixUnitaire) - prixRetenu) < 1e-9);
     const nom = cible?.fournisseurNom || 'fournisseur non nommé';
@@ -919,7 +918,7 @@ const ProduitForm = ({ prod, fournisseurs, etabId, onSave, onClose, categories =
     try {
       setHistorique(await legacySB.db.listPrixHistorique(prod.id));
     } catch (err) {
-      notifyLegacy('Historique indisponible. ' + messageErreur(err, 'catalogue'), 'error');
+      notifyLegacy(`Nous ne pouvons pas afficher votre historique pour le moment. ${messageErreur(err, 'catalogue')}`, 'error');
       setHistorique([]);
     } finally {
       setHistBusy(false);
@@ -941,7 +940,7 @@ const ProduitForm = ({ prod, fournisseurs, etabId, onSave, onClose, categories =
   };
 
   const handleSave = async () => {
-    if (!form.nom.trim()) { alertLegacy('Le nom est obligatoire.'); return; }
+    if (!form.nom.trim()) { alertLegacy('Indiquez le nom pour continuer.'); return; }
     setSaving(true);
     // Le prix a-t-il vraiment bougé ? On ne date que les changements réels, sinon
     // « modifié le » perdrait son sens dès qu'on corrige une faute dans le nom.
@@ -1013,7 +1012,7 @@ const ProduitForm = ({ prod, fournisseurs, etabId, onSave, onClose, categories =
             </div>
           </div>
           {pfRows.length > 0 && (
-            <p style={{ margin: '-6px 0 0', fontSize: 'var(--t1)', color: 'var(--text2)' }}>Les prix des fournisseurs passent avant ce prix, sauf avec « Prix saisi ci-dessus uniquement ».</p>
+            <p style={{ margin: '-6px 0 0', fontSize: 'var(--t1)', color: 'var(--text2)' }}>Les prix fournisseurs priment, sauf si vous cochez « Prix saisi ci-dessus uniquement ».</p>
           )}
           {/* ─── Stratégie de prix ───
               Le prix retenu quand plusieurs références fournisseurs coexistent.
@@ -1055,7 +1054,7 @@ const ProduitForm = ({ prod, fournisseurs, etabId, onSave, onClose, categories =
             </div>
             {form.prixVerrouille && (
               <div style={{ fontSize: 'var(--t1)', color: 'var(--warning-text)', marginTop: 6 }}>
-                Aucun scan de facture ni import ne modifiera ce prix.
+                Vous garderez ce prix même si vous scannez une facture ou importez des données.
               </div>
             )}
           </div>
@@ -1178,7 +1177,7 @@ const ProduitForm = ({ prod, fournisseurs, etabId, onSave, onClose, categories =
               </div>
               {historique !== null && historique.length === 0 && (
                 <div style={{ fontSize: 'var(--t2)', color: 'var(--text2)' }}>
-                  Aucun relevé. L'historique se remplit au scan des factures et aux imports.
+                  Votre historique est vide. Scannez une facture ou importez des données pour le remplir.
                 </div>
               )}
               {historique !== null && historique.length > 0 && (
@@ -1237,7 +1236,7 @@ const FournisseurForm = ({ fourn, onSave, onClose }) => {
   const [form, setForm] = React.useState(fourn || { nom: '', contact: '', tel: '', email: '', adresse: '', notes: '', actif: true });
   const up = (k, v) => setForm(f => ({ ...f, [k]: v }));
   const handleSave = async () => {
-    if (!form.nom.trim()) { alertLegacy('Le nom est obligatoire.'); return; }
+    if (!form.nom.trim()) { alertLegacy('Indiquez le nom pour continuer.'); return; }
     await onSave(form);
   };
   return (
@@ -1335,7 +1334,7 @@ const ImportPreviewModal = ({ report, importing, onCancel, onConfirmSafe, onConf
             <div style={fen.colonne}>
               <div style={encadreStyle('succes')}>
                 <div style={encadreTitreStyle('succes')}>{newItems.length > 1 ? `${newItems.length} nouveaux produits prêts à être ajoutés` : `${newItems.length} nouveau produit prêt à être ajouté`}</div>
-                <div style={ipm.summaryHint}>Aucun conflit détecté avec votre catalogue actuel.</div>
+                <div style={ipm.summaryHint}>Nous n’avons détecté aucun conflit avec votre catalogue actuel.</div>
               </div>
               {duplicates.length > 0 && (
                 <div style={encadreStyle('alerte')}>
@@ -1347,7 +1346,7 @@ const ImportPreviewModal = ({ report, importing, onCancel, onConfirmSafe, onConf
               {aberrants.length > 0 && (
                 <div style={encadreStyle('erreur')}>
                   <div style={encadreTitreStyle('erreur')}>{aberrants.length > 1 ? `${aberrants.length} prix suspects` : `${aberrants.length} prix suspect`}</div>
-                  <div style={ipm.summaryHint}>Prix et quantité semblent incohérents. Vérifiez l&apos;onglet « Prix suspects » avant l&apos;import.</div>
+                  <div style={ipm.summaryHint}>Prix et quantité semblent incohérents. Vérifiez l’onglet « Prix suspects » avant l’import.</div>
                 </div>
               )}
             </div>

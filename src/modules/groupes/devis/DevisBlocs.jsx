@@ -172,8 +172,8 @@ export default function DevisBlocs({
   const retirerBloc = (b) => {
     const partage = nbVariantes(b.id) > 1;
     const question = partage
-      ? `Supprimer le bloc « ${b.titre || 'sans titre'} » de toutes les variantes ?`
-      : `Supprimer le bloc « ${b.titre || 'sans titre'} » et ses lignes ?`;
+      ? `Voulez-vous supprimer le bloc « ${b.titre || 'sans titre'} » de toutes les variantes ?`
+      : `Voulez-vous supprimer le bloc « ${b.titre || 'sans titre'} » et ses lignes ?`;
     if ((partage || (b.lignes || []).length > 0 || (b.plats || []).length > 0 || (b.composants || []).length > 0) && !window.confirm(question)) return;
     const el = trouver(`[data-bloc="${b.id}"]`);
     const suite = () => onGeste((c) => G.retirerBloc(c, b.id));
@@ -421,7 +421,7 @@ export default function DevisBlocs({
                 autres.length ? { titre: 'Passer dans un autre bloc', onClick: () => setDeplacement(l.id) } : null,
               ] },
               { titre: 'Lier la quantité à', items: [
-                { titre: 'Aucun lien', detail: 'La quantité se saisit à la main', actif: !lien, onClick: () => onGeste((c) => G.lierQuantite(c, l.id, null)) },
+                { titre: 'Aucun lien', detail: 'Vous pouvez saisir la quantité à la main.', actif: !lien, onClick: () => onGeste((c) => G.lierQuantite(c, l.id, null)) },
                 ...LIENS_QUANTITE.map((x) => {
                   const v = G.valeurConvives(contenu.convives, x.id);
                   return {
@@ -572,7 +572,7 @@ export default function DevisBlocs({
               {b.prixEn && <MentionPrixEn de={b.prixEn} />}
               {aAjuster && (
                 <div style={s.ajuster} data-ajuster={b.id}>
-                  <span style={{ flex: '1 1 0', minWidth: 0 }}>Un plat est retiré : le prix par personne n&apos;a pas changé.</span>
+                  <span style={{ flex: '1 1 0', minWidth: 0 }}>Un plat est retiré : le prix par personne n’a pas changé.</span>
                   <button type="button" style={s.ajoutPlat} onClick={() => ajusterPrix(b)}>Ajuster le prix</button>
                 </div>
               )}
@@ -596,7 +596,7 @@ export default function DevisBlocs({
         ))}
         {!rubriques.length && (
           <div className="dv-rubrique-tete">
-            <span style={s.rubrique}>Ce menu n&apos;a aucun plat.</span>
+            <span style={s.rubrique}>Ce menu n’a aucun plat.</span>
             <button type="button" style={s.ajoutPlat} onClick={() => setChoixPlat({ blocId: b.id, mode: 'ajouter', section: 'plat' })}>Ajouter un plat</button>
           </div>
         )}
@@ -664,7 +664,7 @@ export default function DevisBlocs({
           : { titre: 'Offrir', detail: 'Le menu reste sur le devis et ne compte pas dans le total', onClick: () => onGeste((c) => M.majBlocMenu(c, b.id, { offert: true })) },
       ] },
       { titre: 'Lier la quantité à', items: [
-        { titre: 'Aucun lien', detail: 'La quantité se saisit à la main', actif: !lien, onClick: () => onGeste((c) => M.lierQuantiteMenu(c, b.id, null)) },
+        { titre: 'Aucun lien', detail: 'Vous pouvez saisir la quantité à la main.', actif: !lien, onClick: () => onGeste((c) => M.lierQuantiteMenu(c, b.id, null)) },
         ...LIENS_QUANTITE.map((x) => {
           const v = G.valeurConvives(contenu.convives, x.id);
           return {
@@ -685,8 +685,8 @@ export default function DevisBlocs({
     const option = { items: [
       !V.blocEnOption(b) ? {
         titre: 'Passer en option',
-        detail: menu ? 'Proposé au client, hors du total'
-          : forfait ? 'Proposé au client, hors du total'
+        detail: menu ? 'Vous pouvez proposer cette option au client sans l’inclure dans le total.'
+          : forfait ? 'Vous pouvez proposer cette option au client sans l’inclure dans le total.'
             : 'Chaque ligne proposée au client, hors du total',
         onClick: () => onGeste((c) => V.passerBlocEnOption(c, b.id)),
       } : null,
@@ -786,8 +786,8 @@ export default function DevisBlocs({
     const global = b.prix?.mode === 'global';
     let texte;
     let alerte = true;
-    if (!pleins.length) texte = <>Aucun composant : ajoutez-en un par taux de TVA.</>;
-    else if (reste === null) texte = <>Une part est illisible.</>;
+    if (!pleins.length) texte = <>Vous n’avez pas encore de composant. Ajoutez-en un pour chaque taux de TVA.</>;
+    else if (reste === null) texte = <>Nous n’avons pas pu lire cette part.</>;
     else if (reste === 0) { texte = <>Les parts égalent le prix du forfait.</>; alerte = false; }
     else if (reste > 0) texte = <>Reste à répartir : <span data-no-translate>CHF {chf(reste)}</span> {global ? 'sur le prix' : 'par personne'}.</>;
     else texte = <>Les parts dépassent le prix de <span data-no-translate>CHF {chf(-reste)}</span>.</>;
@@ -867,7 +867,7 @@ export default function DevisBlocs({
             <div data-zone="sous" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               {b.prixEn && (
                 <span style={s.sous}>
-                  {b.prixEn === 'ht' ? "Les parts viennent d'un modèle en prix HT : vérifiez-les." : "Les parts viennent d'un modèle en prix TTC : vérifiez-les."}
+                  {b.prixEn === 'ht' ? "Les parts viennent d’un modèle en prix HT : vérifiez-les." : "Les parts viennent d’un modèle en prix TTC : vérifiez-les."}
                 </span>
               )}
               {b.option && <MentionOption etat={calcComposant(b, composantsDuForfait(b)[0] || {})?.option || parLigne.get(b.id)?.option || 'proposee'} id={b.id} />}
@@ -932,7 +932,7 @@ export default function DevisBlocs({
         { titre: 'Prix global', detail: 'Un prix pour tout le forfait', actif: global, onClick: () => onGeste((c) => G.majForfait(c, b.id, { prix: { ...(b.prix || {}), mode: 'global' } })) },
       ] },
       !global ? { titre: 'Lier la quantité à', items: [
-        { titre: 'Aucun lien', detail: 'La quantité se saisit à la main', actif: !lien, onClick: () => onGeste((c) => G.lierQuantiteForfait(c, b.id, null)) },
+        { titre: 'Aucun lien', detail: 'Vous pouvez saisir la quantité à la main.', actif: !lien, onClick: () => onGeste((c) => G.lierQuantiteForfait(c, b.id, null)) },
         ...LIENS_QUANTITE.map((x) => {
           const v = G.valeurConvives(contenu.convives, x.id);
           return {
@@ -1017,7 +1017,7 @@ export default function DevisBlocs({
             </div>
             {b.type === 'menu' ? (lectureSeule ? blocMenuLecture(b) : blocMenuEditable(b))
               : b.type === 'forfait' ? (lectureSeule ? blocForfaitLecture(b) : blocForfaitEditable(b)) : b.type !== 'lignes' ? (
-              <p style={{ ...sf.remarque, margin: '6px 0' }}>Ce bloc se modifie dans une version plus récente de l&apos;app.</p>
+              <p style={{ ...sf.remarque, margin: '6px 0' }}>Pour modifier ce bloc, mettez d’abord Jouanet à jour.</p>
             ) : lignes.map((l, li) => (lectureSeule
               ? ligneLecture(l, parLigne.get(l.id))
               : ligneEditable(l, b, bi, li)))}
@@ -1026,7 +1026,7 @@ export default function DevisBlocs({
                 className={`dv-bloc-fin${glisse?.cible && !glisse.cible.avantId && glisse.cible.blocId === b.id ? ' est-cible' : ''}`}
                 data-bloc-fin={b.id}
               >
-                {lignes.length === 0 ? 'Aucune ligne dans ce bloc.' : ''}
+                {lignes.length === 0 ? 'Vous n’avez aucune ligne dans ce bloc.' : ''}
               </div>
             )}
           </section>

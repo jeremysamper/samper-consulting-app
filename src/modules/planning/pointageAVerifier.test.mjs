@@ -149,7 +149,7 @@ test('À traiter : du 1er du mois précédent à hier, changement d\'année et 1
 test('refus de la garde : une phrase par message de la base', () => {
   assert.equal(messageRefusGarde({ message: 'DROIT_REFUSE' }), REFUS_GARDE.DROIT_REFUSE);
   assert.equal(messageRefusGarde({ message: 'PROPRE_POINTAGE' }), 'Une autre personne de la direction doit vérifier votre pointage.');
-  assert.equal(messageRefusGarde({ message: 'POINTAGE_INCOMPLET' }), "Ce pointage n'a pas encore d'arrivée et de départ.");
-  assert.equal(messageRefusGarde({ message: 'HORAIRE_INTROUVABLE' }), "Cet horaire n'existe plus.");
-  assert.equal(messageRefusGarde({ message: 'Failed to fetch' }), 'Connexion impossible pour le moment. Vérifiez le réseau puis réessayez.');
+  assert.equal(messageRefusGarde({ message: 'POINTAGE_INCOMPLET' }), 'Ce pointage n’a pas encore d’arrivée et de départ.');
+  assert.equal(messageRefusGarde({ message: 'HORAIRE_INTROUVABLE' }), 'Cet horaire n’existe plus.');
+  assert.equal(messageRefusGarde({ message: 'Failed to fetch' }), 'Nous n’avons pas pu établir la connexion pour le moment. Vérifiez le réseau puis réessayez.');
 });

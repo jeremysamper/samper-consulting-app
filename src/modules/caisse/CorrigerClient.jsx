@@ -45,7 +45,7 @@ export default function CorrigerClient({ reservation, reservations, tableId, enC
 
   function marquer(statut) {
     if (!reservation) return;
-    if (statut === 'no_show' && !window.confirm('Marquer cette réservation en no-show ?')) return;
+    if (statut === 'no_show' && !window.confirm('Voulez-vous marquer cette réservation en no-show ?')) return;
     onCorriger({ reservationId: reservation.id, statut }, statut === 'no_show' ? 'Réservation marquée no-show' : 'Réservation marquée arrivée');
   }
 
@@ -62,7 +62,7 @@ export default function CorrigerClient({ reservation, reservations, tableId, enC
           <div style={stQui.colonne}>
             <div style={stQui.rangTitre}>Nom et couverts</div>
             {groupe ? (
-              <p style={stQui.vide}>Réservation d'un groupe : le nom et les couverts se corrigent dans Groupes.</p>
+              <p style={stQui.vide}>Modifiez le nom et le nombre de couverts de cette réservation dans Groupes.</p>
             ) : (
               <>
                 <Input value={nom} onChange={(e) => setNom(e.target.value.slice(0, 120))} placeholder="Nom de la réservation" style={{ minHeight: 44 }} />
@@ -96,7 +96,7 @@ export default function CorrigerClient({ reservation, reservations, tableId, enC
             reservations={autres}
             tableId={tableId}
             disabled={enCours}
-            vide="Aucune autre réservation attendue aujourd'hui."
+            vide="Vous n’avez aucune autre réservation attendue aujourd’hui."
             onChoisir={(r) => onCorriger({ reservationId: r.id, rattacher: true }, 'Ticket rattaché à la réservation')}
           />
         </div>

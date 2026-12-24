@@ -272,7 +272,8 @@ export const FENETRE_HAUSSES_JOURS = 90;
 export const ANCIENNETE_PRIX_JOURS = 365;
 const MS_JOUR = 86400000;
 const ecartJours = (a, b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / MS_JOUR);
-const DOUTE_LECTURE = 'montant non retrouve sur la ligne';
+// Les pièces lues avant le 24.12.2026 gardent l'ancien libellé en base.
+const DOUTES_LECTURE = ['Nous n’avons pas retrouvé le montant sur cette ligne.', 'montant non retrouve sur la ligne'];
 
 const conditionnementNorme = (c) => String(c || '').toLowerCase().replace(/[×*]/g, 'x').replace(/,/g, '.').replace(/\s+/g, '');
 
@@ -302,7 +303,7 @@ export function haussesPrix(docs, { seuilPct = SEUIL_HAUSSE_DEFAUT, depuis = nul
       const e = parCle.get(cle) || { montant: 0, quantite: 0, uniteTotale: l.uniteTotale, ligne: l, doute: false };
       e.montant += p.montant;
       e.quantite += p.quantite;
-      if ((l.issues || []).includes(DOUTE_LECTURE)) e.doute = true;
+      if ((l.issues || []).some((i) => DOUTES_LECTURE.includes(i))) e.doute = true;
       parCle.set(cle, e);
     });
     parCle.forEach((e, cle) => {

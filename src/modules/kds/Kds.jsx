@@ -21,6 +21,7 @@ import {
   construireBons, rangerBons, lignesALire, ticketsALire, idTicketDuBon, estVivant, RANG_TENU,
   POSTE_TOUS, postesEnService, posteParPlat, filtrerParPoste, recapitulatif,
 } from './bons.js';
+import { phraseBase } from '../../utils/messagesBase.js';
 import './kds.css';
 
 // KDS - Passe cuisine, couplé à la caisse de la maison.
@@ -588,7 +589,7 @@ const Kds = ({ user, etablissement, isActive = true }) => {
       await fn();
     } catch (err) {
       console.error('[KDS rpc]', err);
-      notify(`${message} : ${err?.message || 'erreur'}`, 'error');
+      notify(`${message} : ${phraseBase(err?.message) || err?.message || 'erreur'}`, 'error');
       setOrders((prev) => prev.map((o) => avant.get(o.id) || o));
     } finally {
       ecritures.current -= 1;
@@ -600,14 +601,14 @@ const Kds = ({ user, etablissement, isActive = true }) => {
     const restants = bon.nbAFaire + bon.nbTenus;
     if (confirmer && restants > 0
       && !window.confirm(restants > 1
-        ? `${restants} plats ne sont pas encore partis. Terminer le bon quand même ?`
-        : 'Un plat n\'est pas encore parti. Terminer le bon quand même ?')) return;
+        ? `${restants} plats ne sont pas encore partis. Voulez-vous terminer le bon quand même ?`
+        : 'Un plat n’est pas encore parti. Voulez-vous terminer le bon quand même ?')) return;
     const vivants = bon.vivants;
     if (vivants.length === 0) return;
     patchOrders(new Set(vivants.map((o) => o.id)), { completedAt: new Date().toISOString() });
     ecrire(async () => {
       for (const o of vivants) await legacySB.db.kdsCompleteOrder(o.id, true);
-    }, 'Clôture non enregistrée', bon);
+    }, 'Nous n’avons pas pu enregistrer la clôture.', bon);
   };
 
   // Garde le bon à sa place le temps du délai. terminer : au bout du délai, un
@@ -633,7 +634,7 @@ const Kds = ({ user, etablissement, isActive = true }) => {
     const fait = plat.etat !== 'fait';
     patchItems(new Set([plat.id]), { bumpStatus: fait ? 'bumped' : 'pending', bumpedAt: fait ? new Date().toISOString() : null });
     if (fait) figer(bon, { terminer: true });
-    ecrire(() => legacySB.db.kdsBumpItem(plat.id, fait), 'Plat non enregistré', bon);
+    ecrire(() => legacySB.db.kdsBumpItem(plat.id, fait), 'Nous n’avons pas pu enregistrer le plat.', bon);
   };
 
   // Valider : tout ce qui est à faire sur le bon est parti. S'il reste des
@@ -655,12 +656,12 @@ const Kds = ({ user, etablissement, isActive = true }) => {
     ecrire(async () => {
       for (const p of aValider) await legacySB.db.kdsBumpItem(p.id, true);
       if (fini) for (const o of vivants) await legacySB.db.kdsCompleteOrder(o.id, true);
-    }, 'Validation non enregistrée', bon);
+    }, 'Nous n’avons pas pu enregistrer la validation.', bon);
   };
 
   const holdItem = (bon, plat) => {
     patchItems(new Set([plat.id]), { aSuivre: true });
-    ecrire(() => legacySB.db.kdsSetSuite(plat.id, true), 'Mise à suivre non enregistrée', bon);
+    ecrire(() => legacySB.db.kdsSetSuite(plat.id, true), 'Nous n’avons pas pu enregistrer la mise à suivre.', bon);
   };
 
   // La cuisine lance elle-même des plats tenus, sans attendre la réclamation.
@@ -670,7 +671,7 @@ const Kds = ({ user, etablissement, isActive = true }) => {
     patchItems(new Set(tenus.map((p) => p.id)), { aSuivre: false });
     ecrire(async () => {
       for (const p of tenus) await legacySB.db.kdsSetSuite(p.id, false);
-    }, 'Relance non enregistrée', bon);
+    }, 'Nous n’avons pas pu enregistrer la relance.', bon);
   };
 
   const rouvrirBon = (bon) => {
@@ -679,7 +680,7 @@ const Kds = ({ user, etablissement, isActive = true }) => {
     patchOrders(new Set(fermes.map((o) => o.id)), { completedAt: null });
     ecrire(async () => {
       for (const o of fermes) await legacySB.db.kdsCompleteOrder(o.id, false);
-    }, 'Réouverture non enregistrée', bon);
+    }, 'Nous n’avons pas pu enregistrer la réouverture.', bon);
   };
 
   // La caisse Lightspeed se relie dans Réglages, rubrique Connexions,
@@ -693,7 +694,7 @@ const Kds = ({ user, etablissement, isActive = true }) => {
       <p className="phrase">
         {reconnect
           ? 'Une nouvelle autorisation est nécessaire pour lire les commandes.'
-          : 'Les commandes de la caisse s\'affichent ici dès leur envoi.'}
+          : 'Vous verrez les commandes ici dès que l’équipe les enverra depuis la caisse.'}
       </p>
       {canConnect ? (
         <>
@@ -822,7 +823,7 @@ const Kds = ({ user, etablissement, isActive = true }) => {
     if (!ticketId) return null;
     const lu = signalements.get(ticketId);
     if (!lu) {
-      return <div className="kds-regimes" role="status" data-kds-allergies="non-lues">Allergies de la table non lues. Demandez à la salle.</div>;
+      return <div className="kds-regimes" role="status" data-kds-allergies="non-lues">Nous n’avons pas pu récupérer les allergies de la table. Demandez à la salle.</div>;
     }
     return (
       <>
@@ -913,7 +914,7 @@ const Kds = ({ user, etablissement, isActive = true }) => {
         {/* Deux lignes de plats qui défilent en largeur (une au téléphone) :
             le récap ne prend jamais la hauteur des bons. */}
         {liste.length === 0
-          ? <span className="kds-recap-vide">{genre === 'direct' ? 'Rien à faire' : 'Rien en attente'}</span>
+          ? <span className="kds-recap-vide">{genre === 'direct' ? 'Vous n’avez rien à faire.' : 'Vous n’avez rien en attente.'}</span>
           : (
             <div className="kds-recap-plats">
               {liste.map((x) => (
@@ -930,7 +931,7 @@ const Kds = ({ user, etablissement, isActive = true }) => {
 
   const renderTerminees = () => (terminees.length === 0 ? (
     <div className="kds-vide">
-      Aucun bon terminé pour l&apos;instant.
+      Vous n’avez aucun bon terminé pour l’instant.
       <p>Vous pourrez les revoir et les rouvrir ici.</p>
     </div>
   ) : (
@@ -1044,13 +1045,13 @@ const Kds = ({ user, etablissement, isActive = true }) => {
       )}
       {avecLightspeed && (conn.state === 'not_connected' || conn.state === 'needs_reconnect') && auPasse > 0 && (
         <div className="bandeau-alerte" role="status">
-          <span>{conn.state === 'needs_reconnect' ? 'Lightspeed demande une nouvelle autorisation pour lire les commandes.' : 'La caisse Lightspeed n\'est pas reliée.'}</span>
+          <span>{conn.state === 'needs_reconnect' ? 'Lightspeed demande une nouvelle autorisation pour lire les commandes.' : 'La caisse Lightspeed n’est pas reliée.'}</span>
           {canConnect && <Btn onClick={ouvrirConnexions}>Ouvrir les connexions</Btn>}
         </div>
       )}
 
       {loading ? (
-        <div className="kds-vide">Chargement du passe…</div>
+        <div className="kds-vide">Nous chargeons le passe…</div>
       ) : showOnboarding ? (
         renderOnboarding(conn.state === 'needs_reconnect')
       ) : !enCours ? (
@@ -1058,12 +1059,12 @@ const Kds = ({ user, etablissement, isActive = true }) => {
       ) : auPasse === 0 ? (
         auPasseTous > 0 ? (
           <div className="kds-vide">
-            Rien pour ce poste.
+            Vous n’avez rien à préparer pour ce poste.
             <p>Les autres postes ont encore des bons.</p>
           </div>
         ) : (
           <div className="kds-vide">
-            Aucune commande en cours.
+            Vous n’avez aucune commande en cours.
             <p>Les bons arrivent ici dès que la salle les envoie.</p>
           </div>
         )
@@ -1076,7 +1077,7 @@ const Kds = ({ user, etablissement, isActive = true }) => {
             </section>
           )}
           <div ref={railRef} className="kds-rail" onScroll={surDefilement} onPointerDown={noterGeste} data-kds-rail="">
-            {file.length === 0 && <div className="kds-rien">Rien à faire pour l&apos;instant</div>}
+            {file.length === 0 && <div className="kds-rien">Vous n’avez rien à faire pour l’instant.</div>}
             {file.map((bon) => renderBon(bon, true))}
             {fin.length > 0 && (
               <div className="kds-fin" data-kds-fin="">

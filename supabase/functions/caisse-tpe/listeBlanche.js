@@ -85,7 +85,7 @@ export function resultatPropre(brut) {
 
 // La réponse d'un remboursement, réduite à trois champs.
 export function remboursementPropre(brut) {
-  if (!brut || typeof brut !== 'object') return { fait: false, genre: null, message: 'Le terminal ne répond pas.' };
+  if (!brut || typeof brut !== 'object') return { fait: false, genre: null, message: 'Nous n’arrivons pas à joindre le terminal.' };
   return {
     fait: brut.fait === true,
     genre: brut.genre === 'void' || brut.genre === 'refund' ? brut.genre : null,

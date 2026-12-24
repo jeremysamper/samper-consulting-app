@@ -197,13 +197,13 @@ export default function ComposerListe({ depart, listes, choix, lecture, etabId, 
               <span>Les recettes n'ont pas pu être lues.</span>
               <Btn onClick={lecture.relire}>Réessayer</Btn>
             </div>
-          ) : lecture.statut === 'loading' ? <p className="phrase">Chargement des recettes…</p> : (
+          ) : lecture.statut === 'loading' ? <p className="phrase">Nous chargeons les recettes…</p> : (
             <RecettesAToucher sections={sections} dedans={dedans} onToucher={onToucher} />
           )}
-          {!cherche && lecture.statut === 'ready' && !carte && <p className="phrase">Aucune recette pour cet établissement.</p>}
+          {!cherche && lecture.statut === 'ready' && !carte && <p className="phrase">Vous n’avez pas encore de recette pour cet établissement.</p>}
           {cherche && !sections.length && (
             <div className="mep-rien">
-              <p className="phrase">Aucune recette pour cette recherche.</p>
+              <p className="phrase">Nous n’avons trouvé aucune recette correspondant à votre recherche.</p>
               <Btn onClick={() => onEcrire(recherche)}>Ajouter à la liste</Btn>
             </div>
           )}

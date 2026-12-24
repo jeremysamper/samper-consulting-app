@@ -44,11 +44,11 @@ export default function SectionMenuGestes({ shellMode = 'ordinateur' }) {
 
   return (
     <div style={ui.liste}>
-      <Ligne colonne titre="Présentation" aide="« Automatique » suit la taille de l'écran. Ordinateur et tablette : menu à gauche. Téléphone : espaces en bas de l'écran.">
+      <Ligne colonne titre="Présentation" aide="En mode automatique, le menu apparaît à gauche sur ordinateur et tablette. Sur téléphone, les espaces sont en bas.">
         <ChoixPilules label="Présentation" valeur={prefs.coque} options={PRESENTATIONS} onChange={(v) => ecrirePreference('coque', v)} />
         {aRecharger && (
           <div style={st.recharger}>
-            <span style={st.note}>L'app se recharge pour changer de présentation.</span>
+            <span style={st.note}>Jouanet va se recharger pour appliquer la présentation que vous avez choisie.</span>
             <Btn variant="primary" onClick={recharger} style={ui.btn44}>Recharger l'app</Btn>
           </div>
         )}
@@ -59,7 +59,7 @@ export default function SectionMenuGestes({ shellMode = 'ordinateur' }) {
         </Ligne>
       )}
       {montrerGeste && (
-        <Ligne colonne titre="Geste de retour par le bord" aide="Glissez depuis le bord gauche pour revenir en arrière. « Automatique » : app installée sur iPhone et iPad seulement.">
+        <Ligne colonne titre="Geste de retour par le bord" aide="Glissez depuis le bord gauche pour revenir. Le mode automatique est réservé à l’application installée sur iPhone ou iPad.">
           <ChoixPilules label="Geste de retour par le bord" valeur={prefs.gesteBord} options={GESTES} onChange={(v) => ecrirePreference('gesteBord', v)} />
         </Ligne>
       )}

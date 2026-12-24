@@ -46,7 +46,7 @@ async function appeler(action, extra = {}) {
   if (error) {
     let message = null;
     try { message = (await error.context?.json?.())?.error || null; } catch { /* corps illisible */ }
-    return { data: null, error: message || 'Le service de notifications n\'a pas répondu.' };
+    return { data: null, error: message || 'Le service de notifications ne nous a pas répondu.' };
   }
   if (data?.error) return { data: null, error: data.error };
   return { data, error: null };
@@ -78,9 +78,9 @@ export async function etatPush(etablissementId) {
 export async function activerPush(etablissementId, userId) {
   if (supportPush() !== 'ok') return { error: 'Cet appareil ne permet pas les notifications.' };
   const permission = await window.Notification.requestPermission();
-  if (permission !== 'granted') return { error: 'Notifications refusées sur cet appareil.' };
+  if (permission !== 'granted') return { error: 'Cet appareil bloque les notifications. Vous pouvez les autoriser dans ses réglages.' };
   const reg = await inscription();
-  if (!reg) return { error: 'L\'app n\'est pas encore prête hors-ligne : rechargez la page puis réessayez.' };
+  if (!reg) return { error: 'Jouanet n’est pas encore prêt à fonctionner hors ligne. Rechargez la page et réessayez.' };
   let abo = await reg.pushManager.getSubscription();
   if (!abo) {
     const { data, error } = await appeler('cle');
@@ -96,7 +96,7 @@ export async function activerPush(etablissementId, userId) {
     auth: json.keys?.auth,
     appareil: nomAppareil(),
   }, { onConflict: 'endpoint,etablissement_id' });
-  if (error) return { error: 'L\'abonnement n\'a pas pu être enregistré. Réessayez.' };
+  if (error) return { error: 'Nous n’avons pas pu enregistrer l’abonnement. Réessayez dans un instant.' };
   return { error: null };
 }
 

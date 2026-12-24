@@ -126,7 +126,7 @@ export default function SectionReglagesCaisse({ user, etablissement, signaler, c
   if (etat === 'echec') {
     return (
       <div className="regl-gestes">
-        <p className="phrase" data-ton="danger">Les réglages de la caisse n'ont pas pu être lus.</p>
+        <p className="phrase" data-ton="danger">Nous n’avons pas pu récupérer les réglages de la caisse.</p>
         <Btn onClick={lire}>Réessayer</Btn>
       </div>
     );

@@ -90,7 +90,7 @@ export async function imprimerLot({
       lancerImpressionPage(jeton);
     } catch (err) {
       console.error('[Etiquettes impression Android]', err);
-      notifyLegacy('Les étiquettes n\'ont pas pu partir à l\'impression. Réessayez.', 'error');
+      notifyLegacy('Nous n’avons pas pu envoyer les étiquettes à l’impression. Réessayez dans un instant.', 'error');
     } finally {
       setBusy(false);
       if (suivi) setProgress(null);
@@ -112,7 +112,7 @@ export async function imprimerLot({
       try {
         await promesse;
         setDernierLot({ url, nb, ouvert: true, viaPartage: true });
-        notifyLegacy(`${nb} étiquette${pluriel} envoyée${pluriel} à l'impression.`, 'success');
+        notifyLegacy(`${nb} étiquette${pluriel} envoyée${pluriel} à l’impression.`, 'success');
       } catch (err) {
         // AbortError = feuille refermée par l'opérateur : rien à signaler,
         // mais on garde le PDF sous la main pour qu'il n'ait pas à relancer.
@@ -155,26 +155,26 @@ export async function imprimerLot({
         // Le lot est déposé : plus rien à afficher, l'onglet de secours part.
         fermerOnglet(fenetrePdf);
         setDernierLot({ url: res.url, nb, viaAgent: true, etat: 'envoye' });
-        notifyLegacy(`${nb} étiquette${pluriel} envoyée${pluriel} à l'imprimante.`, 'success');
+        notifyLegacy(`${nb} étiquette${pluriel} envoyée${pluriel} à l’imprimante.`, 'success');
 
         const fin = await attendreImpression(jobId);
         if (fin.statut === 'imprime') {
           setDernierLot(l => (l ? { ...l, etat: 'imprime' } : l));
         } else if (fin.statut === 'erreur') {
           setDernierLot(l => (l ? { ...l, etat: 'erreur', erreur: fin.erreur } : l));
-          notifyLegacy('L\'imprimante a refusé le lot : ' + (fin.erreur || 'erreur inconnue'), 'error');
+          notifyLegacy('L’imprimante n’a pas accepté ce lot. ' + (fin.erreur || 'Une erreur est survenue. Nous n’avons pas pu en identifier la cause.'), 'error');
         } else {
           // L'agent n'a pas répondu à temps : le lot reste dans la file et
           // partira à son retour. Rien n'est perdu, mais on le dit.
           setDernierLot(l => (l ? { ...l, etat: 'attente' } : l));
-          notifyLegacy('Lot en attente : l\'imprimante n\'a pas encore répondu.', 'warning');
+          notifyLegacy('Lot en attente : l’imprimante n’a pas encore répondu.', 'warning');
         }
         return;
       } catch (err) {
         // Dépôt impossible : on ne laisse pas la brigade sans étiquettes,
         // on bascule sur l'ouverture du PDF.
         console.error('[Etiquettes envoyerLot]', err);
-        notifyLegacy('Envoi direct impossible, ouverture du PDF.', 'warning');
+        notifyLegacy('Nous n’avons pas pu envoyer le document directement. Le PDF va s’ouvrir.', 'warning');
         setAgent(null);
       }
     }
@@ -206,14 +206,14 @@ const bandeauBase = { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 
 // Où en est le lot, en une phrase qui vaut pour une étiquette comme pour vingt.
 function etatDuLot(lot) {
   if (lot.viaAgent) {
-    if (lot.etat === 'imprime') return "l'impression est terminée.";
-    if (lot.etat === 'attente') return "l'imprimante ne répond pas. L'impression partira dès son retour.";
-    if (lot.etat === 'erreur') return "l'imprimante a refusé le lot.";
-    return "le lot est chez l'imprimante, impression en cours.";
+    if (lot.etat === 'imprime') return "l’impression est terminée.";
+    if (lot.etat === 'attente') return "l’imprimante ne répond pas. L’impression partira dès son retour.";
+    if (lot.etat === 'erreur') return "l’imprimante a refusé le lot.";
+    return "le lot est chez l’imprimante, impression en cours.";
   }
-  if (lot.viaPage) return "le lot est prêt pour l'imprimante.";
-  if (lot.viaPartage) return lot.ouvert ? "le lot est parti à l'impression." : "le lot est prêt, la feuille d'impression a été refermée.";
-  return lot.ouvert ? 'le lot est prêt dans le PDF. Touchez Partager, puis Imprimer.' : "le lot est prêt, le PDF ne s'est pas ouvert tout seul.";
+  if (lot.viaPage) return "le lot est prêt pour l’imprimante.";
+  if (lot.viaPartage) return lot.ouvert ? "le lot est parti à l’impression." : "le lot est prêt, la feuille d’impression a été refermée.";
+  return lot.ouvert ? 'le lot est prêt dans le PDF. Touchez Partager, puis Imprimer.' : "le lot est prêt. Le PDF ne s’est pas ouvert automatiquement.";
 }
 
 // ── Dernier lot ──
@@ -232,7 +232,7 @@ export const DernierLot = ({ lot }) => {
     }}>
       <span style={{ flex: 1, minWidth: 0 }}>
         <span>{`${lot.nb} ${lot.nb > 1 ? 'étiquettes' : 'étiquette'}`}</span>{' : '}<span>{etatDuLot(lot)}</span>
-        {lot.viaAgent && lot.etat === 'erreur' && <>{' '}<span>{lot.erreur || 'Erreur inconnue.'}</span></>}
+        {lot.viaAgent && lot.etat === 'erreur' && <>{' '}<span>{lot.erreur || 'Une erreur est survenue. Nous n’avons pas pu en identifier la cause.'}</span></>}
       </span>
       {/* Chemin de secours uniquement : ouverture bloquée par le navigateur,
           ou lot refusé/en attente côté agent. Sinon, aucun lien affiché. */}
@@ -242,7 +242,7 @@ export const DernierLot = ({ lot }) => {
         <Btn
           onClick={() => {
             if (!lancerImpressionPage(lot.jeton)) {
-              notifyLegacy('Ce lot a été remplacé par un autre. Relancez l\'impression.', 'warning');
+              notifyLegacy('Ce lot a été remplacé par un autre. Relancez l’impression.', 'warning');
             }
           }}
         >Imprimer à nouveau</Btn>

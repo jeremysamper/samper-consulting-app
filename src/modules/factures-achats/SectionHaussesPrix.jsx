@@ -36,7 +36,7 @@ export default function SectionHaussesPrix({ user, etablissement, signaler }) {
 
   if (!etabId) return null;
   if (lu === null) return <p className="phrase">Chargement…</p>;
-  if (lu === 'erreur') return <p className="phrase" data-ton="danger" role="alert">Le seuil n'a pas pu être lu. Réessayez dans un instant.</p>;
+  if (lu === 'erreur') return <p className="phrase" data-ton="danger" role="alert">Nous n’avons pas pu récupérer le seuil. Réessayez dans un instant.</p>;
 
   const pct = lirePct(saisie);
   const valide = pct != null && pct >= 1 && pct <= 50;
@@ -48,11 +48,11 @@ export default function SectionHaussesPrix({ user, etablissement, signaler }) {
     try {
       await enregistrerSeuilHausse(etabId, pct, user?.id || null);
       setLu(pct);
-      notify('Seuil enregistré.', 'success');
+      notify('Le seuil a été enregistré.', 'success');
       signaler?.();
     } catch (err) {
       console.error('[seuil hausses]', err);
-      notify("Le seuil n'a pas pu être enregistré. Réessayez dans un instant.", 'error');
+      notify("Nous n’avons pas pu enregistrer le seuil. Réessayez dans un instant.", 'error');
     } finally {
       setEnCours(false);
     }

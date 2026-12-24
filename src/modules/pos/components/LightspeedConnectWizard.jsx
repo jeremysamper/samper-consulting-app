@@ -36,17 +36,17 @@ const RANG = { authorize: 1, location: 2, import: 3 };
 const MODE_COPY = {
   connect: {
     title: 'Connecter Lightspeed',
-    intro: "Trois étapes, environ deux minutes. Rien ne change dans votre caisse.",
+    intro: "Trois étapes, environ deux minutes. La connexion ne modifie pas vos réglages de caisse.",
     cta:   'Ouvrir Lightspeed',
   },
   reconnect: {
     title: 'Reconnecter Lightspeed',
-    intro: "Autorisation expirée. Les ventes déjà importées sont gardées.",
+    intro: "Votre autorisation a expiré. Vous conservez toutes les ventes déjà importées.",
     cta:   'Rouvrir Lightspeed',
   },
   location: {
     title: 'Choix du restaurant',
-    intro: "Compte avec plusieurs restaurants. Une fenêtre s'ouvre pour lire leur liste, puis vous choisissez le vôtre.",
+    intro: "Ce compte comprend plusieurs restaurants. Choisissez le vôtre dans la liste qui va s’ouvrir.",
     cta:   'Lire la liste des restaurants',
   },
 };
@@ -109,7 +109,7 @@ export default function LightspeedConnectWizard({ etablissement, provider, mode 
         setWaiting(false);
         const msg = (d.error_code && OAUTH_ERRORS[d.error_code])
           ? OAUTH_ERRORS[d.error_code]
-          : (d.error || 'Connexion échouée. Réessayez.');
+          : (d.error || 'Nous n’avons pas pu vous connecter. Réessayez dans un instant.');
         setAuthError(msg);
       }
     };
@@ -131,7 +131,7 @@ export default function LightspeedConnectWizard({ etablissement, provider, mode 
       }
     } catch (err) {
       setWaiting(false);
-      setAuthError(`Impossible de lancer la connexion. ${messageErreur(err, 'caisse')}`);
+      setAuthError(`Nous n’avons pas pu démarrer la connexion. ${messageErreur(err, 'caisse')}`);
     }
   }
 
@@ -163,7 +163,7 @@ export default function LightspeedConnectWizard({ etablissement, provider, mode 
     try {
       const res = await callPosEdge(POS_BACKFILL_FN, null, { connectionId, days: HISTORY_DAYS });
       if ((res.daysProcessed ?? 0) === 0 && (res.daysErrored ?? 0) > 0) {
-        setImportError(res.errors?.[0]?.error || 'Erreur inconnue pendant l\'import.');
+        setImportError(res.errors?.[0]?.error || 'Un problème est survenu pendant l’import. Nous n’avons pas pu en déterminer la cause.');
       } else {
         setImportResult({ salesTotal: res.salesTotal ?? 0, daysProcessed: res.daysProcessed ?? 0 });
         setStep('done');
@@ -187,11 +187,11 @@ export default function LightspeedConnectWizard({ etablissement, provider, mode 
         <>
           <p className="phrase" style={s.phrase}>{copy.intro}</p>
           <ol style={s.etapes}>
-            <li>Une fenêtre Lightspeed s&apos;ouvre. <span style={s.aide}>Si rien ne s&apos;ouvre, autorisez les fenêtres de ce site, puis réessayez.</span></li>
-            <li>Connectez-vous avec vos identifiants Lightspeed. <span style={s.aide}>Ce sont ceux de votre caisse, pas ceux de l&apos;app.</span></li>
-            <li>Acceptez les droits demandés. <span style={s.aide}>L&apos;app lit les ventes et les commandes en cours. La fenêtre se ferme toute seule.</span></li>
+            <li>Une fenêtre Lightspeed s’ouvre. <span style={s.aide}>Si rien ne s’ouvre, autorisez les fenêtres de ce site, puis réessayez.</span></li>
+            <li>Pour vous connecter à Lightspeed, utilisez les identifiants de votre caisse.</li>
+            <li>Autorisez Jouanet à lire vos ventes et commandes en cours. <span style={s.aide}>La fenêtre se fermera automatiquement.</span></li>
           </ol>
-          {waiting && <p className="phrase" role="status" style={s.phrase}>Terminez dans la fenêtre Lightspeed. Si vous l&apos;avez fermée, rouvrez-la.</p>}
+          {waiting && <p className="phrase" role="status" style={s.phrase}>Terminez dans la fenêtre Lightspeed. Si vous l’avez fermée, rouvrez-la.</p>}
           {authError && <p className="phrase" data-ton="danger" role="alert" style={s.phrase}>{authError}</p>}
         </>
       ),
@@ -244,13 +244,13 @@ export default function LightspeedConnectWizard({ etablissement, provider, mode 
       titre: 'Importer les ventes',
       corps: (
         <>
-          {locationName && <p className="phrase" style={s.phrase}><span>Votre caisse est reliée :</span> <span data-no-translate>{locationName}</span>.</p>}
+          {locationName && <p className="phrase" style={s.phrase}><span>Votre caisse est maintenant reliée à</span> <span data-no-translate>{locationName}</span>.</p>}
           <p className="phrase" style={s.phrase}>
             Importez les ventes des <span data-no-translate>{HISTORY_DAYS}</span> derniers jours, pour la mise en place et la comptabilité.
           </p>
-          <p className="phrase" style={s.phrase}>Ensuite, tout se met à jour seul chaque nuit.</p>
-          {importing && <p className="phrase" role="status" style={s.phrase}>L&apos;import est en cours. Il peut prendre une minute.</p>}
-          {importError && <p className="phrase" data-ton="danger" role="alert" style={s.phrase}>L&apos;import n&apos;est pas passé. {importError}</p>}
+          <p className="phrase" style={s.phrase}>Ensuite, vos données se mettront à jour automatiquement chaque nuit.</p>
+          {importing && <p className="phrase" role="status" style={s.phrase}>L’import est en cours. Il peut prendre une minute.</p>}
+          {importError && <p className="phrase" data-ton="danger" role="alert" style={s.phrase}>Nous n’avons pas pu importer vos ventes. {importError}</p>}
         </>
       ),
       pied: (
@@ -268,8 +268,8 @@ export default function LightspeedConnectWizard({ etablissement, provider, mode 
       corps: (
         <p className="phrase" style={s.phrase}>
           {importResult
-            ? <><span>Ventes importées :</span> <span data-no-translate>{importResult.salesTotal}</span>. <span>Jours lus :</span> <span data-no-translate>{importResult.daysProcessed}</span>.</>
-            : <>Import possible plus tard : Réglages, Connexions, « Synchroniser ».</>}
+            ? <><span>Nous avons importé</span> <span data-no-translate>{importResult.salesTotal}</span> <span>ventes sur</span> <span data-no-translate>{importResult.daysProcessed}</span> <span>jours.</span></>
+            : <>Vous pourrez importer vos ventes plus tard. Dans Réglages, ouvrez Connexions et choisissez « Synchroniser ».</>}
         </p>
       ),
       pied: <Btn variant="primary" onClick={close}>Terminer</Btn>,

@@ -182,7 +182,7 @@ export default function FenetreRemplacer({ shiftId, service, nomDe = () => '', o
             <>
               <div style={stF.section}>
                 <div style={stF.sectionTitre}>
-                  {nouveaux.length ? (demande ? 'Proposer aussi à' : 'Personnes disponibles') : 'Aucune autre personne disponible'}
+                  {nouveaux.length ? (demande ? 'Proposer aussi à' : 'Personnes disponibles') : 'Personne d’autre n’est disponible.'}
                 </div>
                 {!nouveaux.length && !demande && (
                   <p style={s.remarque}>Personne de libre dans ce groupe. Les raisons sont ci-dessous.</p>
@@ -203,7 +203,7 @@ export default function FenetreRemplacer({ shiftId, service, nomDe = () => '', o
 
               {nouveaux.length > 0 && (
                 <label style={stF.section}>
-                  <span style={stF.label}>Message à l'équipe (facultatif)</span>
+                  <span style={stF.label}>Message à l’équipe (facultatif)</span>
                   <textarea
                     value={message}
                     maxLength={300}

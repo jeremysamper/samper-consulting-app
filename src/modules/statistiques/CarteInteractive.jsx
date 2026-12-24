@@ -54,7 +54,7 @@ export default function CarteInteractive({ etablissement, avant = null }) {
         {barre}
         {etat.statut === 'lecture' ? <p className="phrase">Lecture en cours</p> : (
           <div className="bandeau-alerte" role="alert">
-            <span>Consultations non lues. Vérifiez la connexion, puis réessayez.</span>
+            <span>Nous n’avons pas pu récupérer les consultations. Vérifiez votre connexion et réessayez.</span>
             <Btn onClick={lire}>Réessayer</Btn>
           </div>
         )}
@@ -67,7 +67,7 @@ export default function CarteInteractive({ etablissement, avant = null }) {
     return (
       <div data-stat-carte="vide">
         {barre}
-        <section className="bandeau"><p className="phrase">Aucune consultation de la carte en ligne sur cette période.</p></section>
+        <section className="bandeau"><p className="phrase">Personne n’a consulté votre carte en ligne pendant cette période.</p></section>
       </div>
     );
   }
@@ -78,7 +78,7 @@ export default function CarteInteractive({ etablissement, avant = null }) {
   const depuisTable = Math.round((resume.partTable || 0) * resume.ouvertures);
   const cartes = resume.cartes.map((c) => {
     const n = noms.cartes.get(c.carteGraphiqueId);
-    return { id: c.carteGraphiqueId, nom: n ? n.nom : 'Carte supprimée', connue: !!n, langue: n ? NOMS_LANGUES[n.langue || 'fr'] : '', ouvertures: c.ouvertures };
+    return { id: c.carteGraphiqueId, nom: n ? n.nom : 'Votre carte a été supprimée.', connue: !!n, langue: n ? NOMS_LANGUES[n.langue || 'fr'] : '', ouvertures: c.ouvertures };
   });
   const enRangee = cartes.length > 1 && cartes.length <= CARTES_EN_RANGEE;
   const nomCarte = (c) => (c.connue ? <span data-no-translate="">{c.nom}</span> : <span>{c.nom}</span>);
@@ -113,7 +113,7 @@ export default function CarteInteractive({ etablissement, avant = null }) {
         titre={<Compte titre="Plats les plus regardés" n={plats.length} />}
         outils={<span className="stat-note"><span data-no-translate="">{resume.fiches}</span> <span>{resume.fiches > 1 ? 'fiches ouvertes' : 'fiche ouverte'}</span></span>}
       >
-        {plats.length === 0 ? <p>Aucune fiche de plat ouverte sur la période.</p> : plats.map((p) => {
+        {plats.length === 0 ? <p>Vous n’avez aucune fiche de plat ouverte sur la période.</p> : plats.map((p) => {
           const nom = noms.plats.get(p.platId);
           return <Rangee key={p.platId} brut={!!nom} titre={nom || 'Plat retiré de la carte'} droite={<span className="stat-valeur" data-no-translate="">{p.compte}</span>} />;
         })}

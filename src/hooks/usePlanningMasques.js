@@ -17,13 +17,13 @@ const TABLE = 'planning_masques';
 const RELATION_ABSENTE = new Set(['42P01', 'PGRST205', 'PGRST202']);
 const RETRY_MIN_MS = 4000;
 const RETRY_MAX_MS = 30000;
-const REFUS = 'Seuls le patron et le consultant peuvent masquer une personne.';
+const REFUS = 'Pour masquer une personne, adressez-vous au patron ou à votre consultant.';
 
 function messageErreur(error) {
   console.error('[usePlanningMasques] erreur Supabase', error);
-  if (RELATION_ABSENTE.has(error.code)) return 'Le masquage n\'est pas encore activé sur la base de données.';
+  if (RELATION_ABSENTE.has(error.code)) return 'Le masquage n’est pas encore activé sur la base de données.';
   if (String(error.code) === '42501') return REFUS;
-  return 'Erreur technique. Réessayez ou contactez le support.';
+  return 'Nous avons rencontré un problème technique. Vous pouvez réessayer ou contacter le support.';
 }
 
 export function usePlanningMasques(etablissementId) {

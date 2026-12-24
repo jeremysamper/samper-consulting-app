@@ -119,13 +119,13 @@ const MiseEnPlace = ({ user, etablissement }) => {
     ouvrirListe(liste.id);
   };
   const supprimerListe = async (liste) => {
-    if (!window.confirm(`Supprimer la liste « ${liste.nom} » et toutes ses préparations ?`)) return;
+    if (!window.confirm(`Voulez-vous supprimer la liste « ${liste.nom} » et toutes ses préparations ?`)) return;
     try {
       await pont.db.deleteMepListe(liste.id);
-      notifyLegacy('Liste supprimée.', 'success');
+      notifyLegacy('Votre liste a été supprimée.', 'success');
       apresFenetre(() => { poserListes(autresListes(liste)); retourAccueil(); });
     } catch (err) {
-      notifyLegacy(messageErreur(err, 'mise en place', 'Suppression impossible.'), 'error');
+      notifyLegacy(messageErreur(err, 'mise en place', 'Nous n’avons pas pu terminer la suppression.'), 'error');
     }
   };
 
@@ -137,7 +137,7 @@ const MiseEnPlace = ({ user, etablissement }) => {
   React.useLayoutEffect(() => { racine.current?.closest('main')?.scrollTo(0, 0); }, [ecran]);
 
   if (ecran === 'composer' && depart) {
-    if (statut === 'loading') return <p className="phrase">Chargement des listes…</p>;
+    if (statut === 'loading') return <p className="phrase">Nous chargeons les listes…</p>;
     return (
       <ComposerListe
         depart={depart} listes={listes} choix={choix} lecture={lecture} etabId={etabId} user={user}
@@ -189,7 +189,7 @@ const MiseEnPlace = ({ user, etablissement }) => {
                 <span>Les recettes n'ont pas pu être lues.</span>
                 <Btn onClick={lecture.relire}>Réessayer</Btn>
               </div>
-            ) : lecture.statut === 'loading' ? <p className="phrase">Chargement des cartes…</p> : (
+            ) : lecture.statut === 'loading' ? <p className="phrase">Nous chargeons les cartes…</p> : (
               <div className="touches touches--libres">
                 {choix.map((c) => <button key={c.id} type="button" onClick={() => composer({ carteId: c.id })}>{c.label}</button>)}
               </div>
@@ -213,9 +213,9 @@ const MiseEnPlace = ({ user, etablissement }) => {
               <Btn onClick={reload}>Réessayer</Btn>
             </div>
           )}
-          {statut === 'loading' ? <p className="phrase">Chargement des listes…</p>
+          {statut === 'loading' ? <p className="phrase">Nous chargeons les listes…</p>
             : vues.length === 0 ? (!enEchec && (
-              <p className="phrase">{va.active ? 'Aucune liste pour cette recherche.' : 'Aucune liste de mise en place pour le moment.'}</p>
+              <p className="phrase">{va.active ? 'Nous n’avons trouvé aucune liste correspondant à votre recherche.' : 'Vous n’avez aucune liste de mise en place pour le moment.'}</p>
             )) : (
               <div className="grille">
                 {vues.map((l) => {

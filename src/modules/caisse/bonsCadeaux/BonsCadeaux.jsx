@@ -91,7 +91,7 @@ export default function BonsCadeaux({
     try {
       const { data, error } = await trouverBonCadeau(etabId, code);
       if (error) { notify(error, 'error'); return; }
-      if (!data) { notify(`Aucun bon ${code} dans cet établissement.`, 'warning'); return; }
+      if (!data) { notify(`Nous n’avons trouvé aucun bon ${code} dans cet établissement.`, 'warning'); return; }
       setLecture(false);
       setFiche(data);
     } finally {
@@ -158,7 +158,7 @@ export default function BonsCadeaux({
               Icone={HandCoins}
               valeur={<span><span>{chf(bilan.depenses.montant)}</span> <span style={s.devise}>CHF</span></span>}
               libelle="dépensés ce mois"
-              detail={horsCaisse ? 'débités sur la caisse de la maison' : 'réglés à la caisse par des bons'}
+              detail={horsCaisse ? 'débités sur la caisse de votre établissement' : 'réglés à la caisse par des bons'}
             />
           </div>
         )}
@@ -171,11 +171,11 @@ export default function BonsCadeaux({
           {bons == null && !erreur && <p style={s.vide}>Lecture des bons.</p>}
           {bons && bons.length === 0 && (
             <p style={s.vide}>{horsCaisse
-              ? "Aucun bon cadeau. Encaissez d'abord la vente sur votre caisse, puis touchez « Nouveau bon cadeau »."
-              : "Aucun bon cadeau. Touchez « Nouveau bon cadeau » pour en vendre un."}</p>
+              ? "Pour votre premier bon, encaissez la vente puis touchez « Nouveau bon cadeau »."
+              : "Pour vendre votre premier bon, touchez « Nouveau bon cadeau »."}</p>
           )}
           {bons && bons.length > 0 && visibles.length === 0 && (
-            <p style={s.vide}>{match.active ? 'Aucun bon ne correspond à cette recherche.' : 'Aucun bon dans ce filtre.'}</p>
+            <p style={s.vide}>{match.active ? 'Nous n’avons trouvé aucun bon correspondant à votre recherche.' : 'Aucun bon ne correspond à votre filtre.'}</p>
           )}
           <div className="bandes">
             {visibles.map((b) => {
@@ -189,7 +189,7 @@ export default function BonsCadeaux({
                   detail={(
                     <>
                       <span style={s.num} data-no-translate>{b.code}</span>
-                      {b.valable_jusqu_au && <><span>, jusqu'au</span> <span style={s.num}>{dateCH(b.valable_jusqu_au)}</span></>}
+                      {b.valable_jusqu_au && <><span>, jusqu’au</span> <span style={s.num}>{dateCH(b.valable_jusqu_au)}</span></>}
                     </>
                   )}
                   droite={(

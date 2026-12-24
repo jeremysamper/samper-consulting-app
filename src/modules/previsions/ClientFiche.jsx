@@ -283,7 +283,7 @@ export default function ClientFiche({ etablissementId, clientId = null, canEdit 
     (async () => {
       const [fiche, histo] = await Promise.all([clients.get(clientId), clients.historique(clientId)]);
       if (!vivant) return;
-      if (fiche.error || !fiche.data) { setErreur(fiche.error || 'Fiche introuvable.'); setChargement(false); return; }
+      if (fiche.error || !fiche.data) { setErreur(fiche.error || 'Nous n’avons pas retrouvé cette fiche.'); setChargement(false); return; }
       setClient(fiche.data);
       setForm({ ...FORM_VIDE, ...Object.fromEntries(Object.keys(FORM_VIDE).map((k) => [k, fiche.data[k] || ''])) });
       setHistorique(histo.error ? [] : histo.data);
@@ -306,15 +306,15 @@ export default function ClientFiche({ etablissementId, clientId = null, canEdit 
 
   async function enregistrer() {
     if (!form.prenom.trim() && !form.nom.trim()) { setOnglet('coordonnees'); notify('Indiquez au moins un nom.', 'error'); return; }
-    if (form.email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email.trim())) { setOnglet('coordonnees'); notify('L\'e-mail semble incorrect.', 'error'); return; }
+    if (form.email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email.trim())) { setOnglet('coordonnees'); notify('Vérifiez l’adresse e-mail. Elle semble incorrecte.', 'error'); return; }
     setEnCours(true);
     const res = nouveau ? await clients.create(form) : await clients.update(clientId, form);
     setEnCours(false);
     if (res.error) {
-      notify(ouvertRef.current ? res.error : `Fiche ${nomClient(form)} non enregistrée : ${res.error}`, 'error');
+      notify(ouvertRef.current ? res.error : `Nous n’avons pas pu enregistrer la fiche ${nomClient(form)} : ${res.error}`, 'error');
       return;
     }
-    notify(`Fiche ${nomClient(res.data)} enregistrée`, 'success');
+    notify(`La fiche ${nomClient(res.data)} a été enregistrée.`, 'success');
     onSaved?.(res.data);
     if (ouvertRef.current) onClose();
   }
@@ -327,19 +327,19 @@ export default function ClientFiche({ etablissementId, clientId = null, canEdit 
     setEnCours(false);
     if (res.error) { notify(res.error, 'error'); return; }
     if (ouvertRef.current) setClient(res.data);
-    notify(accord ? `${nomClient(res.data)} accepte les actualités et bons cadeaux` : `${nomClient(res.data)} ne recevra plus d'actualités`, 'success');
+    notify(accord ? `${nomClient(res.data)} accepte les actualités et bons cadeaux` : `${nomClient(res.data)} ne recevra plus d’actualités`, 'success');
     onSaved?.(res.data);
   }
 
   async function basculerArchive() {
     if (!client) return;
     const archive = !client.archive;
-    if (archive && !window.confirm(`Archiver la fiche de ${nomClient(client)} ? Ses réservations restent, la fiche sort de la liste.`)) return;
+    if (archive && !window.confirm(`Voulez-vous archiver la fiche de ${nomClient(client)} ? Ses réservations restent, la fiche sort de la liste.`)) return;
     setEnCours(true);
     const res = await clients.setArchive(client.id, archive);
     setEnCours(false);
     if (res.error) { notify(res.error, 'error'); return; }
-    notify(archive ? 'Fiche archivée' : 'Fiche sortie des archives', 'success');
+    notify(archive ? 'La fiche a été archivée.' : 'Fiche sortie des archives', 'success');
     onSaved?.(res.data);
     if (ouvertRef.current) onClose();
   }
@@ -386,12 +386,12 @@ export default function ClientFiche({ etablissementId, clientId = null, canEdit 
           onChange={basculerConsentement}
           label="Actualités et bons cadeaux par e-mail"
           detail={client.consentementMarketing && client.consentementAt
-            ? `Accord donné ${client.consentementSource === 'en_ligne' ? 'en ligne' : 'à l\'équipe'} le ${dateHeureCh(client.consentementAt)}`
+            ? `Accord donné ${client.consentementSource === 'en_ligne' ? 'en ligne' : 'à l’équipe'} le ${dateHeureCh(client.consentementAt)}`
             : client.desinscritAt
               ? `Désinscrit le ${dateHeureCh(client.desinscritAt)}`
               : client.email
-                ? 'Pas d\'accord : aucun envoi d\'actualités.'
-                : 'Ajoutez un e-mail pour pouvoir lui écrire.'}
+                ? 'Sans son accord, le client ne recevra pas vos actualités.'
+                : 'Ajoutez un e-mail pour lui écrire.'}
         >
           Accepte de recevoir les actualités et les bons cadeaux par e-mail
         </LigneInterrupteur>
@@ -444,9 +444,9 @@ export default function ClientFiche({ etablissementId, clientId = null, canEdit 
       id="fiche-client" brut={!nouveau} titre={nouveau ? 'Nouveau client' : nom || '…'} largeur={nouveau ? 640 : 960} onClose={onClose}
       sousTitre={!nouveau && (calcul?.proprietes.premiere || client?.archive) ? (
         <>
-          {client?.archive && <span>Fiche archivée</span>}
-          {client?.archive && calcul?.proprietes.premiere ? ', ' : null}
           {calcul?.proprietes.premiere && <><span>première visite le</span> <Num>{dateCh(calcul.proprietes.premiere)}</Num></>}
+          {client?.archive && calcul?.proprietes.premiere ? '. ' : null}
+          {client?.archive && <span>La fiche a été archivée.</span>}
         </>
       ) : null}
       pied={peutEnregistrer || actionsRares.length > 0 ? pied : null}
@@ -470,7 +470,7 @@ export default function ClientFiche({ etablissementId, clientId = null, canEdit 
 
               {onglet === 'activite' && (
                 <div data-fiche-fil="">
-                  {fil.length === 0 && <p className="phrase">Aucune activité pour l'instant.</p>}
+                  {fil.length === 0 && <p className="phrase">Vous n’avez aucune activité pour l’instant.</p>}
                   {filVisible.map((e) => (
                     <LigneFil
                       key={e.id}

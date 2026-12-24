@@ -64,11 +64,11 @@ export default function PlatFenetre({ plat, carteIdDefaut, etabId, cartes = [], 
           await legacySB.db.unlinkRecetteFromPlat(platId, rid);
         }
       }
-      notifyLegacy(nouveau ? `Plat « ${String(p.nom).trim()} » créé.` : 'Plat enregistré.', 'success');
+      notifyLegacy(nouveau ? `Le plat « ${String(p.nom).trim()} » a été créé.` : 'Le plat a été enregistré.', 'success');
       onEnregistre?.();
       if (ouverte.current) onClose();
     } catch (err) {
-      notifyLegacy(messageErreur(err, 'recettes', 'Enregistrement impossible.'), 'error');
+      notifyLegacy(messageErreur(err, 'recettes', 'Vos modifications n’ont pas été enregistrées.'), 'error');
       setEnCours(false);
     }
   };
@@ -127,7 +127,7 @@ export default function PlatFenetre({ plat, carteIdDefaut, etabId, cartes = [], 
             try {
               const { url } = await legacySB.db.uploadRecettePhoto({ etabId, type: 'plat', id, file });
               maj({ photoUrl: url });
-            } catch (err) { notifyLegacy('Envoi du fichier impossible. ' + messageErreur(err, 'recettes'), 'error'); }
+            } catch (err) { notifyLegacy(`Nous n’avons pas pu envoyer votre fichier. ${messageErreur(err, 'recettes')}`, 'error'); }
           }}
           onRemove={() => maj({ photoUrl: null })}
         />
@@ -141,7 +141,7 @@ export default function PlatFenetre({ plat, carteIdDefaut, etabId, cartes = [], 
         </label>
         <div>
           <h3 style={fen.rubrique}>Cartes</h3>
-          {cartes.length === 0 && <p className="phrase" style={{ paddingBlock: 0 }}>Aucune carte pour l'instant. Une carte s'ajoute dans Gérer.</p>}
+          {cartes.length === 0 && <p className="phrase" style={{ paddingBlock: 0 }}>Aucune carte pour l’instant. Vous pouvez ajouter votre première carte dans Gérer.</p>}
           <div className="cases">
             {cartes.map((c) => {
               const coche = (p.carteIds || []).includes(c.id);
@@ -182,7 +182,7 @@ export default function PlatFenetre({ plat, carteIdDefaut, etabId, cartes = [], 
           {suggestions.map(r => (
             <Rangee key={r.id} titre={r.nom} droite={<Plus size={18} strokeWidth={1.75} aria-hidden="true" />} onClick={() => ajouter(r)} />
           ))}
-          {match.active && suggestions.length === 0 && <p className="phrase">Aucune autre recette ne porte ce nom.</p>}
+          {match.active && suggestions.length === 0 && <p className="phrase">Vous n’avez pas d’autre recette portant ce nom.</p>}
         </div>
       </form>
     </Fenetre>

@@ -41,7 +41,7 @@ export default function BonForm({ client, etablissementId, valeurDefaut, validit
   return (
     <Modale
       titre="Offrir un bon cadeau"
-      sousTitre={<><span data-no-translate>{nomClient(client)}</span><span>, </span>{client.email ? <span data-no-translate>{client.email}</span> : <span>pas d'adresse e-mail</span>}</>}
+      sousTitre={<><span data-no-translate>{nomClient(client)}</span><span>, </span>{client.email ? <span data-no-translate>{client.email}</span> : <span>pas d’adresse e-mail</span>}</>}
       onClose={onClose}
       largeur={520}
       pied={(
@@ -53,7 +53,7 @@ export default function BonForm({ client, etablissementId, valeurDefaut, validit
         </>
       )}
     >
-      {!client.email && <Encart ton="alerte">Ajoutez d'abord l'adresse e-mail du client sur sa fiche.</Encart>}
+      {!client.email && <Encart ton="alerte">Ajoutez d’abord l’adresse e-mail du client sur sa fiche.</Encart>}
       <div className="spa-apercu"><BonCarte bon={apercu} aujourdhui={aujourdhui} /></div>
       <Champ label="Le bon offre" htmlFor="bon-valeur">
         <input id="bon-valeur" style={st.champ} value={form.valeur} onChange={(e) => set('valeur', e.target.value)} placeholder="Ex. un massage de 30 minutes" />

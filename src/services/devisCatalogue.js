@@ -37,12 +37,12 @@ export function messageErreur(error) {
   if (!error) return null;
   if (typeof error === 'string') return error;
   const code = String(error.code || '');
-  if (RELATION_ABSENTE.has(code)) return "Le catalogue des devis n'est pas encore activé sur la base de données.";
-  if (code === '42501') return "Vous n'avez pas les droits pour cette action.";
+  if (RELATION_ABSENTE.has(code)) return "Le catalogue des devis n’est pas encore activé sur la base de données.";
+  if (code === '42501') return "Vous n’avez pas les droits pour cette action.";
   if (code === '23503') return 'Cette catégorie sert encore à des prestations : désactivez-la plutôt.';
-  if (code === '23514' && /^(Code de TVA inconnu|Cette catégorie|L'établissement)/.test(String(error.message || ''))) return error.message;
-  if (code === '23514' || code === '23502') return 'Une des valeurs saisies est refusée.';
-  return 'Erreur technique. Réessayez ou contactez le support.';
+  if (code === '23514' && /^(Code de TVA inconnu|Cette catégorie|L['’]établissement|Nous ne reconnaissons pas le code de TVA|La catégorie et la prestation|Vous ne pouvez pas attribuer une catégorie)/.test(String(error.message || ''))) return error.message;
+  if (code === '23514' || code === '23502') return 'Vérifiez les informations saisies. L’une des valeurs n’a pas été acceptée.';
+  return 'Nous avons rencontré un problème technique. Vous pouvez réessayer ou contacter le support.';
 }
 
 const texte = (v) => { const t = String(v ?? '').trim(); return t || null; };
@@ -116,8 +116,8 @@ export function prestationVersLigne(p) {
 // Ce que le front refuse d'écrire : une unité ou un lien hors des listes
 // fermées, un nom vide. Rend un message ou null.
 export function refusPrestation(ligne, { creation = false } = {}) {
-  if ((creation || 'nom' in ligne) && !ligne.nom) return 'Le nom de la prestation est obligatoire.';
-  if ((creation || 'unite' in ligne) && !UNITES_IDS.includes(ligne.unite)) return "Choisissez l'unité de la prestation.";
+  if ((creation || 'nom' in ligne) && !ligne.nom) return 'Indiquez le nom de la prestation pour continuer.';
+  if ((creation || 'unite' in ligne) && !UNITES_IDS.includes(ligne.unite)) return "Choisissez l’unité de la prestation.";
   if (ligne.quantite_lien && !LIENS_IDS.includes(ligne.quantite_lien)) return 'Ce lien de quantité est inconnu.';
   return null;
 }
@@ -152,16 +152,16 @@ const parOrdre = (a, b) => a.ordre - b.ordre || a.nom.localeCompare(b.nom, 'fr')
  */
 export function creerServiceCatalogue(obtenirClient) {
   async function lire(table, etablissementId, depuisLigne, tri) {
-    if (!etablissementId) return { data: null, error: 'Aucun établissement choisi.' };
+    if (!etablissementId) return { data: null, error: 'Choisissez l’établissement que vous souhaitez utiliser.' };
     try {
       const client = await obtenirClient();
       const { data, error } = await client.from(table).select('*').eq('etablissement_id', etablissementId);
       if (error) { console.error(`[devisCatalogue] lecture ${table}`, error); return { data: null, error: messageErreur(error) }; }
-      if (!Array.isArray(data)) return { data: null, error: 'Réponse illisible de la base.' };
+      if (!Array.isArray(data)) return { data: null, error: 'Nous n’avons pas pu lire la réponse de la base de données.' };
       return { data: data.map(depuisLigne).sort(tri), error: null };
     } catch (e) {
       console.error(`[devisCatalogue] lecture ${table}`, e);
-      return { data: null, error: 'Le catalogue n’a pas pu être lu. Vérifiez la connexion.' };
+      return { data: null, error: 'Nous n’avons pas pu récupérer le catalogue. Vérifiez votre connexion.' };
     }
   }
 
@@ -171,11 +171,11 @@ export function creerServiceCatalogue(obtenirClient) {
       const { data, error } = await construire(client);
       if (error) { console.error('[devisCatalogue] écriture', error); return { data: null, error: messageErreur(error) }; }
       const ligne = Array.isArray(data) ? data[0] : data;
-      if (!ligne) return { data: null, error: "Vous n'avez pas les droits pour cette action." };
+      if (!ligne) return { data: null, error: "Vous n’avez pas les droits pour cette action." };
       return { data: depuisLigne(ligne), error: null };
     } catch (e) {
       console.error('[devisCatalogue] écriture', e);
-      return { data: null, error: 'L’écriture a échoué. Vérifiez la connexion.' };
+      return { data: null, error: 'Vos modifications n’ont pas été enregistrées. Vérifiez votre connexion.' };
     }
   }
 
@@ -197,12 +197,12 @@ export function creerServiceCatalogue(obtenirClient) {
   // ── Catégories ──
   function creerCategorie(etab, champs) {
     const ligne = categorieVersLigne({ famille: 'autre', ordre: 0, actif: true, tvaCodeDefaut: null, ...champs });
-    if (!ligne.nom) return Promise.resolve({ data: null, error: 'Le nom de la catégorie est obligatoire.' });
+    if (!ligne.nom) return Promise.resolve({ data: null, error: 'Indiquez le nom de la catégorie pour continuer.' });
     return inserer(TABLE_CATEGORIES, { ...ligne, etablissement_id: etab }, categorieDepuisLigne);
   }
   function modifierCategorie(id, champs) {
     const ligne = categorieVersLigne(champs);
-    if ('nom' in ligne && !ligne.nom) return Promise.resolve({ data: null, error: 'Le nom de la catégorie est obligatoire.' });
+    if ('nom' in ligne && !ligne.nom) return Promise.resolve({ data: null, error: 'Indiquez le nom de la catégorie pour continuer.' });
     return mettreAJour(TABLE_CATEGORIES, id, ligne, categorieDepuisLigne);
   }
   const activerCategorie = (id, actif) => mettreAJour(TABLE_CATEGORIES, id, { actif: Boolean(actif) }, categorieDepuisLigne);
@@ -230,15 +230,15 @@ export function creerServiceCatalogue(obtenirClient) {
   // ── Modèles ──
   function creerModele(etab, champs) {
     const ligne = modeleVersLigne({ actif: true, typeGroupe: null, ...champs });
-    if (!ligne.nom) return Promise.resolve({ data: null, error: 'Le nom du modèle est obligatoire.' });
+    if (!ligne.nom) return Promise.resolve({ data: null, error: 'Indiquez le nom du modèle pour continuer.' });
     if (!ligne.contenu || typeof ligne.contenu !== 'object' || Array.isArray(ligne.contenu)) {
-      return Promise.resolve({ data: null, error: 'Le contenu du modèle est illisible.' });
+      return Promise.resolve({ data: null, error: 'Nous n’avons pas pu lire ce contenu du modèle.' });
     }
     return inserer(TABLE_MODELES, { ...ligne, etablissement_id: etab }, modeleDepuisLigne);
   }
   function modifierModele(id, champs) {
     const ligne = modeleVersLigne(champs);
-    if ('nom' in ligne && !ligne.nom) return Promise.resolve({ data: null, error: 'Le nom du modèle est obligatoire.' });
+    if ('nom' in ligne && !ligne.nom) return Promise.resolve({ data: null, error: 'Indiquez le nom du modèle pour continuer.' });
     return mettreAJour(TABLE_MODELES, id, ligne, modeleDepuisLigne);
   }
   const activerModele = (id, actif) => mettreAJour(TABLE_MODELES, id, { actif: Boolean(actif) }, modeleDepuisLigne);
@@ -259,7 +259,7 @@ export function creerServiceCatalogue(obtenirClient) {
   // les prestations, sans prix ni taux. Une catégorie déjà là (même famille,
   // même nom) est reprise.
   async function creerCatalogueDepart(etab, categoriesExistantes = []) {
-    if (!etab) return { data: null, error: 'Aucun établissement choisi.' };
+    if (!etab) return { data: null, error: 'Choisissez l’établissement que vous souhaitez utiliser.' };
     const { categoriesACreer, idsExistants } = planDepart(categoriesExistantes);
     const ids = { ...idsExistants };
     let categoriesCreees = [];
@@ -275,7 +275,7 @@ export function creerServiceCatalogue(obtenirClient) {
           const lue = categoriesCreees.find((x) => x.famille === c.famille && x.nom === c.nom);
           if (lue) ids[c.cle] = lue.id;
         });
-        if (categoriesCreees.length !== categoriesACreer.length) return { data: null, error: "Vous n'avez pas les droits pour cette action." };
+        if (categoriesCreees.length !== categoriesACreer.length) return { data: null, error: "Vous n’avez pas les droits pour cette action." };
       }
       const lignes = prestationsDepart(ids).map((p) => ({ ...prestationVersLigne(p), etablissement_id: etab }));
       const { data, error } = await client.from(TABLE_CATALOGUE).insert(lignes).select('*');
@@ -283,7 +283,7 @@ export function creerServiceCatalogue(obtenirClient) {
       return { data: { categories: categoriesCreees, prestations: (Array.isArray(data) ? data : []).map(prestationDepuisLigne) }, error: null };
     } catch (e) {
       console.error('[devisCatalogue] catalogue de départ', e);
-      return { data: null, error: 'L’écriture a échoué. Vérifiez la connexion.' };
+      return { data: null, error: 'Vos modifications n’ont pas été enregistrées. Vérifiez votre connexion.' };
     }
   }
 

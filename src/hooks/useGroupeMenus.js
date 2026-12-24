@@ -224,10 +224,10 @@ export function useGroupeMenus(etablissementId) {
       if (error) {
         console.error('[useGroupeMenus] enregistrer', error);
         const message = error.code === '42501'
-          ? "Vous n'avez pas les droits pour modifier les menus de groupe."
+          ? "Vous n’avez pas les droits pour modifier les menus de groupe."
           : RELATION_ABSENTE.has(error.code)
-            ? "Le module Groupes n'est pas encore activé sur la base de données."
-            : 'Enregistrement du menu impossible. Réessayez.';
+            ? "Le module Groupes n’est pas encore activé sur la base de données."
+            : 'Nous n’avons pas pu enregistrer votre menu. Réessayez dans un instant.';
         return { data: null, error: message };
       }
       const saved = mapMenuFromDB(data);
@@ -261,7 +261,7 @@ export function useGroupeMenus(etablissementId) {
         .select('id');
       if (error || !data?.length) {
         if (error) console.error('[useGroupeMenus] supprimer', error);
-        return { error: "Suppression du menu impossible : votre rôle ne le permet pas ou le menu n'existe plus." };
+        return { error: "Ce menu n’existe plus ou votre rôle ne permet pas de le supprimer." };
       }
       setMenus((liste) => liste.filter((m) => m.id !== menu.id));
       return { error: null };

@@ -324,7 +324,7 @@ test('recherche : imprimante, aucun réglage ne porte ce nom et la phrase dit o�
     const nav = navigationVisible(ctxDe(role));
     for (const q of ['imprimante', 'Imprimantes', 'impression']) {
       assert.deepEqual(chercher(nav.index, q), [], `${role} : ${q}`);
-      assert.match(nav.sansReglage(q), /^L'imprimante se choisit dans la fenêtre d'impression/, `${role} : ${q}`);
+      assert.match(nav.sansReglage(q), /^Choisissez votre imprimante dans la fenêtre d’impression/, `${role} : ${q}`);
     }
     // Un mot ordinaire garde le refus habituel.
     for (const q of ['xyz', '', 'pourboires']) assert.equal(nav.sansReglage(q), null, `${role} : ${q}`);
@@ -332,7 +332,7 @@ test('recherche : imprimante, aucun réglage ne porte ce nom et la phrase dit o�
 });
 
 test("recherche : étiquette, la phrase ne nomme l'écran qu'à qui y imprime", () => {
-  const COURTE = "Jouanet n'a pas de réglage d'étiquettes.";
+  const COURTE = 'Vous n’avez pas de réglage d’étiquettes à faire dans Jouanet.';
   const phrase = (role, options) => navigationVisible(ctxDe(role, options)).sansReglage('Étiquettes');
   for (const role of ROLES) {
     const nav = navigationVisible(ctxDe(role));

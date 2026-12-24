@@ -128,15 +128,15 @@ function Jour({
     <div style={s.pile}>
       {avecCouverts && (
         <SousSection titre="Réservations" niveau={4} teteHaute={sansLiens && peutOuvrir('previsions')} action={sansLiens ? null : <LienModule onClick={vers('previsions')}>Voir les réservations</LienModule>}>
-          {nonLu('couverts') ? <Vide>Réservations indisponibles pour l&apos;instant</Vide>
-            : !c.total ? <Vide>Aucune réservation pour l&apos;instant.</Vide>
+          {nonLu('couverts') ? <Vide>Les réservations ne sont pas disponibles pour l’instant.</Vide>
+            : !c.total ? <Vide>Vous n’avez aucune réservation pour l’instant.</Vide>
               : <CouvertsParService c={c} />}
         </SousSection>
       )}
       {avecGroupes && (
         <SousSection titre="Groupes" niveau={4} teteHaute={sansLiens && peutOuvrir('groupes')} action={sansLiens ? null : <LienModule onClick={vers('groupes')}>Voir les groupes</LienModule>}>
-          {nonLu('groupes') ? <Vide>Groupes indisponibles pour l&apos;instant</Vide>
-            : !gJour.length ? <Vide>{estDemain ? 'Aucun groupe demain.' : "Aucun groupe aujourd'hui."}</Vide>
+          {nonLu('groupes') ? <Vide>Les groupes ne sont pas disponibles pour l’instant.</Vide>
+            : !gJour.length ? <Vide>{estDemain ? 'Vous n’avez aucun groupe demain.' : "Vous n’avez aucun groupe aujourd’hui."}</Vide>
               : gJour.map((g) => <LigneGroupe key={g.id} g={g} onClick={vers('groupes')} />)}
         </SousSection>
       )}
@@ -288,7 +288,7 @@ function Semaine({
           niveau={4}
           action={!echecCouverts && total > 0 ? <span style={s.auTotal}><span data-no-translate>{total}</span>{' '}<span>au total</span></span> : null}
         >
-          {echecCouverts ? <Vide>Réservations indisponibles pour l&apos;instant</Vide>
+          {echecCouverts ? <Vide>Les réservations ne sont pas disponibles pour l’instant.</Vide>
             : vers('previsions') && !sansLienCouverts
               ? <button type="button" className="tdb-lien" onClick={vers('previsions')} style={s.graphiqueBouton}>{graphique}</button>
               : <div style={{ position: 'relative' }}>{graphique}</div>}
@@ -319,7 +319,7 @@ function Semaine({
           })}
         </SousSection>
       )}
-      {rien && <Vide>Rien de particulier cette semaine.</Vide>}
+      {rien && <Vide>Rien de particulier à prévoir cette semaine.</Vide>}
     </div>
   );
 }

@@ -42,6 +42,6 @@ export function departLendemain(debut, fin) {
 
 // Refus de la correction, ou null quand elle peut partir.
 export function refusCorrection(debut, fin) {
-  if (fin && !debut) return 'Renseignez d\'abord l\'heure d\'arrivée.';
+  if (fin && !debut) return 'Renseignez d’abord l’heure d’arrivée.';
   return null;
 }

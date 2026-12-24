@@ -61,7 +61,7 @@ export default function BoissonFenetre({ boisson, carteIdDefaut, etabId, cartes 
     if (!verifies.formats.length) {
       const brut = b.prix.trim().replace(',', '.');
       const n = brut === '' ? null : Number(brut);
-      if (n != null && (!Number.isFinite(n) || n < 0)) { notifyLegacy('Le prix doit être un nombre, par exemple 6.50.', 'warning'); return; }
+      if (n != null && (!Number.isFinite(n) || n < 0)) { notifyLegacy('Saisissez le prix en chiffres, par exemple 6.50.', 'warning'); return; }
       prixVente = n == null ? null : Math.round(n * 100) / 100;
     }
     setEnCours(true);
@@ -83,11 +83,11 @@ export default function BoissonFenetre({ boisson, carteIdDefaut, etabId, cartes 
         const { error } = await enregistrerFormats({ platId, etablissementId: etabId, formats: verifies.formats, avant: boisson?.formats || [] });
         if (error) { notifyLegacy(error, 'error'); setEnCours(false); onEnregistre?.(); return; }
       }
-      notifyLegacy(nouveau ? 'Boisson ajoutée à la carte.' : 'Boisson enregistrée.', 'success');
+      notifyLegacy(nouveau ? 'Boisson ajoutée à la carte.' : 'La boisson a été enregistrée.', 'success');
       onEnregistre?.();
       if (ouverte.current) onClose();
     } catch (err) {
-      notifyLegacy(messageErreur(err, 'boissons', 'Enregistrement impossible.'), 'error');
+      notifyLegacy(messageErreur(err, 'boissons', 'Vos modifications n’ont pas été enregistrées.'), 'error');
       setEnCours(false);
     }
   };
@@ -97,7 +97,7 @@ export default function BoissonFenetre({ boisson, carteIdDefaut, etabId, cartes 
     setEnCours(true);
     try {
       await legacySB.db.deletePlat(boisson.id);
-      notifyLegacy('Boisson supprimée.', 'success');
+      notifyLegacy('La boisson a été supprimée.', 'success');
       onEnregistre?.();
       if (ouverte.current) onClose();
     } catch (err) {
@@ -157,7 +157,7 @@ export default function BoissonFenetre({ boisson, carteIdDefaut, etabId, cartes 
             try {
               const { url } = await legacySB.db.uploadRecettePhoto({ etabId, type: 'plat', id, file });
               maj({ photoUrl: url });
-            } catch (err) { notifyLegacy('Envoi du fichier impossible. ' + messageErreur(err, 'boissons'), 'error'); }
+            } catch (err) { notifyLegacy(`Nous n’avons pas pu envoyer votre fichier. ${messageErreur(err, 'boissons')}`, 'error'); }
           }}
           onRemove={() => maj({ photoUrl: null })}
         />
@@ -222,7 +222,7 @@ export default function BoissonFenetre({ boisson, carteIdDefaut, etabId, cartes 
 
         <div>
           <h3 style={fen.rubrique}>Cartes des boissons</h3>
-          {cartes.length === 0 && <p className="phrase" style={{ paddingBlock: 0 }}>Aucune carte pour l'instant. Une carte s'ajoute dans Gérer.</p>}
+          {cartes.length === 0 && <p className="phrase" style={{ paddingBlock: 0 }}>Aucune carte pour l’instant. Vous pouvez ajouter votre première carte dans Gérer.</p>}
           <div className="cases">
             {cartes.map((c) => {
               const coche = b.carteIds.includes(c.id);

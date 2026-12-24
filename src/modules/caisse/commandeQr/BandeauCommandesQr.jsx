@@ -44,7 +44,7 @@ export default function BandeauCommandesQr({ commandes, maintenant, avantAccepte
       if (refusOuverture) { notify(refusOuverture, 'error'); return; }
       const { data, error } = await accepterCommande(c.id);
       if (error) { notify(error, 'error'); return; }
-      if (data?.expiree) notify("Commande expirée : plus de 3 heures d'attente", 'warning');
+      if (data?.expiree) notify("Commande expirée : plus de 3 heures d’attente", 'warning');
       else if (data?.deja) notify('Cette commande a déjà été traitée', 'info');
       else notify('Commande acceptée, bon envoyé', 'success');
       await onTraitee?.();
@@ -61,7 +61,7 @@ export default function BandeauCommandesQr({ commandes, maintenant, avantAccepte
         const { error } = await refuserCommande(id, motif);
         if (error) { echecs += 1; notify(error, 'error'); }
       }
-      if (!echecs) notify(ids.length > 1 ? 'Commandes refusées' : 'Commande refusée', 'success');
+      if (!echecs) notify(ids.length > 1 ? 'Commandes refusées' : 'Votre commande a été refusée.', 'success');
       setRefus(null);
       await onTraitee?.();
     } finally {
@@ -209,7 +209,7 @@ function FenetreRefus({ nombre, prenom, enCours, onFermer, onRefuser }) {
           />
         </label>
       )}
-      <p style={s.aide}>Le client n'est pas prévenu par l'app : dites-le-lui à table ou au comptoir.</p>
+      <p style={s.aide}>Le client n’est pas prévenu par l’application : dites-le-lui à table ou au comptoir.</p>
     </Fenetre>
   );
 }

@@ -60,7 +60,7 @@ export default function CarteBoissons({ user, etablissement, legacyVersion }) {
       else { setFormats(formatsParPlat(f.data)); setErreur(null); }
     } catch {
       // Les listes à l'écran restent : une lecture ratée au réveil ne vide rien.
-      setErreur('La carte des boissons ne s\'est pas chargée.');
+      setErreur('La carte des boissons ne s’est pas chargée.');
     }
   }, [etabId, legacySB]);
 
@@ -93,7 +93,7 @@ export default function CarteBoissons({ user, etablissement, legacyVersion }) {
       detail: 'Retirée des onglets et de la caisse. Les boissons sont gardées.',
       Icone: Archive,
       onClick: async () => {
-        if (!confirmLegacy(`Archiver « ${carte.nom} » ? La carte peut être restaurée.`)) return;
+        if (!confirmLegacy(`Voulez-vous archiver « ${carte.nom} » ? La carte peut être restaurée.`)) return;
         if (await archiveCarte(carte.id, true)) setCarteChoisie(null);
       },
     },
@@ -137,7 +137,7 @@ export default function CarteBoissons({ user, etablissement, legacyVersion }) {
             <p className="phrase">
               {peutModifier
                 ? 'Créez une carte, puis cochez-la dans les réglages de la caisse pour vendre ses boissons.'
-                : 'La direction n\'a pas encore créé de carte des boissons.'}
+                : 'La direction n’a pas encore créé la carte des boissons. Vous la retrouverez ici dès qu’elle sera prête.'}
             </p>
             {peutModifier && <Btn variant="primary" onClick={() => setNomCarte({ carte: null })}>Nouvelle carte des boissons</Btn>}
           </section>
@@ -154,9 +154,9 @@ export default function CarteBoissons({ user, etablissement, legacyVersion }) {
             )}
             {plats == null && !erreur && <p className="phrase">Lecture de la carte.</p>}
             {plats && boissons.length === 0 && (
-              <p className="phrase">{peutModifier ? 'Aucune boisson sur cette carte. Touchez « Ajouter une boisson ».' : 'Cette carte n\'a pas encore de boisson.'}</p>
+              <p className="phrase">{peutModifier ? 'Cette carte ne contient pas encore de boisson. Pour ajouter la première, touchez « Ajouter une boisson ».' : 'Cette carte n’a pas encore de boisson.'}</p>
             )}
-            {boissons.length > 0 && visibles.length === 0 && <p className="phrase">Aucune boisson ne correspond à cette recherche.</p>}
+            {boissons.length > 0 && visibles.length === 0 && <p className="phrase">Nous n’avons trouvé aucune boisson correspondant à votre recherche.</p>}
 
             {rubriques.map(([rubrique, liste]) => (
               <Rubrique key={rubrique} rubrique={rubrique} boissons={liste} peutModifier={peutModifier} onOuvrir={(boisson) => setFiche({ boisson })} />

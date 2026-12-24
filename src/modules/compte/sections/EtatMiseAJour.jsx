@@ -25,9 +25,9 @@ export function useVersion() {
 export function phraseVersion(version) {
   if (version.phase === 'installation') return 'Installation en cours…';
   if (version.phase === 'telechargement') return 'Téléchargement de la nouvelle version…';
-  if (version.phase === 'recherche') return "Recherche d'une mise à jour…";
+  if (version.phase === 'recherche') return "Recherche d’une mise à jour…";
   if (version.prete) return 'Une nouvelle version est prête';
-  if (version.echec) return "La recherche n'a pas abouti";
+  if (version.echec) return "La recherche n’a pas abouti";
   return 'Votre app est à jour';
 }
 
@@ -54,7 +54,7 @@ export function GesteVersion({ version, court = false }) {
   }
   return (
     <span className="regl-maj-geste">
-      {perte && <span className="phrase" data-ton="warning" role="alert">Un texte n&apos;est pas enregistré sur cet appareil. L&apos;installation l&apos;efface.</span>}
+      {perte && <span className="phrase" data-ton="warning" role="alert">Un texte n’est pas enregistré sur cet appareil. L’installation l’efface.</span>}
       <Btn variant={court ? 'ghost' : 'primary'} onClick={installer} disabled={occupee}>
         {perte ? 'Installer quand même' : 'Installer maintenant'}
       </Btn>

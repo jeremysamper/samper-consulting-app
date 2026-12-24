@@ -85,7 +85,7 @@ export default function PreparerDemain({ etablissement, user, onClose, onCreee }
       onCreee?.(liste.id);
     } catch (err) {
       console.error('[mep] liste de demain', err);
-      notify(String(err?.code) === '42501' ? 'Votre rôle ne permet pas de créer une liste.' : "La liste n'a pas pu être créée. Réessayez.", 'error');
+      notify(String(err?.code) === '42501' ? 'Votre rôle ne permet pas de créer une liste.' : "Nous n’avons pas pu créer la liste. Réessayez dans un instant.", 'error');
     } finally {
       setEnCours(false);
     }
@@ -128,12 +128,12 @@ export default function PreparerDemain({ etablissement, user, onClose, onCreee }
       )}
       {ventes.error && !ventes.loading && (
         <div className="bandeau-alerte">
-          <span>Ventes non lues. Seules les lignes du modèle sont proposées.</span>
+          <span>Nous n’avons pas pu récupérer les ventes. Seules les lignes du modèle sont proposées.</span>
           <Btn onClick={ventes.reload}>Réessayer</Btn>
         </div>
       )}
       {proposition.lignes.length === 0 ? (
-        <p className="phrase">{ventes.loading ? 'Lecture des ventes…' : 'Rien à proposer pour demain. Choisissez un modèle, ou créez une liste à la main.'}</p>
+        <p className="phrase">{ventes.loading ? 'Nous récupérons vos ventes…' : 'Nous n’avons pas de suggestion pour demain. Vous pouvez partir d’un modèle ou créer votre liste à la main.'}</p>
       ) : (
         <section className="fenetre-bandes" style={{ paddingTop: 18 }}>
           <h3 className="groupe-titre" style={{ paddingBottom: 10 }}><Compte titre="Quantités proposées" n={proposition.lignes.length} /></h3>
@@ -159,9 +159,9 @@ export default function PreparerDemain({ etablissement, user, onClose, onCreee }
                 <span>De la caisse Lightspeed, sur les 14 derniers jours.</span>
                 {ventes.nonRelies > 0 && <>{' '}<span>Articles de la caisse sans fiche reliée :</span> <span data-no-translate="">{ventes.nonRelies}</span>.</>}
               </p>
-            ) : <p>Aucune vente à comparer. Seules les lignes du modèle sont proposées.</p>}
+            ) : <p>Nous n’avons pas de ventes à comparer. Pour le moment, vous voyez uniquement les lignes du modèle.</p>}
             {proposition.facteur !== 1 && (
-              <p><span>Elles suivent la prévision :</span> <span data-no-translate="">{prevision.prevus}</span> <span>couverts attendus, contre</span> <span data-no-translate="">{prevision.reference}</span> <span>d'habitude.</span></p>
+              <p><span>Elles suivent la prévision :</span> <span data-no-translate="">{prevision.prevus}</span> <span>couverts attendus, contre</span> <span data-no-translate="">{prevision.reference}</span> <span>d’habitude.</span></p>
             )}
             {ventes.source === 'caisse' && ventes.sansFiche.length > 0 && (
               <p>

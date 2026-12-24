@@ -53,7 +53,7 @@ export default function Signalements({ user, etablissement, isActive = true }) {
   const nomEtab = (id) => etabs.find((e) => e.id === id)?.nom || (id === etablissement?.id ? etablissement.nom : '');
 
   if (statut === 'absent') {
-    return <div className="sig-page"><p className="phrase">Bugs et idées indisponible pour le moment.</p></div>;
+    return <div className="sig-page"><p className="phrase">Vous ne pouvez pas ouvrir « Bugs et idées » pour le moment.</p></div>;
   }
 
   const formulaire = { etabId: etablissement?.id, options, pageAvant: shell?.pageAvant, mode: shell?.mode, onEnvoye: relire };
@@ -84,14 +84,14 @@ function VueEquipe({ statut, relire, liste, formulaire: props, nomEcran, onOuvri
     <>
       <section className="bandeau" aria-label="Nouveau signalement" data-sig="formulaire">
         <h2 className="groupe-titre">Nouveau signalement</h2>
-        <p className="phrase">Seul votre consultant lit ces messages. Il vous répond ici.</p>
+        <p className="phrase">Seul votre consultant peut lire vos messages. Vous trouverez sa réponse ici.</p>
         <ChampsSignalement formulaire={formulaire} />
         <div className="sig-pied">
-          <span className="rangee-detail">L&apos;appareil et la taille de l&apos;écran partent avec le message.</span>
+          <span className="rangee-detail">Votre message précise aussi l’appareil que vous utilisez et la taille de votre écran.</span>
           <Btn variant="primary" onClick={formulaire.envoyer} disabled={formulaire.enCours}>{formulaire.enCours ? 'Envoi…' : 'Envoyer'}</Btn>
         </div>
       </section>
-      <Liste titre="Signalements envoyés" vide="Aucun signalement envoyé." statut={statut} relire={relire} liste={tries} data-sig="envoyes">
+      <Liste titre="Signalements envoyés" vide="Vous n’avez pas encore envoyé de signalement." statut={statut} relire={relire} liste={tries} data-sig="envoyes">
         {(s) => <Ligne key={s.id} s={s} nomEcran={nomEcran} onOuvrir={onOuvrir} droite={<Etat ton={etatDe(s).ton}>{etatDe(s).label}</Etat>} />}
       </Liste>
     </>
@@ -118,9 +118,9 @@ function VueConsultant({ statut, relire, liste, formulaire, nomEcran, nomEtab, o
     />
   );
   let phrase = null;
-  if (statut === 'erreur') phrase = "Les signalements n'ont pas pu être lus. Nouvel essai en cours.";
+  if (statut === 'erreur') phrase = "Nous n’avons pas pu récupérer les signalements. Nouvel essai en cours.";
   else if (statut === 'chargement') phrase = 'Chargement…';
-  else if (!aTraiter.length) phrase = 'Aucun signalement à traiter.';
+  else if (!aTraiter.length) phrase = 'Vous n’avez aucun signalement à traiter.';
 
   return (
     <>
@@ -154,7 +154,7 @@ function VueConsultant({ statut, relire, liste, formulaire, nomEcran, nomEtab, o
 function Liste({ titre, vide = null, statut, relire, liste, children, ...props }) {
   const [tout, setTout] = React.useState(false);
   let phrase = null;
-  if (statut === 'erreur') phrase = "Les signalements n'ont pas pu être lus. Nouvel essai en cours.";
+  if (statut === 'erreur') phrase = "Nous n’avons pas pu récupérer les signalements. Nouvel essai en cours.";
   else if (statut === 'chargement') phrase = 'Chargement…';
   else if (!liste.length) phrase = vide;
   return (

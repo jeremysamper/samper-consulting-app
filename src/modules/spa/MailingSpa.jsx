@@ -35,7 +35,7 @@ const SOUS_ONGLETS = [
 
 // Textes par défaut : les mêmes que ceux du serveur (spa-mailer).
 const SUJET_DEFAUT = 'Joyeux anniversaire {prenom} : un cadeau vous attend';
-const MESSAGE_DEFAUT = "Bonjour {prenom},\n\nToute l'équipe vous souhaite un très joyeux anniversaire.\n\nPour l'occasion, nous avons le plaisir de vous offrir le bon ci-dessous. Il suffit de le présenter (ou de nous donner son code) lors de votre réservation.\n\nAu plaisir de vous accueillir très bientôt.";
+const MESSAGE_DEFAUT = 'Joyeux anniversaire, {prenom} !\n\nToute l’équipe vous offre ce bon cadeau. Présentez-le ou donnez-nous son code à la réservation.\n\nÀ très bientôt !';
 
 const mapCampagne = (r) => ({
   id: r.id, sujet: r.sujet, nbDestinataires: r.nb_destinataires, nbEnvoyes: r.nb_envoyes,
@@ -110,7 +110,7 @@ export default function MailingSpa({ etablissement, clients }) {
         )}
       </div>
 
-      {status === 'absent' && <Encart ton="alerte">Cette partie n'est pas encore activée.</Encart>}
+      {status === 'absent' && <Encart ton="alerte">Vous n’avez pas encore accès à cette fonction.</Encart>}
       {status !== 'absent' && onglet === 'actualites' && (
         <Actualites
           etablissement={etablissement}
@@ -147,13 +147,13 @@ export function Anniversaires({ etablissement, parametres, enregistrer, clients,
 
   async function sauver() {
     if (form.emailReponse && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.emailReponse.trim())) {
-      notify("L'adresse de réponse n'est pas valide.", 'error'); return;
+      notify("Vérifiez l’adresse que vous souhaitez utiliser pour les réponses.", 'error'); return;
     }
     setEnCours(true);
     try {
       const { error } = await enregistrer(form);
       if (error) { notify(error, 'error'); return; }
-      notify(form.anniversaireActif ? 'Réglages enregistrés : les bons d\'anniversaire partiront automatiquement.' : 'Réglages enregistrés.', 'success');
+      notify(form.anniversaireActif ? 'Réglages enregistrés : les bons d’anniversaire partiront automatiquement.' : 'Vos réglages ont été enregistrés.', 'success');
     } finally {
       setEnCours(false);
     }
@@ -183,7 +183,7 @@ export function Anniversaires({ etablissement, parametres, enregistrer, clients,
         <label style={st.caseLabel}>
           <input type="checkbox" checked={form.anniversaireActif} onChange={(e) => set('anniversaireActif', e.target.checked)} style={st.case} />
           <span>
-            <b>Bon cadeau automatique le jour de l'anniversaire</b>
+            <b>Bon cadeau automatique le jour de l’anniversaire</b>
             <span style={{ display: 'block', color: 'var(--text2)', marginTop: 2 }}>
               Envoyé le matin aux clients qui acceptent les e-mails. Un bon par client et par an.
             </span>
@@ -202,19 +202,19 @@ export function Anniversaires({ etablissement, parametres, enregistrer, clients,
           <Champ label="Objet" htmlFor="anniv-sujet">
             <input id="anniv-sujet" style={st.champ} value={form.anniversaireSujet} placeholder={SUJET_DEFAUT} onChange={(e) => set('anniversaireSujet', e.target.value)} />
           </Champ>
-          <Champ label="Message" htmlFor="anniv-message" aide="{prenom} affiche le prénom du client. Laissez vide pour garder le message proposé.">
+          <Champ label="Message" htmlFor="anniv-message" aide="{prenom} insère le prénom du client. Laissez ce champ vide pour garder le message proposé.">
             <textarea id="anniv-message" style={{ ...st.zone, minHeight: 150 }} value={form.anniversaireMessage} placeholder={MESSAGE_DEFAUT} onChange={(e) => set('anniversaireMessage', e.target.value)} />
           </Champ>
           <div style={st.grille2}>
             <Champ label="Nom de l'expéditeur" htmlFor="anniv-exp">
               <input id="anniv-exp" style={st.champ} value={form.nomExpediteur} placeholder={etablissement?.nom || ''} onChange={(e) => set('nomExpediteur', e.target.value)} />
             </Champ>
-            <Champ label="Adresse de réponse" htmlFor="anniv-reply" aide="Facultatif : l'adresse où arrivent les réponses des clients.">
+            <Champ label="Adresse de réponse" htmlFor="anniv-reply" aide="Facultatif : l’adresse où arrivent les réponses des clients.">
               <input id="anniv-reply" type="email" style={st.champ} value={form.emailReponse} onChange={(e) => set('emailReponse', e.target.value)} />
             </Champ>
           </div>
           <Champ label="Signature" htmlFor="anniv-signature" aide="Ajoutée à la fin de tous les e-mails du spa.">
-            <textarea id="anniv-signature" style={{ ...st.zone, minHeight: 60 }} value={form.signature} placeholder={`L'équipe ${etablissement?.nom || ''}`} onChange={(e) => set('signature', e.target.value)} />
+            <textarea id="anniv-signature" style={{ ...st.zone, minHeight: 60 }} value={form.signature} placeholder={`L’équipe ${etablissement?.nom || ''}`} onChange={(e) => set('signature', e.target.value)} />
           </Champ>
           <div className="spa-gestes-fin">
             <Btn onClick={envoyerEssai} disabled={!envoiPossible || essai}>
@@ -226,7 +226,7 @@ export function Anniversaires({ etablissement, parametres, enregistrer, clients,
 
         <section>
           <TitreSection>Dans les 30 prochains jours</TitreSection>
-          {!prochains.length && <p className="spa-note">Aucun anniversaire.</p>}
+          {!prochains.length && <p className="spa-note">Vous n’avez aucun anniversaire.</p>}
           {prochains.map(({ c, anniv }) => (
             <div key={c.id} className="spa-ligne spa-ligne--sans-repere" style={{ minHeight: 48 }}>
               <span className="spa-ligne-corps">
@@ -240,7 +240,7 @@ export function Anniversaires({ etablissement, parametres, enregistrer, clients,
               <span className="spa-ligne-fin">
                 {c.consentementMarketing && c.email
                   ? <Etat ton="success">Recevra le bon</Etat>
-                  : <Etat>{c.email ? "N'accepte pas les e-mails" : "Pas d'adresse e-mail"}</Etat>}
+                  : <Etat>{c.email ? "N’accepte pas les e-mails" : "Pas d’adresse e-mail"}</Etat>}
               </span>
             </div>
           ))}
@@ -271,27 +271,27 @@ function Actualites({ etablissement, parametres, nbDestinataires, nbClients, env
   const [enCours, setEnCours] = useState(null); // 'essai' | 'envoi'
 
   async function essai() {
-    if (!sujet.trim() || !message.trim()) { notify('Écrivez l\'objet et le message.', 'error'); return; }
+    if (!sujet.trim() || !message.trim()) { notify('Écrivez l’objet et le message.', 'error'); return; }
     setEnCours('essai');
     try {
       const { data, error } = await appelerMailer('test', { etablissementId: etablissement?.id, type: 'news', sujet, message });
       if (error) { notify(error, 'error'); return; }
-      notify(`Essai envoyé à ${data?.email}. Vérifiez-le avant l'envoi à tous.`, 'success');
+      notify(`Essai envoyé à ${data?.email}. Vérifiez-le avant l’envoi à tous.`, 'success');
     } finally {
       setEnCours(null);
     }
   }
 
   async function envoyer() {
-    if (!sujet.trim() || !message.trim()) { notify('Écrivez l\'objet et le message.', 'error'); return; }
-    if (!window.confirm(`Envoyer « ${sujet.trim()} » à ${nbDestinataires} client${nbDestinataires > 1 ? 's' : ''} ?\n\nUn e-mail envoyé ne peut pas être rappelé.`)) return;
+    if (!sujet.trim() || !message.trim()) { notify('Écrivez l’objet et le message.', 'error'); return; }
+    if (!window.confirm(`Voulez-vous envoyer « ${sujet.trim()} » à ${nbDestinataires} client${nbDestinataires > 1 ? 's' : ''} ?\n\nUn e-mail envoyé ne peut pas être rappelé.`)) return;
     setEnCours('envoi');
     try {
       const { data, error } = await appelerMailer('campagne', { etablissementId: etablissement?.id, sujet: sujet.trim(), message: message.trim() });
       if (error) { notify(error, 'error'); return; }
       notify(
         data?.echecs
-          ? `${data.envoyes} e-mail${data.envoyes > 1 ? 's' : ''} envoyé${data.envoyes > 1 ? 's' : ''}, ${data.echecs} en échec (voir l'historique).`
+          ? `${data.envoyes} e-mail${data.envoyes > 1 ? 's' : ''} envoyé${data.envoyes > 1 ? 's' : ''}, ${data.echecs} en échec (voir l’historique).`
           : `${data?.envoyes || 0} e-mail${data?.envoyes > 1 ? 's' : ''} envoyé${data?.envoyes > 1 ? 's' : ''}.`,
         data?.echecs ? 'warning' : 'success'
       );
@@ -310,15 +310,15 @@ function Actualites({ etablissement, parametres, nbDestinataires, nbClients, env
           <b data-no-translate>{nbDestinataires}</b> <span>{nbDestinataires > 1 ? 'clients acceptent les e-mails' : 'client accepte les e-mails'}</span><span>, sur </span><span data-no-translate>{nbClients}</span>
         </p>
         <div className="spa-jauge" aria-hidden="true"><span style={{ width: `${nbClients ? Math.round((nbDestinataires / nbClients) * 100) : 0}%` }} /></div>
-        <p className="spa-note" style={{ marginTop: 6 }}>Pour ajouter un client, cochez « Le client accepte de recevoir nos e-mails » sur sa fiche, avec son accord.</p>
+        <p className="spa-note" style={{ marginTop: 6 }}>Avec son accord, cochez « Le client accepte de recevoir nos e-mails » sur sa fiche.</p>
       </section>
       <section className="bandeau">
       <div className="spa-deux">
       <div className="spa-colonne-champs">
         <Champ label="Objet" htmlFor="news-sujet">
-          <input id="news-sujet" style={st.champ} value={sujet} onChange={(e) => setSujet(e.target.value)} placeholder="Ex. Nouveau rituel d'automne, {prenom}" />
+          <input id="news-sujet" style={st.champ} value={sujet} onChange={(e) => setSujet(e.target.value)} placeholder="Ex. Nouveau rituel d’automne, {prenom}" />
         </Champ>
-        <Champ label="Message" htmlFor="news-message" aide="Sautez une ligne entre deux paragraphes. {prenom} affiche le prénom du client. Le lien de désinscription est ajouté automatiquement.">
+        <Champ label="Message" htmlFor="news-message" aide="Sautez une ligne entre les paragraphes. {prenom} insère le prénom. Jouanet ajoute le lien de désinscription.">
           <textarea id="news-message" style={{ ...st.zone, minHeight: 240 }} value={message} onChange={(e) => setMessage(e.target.value)} placeholder={'Bonjour {prenom},\n\n…'} />
         </Champ>
         <div className="spa-gestes-fin">
@@ -353,12 +353,12 @@ function Actualites({ etablissement, parametres, nbDestinataires, nbClients, env
 function ApercuEmail({ etablissement, parametres, sujet, message, bon = null, adresseEnvoi = null }) {
   const nom = etablissement?.nom || 'Spa';
   const expediteur = (parametres?.nomExpediteur || '').trim() || nom;
-  const signature = (parametres?.signature || '').trim() || `L'équipe ${nom}`;
+  const signature = (parametres?.signature || '').trim() || `L’équipe ${nom}`;
   const paragraphes = personnaliser(message).split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
   const validite = bon ? dateLongue(decalerJour(zurichToday(), bon.validite)) : null;
 
   return (
-    <aside aria-label="Aperçu de l'e-mail" style={{ minWidth: 0 }}>
+    <aside aria-label="Aperçu de l’e-mail" style={{ minWidth: 0 }}>
       <TitreSection>Aperçu</TitreSection>
       <div style={e.cadre}>
         <div style={e.enveloppe}>
@@ -379,7 +379,7 @@ function ApercuEmail({ etablissement, parametres, sujet, message, bon = null, ad
                   <div style={e.bonSur}>Bon cadeau</div>
                   <div style={e.bonValeur}>{bon.valeur || 'Valeur du bon'}</div>
                   <div style={e.bonCode}>{prefixeCode(nom)}-XXXX-XXXX</div>
-                  <div style={{ fontSize: 11, color: '#8a8a8a', marginTop: 10 }}>Valable jusqu'au {validite}</div>
+                  <div style={{ fontSize: 11, color: '#8a8a8a', marginTop: 10 }}>Valable jusqu’au {validite}</div>
                 </div>
               )}
               <p style={{ ...e.p, whiteSpace: 'pre-line' }}>{signature}</p>
@@ -408,7 +408,7 @@ function Historique({ etablissementId, clients }) {
   return (
     <div>
       <GroupeListe titre="Actualités envoyées">
-        {campagnes.status === 'ready' && !campagnes.rows.length && <p>Aucune pour l'instant.</p>}
+        {campagnes.status === 'ready' && !campagnes.rows.length && <p>Aucune pour l’instant.</p>}
         {campagnes.rows.map((c) => (
           <div key={c.id} className="spa-ligne spa-ligne--sans-repere">
             <span className="spa-ligne-corps">
@@ -424,7 +424,7 @@ function Historique({ etablissementId, clients }) {
         ))}
       </GroupeListe>
       <GroupeListe titre="Derniers e-mails">
-        {envois.status === 'ready' && !envois.rows.length && <p>Aucun e-mail envoyé.</p>}
+        {envois.status === 'ready' && !envois.rows.length && <p>Aucun e-mail n’a été envoyé.</p>}
         {envois.rows.map((en) => {
           const c = en.clientId ? parId.get(en.clientId) : null;
           const echec = en.statut === 'echec';

@@ -105,7 +105,7 @@ export async function preparerPdf(file) {
     page.cleanup();
     if (base64) images.push({ imageBase64: base64, mediaType: 'image/jpeg' });
   }
-  if (!images.length) throw new Error('PDF illisible : ni texte ni page rendue.');
+  if (!images.length) throw new Error('Nous n’avons pu extraire ni le texte ni les pages de ce PDF. Essayez avec un autre fichier.');
   return { source: 'scan', images, pages: pdf.numPages };
 }
 
@@ -113,7 +113,7 @@ function blobEnBase64(blob) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result || '').split(',')[1] || '');
-    reader.onerror = () => reject(new Error('Lecture de la page rendue impossible.'));
+    reader.onerror = () => reject(new Error('Nous n’avons pas pu lire cette page.'));
     reader.readAsDataURL(blob);
   });
 }

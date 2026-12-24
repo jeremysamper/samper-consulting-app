@@ -65,7 +65,7 @@ export default function ModelesModal({ modeles, personnalises, onEnregistrer }) 
     const reste = modeles.filter((_, n) => n !== i);
     if (!(await ecrire(reste))) return;
     fermer();
-    if (!reste.length) notify("Sans modèle à vous, ceux d'origine reviennent.", 'info');
+    if (!reste.length) notify("Sans modèle à vous, ceux d’origine reviennent.", 'info');
   };
 
   return (
@@ -73,7 +73,7 @@ export default function ModelesModal({ modeles, personnalises, onEnregistrer }) 
       <section className="groupe" style={{ paddingTop: 0 }}>
         <div className="groupe-tete">
           <h2 className="groupe-titre"><Compte titre="Choix proposés" n={modeles.length} /></h2>
-          <Btn ariaLabel="Ajouter un modèle d'horaire" disabled={enCours} onClick={() => setEdition({ source: null, v: { nom: '', segments: [{ ...MIDI }] } })}>Ajouter</Btn>
+          <Btn ariaLabel="Ajouter un modèle d’horaire" disabled={enCours} onClick={() => setEdition({ source: null, v: { nom: '', segments: [{ ...MIDI }] } })}>Ajouter</Btn>
         </div>
         <ListeTriable
           items={modeles} cle={(m) => String(m.id)} desactive={modeles.length < 2}
@@ -90,12 +90,12 @@ export default function ModelesModal({ modeles, personnalises, onEnregistrer }) 
           <p>Proposés dans cet ordre quand vous touchez une case du planning. Les horaires déjà posés ne changent pas.</p>
           {personnalises ? (confirmer ? (
             <div className="regl-gestes">
-              <p className="phrase" data-ton="warning" role="alert">Votre liste sera remplacée par les cinq modèles d&apos;origine.</p>
+              <p className="phrase" data-ton="warning" role="alert">Votre liste sera remplacée par les cinq modèles d’origine.</p>
               <Btn onClick={() => setConfirmer(false)}>Garder ma liste</Btn>
               <Btn variant="danger" disabled={enCours} onClick={async () => { setConfirmer(false); await ecrire([]); }}>Remplacer</Btn>
             </div>
           ) : <div className="regl-gestes"><Btn onClick={() => setConfirmer(true)}>Reprendre les modèles d&apos;origine</Btn></div>)
-            : <p>Modèles d&apos;origine. Adaptez-les à vos services.</p>}
+            : <p>Modèles d’origine. Adaptez-les à vos services.</p>}
         </Precisions>
       </section>
 

@@ -133,7 +133,7 @@ export function useHaussesPrix(etabId, docs, userId, { actif = true } = {}) {
         if (avant) n.set(cle, avant); else n.delete(cle);
         return n;
       });
-      notify("La hausse n'a pas pu être enregistrée. Réessayez dans un instant.", 'error');
+      notify("Nous n’avons pas pu enregistrer la hausse. Réessayez dans un instant.", 'error');
     }
   }, [etabId, userId, vues]);
 

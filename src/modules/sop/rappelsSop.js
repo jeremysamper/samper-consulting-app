@@ -42,7 +42,7 @@ export function jourSemaineIso(jour) {
 }
 
 export const LIBELLES_MOMENT = {
-  ouverture: "À faire à l'ouverture",
+  ouverture: "À faire à l’ouverture",
   avant_service: 'À faire avant le service',
   apres_service: 'À faire après le service',
   fermeture: 'À faire à la fermeture',

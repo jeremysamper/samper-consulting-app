@@ -39,7 +39,7 @@ function ExerciceEtAccueil({ etabId, userId, reglages, onEnregistre }) {
   };
   const basculer = (id, coche) => {
     const suivantes = CARTES_ACCUEIL.filter((c) => (c === id ? coche : cartes.includes(c)));
-    if (!suivantes.length) { notify("Gardez au moins une carte à l'accueil.", 'warning'); return; }
+    if (!suivantes.length) { notify("Gardez au moins une carte à l’accueil.", 'warning'); return; }
     ecrire({ cartesAccueil: suivantes.length === CARTES_ACCUEIL.length ? null : suivantes });
   };
   return (
@@ -52,8 +52,8 @@ function ExerciceEtAccueil({ etabId, userId, reglages, onEnregistre }) {
           onChange={(v) => ecrire({ exerciceDebutMois: Number(v) })}
         />
       </Ligne>
-      <Ligne colonne titre="Cartes de l'accueil" aide="Chiffres affichés en haut de la Comptabilité.">
-        <div className="cases" role="group" aria-label="Cartes de l'accueil">
+      <Ligne colonne titre="Cartes de l’accueil" aide="Chiffres affichés en haut de la Comptabilité.">
+        <div className="cases" role="group" aria-label="Cartes de l’accueil">
           {CARTES_ACCUEIL.map((id) => (
             <label key={id}>
               <input type="checkbox" checked={cartes.includes(id)} disabled={enCours} onChange={(e) => basculer(id, e.target.checked)} />
@@ -74,7 +74,7 @@ export default function SectionReglagesCompta({ user, etablissement, signaler })
 
   if (!etabId) return null;
   if (lus.status === 'loading') return <p style={st.attente}>Chargement…</p>;
-  if (lus.status === 'error') return <p style={st.attente}>Les réglages n'ont pas pu être lus. Réessayez dans un instant.</p>;
+  if (lus.status === 'error') return <p style={st.attente}>Nous n’avons pas pu récupérer les réglages. Réessayez dans un instant.</p>;
 
   const valeurs = [reglages.methodeTva, reglages.tauxTdfn, reglages.chargesSocialesPct, reglages.coutHoraireMoyen].join('|');
   return (

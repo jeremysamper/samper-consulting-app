@@ -76,7 +76,7 @@ export default function RegistreBons({ etablissement, bons, horsCaisse = false }
             Icone={HandCoins}
             valeur={<span><span>{chf(registre.debitesNet)}</span> <span style={s.devise}>CHF</span></span>}
             libelle="débités, net"
-            detail={horsCaisse ? 'sur la caisse de la maison' : 'réglés par des bons'}
+            detail={horsCaisse ? 'sur la caisse de votre établissement' : 'réglés par des bons'}
           />
         </div>
       )}
@@ -91,7 +91,7 @@ export default function RegistreBons({ etablissement, bons, horsCaisse = false }
           <Btn onClick={exporter} disabled={!registre} style={s.btn44}>Exporter en CSV</Btn>
         </div>
         {!registre && !erreur && <p style={s.vide}>Lecture du registre.</p>}
-        {registre && lignes.length === 0 && <p style={s.vide}>Aucun mouvement de bon ce mois-là.</p>}
+        {registre && lignes.length === 0 && <p style={s.vide}>Vous n’avez aucun mouvement de bon ce mois-là.</p>}
         <div className="bandes">
           {lignes.map((m) => {
             const bon = bonsParId.get(m.bon_id);

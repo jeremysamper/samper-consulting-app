@@ -70,7 +70,7 @@ export default function FenetreExportFiduciaire({
 
   const exporterCsv = () => {
     telechargerFichier(csvFiduciaire(lignes()), nomFichierExport(debut, fin, 'csv'), 'text/csv;charset=utf-8');
-    notifyLegacy('Fichier CSV téléchargé.', 'success');
+    notifyLegacy('Le fichier CSV a été téléchargé.', 'success');
   };
   const exporterExcel = () => {
     telechargerFichier(xlsxFiduciaire(lignes(), titreExport(debut, fin)), nomFichierExport(debut, fin, 'xlsx'), MIME_XLSX);
@@ -87,7 +87,7 @@ export default function FenetreExportFiduciaire({
       telechargerFichier(octets, nomFichierExport(debut, fin, 'zip'), 'application/zip');
       notifyLegacy(erreurs.length
         ? 'Dossier des pièces téléchargé ; des pièces manquent, voir erreurs.txt dans le dossier.'
-        : 'Dossier des pièces téléchargé.', erreurs.length ? 'warning' : 'success');
+        : 'Votre dossier des pièces a été téléchargé.', erreurs.length ? 'warning' : 'success');
     } catch (err) {
       if (err?.name !== 'AbortError') notifyLegacy('Dossier des pièces non constitué. ' + messageErreur(err, 'pièces des achats'), 'error');
     } finally {
@@ -130,7 +130,7 @@ export default function FenetreExportFiduciaire({
         </div>
       )}
       {!valide ? <p className="phrase">Choisissez deux dates, la première avant la seconde.</p>
-        : factures.length === 0 ? <p className="phrase">Aucune facture d’achat sur cette période.</p>
+        : factures.length === 0 ? <p className="phrase">Vous n’avez aucune facture d’achat sur cette période.</p>
           : <p className="phrase"><span data-no-translate="">{factures.length}</span> <span>{factures.length > 1 ? 'factures d’achat' : 'facture d’achat'}</span>, <span>{intervalleLong(debut, fin)}</span>.</p>}
       {valide && nbAVerifier > 0 && (
         <div className="bandeau-alerte">

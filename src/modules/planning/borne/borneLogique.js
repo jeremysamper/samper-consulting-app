@@ -14,14 +14,14 @@ export const LONGUEUR_CODE = 4;
 
 // Le message que montre l'app quand le pointage se fait à la borne. C'est le
 // même texte que la base renvoie (raise exception ... hint 'borne_seulement').
-export const MESSAGE_BORNE = "Le pointage se fait à la borne de l'établissement.";
+export const MESSAGE_BORNE = "Vous pouvez pointer sur la borne de votre établissement.";
 
 // Refus de la base pour cause de borne seulement (pointer_arrivee,
 // pointer_depart, pointer_hors_planning, pointer_offline).
 export function estRefusBorne(err) {
   if (!err) return false;
   if (err.hint === 'borne_seulement') return true;
-  return /borne de l.établissement/.test(String(err.message || err));
+  return /borne de (l.|votre )établissement/.test(String(err.message || err));
 }
 
 // ── Pavé ─────────────────────────────────────────────────────────────────────
@@ -61,7 +61,7 @@ const minutes = (secondes) => Math.max(1, Math.ceil(Number(secondes || 0) / 60))
 //   oublier vrai quand la borne n'est plus reconnue (jeton à effacer)
 export function lireReponse(r) {
   if (!r || typeof r !== 'object') {
-    return { ton: 'erreur', titre: 'Pointage non enregistré', detail: 'Réessayez dans un instant.' };
+    return { ton: 'erreur', titre: 'Nous n’avons pas pu enregistrer le pointage.', detail: 'Réessayez dans un instant.' };
   }
   const nom = nomComplet(r);
   const heure = typeof r.heure === 'string' ? r.heure : '';
@@ -83,29 +83,29 @@ export function lireReponse(r) {
     case 'code_faux': {
       const n = Number(r.restants);
       return Number.isFinite(n) && n > 0
-        ? { ton: 'erreur', titre: 'Code incorrect', detail: 'Essais restants avant une pause :', valeur: String(n) }
-        : { ton: 'erreur', titre: 'Code incorrect', detail: 'La borne attend maintenant quelques minutes.' };
+        ? { ton: 'erreur', titre: 'Nous n’avons pas reconnu ce code.', detail: 'Essais restants avant une pause :', valeur: String(n) }
+        : { ton: 'erreur', titre: 'Nous n’avons pas reconnu ce code.', detail: 'La borne attend maintenant quelques minutes.' };
     }
     case 'bloque':
       return Number(r.secondes) > 0
         ? { ton: 'erreur', titre: "Trop d'essais avec votre code", detail: 'Réessayez dans', valeur: `${minutes(r.secondes)} min` }
-        : { ton: 'erreur', titre: "Trop d'essais avec votre code", detail: 'Choisissez un nouveau code dans Mon compte, ou demandez un code d\'invitation à votre responsable.' };
+        : { ton: 'erreur', titre: "Trop d'essais avec votre code", detail: 'Choisissez un nouveau code dans Réglages › Mon compte, ou demandez une invitation à votre responsable.' };
     case 'sans_code':
-      return { ton: 'info', titre: 'Pas encore de code PIN', detail: "Choisissez-le dans l'app, dans Mon compte, ou demandez un code d'invitation à votre responsable." };
+      return { ton: 'info', titre: 'Pas encore de code PIN', detail: 'Choisissez votre code dans Réglages › Mon compte, ou demandez une invitation à votre responsable.' };
     case 'personne_refusee':
-      return { ton: 'erreur', titre: 'Pointage non enregistré', detail: "Ce compte n'est plus affiché sur cette borne. Prévenez la direction." };
+      return { ton: 'erreur', titre: 'Nous n’avons pas pu enregistrer le pointage.', detail: 'Ce compte n’est plus affiché sur cette borne. Prévenez la direction.' };
     case 'attente':
       return { ton: 'erreur', titre: "Trop d'essais", detail: 'Réessayez dans', valeur: `${minutes(r.secondes)} min`, attenteSecondes: Number(r.secondes) || 300 };
     case 'revoquee':
-      return { ton: 'erreur', titre: 'Borne révoquée', detail: "Demandez à la direction de déclarer à nouveau l'appareil.", oublier: true };
+      return { ton: 'erreur', titre: 'Borne révoquée', detail: "Demandez à la direction de déclarer à nouveau l’appareil.", oublier: true };
     case 'borne_inconnue':
-      return { ton: 'erreur', titre: "Borne non reconnue", detail: "Demandez à la direction de déclarer à nouveau l'appareil.", oublier: true };
+      return { ton: 'erreur', titre: "Borne non reconnue", detail: "Demandez à la direction de déclarer à nouveau l’appareil.", oublier: true };
     case 'hors_fenetre':
       return { ton: 'erreur', titre: 'Pointage trop ancien', detail: 'Il ne peut plus être enregistré. Prévenez la direction.' };
     case 'hors_ligne':
       return { ton: 'info', titre: 'Pointage gardé sur la borne', detail: 'Il partira dès le retour du réseau.' };
     default:
-      return { ton: 'erreur', titre: 'Pointage non enregistré', detail: 'Réessayez dans un instant.' };
+      return { ton: 'erreur', titre: 'Nous n’avons pas pu enregistrer le pointage.', detail: 'Réessayez dans un instant.' };
   }
 }
 

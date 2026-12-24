@@ -485,7 +485,7 @@ const Factures = ({ user, etablissement }) => {
   const envoyerParBrevo = async () => {
     if (!emailDraft?.documentId || envoiEnCours) return;
     if (!String(emailDraft.to || '').trim()) {
-      notifyLegacy('Indiquez le destinataire avant d\'envoyer.', 'warning');
+      notifyLegacy('Indiquez le destinataire avant d’envoyer.', 'warning');
       return;
     }
     setEnvoiEnCours(true);
@@ -509,7 +509,7 @@ const Factures = ({ user, etablissement }) => {
   // ═══ Génération du PDF ═══
   const generatePDF = async (sendToDocs) => {
     if (!form.montant || isNaN(parseFloat(form.montant))) {
-      alertLegacy('Le montant doit être un nombre.');
+      alertLegacy('Saisissez le montant en chiffres.');
       return;
     }
 
@@ -518,7 +518,7 @@ const Factures = ({ user, etablissement }) => {
     // sans QR : bloquer une facturation pour un NPA manquant serait pire.
     if (donneesQr && !qrPret) {
       const suite = confirmLegacy(
-        `La QR-facture ne peut pas être générée :\n\n- ${erreursQr.join('\n- ')}\n\nÉmettre la facture sans le récépissé de paiement ?`
+        `Création de la QR-facture impossible.\n\n- ${erreursQr.join('\n- ')}\n\nÉmettre la facture sans récépissé de paiement ?`
       );
       if (!suite) return;
     }
@@ -545,7 +545,7 @@ const Factures = ({ user, etablissement }) => {
         }
       } else {
         // Mode "Télécharger directement"
-        if (!pdfUtils?.exportElementToPdf) throw new Error('Export PDF indisponible.');
+        if (!pdfUtils?.exportElementToPdf) throw new Error('L’export PDF n’est pas disponible pour le moment.');
         await pdfUtils.exportElementToPdf('facture-print', fileName, {
           etablissement,
           title: `Facture ${form.numero}`,
@@ -558,7 +558,7 @@ const Factures = ({ user, etablissement }) => {
       }
     } catch (err) {
       console.error('[Factures]', err);
-      notifyLegacy('Erreur génération facture : ' + err.message, 'error');
+      notifyLegacy(`Nous n’avons pas pu créer votre facture. ${err.message}`, 'error');
     } finally {
       setBusy(false);
     }
@@ -572,7 +572,7 @@ const Factures = ({ user, etablissement }) => {
     const targetEtabId = selectedEtabId || etabId;
 
     // 1. Générer le PDF en mémoire (Blob)
-    if (!pdfUtils?.elementToBlobPDF) throw new Error('Export PDF indisponible.');
+    if (!pdfUtils?.elementToBlobPDF) throw new Error('L’export PDF n’est pas disponible pour le moment.');
     const blob = await pdfUtils.elementToBlobPDF('facture-print', {
       etablissement,
       title: `Facture ${form.numero}`,
@@ -686,7 +686,7 @@ const Factures = ({ user, etablissement }) => {
     return (
       <div style={{ padding: 40, textAlign: 'center' }}>
         <div style={{ fontSize: 'var(--t3)', fontWeight: 'var(--g3)', marginTop: 10 }}>Accès consultant uniquement</div>
-        <div style={{ fontSize: 'var(--t2)', color: 'var(--text2)', marginTop: 6 }}>Le module Factures est réservé au consultant.</div>
+        <div style={{ fontSize: 'var(--t2)', color: 'var(--text2)', marginTop: 6 }}>Seul le consultant a accès au module Factures.</div>
       </div>
     );
   }
@@ -804,7 +804,7 @@ const Factures = ({ user, etablissement }) => {
               <Rangee
                 titre="QR-facture"
                 detail={!donneesQr
-                  ? "Le PDF sort sans section de paiement. Le client saisit l'IBAN à la main."
+                  ? "Le PDF sort sans section de paiement. Le client saisit l’IBAN à la main."
                   : 'Le récépissé et la section de paiement sont ajoutés au bas de la page.'}
                 droite={!donneesQr ? <Etat>Désactivée</Etat> : <Etat ton={qrPret ? 'success' : 'warning'}>{qrPret ? 'Conforme' : 'À compléter'}</Etat>}
               />
@@ -836,10 +836,10 @@ const Factures = ({ user, etablissement }) => {
               <Rangee
                 titre="Message au client"
                 detail={!emailEnabled
-                  ? "Aucun message n'est proposé après l'envoi dans Documents."
+                  ? "Aucun message ne vous sera proposé après l’envoi dans Documents."
                   : envoiBrevo?.configure
-                    ? "Après l'envoi dans Documents, un message déjà rempli s'ouvre, facture jointe."
-                    : "Après l'envoi dans Documents, un brouillon déjà rempli s'ouvre dans Gmail."}
+                    ? "Après l’envoi dans Documents, un message prérempli vous attend avec la facture jointe."
+                    : "Après l’envoi dans Documents, vous retrouverez un brouillon déjà rempli dans Gmail."}
                 geste={<Interrupteur checked={emailEnabled} onChange={() => setEmailEnabled(!emailEnabled)} label="Message au client" />}
               />
               <div className="fac-suite">
@@ -862,7 +862,7 @@ const Factures = ({ user, etablissement }) => {
                     {donneesQr.montant != null ? `${donneesQr.devise} ${montantLisible(donneesQr.montant)}` : 'Montant laissé libre'}
                   </div>
                   <p className="phrase" style={{ paddingBlock: 0 }}>
-                    Scannez ce code avec votre application bancaire pour vérifier la facture avant l&apos;envoi.
+                    Scannez ce code avec votre application bancaire pour vérifier la facture avant l’envoi.
                   </p>
                 </div>
               </div>
@@ -920,7 +920,7 @@ const Factures = ({ user, etablissement }) => {
                 </div>
                 {!emailDraft.to && (
                   <p className="fac-large" style={{ ...encadreStyle('alerte'), margin: 0 }}>
-                    Aucune adresse e-mail. Écrivez-la ci-dessus ou dans la fiche de l&apos;établissement.
+                    Il manque l’adresse e-mail. Vous pouvez la saisir ci-dessus ou dans la fiche de l’établissement.
                   </p>
                 )}
                 <div className="fac-large">
@@ -965,7 +965,7 @@ const Factures = ({ user, etablissement }) => {
                           setAttachmentSaved(true);
                           notifyLegacy('PDF téléchargé, glissez-le dans la fenêtre Gmail.', 'success');
                         } else {
-                          notifyLegacy('Téléchargement impossible. Récupérez le PDF dans Documents.', 'error');
+                          notifyLegacy('Nous n’avons pas pu télécharger le fichier. Récupérez le PDF dans Documents.', 'error');
                         }
                       }}
                     >
@@ -975,7 +975,7 @@ const Factures = ({ user, etablissement }) => {
                 </div>
                 <div style={{ marginTop: 6, lineHeight: 1.5 }}>
                   {envoiDirect
-                    ? <><span>La facture part jointe au message, depuis l'adresse</span> <span data-no-translate="">{envoiBrevo.expediteur || 'Brevo'}</span>.</>
+                    ? <><span>La facture part jointe au message, depuis l’adresse</span> <span data-no-translate="">{envoiBrevo.expediteur || 'Brevo'}</span>.</>
                     : attachmentSaved
                       ? "PDF téléchargé. Glissez-le dans la fenêtre Gmail."
                       : 'Facture classée dans Documents. Téléchargez-la ici pour la joindre.'}
@@ -987,7 +987,7 @@ const Factures = ({ user, etablissement }) => {
               {envoiDirect ? (
                 <>
                   <Btn
-                    title="Ouvrir le message en brouillon Gmail plutôt que de l'envoyer d'ici"
+                    title="Ouvrir le message en brouillon Gmail plutôt que de l’envoyer d’ici"
                     onClick={() => {
                       const win = browserWindow?.open(buildGmailUrl(emailDraft), '_blank', 'noopener,noreferrer');
                       if (!win) notifyLegacy('Gmail a été bloqué par le navigateur. Autorisez les fenêtres pop-up pour ce site.', 'warning');
@@ -1003,14 +1003,14 @@ const Factures = ({ user, etablissement }) => {
                 <>
                   {/* Copier dans le presse-papiers (secours si Gmail n'est pas le client utilisé) */}
                   <Btn
-                    title="Copier l'objet et le message"
+                    title="Copier l’objet et le message"
                     onClick={() => {
                       const txt = `Objet : ${emailDraft.subject}\n\n${emailDraft.body}`;
                       const clipboard = browserWindow?.navigator?.clipboard;
                       if (clipboard?.writeText) {
                         clipboard.writeText(txt)
                           .then(() => notifyLegacy('Message copié dans le presse-papiers.', 'success'))
-                          .catch(() => notifyLegacy('Impossible de copier. Sélectionnez le texte manuellement.', 'error'));
+                          .catch(() => notifyLegacy('La copie automatique n’a pas fonctionné. Vous pouvez sélectionner le texte et le copier vous-même.', 'error'));
                       } else {
                         notifyLegacy('Presse-papiers non disponible. Sélectionnez le texte manuellement.', 'warning');
                       }
@@ -1024,7 +1024,7 @@ const Factures = ({ user, etablissement }) => {
                     title="Ouvrir dans la messagerie de cet ordinateur"
                     onClick={() => {
                       const url = buildMailtoUrl(emailDraft);
-                      if (url.length > 2000 && !confirmLegacy('Le message est long : certaines messageries vont le couper. Continuer quand même ?')) return;
+                      if (url.length > 2000 && !confirmLegacy('Le message est long : certaines messageries vont le couper. Voulez-vous continuer quand même ?')) return;
                       if (browserWindow) browserWindow.location.href = url;
                     }}
                   >
@@ -1035,7 +1035,7 @@ const Factures = ({ user, etablissement }) => {
                   <Btn
                     variant="primary"
                     onClick={() => {
-                      if (!emailDraft.to && !confirmLegacy('Aucune adresse e-mail. Ouvrir quand même Gmail (vous la saisirez dans le brouillon) ?')) return;
+                      if (!emailDraft.to && !confirmLegacy('Vous n’avez pas indiqué d’adresse e-mail. Voulez-vous ouvrir Gmail et la saisir dans le brouillon ?')) return;
                       const url = buildGmailUrl(emailDraft);
                       const win = browserWindow?.open(url, '_blank', 'noopener,noreferrer');
                       if (!win) {
@@ -1162,7 +1162,7 @@ const FactureRender = ({ form, etablissement, textes }) => {
           </tr>
           <tr><td style={fr.detailLabel}>Échéance paiement :</td><td style={fr.detailVal}>{formatDateFr(form.dateEcheance)}</td></tr>
           {t.adresseEmission && (
-            <tr><td style={fr.detailLabel}>Adresse d'émission :</td><td style={fr.detailVal} data-no-translate="">{t.adresseEmission}</td></tr>
+            <tr><td style={fr.detailLabel}>Adresse d’émission :</td><td style={fr.detailVal} data-no-translate="">{t.adresseEmission}</td></tr>
           )}
         </tbody>
       </table>

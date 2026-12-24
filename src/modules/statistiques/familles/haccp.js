@@ -14,7 +14,7 @@ const sauf = (p, f) => (p.vide ? null : f(p));
 export const familleHaccp = {
   id: 'haccp',
   libelle: 'HACCP',
-  journee: 'la date du relevé',
+  journee: 'Le calcul retient la date du relevé.',
   calculer(donnees, tranches) {
     return serieHaccp(donnees.releves, tranches).map((p) => ({ ...p, zones: donnees.zones || [] }));
   },
@@ -22,17 +22,17 @@ export const familleHaccp = {
     {
       id: 'haccp.releves', libelle: 'Relevés de température', unite: 'nombre', nature: 'flux',
       valeur: (p) => sauf(p, (x) => x.releves),
-      phrase: 'Nombre de relevés de température enregistrés, toutes zones.',
+      phrase: 'Voyez combien de relevés de température vous avez enregistrés dans l’ensemble des zones.',
     },
     {
       id: 'haccp.anomalies', libelle: 'Relevés hors plage', unite: 'nombre', nature: 'flux',
       valeur: (p) => sauf(p, (x) => x.anomalies),
-      phrase: 'Relevés en dehors de la plage prévue pour la zone.',
+      phrase: 'Repérez les relevés en dehors des limites prévues pour leur zone.',
     },
     {
       id: 'haccp.conformite', libelle: 'Taux de conformité', unite: 'pct', nature: 'taux',
       valeur: (p) => p.taux,
-      phrase: 'Relevés conformes divisés par tous les relevés.',
+      phrase: 'Divisez le nombre de relevés conformes par le nombre total de relevés.',
     },
     {
       id: 'haccp.temperature', libelle: 'Température d\'une zone', unite: 'temp', nature: 'stock',
@@ -47,7 +47,7 @@ export const familleHaccp = {
         },
       },
       valeur: (p, zone) => p.parZone?.[zone]?.valeur ?? null,
-      phrase: 'Dernière température relevée dans la zone choisie.',
+      phrase: 'Retrouvez la dernière température relevée dans la zone que vous avez choisie.',
     },
   ],
 };

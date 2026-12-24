@@ -50,7 +50,7 @@ const texteAllergies = (p) => `${p.nom} : ${[...p.ids.map((id) => libelleAllerge
 const MANQUES = {
   non_renseigne: 'Allergies non renseignées. Demandez à la réception.',
   a_preciser: 'Allergies déclarées, pas encore écrites. Demandez à la réception.',
-  refus: 'Le client n\'a pas souhaité répondre sur ses allergies.',
+  refus: 'Le client n’a pas souhaité répondre sur ses allergies.',
 };
 const cleCarte = (etabId) => `sc_recap_carte_${etabId || ''}`;
 // « 5 adultes et 2 enfants », « 5 adultes » quand il n'y a pas d'enfant.
@@ -111,7 +111,7 @@ function LigneChambre({ l }) {
         )}
         {l.etatAllergies === 'aucune' && <span style={h.detail}>Aucune allergie déclarée</span>}
         {lecture === 'lu' && <span style={{ ...h.detail, color: 'var(--success-text)' }} data-recap-lecture="lu">Lu par la cuisine</span>}
-        {lecture === 'non_lu' && <span style={{ ...h.detail, color: 'var(--warning-text)', fontWeight: 'var(--g2)' }} data-recap-lecture="non_lu">Pas encore lu par la cuisine</span>}
+        {lecture === 'non_lu' && <span style={{ ...h.detail, color: 'var(--warning-text)', fontWeight: 'var(--g2)' }} data-recap-lecture="non_lu">La cuisine n’a pas encore pris connaissance de ces informations.</span>}
         <VigilancesCourtes vigilances={l.vigilances} max={4} />
         {l.regimes.length > 0 && <span style={{ ...h.detail, color: 'var(--text)' }}>{l.regimes.map((id) => REGIMES_LABELS[id]).join(', ')}</span>}
         {l.preferences && <span style={h.detail} data-no-translate>{l.preferences}</span>}
@@ -126,11 +126,11 @@ function LigneChambre({ l }) {
 // « 2 plats de la carte le contiennent : Satay, Pad thaï ».
 const platsDe = (croisement, id) => {
   const noms = croisement.parAllergene.get(id) || [];
-  if (!noms.length) return 'Aucun plat de la carte ne le contient';
+  if (!noms.length) return 'Aucun plat de votre carte ne contient cet ingrédient.';
   return `${pluriel(noms.length, 'plat de la carte le contient', 'plats de la carte le contiennent')} : ${noms.join(', ')}`;
 };
 function PlatsDeLaCarte({ noms }) {
-  if (!noms.length) return <span style={st.plats}>Aucun plat de la carte ne le contient.</span>;
+  if (!noms.length) return <span style={st.plats}>Aucun plat de votre carte ne contient cet ingrédient.</span>;
   const vus = noms.slice(0, 5);
   return (
     <span style={st.plats} data-recap-plats="">
@@ -183,7 +183,7 @@ export default function RecapCuisine({ sejours, chambres, hotes, occupants, lien
     const res = await confirmerLectures(etabId, aConfirmer, pole, user.id);
     setConfirmation(false);
     if (res.error) { notify(res.error, 'error'); return; }
-    notify(res.n > 1 ? 'Lecture des allergies confirmée.' : 'Lecture de l\'allergie confirmée.', 'success');
+    notify(res.n > 1 ? 'La lecture des allergies a été confirmée.' : 'La lecture de l’allergie a été confirmée.', 'success');
     if (viaRpc) rpc.reload(); else lecturesRepli.reload();
   };
 
@@ -270,7 +270,7 @@ export default function RecapCuisine({ sejours, chambres, hotes, occupants, lien
       </div>
 
       {chargement && <Vide>Chargement…</Vide>}
-      {erreur && <Vide>Les séjours n'ont pas pu être lus. Nouvel essai en cours…</Vide>}
+      {erreur && <Vide>Nous n’avons pas pu récupérer les séjours. Nouvel essai en cours…</Vide>}
 
       {!chargement && !erreur && (
         <>
@@ -334,7 +334,7 @@ export default function RecapCuisine({ sejours, chambres, hotes, occupants, lien
               </CarteHotel>
 
               <CarteHotel titre="Régimes et préférences">
-                {!recap.regimes.length && !recap.occasions.length && !recap.vip.length && <div style={h.detail}>Aucun régime ni occasion noté pour ce repas.</div>}
+                {!recap.regimes.length && !recap.occasions.length && !recap.vip.length && <div style={h.detail}>Aucun régime ni aucune occasion particulière n’ont été précisés pour ce repas.</div>}
                 {recap.regimes.map((r) => (
                   <div key={r.id} style={st.ligneCle}>
                     <span style={st.cle}>{r.label}</span>
@@ -363,7 +363,7 @@ export default function RecapCuisine({ sejours, chambres, hotes, occupants, lien
             </GroupeListe>
           )}
 
-          <p style={st.mention}>Ne remplace pas le contrôle des allergènes au passe. « Lu par la cuisine » confirme la lecture seulement. Signalez toute erreur à la réception.</p>
+          <p style={st.mention}>« Lu par la cuisine » confirme la lecture. Vérifiez toujours les allergènes au passe. Signalez toute erreur à la réception.</p>
         </>
       )}
     </div></div>

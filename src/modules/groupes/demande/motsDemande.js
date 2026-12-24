@@ -81,7 +81,7 @@ export const OCCASIONS = [
   { motif: /\brepas de deuil\b|\bdeuil\b|\bobseques\b|\bfunerailles\b|\benterrement\b|\bensevelissement\b|\bleidmahl\b|\btrauerfeier\b|\bfuneral\b/g, nom: 'Repas de deuil' },
   { motif: /\bfiancailles\b|\bverlobung\b/g, nom: 'Fiançailles' },
   { motif: /\bdepart a la retraite\b|\bpensionierung\b|\bretirement\b/g, nom: 'Départ à la retraite' },
-  { motif: /\b(?:souper|repas|fete|diner) de noel\b|\b(?:souper|repas|fete) de fin d'annee\b|\bweihnachtsessen\b|\bchristmas (?:party|dinner|lunch)\b/g, nom: "Repas de fin d'année" },
+  { motif: /\b(?:souper|repas|fete|diner) de noel\b|\b(?:souper|repas|fete) de fin d'annee\b|\bweihnachtsessen\b|\bchristmas (?:party|dinner|lunch)\b/g, nom: "Repas de fin d’année" },
   { motif: /\bcontemporains\b/g, nom: 'Contemporains' },
   { motif: /\b(?:souper|repas|sortie|fete|diner) d'entreprise\b|\bfirmenessen\b|\bfirmenfeier\b|\bcompany dinner\b|\bcena aziendale\b/g, nom: "Repas d'entreprise" },
   { motif: /\brepas de classe\b|\bretrouvailles\b|\bklassentreffen\b/g, nom: 'Retrouvailles' },

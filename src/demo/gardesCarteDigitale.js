@@ -62,7 +62,7 @@ export function donneesCarteDigitaleDemo({ etab, jour, instant, cartes, plats, c
   ] }] });
   // Brouillon : la carte d'hiver qu'on prépare.
   const brouillon = copieContenu(base);
-  brouillon.volets = brouillon.volets.slice(0, 1).map((v) => ({ ...v, titre: 'Carte d\'hiver' }));
+  brouillon.volets = brouillon.volets.slice(0, 1).map((v) => ({ ...v, titre: 'Carte d’hiver' }));
 
   const ligne = (id, titre, contenu, le, cree, par = 'demo-patron', restaureeDe = null) => ({
     id, etablissement_id: etab, titre, contenu, mise_en_ligne_le: le, restauree_de: restaureeDe,
@@ -72,7 +72,7 @@ export function donneesCarteDigitaleDemo({ etab, jour, instant, cartes, plats, c
     ligne('d16c0000-0000-4000-8000-000000000001', 'Carte d\'été', archive, instant(jour(-110), '08:00'), instant(jour(-112), '17:30')),
     ligne('d16c0000-0000-4000-8000-000000000002', 'Carte d\'automne', base, instant(jour(-50), '08:00'), instant(jour(-52), '16:10'), 'demo-chef'),
     ligne('d16c0000-0000-4000-8000-000000000003', 'Carte d\'automne et fêtes', programmee, instant(jour(10), '06:00'), instant(jour(-2), '15:45')),
-    ligne('d16c0000-0000-4000-8000-000000000004', 'Carte d\'hiver', brouillon, null, instant(jour(-1), '10:05'), 'demo-chef'),
+    ligne('d16c0000-0000-4000-8000-000000000004', 'Carte d’hiver', brouillon, null, instant(jour(-1), '10:05'), 'demo-chef'),
   ];
   const articles = base.volets.flatMap((v) => v.rubriques.flatMap((r) => r.articles));
   const etats = [];

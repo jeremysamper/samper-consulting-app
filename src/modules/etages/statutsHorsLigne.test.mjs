@@ -119,7 +119,7 @@ test('rejeu : un refus retire et prévient, une erreur inconnue compte une tenta
   assert.deepEqual(bilan, { envoyes: 0, ignores: 0, refuses: 1, restants: 1 });
   assert.deepEqual([...f.m.keys()], ['b']);
   assert.equal(f.m.get('b').attempts, 1);
-  assert.deepEqual(avis, ['Chambre 12 : le changement fait hors ligne n\'a pas été enregistré. Refaites-le.']);
+  assert.deepEqual(avis, ['Chambre 12 : le changement fait hors ligne n’a pas été enregistré. Refaites-le.']);
 });
 
 test('libellé du bandeau', () => {

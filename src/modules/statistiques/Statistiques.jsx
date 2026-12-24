@@ -239,11 +239,11 @@ function CarteGraphique({
         <p key={p.id}><strong style={{ fontWeight: 'var(--g3)' }}>{p.libelle}</strong> : <span>{p.phrase}</span></p>
       ))}
       {composition.journees.length > 1 ? <p><span>Ces mesures ne comptent pas la même journée :</span> {composition.journees.map((j, i) => <span key={j}>{i ? ', ' : ''}<span>{j}</span></span>)}.</p> : null}
-      {composition.type === 'empile' ? <p>Barres empilées de bas en haut, dans l&apos;ordre de la légende.</p> : null}
+      {composition.type === 'empile' ? <p>Barres empilées de bas en haut, dans l’ordre de la légende.</p> : null}
       {composition.nonTracees > 0 ? <p><span>Catégories non tracées :</span> <span data-no-translate>{composition.nonTracees}</span>. <span>Six séries au plus par graphique.</span></p> : null}
       {composition.ventilation && libelleComparaison ? <p>La comparaison est dans le tableau, sur toute la période.</p> : null}
       {coupees ? <p>La première ou la dernière barre peut compter moins de jours.</p> : null}
-      {etat ? <p>Valeurs d&apos;aujourd&apos;hui, aux prix et aux coûts actuels.</p> : null}
+      {etat ? <p>Valeurs d’aujourd’hui, aux prix et aux coûts actuels.</p> : null}
     </>
   ) : null;
   return (
@@ -324,12 +324,12 @@ function CarteGraphique({
                   <div key={p.id}><strong style={{ fontWeight: 'var(--g3)' }}>{p.libelle}</strong> : <span>{p.phrase}</span></div>
                 ))}
                 {composition.journees.length > 1 ? <div data-stat-journees=""><span>Ces mesures ne comptent pas la même journée :</span> {composition.journees.map((j, i) => <span key={j}>{i ? ', ' : ''}<span>{j}</span></span>)}.</div> : null}
-                {composition.type === 'empile' ? <div>Barres empilées de bas en haut, dans l&apos;ordre de la légende.</div> : null}
+                {composition.type === 'empile' ? <div>Barres empilées de bas en haut, dans l’ordre de la légende.</div> : null}
                 {composition.nonTracees > 0 ? <div data-stat-non-tracees=""><span>Catégories non tracées :</span> <span data-no-translate>{composition.nonTracees}</span>. <span>Six séries au plus par graphique.</span></div> : null}
                 {composition.ventilation && libelleComparaison ? <div>La comparaison est dans le tableau, sur toute la période.</div> : null}
                 {coupees ? <div>La première ou la dernière barre peut compter moins de jours.</div> : null}
-                {etat ? <div data-stat-etat="">Valeurs d&apos;aujourd&apos;hui, aux prix et aux coûts actuels.</div> : null}
-                {etat && libelleComparaison ? <div>La comparaison est sans objet pour une valeur d'aujourd'hui.</div> : null}
+                {etat ? <div data-stat-etat="">Valeurs d’aujourd’hui, aux prix et aux coûts actuels.</div> : null}
+                {etat && libelleComparaison ? <div>La comparaison est sans objet pour une valeur d’aujourd’hui.</div> : null}
               </div>
               {tableauDedans ? <TableauValeurs tableau={tableau} libelleComparaison={etat ? '' : libelleComparaison} /> : null}
               {tableauDedans && !classement ? <ValeursEcran tableau={tableau} libelleComparaison={etat ? '' : libelleComparaison} etroit={compact} /> : null}
@@ -690,7 +690,7 @@ export default function Statistiques({ user, etablissement }) {
       sansTotal: !t.colonnes.some((c) => typeof c.total === 'number' && Number.isFinite(c.total)),
     }));
     const tableaux = [...compositions.map((c) => c.tableau).filter((t) => t.colonnes.length), ...denses];
-    if (!tableaux.length) { notify('Rien à exporter : cochez une mesure.', 'info'); return; }
+    if (!tableaux.length) { notify('Cochez au moins une mesure pour l’exporter.', 'info'); return; }
     try {
       telechargerTableaux(tableaux, {
         titre: `Statistiques, ${etablissement?.nom || ''}, ${bornesTranche(bornes)}`,
@@ -699,7 +699,7 @@ export default function Statistiques({ user, etablissement }) {
       });
     } catch (e) {
       console.error('[statistiques] export', e);
-      notify('Le fichier n\'a pas pu être produit. Réessayez.', 'error');
+      notify('Nous n’avons pas pu créer le fichier. Réessayez dans un instant.', 'error');
     }
   };
 
@@ -708,7 +708,7 @@ export default function Statistiques({ user, etablissement }) {
   // .no-print, remplace les listes par leur valeur et redéfinit les jetons en
   // hexadécimal (html2canvas ne lit pas oklch). Chargé au premier export.
   const exporterPdf = async () => {
-    if (!compositions.some((c) => c.tableau.colonnes.length)) { notify('Rien à exporter : cochez une mesure.', 'info'); return; }
+    if (!compositions.some((c) => c.tableau.colonnes.length)) { notify('Cochez au moins une mesure pour l’exporter.', 'info'); return; }
     setPdfEnCours(true);
     try {
       const { pdfUtils } = await import('../../services/pdf.js');
@@ -797,7 +797,7 @@ export default function Statistiques({ user, etablissement }) {
     <Filtres vue={vue} bornes={bornes} aujourdhui={aujourdhui} perimetres={perimetres} services={servicesResa} onVue={setVue} simple={!plusDeChoix} sansPeriode={etatPrincipal} />
   ) : null;
   const gestesEcran = vue ? [
-    { titre: plusDeChoix ? 'Masquer les autres filtres' : 'Afficher tous les filtres', detail: 'Le pas, le service, la ventilation et la forme du tracé.', Icone: SlidersHorizontal, onClick: () => setPlusDeChoix((v) => !v) },
+    { titre: plusDeChoix ? 'Masquer les autres filtres' : 'Afficher tous les filtres', detail: 'Choisissez l’intervalle, le service, la répartition des données et le type de graphique.', Icone: SlidersHorizontal, onClick: () => setPlusDeChoix((v) => !v) },
     peutAjouter ? { titre: 'Ajouter un graphique', Icone: ChartLine, onClick: () => setVue(ajouterGraphique(vue)) } : null,
     { titre: 'Vues enregistrées', Icone: Bookmark, onClick: () => setVuesOuvertes(true) },
   ] : [];
@@ -820,7 +820,7 @@ export default function Statistiques({ user, etablissement }) {
   const periodeChoisie = PERIODES.find((p) => p.id === vue?.periode.id);
   const datesPrincipales = (
     <p className="no-print stat-note">
-      {etatPrincipal ? <span>Aux prix et aux coûts d'aujourd'hui</span> : <Dates b={bornes} />}
+      {etatPrincipal ? <span>Aux prix et aux coûts d’aujourd’hui</span> : <Dates b={bornes} />}
       {bornesComp && !etatPrincipal ? <span style={{ display: 'block' }}><span>Comparaison :</span> <Dates b={bornesComp} /></span> : null}
     </p>
   );

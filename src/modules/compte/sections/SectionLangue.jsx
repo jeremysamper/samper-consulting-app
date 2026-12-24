@@ -10,7 +10,7 @@ import { Ligne, ui } from './reglagesUi.jsx';
 export default function SectionLangue({ etablissement }) {
   return (
     <div style={ui.liste}>
-      <Ligne colonne titre="Langue d'affichage" aide="« Original » affiche le français. La traduction ne modifie pas vos données.">
+      <Ligne colonne titre="Langue d’affichage" aide="« Original » affiche le français. La traduction ne modifie pas vos données.">
         <ChoixLangue etablissement={etablissement} />
       </Ligne>
     </div>

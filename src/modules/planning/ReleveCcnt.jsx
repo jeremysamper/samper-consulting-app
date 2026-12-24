@@ -137,7 +137,7 @@ export default function ReleveCcnt({
       <Fenetre id="planning-ccnt" titre="Générer un relevé CCNT" onClose={() => setShowCCNTModal(false)} largeur={560}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div style={encadreStyle('info')}>
-              Document conforme aux <strong>articles 15 &amp; 21 CCNT</strong> hôtellerie-restauration suisse. À signer <strong>chaque mois</strong> par le collaborateur et l'employeur, à conserver <strong>5 ans</strong>.
+              Document conforme aux <strong>articles 15 et 21 de la CCNT</strong> suisse de l’hôtellerie-restauration. Employeur et collaborateur signent <strong>chaque mois</strong>. À conserver <strong>5 ans</strong>.
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
               <div>
@@ -153,7 +153,7 @@ export default function ReleveCcnt({
               </div>
             </div>
             <div>
-              <label style={pls.fieldLabel}>Solde d'heures supp. reporté du mois précédent (h)</label>
+              <label style={pls.fieldLabel}>Solde d’heures supp. reporté du mois précédent (h)</label>
               <input type="number" step="0.25" style={pls.fieldInput} value={ccntSoldePrec} onChange={e => setCcntSoldePrec(parseFloat(e.target.value) || 0)} />
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
@@ -278,7 +278,7 @@ export default function ReleveCcnt({
             <table style={ccnt.tableInterne}>
               <tbody>
                 <tr>
-                  <td style={{ ...ccntCell, width: '50%' }}>Solde d'heures supp. reporté du mois précédent</td>
+                  <td style={{ ...ccntCell, width: '50%' }}>Solde d’heures supp. reporté du mois précédent</td>
                   <td style={{ ...ccntCell, ...ccnt.valeur }}>{data.soldePrec} h</td>
                 </tr>
                 <tr style={ccnt.ligneZebre}>
@@ -301,7 +301,7 @@ export default function ReleveCcnt({
           <div style={ccnt.bloc}>
             <div style={ccnt.titreBloc}>Attestation et signatures</div>
             <div style={{ marginBottom: 10, fontSize: 11, lineHeight: 1.5 }}>
-              Le/la soussigné(e) atteste avoir pris connaissance du présent décompte et confirme l'exactitude des heures enregistrées ci-dessus. Conformément à l'art. 21 ch. 4 CCNT, à défaut de signature mensuelle, les enregistrements personnels du collaborateur feront foi.
+              J’ai lu ce décompte et je confirme les heures indiquées. Selon l’art. 21 ch. 4 CCNT, sans signature mensuelle, les relevés personnels du collaborateur font foi.
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, marginTop: 14 }}>
               <div>
@@ -311,7 +311,7 @@ export default function ReleveCcnt({
               </div>
               <div>
                 <div style={ccnt.signatureLigne}></div>
-                <div style={{ ...ccnt.etiquette, marginTop: 5 }}>Signature et timbre de l'employeur</div>
+                <div style={{ ...ccnt.etiquette, marginTop: 5 }}>Signature et timbre de l’employeur</div>
                 <div style={{ fontSize: 11, marginTop: 8 }}>Date : _____________________</div>
               </div>
             </div>

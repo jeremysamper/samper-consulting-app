@@ -96,16 +96,16 @@ export default function AchatsPanel({
     try {
       await legacySB.db.upsertAchatsDocument(doc);
     } catch (err) {
-      notifyLegacy('Document non enregistré. ' + messageErreur(err, 'achats'), 'error');
+      notifyLegacy(`Nous n’avons pas pu enregistrer le document. ${messageErreur(err, 'achats')}`, 'error');
       reload();
     }
   };
 
   const supprimerDoc = async (doc) => {
-    if (!confirmLegacy(`Supprimer le document ${libelleType(doc.typeDocument).toLowerCase()} ${doc.numero || ''} de ${doc.fournisseurNom || 'fournisseur inconnu'} ?\nIl sort du calcul des achats et de la liste des factures.`)) return;
+    if (!confirmLegacy(`Voulez-vous supprimer le document ${[libelleType(doc.typeDocument).toLowerCase(), doc.numero, doc.fournisseurNom && `de ${doc.fournisseurNom}`].filter(Boolean).join(' ')} ?\n${doc.fournisseurNom ? '' : 'Nous n’avons pas reconnu ce fournisseur. '}Il sort du calcul des achats et de la liste des factures.`)) return;
     majDocs(liste => liste.filter(d => d.id !== doc.id));
     try { await legacySB.db.deleteAchatsDocument(doc.id); }
-    catch (err) { notifyLegacy('Suppression impossible. ' + messageErreur(err, 'achats'), 'error'); reload(); return; }
+    catch (err) { notifyLegacy(`Nous n’avons pas pu terminer la suppression. ${messageErreur(err, 'achats')}`, 'error'); reload(); return; }
     // Toujours tenté : la liste des photos a pu ne pas se charger.
     setAvecPieces(s => { const n = new Set(s); n.delete(doc.id); return n; });
     legacySB.db.removeAchatsPieces(etabId, doc.id).catch(err => console.error('[AchatsPanel pièces]', err));
@@ -122,7 +122,7 @@ export default function AchatsPanel({
 
   const appliquerPrix = async () => {
     if (!prixAMettreAJour.length) return;
-    if (!confirmLegacy(`Mettre à jour le prix de ${prixAMettreAJour.length} produit${prixAMettreAJour.length > 1 ? 's' : ''} de l'inventaire avec le dernier prix facturé ?\nLa valeur du stock sera recalculée.`)) return;
+    if (!confirmLegacy(`Appliquer le dernier prix facturé à ${prixAMettreAJour.length} produit${prixAMettreAJour.length > 1 ? 's' : ''} ?\nLa valeur du stock sera recalculée.`)) return;
     setBusy(true);
     try {
       const n = await onMajPrix(prixAMettreAJour.map(r => ({ cle: r.cle, prixUnit: r.prixFacture })));
@@ -131,7 +131,7 @@ export default function AchatsPanel({
   };
 
   // ─────────── Rendu ───────────
-  if (docs === null) return <p className="phrase">Chargement des documents…</p>;
+  if (docs === null) return <p className="phrase">Nous chargeons les documents…</p>;
   const surConsommation = vue === 'consommation';
   const peutMajPrix = canAppliquerPrix && prixAMettreAJour.length > 0;
 
@@ -149,13 +149,12 @@ export default function AchatsPanel({
     <div className="inv-ecran pile">
       {tableAbsente && (
         <p className="phrase" data-ton="warning" role="alert">
-          La table des documents d'achat n'existe pas encore sur la base : la migration
-          « 20260928_achats_documents » est à appliquer. En attendant, rien ne peut être enregistré ici.
+          Enregistrement indisponible. Demandez au support d’activer les documents d’achat avec la mise à jour « 20260928_achats_documents ».
         </p>
       )}
       {loadError && (
         <div className="bandeau-alerte" role="alert">
-          <span>Documents non lus. Le calcul peut être incomplet.</span>
+          <span>Nous n’avons pas pu récupérer les documents. Le calcul peut être incomplet.</span>
           <Btn onClick={reload}>Réessayer</Btn>
         </div>
       )}
@@ -164,7 +163,7 @@ export default function AchatsPanel({
       {/* Lot B, B6 : la période et la consommation attendent la validation de
           l'inventaire ; documents et lignes à rattacher restent. */}
       {surConsommation && !estValide && (
-        <p className="phrase">La consommation se calcule quand l'inventaire est validé.</p>
+        <p className="phrase">Jouanet calcule votre consommation dès que l’inventaire est validé.</p>
       )}
       {surConsommation && estValide && (
         <section className="groupe">
@@ -177,7 +176,7 @@ export default function AchatsPanel({
           <div className="ach-equation">
             <CarteRepere
               valeur={previousInv ? chf(calcul.stockDebut) : '-'} libelle="Stock de début"
-              detail={previousInv ? <><span>inventaire du</span> <N>{dateCH(previousInv.date)}</N></> : <span>aucun inventaire précédent</span>}
+              detail={previousInv ? <><span>inventaire du</span> <N>{dateCH(previousInv.date)}</N></> : <span>Vous n’avez aucun inventaire précédent.</span>}
             />
             <CarteRepere
               valeur={<><Signe>+</Signe> {chf(calcul.achatsTotal)}</>} libelle="Achats"
@@ -191,9 +190,9 @@ export default function AchatsPanel({
           </div>
           {(!previousInv || calcul.sansDebut || nonComptesFin > 0 || calcul.lignesARattacher > 0 || incoherents.length > 0 || docsSansDate.length > 0) && (
             <ul className="inv-avis">
-              {calcul.sansDebut && <li>Aucun inventaire précédent : le stock de départ compte pour 0 et la consommation est surestimée.</li>}
+              {calcul.sansDebut && <li>Vous n’avez pas d’inventaire précédent. Le calcul part donc d’un stock de 0 et surestime votre consommation.</li>}
               {nonComptesFin > 0 && <li><N>{nonComptesFin}</N> <span>{nonComptesFin > 1 ? 'produits non comptés à la fin : ils valent 0.' : 'produit non compté à la fin : il vaut 0.'}</span></li>}
-              {calcul.lignesARattacher > 0 && <li><N>CHF {chf(calcul.achatsNonRattaches)}</N> <span>d&apos;achats non rattachés à un produit. Ils comptent dans le total, pas dans le détail.</span></li>}
+              {calcul.lignesARattacher > 0 && <li><N>CHF {chf(calcul.achatsNonRattaches)}</N> <span>d’achats non rattachés à un produit. Ils comptent dans le total, pas dans le détail.</span></li>}
               {incoherents.length > 0 && <li><N>{incoherents.length}</N> <span>{incoherents.length > 1 ? 'produits ont' : 'produit a'} trop de stock à la fin. Document manquant ou comptage à revoir.</span></li>}
               {docsSansDate.length > 0 && <li><N>{docsSansDate.length}</N> <span>{docsSansDate.length > 1 ? 'documents sans date. Saisissez-la pour les compter.' : 'document sans date. Saisissez-la pour le compter.'}</span></li>}
             </ul>
@@ -230,7 +229,7 @@ export default function AchatsPanel({
             )}
           </div>
           {estValide && lignesTableau.length === 0 && (
-            <p className="phrase">Comptez l&apos;inventaire et importez les documents de la période.</p>
+            <p className="phrase">Comptez l’inventaire et importez les documents de la période.</p>
           )}
           {estValide && lignesTableau.length > 0 && (
             <div className="tableau">
@@ -288,7 +287,7 @@ export default function AchatsPanel({
           </div>
         </div>
         <div className="bandes">
-          {docsAffiches.length === 0 && <p>{tousDocs ? 'Aucun document.' : 'Aucun document daté dans cette période.'}</p>}
+          {docsAffiches.length === 0 && <p>{tousDocs ? 'Vous n’avez aucun document.' : 'Vous n’avez aucun document daté dans cette période.'}</p>}
           {docsAffiches.map(d => {
             const s = statuts.get(d.id);
             const horsPeriode = !dansPeriode(d.dateDocument, periode);
@@ -306,7 +305,7 @@ export default function AchatsPanel({
                       <span className="rangee-detail">
                         <span>{libelleType(d.typeDocument)}</span>{d.numero ? <> <N>n° {d.numero}</N></> : null}
                         {d.dateDocument ? <>, <N>{dateCH(d.dateDocument)}</N></> : null}
-                        , {nbLignes ? <><N>{nbLignes}</N> <span>{nbLignes > 1 ? 'lignes' : 'ligne'}</span></> : <span>aucune ligne lue</span>}
+                        {nbLignes ? ', ' : '. '}{nbLignes ? <><N>{nbLignes}</N> <span>{nbLignes > 1 ? 'lignes' : 'ligne'}</span></> : <span>Nous n’avons pu lire aucune ligne.</span>}
                       </span>
                       {nbLignes > 0 && Math.abs(ecartTotal) > 0.05 && (
                         <span style={{ color: 'var(--warning-text)' }}>
@@ -318,7 +317,7 @@ export default function AchatsPanel({
                       <N>CHF {chf(d.totalHT != null ? d.totalHT : somme)}</N>
                       <span className="rangee-detail">
                         <Etat ton={!d.dateDocument ? 'warning' : compte ? 'success' : 'neutre'}>
-                          {!d.dateDocument ? 'date manquante' : horsPeriode ? 'hors période' : s?.compte ? 'compté' : (s?.raison || 'non compté')}
+                          {!d.dateDocument ? 'Choisissez la date pour continuer.' : horsPeriode ? 'hors période' : s?.compte ? 'compté' : (s?.raison || 'non compté')}
                         </Etat>
                       </span>
                     </span>
@@ -378,7 +377,7 @@ export default function AchatsPanel({
                         })}
                       </ul>
                     )}
-                    {!avecPieces.has(d.id) && <p>Aucune photo n'est gardée pour ce document.</p>}
+                    {!avecPieces.has(d.id) && <p>Aucune photo n’a été conservée pour ce document.</p>}
                     {d.nomFichier && <p data-no-translate="">{d.nomFichier}</p>}
                     <div className="module-actions">
                       {avecPieces.has(d.id) && <Btn onClick={() => setApercu(d)}>{libelleVoir(d)}</Btn>}
@@ -387,7 +386,7 @@ export default function AchatsPanel({
                       {/* Une facture réglée est une pièce comptable : la base refuse sa
                           suppression à qui n'a pas le droit de régler les factures. */}
                       {canModifierDocs && (d.regleLe && !canRegler
-                        ? <span className="rangee-detail">Suppression réservée à la direction.</span>
+                        ? <span className="rangee-detail">Seule la direction peut supprimer cet élément.</span>
                         : <Btn variant="danger" onClick={() => supprimerDoc(d)}>Supprimer</Btn>)}
                     </div>
                   </div>
@@ -397,7 +396,7 @@ export default function AchatsPanel({
           })}
         </div>
         <Precisions titre="Documents comptés">
-          <p>Par fournisseur : les factures, sinon les bons de livraison, sinon les bons de commande. Aucune livraison n&apos;est comptée deux fois.</p>
+          <p>Par fournisseur, priorité aux factures, puis aux bons de livraison, puis aux commandes. Chaque livraison compte une seule fois.</p>
         </Precisions>
       </section>}
 

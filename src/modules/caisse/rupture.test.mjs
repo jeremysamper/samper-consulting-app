@@ -124,10 +124,10 @@ test('produitsEnRupture compte les trois cas non vendables', () => {
 });
 
 test('phrases des refus du compteur (message de la base, code P0001)', () => {
-  assert.equal(messagePortions('caisse: il ne reste plus de portion de ce produit'), "Il n'en reste plus. Le produit passe en rupture.");
+  assert.equal(messagePortions('caisse: il ne reste plus de portion de ce produit'), 'Il n’en reste plus. Le produit passe en rupture.');
   assert.equal(messagePortions('caisse: il ne reste que 2 portions de ce produit'), 'Il ne reste que 2 portions.');
-  assert.equal(messagePortions('caisse: il ne reste que 1 portions de ce produit'), "Il ne reste qu'une portion.");
-  assert.equal(messagePortions("caisse: il ne reste qu'une portion de ce produit"), "Il ne reste qu'une portion.");
+  assert.equal(messagePortions('caisse: il ne reste que 1 portions de ce produit'), 'Il ne reste qu’une portion.');
+  assert.equal(messagePortions("caisse: il ne reste qu'une portion de ce produit"), 'Il ne reste qu’une portion.');
   assert.equal(messagePortions('caisse: ticket introuvable'), null);
   assert.equal(messagePortions(undefined), null);
 });

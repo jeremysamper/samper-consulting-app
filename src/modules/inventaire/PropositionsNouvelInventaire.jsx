@@ -33,8 +33,8 @@ export default function PropositionsNouvelInventaire({
       {zeros.length > 0 && (
         <div>
           <p className="phrase" style={{ color: 'var(--text)', paddingBlock: 0 }}>
-            <N>{zeros.length}</N> <span>{zeros.length > 1 ? 'produits sont à zéro aux deux derniers comptages.' : 'produit est à zéro aux deux derniers comptages.'}</span>
-            {' '}<span>{zeros.length > 1 ? 'Voulez-vous les retirer de ce comptage ?' : 'Voulez-vous le retirer de ce comptage ?'}</span>
+            <N>{zeros.length}</N> <span>{zeros.length > 1 ? 'produits étaient à zéro aux deux derniers comptages.' : 'produit était à zéro aux deux derniers comptages.'}</span>
+            {' '}<span>{zeros.length > 1 ? 'Les retirer de ce comptage ?' : 'Le retirer de ce comptage ?'}</span>
           </p>
           <div className="pile-tete">
             <SegmentedTabs size="sm" tabs={CHOIX_ZEROS} active={choixZeros} onChange={onChoixZeros} />
@@ -58,8 +58,8 @@ export default function PropositionsNouvelInventaire({
       {pieces.length > 0 && (
         <div>
           <p className="phrase" style={{ color: 'var(--text)', paddingBlock: 0 }}>
-            <N>{pieces.length}</N> <span>{pieces.length > 1 ? 'produits maison se comptent au poids.' : 'produit maison se compte au poids.'}</span>
-            {' '}<span>{pieces.length > 1 ? 'Les compter en pièces, une par portion ?' : 'Le compter en pièces, une par portion ?'}</span>
+            <span>Vous pesez</span> <N>{pieces.length}</N> <span>{pieces.length > 1 ? 'produits maison.' : 'produit maison.'}</span>
+            {' '}<span>{pieces.length > 1 ? 'Les compter à la pièce, à raison d’une pièce par portion ?' : 'Le compter à la pièce, à raison d’une pièce par portion ?'}</span>
           </p>
           <div className="pile-tete">
             <span className="rangee-detail" style={{ fontSize: 'var(--t2)' }}><N>{pieces.length - decochesPieces.length} / {pieces.length}</N> <span>en pièces</span></span>
@@ -83,7 +83,7 @@ export default function PropositionsNouvelInventaire({
                             <span data-no-translate>{nombre(converti.precedent)}</span>
                             {' '}<span>{Number(converti.precedent) < 2 ? 'pièce' : 'pièces'}</span>
                           </>
-                        ) : 'Pas de dernier comptage'}
+                        ) : 'C’est votre premier comptage. Vous n’avez pas encore de résultat à comparer.'}
                       </span>
                     </span>
                   </label>

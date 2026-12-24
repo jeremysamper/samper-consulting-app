@@ -10,7 +10,7 @@ import { Btn, encadreStyle } from '../../components/ui/index.jsx';
 export default function BandeauRemplacer({ onClick }) {
   return (
     <div style={s.bandeau} data-remplacer-entree="">
-      <span style={s.texte}>Absence imprévue : proposez ce service à l'équipe.</span>
+      <span style={s.texte}>Absence imprévue : proposez ce service à l’équipe.</span>
       <Btn onClick={onClick} style={s.bouton}>Remplacer</Btn>
     </div>
   );

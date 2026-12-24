@@ -53,7 +53,7 @@ export default function FenetreSalaire({ etabId, personne, mode, salaire, debutP
         ({ error } = await enregistrerSalaire(etabId, { ...nouveau, profileId: personne.userId }));
       }
       if (error) { notify(error, 'error'); return; }
-      notify('Salaire enregistré.', 'success');
+      notify('Le salaire a été enregistré.', 'success');
       onEnregistre?.();
       onClose();
     } finally {
@@ -65,7 +65,7 @@ export default function FenetreSalaire({ etabId, personne, mode, salaire, debutP
     <Fenetre
       id="compta-salaire"
       titre={<><span>Salaire de</span> <span data-no-translate>{personne.nom}</span></>}
-      sousTitre={mode === 'changer' ? 'L\'ancien salaire reste compté jusqu\'à la veille.' : null}
+      sousTitre={mode === 'changer' ? 'L’ancien salaire reste compté jusqu’à la veille.' : null}
       onClose={onClose}
       largeur={500}
       pied={(
@@ -89,7 +89,7 @@ export default function FenetreSalaire({ etabId, personne, mode, salaire, debutP
       <div style={st.bloc}>
         <label htmlFor="compta-salaire-montant" style={fs.label}>Montant brut (CHF)</label>
         <input id="compta-salaire-montant" style={{ ...fs.champ, fontFamily: 'var(--font-num)' }} inputMode="decimal" autoComplete="off" value={f.montant} onChange={e => set('montant', e.target.value)} />
-        <span style={fs.remarque}>Salaire brut du contrat. À l&apos;heure : vacances et jours fériés compris.</span>
+        <span style={fs.remarque}>Salaire brut du contrat. À l’heure : vacances et jours fériés compris.</span>
       </div>
       {f.mode === 'mensuel' && (
         <label style={st.case}>
@@ -105,7 +105,7 @@ export default function FenetreSalaire({ etabId, personne, mode, salaire, debutP
           <input id="compta-salaire-debut" type="date" style={fs.champ} value={f.debut} min={mode === 'changer' && salaire ? ajouterJours(salaire.debut, 1) : undefined} onChange={e => set('debut', e.target.value)} />
         </div>
         <div style={st.bloc}>
-          <label htmlFor="compta-salaire-fin" style={fs.label}>Jusqu'au (facultatif)</label>
+          <label htmlFor="compta-salaire-fin" style={fs.label}>Jusqu’au (facultatif)</label>
           <input id="compta-salaire-fin" type="date" style={fs.champ} value={f.fin} min={f.debut || undefined} onChange={e => set('fin', e.target.value)} />
         </div>
       </div>

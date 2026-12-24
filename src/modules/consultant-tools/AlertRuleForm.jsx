@@ -18,12 +18,12 @@ import { roles as ROLE_CONFIG } from '../moduleConfig.js';
 // alerte ne peut plus se déclencher. Elle reste ici pour lire une alerte créée
 // avant.
 const TYPES = [
-  { id: 'pointage_manquant', label: 'Pointage manquant', detail: "Une personne prévue au planning n'a pas pointé.", config: { delay_minutes: 30, notify_employee: true } },
-  { id: 'haccp_manquant', label: 'Relevé HACCP manquant', detail: "Un frigo ou un appareil n'a pas été relevé à l'heure prévue.", config: { zone_ids: [], expected_by: '12:00' } },
+  { id: 'pointage_manquant', label: 'Pointage manquant', detail: "Une personne prévue au planning n’a pas pointé.", config: { delay_minutes: 30, notify_employee: true } },
+  { id: 'haccp_manquant', label: 'Relevé HACCP manquant', detail: "Un frigo ou un appareil n’a pas été relevé à l’heure prévue.", config: { zone_ids: [], expected_by: '12:00' } },
   { id: 'stock_critique', label: 'Stock critique', detail: "Un produit passe sous la quantité fixée.", config: { product_name: '', threshold: 5, unite: '' } },
   { id: 'pertes_elevees', label: 'Pertes élevées', detail: 'Le total des pertes dépasse le montant fixé.', config: { threshold_chf: 200, period_days: 7 } },
   { id: 'ventes_inactives', label: 'Aucune vente', detail: "La caisse ne reçoit aucune vente depuis quelques jours.", config: { inactive_days: 2 } },
-  { id: 'personnalisee', label: 'Rappel', detail: 'Un message de votre choix, à l\'heure choisie.', config: { title: '', message: '' } },
+  { id: 'personnalisee', label: 'Rappel', detail: 'Un message de votre choix, à l’heure choisie.', config: { title: '', message: '' } },
   { id: 'reservation_non_confirmee', label: 'Réservation non confirmée', cachee: true, config: { delay_hours: 24 } },
 ];
 export const typeAlerte = (id) => TYPES.find((t) => t.id === id) || null;
@@ -55,11 +55,11 @@ function manque(f) {
   if (f.rule_type === 'haccp_manquant' && !(c.zone_ids || []).length) return 'Choisissez au moins un appareil à surveiller.';
   if (f.rule_type === 'stock_critique' && !(c.product_name || '').trim()) return 'Choisissez le produit à surveiller.';
   if (f.rule_type === 'personnalisee' && !(c.message || '').trim()) return 'Écrivez le message à recevoir.';
-  if (f.rule_type === 'pointage_manquant' && !(c.delay_minutes >= 5 && c.delay_minutes <= 480)) return 'Le retard se compte de 5 à 480 minutes.';
+  if (f.rule_type === 'pointage_manquant' && !(c.delay_minutes >= 5 && c.delay_minutes <= 480)) return 'Choisissez un délai de 5 à 480 minutes avant de signaler un retard.';
   if (f.rule_type === 'ventes_inactives' && !(c.inactive_days > 0)) return 'Indiquez un nombre de jours.';
   if (f.rule_type === 'pertes_elevees' && !(c.threshold_chf > 0)) return 'Indiquez un montant.';
-  if (f.rule_type === 'reservation_non_confirmee' && !(c.delay_hours > 0)) return "Indiquez un nombre d'heures.";
-  if (!f.name.trim()) return "Donnez un nom à l'alerte.";
+  if (f.rule_type === 'reservation_non_confirmee' && !(c.delay_hours > 0)) return "Indiquez un nombre d’heures.";
+  if (!f.name.trim()) return "Donnez un nom à l’alerte.";
   if (!f.target_roles.length) return 'Choisissez au moins un destinataire.';
   return null;
 }
@@ -136,8 +136,8 @@ function ChoixAppareils({ etablissementId, choisis, onChange }) {
     return (
       <p className="phrase" data-ton={echec ? 'danger' : undefined}>
         {echec
-          ? "Les appareils n'ont pas pu être lus. Vérifiez la connexion, puis rouvrez cette fenêtre."
-          : "Aucun appareil dans le HACCP. Ajoutez-les dans les réglages du HACCP."}
+          ? "Nous n’avons pas pu récupérer les appareils. Vérifiez votre connexion, puis rouvrez cette fenêtre."
+          : "Vous n’avez pas encore d’appareil dans HACCP. Vous pouvez en ajouter dans les réglages du module."}
       </p>
     );
   }
@@ -150,8 +150,8 @@ function ChoixAppareils({ etablissementId, choisis, onChange }) {
           <label key={z.id}>
             <input type="checkbox" checked={choisis.includes(z.id)} onChange={() => basculer(z.id)} />
             <span>
-              {z.nom ? <span data-no-translate="">{z.nom}</span> : <span>Appareil supprimé</span>}
-              {z.retiree && <span className="cases-aide">N'est plus relevé, à décocher</span>}
+              {z.nom ? <span data-no-translate="">{z.nom}</span> : <span>L’appareil a été supprimé.</span>}
+              {z.retiree && <span className="cases-aide">N’est plus relevé, à décocher</span>}
             </span>
           </label>
         ))}
@@ -202,7 +202,7 @@ function ReglageStock({ config, onChange, etablissementId }) {
   return (
     <>
       <label style={fst.section}>
-        <span style={fst.label}>Produit, tel qu'il est écrit dans l'inventaire</span>
+        <span style={fst.label}>Produit, tel qu’il est écrit dans l’inventaire</span>
         <input type="text" style={fst.champ} list="alerte-produits" value={config.product_name ?? ''} onChange={(e) => choisir(e.target.value)} />
         <datalist id="alerte-produits">{(produits || []).map((p) => <option key={p.nom} value={p.nom} />)}</datalist>
         {saisi && produits && !connu && (

@@ -19,7 +19,7 @@ import './recettes.css';
 // (colonnes.css) ; sa croix le vide et le referme.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export default function RechercheFiches({ value, onChange, placeholder = "Nom d'un plat ou d'une recette", repliable = false }) {
+export default function RechercheFiches({ value, onChange, placeholder = "Nom d’un plat ou d’une recette", repliable = false }) {
   const racineRef = React.useRef(null);
   const champRef = React.useRef(null);
 

@@ -20,18 +20,18 @@ const COLONNES_LISTE = 'id, etablissement_id, titre, mise_en_ligne_le, restauree
 // fonction du lot 2a commence par une clé stable suivie de « : » (rapport du
 // lot 2a, « Erreurs ») : la clé décide, le code ne sert qu'en repli.
 const PHRASES = {
-  carte_digitale_introuvable: 'Cette version n\'existe plus. Rechargez la page.',
-  carte_digitale_refus: 'Vous n\'avez pas le droit de faire ce changement.',
-  carte_digitale_figee: 'Ce changement n\'est pas permis.',
+  carte_digitale_introuvable: 'Cette version n’existe plus. Rechargez la page.',
+  carte_digitale_refus: 'Votre profil ne vous permet pas de faire ce changement.',
+  carte_digitale_figee: 'Ce changement n’est pas permis.',
   carte_digitale_gelee: 'Version en ligne ou archivée. Dupliquez-la pour la modifier.',
   carte_digitale_deja_en_ligne: 'Cette version est déjà en ligne.',
-  carte_digitale_pas_programmee: 'Cette version n\'est pas programmée.',
-  carte_digitale_pas_archivee: 'Seule une version archivée se restaure.',
-  carte_digitale_supprimer_brouillon: 'Seul un brouillon peut être supprimé. Déprogrammez d\'abord la version.',
+  carte_digitale_pas_programmee: 'Cette version n’est pas programmée.',
+  carte_digitale_pas_archivee: 'Vous pouvez restaurer une version si elle est archivée.',
+  carte_digitale_supprimer_brouillon: 'Vous pouvez supprimer uniquement un brouillon. Retirez d’abord la programmation de cette version.',
   carte_digitale_date_passee: 'Choisissez une date à venir.',
-  carte_digitale_jour: 'Ce changement n\'est pas permis.',
-  carte_digitale_plat_inconnu: 'Ce plat n\'existe pas dans cette maison.',
-  carte_digitale_parametre: 'Ce changement n\'est pas permis.',
+  carte_digitale_jour: 'Ce changement n’est pas permis.',
+  carte_digitale_plat_inconnu: 'Nous n’avons pas retrouvé ce plat dans votre établissement.',
+  carte_digitale_parametre: 'Ce changement n’est pas permis.',
 };
 
 export function cleErreur(error) {
@@ -39,12 +39,12 @@ export function cleErreur(error) {
   return m && PHRASES[m[1]] ? m[1] : null;
 }
 
-export function messageErreur(error, repli = 'L\'enregistrement a échoué. Réessayez.') {
+export function messageErreur(error, repli = 'Vos modifications n’ont pas été enregistrées. Réessayez dans un instant.') {
   const cle = cleErreur(error);
   if (cle) return PHRASES[cle];
   const code = error?.code;
   if (code === '23505') return 'Une autre version est déjà programmée à cette heure.';
-  if (code === '23514') return 'Un champ n\'est pas valide.';
+  if (code === '23514') return 'Un champ n’est pas valide.';
   if (code === '42501') return PHRASES.carte_digitale_refus;
   if (code === 'P0002') return PHRASES.carte_digitale_introuvable;
   return repli;

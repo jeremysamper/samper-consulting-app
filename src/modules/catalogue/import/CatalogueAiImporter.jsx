@@ -101,7 +101,7 @@ const normalizeName = (s) => (s || '')
 
 // Détecte un prix unitaire aberrant - renvoie un libellé ou null.
 const detectAberrantPrice = (prix, uniteRef) => {
-  if (prix == null || isNaN(prix)) return 'prix manquant';
+  if (prix == null || isNaN(prix)) return 'Indiquez le prix pour continuer.';
   if (prix <= 0) return 'prix nul';
   if (uniteRef === 'g' || uniteRef === 'ml') {
     if (prix < 0.00001) return 'prix très bas, unité à vérifier';
@@ -151,7 +151,7 @@ async function fileToChunks(file) {
     const { pdfToText } = await import('./pdfText.js');
     const { text, scanned } = await pdfToText(await file.arrayBuffer());
     if (scanned) {
-      throw new Error('PDF scanné (image) : choisissez un PDF avec du texte sélectionnable, ou un fichier Excel ou CSV.');
+      throw new Error('Ce PDF est une image. Choisissez un PDF au texte sélectionnable ou un fichier Excel ou CSV.');
     }
     const lines = text.split(/\r?\n/);
     const chunks = chunkLines('', lines);
@@ -247,7 +247,7 @@ const CatalogueAiImporter = ({ etabId, existingProduits = [], fournisseurs = [],
     }
     const ab = detectAberrantPrice(Number(p.prixUnitaire), p.uniteRef);
     if (ab && !issues.some(i => i.toLowerCase().includes('prix'))) issues.push(ab);
-    if (!p.nom) issues.push('nom manquant');
+    if (!p.nom) issues.push('Indiquez le nom pour continuer.');
     return {
       ...p,
       categorie,
@@ -263,7 +263,7 @@ const CatalogueAiImporter = ({ etabId, existingProduits = [], fournisseurs = [],
     const file = e.target.files?.[0];
     if (fileRef.current) fileRef.current.value = '';
     if (!file) return;
-    if (!legacySB) { notifyLegacy('Base de données indisponible.', 'error'); return; }
+    if (!legacySB) { notifyLegacy('La base de données n’est pas disponible pour le moment.', 'error'); return; }
     setFileName(file.name);
     setArret(null);
     setStep('parsing');
@@ -273,14 +273,14 @@ const CatalogueAiImporter = ({ etabId, existingProduits = [], fournisseurs = [],
       const { chunks, stats } = await fileToChunks(file);
       setFileStats(stats || []);
       if (!chunks.length) {
-        notifyLegacy('Fichier vide ou illisible : aucune donnée détectée.', 'error');
+        notifyLegacy('Nous n’avons trouvé aucune donnée dans ce fichier. Vérifiez qu’il contient des informations lisibles.', 'error');
         setStep('pick');
         return;
       }
       // Gros fichier : on prévient avant de lancer de nombreux appels IA.
       if (chunks.length > 8 && !confirmLegacy(
-        `Ce fichier est volumineux : il sera lu en ${chunks.length} parties, pendant quelques minutes.\n\n`
-        + `Si ses colonnes suivent déjà le modèle du catalogue, passez plutôt par « Fichier Excel » : l'import est immédiat.\n\n`
+        `La lecture en ${chunks.length} parties prendra quelques minutes.\n\n`
+        + `Votre fichier suit le modèle du catalogue ? « Fichier Excel » permet un import immédiat.\n\n`
         + `Lancer la lecture ?`
       )) {
         setStep('pick');
@@ -306,7 +306,7 @@ const CatalogueAiImporter = ({ etabId, existingProduits = [], fournisseurs = [],
       }
       setParseErrors(errCount);
       if (!all.length) {
-        notifyLegacy('Aucun produit détecté dans ce fichier.', 'info');
+        notifyLegacy('Nous n’avons détecté aucun produit dans ce fichier.', 'info');
         setStep('pick');
         return;
       }
@@ -316,7 +316,7 @@ const CatalogueAiImporter = ({ etabId, existingProduits = [], fournisseurs = [],
       setProduits(all.map((p, i) => annotate(p, i)));
       setStep('preview');
     } catch (err) {
-      notifyLegacy('Import impossible. ' + messageErreur(err, 'import catalogue'), 'error');
+      notifyLegacy(`Nous n’avons pas pu importer votre fichier. ${messageErreur(err, 'import catalogue')}`, 'error');
       setStep('pick');
     }
   };
@@ -326,7 +326,7 @@ const CatalogueAiImporter = ({ etabId, existingProduits = [], fournisseurs = [],
 
   const doImport = async () => {
     const toImport = produits.filter(isImportable);
-    if (!toImport.length) { notifyLegacy('Aucun produit sélectionné.', 'info'); return; }
+    if (!toImport.length) { notifyLegacy('Vous n’avez sélectionné aucun produit.', 'info'); return; }
     setStep('inserting');
     setProgress({ done: 0, total: toImport.length });
     let saved = 0;
@@ -376,10 +376,10 @@ const CatalogueAiImporter = ({ etabId, existingProduits = [], fournisseurs = [],
       </>
     ),
     parsing: arret === 'fin' ? (
-      <p className="phrase" role="status">La lecture s'arrête après cette partie.</p>
+      <p className="phrase" role="status">La lecture s’arrête après cette partie.</p>
     ) : arret ? (
       <>
-        <p className="phrase" role="alert" style={{ flex: '1 1 200px' }}>Arrêter la lecture ? Les produits déjà lus sont gardés.</p>
+        <p className="phrase" role="alert" style={{ flex: '1 1 200px' }}>Voulez-vous arrêter la lecture ? Les produits déjà lus sont gardés.</p>
         <Btn onClick={() => setArret(null)}>Continuer</Btn>
         <Btn variant="danger" onClick={arreter}>Arrêter</Btn>
       </>
@@ -408,7 +408,7 @@ const CatalogueAiImporter = ({ etabId, existingProduits = [], fournisseurs = [],
       {step !== 'pick' && <span hidden data-brouillon="" />}
       {step === 'pick' && (
         <>
-          <p className="phrase">Excel, CSV ou PDF. Vous relisez chaque produit avant l&apos;ajout.</p>
+          <p className="phrase">Excel, CSV ou PDF. Vous relisez chaque produit avant l’ajout.</p>
           <label style={st.section}>
             <span style={st.label}>Fournisseur de ce fichier</span>
             <select style={st.champ} value={fournisseurId} onChange={e => setFournisseurId(e.target.value)}>
@@ -429,7 +429,7 @@ const CatalogueAiImporter = ({ etabId, existingProduits = [], fournisseurs = [],
               : step === 'parsing'
                 ? <><span>Partie</span> <N>{progress.done}</N> <span>sur</span> <N>{progress.total}</N></>
                 : <><N>{progress.done}</N> <span>sur</span> <N>{progress.total}</N> <span>produits</span></>}
-            <span className="rangee-detail">{step === 'parsing' ? 'Rien n\'est encore écrit au catalogue.' : 'Vous pouvez fermer cette fenêtre : l\'ajout continue.'}</span>
+            <span className="rangee-detail">{step === 'parsing' ? 'Vous n’avez encore rien ajouté au catalogue.' : 'Vous pouvez fermer cette fenêtre : l’ajout continue.'}</span>
           </span>
         </div>
       )}
@@ -437,7 +437,7 @@ const CatalogueAiImporter = ({ etabId, existingProduits = [], fournisseurs = [],
       {step === 'preview' && (
         <>
           {parseErrors > 0 && (
-            <div className="fenetre-bandes"><div className="bandeau-alerte"><span><span>Parties du fichier qui n'ont pas pu être lues :</span> <N>{parseErrors}</N></span></div></div>
+            <div className="fenetre-bandes"><div className="bandeau-alerte"><span><span>Nous n’avons pas pu lire ces parties de votre fichier.</span> <N>{parseErrors}</N></span></div></div>
           )}
           <CatalogueImportPreview produits={produits} onChange={setProduits} />
           {/* Feuille par feuille, seulement quand le classeur en a plusieurs. */}

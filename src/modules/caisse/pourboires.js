@@ -24,13 +24,13 @@ const MAX_GROUPES = 40;
 
 export const PHRASES_REGLE = {
   egales: 'Parts égales entre les personnes pointées.',
-  heures: 'Partage selon les heures pointées.',
+  heures: 'Vous répartissez les pourboires selon les heures pointées.',
   cle: 'Une part par catégorie, puis partage selon les heures pointées.',
 };
 export const RAISONS = {
-  sans_regle: "Aucune règle de partage. Choisissez-la dans Réglages, Caisse, Pourboires.",
-  regle_a_revoir: "La règle de partage ne correspond plus aux catégories de l'équipe. Corrigez-la dans Réglages, Caisse, Pourboires.",
-  sans_heures: 'Aucune heure pointée sur cette période. Le partage ne peut pas se calculer.',
+  sans_regle: "Choisissez une règle de partage dans Réglages › Caisse › Pourboires.",
+  regle_a_revoir: "Vos catégories ont changé. Adaptez le partage dans Réglages › Caisse › Pourboires.",
+  sans_heures: 'Aucune heure n’a été pointée sur cette période. Nous ne pouvons donc pas calculer le partage.',
 };
 
 const estObjet = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);

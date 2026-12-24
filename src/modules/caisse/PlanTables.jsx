@@ -635,7 +635,7 @@ export default function PlanTables({
       {serviceBarre}
       {enListeService && <>
         <input type="search" className="service-liste-recherche" aria-label="Rechercher une table" placeholder="N° de table, salle ou terrasse" value={rechercheService} onChange={(e) => setRechercheService(e.target.value)} />
-        {serviceListe.length === 0 && <p>Aucune table trouvée.</p>}
+        {serviceListe.length === 0 && <p>Nous n’avons trouvé aucune table.</p>}
         <ul className="service-liste">{serviceListe.map(({ table, ticket, etat }) => (
           <li key={table.id}><button type="button" onClick={() => onTapTable(table, ticket)}>
             <strong data-no-translate="">{table.nom}</strong>
@@ -876,7 +876,7 @@ export default function PlanTables({
         {affichage.liste && !choixSeul && (
           <div data-caisse-a-faire="">
             <h2 className="caisse-titre">À faire maintenant</h2>
-            {!aFaire.length && <p className="caisse-vide">Rien d&apos;urgent.</p>}
+            {!aFaire.length && <p className="caisse-vide">Vous n’avez rien d’urgent à traiter.</p>}
             <div className="caisse-rangs">
             {aFaire.map((a) => {
               if (a.type === 'appel') {
@@ -941,7 +941,7 @@ export default function PlanTables({
                     )}
                     {a.type === 'pret' && <DetailPrets groupes={e.groupesPrets} reglages={reglagesCaisse} />}
                     {a.type === 'commander' && (
-                      <span style={st.rangLigne}><span>Rien d'envoyé depuis</span> <span style={st.num}>{e.sansEnvoi}</span> <span>min</span></span>
+                      <span style={st.rangLigne}><span>Vous n’avez rien envoyé depuis</span> <span style={st.num}>{e.sansEnvoi}</span> <span>min.</span></span>
                     )}
                     {a.type === 'suite' && (
                       <span style={st.rangSuivre}>

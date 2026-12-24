@@ -99,7 +99,7 @@ export default function DupliquerVersModal({ sources, jours, employees, existant
 
         {/* Avertissement */}
         <div style={encadreStyle('alerte')}>
-          Un horaire qui chevauche la copie est remplacé, sauf s&apos;il est déjà pointé. Les autres restent.
+          Un horaire qui chevauche la copie est remplacé, sauf s’il est déjà pointé. Les autres restent.
         </div>
 
         {/* Footer : ce qui sera créé, remplacé, gardé et sauté */}
@@ -109,7 +109,7 @@ export default function DupliquerVersModal({ sources, jours, employees, existant
               ? <Resume parts={resumeDuplication(plan, { copies: ['horaire sera créé', 'horaires seront créés'] })} />
               : plan.pointesGardes > 0 || plan.joursAbsence > 0
                 ? <>Aucun horaire à créer : <Resume parts={resumeDuplication(plan).slice(1)} /></>
-                : 'Aucun horaire à créer'}
+                : 'Vous n’avez aucun horaire à créer.'}
           </span>
           <Btn onClick={onClose}>{enCours ? 'Fermer' : 'Annuler'}</Btn>
           <Btn variant="primary" onClick={valider} disabled={n === 0 || enCours}>

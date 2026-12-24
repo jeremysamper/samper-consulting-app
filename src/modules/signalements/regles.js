@@ -7,7 +7,7 @@ import { zurichDateHeure } from '../../utils/zurichTime.js';
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const GENRES = [
-  { id: 'bug', label: 'Bug', exemple: "Ex. Le total de la table ne change pas quand j'ajoute un café." },
+  { id: 'bug', label: 'Bug', exemple: "Ex. Le total de la table ne change pas quand j’ajoute un café." },
   { id: 'gene', label: 'Gêne', exemple: 'Ex. Il faut trop de touches pour noter une perte.' },
   { id: 'idee', label: 'Idée ou manque', exemple: 'Ex. Un bouton pour échanger un service avec un collègue.' },
   { id: 'autre', label: 'Autre', exemple: 'Votre message' },

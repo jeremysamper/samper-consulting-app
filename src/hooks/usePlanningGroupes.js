@@ -28,19 +28,19 @@ const TABLES = ['planning_groupes', 'planning_groupe_membres', 'pointage_postes'
 const RELATION_ABSENTE = new Set(['42P01', 'PGRST205', 'PGRST202']);
 const RETRY_MIN_MS = 4000;
 const RETRY_MAX_MS = 30000;
-export const REFUS_CATEGORIES = "Seules les personnes qui ont le droit « Gérer les catégories de l'équipe » peuvent modifier les catégories.";
-const REFUS_AFFECTATION = 'Seules les personnes qui gèrent le planning peuvent changer une personne de catégorie.';
-const REFUS_POSTES = 'Seuls le patron et le consultant peuvent régler les comptes de pointage partagés.';
+export const REFUS_CATEGORIES = "Pour modifier les catégories, demandez le droit « Gérer les catégories de l’équipe ».";
+const REFUS_AFFECTATION = 'Seuls les responsables du planning peuvent déplacer une personne dans une autre catégorie.';
+const REFUS_POSTES = 'Seuls le patron et votre consultant peuvent configurer les comptes de pointage partagés.';
 
 function messageErreur(error, refus) {
   console.error('[usePlanningGroupes] erreur Supabase', error);
   if (RELATION_ABSENTE.has(error.code)) return 'Les catégories ne sont pas encore activées sur la base de données.';
   if (String(error.code) === '42501') return refus;
   if (String(error.code) === '23505') return 'Une catégorie porte déjà ce nom.';
-  if (String(error.code) === '23514') return 'Nom de catégorie invalide (1 à 40 caractères).';
-  if (String(error.code) === 'P0002') return "Cette catégorie n'existe plus. La liste a été relue.";
-  if (String(error.code) === '22023') return "La catégorie d'accueil n'est pas valable. Choisissez-en une autre.";
-  return 'Erreur technique. Réessayez ou contactez le support.';
+  if (String(error.code) === '23514') return 'Choisissez un nom de catégorie de 1 à 40 caractères.';
+  if (String(error.code) === 'P0002') return "Cette catégorie n’existe plus. La liste est à jour.";
+  if (String(error.code) === '22023') return "Choisissez une autre catégorie d’accueil. Celle-ci n’est plus disponible.";
+  return 'Nous avons rencontré un problème technique. Vous pouvez réessayer ou contacter le support.';
 }
 
 // Règle des pourboires de la caisse, telle qu'écrite dans caisse_reglages
@@ -235,7 +235,7 @@ export function usePlanningGroupes(etablissementId) {
   // Rôles d'office d'une catégorie : les rôles cochés y entrent (en quittant
   // leur catégorie d'avant), les autres en sortent.
   const reglerRolesOffice = useCallback(async (groupeId, coches) => {
-    if (!rolesModifiables) return { error: 'Les rôles d\'office ne sont pas encore activés sur la base de données.' };
+    if (!rolesModifiables) return { error: 'Les rôles par défaut ne sont pas encore activés dans la base de données.' };
     const { poser, retirer } = changementsRoles(rolesOffice, groupeId, coches);
     if (poser.length) {
       const maintenant = new Date().toISOString();

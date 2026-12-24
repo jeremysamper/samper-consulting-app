@@ -43,7 +43,7 @@ function Plats({ menu, date }) {
   const par = new Map();
   servies(menu, date).forEach((l) => par.set(l.section, [...(par.get(l.section) || []), l]));
   const sections = [...par.entries()].sort((a, b) => rangSection(a[0]) - rangSection(b[0]));
-  if (!sections.length) return <p className="dmg-plats">Aucun plat dans ce menu.</p>;
+  if (!sections.length) return <p className="dmg-plats">Vous n’avez aucun plat dans ce menu.</p>;
   return (
     <div className="dmg-plats">
       {sections.map(([section, lignes]) => (
@@ -80,7 +80,7 @@ function Menus({ d, liste, menuType = null, avecPrix, prets, onMenu }) {
                   <EnTout d={d} prix={m.prixPax} fois={jours} /> <span>CHF en tout</span>
                 </span>
               ) : null}
-              {prets && date && (m.lignes.length > 0 || estPris(m)) && !servies(m, date).length ? <Etat ton="warning">{m.lignes.length ? 'Aucun plat à cette saison' : 'Menu à composer'}</Etat> : null}
+              {prets && date && (m.lignes.length > 0 || estPris(m)) && !servies(m, date).length ? <Etat ton="warning">{m.lignes.length ? 'Vous n’avez aucun plat à cette saison.' : 'Menu à composer'}</Etat> : null}
               {budget && avecPrix(m) && m.prixPax > budget ? <Etat ton="warning">Au-dessus du budget</Etat> : null}
             </button>
             <button type="button" className="dmg-deplier" aria-expanded={ouvert === m.numero} aria-label="Voir les plats" title="Voir les plats" onClick={() => setOuvert(ouvert === m.numero ? null : m.numero)}>

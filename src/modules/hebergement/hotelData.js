@@ -4,6 +4,7 @@ import { dbService } from '../../services/dbService.js';
 import { useReglageModifie } from '../../services/reglagesSignal.js';
 import { getDemoData } from '../../data/demoData.js';
 import { toutesLesPages } from '../../utils/lirePages.js';
+import { phraseBase, phraseHotel } from '../../utils/messagesBase.js';
 import { userDisplay } from '../../utils/userDisplay.js';
 import { zurichAjouterJours, zurichDateHeure, zurichMinuitIso } from '../../utils/zurichTime.js';
 import { ageAu, classeTaxe, statsPeriode } from './serieHotel.js';
@@ -203,60 +204,60 @@ const RETRY_MAX_MS = 30000;
 
 const MESSAGES_ERREUR = {
   '23505': 'Ce numéro de chambre existe déjà dans cet établissement.',
-  '23514': 'Une des valeurs saisies est refusée (dates, capacité ou nombre de personnes).',
-  '23503': 'Élément lié introuvable (chambre ou fiche client d\'un autre établissement ?).',
-  '42501': 'Vous n\'avez pas les droits pour cette action.',
+  '23514': 'Vérifiez les dates, la capacité de la chambre et le nombre de personnes.',
+  '23503': 'Élément introuvable. Vérifiez si la chambre ou la fiche client appartient à un autre établissement.',
+  '42501': 'Vous n’avez pas les droits pour cette action.',
 };
 
 export function messageErreur(error) {
   if (!error) return null;
   console.error('[hotel] erreur Supabase', error);
-  if (RELATION_ABSENTE.has(error.code)) return 'Le socle hôtel n\'est pas encore activé sur la base de données.';
+  if (RELATION_ABSENTE.has(error.code)) return 'Le socle hôtel n’est pas encore activé sur la base de données.';
   // Déclencheur anti-chevauchement : le message de la base dit quel séjour gêne.
-  if (error.code === '23P01') return String(error.message || '').replace(/^SEJOUR_CHEVAUCHEMENT:\s*/, 'Chambre déjà prise : ');
+  if (error.code === '23P01') return phraseBase(error.message) || String(error.message || '').replace(/^SEJOUR_CHEVAUCHEMENT:\s*/, 'Chambre déjà prise : ');
   // Fichier des hôtes : un e-mail actif par fiche (uq_hotes_email).
   if (error.code === '23505' && /uq_hotes_email/.test(error.message || '')) {
-    return 'Une fiche hôte active porte déjà cet e-mail. Ouvre-la, ou laisse l\'e-mail vide sur la seconde personne.';
+    return 'Une fiche hôte utilise déjà cet e-mail. Ouvrez-la ou laissez ce champ vide pour l’autre personne.';
   }
   // Lot H5 : bracelets, inscriptions, capacité, droits des forfaits.
   const msg = String(error.message || '');
   if (error.code === '23505' && /uq_sejours_identifiant_actif/.test(msg)) return 'Ce numéro de bracelet ou de carte est déjà porté par un autre séjour en cours.';
   if (error.code === '23505' && /uq_activite_inscriptions/.test(msg)) return 'Ce séjour est déjà inscrit à cette activité.';
-  if (/^ACTIVITE_COMPLETE:/.test(msg)) return msg.replace(/^ACTIVITE_COMPLETE:\s*/, 'Activité complète : ') + '.';
-  if (/^DROIT_EPUISE:/.test(msg)) return msg.replace(/^DROIT_EPUISE:\s*/, 'Droit épuisé : ') + '.';
+  if (/^ACTIVITE_COMPLETE:/.test(msg)) return phraseBase(msg) || msg.replace(/^ACTIVITE_COMPLETE:\s*/, 'Activité complète : ') + '.';
+  if (/^DROIT_EPUISE:/.test(msg)) return phraseBase(msg) || msg.replace(/^DROIT_EPUISE:\s*/, 'Droit épuisé : ') + '.';
   if (/^ACTIVITE_ANNULEE:/.test(msg)) return 'Cette activité est annulée.';
   if (/^SEJOUR_INACTIF:/.test(msg)) return 'Ce séjour est annulé ou terminé.';
-  if (/^SEJOUR_AVEC_HISTORIQUE:/.test(msg)) return 'Ce séjour porte une note, un registre, des inscriptions ou des consommations : il s\'annule, il ne se supprime pas.';
-  if (/^INSCRIPTION_RESERVEE:/.test(msg)) return 'Déplacer une inscription demande le droit Modifier d\'Activités.';
-  if (/^DROIT_INCONNU:/.test(msg)) return 'Ce droit n\'est pas dans le forfait du séjour.';
+  if (/^SEJOUR_AVEC_HISTORIQUE:/.test(msg)) return 'Ce séjour contient une note, un registre, des inscriptions ou des consommations. Vous pouvez l’annuler, mais sa suppression est bloquée.';
+  if (/^INSCRIPTION_RESERVEE:/.test(msg)) return 'Déplacer une inscription demande le droit Modifier d’Activités.';
+  if (/^DROIT_INCONNU:/.test(msg)) return 'Ce droit n’est pas dans le forfait du séjour.';
   // Lot H8 : ordres de travail, préventif ; verrou H7 des commandes portées sur la note.
-  if (/^ORDRE_RESERVE:/.test(msg)) return msg.replace(/^ORDRE_RESERVE:\s*/, '').replace(/^./, (c) => c.toUpperCase()) + '.';
-  if (/^COMMANDE_PORTEE:/.test(msg)) return 'Cette commande est portée sur la note : elle ne change plus. La note se corrige avec le droit Modifier d\'Hébergement.';
+  if (/^ORDRE_RESERVE:/.test(msg)) return phraseBase(msg) || msg.replace(/^ORDRE_RESERVE:\s*/, '').replace(/^./, (c) => c.toUpperCase()) + '.';
+  if (/^COMMANDE_PORTEE:/.test(msg)) return 'Cette commande est déjà sur la note. Pour la corriger, il faut le droit « Modifier » dans Hébergement.';
   if (/^DATE_FUTURE:/.test(msg)) return 'La dernière fois ne peut pas être dans le futur.';
-  if (/^(EQUIPEMENT|PLAN|ASSIGNE)_INCONNU:|^DEMANDE_INCONNUE:/.test(msg)) return 'Cet élément n\'appartient pas à l\'établissement.';
+  if (/^(EQUIPEMENT|PLAN|ASSIGNE)_INCONNU:|^DEMANDE_INCONNUE:/.test(msg)) return 'Cet élément n’appartient pas à l’établissement.';
   // Lot 5 de la refonte (H13 et H14) : contrôles stricts, demandes vérifiées.
   const lot5 = messageLot5(msg);
   if (lot5) return lot5;
   // Lot 3 de la refonte : circuit des interventions de ménage (intervention_geste).
   if (/^INSPECTION_RESERVEE:/.test(msg)) return 'Valider ou faire reprendre une chambre demande le droit Inspecter les chambres.';
   if (/^ANNULATION_RESERVEE:/.test(msg)) return 'Annuler une intervention demande la gouvernance des étages.';
-  if (/^ETAGES_RESERVE:/.test(msg)) return "Faire avancer le ménage demande le droit Modifier d'Étages.";
+  if (/^ETAGES_RESERVE:/.test(msg)) return "Faire avancer le ménage demande le droit Modifier d’Étages.";
   if (/^MOTIF_REQUIS:/.test(msg)) return 'Un motif est demandé pour faire reprendre ou annuler.';
-  if (/^INTERVENTION_INCONNUE:/.test(msg)) return "Cette intervention n'existe plus.";
-  if (/^GESTE_HEURE_REFUSEE:/.test(msg)) return "L'heure de ce geste est refusée : vérifiez l'heure de l'appareil.";
+  if (/^INTERVENTION_INCONNUE:/.test(msg)) return "Cette intervention n’existe plus.";
+  if (/^GESTE_HEURE_REFUSEE:/.test(msg)) return "L’heure de cette action n’a pas été acceptée. Vérifiez l’heure de votre appareil.";
   // Lot 4 de la refonte : vigilances, lectures confirmées, récapitulatif cuisine.
-  if (/^VIGILANCE_ETABLISSEMENT:/.test(msg)) return "La personne, le séjour ou la chambre n'appartient pas à cet établissement.";
-  if (/^VIGILANCE_FIXE:/.test(msg)) return "La personne et l'auteur d'une vigilance ne changent pas : levez-la et créez-en une autre.";
+  if (/^VIGILANCE_ETABLISSEMENT:/.test(msg)) return "La personne, le séjour ou la chambre n’appartient pas à cet établissement.";
+  if (/^VIGILANCE_FIXE:/.test(msg)) return "La personne et l’auteur d’une vigilance ne changent pas : levez-la et créez-en une autre.";
   if (/^VIGILANCE_CLOSE:/.test(msg)) return 'Cette vigilance est déjà levée ou expirée.';
-  if (/^VIGILANCE_EXPIRATION:/.test(msg)) return 'Une vigilance se lève avec un motif.';
-  if (error.code === '23514' && /vigilances_levee/.test(msg)) return 'Le motif est demandé pour lever une vigilance.';
+  if (/^VIGILANCE_EXPIRATION:/.test(msg)) return 'Pour lever ce point de vigilance, indiquez le motif.';
+  if (error.code === '23514' && /vigilances_levee/.test(msg)) return 'Pour lever ce point de vigilance, indiquez le motif.';
   if (error.code === '23505' && /uq_vigilance_lectures/.test(msg)) return 'Vous avez déjà confirmé la lecture de cette vigilance.';
-  if (/^CUISINE_RECAP_RESERVE:/.test(msg)) return 'Le récapitulatif est lu par la cuisine, la salle, la réception et la direction.';
-  if (/^CUISINE_RECAP_JOUR:/.test(msg)) return "Le récapitulatif se lit d'hier à deux semaines devant.";
+  if (/^CUISINE_RECAP_RESERVE:/.test(msg)) return 'La cuisine, la salle, la réception et la direction peuvent consulter ce récapitulatif.';
+  if (/^CUISINE_RECAP_JOUR:/.test(msg)) return "Retrouvez le récapitulatif depuis hier et jusqu’à deux semaines à l’avance.";
   if (error.code === '42501' && /CHAMBRE_FICHE_RESERVEE/.test(error.message || '')) {
-    return 'La fiche de la chambre se modifie avec le droit Hébergement.';
+    return 'Vous pouvez modifier la fiche de la chambre si vous avez le droit Hébergement.';
   }
-  return MESSAGES_ERREUR[String(error.code || '')] || 'Erreur technique. Réessayez ou contactez le support.';
+  return phraseHotel(msg) || MESSAGES_ERREUR[String(error.code || '')] || 'Nous avons rencontré un problème technique. Vous pouvez réessayer ou contacter le support.';
 }
 
 // Codes levés par les contrôles (H13) et la vérification des demandes (H14).
@@ -264,41 +265,41 @@ export function messageErreur(error) {
 // du message de la base. MOTIF_REQUIS n'est pris ici que pour un contrôle :
 // celui des interventions garde son texte.
 const MESSAGES_LOT5 = {
-  ASSIGNEE_INCONNU: "La personne choisie n'appartient pas à cet établissement.",
+  ASSIGNEE_INCONNU: "La personne choisie n’appartient pas à cet établissement.",
   CHECKLIST_FIGEE: 'Les points de ce contrôle ne changent plus.',
   CHECKLIST_INVALIDE: 'Chaque point de la checklist demande un libellé.',
   CONTROLE_BLOQUANT: 'Un contrôle bloque encore cette chambre. Faites-le valider avant de la dire prête.',
   CONTROLE_CIRCUIT: 'Un contrôle avance par ses boutons : Envoyer, Conforme ou Non conforme.',
   CONTROLE_CLOS: 'Ce contrôle est terminé. Il ne change plus.',
-  CONTROLE_ETABLISSEMENT: "La chambre ou la procédure n'appartient pas à cet établissement.",
-  CONTROLE_FIXE: "La chambre et la procédure d'un contrôle ne changent pas.",
-  CONTROLE_INCONNU: "Ce contrôle n'existe plus.",
+  CONTROLE_ETABLISSEMENT: "La chambre ou la procédure n’appartient pas à cet établissement.",
+  CONTROLE_FIXE: "La chambre et la procédure d’un contrôle ne changent pas.",
+  CONTROLE_INCONNU: "Ce contrôle n’existe plus.",
   CONTROLE_REGLAGE_RESERVE: 'Régler un contrôle demande la gouvernance des étages ou le droit Inspecter.',
-  CONTROLE_RELACHE: 'Un blocage, une double validation ou une photo demandée ne se retire pas. La direction peut déroger.',
-  CONTROLE_REPRISE: 'Ce contrôle se refait à la fin de la reprise du ménage.',
-  CONTROLE_RESERVE: "Remplir ce contrôle demande d'en être chargé ou le droit Inspecter.",
+  CONTROLE_RELACHE: 'Blocage, double validation et photo obligatoire restent en place. Seule la direction peut accorder une dérogation.',
+  CONTROLE_REPRISE: 'Refaites ce contrôle une fois la reprise du ménage terminée.',
+  CONTROLE_RESERVE: "Remplir ce contrôle demande d’en être chargé ou le droit Inspecter.",
   DECISION_INCONNUE: 'Ce geste est inconnu. Rechargez la page.',
   GESTE_INCONNU: 'Ce geste est inconnu. Rechargez la page.',
-  DIRECTION_RESERVEE: 'Ce geste est réservé à la direction.',
-  DOUBLE_VALIDATION: (m) => (/envoyez/i.test(m) ? "Envoyez d'abord le contrôle à la validation."
+  DIRECTION_RESERVEE: 'Seule la direction peut effectuer cette action.',
+  DOUBLE_VALIDATION: (m) => (/envoyez/i.test(m) ? "Envoyez d’abord le contrôle à la validation."
     : 'Une autre personne que celle qui a fait le contrôle doit le valider.'),
-  MOTIF_REQUIS: (m) => (/contr[ôo]le|d[ée]rogation/i.test(m) ? 'Un motif est demandé pour ce geste.' : null),
+  MOTIF_REQUIS: (m) => (/contr[ôo]le|d[ée]rogation/i.test(m) ? 'Indiquez le motif de cette action.' : null),
   MOTIF_TROP_LONG: 'Le motif tient en 500 caractères au plus.',
-  NOTE_REQUISE: (m) => (/dites/i.test(m) ? "Dites ce qui n'est pas conforme dans la note." : 'Une note est demandée quand un point est non conforme.'),
+  NOTE_REQUISE: (m) => (/dites/i.test(m) ? "Dites ce qui n’est pas conforme dans la note." : 'Une note est demandée quand un point est non conforme.'),
   NOTE_TROP_LONGUE: 'La note tient en 1000 caractères au plus.',
-  PHOTO_CHEMIN: "La photo n'a pas pu être rangée. Reprenez-la.",
+  PHOTO_CHEMIN: "Nous n’avons pas pu ranger la photo. Reprenez-la.",
   PHOTO_REQUISE: 'Ce contrôle demande une photo.',
   POINTS_SANS_REPONSE: 'Répondez à chaque point de la checklist.',
   POINT_CRITIQUE: 'Un point critique est non conforme : le contrôle ne peut pas être validé.',
-  SANS_DOUBLE_VALIDATION: 'Ce contrôle se valide directement.',
-  VALIDATION_RESERVEE: "Valider ce contrôle demande d'en être le valideur ou le droit Inspecter.",
-  VALIDEUR_INCONNU: "La personne qui valide n'appartient pas à cet établissement.",
+  SANS_DOUBLE_VALIDATION: 'Vous pouvez valider ce contrôle directement.',
+  VALIDATION_RESERVEE: "Valider ce contrôle demande d’en être le valideur ou le droit Inspecter.",
+  VALIDEUR_INCONNU: "La personne qui valide n’appartient pas à cet établissement.",
   VALIDEUR_RESERVE: 'Désigner qui valide demande le droit Inspecter ou la direction.',
   MENAGE_REGLAGE_RESERVE: 'Régler le contrôle après ménage demande la direction ou le droit Inspecter.',
   VERIFICATION_FIGEE: 'Cette demande est finie : sa vérification ne change plus.',
   VERIFICATION_PAR_EXECUTANT: 'La vérification revient à une autre personne que celle qui a fait le travail.',
   VERIFICATION_RESERVEE: (m) => (/retirer/i.test(m) ? 'Retirer la vérification demande le droit Modifier des Demandes.'
-    : "Vérifier cette demande revient à qui l'a créée ou à qui gère les Demandes."),
+    : "Vérifier cette demande revient à qui l’a créée ou à qui gère les Demandes."),
 };
 function messageLot5(msg) {
   const m = /^([A-Z_]+):\s*(.*)$/s.exec(msg);
@@ -406,7 +407,7 @@ export function useTableHotel(table, etabId, { map, filtres = [], cle = '', orde
       async supprimer(id) {
         const { data, error } = await supabase.from(table).delete().eq(colonneId, id).select(colonneId);
         if (error) return { error: messageErreur(error) };
-        if (!data || !data.length) return { error: 'Suppression impossible : votre rôle ne le permet pas, ou l\'élément n\'existe plus.' };
+        if (!data || !data.length) return { error: 'Cet élément a disparu ou votre rôle ne permet pas de le supprimer.' };
         setRows((liste) => liste.filter((x) => x.id !== id));
         return { error: null };
       },
@@ -1100,18 +1101,18 @@ export async function deposerPhotoControle({ etabId, controle, fichier }) {
     f = await maybeCompress(f);
   } catch (err) {
     console.error('[hotel] photo de contrôle', err);
-    return { error: "La photo n'a pas pu être préparée. Reprenez-la." };
+    return { error: "Nous n’avons pas pu préparer la photo. Reprenez-la." };
   }
   if (f.size > PHOTO_CONTROLE_MAX) return { error: 'La photo dépasse 5 Mo.' };
   const uuid = (globalThis.crypto && typeof globalThis.crypto.randomUUID === 'function') ? globalThis.crypto.randomUUID() : null;
-  if (!uuid) return { error: "La photo n'a pas pu être envoyée. Réessayez." };
+  if (!uuid) return { error: "Nous n’avons pas pu envoyer la photo. Réessayez dans un instant." };
   const chemin = cheminPhotoControle(etabId, controle.id, uuid, f.type);
   const stockage = supabase.storage.from(BUCKET_PHOTOS_CONTROLE);
   const { error: errEnvoi } = await stockage.upload(chemin, f, { contentType: f.type || 'image/jpeg', upsert: false });
   if (errEnvoi) {
     console.error('[hotel] envoi photo de contrôle', errEnvoi);
     return { error: /row-level|security|403|unauthor/i.test(`${errEnvoi.message || ''} ${errEnvoi.statusCode || ''}`)
-      ? "Vous n'avez pas les droits pour ajouter une photo à ce contrôle." : "La photo n'a pas pu être envoyée. Réessayez." };
+      ? "Vous n’avez pas les droits pour ajouter une photo à ce contrôle." : "Nous n’avons pas pu envoyer la photo. Réessayez dans un instant." };
   }
   const { data, error } = await supabase.from('controles').update({ photo_chemin: chemin }).eq('id', controle.id).select().single();
   if (error) {

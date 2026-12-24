@@ -29,7 +29,7 @@ import { listeJours, ajouterJours, nbJours } from './periodesCompta.js';
 // Taux proposés à la saisie du chiffre du jour, dans l'ordre de l'écran.
 export const TAUX_VENTES = [
   { cle: '8.1', taux: 8.1, label: 'Sur place (8,1 %)' },
-  { cle: '2.6', taux: 2.6, label: 'À l\'emporter (2,6 %)' },
+  { cle: '2.6', taux: 2.6, label: 'À l’emporter (2,6 %)' },
   { cle: '3.8', taux: 3.8, label: 'Hébergement (3,8 %)' },
 ];
 export const TAUX_CAISSE = 8.1;

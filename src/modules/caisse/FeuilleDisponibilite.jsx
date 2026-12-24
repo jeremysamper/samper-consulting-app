@@ -15,10 +15,10 @@ import Pas from './Pas.jsx';
 // ─────────────────────────────────────────────────────────────────────────────
 
 const CHOIX = [
-  { id: 'en_vente', titre: 'En vente', aide: 'Le produit se commande normalement sur toutes les caisses.' },
+  { id: 'en_vente', titre: 'En vente', aide: 'Vous pouvez commander ce produit sur toutes les caisses.' },
   { id: 'rupture_jour', titre: 'Rupture aujourd\'hui', aide: 'Retour en vente automatique demain matin.' },
-  { id: 'epuise', titre: 'Épuisé jusqu\'à nouvel arrivage', aide: 'À remettre en vente vous-même.' },
-  { id: 'portions', titre: "Quantité restante aujourd'hui", aide: 'Chaque vente retire une portion. À zéro, le produit est en rupture jusqu\'au lendemain.' },
+  { id: 'epuise', titre: 'Épuisé jusqu’à nouvel arrivage', aide: 'À remettre en vente vous-même.' },
+  { id: 'portions', titre: "Quantité restante aujourd’hui", aide: 'Chaque vente retire une portion. À zéro, le produit est en rupture jusqu’au lendemain.' },
 ];
 
 // État de la règle pure (etatDisponibilite) vers le choix de la feuille.
@@ -80,7 +80,7 @@ export default function FeuilleDisponibilite({
         </div>
         {choix === 'portions' && (
           <div style={fst.section} data-caisse-portions="">
-            <span style={fst.label}>Portions restantes aujourd&apos;hui</span>
+            <span style={fst.label}>Portions restantes aujourd’hui</span>
             <div>
               <Pas
                 moins="Une portion de moins" onMoins={() => changerPortions(portions - 1)} auMinimum={portions <= 1}
@@ -89,7 +89,7 @@ export default function FeuilleDisponibilite({
                 <input
                   type="text"
                   inputMode="numeric"
-                  aria-label="Portions restantes aujourd'hui"
+                  aria-label="Portions restantes aujourd’hui"
                   value={saisie}
                   onChange={(e) => {
                     const brut = e.target.value.replace(/\D/g, '').slice(0, 3);

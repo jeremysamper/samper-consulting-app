@@ -56,7 +56,7 @@ export function RangReservation({ resa, tableId, principal = false, disabled = f
 }
 
 // Recherche et liste des réservations qu'on peut asseoir.
-export function ListeReservations({ reservations, tableId, disabled, onChoisir, vide = 'Aucune réservation attendue aujourd\'hui.' }) {
+export function ListeReservations({ reservations, tableId, disabled, onChoisir, vide = 'Vous n’avez aucune réservation attendue aujourd’hui.' }) {
   const [recherche, setRecherche] = React.useState('');
   const match = makeSearchMatcher(recherche);
   const visibles = recherche.trim() ? reservations.filter((r) => match(r.nom)) : reservations;
@@ -72,7 +72,7 @@ export function ListeReservations({ reservations, tableId, disabled, onChoisir, 
         />
       )}
       {!reservations.length && <p style={st.vide}>{vide}</p>}
-      {reservations.length > 0 && !visibles.length && <p style={st.vide}>Aucune réservation à ce nom.</p>}
+      {reservations.length > 0 && !visibles.length && <p style={st.vide}>Nous n’avons trouvé aucune réservation à ce nom.</p>}
       <div className="caisse-choix">
         {visibles.map((r) => (
           <RangReservation key={r.id} resa={r} tableId={tableId} disabled={disabled} onClick={() => onChoisir(r)} />
@@ -253,7 +253,7 @@ export default function QuiEstLa({ table, tableIds = null, etablissementId, rese
             {erreurClients && <p style={st.vide}>{erreurClients}</p>}
             {!erreurClients && !clients && <p style={st.vide}>Chargement…</p>}
             {clients && rechercheClient.trim().length < 2 && <p style={st.vide}>Tapez au moins deux lettres.</p>}
-            {clients && rechercheClient.trim().length >= 2 && !trouves.length && <p style={st.vide}>Aucune fiche à ce nom.</p>}
+            {clients && rechercheClient.trim().length >= 2 && !trouves.length && <p style={st.vide}>Nous n’avons trouvé aucune fiche à ce nom.</p>}
             <div className="caisse-choix">
             {trouves.map((c) => (
               <button

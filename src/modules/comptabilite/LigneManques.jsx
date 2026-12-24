@@ -10,15 +10,15 @@ import { BandeauGestes } from '../../components/ui/Couleurs.jsx';
 // ─────────────────────────────────────────────────────────────────────────────
 
 const TEXTES = {
-  jours: ['jour sans chiffre d\'affaires', 'jours sans chiffre d\'affaires'],
+  jours: ['jour sans chiffre d’affaires', 'jours sans chiffre d’affaires'],
   sansHt: ['facture sans montant hors TVA', 'factures sans montant hors TVA'],
   sansTaux: ['facture sans taux de TVA', 'factures sans taux de TVA'],
   sansCout: ['personne sans salaire ni coût moyen', 'personnes sans salaire ni coût moyen'],
   nonPointees: ['heure prévue non pointée', 'heures prévues non pointées'],
   apresMinuit: ['horaire après minuit non compté', 'horaires après minuit non comptés'],
   doublons: ['possible doublon avec une charge fixe', 'possibles doublons avec une charge fixe'],
-  aucuneCharge: 'aucune charge fixe saisie',
-  inventaire: 'pas d\'inventaire au début ou à la fin',
+  aucuneCharge: 'Vous n’avez aucune charge fixe saisie.',
+  inventaire: 'pas d’inventaire au début ou à la fin',
 };
 // Le geste écrit au bout de la ligne ; « Voir » quand l'écran ne fait que
 // montrer ce qui manque (des heures à pointer se corrigent au planning).

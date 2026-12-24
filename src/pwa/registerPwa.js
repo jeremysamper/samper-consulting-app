@@ -58,7 +58,7 @@ export const textesOuverts = () => auto.textesOuverts();
 
 /** Demande la version en ligne à tous les appareils (consultant seulement). */
 export async function demanderATous() {
-  if (!auto.demanderATous) throw new Error('Connexion indisponible');
+  if (!auto.demanderATous) throw new Error('La connexion n’est pas disponible pour le moment.');
   await auto.demanderATous();
 }
 
@@ -126,7 +126,7 @@ async function versionDuSite() {
   // Le paramètre passe à côté des fichiers gardés par le service worker.
   const adresse = `${window.location.pathname}?maj=${Date.now()}`;
   const reponse = await fetch(adresse, { cache: 'no-store', headers: { Accept: 'text/html' } });
-  if (!reponse.ok) throw new Error(`Page de départ illisible (${reponse.status})`);
+  if (!reponse.ok) throw new Error(`Nous n’avons pas pu ouvrir votre page de départ (${reponse.status}).`);
   const src = scriptDeDepart(await reponse.text());
   if (!src) throw new Error('Page de départ sans fichier de départ');
   return new URL(src, window.location.href).href;
@@ -195,7 +195,7 @@ const retirerVoile = () => document.querySelector('.maj-voile')?.remove();
 export function installerVersion() {
   if (etat.phase === 'installation') return;
   publier({ phase: 'installation' });
-  poserVoile("L'app se met à jour…");
+  poserVoile("Nous mettons à jour votre application…");
   setTimeout(recharger, GARDE_INSTALLATION_MS);
   const neuve = inscription?.waiting;
   if (!neuve) { recharger(); return; }
@@ -276,7 +276,7 @@ export async function retelechargerApp() {
   if (total && !relus) {
     retirerVoile();
     publier({ phase: 'repos', echec: true });
-    throw new Error("Aucun fichier de l'app n'est arrivé");
+    throw new Error("Votre appareil n’a reçu aucun fichier de Jouanet.");
   }
   recharger();
 }

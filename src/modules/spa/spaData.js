@@ -26,17 +26,17 @@ const RETRY_MIN_MS = 4000;
 const RETRY_MAX_MS = 30000;
 
 const MESSAGES_ERREUR = {
-  '23503': 'Élément lié introuvable (client ou soin supprimé entre-temps ?).',
+  '23503': 'Nous n’avons pas retrouvé cet élément lié (client ou soin supprimé entre-temps ?).',
   '23505': 'Cet enregistrement existe déjà.',
-  '23514': 'Une des valeurs saisies est refusée (e-mail, durée ou date).',
-  '42501': "Vous n'avez pas les droits pour cette action.",
+  '23514': 'Vérifiez l’adresse e-mail, la durée et la date.',
+  '42501': "Vous n’avez pas les droits pour cette action.",
 };
 
 export function messageErreur(error) {
   if (!error) return null;
   console.error('[spa] erreur Supabase', error);
-  if (RELATION_ABSENTE.has(error.code)) return "Le module Spa n'est pas encore activé sur la base de données.";
-  return MESSAGES_ERREUR[String(error.code || '')] || 'Erreur technique. Réessayez ou contactez le support.';
+  if (RELATION_ABSENTE.has(error.code)) return "Le module Spa n’est pas encore activé sur la base de données.";
+  return MESSAGES_ERREUR[String(error.code || '')] || 'Nous avons rencontré un problème technique. Vous pouvez réessayer ou contacter le support.';
 }
 
 const texte = (v) => { const t = String(v ?? '').trim(); return t || null; };
@@ -337,7 +337,7 @@ export function useSpaTable(table, etabId, { map, filtres = [], cle = '', order 
       async supprimer(id) {
         const { data, error } = await supabase.from(table).delete().eq('id', id).select('id');
         if (error) return { error: messageErreur(error) };
-        if (!data || !data.length) return { error: "Suppression impossible : votre rôle ne le permet pas, ou l'élément n'existe plus." };
+        if (!data || !data.length) return { error: "Cet élément a disparu ou votre rôle ne permet pas de le supprimer." };
         setRows((liste) => liste.filter((x) => x.id !== id));
         return { error: null };
       },
@@ -378,7 +378,7 @@ export function useSpaParametres(etabId) {
       .select().single();
     if (error) {
       if (error.code === '23505') return { error: 'Cette adresse de réservation est déjà prise par un autre spa.' };
-      if (error.code === '23514') return { error: 'Adresse de réservation invalide : lettres minuscules, chiffres et tirets (3 à 40 caractères).' };
+      if (error.code === '23514') return { error: 'Adresse de réservation · 3 à 40 caractères. Utilisez des minuscules, des chiffres et des tirets.' };
       return { error: messageErreur(error) };
     }
     setParametres(mapParametres(data, etabId));
@@ -397,14 +397,14 @@ export async function appelerMailer(action, charge = {}) {
       let message = null;
       try { message = (await error.context?.json?.())?.error || null; } catch { /* corps illisible */ }
       if (!message && /Failed to send|not found|404/i.test(String(error.message || ''))) {
-        message = "Le service d'envoi d'e-mails n'est pas encore déployé.";
+        message = "Le service d’envoi d’e-mails n’est pas encore installé.";
       }
-      return { data: null, error: message || "Le service d'e-mails n'a pas répondu. Réessayez." };
+      return { data: null, error: message || "Le service d’e-mails n’a pas répondu. Réessayez dans un instant." };
     }
     if (data?.error) return { data: null, error: data.error };
     return { data, error: null };
   } catch (e) {
     console.error('[spa] appel spa-mailer', e);
-    return { data: null, error: "Le service d'e-mails n'a pas répondu. Réessayez." };
+    return { data: null, error: "Le service d’e-mails n’a pas répondu. Réessayez dans un instant." };
   }
 }

@@ -70,7 +70,7 @@ export function erreurPeriode(debut, fin, aujourdhui) {
   const ok = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''));
   if (!ok(debut) || !ok(fin)) return 'Choisissez une date de début et une date de fin.';
   if (debut > fin) return 'La date de début doit venir avant la date de fin.';
-  if (aujourdhui && debut > aujourdhui) return 'La période commence après aujourd\'hui.';
+  if (aujourdhui && debut > aujourdhui) return 'La période commence après aujourd’hui.';
   return null;
 }
 
@@ -132,7 +132,7 @@ function assemblerReleves(releves, zones, nomPersonne) {
     const zone = zoneDe(id);
     const valeurs = list.map(r => Number(r.valeur)).filter(Number.isFinite);
     return {
-      nom: zone?.nom || 'Appareil supprimé',
+      nom: zone?.nom || 'L’appareil a été supprimé.',
       plage: zone ? plageTexte(zone) : '',
       total: list.length,
       horsPlage: list.filter(r => !r.conforme).length,
@@ -145,7 +145,7 @@ function assemblerReleves(releves, zones, nomPersonne) {
     const zone = zoneDe(r.zoneId);
     const v = zone ? verdictReleve(zone, r.valeur) : null;
     return {
-      zone: zone?.nom || 'Appareil supprimé',
+      zone: zone?.nom || 'L’appareil a été supprimé.',
       heure: String(r.heure || '').slice(0, 5),
       valeur: valeurAvecUnite(r.valeur, zone?.unite),
       par: nomPersonne(r.operateur),
@@ -185,7 +185,7 @@ function assemblerControles(controles, tpls, nomPersonne, couvertureDepuis) {
   const parModele = [...parId.entries()].map(([id, list]) => {
     const tpl = tplDe(id);
     return {
-      nom: tpl?.label || 'Contrôle supprimé',
+      nom: tpl?.label || 'Le contrôle a été supprimé.',
       frequence: tpl?.frequence || '',
       faits: list.length,
       problemes: list.filter(c => c.statut !== 'conforme').length,
@@ -194,7 +194,7 @@ function assemblerControles(controles, tpls, nomPersonne, couvertureDepuis) {
 
   const ligneControle = (c) => ({
     date: dateCourte(c.date),
-    nom: tplDe(c.templateId)?.label || 'Contrôle supprimé',
+    nom: tplDe(c.templateId)?.label || 'Le contrôle a été supprimé.',
     heure: String(c.heure || '').slice(0, 5),
     par: nomPersonne(c.operateur),
     conforme: c.statut === 'conforme',
@@ -243,13 +243,13 @@ function assemblerDlc(recettes, etiquettesPerso) {
 // ─── Ce que l'app ne contient pas ────────────────────────────────────────────
 // Phrases au vous, complètes : la page sert de liste de contrôle à l'équipe.
 export const A_FOURNIR_TOUJOURS = [
-  { titre: 'Analyse des dangers', detail: 'Dangers et points critiques de l\'établissement, avec les mesures prévues.' },
+  { titre: 'Analyse des dangers', detail: 'Dangers et points critiques de l’établissement, avec les mesures prévues.' },
   { titre: 'Plan de nettoyage et de désinfection', detail: 'Zones, fréquence, produits et responsables. Ce dossier contient seulement les contrôles faits.' },
-  { titre: 'Formation du personnel', detail: 'Attestations de formation à l\'hygiène de chaque collaborateur.' },
+  { titre: 'Formation du personnel', detail: 'Attestations de formation à l’hygiène de chaque collaborateur.' },
   { titre: 'Lutte contre les nuisibles', detail: 'Le contrat ou le plan de lutte, et les rapports de passage.' },
-  { titre: 'Entretien des appareils et des thermomètres', detail: 'Dates d\'entretien des appareils de froid et vérification des thermomètres.' },
+  { titre: 'Entretien des appareils et des thermomètres', detail: 'Dates d’entretien des appareils de froid et vérification des thermomètres.' },
   { titre: 'Fournisseurs et bons de livraison', detail: 'Liste des fournisseurs et bons de livraison de la période.' },
-  { titre: 'Retrait et rappel des produits', detail: 'Procédure de retrait et de rappel d\'un produit.' },
+  { titre: 'Retrait et rappel des produits', detail: 'Procédure de retrait et de rappel d’un produit.' },
   { titre: 'Information sur les allergènes', detail: 'Information donnée aux clients. Elle figure sur les fiches recettes, pas dans ce dossier.' },
 ];
 
@@ -300,34 +300,34 @@ export function assemblerDossier({
   // Rubriques sans donnée : elles ne s'écrivent pas, elles passent ici.
   const manquants = [];
   if (!rel.total) {
-    manquants.push({ titre: 'Relevés de températures', detail: 'Aucun relevé sur cette période. Joignez vos relevés papier.' });
+    manquants.push({ titre: 'Relevés de températures', detail: 'Nous n’avons trouvé aucun relevé pour cette période. Pensez à joindre vos relevés papier.' });
   }
   if (!ctl.total) {
-    manquants.push({ titre: 'Contrôles du jour', detail: 'Aucun contrôle sur cette période. Joignez vos fiches papier.' });
+    manquants.push({ titre: 'Contrôles du jour', detail: 'Nous n’avons trouvé aucun contrôle pour cette période. Pensez à joindre vos fiches papier.' });
   }
   if (!lectTrac) {
-    manquants.push({ titre: 'Traçabilité des produits reçus', detail: 'Photos non lues lors de l\'édition. Refaites le dossier ou montrez-les dans l\'app.' });
+    manquants.push({ titre: 'Traçabilité des produits reçus', detail: 'Les photos manquent au dossier. Recréez-le ou montrez les photos dans Jouanet.' });
   } else if (!trac.length) {
-    manquants.push({ titre: 'Traçabilité des produits reçus', detail: 'Aucune photo d\'étiquette sur cette période. Joignez les étiquettes ou les bons gardés.' });
+    manquants.push({ titre: 'Traçabilité des produits reçus', detail: 'Aucune photo pour cette période. Joignez les étiquettes ou les bons que vous avez gardés.' });
   }
   if (!lectEtiq) {
-    manquants.push({ titre: 'Durées de vie des préparations', detail: 'Fiches non lues lors de l\'édition. Refaites le dossier.' });
+    manquants.push({ titre: 'Durées de vie des préparations', detail: 'Nous n’avons pas pu intégrer les fiches au dossier. Essayez de créer le dossier à nouveau.' });
   } else if (!dlc.lignes.length) {
-    manquants.push({ titre: 'Durées de vie des préparations', detail: 'Aucune durée de vie saisie. Joignez la liste des durées appliquées.' });
+    manquants.push({ titre: 'Durées de vie des préparations', detail: 'Vous n’avez pas encore précisé les durées de vie. Joignez la liste de celles que vous appliquez.' });
   }
 
   const sections = [];
   if (rel.total) {
     sections.push({ id: 'releves', titre: 'Relevés de températures', resume: `${pluriel(rel.total, 'relevé', 'relevés')}, ${rel.horsPlage} hors plage` });
-    sections.push({ id: 'actions', titre: 'Actions correctives', resume: rel.actions.length ? pluriel(rel.actions.length, 'relevé hors plage', 'relevés hors plage') : 'Aucun relevé hors plage' });
+    sections.push({ id: 'actions', titre: 'Actions correctives', resume: rel.actions.length ? pluriel(rel.actions.length, 'relevé hors plage', 'relevés hors plage') : 'Aucun relevé ne dépasse les limites fixées.' });
   }
   if (ctl.total) {
     sections.push({ id: 'controles', titre: 'Contrôles du jour', resume: `${pluriel(ctl.total, 'contrôle', 'contrôles')}, ${pluriel(ctl.problemes, 'problème', 'problèmes')}` });
     sections.push({ id: 'problemes', titre: 'Problèmes signalés', resume: ctl.signales.length ? pluriel(ctl.signales.length, 'problème signalé', 'problèmes signalés') : 'Aucun problème signalé' });
   }
-  if (trac.length) sections.push({ id: 'tracabilite', titre: 'Traçabilité des produits reçus', resume: pluriel(trac.length, 'photo d\'étiquette', 'photos d\'étiquettes') });
+  if (trac.length) sections.push({ id: 'tracabilite', titre: 'Traçabilité des produits reçus', resume: pluriel(trac.length, 'photo d’étiquette', 'photos d’étiquettes') });
   if (dlc.lignes.length) sections.push({ id: 'dlc', titre: 'Étiquettes DLC : durées de vie', resume: pluriel(dlc.lignes.length, 'préparation', 'préparations') });
-  sections.push({ id: 'a_fournir', titre: 'À fournir par l\'établissement', resume: pluriel(manquants.length + A_FOURNIR_TOUJOURS.length, 'document', 'documents') });
+  sections.push({ id: 'a_fournir', titre: 'À fournir par l’établissement', resume: pluriel(manquants.length + A_FOURNIR_TOUJOURS.length, 'document', 'documents') });
 
   return {
     etablissement: String(etablissement || '').trim(),

@@ -233,17 +233,17 @@ export function construireQrFacture({
 export function validerQrFacture(d) {
   const erreurs = [];
   if (!d?.iban) erreurs.push('IBAN manquant.');
-  else if (!ibanValide(d.iban)) erreurs.push('IBAN invalide (doit être un compte suisse ou liechtensteinois).');
+  else if (!ibanValide(d.iban)) erreurs.push('Vérifiez votre IBAN. Utilisez un compte suisse ou liechtensteinois.');
   else if (estQrIban(d.iban) && d.typeReference !== 'QRR') {
     erreurs.push('Cet IBAN est un QR-IBAN : il exige une référence QR, non gérée ici.');
   }
 
   // La rue est facultative dans la norme ; nom, NPA, localité et pays non.
   const c = d?.creancier || {};
-  if (!c.nom) erreurs.push('Nom du créancier manquant.');
-  if (!c.npa) erreurs.push('NPA du créancier manquant.');
-  if (!c.localite) erreurs.push('Localité du créancier manquante.');
-  if (!/^[A-Z]{2}$/.test(c.pays || '')) erreurs.push('Pays du créancier manquant.');
+  if (!c.nom) erreurs.push('Indiquez le nom du créancier pour continuer.');
+  if (!c.npa) erreurs.push('Indiquez le NPA du créancier pour continuer.');
+  if (!c.localite) erreurs.push('Indiquez la localité du créancier pour continuer.');
+  if (!/^[A-Z]{2}$/.test(c.pays || '')) erreurs.push('Indiquez le pays du créancier pour continuer.');
 
   if (d?.montant != null && (d.montant < 0.01 || d.montant > 999999999.99)) {
     erreurs.push('Montant hors des bornes admises (0.01 à 999 999 999.99).');

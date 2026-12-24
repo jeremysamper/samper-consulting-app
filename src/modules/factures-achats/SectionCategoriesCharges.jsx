@@ -59,10 +59,10 @@ export default function SectionCategoriesCharges({ user, etablissement, signaler
       else error = ins.error;
     }
     setEnCours(false);
-    if (error) { console.error('[catégories de charges]', error); notify("Les catégories n'ont pas pu être enregistrées. Réessayez.", 'error'); return; }
+    if (error) { console.error('[catégories de charges]', error); notify("Nous n’avons pas pu enregistrer les catégories. Réessayez dans un instant.", 'error'); return; }
     setEtat({ liste, status: 'ready' });
     setBrouillon(null);
-    notify('Catégories enregistrées.', 'success');
+    notify('Les catégories ont été enregistrées.', 'success');
     signaler?.();
   };
 

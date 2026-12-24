@@ -58,9 +58,9 @@ test('nettoyerQuestions : seules les clés attendues sortent', () => {
 
 test('erreurQuestion : phrases des réglages', () => {
   assert.equal(erreurQuestion(FORMULE), null);
-  assert.equal(erreurQuestion({ ...FORMULE, choix: ['Menu du marché', ''] }), 'Ajoutez au moins deux choix à cette question.');
-  assert.equal(erreurQuestion({ ...FORMULE, choix: ['Menu', 'menu'] }), 'Deux choix portent le même nom.');
-  assert.equal(erreurQuestion({ ...FORMULE, libelle: 'Allergies' }), 'Ce nom de question est réservé : choisissez-en un autre.');
+  assert.equal(erreurQuestion({ ...FORMULE, choix: ['Menu du marché', ''] }), 'Proposez au moins deux réponses à cette question.');
+  assert.equal(erreurQuestion({ ...FORMULE, choix: ['Menu', 'menu'] }), 'Deux réponses portent le même nom. Renommez l’une d’elles pour les distinguer.');
+  assert.equal(erreurQuestion({ ...FORMULE, libelle: 'Allergies' }), 'Ce nom de question est déjà réservé. Choisissez-en un autre.');
   assert.equal(erreurQuestion({ ...FORMULE, libelle: ' ' }), 'Donnez un nom à cette question.');
 });
 

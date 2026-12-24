@@ -31,18 +31,18 @@ const RETRY_MIN_MS = 4000;
 const RETRY_MAX_MS = 30000;
 
 const MESSAGES_ERREUR = {
-  '42501': 'Seule la direction peut saisir ou retirer une absence.',
+  '42501': 'Pour ajouter ou retirer une absence, adressez-vous à la direction.',
   demande: 'Vous ne pouvez demander un congé que pour vous.',
-  decision: 'Seule la personne qui gère le planning peut accepter ou refuser une demande.',
-  '23514': 'La date de fin doit être le même jour ou après la date de début (un an au plus).',
-  '23503': 'Équipier introuvable.',
+  decision: 'Seule la personne responsable du planning peut accepter ou refuser votre demande.',
+  '23514': 'Choisissez la date de début ou une date ultérieure, dans la limite d’un an.',
+  '23503': 'Nous n’avons pas retrouvé cet équipier.',
 };
 
 function messageErreur(error) {
   if (!error) return null;
   console.error('[useAbsences] erreur Supabase', error);
   if (RELATION_ABSENTE.has(error.code)) return "Les absences ne sont pas encore activées sur la base de données.";
-  return MESSAGES_ERREUR[String(error.code || '')] || 'Erreur technique. Réessayez ou contactez le support.';
+  return MESSAGES_ERREUR[String(error.code || '')] || 'Nous avons rencontré un problème technique. Vous pouvez réessayer ou contacter le support.';
 }
 
 const plancherParDefaut = () => isoDate(addDays(parseLocalDate(zurichToday()), -62));

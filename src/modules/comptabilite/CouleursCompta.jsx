@@ -27,7 +27,7 @@ function libelleTranche(t) {
 
 function etatTexte(etat) {
   if (etat === 'loading') return 'Chargement…';
-  if (etat === 'error') return 'Lecture impossible pour l\'instant. Nouvel essai en cours.';
+  if (etat === 'error') return 'Nous n’avons pas pu lire ces informations pour l’instant. Nouvel essai en cours.';
   return null;
 }
 
@@ -67,7 +67,7 @@ export default function CouleursCompta({ s, p, precedente, periode, aujourdhui, 
         detail: (
           <>
             {part(s.ratios.matierePct)}{s.ratios.matierePct != null && ', '}
-            <span>{periode?.type !== 'inventaire' ? 'sans variation de stock' : s.matiere.variationStock != null ? 'variation de stock comprise' : 'pas d\'inventaire au début ou à la fin'}</span>
+            <span>{periode?.type !== 'inventaire' ? 'sans variation de stock' : s.matiere.variationStock != null ? 'variation de stock comprise' : 'pas d’inventaire au début ou à la fin'}</span>
           </>
         ),
         droite: montant(s.matiere.ht, ecartDe(s.matiere.ht, p?.matiere.ht)),
@@ -103,7 +103,7 @@ export default function CouleursCompta({ s, p, precedente, periode, aujourdhui, 
           ton="soleil" titre="Chiffre d'affaires" sous={jours} data-carte="ca"
           valeur={chfEntier(s.ca)}
           unite={<><span>CHF hors TVA</span>{ecartCa && <>, {ecartCa}</>}</>}
-          vide={etatTexte(etats.ventes) || (s.ca == null ? 'Aucune vente connue sur cette période.' : null)}
+          vide={etatTexte(etats.ventes) || (s.ca == null ? 'Vous n’avez aucune vente connue sur cette période.' : null)}
           barres={tranches.length > 1 ? {
             valeurs: tranches.map((t) => t.ht || 0),
             textes: tranches.map((t) => (t.ht == null ? '' : chfEntier(t.ht))),
@@ -132,9 +132,9 @@ export default function CouleursCompta({ s, p, precedente, periode, aujourdhui, 
           )}
           valeur={negatif ? <span style={{ color: 'var(--danger-text)' }}>{chfEntier(s.resultat)}</span> : chfEntier(s.resultat)}
           unite="CHF"
-          vide={etatTexte(etats.resultat) || (s.resultat == null ? 'Aucune vente ou aucun achat sur la période.' : null)}
+          vide={etatTexte(etats.resultat) || (s.resultat == null ? 'Il manque des ventes ou des achats pour cette période.' : null)}
           arc={avecArc ? { total: s.ca, parts } : null}
-          onOuvrir={periode?.type === 'inventaire' ? () => onOuvrir('ensemble') : undefined} libelleOuvrir="Ouvrir la vue d'ensemble"
+          onOuvrir={periode?.type === 'inventaire' ? () => onOuvrir('ensemble') : undefined} libelleOuvrir="Ouvrir la vue d’ensemble"
         />
       )}
     </BandeCouleurs>

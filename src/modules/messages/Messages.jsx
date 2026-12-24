@@ -51,8 +51,8 @@ const VUES = [
 const libelleRole = (profile) => (roleConfig[profile?.role] || { label: profile?.role || '' }).label;
 const DETAIL_FIL = {
   cuisine: 'La brigade de cuisine et la direction',
-  restaurant: "L'équipe de salle et la direction",
-  tous: "Toute l'équipe de la maison",
+  restaurant: "L’équipe de salle et la direction",
+  tous: "Toute l’équipe de votre établissement",
 };
 
 // La loupe dépliée prend toute la ligne de titre : SearchToggle garde seul
@@ -216,7 +216,7 @@ const Messages = ({ user, etablissement, isActive = true }) => {
     const mentions = filSoir && filCanal === 'tous' ? equipe.soir : [];
     const r = await equipe.inserer({ canal: filCanal, contenu: texte, mentions, created_by: user.id });
     setFilEnvoi(false);
-    if (r.error) { notifyLegacy('Message non envoyé. ' + r.error, 'error'); return; }
+    if (r.error) { notifyLegacy('Nous n’avons pas pu envoyer le message. ' + r.error, 'error'); return; }
     setFilDraft('');
     setFilSoir(false);
     marquerLu(filCanal);
@@ -322,7 +322,7 @@ const Messages = ({ user, etablissement, isActive = true }) => {
       setDraft('');
       composerRef.current?.focus();
     } catch (err) {
-      notifyLegacy('Message non envoyé. ' + messageErreur(err, 'messages'), 'error');
+      notifyLegacy('Nous n’avons pas pu envoyer le message. ' + messageErreur(err, 'messages'), 'error');
     } finally { setSending(false); }
   };
 
@@ -334,19 +334,19 @@ const Messages = ({ user, etablissement, isActive = true }) => {
   };
 
   const remove = async (msg) => {
-    if (!confirmLegacy('Supprimer ce message ? Il disparaîtra aussi chez votre interlocuteur.')) return;
+    if (!confirmLegacy('Voulez-vous supprimer ce message ? Il disparaîtra aussi chez votre interlocuteur.')) return;
     try {
       // Vocal : le message d'abord, puis son fichier (legacySupabase).
       await legacySB.db.deletePrivateMessage(msg.id, msg.audioPath);
       setMessages((prev) => prev.filter((m) => m.id !== msg.id));
-    } catch (err) { notifyLegacy('Suppression impossible. ' + messageErreur(err, 'messages'), 'error'); }
+    } catch (err) { notifyLegacy(`Nous n’avons pas pu terminer la suppression. ${messageErreur(err, 'messages')}`, 'error'); }
   };
 
   if (loading) {
     return <p className="phrase">Chargement…</p>;
   }
 
-  const videListe = <div style={sm.vide}>{search ? 'Aucun compte trouvé.' : 'Aucun contact disponible.'}</div>;
+  const videListe = <div style={sm.vide}>{search ? 'Nous n’avons trouvé aucun compte.' : 'Vous n’avez aucun contact disponible.'}</div>;
   const listeDiscussions = contacts.length === 0 ? videListe : contacts.map(({ id, profile, last, unread }) => (
     <LignePersonne
       key={id}
@@ -371,7 +371,7 @@ const Messages = ({ user, etablissement, isActive = true }) => {
           key={f.canal}
           libelle={f.libelle}
           date={f.dernier ? formatListDate(f.dernier.createdAt) : null}
-          apercu={f.dernier ? `${f.dernier.createdBy === user.id ? 'Vous : ' : ''}${f.dernier.contenu}` : 'Aucun message pour le moment'}
+          apercu={f.dernier ? `${f.dernier.createdBy === user.id ? 'Vous : ' : ''}${f.dernier.contenu}` : 'Vous n’avez aucun message pour le moment.'}
           apercuDonnee={Boolean(f.dernier)}
           nonLus={f.nonLus}
           actif={filCanal === f.canal && !filSoir}
@@ -471,7 +471,7 @@ const Messages = ({ user, etablissement, isActive = true }) => {
   const videDroite = (
     <div className="msg-volet">
       <div style={sm.filTete}><h2 className="groupe-titre">{vue === 'discussions' && equipe.fils.length ? 'Choisissez un fil ou une personne' : 'Choisissez une personne'}</h2></div>
-      <p className="phrase" style={{ paddingBlock: 0, marginInline: 'var(--msg-bord)' }}>Une conversation à deux n'est visible que par ses deux participants.</p>
+      <p className="phrase" style={{ paddingBlock: 0, marginInline: 'var(--msg-bord)' }}>Une conversation à deux n’est visible que par ses deux participants.</p>
     </div>
   );
 

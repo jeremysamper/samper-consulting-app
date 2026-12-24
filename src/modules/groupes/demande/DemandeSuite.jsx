@@ -47,7 +47,7 @@ function FenetreGarder({ depart, plusieurs, aujourdhui, onValider, onClose }) {
   return (
     <Fenetre
       id="demande-garder" titre={plusieurs ? 'Garder les dates' : 'Garder la date'} onClose={onClose} largeur={440}
-      pied={<Btn variant="primary" disabled={!date} onClick={() => onValider({ date })}>{date ? <span><span>Garder jusqu&apos;au</span> <span data-no-translate="">{dateCourte(date)}</span></span> : 'Garder'}</Btn>}
+      pied={<Btn variant="primary" disabled={!date} onClick={() => onValider({ date })}>{date ? <span><span>Garder jusqu’au</span> <span data-no-translate="">{dateCourte(date)}</span></span> : 'Garder'}</Btn>}
     >
       <Mots libelle="Délai" choix={DELAIS} valeur={delai} vidable={false} onChange={(n) => setDate(zurichAjouterJours(aujourdhui, n))} />
       <Champ nom="Jusqu'au"><input type="date" className="dmg-champ" value={date || ''} min={aujourdhui} onChange={(e) => setDate(e.target.value)} /></Champ>
@@ -93,7 +93,7 @@ function FenetreClasser({ onValider, onClose }) {
 export function ouvrirEmail(d, contexte) {
   const w = window.open(lienGmail(ecrireEmail(d, contexte)), '_blank');
   if (w) w.opener = null;
-  else notify("Le navigateur a bloqué l'ouverture de Gmail : autorisez les fenêtres pour cette page.", 'warning');
+  else notify("Le navigateur a bloqué l’ouverture de Gmail : autorisez les fenêtres pour cette page.", 'warning');
 }
 export const ouvrirSms = (d, contexte) => { window.location.href = lienSms(d.telephone, ecrireSms(d, contexte)); };
 
@@ -113,9 +113,9 @@ export default function DemandeSuite({ d, bilan, vigueur, aujourdhui, vide, enCo
           id="demande-suite" label={<MoreHorizontal size={22} strokeWidth={1.75} aria-hidden="true" />} ariaLabel="Autre suite" className="picto" titre="Suite à donner"
           sections={[{ items: [
             vigueur.suite === 'confirmee' ? null : { titre: 'Confirmer le groupe', detail: 'Ajout au calendrier et aux réservations.', onClick: onConfirmer },
-            d.dates.length ? { titre: plusieurs ? 'Garder les dates' : 'Garder la date', detail: "Jusqu'au jour de votre choix.", onClick: () => setFenetre('garder') } : null,
+            d.dates.length ? { titre: plusieurs ? 'Garder les dates' : 'Garder la date', detail: "Jusqu’au jour de votre choix.", onClick: () => setFenetre('garder') } : null,
             { titre: note('a_rappeler', true) ? 'Changer le rendez-vous' : 'Fixer un rendez-vous', detail: 'Visite ou dégustation.', onClick: () => setFenetre('rdv') },
-            { titre: 'Rappeler le client', detail: "Au jour et à l'heure de votre choix.", onClick: () => setFenetre('rappeler') },
+            { titre: 'Rappeler le client', detail: "Au jour et à l’heure de votre choix.", onClick: () => setFenetre('rappeler') },
             { titre: 'Sans suite', detail: 'Retire la demande de la liste.', onClick: () => setFenetre('classer') },
           ] }, { items: [supprimable ? { titre: 'Supprimer la demande', danger: true, onClick: onSupprimer } : null] }]}
         />
@@ -133,7 +133,7 @@ export default function DemandeSuite({ d, bilan, vigueur, aujourdhui, vide, enCo
 // Ce qui se fait dans la foulée, quand le client attend sa réponse. `fin` :
 // { suite, d, groupe, aRevoir }, ce que le changement d'un groupe laisse à revoir
 // (changement.js).
-const TITRES_FIN = { confirmee: 'Groupe confirmé', rdv: 'Rendez-vous noté', perdue: 'Demande classée', change: 'Changement enregistré', annulee: 'Groupe annulé', reportee: 'Groupe reporté' };
+const TITRES_FIN = { confirmee: 'Groupe confirmé', rdv: 'Rendez-vous noté', perdue: 'Demande classée', change: 'Changement enregistré', annulee: 'Le groupe a été annulé.', reportee: 'Groupe reporté' };
 const RIEN = { choix: null, devis: [], factures: [], tables: [], relire: false };
 export function FenetreEnsuite({ fin, contexte, onDevis, onFiche, onChoix, onRevoirDevis, onFacture, onClose }) {
   const { d, groupe } = fin;
@@ -152,7 +152,7 @@ export function FenetreEnsuite({ fin, contexte, onDevis, onFiche, onChoix, onRev
             titre="Revoir les plats choisis" onClick={() => onChoix(groupe)}
             detail={choix.assiettes
               ? <><span data-no-translate="">{choix.assiettes}</span> <span>assiettes prévues pour</span> <span data-no-translate="">{choix.convives}</span> <span>convives</span></>
-              : choix.plats ? <><span>Hors saison</span> : <Liste de={choix.plats} /></> : 'Plats à cocher pour ce menu.'}
+              : choix.plats ? <><span>Hors saison</span> : <Liste de={choix.plats} /></> : 'Cochez les plats que vous souhaitez proposer dans ce menu.'}
           />
         )}
         {devis.map((x) => <Choix key={x.id} titre={x.statut === 'accepte' ? 'Revoir le devis accepté' : 'Mettre à jour le devis'} detail={<span data-no-translate="">{x.numero}</span>} onClick={() => onRevoirDevis(x, groupe)} />)}

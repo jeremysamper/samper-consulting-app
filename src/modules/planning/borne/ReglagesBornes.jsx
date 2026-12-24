@@ -58,7 +58,7 @@ export default function ReglagesBornes({ etablissement, pointage, enregistrer })
   const iciDansCetEtab = ici && ici.etablissementId === etabId && actives.some((b) => b.id === ici.id);
 
   const choisirBorneSeulement = (oui) => {
-    if (oui && !actives.length) { notify("Déclarez d'abord une borne : sans elle, personne ne pourrait pointer.", 'warning'); return; }
+    if (oui && !actives.length) { notify("Déclarez d’abord une borne : sans elle, personne ne pourrait pointer.", 'warning'); return; }
     enregistrer({ ...pointage, borneSeulement: oui });
   };
 
@@ -75,7 +75,7 @@ export default function ReglagesBornes({ etablissement, pointage, enregistrer })
       notify('Cet appareil est déclaré comme borne.', 'success');
       await charger();
     } catch (err) {
-      notify(err?.message || 'La déclaration a échoué. Réessayez.', 'error');
+      notify(err?.message || 'Nous n’avons pas pu terminer la déclaration. Réessayez dans un instant.', 'error');
     } finally {
       setEnvoi(false);
     }
@@ -85,11 +85,11 @@ export default function ReglagesBornes({ etablissement, pointage, enregistrer })
     try {
       await revoquerBorne(b.id);
       if (ici?.id === b.id) { oublierBorne(); setIci(null); }
-      notify('Borne révoquée.', 'success');
+      notify('La borne a été révoquée.', 'success');
       setARevoquer(null);
       await charger();
     } catch (err) {
-      notify(err?.message || 'La révocation a échoué. Réessayez.', 'error');
+      notify(err?.message || 'Nous n’avons pas pu terminer la révocation. Réessayez dans un instant.', 'error');
     }
   };
 
@@ -107,7 +107,7 @@ export default function ReglagesBornes({ etablissement, pointage, enregistrer })
         outils={!iciDansCetEtab && <Btn onClick={() => setNom('')}>Déclarer cet appareil</Btn>}
       >
         {bornes === null && <p>Chargement…</p>}
-        {bornes && !bornes.length && <p><span>Aucune borne déclarée.</span> <span>Ouvrez cette page sur la tablette posée à l&apos;entrée du personnel, puis déclarez-la.</span></p>}
+        {bornes && !bornes.length && <p><span>Aucune borne n’a été déclarée.</span> <span>Ouvrez cette page sur la tablette posée à l’entrée du personnel, puis déclarez-la.</span></p>}
         {(bornes || []).map((b) => {
           const celuiCi = ici?.id === b.id && !b.revoquee_le;
           return (
@@ -142,7 +142,7 @@ export default function ReglagesBornes({ etablissement, pointage, enregistrer })
         <Interrupteur checked={Boolean(pointage.borneSeulement)} onChange={() => choisirBorneSeulement(!pointage.borneSeulement)} label="Pointer seulement à la borne" />
       </Ligne>
 
-      <Ligne titre="Codes PIN" aide="À la borne, chacun touche son nom et tape son code PIN, le même que pour entrer dans l'app.">
+      <Ligne titre="Codes PIN" aide="À la borne, chacun touche son nom et saisit son code PIN, le même que pour entrer dans l’app.">
         <Btn onClick={() => ouvrirCompte('roles')}>Ouvrir les comptes</Btn>
       </Ligne>
 

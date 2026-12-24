@@ -57,7 +57,7 @@ export async function evalVentes(
     return {
       shouldFire: true,
       title: 'Ventes POS inactives',
-      message: `Aucune vente POS enregistrée depuis plus de ${inactive_days} jour(s).`,
+      message: `Nous n’avons reçu aucune vente de votre caisse depuis plus de ${inactive_days} jour(s).`,
       linkModule: 'pos',
     };
   }
@@ -72,7 +72,7 @@ export async function evalVentes(
   return {
     shouldFire: true,
     title: 'Ventes POS inactives',
-    message: `Aucune vente POS depuis ${daysSince} jour(s) (dernière : ${lastDate}).`,
+    message: `Votre caisse n’a transmis aucune vente depuis ${daysSince} jour(s). La dernière remonte à ${lastDate}.`,
     linkModule: 'pos',
   };
 }

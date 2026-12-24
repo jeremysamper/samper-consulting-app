@@ -562,18 +562,18 @@ const Planning = ({ user, etablissement, initialTab }) => {
   // à vérifier (lot D), pour qui gère le planning.
   const echangesRepris = echanges.statut === 'pret' ? echanges.echanges.filter(e => e.statut === 'repris') : [];
   const aTraiterVisible = canWrite && (absencesEtab.demandes.length > 0 || echangesRepris.length > 0 || aVerifierListe.length > 0);
-  const choixAbsences = absencesEtab.status !== 'absent' && { titre: 'Absences', detail: 'Congés, formations et absences de l\'équipe.', onClick: () => setShowAbsences(true) };
+  const choixAbsences = absencesEtab.status !== 'absent' && { titre: 'Absences', detail: 'Congés, formations et absences de l’équipe.', onClick: () => setShowAbsences(true) };
 
   // Modèles d'horaires, groupes, contrats et pointage : Réglages > Planning
   // (plan 15, lot 2). « Gérer » y renvoie, pour qui ouvre ces sections.
   const choixReglages = peutOuvrirSection('planning_modeles', { user, etablissement, shellMode: 'ordinateur' })
-    && { titre: 'Régler le planning', detail: "Modèles d'horaires, catégories, contrats et pointage", onClick: () => ouvrirCompte('planning_modeles') };
+    && { titre: 'Régler le planning', detail: "Modèles d’horaires, catégories, contrats et pointage", onClick: () => ouvrirCompte('planning_modeles') };
 
   // Plan 15, lot 5 : les contrats de l'équipe, dans Documents (dossier
   // Contrats, réservé à la direction) : consultant et patron qui ouvrent
   // Documents.
   const choixContrats = peutReglerVisibilite(user?.role) && peutOuvrirDocuments(user, etablissement, getPermissionsForRole(user?.role))
-    && { titre: 'Dossier des contrats', detail: "Les contrats et avenants de l'équipe, dans Documents.", onClick: () => ouvrirDossier(DOSSIERS_MODULES.contrats) };
+    && { titre: 'Dossier des contrats', detail: "Les contrats et avenants de l’équipe, dans Documents.", onClick: () => ouvrirDossier(DOSSIERS_MODULES.contrats) };
 
   // Solde du mois de la personne connectée (Mes horaires) : du 1er à hier,
   // le 1er le mois précédent. Rien tant que contrats et absences ne sont pas lus.
@@ -585,7 +585,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
   const controleSaisie = showEditModal && editForm
     ? controleHoraire({ horaire: editForm, existants: planningEtab, absences: absencesVisibles })
     : null;
-  const titreEcran = { horaires: 'Mes horaires', equipe: 'L\'équipe aujourd\'hui', planning: canWrite ? 'Faire le planning' : 'La semaine de l\'équipe' }[ecran];
+  const titreEcran = { horaires: 'Mes horaires', equipe: 'L’équipe aujourd’hui', planning: canWrite ? 'Faire le planning' : 'La semaine de l’équipe' }[ecran];
   const nbATraiter = aTraiterVisible ? absencesEtab.demandes.length + echangesRepris.length + aVerifierListe.length : 0;
 
   // « À traiter » se pose à côté du choix de l'équipe : au-dessus de la grille à

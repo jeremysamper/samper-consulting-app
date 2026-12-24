@@ -27,7 +27,7 @@ import { classerEquipe, prochainCadeau } from './classement.js';
 const TRAITEES_VISIBLES = 10;
 const nomPersonne = (p) => [p?.prenom, p?.nom].filter(Boolean).join(' ') || 'Personne sans nom';
 const libelleRole = (r) => ROLES[r]?.label || r || '';
-const PODIUM_VIDE = "Aucun point gagné pour le moment.";
+const PODIUM_VIDE = "Vous n’avez aucun point gagné pour le moment.";
 
 function useDonneesGestion(etabId) {
   const [donnees, setDonnees] = React.useState(null);
@@ -80,7 +80,7 @@ function OngletAccueil({ etabId, donnees, charger, onOnglet }) {
     setEnvoi(true);
     try {
       await pointsService.traiterCommande(k.id, statut, noteTexte);
-      notify(statut === 'remise' ? 'Cadeau remis.' : 'Commande refusée : les points sont rendus.', 'success');
+      notify(statut === 'remise' ? 'Le cadeau a été remis.' : 'Votre commande a été refusée. Vos points vous ont été rendus.', 'success');
       setARefuser(null);
       setNote('');
       charger();
@@ -102,7 +102,7 @@ function OngletAccueil({ etabId, donnees, charger, onOnglet }) {
     <>
       <section className={`bandeau${aTraiter.length ? ' ton-nuit' : ''}`} data-points-commandes="">
         <h2 className="groupe-titre">{aTraiter.length ? <Compte titre="Cadeaux à remettre" n={aTraiter.length} /> : 'Cadeaux à remettre'}</h2>
-        {!aTraiter.length && <span className="couleur-sous">Aucune commande en attente.</span>}
+        {!aTraiter.length && <span className="couleur-sous">Vous n’avez aucune commande en attente.</span>}
         <div className={aTraiter.length > 1 ? 'deux-colonnes' : undefined}>
           {aTraiter.map((k) => ligneDe(k, {
             geste: (
@@ -123,7 +123,7 @@ function OngletAccueil({ etabId, donnees, charger, onOnglet }) {
         <CarteRepere
           Icone={Coins}
           valeur={formatPoints(total)}
-          libelle={total > 1 ? "points à dépenser dans l'équipe" : "point à dépenser dans l'équipe"}
+          libelle={total > 1 ? "points à dépenser dans l’équipe" : "point à dépenser dans l’équipe"}
           detail={<><span data-no-translate>{participants.length}</span> <span>{participants.length > 1 ? 'personnes gagnent des points' : 'personne gagne des points'}</span></>}
           onClick={() => onOnglet('equipe')}
         />
@@ -136,7 +136,7 @@ function OngletAccueil({ etabId, donnees, charger, onOnglet }) {
             onClick={() => onOnglet('boutique')}
           />
         ) : (
-          <CarteRepere Icone={Trophy} texte="Aucun cadeau à portée pour l'instant" />
+          <CarteRepere Icone={Trophy} texte="Vous n’avez pas encore assez de points pour un cadeau." />
         )}
       </div>
 
@@ -152,7 +152,8 @@ function OngletAccueil({ etabId, donnees, charger, onOnglet }) {
       {aRefuser && (
         <Fenetre
           id="points-refuser"
-          titre="Refuser la commande ?"
+          // titre-libre : formulation validée par Jérémy, 24.12.2026.
+          titre="Voulez-vous refuser la commande ?"
           sousTitre="Les points sont rendus et le cadeau revient en stock."
           onClose={() => setARefuser(null)}
           pied={(
@@ -184,11 +185,11 @@ function OngletBoutique({ etabId, donnees, charger }) {
     const stock = edition.stock === '' || edition.stock == null ? null : Number(edition.stock);
     if (!String(edition.nom || '').trim()) { notify('Donnez un nom au cadeau.', 'warning'); return; }
     if (!Number.isInteger(cout) || cout < COUT_MIN || cout > COUT_MAX) { notify('Le coût va de 100 à 10 000 points.', 'warning'); return; }
-    if (stock != null && (!Number.isInteger(stock) || stock < 0)) { notify('Le stock est un nombre entier, ou vide pour illimité.', 'warning'); return; }
+    if (stock != null && (!Number.isInteger(stock) || stock < 0)) { notify('Indiquez le stock en nombre entier. Vous pouvez laisser le champ vide si le stock est illimité.', 'warning'); return; }
     setEnvoi(true);
     try {
       await pointsService.enregistrerCadeau(etabId, { ...edition, cout, stock });
-      notify('Cadeau enregistré.', 'success');
+      notify('Le cadeau a été enregistré.', 'success');
       setEdition(null);
       charger();
     } catch (err) {
@@ -204,11 +205,11 @@ function OngletBoutique({ etabId, donnees, charger }) {
       notify('Ce cadeau a déjà été commandé : décochez « Proposé en boutique » pour le retirer.', 'warning');
       return;
     }
-    if (!window.confirm('Supprimer ce cadeau de la boutique ?')) return;
+    if (!window.confirm('Voulez-vous supprimer ce cadeau de la boutique ?')) return;
     setEnvoi(true);
     try {
       await pointsService.supprimerCadeau(edition.id);
-      notify('Cadeau supprimé.', 'success');
+      notify('Le cadeau a été supprimé.', 'success');
       setEdition(null);
       charger();
     } catch (err) {
@@ -227,7 +228,7 @@ function OngletBoutique({ etabId, donnees, charger }) {
         <Btn variant="primary" onClick={() => setEdition({ ...CADEAU_VIDE })} style={{ marginLeft: 'auto' }}>Ajouter un cadeau</Btn>
       </div>
       {donnees.cadeaux.length === 0 ? (
-        <p className="phrase">Aucun cadeau. Touchez « Ajouter un cadeau ».</p>
+        <p className="phrase">Vous n’avez pas encore de cadeau. Pour créer le premier, touchez « Ajouter un cadeau ».</p>
       ) : (
         <Vitrine
           cadeaux={donnees.cadeaux} data-points-catalogue=""
@@ -242,7 +243,7 @@ function OngletBoutique({ etabId, donnees, charger }) {
         />
       )}
       <Precisions titre="Cadeaux et salaire">
-        <p>Au-delà d&apos;un petit montant, un cadeau peut compter comme salaire. Demandez à votre fiduciaire.</p>
+        <p>Au-delà d’un petit montant, un cadeau peut compter comme salaire. Demandez à votre fiduciaire.</p>
       </Precisions>
       {edition && (
         <Fenetre
@@ -280,7 +281,7 @@ function OngletBoutique({ etabId, donnees, charger }) {
               <input id="points-cadeau-cout" style={st.champ} inputMode="numeric" value={edition.cout} onChange={(e) => setEdition({ ...edition, cout: e.target.value.replace(/[^0-9]/g, '') })} />
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <label style={st.label} htmlFor="points-cadeau-stock">Stock (vide = illimité)</label>
+              <label style={st.label} htmlFor="points-cadeau-stock">Stock (laissez vide si le stock est illimité)</label>
               <input id="points-cadeau-stock" style={st.champ} inputMode="numeric" value={edition.stock} onChange={(e) => setEdition({ ...edition, stock: e.target.value.replace(/[^0-9]/g, '') })} />
             </div>
           </div>
@@ -328,11 +329,11 @@ function OngletEquipe({ etabId, user, donnees, charger, exclus }) {
       notify(`Un ajustement va de 1 à ${AJUSTEMENT_MAX} points, en plus ou en moins.`, 'warning');
       return;
     }
-    if (!motif.trim()) { notify('Le motif est obligatoire.', 'warning'); return; }
+    if (!motif.trim()) { notify('Indiquez le motif pour continuer.', 'warning'); return; }
     setEnvoi(true);
     try {
       await pointsService.ajuster(etabId, personne.userId, n, motif.trim());
-      notify('Ajustement enregistré.', 'success');
+      notify('L’ajustement a été enregistré.', 'success');
       setPersonne(null);
       charger();
     } catch (err) {
@@ -383,7 +384,7 @@ function OngletEquipe({ etabId, user, donnees, charger, exclus }) {
   // Fail-closed : tant que les personnes masquées ne sont pas lues, rien ne
   // s'affiche, pour qu'aucune n'apparaisse un instant.
   let vide = null;
-  if (!liste.length) vide = "Personne n'est rattaché à cet établissement en dehors de la direction.";
+  if (!liste.length) vide = "Personne n’est rattaché à cet établissement en dehors de la direction.";
   else if (!masquesLus) vide = statutMasques === 'error' ? 'Le classement attend la liste des personnes masquées. Il revient dans un instant.' : 'Chargement…';
   if (vide) return <GroupeListe titre="Classement" style={{ paddingTop: 0 }}><p role="status">{vide}</p></GroupeListe>;
 
@@ -398,8 +399,8 @@ function OngletEquipe({ etabId, user, donnees, charger, exclus }) {
         </GroupeListe>
       )}
       <Precisions titre="Vue de l'équipe">
-        <p>L'équipe voit aussi le podium et le classement, sans les soldes à zéro.</p>
-        <p>Les personnes masquées du planning n'apparaissent pas ici.</p>
+        <p>L’équipe voit aussi le podium et le classement, sans les soldes à zéro.</p>
+        <p>Les personnes masquées du planning n’apparaissent pas ici.</p>
       </Precisions>
       {personne && (
         <Fenetre
@@ -416,12 +417,12 @@ function OngletEquipe({ etabId, user, donnees, charger, exclus }) {
         >
           <div style={st.apercu}><span>Solde :</span>{' '}<NombrePoints n={personne.solde} /></div>
           {personne.userId === user.id ? (
-            <p style={st.remarque}>Un ajustement ne se fait jamais pour soi-même.</p>
+            <p style={st.remarque}>Vous ne pouvez jamais ajuster vos propres points.</p>
           ) : (
             <>
               <label style={st.label} htmlFor="points-ajust-n">Points à ajouter (ou à retirer avec un signe moins)</label>
               <input id="points-ajust-n" style={st.champ} inputMode="numeric" value={points} placeholder="Par exemple 10 ou -10" onChange={(e) => setPoints(e.target.value.replace(/[^0-9-]/g, ''))} />
-              <label style={st.label} htmlFor="points-ajust-motif">Motif (obligatoire, visible par la personne)</label>
+              <label style={st.label} htmlFor="points-ajust-motif">Indiquez un motif. La personne concernée pourra le lire.</label>
               <input id="points-ajust-motif" style={st.champ} value={motif} maxLength={200} onChange={(e) => setMotif(e.target.value)} />
               <p style={st.remarque}>500 points au plus par ajustement. Le solde ne descend pas sous zéro.</p>
               <button type="button" style={{ ...st.secondaire, alignSelf: 'flex-start' }} disabled={envoi} onClick={basculerExclusion}>

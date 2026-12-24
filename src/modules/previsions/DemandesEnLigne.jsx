@@ -33,7 +33,7 @@ export default function DemandesEnLigne({ etablissementId, refreshKey, onTraitee
   useResumeRefresh(charger);
 
   async function traiter(resa, evenement) {
-    if (evenement === 'refus' && !window.confirm(`Refuser la demande de ${resa.nom} (${resa.nb_couverts} ${resa.nb_couverts > 1 ? 'personnes' : 'personne'}) du ${formatDateLongue(resa.date_service).toLowerCase()} ?`)) return;
+    if (evenement === 'refus' && !window.confirm(`Voulez-vous refuser la demande de ${resa.nom} (${resa.nb_couverts} ${resa.nb_couverts > 1 ? 'personnes' : 'personne'}) du ${formatDateLongue(resa.date_service).toLowerCase()} ?`)) return;
     setEnCours(resa.id);
     const res = await traiterDemande(resa, evenement);
     setEnCours(null);

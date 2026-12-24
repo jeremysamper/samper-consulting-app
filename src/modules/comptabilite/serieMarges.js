@@ -15,7 +15,7 @@ import { chiffrerCarte, chiffrerFiche } from '../../utils/chiffrage.js';
 
 // La base du calcul, écrite sous le tableau des Marges (l'écran de la
 // Comptabilité et l'analyse « Marges » des Statistiques).
-export const PHRASE_MARGES = 'Même calcul que le Chiffrage de Cartes & Recettes : prix du catalogue, sinon prix noté dans la fiche. Prix de vente TVA comprise. La moyenne de la carte compte un plat de chaque, sans les quantités vendues.';
+export const PHRASE_MARGES = 'Même calcul que dans Cartes & Recettes. Jouanet utilise le prix du catalogue, sinon celui de la fiche. Le prix de vente inclut la TVA. Chaque plat compte une fois, quelles que soient les ventes.';
 
 export function etatMarges({ recettes = [], plats = [], cartes = [], produits = [], consultant = false }) {
   const index = buildProduitIndex(produits || []);

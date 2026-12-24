@@ -472,15 +472,15 @@ export default function AppLayout({
     const file = e.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith('image/')) {
-      notifyLegacy('Veuillez sélectionner une image (PNG, JPG, SVG).', 'warning');
+      notifyLegacy('Choisissez une image au format PNG, JPG ou SVG.', 'warning');
       return;
     }
     if (file.size > 500 * 1024) {
-      notifyLegacy('Image trop lourde (max 500 Ko). Merci d\'en choisir une plus petite.', 'warning');
+      notifyLegacy('Votre image dépasse 500 Ko. Choisissez-en une plus légère.', 'warning');
       return;
     }
     if (!etablissement?.id) {
-      notifyLegacy('Aucun établissement sélectionné.', 'warning');
+      notifyLegacy('Choisissez un établissement pour continuer.', 'warning');
       return;
     }
     const reader = new FileReader();
@@ -492,7 +492,7 @@ export default function AppLayout({
           await legacySB.db.updateEtablissementLogo(etablissement.id, dataUrl);
           notifyLegacy('Logo mis à jour pour ' + etablissement.nom, 'success');
         } catch (err) {
-          notifyLegacy('Logo non enregistré. ' + messageErreur(err, 'logo'), 'error');
+          notifyLegacy(`Nous n’avons pas pu enregistrer le logo. ${messageErreur(err, 'logo')}`, 'error');
           return;
         }
       }
@@ -505,12 +505,12 @@ export default function AppLayout({
 
   const handleLogoRemove = async () => {
     if (!etablissement?.id) return;
-    if (!confirmLegacy('Revenir au logo Jouanet par défaut pour ' + etablissement.nom + ' ?')) return;
+    if (!confirmLegacy(`Voulez-vous revenir au logo Jouanet par défaut pour ${etablissement.nom} ?`)) return;
     if (legacySB) {
       try {
         await legacySB.db.updateEtablissementLogo(etablissement.id, null);
       } catch (err) {
-        notifyLegacy('Logo non supprimé. ' + messageErreur(err, 'logo'), 'error');
+        notifyLegacy(`Nous n’avons pas pu supprimer le logo. ${messageErreur(err, 'logo')}`, 'error');
         return;
       }
     }
@@ -564,7 +564,7 @@ export default function AppLayout({
         {alerts.length > 0 && <Btn onClick={dismissAllAlerts}>Tout effacer</Btn>}
       </div>
       {alertsLoading && <p className="phrase">Chargement…</p>}
-      {!alertsLoading && alerts.length === 0 && <p className="phrase">Aucune alerte active</p>}
+      {!alertsLoading && alerts.length === 0 && <p className="phrase">Vous n’avez aucune alerte active.</p>}
       {alerts.map((alert) => (
         <div key={alert.id} className="cloche-ligne">
           <button type="button" className="cloche-ouvrir" onClick={() => handleAlertClick(alert)}>
@@ -577,7 +577,7 @@ export default function AppLayout({
           </button>
           {alertePourCuisine(alert) && (
             <div className="cloche-geste" data-prevenir-equipe="">
-              <Btn onClick={() => prevenirEquipe(alert)}>Prévenir l&apos;équipe</Btn>
+              <Btn onClick={() => prevenirEquipe(alert)}>Prévenir l’équipe</Btn>
             </div>
           )}
         </div>
@@ -615,7 +615,7 @@ export default function AppLayout({
             );
           })}
           {isConsultant && (
-            <button type="button" className="app-bar-btn" style={bouton.iconBtn} onClick={(e) => { e.stopPropagation(); ouvrirVueRole(); }} aria-label="Voir l'app en tant que" title="Voir l'app en tant que">
+            <button type="button" className="app-bar-btn" style={bouton.iconBtn} onClick={(e) => { e.stopPropagation(); ouvrirVueRole(); }} aria-label="Voir l’application en tant que" title="Voir l’application en tant que">
               <Eye size={taille} strokeWidth={2} aria-hidden="true" />
             </button>
           )}
@@ -639,7 +639,7 @@ export default function AppLayout({
           style={bouton.iconBtn}
           page={pageAffichee}
           lireGestes={() => [gestesModule.gestes, gestesModule.regler].flatMap((d) => d?.lire() || [])}
-          entrees={[recherche, ...globaux.map((item) => ({ id: item.id, label: getLabelForModule(item.id, item.label), Icone: getModuleIcon(item.id), onClick: () => handleSetPage(item.id) })), ...(isConsultant ? [{ id: 'vue-role', label: "Voir l'app en tant que", Icone: Eye, onClick: ouvrirVueRole }] : []), { id: ENTREE_SIGNALEMENTS.id, label: ENTREE_SIGNALEMENTS.label, Icone: getModuleIcon(ENTREE_SIGNALEMENTS.id), onClick: () => handleSetPage(ENTREE_SIGNALEMENTS.id) }]}
+          entrees={[recherche, ...globaux.map((item) => ({ id: item.id, label: getLabelForModule(item.id, item.label), Icone: getModuleIcon(item.id), onClick: () => handleSetPage(item.id) })), ...(isConsultant ? [{ id: 'vue-role', label: "Voir l’application en tant que", Icone: Eye, onClick: ouvrirVueRole }] : []), { id: ENTREE_SIGNALEMENTS.id, label: ENTREE_SIGNALEMENTS.label, Icone: getModuleIcon(ENTREE_SIGNALEMENTS.id), onClick: () => handleSetPage(ENTREE_SIGNALEMENTS.id) }]}
         />
       ) : null}
       <ChangerDePersonne compact={telephone} style={{ marginLeft: 6 }} />

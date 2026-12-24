@@ -15,7 +15,7 @@ const parts = (objet) => Object.entries(objet || {}).map(([cle, valeur]) => ({ c
 export const famillePertes = {
   id: 'pertes',
   libelle: 'Pertes',
-  journee: 'la date de la perte',
+  journee: 'Le calcul retient la date de la perte.',
   calculer(donnees, tranches) {
     return seriePertes(donnees.pertes, tranches);
   },
@@ -27,12 +27,12 @@ export const famillePertes = {
         { id: 'categorie', libelle: 'Par catégorie', parts: (p) => parts(p.parCategorie) },
         { id: 'motif', libelle: 'Par motif', parts: (p) => parts(p.parMotif) },
       ],
-      phrase: 'Quantité perdue fois valeur unitaire, pertes validées ou non.',
+      phrase: 'Multipliez chaque quantité perdue par sa valeur unitaire. Le total inclut les pertes à valider.',
     },
     {
       id: 'pertes.declarations', libelle: 'Pertes déclarées', unite: 'nombre', nature: 'flux',
       valeur: (p) => sauf(p, (x) => x.declarations),
-      phrase: 'Nombre de pertes déclarées, validées ou non.',
+      phrase: 'Retrouvez le nombre de pertes déclarées, qu’elles soient validées ou en attente.',
     },
   ],
 };

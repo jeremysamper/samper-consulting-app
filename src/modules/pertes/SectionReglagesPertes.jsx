@@ -89,10 +89,10 @@ export default function SectionReglagesPertes({ user, etablissement }) {
     setEnCours(false);
     if (error) {
       console.error('[pertes] règle d\'alerte', error);
-      notify("Le seuil n'a pas pu être enregistré. Réessayez.", 'error');
+      notify("Nous n’avons pas pu enregistrer le seuil. Réessayez dans un instant.", 'error');
       return;
     }
-    notify('Seuil enregistré.', 'success');
+    notify('Le seuil a été enregistré.', 'success');
     alerte.relire();
   };
 
@@ -114,7 +114,7 @@ export default function SectionReglagesPertes({ user, etablissement }) {
           </div>
         )}
       </Ligne>
-      <Ligne colonne titre="Validation des pertes" aide="Rôles qui peuvent valider une perte.">
+      <Ligne colonne titre="Validation des pertes" aide="Choisissez les rôles qui peuvent valider une perte.">
         <ChoixMultiple
           label="Validation des pertes"
           options={ROLES_VALIDEURS}
@@ -126,7 +126,7 @@ export default function SectionReglagesPertes({ user, etablissement }) {
           }}
         />
       </Ligne>
-      <Ligne colonne titre="Seuil d'alerte" aide="La direction est prévenue au-delà de ce montant.">
+      <Ligne colonne titre="Seuil d'alerte" aide="La direction recevra une alerte si la perte dépasse ce montant.">
         {alerte.status === 'loading' && <EtatModule status="loading" />}
         {alerte.status === 'error' && <EtatModule status="error" />}
         {alerte.status === 'ready' && (
@@ -141,14 +141,14 @@ export default function SectionReglagesPertes({ user, etablissement }) {
               <ChampEntier label="Période d'analyse en jours" valeur={periode} min={1} max={90} desactive={!peutAlerte || enCours}
                 onValider={(n) => ecrireAlerte({ period_days: n })} />
             </label>
-            {regle && !regle.is_active && <p style={st.note}>Cette alerte est éteinte.</p>}
-            {!regle && <p style={st.note}>Aucune alerte. Saisissez un montant pour l&apos;activer.</p>}
+            {regle && !regle.is_active && <p style={st.note}>Cette alerte est désactivée. Vous pouvez l’activer en indiquant un montant.</p>}
+            {!regle && <p style={st.note}>Vous pouvez activer l’alerte en indiquant un montant.</p>}
             {regle && peutAlerte && (
               <Btn variant="ghost" disabled={enCours} style={ui.btn44} onClick={() => ecrireAlerte({}, !regle.is_active)}>
                 {regle.is_active ? "Éteindre l'alerte" : "Rallumer l'alerte"}
               </Btn>
             )}
-            {!peutAlerte && <p style={st.note}>Le seuil se règle par le patron ou le consultant.</p>}
+            {!peutAlerte && <p style={st.note}>Le patron ou votre consultant peut régler ce seuil.</p>}
           </div>
         )}
       </Ligne>

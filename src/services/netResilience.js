@@ -317,7 +317,7 @@ export async function resilientFetch(input, init) {
     // Un abandon au réveil n'est pas une panne : la requête est rejouée d'office.
     if (entry.reason !== 'wake') noteFailure();
     if (entry.reason === 'timeout' || entry.reason === 'wake') {
-      const why = entry.reason === 'wake' ? 'abandonnée au réveil de l\'appareil' : `sans réponse après ${Math.round(budget / 1000)} s`;
+      const why = entry.reason === 'wake' ? 'abandonnée au réveil de l’appareil' : `sans réponse après ${Math.round(budget / 1000)} s`;
       // Abandon au réveil : toujours rejouable. Timeout : un seul réessai.
       const name = entry.reason === 'timeout' && isRetry ? 'AbortError' : 'TimeoutError';
       throw makeError(name, `Requête ${why}`);

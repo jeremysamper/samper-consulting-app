@@ -119,7 +119,7 @@ export default function VigilanceForm({ contexte, natureInitiale = 'allergie_ali
         </Champ>
         {v.personneCle === AUTRE && (
           <Champ label="Nom de la personne" large>
-            <input style={st.champ} value={v.personneTexte} onChange={(e) => maj('personneTexte', e.target.value)} maxLength={120} placeholder="Prénom, nom, âge d'un enfant" />
+            <input style={st.champ} value={v.personneTexte} onChange={(e) => maj('personneTexte', e.target.value)} maxLength={120} placeholder="Prénom, nom, âge d’un enfant" />
           </Champ>
         )}
       </div>
@@ -136,7 +136,7 @@ export default function VigilanceForm({ contexte, natureInitiale = 'allergie_ali
           <input style={st.champ} value={v.libelle} maxLength={200} onChange={(e) => { setLibelleAuto(false); maj('libelle', e.target.value); }} placeholder="Arachides, sans porc, lit bébé…" />
         </Champ>
         <Champ label="Consignes pour les services" large>
-          <input style={st.champ} value={v.consignes} maxLength={1000} onChange={(e) => maj('consignes', e.target.value)} placeholder="Aucune trace. Plats préparés à part." />
+          <input style={st.champ} value={v.consignes} maxLength={1000} onChange={(e) => maj('consignes', e.target.value)} placeholder="Aucune trace. Les plats sont préparés séparément." />
         </Champ>
       </div>
 
@@ -150,11 +150,11 @@ export default function VigilanceForm({ contexte, natureInitiale = 'allergie_ali
             </label>
           ))}
         </div>
-        <span style={st.remarque}>La réception et la direction lisent toujours toutes les vigilances.</span>
+        <span style={st.remarque}>La réception et la direction peuvent toujours consulter tous les points de vigilance.</span>
       </div>
 
       <div style={f.grille}>
-        <Champ label="Jusqu'au (facultatif)">
+        <Champ label="Jusqu’au (facultatif)">
           <input type="date" style={st.champ} value={v.fin} onChange={(e) => maj('fin', e.target.value)} />
         </Champ>
       </div>
@@ -164,7 +164,7 @@ export default function VigilanceForm({ contexte, natureInitiale = 'allergie_ali
           <span>Garder pour ses prochains séjours, avec son accord</span>
         </label>
       )}
-      {!v.ficheHote && <span style={st.remarque}>Sans l'accord du client, la vigilance s'arrête à la fin du séjour.</span>}
+      {!v.ficheHote && <span style={st.remarque}>Sans l’accord du client, ce point de vigilance prendra fin à son départ.</span>}
 
       {erreur && <div style={{ fontSize: 'var(--t2)', color: 'var(--danger-text)' }} role="alert">{erreur}</div>}
     </Fenetre>
@@ -179,7 +179,7 @@ export function LeverVigilance({ vigilance, onLever, onClose }) {
   const [enCours, setEnCours] = React.useState(false);
   const lever = async () => {
     const m = motif.trim();
-    if (!m) { setErreur('Le motif est demandé pour lever une vigilance.'); return; }
+    if (!m) { setErreur('Pour lever ce point de vigilance, indiquez le motif.'); return; }
     setEnCours(true);
     const res = await onLever(m.slice(0, 500));
     setEnCours(false);
@@ -203,7 +203,7 @@ export function LeverVigilance({ vigilance, onLever, onClose }) {
         <span style={st.label}>Motif</span>
         <textarea style={{ ...st.champ, minHeight: 88, resize: 'vertical' }} value={motif} maxLength={500} onChange={(e) => setMotif(e.target.value)} placeholder="Erreur de saisie, confirmé avec le client" autoFocus />
       </label>
-      <span style={st.remarque}>Une vigilance levée reste dans l'historique de la fiche. Un contrôle validé ne lève jamais une allergie.</span>
+      <span style={st.remarque}>Une vigilance levée reste dans l’historique de la fiche. Un contrôle validé ne lève jamais une allergie.</span>
       {erreur && <div style={{ fontSize: 'var(--t2)', color: 'var(--danger-text)' }} role="alert">{erreur}</div>}
     </Fenetre>
   );

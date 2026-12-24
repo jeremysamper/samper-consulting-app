@@ -92,7 +92,7 @@ function Etablissement({ etabs, courant, onChoisir, repliee }) {
           className="sc-barre-ligne sc-barre-etab"
           aria-haspopup="menu"
           aria-expanded={ouvert}
-          title="Changer d'établissement"
+          title="Changer d’établissement"
           onClick={(e) => { e.stopPropagation(); setOuvert((v) => !v); }}
         >
           {corps}

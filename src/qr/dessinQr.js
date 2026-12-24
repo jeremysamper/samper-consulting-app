@@ -117,13 +117,13 @@ export function couleursQr({ variante = 'noir', encre, fond } = {}) {
   const ratio = contraste(e, f);
   const base = { encre: versHex(e), fond: versHex(f), ratio };
   if (variante === 'couleur' && luminance(e) >= luminance(f)) {
-    return { ...base, statut: 'refuse', message: 'Les modules doivent être plus foncés que le fond. Pour un code clair sur fond sombre, prenez la variante « Blanc sur fond sombre ».' };
+    return { ...base, statut: 'refuse', message: 'Choisissez des carrés plus foncés que le fond. Pour l’inverse, sélectionnez « Blanc sur fond sombre ».' };
   }
   if (ratio < 4.5) {
-    return { ...base, statut: 'refuse', message: 'Le contraste est trop faible : le code ne serait pas lu par tous les téléphones. Choisissez une couleur plus foncée.' };
+    return { ...base, statut: 'refuse', message: 'Certains téléphones ne liront pas ce code. Choisissez une couleur plus foncée pour augmenter le contraste.' };
   }
   if (variante === 'inverse') {
-    return { ...base, statut: 'avertir', message: 'Certains lecteurs anciens lisent mal un code clair sur fond sombre. Faites un essai avec plusieurs téléphones avant d’imprimer.' };
+    return { ...base, statut: 'avertir', message: 'Certains anciens lecteurs lisent mal les codes clairs sur fond sombre. Testez plusieurs téléphones avant d’imprimer.' };
   }
   if (ratio < 7) {
     return { ...base, statut: 'avertir', message: 'Le contraste est juste suffisant. Faites un essai avec plusieurs téléphones avant d’imprimer.' };
