@@ -8,7 +8,8 @@ import { trierDemandes } from './demande.js';
 // ─────────────────────────────────────────────────────────────────────────────
 // Les demandes qui attendent quelqu'un, en tête du module : qui rappeler
 // aujourd'hui d'abord, puis les dates gardées. On appelle d'un toucher, on
-// reprend la demande en touchant sa ligne.
+// reprend la demande en touchant sa ligne. En jaune : le bleu pétrole est aux
+// groupes à venir, juste dessous (AlerteAnticipation.jsx).
 // ─────────────────────────────────────────────────────────────────────────────
 
 const VISIBLES = 4;
@@ -35,7 +36,7 @@ export default function DemandesEnCours({ demandes, aujourdhui, surCetAppareil =
   if (!triees.length) return null;
   const montrees = tout ? triees : triees.slice(0, VISIBLES);
   return (
-    <section className="bandeau ton-nuit dmg-liste" aria-labelledby="dmg-liste-titre">
+    <section className="bandeau ton-soleil dmg-liste" aria-labelledby="dmg-liste-titre">
       <h2 id="dmg-liste-titre" className="groupe-titre" style={{ paddingBottom: 6 }}>Demandes en cours</h2>
       {surCetAppareil && <p className="phrase" style={{ paddingTop: 0 }}>Visibles sur cet appareil seulement.</p>}
       <div className={montrees.length > 1 ? 'deux-colonnes' : undefined}>
