@@ -2,7 +2,7 @@
    Module Commande : le champ où l'on écrit, la carte à toucher, la feuille, et
    au pied la barre de quantité et d'unité. Les bandes, la barre du pied et les
    mots choisis viennent d'app.css (.bandes, .barre-bas, .mots). .commande-page
-   est le conteneur de requêtes : une colonne au téléphone, deux dès 700 px.
+   est le conteneur de requêtes : une colonne au téléphone, deux dès 660 px (iPad debout).
    ───────────────────────────────────────────────────────────────────────────── */
 /* La page prend la hauteur de l'écran : la barre du pied reste sous le pouce,
    même quand la feuille est courte. */
@@ -90,13 +90,13 @@
 .commande-colonnes { margin-top: calc(-1 * var(--haut-page, 0px)); }
 
 /* Téléphone : la carte ou la feuille, jamais les deux. */
-@container commande (max-width: 699.98px) {
+@container commande (max-width: 659.98px) {
   [data-vue="carte"] > .pile .commande-feuille, .commande-page[data-vue="feuille"] .commande-carte { display: none; }
 }
 
 /* Tablette et ordinateur : la carte à gauche ; à droite le champ, puis la
    feuille qu'il remplit. La colonne de droite reste en vue. */
-@container commande (min-width: 700px) {
+@container commande (min-width: 660px) {
   .commande-colonnes { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(290px, 1fr); grid-template-areas: "carte saisie" "carte feuille"; grid-template-rows: auto 1fr; margin-inline: calc(-1 * var(--debord, 0px)); }
   .commande-carte { grid-area: carte; padding-inline: var(--commande-bord); }
   .commande-feuille { grid-area: feuille; position: sticky; top: calc(72px - var(--haut-page, 0px)); align-self: start; max-height: calc(100dvh - var(--app-header-h, 60px) - 156px); overflow-y: auto; padding-inline: 24px; --debord: 24px; }
@@ -111,11 +111,18 @@
   .commande-vue { display: none !important; }
 }
 
-/* Tablette debout : le nom du produit passe au-dessus de ses réglages. */
-@container commande (min-width: 700px) and (max-width: 939.98px) {
+/* Tablette debout : la feuille garde la largeur d'un nom, et le nom du produit
+   réglé passe au-dessus de sa quantité. */
+@container commande (min-width: 660px) and (max-width: 939.98px) {
+  .commande-colonnes { grid-template-columns: minmax(0, 1.4fr) minmax(300px, 1fr); }
+  .commande-touches { grid-template-columns: repeat(auto-fill, minmax(min(100%, 124px), 1fr)); }
+  .commande-saisie { padding-inline: 16px; --commande-bord: 16px; }
+  .commande-feuille { padding-inline: 16px; --debord: 16px; }
+  .commande-ligne > .commande-ligne-quantite { flex-basis: 88px; }
   .commande-barre { align-items: flex-end; }
   .commande-reglage { flex-wrap: wrap; }
   .commande-reglage-nom { flex: 1 1 100%; }
+  .commande-unites > button { padding-inline: 8px; }
 }
 
 /* ── Fenêtre d'envoi ── */
