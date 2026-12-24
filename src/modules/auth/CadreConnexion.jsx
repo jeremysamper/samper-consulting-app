@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, CircleAlert, CircleHelp, Eye, EyeOff, FileText, LockKeyhole, Store, UserPlus } from 'lucide-react';
 import LanguageToggle from '../../components/LanguageToggle.jsx';
+import SigneBeta from '../../components/brand/SigneBeta.jsx';
 import logoCourt from '../../components/brand/logos/Jouanet-150-Creme.svg';
 import logoComplet from '../../components/brand/logos/Jouanet-HOS-Creme.svg';
 import { readText } from '../../utils/storage.js';
@@ -63,7 +64,10 @@ export default function CadreConnexion({ etape = '', retour = null, onAide = nul
   return (
     <div className={`cx ${telephone ? 'cx--telephone' : 'cx--ecran'}`}>
       <div className="cx-marque">
-        <img src={telephone ? logoCourt : logoComplet} alt="Jouanet" data-no-translate="" decoding="sync" />
+        <span className="cx-logo">
+          <img src={telephone ? logoCourt : logoComplet} alt="Jouanet" data-no-translate="" decoding="sync" />
+          <SigneBeta />
+        </span>
         {telephone && (gesteRetour || gesteAide)}
       </div>
       <main className="cx-zone">

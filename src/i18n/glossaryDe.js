@@ -2236,6 +2236,7 @@ export const UI_GLOSSARY_DE = {
   "Plus de détails : date, catégorie, commentaire": "Mehr Details: Datum, Kategorie, Kommentar",
   // Relevé HACCP par photo (lot C5).
   "Lire l'afficheur en photo": "Anzeige per Foto ablesen",
+  "Température négative": "Minustemperatur",
   "Lecture de la photo en cours": "Foto wird gelesen",
   "L'afficheur n'a pas pu être lu. Tapez la valeur.": "Die Anzeige konnte nicht gelesen werden. Tippen Sie den Wert ein.",
   "Valeur lue. Vérifiez-la, puis enregistrez.": "Wert gelesen. Prüfen Sie ihn und speichern Sie dann.",

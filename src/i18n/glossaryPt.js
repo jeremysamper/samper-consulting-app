@@ -2179,6 +2179,7 @@ export const UI_GLOSSARY_PT = {
   "L'échange n'a pas pu être enregistré. Réessayez.": "Não foi possível guardar a troca. Tente novamente.",
   "Plus de détails : date, catégorie, commentaire": "Mais detalhes: data, categoria, comentário",
   "Lire l'afficheur en photo": "Ler o mostrador em fotografia",
+  "Température négative": "Temperatura negativa",
   "Lecture de la photo en cours": "A ler a fotografia",
   "L'afficheur n'a pas pu être lu. Tapez la valeur.": "Não foi possível ler o mostrador. Escreva o valor.",
   "Valeur lue. Vérifiez-la, puis enregistrez.": "Valor lido. Verifique-o e depois guarde.",

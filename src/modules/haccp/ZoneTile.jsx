@@ -2,6 +2,7 @@ import React from 'react';
 import { ArrowRight, Check, TrendingDown, TrendingUp, X } from 'lucide-react';
 import { hs } from './HACCP.styles.js';
 import ActionsCorrectives, { Mesure, PlageTexte } from './ActionsCorrectives.jsx';
+import ChampTemperature from './ChampTemperature.jsx';
 import { joursEntre, verdictReleve } from './haccpJour.js';
 import PastillePoints, { porteurPoints } from '../points/PastillePoints.jsx';
 import { usePastillesPoints } from '../points/IndicateursPoints.jsx';
@@ -113,11 +114,11 @@ const ZoneTile = ({ zone, last, today, trend, actif, valeur, choix, canWrite, en
       {actif && (
         <div style={{ paddingTop: 8 }}>
           <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-            <input
-              autoFocus type="number" step="0.1" enterKeyHint="done"
-              value={valeur}
+            <ChampTemperature
+              zone={zone} cadre={st.cadre}
+              autoFocus step="0.1" enterKeyHint="done"
+              valeur={valeur} onValeur={onValeur}
               aria-label={`${zone.nom}`}
-              onChange={e => onValeur(e.target.value)}
               placeholder={zone.cible != null ? String(zone.cible) : ''}
               disabled={enCours}
               style={{ ...st.champ, ...(verdictSaisie?.ton === 'danger' ? st.champAlerte : {}) }}
@@ -150,8 +151,9 @@ const st = {
     minHeight: 44, padding: '8px 18px', background: 'var(--btn-fond)', color: 'var(--btn-texte)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)', borderRadius: 'var(--r-full)',
     cursor: 'pointer', fontFamily: 'var(--font)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)',
   },
+  cadre: { flex: '1 1 50px' },
   champ: {
-    flex: '1 1 50px', minWidth: 0, height: 44, boxSizing: 'border-box', padding: '0 10px', borderRadius: 'var(--r)',
+    width: '100%', minWidth: 0, height: 44, boxSizing: 'border-box', padding: '0 10px', borderRadius: 'var(--r)',
     borderWidth: 2, borderStyle: 'solid', borderColor: 'var(--champ-bord)',
     fontSize: 'var(--t3)', fontWeight: 'var(--g-chiffre)', textAlign: 'center', fontFamily: 'var(--font-num)', background: 'var(--surface)', color: 'var(--text)',
   },

@@ -2172,6 +2172,7 @@ export const UI_GLOSSARY_IT = {
   "L'échange n'a pas pu être enregistré. Réessayez.": "Lo scambio non si è potuto salvare. Riprovi.",
   "Plus de détails : date, catégorie, commentaire": "Più dettagli: data, categoria, commento",
   "Lire l'afficheur en photo": "Leggi il display in foto",
+  "Température négative": "Temperatura negativa",
   "Lecture de la photo en cours": "Lettura della foto in corso",
   "L'afficheur n'a pas pu être lu. Tapez la valeur.": "Il display non si è potuto leggere. Digiti il valore.",
   "Valeur lue. Vérifiez-la, puis enregistrez.": "Valore letto. Lo verifichi, poi salvi.",

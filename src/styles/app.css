@@ -3238,6 +3238,8 @@ span:is([style*="border-radius: 6px"], [style*="border-radius: 7px"], [style*="b
 
 /* « Bêta », à la suite d'un titre : un mot, pas une étiquette. */
 .sc-badge-beta { margin-inline-start: 8px; color: var(--text2); font-size: var(--t1); font-weight: var(--g2); }
+/* « beta », au bout du logo Jouanet : un peu au-dessus de la ligne du nom. */
+.sc-signe-beta { flex: none; font-size: var(--t1); font-weight: var(--g2); line-height: 1; translate: 0 -0.4em; }
 
 /* ─── Bandeaux (22.12.2026) ─────────────────────────────────────────────────
    Tous les écrans suivent le tableau de bord, validé par Jérémy : des
