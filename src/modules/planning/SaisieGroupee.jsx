@@ -140,7 +140,7 @@ export default function SaisieGroupee({
       notifyLegacy(msg, 'success');
       if (batchOuvertureRef.current === ouverture) setShowBatchModal(false);
     } catch (err) {
-      notifyLegacy('Saisie groupée impossible. ' + messageErreur(err, 'planning'), 'error');
+      notifyLegacy('Enregistrement impossible. ' + messageErreur(err, 'planning'), 'error');
     } finally {
       setBatchSaving(false);
     }
@@ -172,7 +172,7 @@ export default function SaisieGroupee({
   const willCreate = batchConflictMode === 'skip' ? totalPairs - conflictCount : totalPairs - pointesBloquants;
   const heuresCreneau = segs.reduce((t, s) => t + (calcHeures(s.debut, s.fin, s.pause) || 0), 0);
   return (
-    <Fenetre id="planning-saisie-groupee" titre="Saisie groupée d'horaires" onClose={() => setShowBatchModal(false)} largeur={720}>
+    <Fenetre id="planning-saisie-groupee" titre="Plusieurs horaires" onClose={() => setShowBatchModal(false)} largeur={720}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
 
           {/* ── Employés ── */}

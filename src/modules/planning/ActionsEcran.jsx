@@ -1,15 +1,15 @@
 import React from 'react';
-import { CalendarOff, Copy, Download, EyeOff, Folder, ListChecks, Plus, SlidersHorizontal } from 'lucide-react';
-import { BoutonActions } from './planningUi.jsx';
+import { CalendarOff, Download, EyeOff, Folder, ListChecks, MoreHorizontal, Plus, SlidersHorizontal } from 'lucide-react';
 import { Btn } from '../../components/ui/index.jsx';
 import GestesTete from '../../components/ui/GestesTete.jsx';
+import MenuAncre from '../../components/ui/MenuAncre.jsx';
+import { DessinModele, DessinPlusieurs, DessinSemaine, DessinUnHoraire } from './DessinsPlanning.jsx';
 import { pls } from './Planning.styles.js';
 import { estDirectionPlanning } from './gardesPlanning.js';
-import { libelleModele } from './planningModeles.js';
 
 // Demandes de congé et échanges repris : le bouton n'est là que si quelque
-// chose attend ; le bloc entier reste sur l'accueil du module. Au téléphone, il
-// se pose à côté du choix de l'équipe (Planning.jsx).
+// chose attend ; le bloc entier reste sur l'accueil du module. Il se pose à côté
+// du choix de l'équipe, au-dessus de la grille ou de la liste du jour.
 export function BoutonATraiter({ nombre, onOuvrir }) {
   if (!nombre) return null;
   return (
@@ -19,61 +19,60 @@ export function BoutonATraiter({ nombre, onOuvrir }) {
   );
 }
 
-// Barre de l'écran de tâche (lot E : sortie de Planning.jsx), sur la ligne du
-// titre : Gérer, « À traiter » quand une demande attend, Exporter, Dupliquer,
-// puis Ajouter, le seul bouton plein. Au téléphone, la barre tient à côté du
-// titre : ce qui est rare passe dans le « … » de la barre du haut (dupliquer et
-// exporter compris), « Ajouter » ne garde que son signe.
+// Barre de l'écran de tâche, sur la ligne du titre : trois gestes et pas un de
+// plus. « Sélection rapide » prend des horaires d'un toucher (un second toucher
+// la termine) ; « Gérer » range ce qui est rare ; « Ajouter », le seul bouton
+// plein, montre en dessins les quatre façons de poser des horaires. Au
+// téléphone, la sélection n'est plus que son signe et « Gérer » passe dans le
+// « … » de la barre du haut.
 export default function ActionsEcran({
-  activeTab, aTraiterAilleurs = false, canExport, canWrite, choixAbsences, choixContrats, choixReglages, isMobile,
-  masquesEtab, mobileDate, modeles, nbATraiter, openBatchModal, openNouvelHoraire, ouvrirDupliquer,
-  selectedDate, selectionMode, setATraiterOuvert, setExportOuvert, setRemplissage, setSelectedIds,
-  setSelectionMode, setShowMasques, toggleSelectionMode, user
+  activeTab, aTraiter, canExport, canWrite, choixAbsences, choixContrats, choixReglages, isMobile,
+  masquesEtab, mobileDate, modeles, openBatchModal, openNouvelHoraire, ouvrirDupliquer, selectedDate,
+  selectionMode, setExportOuvert, setShowMasques, basculerSelection, demarrerRemplissage, user
 }) {
   const grille = activeTab === 'planning';
-  const aTraiter = grille && <BoutonATraiter nombre={nbATraiter} onOuvrir={() => setATraiterOuvert(true)} />;
-  const signe = (choix, Icone) => choix && { ...choix, Icone };
-  const gestes = [
-    isMobile && canWrite && grille && { titre: 'Dupliquer la semaine', Icone: Copy, onClick: ouvrirDupliquer },
-    isMobile && canExport && { titre: 'Exporter', Icone: Download, onClick: () => setExportOuvert(true) },
-    canWrite && grille && { titre: 'Sélectionner plusieurs horaires', detail: 'Pour les supprimer ou les recopier ailleurs.', Icone: ListChecks, onClick: () => { setRemplissage(null); if (!selectionMode) toggleSelectionMode(); } },
+  const ecrit = canWrite && grille;
+  const signe = (choix, Icone) => choix && { titre: choix.titre, onClick: choix.onClick, Icone };
+  const rares = [
+    canExport && { titre: 'Exporter', Icone: Download, onClick: () => setExportOuvert(true) },
     grille && signe(choixAbsences, CalendarOff),
-    grille && estDirectionPlanning(user?.role) && masquesEtab.status !== 'absent' && { titre: 'Personnes masquées', detail: "Retirer quelqu'un de l'affichage du planning.", Icone: EyeOff, onClick: () => setShowMasques(true) },
+    grille && estDirectionPlanning(user?.role) && masquesEtab.status !== 'absent' && { titre: 'Personnes masquées', Icone: EyeOff, onClick: () => setShowMasques(true) },
     signe(choixContrats, Folder),
     signe(choixReglages, SlidersHorizontal),
-  ];
+  ].filter(Boolean);
   return (
     <>
-      {isMobile && !aTraiterAilleurs && aTraiter}
-      <GestesTete id="planning-gerer" titre="Gérer le planning" gestes={gestes}>
-        <BoutonActions id="planning-gerer" label="Gérer" style={pls.gererBtn} titre="Gérer le planning" sections={[{ items: gestes }]} />
+      {aTraiter}
+      {ecrit && (isMobile ? (
+        <button type="button" className="picto pl-selection" aria-label="Sélection rapide" aria-pressed={selectionMode} onClick={basculerSelection}>
+          <ListChecks size={22} strokeWidth={1.75} aria-hidden="true" />
+        </button>
+      ) : (
+        <Btn className="pl-selection" aria-pressed={selectionMode} onClick={basculerSelection}>
+          <ListChecks size={18} strokeWidth={1.75} aria-hidden="true" />
+          <span>Sélection rapide</span>
+        </Btn>
+      ))}
+      <GestesTete id="planning-gerer" titre="Gérer le planning" gestes={rares}>
+        {rares.length > 1 && (
+          <MenuAncre id="planning-gerer" titre="Gérer le planning" gestes={rares} className="pl-gerer">
+            <MoreHorizontal size={18} strokeWidth={1.75} aria-hidden="true" />
+            <span>Gérer</span>
+          </MenuAncre>
+        )}
       </GestesTete>
-      {!isMobile && aTraiter}
-      {canExport && !isMobile && (
-        <Btn onClick={() => setExportOuvert(true)}>Exporter</Btn>
-      )}
-      {canWrite && grille && !isMobile && (
-        <Btn onClick={ouvrirDupliquer}>Dupliquer</Btn>
-      )}
-      {canWrite && grille && (
-        <BoutonActions
-          id="planning-ajouter"
-          className="ui-btn ui-btn--primary"
-          label={<><Plus size={18} strokeWidth={1.75} aria-hidden="true" /><span>Ajouter</span></>}
-          style={pls.addBtn}
-          titre="Ajouter des horaires"
-          sousTitre="Ou touchez directement une case du planning."
-          sections={[
-            { items: [
-              { titre: 'Nouvel horaire', detail: 'Une personne, un jour, heures au choix.', onClick: () => openNouvelHoraire('', isMobile ? mobileDate : selectedDate) },
-              { titre: 'Plusieurs personnes ou plusieurs jours', detail: 'Le même horaire pour toute une équipe ou toute une semaine.', onClick: openBatchModal },
-            ] },
-            !isMobile && {
-              titre: 'Remplir la grille avec un modèle',
-              items: modeles.map(m => ({ titre: `Remplir avec « ${m.nom} »`, detail: `${libelleModele(m)}. Touchez ensuite chaque case à remplir.`, onClick: () => { setSelectionMode(false); setSelectedIds(new Set()); setRemplissage(m); } })),
-            },
-          ].filter(Boolean)}
-        />
+      {ecrit && (
+        <MenuAncre
+          id="planning-ajouter" titre="Ajouter des horaires" variant="primary" className="pl-ajouter" largeur={460}
+          gestes={[
+            { titre: 'Nouvel horaire', dessin: <DessinUnHoraire />, onClick: () => openNouvelHoraire('', isMobile ? mobileDate : selectedDate) },
+            { titre: 'Plusieurs horaires', dessin: <DessinPlusieurs />, onClick: openBatchModal },
+            !isMobile && modeles.length > 0 && { titre: 'Remplir avec un modèle', dessin: <DessinModele />, onClick: () => demarrerRemplissage(modeles[0]) },
+            { titre: 'Dupliquer la semaine', dessin: <DessinSemaine />, onClick: ouvrirDupliquer },
+          ]}
+        >
+          <Plus size={18} strokeWidth={1.75} aria-hidden="true" /><span>Ajouter</span>
+        </MenuAncre>
       )}
     </>
   );

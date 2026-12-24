@@ -39,10 +39,9 @@
 
 /* ── Écran de la grille (lot L5) ──────────────────────────────────────────────
    La grille, le coût et la conformité dans une colonne. « À traiter »
-   (demandes de congé, échanges repris) n'y est plus depuis le lot A de
-   l'audit du planning : une pilule de la barre ouvre ses cartes dans une
-   fenêtre, en grille (.grille, app.css). Le conteneur (.pl-planning) ne
-   porte aucune fenêtre du module (portails). */
+   (demandes de congé, échanges repris) ouvre ses cartes dans une fenêtre, en
+   grille (.grille, app.css). Le conteneur (.pl-planning) ne porte aucune
+   fenêtre du module (portails). */
 .pl-planning {
   container-type: inline-size;
   container-name: plg;
@@ -51,9 +50,47 @@
 /* Sous la grille : le coût et la conformité, côte à côte. */
 .pl-suites { margin-top: 30px; }
 
-/* Remplir la grille avec un modèle : la consigne reste en vue. */
-.pl-remplissage { position: sticky; top: calc(-1 * var(--haut-page, 0px)); z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; margin-inline: calc(-1 * var(--debord, 0px)); padding: 12px var(--debord, 0px); background: var(--piste); color: var(--text2); font-size: var(--t2); line-height: 1.4; }
-.pl-remplissage strong { color: var(--text); font-weight: var(--g3); }
+/* La barre de l'écran : la semaine à gauche, trois gestes à droite. Quand elle
+   est serrée (data-place, Planning.jsx), « Gérer » et « Ajouter » n'ont plus que
+   leur signe, comme au téléphone. « Sélection rapide » est un mode : son nom est
+   souligné, comme un choix, tant qu'il dure. */
+.pl-ecran .periode-nav + .picto { margin-left: -14px; }
+.pl-ecran[data-place="serree"] .ecran-tete .periode { column-gap: 8px; }
+.pl-ecran[data-place="serree"] :is(.pl-gerer, .pl-ajouter) > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.pl-ecran[data-place="serree"] .pl-ajouter { width: 44px; min-height: 44px; padding: 0 !important; justify-content: center; }
+.pl-ecran:not([data-place="large"]) .publication-depuis { display: none; }
+.pl-selection { position: relative; }
+.pl-selection[aria-pressed="true"] { color: var(--text) !important; }
+.pl-selection[aria-pressed="true"]::after { content: ''; position: absolute; inset: auto 8px 0; height: 3px; background: var(--accent-encre); }
+
+/* Les gestes de la grille, derrière le « i » : un dessin et sa phrase. */
+.pl-aide > p { display: flex; align-items: center; gap: 18px; margin: 0; padding: 11px 12px; }
+.pl-aide svg { flex: none; }
+/* Les cases posées d'un dessin, là et dans « Ajouter ». En sombre, le contour d'un
+   service s'éteint à côté d'une case libre : il prend la moitié de son encre. */
+.pl-dessin { --midi: var(--svc-midi-bd); --soir: var(--svc-soir-bd); }
+html[data-theme="dark"] .pl-dessin { --midi: color-mix(in oklab, var(--svc-midi-bd), var(--svc-midi)); --soir: color-mix(in oklab, var(--svc-soir-bd), var(--svc-soir)); }
+
+/* Le mode en cours (.bandeau-geste, app.css) : ce qu'il faut toucher, puis ce
+   que l'on fait de ce qui est pris. Au téléphone, la sélection passe au pied de
+   l'écran (.barre-bas), sur deux rangées. */
+.pl-mode { flex-wrap: nowrap; column-gap: 22px; margin-bottom: 6px; }
+/* Une seule rangée, vide ou pleine : la grille ne descend pas sous le doigt au
+   premier horaire touché. */
+.pl-mode-dit { min-width: 0; line-height: 1.25; }
+.pl-mode-dit > b { font-family: var(--font-num); font-weight: var(--g3); }
+.pl-mode-gestes { display: flex; align-items: center; gap: 0 14px; margin-left: auto; }
+.pl-mode :is(.ui-btn, .pl-mode-gestes) { flex: none; }
+.pl-ecran[data-place="etroite"] .pl-mode svg { display: none; }
+/* Remplissage : quand la place manque, les modèles et les heures se plient entre
+   eux ; « Terminer » reste à droite de la première rangée. */
+.pl-mode[data-bandeau-remplissage] { align-items: baseline; }
+.pl-mode[data-bandeau-remplissage] > .pl-mode-dit { flex: none; max-width: 15em; }
+.pl-mode-choix { flex: 1 1 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0 22px; min-width: 0; }
+.pl-mode-choix > span { color: var(--text2); }
+.barre-bas.pl-mode-bas { row-gap: 0; padding-block: 6px calc(6px + env(safe-area-inset-bottom, 0px)); }
+.barre-bas.pl-mode-bas > div { flex: 1 1 100%; display: flex; align-items: center; justify-content: space-between; gap: 0 12px; min-width: 0; font-size: var(--t2); }
+.pl-mode-bas > div > span:last-child { display: flex; gap: 0 8px; }
 
 /* ── Prévu et pointé ──────────────────────────────────────────────────────────
    Un fond teinté veut dire « prévu », sur tous les écrans du module. Ce qui a
@@ -81,8 +118,17 @@
    page, de l'en-tête jusqu'au total.
    --jours : nombre de jours affichés. */
 .pg { min-width: 0; }
-.pg-barre { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 28px; min-width: 0; margin-bottom: 6px; }
+.pg-barre { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 20px; min-width: 0; margin-bottom: 6px; }
 .pg-choix { display: flex; flex-wrap: wrap; align-items: center; gap: 0 28px; min-width: 0; }
+.pg-attend { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0 16px; min-width: 0; margin-left: auto; }
+/* « 1 2 3 semaines » : un chiffre se touche large, le mot les suit de près. */
+.pg-horizon { gap: 0 24px; color: var(--text2); font-size: var(--t2); }
+.pg-horizon > button { min-width: 14px; justify-content: center; }
+.pg-horizon > button::after { inset: 0 -12px !important; }
+.pg-horizon > span { margin-left: -10px; }
+/* La barre de l'écran ne s'imprime pas : la semaine s'écrit sur le papier. */
+.pg-imprime { display: none; }
+@media print { .pg-imprime { display: block; padding-bottom: 10px; font-size: var(--t4); font-weight: var(--g2); } }
 .pg-defil { --noms: calc(172px + var(--debord, 14px)); overflow-x: auto; scroll-padding-left: var(--noms); margin-inline: calc(-1 * var(--debord, 0px)); }
 .pg-grille { min-width: calc(var(--noms) + var(--jours) * 104px); }
 .pg-rang { --a: var(--zone); display: grid; grid-template-columns: var(--noms) repeat(var(--jours), minmax(104px, 1fr)); }
@@ -100,6 +146,8 @@
 .pg-contrat [data-no-translate] { white-space: nowrap; }
 .pg-contrat > small { display: inline-block; min-width: 42px; font-size: var(--t1); }
 .pg-tete > .pg-nom, .pg-pied > .pg-nom { justify-content: center; }
+.pg-tete > .pg-nom { padding-block: 4px 8px; }
+.pg-coin b { color: var(--text); font-family: var(--font-num); white-space: nowrap; }
 .pg-case { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(2, minmax(56px, auto)) 1fr; grid-template-rows: subgrid; row-gap: 4px; padding: 12px 3px 12px; background: var(--a); box-shadow: 1px 1px var(--a); }
 /* Le jour même : une nuance à peine posée sur la colonne, la date porte le repère. */
 .pg-case[data-aujourdhui] { --a: color-mix(in srgb, var(--zone), var(--zone-demi)); }
@@ -107,13 +155,31 @@
 /* Entre deux personnes, le filet des listes. */
 .pg-lignes + .pg-lignes > :is(.pg-nom, .pg-case) { background-image: linear-gradient(var(--filet) 0 0); background-size: 100% 1px; background-repeat: no-repeat; }
 .pg-lignes + .pg-lignes > .pg-nom { background-position: max(12px, var(--debord, 12px)) 0; }
-.pg-jour { padding: 6px 9px 8px; color: var(--text2); font-size: var(--t2); font-weight: var(--g2); line-height: 1.3; }
+.pg-jour { align-self: end; padding: 6px 9px 8px; color: var(--text2); font-size: var(--t2); font-weight: var(--g2); line-height: 1.3; }
 .pg-jour > small { display: block; font-size: var(--t1); font-weight: var(--g1); }
 .pg-jour[data-aujourdhui] > span { padding-bottom: 2px; box-shadow: inset 0 -2px 0 var(--accent-encre); color: var(--text); font-weight: var(--g3); }
 .pg-tete > .pg-nom, .pg-pied > .pg-nom { background: var(--bg); }
 .pg-groupe { display: block; }
 .pg-groupe > div { position: sticky; left: 0; width: max-content; padding: 22px 12px 8px max(12px, var(--debord, 12px)); color: var(--text); font-size: var(--t3); font-weight: var(--g3); }
 .pg-groupe small { margin-left: 2px; color: var(--text2); font-size: var(--t2); font-weight: var(--g1); }
+/* Sélection rapide : un nom, un jour, une catégorie portent une case à cocher, et
+   toute leur cellule se touche. */
+.pg [data-lot] { cursor: pointer; }
+.pg[data-selection] :is(.pg-nom > strong, .pg-jour, .pg-groupe > div) { display: flex; align-items: center; gap: 0 8px; }
+.pg[data-selection] .pg-nom > strong { align-items: flex-start; }
+.pg[data-selection] .pg-jour { flex-wrap: wrap; }
+.pg[data-selection] .pg-jour > small { flex-basis: 100%; }
+.pg[data-selection] .pg-jour[data-aujourdhui] > span { margin-bottom: -2px; }
+.pg[data-selection] input { flex: none; width: 18px; height: 18px; accent-color: var(--accent); cursor: inherit; }
+/* Prise en partie : en sombre, Chrome peint ce trait presque noir. */
+.pg[data-selection] input:indeterminate { color-scheme: light; }
+.pg[data-selection] :is(.pg-nom, .pg-jour, .pg-groupe) input { margin: 1px 0; }
+.pg[data-selection] .pg-horaire > input { margin-right: 4px; }
+@media (hover: hover) {
+  .pg-nom[data-lot]:hover { --a: var(--selection); }
+  .pg-jour[data-lot]:hover { background: var(--selection); }
+  .pg-groupe > [data-lot]:hover > span { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+}
 .pg-pied > div:not(.pg-nom) { padding: 10px 9px; color: var(--text2); font-size: var(--t1); line-height: 1.4; }
 .pg-cout { color: var(--text); font-family: var(--font-num); font-size: var(--t2); white-space: nowrap; }
 

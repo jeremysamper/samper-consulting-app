@@ -159,6 +159,7 @@ export const libellesHoraires = (prefixe) => ({
   ajouter: `${prefixe}ajouter`,
   second: `${prefixe}second`,
   selection: `${prefixe}selection`,
+  tout: `${prefixe}tout`,
   ajoute: `${prefixe}ajoute`,
   modifie: `${prefixe}modifie`,
 });
@@ -170,6 +171,7 @@ export function LibellesHoraires({ libelles }) {
       <span id={libelles.ajouter}>Ajouter un horaire</span>
       <span id={libelles.second}>Ajouter un second horaire</span>
       <span id={libelles.selection}>Sélectionner cet horaire</span>
+      <span id={libelles.tout}>Sélectionner tous les horaires</span>
       <span id={libelles.ajoute}>{LIBELLES_CHANGEMENT.ajoute}</span>
       <span id={libelles.modifie}>{LIBELLES_CHANGEMENT.modifie}</span>
     </div>

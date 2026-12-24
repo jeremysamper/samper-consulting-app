@@ -1,7 +1,7 @@
 import React from 'react';
 import { heuresDues, heuresParJour, lignesDuJour, nombreAPourvoir, servicesAPourvoir, teinteHeures } from './grillePlanning.js';
 import { pls } from './Planning.styles.js';
-import { NavPeriode, SegmentedTabs } from '../../components/ui/index.jsx';
+import { SegmentedTabs } from '../../components/ui/index.jsx';
 import { zurichToday } from '../../utils/zurichTime.js';
 import { chfEntier, pctJour, ServiceAPourvoir } from './planningAides.jsx';
 import { BarrePublication } from './PublicationSemaine.jsx';
@@ -14,20 +14,29 @@ import { heuresPointeesPar } from './prevuPointe.js';
 import { absenceDe } from '../../utils/absences.js';
 import { MarqueCcnt } from './ConformiteCcnt.jsx';
 import { cleCaseCcnt } from './conformiteCcnt.js';
+import { CaseLot, toucherLot } from './BandeauxGrille.jsx';
+import { LibelleSemaine } from './SemaineGrille.jsx';
 
-// Grille de la semaine à l'ordinateur (lot E : sortie de Planning.jsx) : en-tête
-// (groupes, semaine, horizon), une ligne par personne, la ligne « À pourvoir »
-// et le pied des heures et du coût du jour. Les calculs mémorisés restent au
-// parent, qui les partage avec le téléphone et la carte du coût.
+// Grille de la semaine à l'ordinateur (lot E : sortie de Planning.jsx) : une
+// rangée au-dessus d'elle (ce qu'on affiche à gauche, ce qui attend à droite),
+// une ligne par personne, la ligne « À pourvoir » et le pied des heures et du
+// coût du jour. La semaine et les gestes sont dans la barre de l'écran
+// (SemaineGrille, ActionsEcran). Les calculs mémorisés restent au parent, qui
+// les partage avec le téléphone et la carte du coût.
+//
+// bandeau : celui du mode en cours (sélection rapide, remplissage), ou null.
+// aTraiter : le bouton des demandes en attente. semaine : la semaine affichée,
+// quand la barre de l'écran n'a pas la place de la porter. lots,
+// basculerHoraires : ce qu'un nom, un jour ou une catégorie prend d'un toucher
+// (selectionGrille.js).
 export default function GrillePlanning({
-  absencesVisibles, barrePub, canWrite, clavier, constatsCcntCase, contratsEtab, coutJours,
-  currentMonthLabel, DAYS, debutGrille, demoData, dureeLisible, echanges, enSections, etablissement,
-  filtreEffectif, finGrille, getMondayOfCurrentWeek, getShiftsDay, glisse, glisser, glisserActif,
-  horizon, idPl, joursGrille, libelleFermeture, libelles, lignesGrille, marquesPub,
+  absencesVisibles, aTraiter, bandeau, barrePub, basculerHoraires, canWrite, clavier, constatsCcntCase,
+  contratsEtab, coutJours, currentMonthLabel, DAYS, debutGrille, demoData, dureeLisible, echanges,
+  enSections, etablissement, filtreEffectif, finGrille, getShiftsDay, glisse, glisser, glisserActif,
+  horizon, idPl, joursGrille, libelleFermeture, libelles, lignesGrille, lots, marquesPub,
   monthlyHoursByUser, ongletsGroupes, openAddPrefill, openEditShift, phones, prenomDe,
   publicationsEtab, remplirCase, remplissage, resumeCout, selectedDate, selectedIds, selectionMode,
-  semaineDemandee, setGroupeFiltre, setHorizon, setSelectedDate, shiftsGrille, toggleShiftSelected,
-  voitCoutPersonnel, weeklyHoursByUser
+  semaine, setGroupeFiltre, setHorizon, shiftsGrille, toggleShiftSelected, voitCoutPersonnel, weeklyHoursByUser
 }) {
   const aPourvoir = servicesAPourvoir({
     shifts: shiftsGrille,
@@ -44,15 +53,11 @@ export default function GrillePlanning({
   const duesDe = (userId) => heuresDues({
     userId, debut: debutGrille, fin: finGrille, contrats: contratsEtab.contrats, absences: absencesVisibles, heuresSemaineEtab: heuresContractuelles(etablissement),
   });
-  // ─── Navigation temporelle (semaine précédente / suivante / aujourd'hui) ───
-  const shiftWeek = (delta) => setSelectedDate((s) => {
-    const d = new Date(s + 'T12:00:00');
-    d.setDate(d.getDate() + delta * 7);
-    return d.toISOString().slice(0, 10);
-  });
-  const goToCurrentWeek = () => setSelectedDate(getMondayOfCurrentWeek());
-  // Libellé « Semaine du JJ mois » à partir du premier jour affiché
-  const weekRangeLabel = new Date(selectedDate + 'T12:00:00').toLocaleDateString('fr-CH', { day: 'numeric', month: 'long' });
+  // Sélection rapide : la case à cocher d'un lot, et le toucher de sa cellule.
+  const caseLot = (ids, idNom) => selectionMode && (
+    <CaseLot ids={ids} choisis={selectedIds} onBasculer={basculerHoraires} labelledby={`${libelles.tout} ${idNom}`} />
+  );
+  const lot = (ids) => (selectionMode ? toucherLot(ids, basculerHoraires) : null);
   // Ce que chaque case de la grille reçoit du glisser (null : aucun horaire attrapable).
   const glisserCase = glisserActif ? {
     surPointerDown: glisser.surPointerDown,
@@ -65,46 +70,29 @@ export default function GrillePlanning({
   const celluleGrille = canWrite ? 'gridcell' : 'cell';
   const aujourdhui = zurichToday();
   return (
-    <div className="pg" style={{ '--jours': DAYS.length }}>
-      {/* En-tête : la semaine, puis ce qu'on affiche (une à trois semaines, le
-          groupe). Le libellé de la semaine reste à l'impression. */}
-      <div className="pg-barre" data-entete-grille="">
-        <NavPeriode
-          titre={<>Semaine du {weekRangeLabel}</>}
-          titreId={`${idPl}semaine`}
-          precedent="Semaine précédente"
-          suivant="Semaine suivante"
-          onPrecedent={() => shiftWeek(-1)}
-          onSuivant={() => shiftWeek(1)}
-          date={semaineDemandee}
-          onDate={setSelectedDate}
-          libelleDate="Semaine affichée"
-          onAujourdhui={goToCurrentWeek}
-        />
-        <div className="pg-choix no-print">
-          <SegmentedTabs size="sm" active={horizon} onChange={setHorizon} tabs={[1, 2, 3].map(n => ({ id: n, label: `${n} sem.` }))} />
+    <div className="pg" data-selection={selectionMode ? '' : undefined} style={{ '--jours': DAYS.length }}>
+      {/* La semaine se lit dans la barre de l'écran, qui ne s'imprime pas : sur
+          le papier, elle s'écrit ici. */}
+      <div className="pg-imprime"><LibelleSemaine debut={selectedDate} /></div>
+      {semaine && <div className="pg-barre no-print">{semaine}{aTraiter}</div>}
+      {/* Ce qu'on affiche (la catégorie, une à trois semaines), puis ce qui
+          attend : les demandes à traiter et la publication (lot C de l'audit). */}
+      <div className="pg-barre no-print" data-entete-grille="">
+        <div className="pg-choix">
           {ongletsGroupes && <SegmentedTabs size="sm" active={filtreEffectif} onChange={setGroupeFiltre} tabs={ongletsGroupes} />}
+          <div className="mots pg-horizon" role="group" aria-label="Semaines affichées">
+            {[1, 2, 3].map(n => (
+              <button key={n} type="button" aria-pressed={horizon === n} onClick={() => setHorizon(n)} data-no-translate>{n}</button>
+            ))}
+            <span>semaines</span>
+          </div>
+        </div>
+        <div className="pg-attend">
+          {!semaine && aTraiter}
+          <BarrePublication barre={barrePub} onPublier={publicationsEtab.publier} courte style={{ justifyContent: 'flex-end' }} />
         </div>
       </div>
-      {/* Ligne de la période affichée, sous la barre de la semaine : le coût
-          en une ligne (carte du coût, onResume ; la carte détaillée reste
-          sous la grille), puis à droite la publication des semaines
-          affichées (lot C de l'audit). La barre de la semaine est pleine à
-          1280 px : la publication y prendrait une ligne de plus. */}
-      {((voitCoutPersonnel && resumeCout) || barrePub) && (
-        <div style={pls.lignePeriode} className="no-print">
-          {voitCoutPersonnel && resumeCout && (
-            <div style={pls.ligneCout} data-cout-ligne="">
-              <span>{resumeCout.chargesComprises ? 'Coût prévu' : 'Coût brut'}</span>{' '}
-              <span style={pls.ligneCoutChiffre} data-no-translate>CHF {chfEntier(resumeCout.cout)}</span>
-              {resumeCout.part != null && (
-                <>, <span style={pls.ligneCoutChiffre} data-no-translate>{pctJour(resumeCout.part)}</span> <span>des ventes</span></>
-              )}
-            </div>
-          )}
-          <BarrePublication barre={barrePub} onPublier={publicationsEtab.publier} style={{ marginLeft: 'auto' }} />
-        </div>
-      )}
+      {bandeau}
       {/* Zone du glisser : le touchmove y est annulé pendant un glisser au
           doigt. Pas de data-no-edge-swipe : un horaire n'est jamais sous
           la bande du bord (colonne des noms collée à gauche, 200 px), et
@@ -125,11 +113,23 @@ export default function GrillePlanning({
           className="pg-grille"
         >
           <div role="row" className="pg-rang pg-tete">
-          <div role="columnheader" className="pg-nom"><span style={pls.horsEcran}>Équipe</span></div>
+          {/* Le coin vide porte le coût de la période (carte du coût, onResume ;
+              la carte détaillée reste sous la grille). */}
+          <div role="columnheader" className="pg-nom" aria-labelledby={`${idPl}equipe`}>
+            <span id={`${idPl}equipe`} style={pls.horsEcran}>Équipe</span>
+            {voitCoutPersonnel && resumeCout && (
+              <div className="pg-coin no-print" data-cout-ligne="">
+                <div><span>{resumeCout.chargesComprises ? 'Coût prévu' : 'Coût brut'}</span>{' '}<b data-no-translate>CHF {chfEntier(resumeCout.cout)}</b></div>
+                {resumeCout.part != null && <div><b data-no-translate>{pctJour(resumeCout.part)}</b>{' '}<span>des ventes</span></div>}
+              </div>
+            )}
+          </div>
           {DAYS.map(d => {
             const ferme = libelleFermeture(d.date);
+            const ids = lots.parJour[d.date] || [];
             return (
-              <div key={d.date} role="columnheader" className="pg-jour" data-jour-ferme={ferme ? '' : undefined} data-aujourdhui={d.date === aujourdhui ? '' : undefined}>
+              <div key={d.date} role="columnheader" className="pg-jour" data-jour-ferme={ferme ? '' : undefined} data-aujourdhui={d.date === aujourdhui ? '' : undefined} {...lot(ids)}>
+                {caseLot(ids, `${idPl}jour-${d.date}`)}
                 <span id={`${idPl}jour-${d.date}`}>{d.label}</span>
                 {ferme && <small>{ferme}</small>}
               </div>
@@ -169,11 +169,16 @@ export default function GrillePlanning({
               ))}
             </div>
           )}
-          {enSections(lignesGrille, e => e.id).map(sec => (
+          {enSections(lignesGrille, e => e.id).map(sec => {
+            const idsGroupe = sec.items.flatMap(e => lots.parPersonne[e.id] || []);
+            return (
             <React.Fragment key={sec.id || 'tous'}>
             {sec.nom && (
               <div role="row" className="pg-rang pg-groupe">
-                <div role={celluleGrille} aria-colspan={DAYS.length + 1}>{sec.nom} <small>{sec.items.length}</small></div>
+                <div role={celluleGrille} aria-colspan={DAYS.length + 1} {...lot(idsGroupe)}>
+                  {caseLot(idsGroupe, `${idPl}groupe-${sec.id}`)}
+                  <span id={`${idPl}groupe-${sec.id}`}>{sec.nom}</span> <small>{sec.items.length}</small>
+                </div>
               </div>
             )}
             {sec.items.map(emp => {
@@ -185,10 +190,11 @@ export default function GrillePlanning({
             // comme telle) : gris sous 80 %, lien jusqu'à 100 %, alerte
             // au-delà (heures supplémentaires).
             const dues = duesDe(emp.id);
+            const idsPersonne = lots.parPersonne[emp.id] || [];
             return (
               <div key={emp.id} role="row" className="pg-rang pg-lignes">
-                <div role="rowheader" className="pg-nom">
-                  <strong id={`${idPl}nom-${emp.id}`} data-no-translate>{emp.prenom} {emp.nom}</strong>
+                <div role="rowheader" className="pg-nom" {...lot(idsPersonne)}>
+                  <strong>{caseLot(idsPersonne, `${idPl}nom-${emp.id}`)}<span id={`${idPl}nom-${emp.id}`} data-no-translate>{emp.prenom} {emp.nom}</span></strong>
                   <span className="pg-contrat" data-heures-contrat={dues?.base || ''}>
                     <small>Prévu</small>{' '}<b style={{ color: teinteHeures(totalHours, dues?.heures) }} data-no-translate>{dureeLisible(totalHours)}</b>
                     {dues && (
@@ -218,7 +224,8 @@ export default function GrillePlanning({
             );
           })}
             </React.Fragment>
-          ))}
+            );
+          })}
           {/* Pied : total du jour. Les heures pour tous ; le coût et sa
               part des ventes pour qui voit le coût du personnel, jamais
               imprimés. */}
@@ -251,15 +258,6 @@ export default function GrillePlanning({
           </div>
         </div>
       </div>
-      {/* Comment déplacer un horaire, sous la grille : la tête de la carte
-          reste aux filtres. */}
-      {canWrite && (
-        <div style={pls.aideGrille} className="no-print" data-aide-grille="">
-          {matchMedia('(pointer: fine)').matches
-            ? 'Glissez un horaire pour le déplacer, avec Alt ou Ctrl pour le copier.'
-            : 'Gardez le doigt sur un horaire, puis glissez-le pour le déplacer.'}
-        </div>
-      )}
     </div>
   );
 }

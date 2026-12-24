@@ -17,17 +17,17 @@ const CarteCoutPersonnel = React.lazy(() => import('./CarteCoutPersonnel.jsx'));
 // Contenu de l'écran de tâche (lot E : sorti de Planning.jsx) : Mes horaires,
 // le pointage du jour, le jour au téléphone ou la grille de la semaine.
 export default function ContenuPlanning({
-  absencesEtab, absencesVisibles, activeTab, assurerHoraires, barrePub, canPointShift, canWrite,
-  clavier, constatsCcnt, constatsCcntCase, contratsEtab, coutJours, currentMonthLabel, DAYS,
+  absencesEtab, absencesVisibles, activeTab, assurerHoraires, aTraiter, bandeau, barrePub, basculerHoraires,
+  canPointShift, canWrite, clavier, constatsCcnt, constatsCcntCase, contratsEtab, coutJours, currentMonthLabel, DAYS,
   debutGrille, demoData, dureeLisible, echanges, enSections, etablissement, filtreEffectif,
   finGrille, getMondayOfCurrentWeek, getShiftsDay, glisse, glisser, glisserActif, groupesActifs,
   horairesCouvrent, horizon, idPl, isMobile, jourMobileDemande, jourPointageDemande, joursGrille, libelleFermeture,
-  libelles, lignesGrille, marquesPub, mobileDate, monSolde, monthlyHoursByUser, nomDe,
+  libelles, lignesGrille, lots, marquesPub, mobileDate, monSolde, monthlyHoursByUser, nomDe,
   ongletsGroupes, openAddPrefill, openEditShift, passeFiltre, phones, planningEtab, planningVisible,
   pointageDate, pointePourMoi, pointerArrivee, pointerDepart, pointsCcntPub, porteeCout, prenomDe,
   publicationEmploye, publicationsEtab, remplirCase, remplissage, selectedDate,
-  selectedIds, selectionMode, semaineDemandee, setCoutJours, setExportOuvert, setGroupeFiltre,
-  setHorizon, setMobileDate, setPointageDate, setSelectedDate, setSelectedShift, setShowDetailModal, shiftsGrille,
+  selectedIds, selectionMode, semaine, setCoutJours, setExportOuvert, setGroupeFiltre,
+  setHorizon, setMobileDate, setPointageDate, setSelectedShift, setShowDetailModal, shiftsGrille,
   todayStr, toggleShiftSelected, user, voitCoutPersonnel, weeklyHoursByUser
 }) {
   // Coût de la période affichée en une ligne au-dessus de la grille, rendu
@@ -55,10 +55,9 @@ export default function ContenuPlanning({
           publication={publicationEmploye}
         />
       ) : activeTab === 'planning' ? (
-        // Écran de la grille (lot L5, puis lot A de l'audit) : la grille et ses
-        // filtres dans une carte, le coût en une ligne au-dessus d'elle, la
-        // carte détaillée du coût et la conformité dessous. « À traiter » est
-        // une pilule de la barre (fenêtre).
+        // Écran de la grille (lot L5, puis lot A de l'audit) : la grille et la
+        // rangée de ses filtres, le coût dans son coin, la carte détaillée du
+        // coût et la conformité dessous.
         <div className="pl-planning">
         <LibellesHoraires libelles={libelles} />
         {isMobile ? (
@@ -91,23 +90,22 @@ export default function ContenuPlanning({
           />
         ) : (
           <GrillePlanning
-            absencesVisibles={absencesVisibles} barrePub={barrePub} canWrite={canWrite}
+            absencesVisibles={absencesVisibles} aTraiter={aTraiter} bandeau={bandeau} barrePub={barrePub}
+            basculerHoraires={basculerHoraires} canWrite={canWrite}
             clavier={clavier} constatsCcntCase={constatsCcntCase} contratsEtab={contratsEtab}
             coutJours={coutJours} currentMonthLabel={currentMonthLabel} DAYS={DAYS}
             debutGrille={debutGrille} demoData={demoData} dureeLisible={dureeLisible}
             echanges={echanges} enSections={enSections} etablissement={etablissement}
-            filtreEffectif={filtreEffectif} finGrille={finGrille}
-            getMondayOfCurrentWeek={getMondayOfCurrentWeek} getShiftsDay={getShiftsDay}
+            filtreEffectif={filtreEffectif} finGrille={finGrille} getShiftsDay={getShiftsDay}
             glisse={glisse} glisser={glisser} glisserActif={glisserActif} horizon={horizon}
             idPl={idPl} joursGrille={joursGrille} libelleFermeture={libelleFermeture}
-            libelles={libelles} lignesGrille={lignesGrille} marquesPub={marquesPub}
+            libelles={libelles} lignesGrille={lignesGrille} lots={lots} marquesPub={marquesPub}
             monthlyHoursByUser={monthlyHoursByUser} ongletsGroupes={ongletsGroupes}
             openAddPrefill={openAddPrefill} openEditShift={openEditShift} phones={phones}
             prenomDe={prenomDe} publicationsEtab={publicationsEtab} remplirCase={remplirCase}
             remplissage={remplissage} resumeCout={resumeCout} selectedDate={selectedDate}
-            selectedIds={selectedIds} selectionMode={selectionMode}
-            semaineDemandee={semaineDemandee} setGroupeFiltre={setGroupeFiltre}
-            setHorizon={setHorizon} setSelectedDate={setSelectedDate} shiftsGrille={shiftsGrille}
+            selectedIds={selectedIds} selectionMode={selectionMode} semaine={semaine}
+            setGroupeFiltre={setGroupeFiltre} setHorizon={setHorizon} shiftsGrille={shiftsGrille}
             toggleShiftSelected={toggleShiftSelected} voitCoutPersonnel={voitCoutPersonnel}
             weeklyHoursByUser={weeklyHoursByUser}
           />
