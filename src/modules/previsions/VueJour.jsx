@@ -4,7 +4,7 @@ import { Btn, Etat, GroupeListe, Rangee } from '../../components/ui/index.jsx';
 import SegmentedTabs from '../../components/ui/SegmentedTabs.jsx';
 import { formatDateLongue } from '../../utils/dateHelpers.js';
 import { libelleTagAllergene } from '../../utils/allergenes.js';
-import { metaStatut, estPresent, SERVICES_AFFICHES, SERVICE_META, serviceAffiche } from './statutsReservation.js';
+import { metaStatut, estPresent, SERVICES_AFFICHES, SERVICE_META, serviceAffiche, teintesService } from './statutsReservation.js';
 import { useLargeur } from '../caisse/mesures.js';
 import { useReservationsJour } from './useReservationsJour.js';
 import BandeauNonActualise from './BandeauNonActualise.jsx';
@@ -19,7 +19,7 @@ const couverts = (n) => (n > 1 ? 'couverts' : 'couvert');
 const TON_STATUT = { demande: 'warning', arrive: 'success', no_show: 'danger' };
 
 // ── Une réservation du jour ────────────────────────────────
-// L'heure, le nom, la tablée, puis ce que la salle doit savoir : l'allergie en
+// Dans son cadre, à la couleur du service, comme dans la semaine. L'heure, le nom, la tablée, puis ce que la salle doit savoir : l'allergie en
 // rouge avant tout. À droite, un seul geste : la confirmer si elle vient du
 // site, l'installer si elle est attendue. Le reste des états vit dans sa fiche.
 function LigneResa({ resa, onOuvrir, onStatut, onTraiter, canEdit }) {
@@ -183,16 +183,18 @@ export default function VueJour({
         const sub  = somme(groupe.filter((r) => r.statut !== 'no_show'));
         return (
           <GroupeListe
-            key={svc}
-            titre={<span className="sem-couverts" style={{ '--service': SERVICE_META[svc].couleur }}><b>{SERVICE_META[svc].label}</b><strong><N>{sub}</N></strong> <span>{couverts(sub)}</span></span>}
+            key={svc} style={teintesService(svc)}
+            titre={<span className="sem-couverts"><b>{SERVICE_META[svc].label}</b><strong><N>{sub}</N></strong> <span>{couverts(sub)}</span></span>}
           >
-            {groupe.map((resa) => (
-              <LigneResa
-                key={resa.id} resa={resa} canEdit={canEdit}
-                onStatut={changerStatut} onTraiter={traiter}
-                onOuvrir={() => setSelectedResa(resa)}
-              />
-            ))}
+            <div className="resa-cadres">
+              {groupe.map((resa) => (
+                <LigneResa
+                  key={resa.id} resa={resa} canEdit={canEdit}
+                  onStatut={changerStatut} onTraiter={traiter}
+                  onOuvrir={() => setSelectedResa(resa)}
+                />
+              ))}
+            </div>
           </GroupeListe>
         );
       })}

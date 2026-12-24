@@ -46,7 +46,7 @@ Le ton change d'un bandeau à l'autre, jamais d'une case à l'autre.
 - Les préférences de l'appareil (taille, densité, couleur des actions, animations, contraste) ne changent que des jetons : un écran qui lit les jetons les suit sans une ligne de plus.
 
 ## Jetons
-- Fonds : `--bg` page, `--zone` premier ton, `--ton-doux` second ton (l'alternance, elle seule), `--zone-demi` entre les deux, `--damier` allergènes seulement, `--piste` survol d'un picto ou d'une touche, `--selection` survol et ligne choisie, jamais un ton d'alternance. `--bloc-midi`, `--bloc-soir`, `--bloc-longue`, `--bloc-simple` : le bloc d'un horaire au planning, selon son service.
+- Fonds : `--bg` page, `--zone` premier ton, `--ton-doux` second ton (l'alternance, elle seule), `--zone-demi` entre les deux, `--damier` allergènes seulement, `--piste` survol d'un picto ou d'une touche, `--selection` survol et ligne choisie, jamais un ton d'alternance. `--bloc-midi`, `--bloc-soir`, `--bloc-longue`, `--bloc-simple` : le bloc d'un horaire au planning et, pour les deux premiers, le cadre d'une réservation, selon son service.
 - Encres : `--text`, `--text2`, `--text3`, `--lien`, `--icone`. `--accent-encre` pour un trait de choix ou un repère : en sombre l'aplat `--accent` est moyen, l'encre est claire.
 - `--qr-fond` et `--qr-encre` pour un QR et pour tout trait posé sur du papier : foncé sur clair, en sombre aussi.
 - `--cx-*` : la page de connexion et la borne de pointage, elles seules. `--barre-*` : la barre des espaces, elle seule. `--nav*` : la coque seule (`lint:on-color`).
@@ -113,7 +113,7 @@ Une page, deux colonnes : les rubriques à gauche, la section à droite, une rec
 - Fiches salle : la liste à gauche, le volet à droite (damier des allergènes, puis la fiche). L'ouverture est dans `ouvertureFiche.js`.
 - Caisse : pas de marge, un choix à toucher vite est une touche. KDS : un bon par colonne, uni, son bouton plein. Borne et connexion : jetons `--cx-*`, bouton principal en pilule selon les maquettes de Jérémy.
 - Planning : une ligne par personne, un bloc teinté par horaire, l'heure en grand puis son service en toutes lettres. La colonne du jour prend le fond de page.
-- Réservations : les couverts de chaque service en grand, midi et soir côte à côte ; heure, nombre et nom sur une ligne.
+- Réservations : les couverts de chaque service en grand, midi et soir côte à côte ; un cadre par réservation, au fond et au filet de son service (`teintesService` : `--bloc-midi` et `--svc-midi-bd`, `--bloc-soir` et `--svc-soir-bd`), l'heure, le nom, puis le nombre. Le filet y est voulu (retour de Jérémy du 24.12.2026) : pointillé pour une demande à confirmer, vert pour un Passeport gourmand, sans fond pour une table partie ou absente. La vue d'un jour suit la même règle.
 - Plan de salle : les tables gardent leurs formes, le trait est `--plan-trait`.
 - Spa, KDS et réservation d'un soin dans l'app suivent la direction. La FAQ, en pause, garde la sienne.
 

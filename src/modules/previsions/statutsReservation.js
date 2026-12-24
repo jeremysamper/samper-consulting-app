@@ -71,11 +71,15 @@ export function estPresent(statut) {
 // ── Services et leur code couleur ─────────────────────────────────────────
 // Midi orange, soir bleu : le même repère sur le planning de la semaine, la
 // vue jour et le mode service. Couleurs en tokens (app.css), pour rester
-// lisibles en sombre.
+// lisibles en sombre. `bloc` est le fond du cadre d'une réservation, le même
+// que celui d'un horaire au planning.
 export const SERVICE_META = {
-  midi: { label: 'Midi', couleur: 'var(--svc-midi)', fond: 'var(--svc-midi-bg)', bordure: 'var(--svc-midi-bd)' },
-  soir: { label: 'Soir', couleur: 'var(--svc-soir)', fond: 'var(--svc-soir-bg)', bordure: 'var(--svc-soir-bd)' },
+  midi: { label: 'Midi', couleur: 'var(--svc-midi)', fond: 'var(--svc-midi-bg)', bordure: 'var(--svc-midi-bd)', bloc: 'var(--bloc-midi)' },
+  soir: { label: 'Soir', couleur: 'var(--svc-soir)', fond: 'var(--svc-soir-bg)', bordure: 'var(--svc-soir-bd)', bloc: 'var(--bloc-soir)' },
 };
+// Les teintes d'un service, posées sur ce qui porte ses réservations
+// (reservations.css : le nom du service, le cadre de chacune).
+export const teintesService = (svc) => ({ '--service': SERVICE_META[svc].couleur, '--bloc': SERVICE_META[svc].bloc, '--cadre': SERVICE_META[svc].bordure });
 
 // Le planning de la semaine et le mode service ne connaissent que deux
 // services : le brunch EST le midi du dimanche (décision de Jérémy, 01.10.2026).

@@ -6,7 +6,7 @@ import {
   addDays, formatJourSemaine,
   formatDateCourte, isAujourdhui, isoDate,
 } from '../../utils/dateHelpers.js';
-import { SERVICE_META, SERVICES_AFFICHES } from './statutsReservation.js';
+import { SERVICE_META, SERVICES_AFFICHES, teintesService } from './statutsReservation.js';
 import BandeauNonActualise from './BandeauNonActualise.jsx';
 import { libelleTagAllergene } from '../../utils/allergenes.js';
 import { useReglagesMaison } from '../../hooks/useReglagesMaison.js';
@@ -21,11 +21,11 @@ const etatJourVide = (ferme) => (ferme ? 'Fermé' : 'Libre');
 //
 // Il affichait « Midi 24, Soir 40 » : juste pour la cuisine, muet pour la
 // salle qui veut savoir QUI vient. Chaque jour montre désormais ses
-// réservations dans la case de leur service, avec le code couleur des
-// services (midi orange, soir bleu). Le brunch est dans la case du midi :
-// c'est le midi du dimanche. Un nom ouvre sa fiche, le jour ouvre la vue
-// jour. On lit d'abord le jour et ses couverts, puis le service et les siens,
-// puis l'heure, la tablée et le nom, toujours à la même place.
+// réservations dans la case de leur service, chacune dans son cadre, à la
+// couleur du service (midi orange, soir bleu). Le brunch est dans la case du
+// midi : c'est le midi du dimanche. Un cadre ouvre sa fiche, le jour ouvre la
+// vue jour. On lit d'abord le jour et ses couverts, puis le service et les
+// siens, puis l'heure, le nom et la tablée, toujours à la même place.
 //
 // Les sept jours partent d'aujourd'hui (lot 3) : un dimanche, la semaine du
 // lundi était presque passée. Les flèches avancent de sept jours. Au doigt,
@@ -64,9 +64,8 @@ function SkeletonRow() {
 const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
 
 // ── Une réservation dans le planning ─────────────────────────────────────
-// suite : même heure que la réservation du dessus, l'heure s'efface un peu et
-// les arrivées se lisent par vagues.
-function LigneResa({ resa, onOpen, suite = false }) {
+// Son cadre : l'heure, le nom, la tablée.
+function CadreResa({ resa, onOpen }) {
   const demande   = resa.statut === 'demande';
   const noShow    = resa.statut === 'no_show';
   const passeport = !!resa.passeport_gourmand;
@@ -94,21 +93,22 @@ function LigneResa({ resa, onOpen, suite = false }) {
       data-etat={noShow ? 'absent' : demande ? 'demande' : undefined}
       data-passeport={passeport ? '' : undefined}
     >
-      <span className="sem-heure" data-suite={suite ? '' : undefined}>{heure}</span>
-      <span className="sem-nb">{resa.nb_couverts}</span>
+      <span className="sem-heure">{heure}</span>
       <span className="sem-qui" data-groupe={resa.est_groupe ? '' : undefined}>
         {allergies.length > 0 && <span aria-hidden="true" className="sem-point" />}
         <span>{resa.nom}</span>
       </span>
+      <span className="sem-nb">{resa.nb_couverts}</span>
     </button>
   );
 }
 
-// Les réservations d'un service pour un jour, dans l'ordre des heures, de haut
-// en bas : un samedi à trente tables reste lisible sans faire défiler la case.
+// Les réservations d'un service pour un jour, dans l'ordre des heures, de
+// gauche à droite puis de haut en bas : un samedi à trente tables reste lisible
+// sans faire défiler la case.
 function ListeService({ resas, onOpen }) {
   if (!resas.length) return null;
-  return <div className="sem-liste">{resas.map((r, i) => <LigneResa key={r.id} resa={r} onOpen={onOpen} suite={i > 0 && r.heure_arrivee === resas[i - 1].heure_arrivee} />)}</div>;
+  return <div className="sem-liste">{resas.map((r) => <CadreResa key={r.id} resa={r} onOpen={onOpen} />)}</div>;
 }
 
 // Couverts d'un service ce jour-là : la cuisine s'en sert.
@@ -119,7 +119,7 @@ function couvertsService(jour, svc) {
 // Le nom du service dans sa couleur, puis ses couverts en grand.
 function TeteService({ svc, n }) {
   return (
-    <span className="sem-couverts" style={{ '--service': SERVICE_META[svc].couleur }}>
+    <span className="sem-couverts">
       <b>{SERVICE_META[svc].label}</b>
       {n > 0
         ? <><strong data-no-translate="">{n}</strong> <span>{n > 1 ? 'couverts' : 'couvert'}</span></>
@@ -159,7 +159,7 @@ function LigneJour({ jour, services, auj, onDayClick, onOpen, ferme = false }) {
       {services.map((svc) => {
         const n = couvertsService(jour, svc);
         return (
-          <div key={svc} className="q-case sem-service" onClick={() => onDayClick(jour.date_service)}>
+          <div key={svc} className="q-case sem-service" style={teintesService(svc)} onClick={() => onDayClick(jour.date_service)}>
             <TeteService svc={svc} n={n} />
             <ListeService resas={jour.resas[svc] || []} onOpen={onOpen} />
           </div>
@@ -180,7 +180,7 @@ function CarteJour({ jour, services, auj, onDayClick, onOpen, ferme = false }) {
       </button>
       <Allergenes tags={tags} max={6} />
       {avecResas.map((svc) => (
-        <div key={svc}>
+        <div key={svc} className="sem-bloc" style={teintesService(svc)}>
           <TeteService svc={svc} n={couvertsService(jour, svc)} />
           <ListeService resas={jour.resas[svc]} onOpen={onOpen} />
         </div>
