@@ -10233,6 +10233,7 @@ export const UI_GLOSSARY = {
   "Choisissez les heures de relevé dans Réglages.": "Choose the reading times in Settings.",
   "Faire un relevé": "Take a reading",
   "Tapez la température lue sur chaque appareil.": "Enter the temperature shown on each unit.",
+  "Tapez d'abord le chiffre lu sur l'appareil.": "First type the number shown on the unit.",
   "Vérifiez que l'étiquette est lisible.": "Check that the label is readable.",
   "L'appareil photo sert à photographier les étiquettes des produits.": "The camera is used to photograph product labels.",
   "Elle ne fonctionne que pendant la prise de photo. Autorisez l'accès si votre appareil le demande.": "It only runs while you take a photo. Allow access if your device asks.",
