@@ -11,8 +11,10 @@ import { jouer } from '../../utils/mouvement.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Une zone (frigo ou appareil) sur l'accueil : son nom, sa plage en clair, son
-// dernier chiffre, son état en mots (« Validé à 07:00 », « Trop chaud, à 11:21 »,
-// « Pas encore relevé aujourd'hui »), et « Relever » pour la relever seule.
+// dernier chiffre, son état (coche verte ou croix rouge et l'heure, ou « Pas
+// encore relevé aujourd'hui »), et « Relever » pour la relever seule. Le mot du
+// picto (« Validé à », « Trop chaud, à ») reste lu par les lecteurs d'écran et
+// écrit dans l'export, où le picto s'efface (haccp.css).
 //
 // Plus de règle « relevé il y a plus de 4 h » : elle contredisait les heures
 // de relevé (cinq frigos « en retard » à 11:20 avant la tournée de 11:30).
@@ -84,10 +86,14 @@ const ZoneTile = ({ zone, last, today, trend, actif, valeur, choix, canWrite, en
     );
   }
   else {
-    const heure = <N>{String(last.heure).slice(0, 5)}</N>;
-    etat = last.conforme
-      ? <span style={{ color: 'var(--success-text)', fontWeight: 'var(--g3)' }}>Validé à {heure}</span>
-      : <span style={{ color: 'var(--danger-strong)', fontWeight: 'var(--g3)' }}>{verdictDernier?.ton === 'danger' ? verdictDernier.mot : 'À surveiller'}, à {heure}</span>;
+    const Picto = last.conforme ? Check : X;
+    etat = (
+      <span className="haccp-etat" style={{ color: last.conforme ? 'var(--success-text)' : 'var(--danger-strong)', fontWeight: 'var(--g3)' }}>
+        <Picto className="haccp-etat-picto" size={18} strokeWidth={2.5} aria-hidden="true" />
+        <span className="haccp-etat-mot">{last.conforme ? 'Validé à' : <>{verdictDernier?.ton === 'danger' ? verdictDernier.mot : 'À surveiller'}, à</>}</span>{' '}
+        <N>{String(last.heure).slice(0, 5)}</N>
+      </span>
+    );
   }
 
   const verdictSaisie = actif ? verdictReleve(zone, valeur) : null;
