@@ -5699,7 +5699,7 @@ export const UI_GLOSSARY_IT = {
   "réalisé": "realizzato",
   "sans taux": "senza tariffa",
   "Prévision des couverts": "Previsione dei coperti",
-  "Les 7 prochains jours, service par service": "I prossimi 7 giorni, servizio per servizio",
+  "sur les 7 prochains jours": "nei prossimi 7 giorni",
   "Calcul de la prévision…": "Calcolo della previsione…",
   "La prévision n'a pas pu être calculée.": "La previsione non si è potuta calcolare.",
   "Pas encore de prévision : il faut au moins 4 semaines de réservations.": "Ancora nessuna previsione: servono almeno 4 settimane di prenotazioni.",

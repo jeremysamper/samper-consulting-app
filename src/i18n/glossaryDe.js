@@ -5876,7 +5876,7 @@ export const UI_GLOSSARY_DE = {
   "réalisé": "effektiv",
   "sans taux": "ohne Satz",
   "Prévision des couverts": "Prognose der Gedecke",
-  "Les 7 prochains jours, service par service": "Die nächsten 7 Tage, Service für Service",
+  "sur les 7 prochains jours": "in den nächsten 7 Tagen",
   "Calcul de la prévision…": "Prognose wird berechnet…",
   "La prévision n'a pas pu être calculée.": "Die Prognose konnte nicht berechnet werden.",
   "Pas encore de prévision : il faut au moins 4 semaines de réservations.": "Noch keine Prognose: Es braucht mindestens 4 Wochen Reservationen.",

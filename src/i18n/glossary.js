@@ -5947,7 +5947,7 @@ export const UI_GLOSSARY = {
   "réalisé": "actual",
   "sans taux": "no rate",
   "Prévision des couverts": "Cover forecast",
-  "Les 7 prochains jours, service par service": "The next 7 days, service by service",
+  "sur les 7 prochains jours": "over the next 7 days",
   "Calcul de la prévision…": "Calculating the forecast…",
   "La prévision n'a pas pu être calculée.": "The forecast could not be calculated.",
   "Pas encore de prévision : il faut au moins 4 semaines de réservations.": "No forecast yet: at least 4 weeks of bookings are needed.",
