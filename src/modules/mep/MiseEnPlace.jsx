@@ -1,188 +1,179 @@
 import React from 'react';
-import { CalendarClock, ClipboardCheck, ClipboardList, ListChecks, ListPlus } from 'lucide-react';
+import { CalendarClock, Plus } from 'lucide-react';
 import { dbService } from '../../services/dbService.js';
 import { useDemandeEcran } from '../../services/demandeEcran.js';
+import { quandRetoursArrives } from '../../services/historyNav.js';
 import { canManageModule } from '../../data/demoData.js';
-import { getBrowserWindow, notifyLegacy } from '../../legacy/legacyApi.js';
+import { notifyLegacy } from '../../legacy/legacyApi.js';
+import { useBackLayer } from '../../hooks/useBackLayer.js';
+import { useCartes } from '../../hooks/useCartes.js';
+import { useResumeRefresh } from '../../hooks/useResumeRefresh.js';
 import SearchToggle from '../../components/ui/SearchToggle.jsx';
-import { Anneau, CarteRepere, Panneau } from '../../components/ui/index.jsx';
-import './mep.css';
-import AccueilModule from '../../components/parcours/AccueilModule.jsx';
-import { useEcranModule } from '../../components/parcours/useEcranModule.js';
-import { usePageActive } from '../../components/parcours/pageActive.js';
-import { zurichToday } from '../../utils/zurichTime.js';
-import MepDetail from './MepDetail.jsx';
-import MepEditor from './MepEditor.jsx';
-import PreparerDemain from './PreparerDemain.jsx';
-import { s, formatDateService, jourEnLettres } from './MiseEnPlace.styles.js';
-import { messageErreur } from '../../utils/messageErreur.js';
 import BoutonRegler from '../../components/ui/BoutonRegler.jsx';
+import { Anneau, Btn, Compte } from '../../components/ui/index.jsx';
+import { useLangueAffichee } from '../../components/ui/PetitMot.jsx';
+import { useEcranModule } from '../../components/parcours/useEcranModule.js';
+import { dateEnClair } from '../../i18n/enClair.js';
+import { messageErreur } from '../../utils/messageErreur.js';
+import { makeSearchMatcher } from '../../utils/searchText.js';
+import { zurichAjouterJours, zurichToday } from '../../utils/zurichTime.js';
+import ComposerListe from './ComposerListe.jsx';
+import FenetreListe from './FenetreListe.jsx';
+import MepDetail from './MepDetail.jsx';
+import PreparerDemain from './PreparerDemain.jsx';
+import { AUTRES, cartesAChoisir, rangerListes, sectionsHorsCarte } from './choixParCarte.js';
+import { listesEcrites, oublierDisparues } from './useListeMep.js';
+import { useRecettesParCarte } from './useRecettesParCarte.js';
+import { s, formatDateService } from './MiseEnPlace.styles.js';
+import './mep.css';
 
-// Lance `fn` une fois arrivé le retour d'historique d'une fenêtre refermée
-// (l'entrée en tête est encore la sienne), sinon tout de suite ; filet de
-// 500 ms si le retour n'arrive pas.
-function apresRetourEnCours(fn) {
-  const win = getBrowserWindow();
-  const tete = win?.history?.state;
-  if (!tete?.layer || tete.layer === 'mep-ecran') { fn(); return; }
-  let fait = false;
-  const une = () => { if (fait) return; fait = true; win.removeEventListener('popstate', une); fn(); };
-  win.addEventListener('popstate', une);
-  setTimeout(une, 500);
-}
+// Une fenêtre se ferme et un écran s'ouvre dans le même geste : l'écran attend
+// que l'historique ait repris l'entrée de la fenêtre.
+const apresFenetre = (fn) => { setTimeout(() => quandRetoursArrives(fn), 0); };
 
-// La liste du service : celle d'aujourd'hui (Zurich), sinon la prochaine
-// datée. Les listes arrivent triées par date de service.
-// Nombres dans leurs propres nœuds : la phrase autour reste une entrée du
-// glossaire.
-const N = ({ children }) => <span data-no-translate="">{children}</span>;
-
-const listeDuService = (listes) => {
-  const jour = zurichToday();
-  return (listes || []).find(l => l.dateService && String(l.dateService).slice(0, 10) >= jour) || null;
-};
-
+// ─────────────────────────────────────────────────────────────────────────────
 // MISE EN PLACE
-// Listes de production separant la grosse production (congelable, batch en
-// avance) des preparations urgentes (non congelable, J-1/J-0).
-// Ecriture regie par le droit « gerer » du module mep (Roles & acces,
-// case « Modifier ») ; defaut resp_cuisine / cuisinier, consultant / patron = lecture.
-// Parcours : le module s'ouvre sur les listes, comme avant ; au-dessus, deux
-// gros boutons : « Ma liste du service » (la liste du jour, à un geste comme
-// sa carte) et « Nouvelle liste » (mêmes droits qu'avant). Le détail d'une
-// liste est un écran de tâche (Retour, geste retour, Échap) ; l'éditeur aussi,
-// sans Échap.
-// Direction Galet : le contexte et la loupe posés sur la page, deux repères
-// (préparations à faire sur toutes les listes, nombre de listes), les gros
-// boutons gardés, chaque liste en carte blanche avec son anneau d'avancement
-// (mep.css pour la grille). Aucun montant. Le nombre de préparations urgentes
-// n'est pas lu à l'accueil (les préparations ne se chargent qu'à l'ouverture
-// d'une liste) : il se lit dans la liste, par section.
+// Les listes de préparations d'un service, qui séparent l'urgent (au plus près du
+// service) de la grosse production (en avance, ce qui se congèle).
+//
+// L'accueil montre les cartes de la maison, puis les listes (24.12.2026, demande
+// de Jérémy : « un clic sur la carte, un clic sur la recette »). Une carte ouvre
+// ses recettes et remplit la liste du jour (ComposerListe.jsx) ; une liste
+// s'ouvre pour être cochée (MepDetail.jsx).
+//
+// Écrire est réglé par le droit « gérer » du module (Rôles & accès, case
+// « Modifier ») : resp_cuisine et cuisinier par défaut. Les autres lisent les
+// listes, sans les cartes. Les cartes cachées restent au seul consultant.
+// ─────────────────────────────────────────────────────────────────────────────
 const MiseEnPlace = ({ user, etablissement }) => {
   const etabId = etablissement?.id || 'etab-1';
-  const legacySB = dbService.getBridge();
+  const pont = dbService.getBridge();
   const canEdit = canManageModule(user?.role, 'mep');
 
+  // ── Les listes ── une lecture en échec garde à l'écran les dernières connues.
   const [listes, setListes] = React.useState([]);
-  const [loading, setLoading] = React.useState(true);
-  const [search, setSearch] = React.useState('');
-  const [activeId, setActiveId] = React.useState(null);
-  const [editing, setEditing] = React.useState(null); // liste en cours d'edition (null = nouvelle)
-  const [demainOuvert, setDemainOuvert] = React.useState(false);
-
+  const [statut, setStatut] = React.useState('loading');
+  const [enEchec, setEnEchec] = React.useState(false);
+  const poserListes = React.useCallback((suite, depuis) => { oublierDisparues(etabId, suite, depuis); setListes(suite); }, [etabId]);
   const reload = React.useCallback(async () => {
-    if (!legacySB) { setLoading(false); return; }
+    if (!pont) { setStatut('ready'); return; }
+    const depuis = Date.now();
     try {
-      const rows = await legacySB.db.listMepListes(etabId);
-      setListes(rows || []);
-    } catch (err) {
-      console.error('[MEP listMepListes]', err);
-    } finally {
-      setLoading(false);
+      poserListes(await pont.db.listMepListes(etabId, { strict: true }), depuis);
+      setEnEchec(false);
+    } catch {
+      setEnEchec(true);
     }
-  }, [legacySB, etabId]);
-
+    setStatut('ready');
+  }, [pont, etabId, poserListes]);
   React.useEffect(() => {
-    let mounted = true;
-    setLoading(true);
-    (async () => { await reload(); if (!mounted) return; })();
-    let unsub = null;
-    if (legacySB) {
-      unsub = legacySB.realtime.subscribeReload(['mep_listes', 'mep_items'], () => { if (mounted) reload(); });
-    }
-    return () => { mounted = false; unsub && unsub(); };
-  }, [reload, legacySB]);
+    setListes([]);
+    setStatut('loading');
+    reload();
+    return pont?.realtime.subscribeReload(['mep_listes', 'mep_items'], reload);
+  }, [reload, pont]);
+  useResumeRefresh(reload);
 
-  // Écrans : 'detail' et 'editeur' partagent une seule entrée d'historique
-  // (passer du détail à l'éditeur n'en pose pas une seconde, qui resterait
-  // orpheline au retour). Aucun écran repris : le module s'ouvre sur les listes.
+  // ── Les cartes et leurs recettes, pour qui remplit les listes ──
+  const { cartes, status: statutCartes, reload: relireCartes } = useCartes(etabId, { role: user?.role, genre: 'tous' });
+  const recettes = useRecettesParCarte(canEdit ? etabId : null);
+  const lecture = React.useMemo(() => ({
+    ...recettes,
+    statut: [recettes.statut, statutCartes].find((x) => x !== 'ready') || 'ready',
+    relire: () => { relireCartes(); recettes.relire(); },
+  }), [recettes.blocs, recettes.recettes, recettes.statut, recettes.relire, statutCartes, relireCartes]);
+  const choix = React.useMemo(() => {
+    if (!lecture.blocs) return [];
+    const siennes = cartesAChoisir(cartes, lecture.blocs).map((carte) => ({
+      id: carte.id, carte, label: <>{carte.nom || 'Carte sans nom'}{carte.masquee ? ' (cachée)' : ''}</>,
+    }));
+    return sectionsHorsCarte(lecture.recettes, lecture.blocs).length ? [...siennes, { id: AUTRES, label: 'Autres recettes' }] : siennes;
+  }, [cartes, lecture]);
+
+  // ── Les écrans ── 'composer' et 'detail' partagent une entrée d'historique ;
+  // composer depuis une liste en pose une seconde, le retour ramène à la liste.
+  const [activeId, setActiveId] = React.useState(null);
+  const [depart, setDepart] = React.useState(null); // { carteId }, ou { listeId, retour, surListe }
+  const [fenetre, setFenetre] = React.useState(null); // 'demain', 'nouvelle' ou 'nom'
   const { ecran, setEcran, retourAccueil } = useEcranModule('mep', {
-    surRetour: () => { setActiveId(null); setEditing(null); reload(); },
+    surRetour: () => { setActiveId(null); setDepart(null); listesEcrites().then(reload); },
   });
+  const depuisListe = Boolean(depart?.retour);
+  useBackLayer(ecran === 'composer' && depuisListe, () => setEcran('detail'), 'mep-composer');
+  const ouvrirListe = React.useCallback((id) => { setActiveId(id); setEcran('detail'); }, [setEcran]);
+  useDemandeEcran('mep', React.useCallback((d) => { if (d?.listeId) ouvrirListe(d.listeId); }, [ouvrirListe]));
+  const composer = (d) => { recettes.relire(); setDepart(d); setEcran('composer'); };
 
-  // Échap ne quitte pas l'éditeur : la saisie en cours serait perdue (le
-  // crochet partagé ignore un Échap déjà annulé).
-  const pageActive = usePageActive();
-  React.useEffect(() => {
-    if (!pageActive || ecran !== 'editeur') return undefined;
-    const garde = (e) => { if (e.key === 'Escape') e.preventDefault(); };
-    document.addEventListener('keydown', garde, true);
-    return () => document.removeEventListener('keydown', garde, true);
-  }, [ecran, pageActive]);
-
-  const openDetail = (id) => { setActiveId(id); setEcran('detail'); };
-  const servirDemande = React.useCallback((d) => {
-    if (d?.listeId) { setActiveId(d.listeId); setEcran('detail'); }
-  }, [setEcran]);
-  useDemandeEcran('mep', servirDemande);
-  const openNew = () => { setEditing(null); setEcran('editeur'); };
-  const openEdit = (liste) => { setEditing(liste); setEcran('editeur'); };
-  const backToList = retourAccueil;
-
+  const fermer = () => setFenetre(null);
+  const autresListes = (liste) => listes.filter((l) => l.id !== liste.id);
+  const enregistree = (liste) => {
+    const nouvelle = fenetre === 'nouvelle';
+    fermer();
+    poserListes([...autresListes(liste), liste]);
+    if (nouvelle) apresFenetre(() => composer({ listeId: liste.id }));
+  };
+  // Une liste née d'une carte porte son nom dès l'ouverture, avant sa relecture.
+  const voirListe = (liste) => {
+    setListes((avant) => (avant.some((l) => l.id === liste.id) ? avant : [...avant, liste]));
+    reload();
+    ouvrirListe(liste.id);
+  };
   const supprimerListe = async (liste) => {
-    if (!canEdit) return;
     if (!window.confirm(`Supprimer la liste « ${liste.nom} » et toutes ses préparations ?`)) return;
     try {
-      await legacySB.db.deleteMepListe(liste.id);
+      await pont.db.deleteMepListe(liste.id);
       notifyLegacy('Liste supprimée.', 'success');
-      // La fenêtre « Gérer » refermée dans le même geste a lancé un retour de
-      // l'historique : quitter l'écran avant son arrivée laisserait l'entrée
-      // de l'écran derrière lui.
-      apresRetourEnCours(backToList);
+      apresFenetre(() => { poserListes(autresListes(liste)); retourAccueil(); });
     } catch (err) {
       notifyLegacy(messageErreur(err, 'mise en place', 'Suppression impossible.'), 'error');
     }
   };
 
-  if (ecran === 'editeur') {
+  // ── L'accueil ── il se lit depuis son début, d'où que l'on revienne.
+  const [search, setSearch] = React.useState('');
+  const [toutes, setToutes] = React.useState(false);
+  const langue = useLangueAffichee();
+  const racine = React.useRef(null);
+  React.useLayoutEffect(() => { racine.current?.closest('main')?.scrollTo(0, 0); }, [ecran]);
+
+  if (ecran === 'composer' && depart) {
+    if (statut === 'loading') return <p className="phrase">Chargement des listes…</p>;
     return (
-      <MepEditor
-        liste={editing}
-        user={user}
-        etablissement={etablissement}
-        onClose={backToList}
+      <ComposerListe
+        depart={depart} listes={listes} choix={choix} lecture={lecture} etabId={etabId} user={user}
+        onRetour={depuisListe ? () => setEcran('detail') : retourAccueil} onVoirListe={voirListe}
       />
     );
   }
 
   if (ecran === 'detail') {
-    const liste = listes.find(l => l.id === activeId);
+    const liste = listes.find((l) => l.id === activeId);
     return (
-      <MepDetail
-        listeId={activeId}
-        listeMeta={liste}
-        user={user}
-        etablissement={etablissement}
-        canEdit={canEdit}
-        onBack={backToList}
-        onEdit={() => liste && openEdit(liste)}
-        onDelete={() => liste && supprimerListe(liste)}
-      />
+      <>
+        <MepDetail
+          listeId={activeId} listeMeta={liste} user={user} etablissement={etablissement} canEdit={canEdit}
+          onBack={retourAccueil}
+          onAjouter={() => composer({ listeId: activeId, retour: true })}
+          onModifier={() => apresFenetre(() => composer({ listeId: activeId, retour: true, surListe: true }))}
+          onNommer={() => liste && setFenetre('nom')}
+          onDelete={() => liste && supprimerListe(liste)}
+        />
+        {fenetre === 'nom' && liste && <FenetreListe liste={liste} etabId={etabId} user={user} onClose={fermer} onEnregistree={enregistree} />}
+      </>
     );
   }
 
-  // ─── Vue liste des listes ───
-  // Une liste vide (« 0 / 0 préparation faite ») ne dit rien à qui ne peut pas
-  // la remplir : elle n'est montrée qu'à qui l'édite, avec « Préparer la liste ».
-  const listesVues = canEdit ? (listes || []) : (listes || []).filter(l => (l.itemsCount || 0) > 0);
-  const q = search.trim().toLowerCase();
-  const filtered = listesVues.filter(l => q === '' || (l.nom || '').toLowerCase().includes(q));
-  const duService = loading ? null : listeDuService(listesVues);
-  const tuiles = [
-    { id: 'service', Icone: ClipboardCheck, libelle: 'Ma liste du service', etat: duService && <span data-no-translate>{duService.nom}</span>, visible: Boolean(duService), onClick: () => openDetail(duService.id) },
-    { id: 'demain', Icone: CalendarClock, libelle: 'Mise en place de demain', etat: <>selon les ventes et la prévision</>, visible: canEdit, onClick: () => setDemainOuvert(true) },
-    { id: 'nouvelle', Icone: ListPlus, libelle: 'Nouvelle liste', etat: <>pour un service</>, visible: canEdit, onClick: openNew },
-  ];
-
-  // Repères : sur toutes les listes de l'établissement, comme la grille dessous.
-  const totalPreparations = listesVues.reduce((n, l) => n + (l.itemsCount || 0), 0);
-  const aFaire = listesVues.reduce((n, l) => n + Math.max(0, (l.itemsCount || 0) - (l.itemsFaits || 0)), 0);
+  // Une liste vide ne dit rien à qui ne peut pas la remplir.
+  const jour = zurichToday();
+  const { enCours, passees } = rangerListes(canEdit ? listes : listes.filter((l) => l.itemsCount > 0), jour, zurichAjouterJours(jour, -7));
+  const va = makeSearchMatcher(search);
+  const vues = va.active ? [...enCours, ...passees].filter((l) => va(l.nom)) : toutes ? [...enCours, ...passees] : enCours;
 
   return (
-    <div className="mep-page">
-      <div className="pile mep-pile">
+    <div className="mep-page" ref={racine}>
+      <div className="pile">
         <div className="pile-tete">
-          <span className="couleur-sous" data-no-translate>{jourEnLettres(zurichToday())}</span>
+          <span className="couleur-sous mep-jour" data-no-translate="">{dateEnClair(jour, langue, { annee: false })}</span>
           <div style={s.moduleActions} className="module-actions">
             <SearchToggle value={search} onChange={setSearch} placeholder="Rechercher une liste…" />
             {/* Postes et modèles de liste : Réglages > Mise en place. */}
@@ -190,56 +181,74 @@ const MiseEnPlace = ({ user, etablissement }) => {
           </div>
         </div>
 
-          {/* Les autres tâches, en gros boutons au-dessus des listes ; « Nouvelle
-              liste » remplace aussi l'appel de la liste vide (un seul bouton principal). */}
-          {tuiles.some(t => t.visible) && <div className="mep-tuiles"><AccueilModule tuiles={tuiles} /></div>}
-          {demainOuvert && (
-            <PreparerDemain
-              etablissement={etablissement}
-              user={user}
-              onClose={() => setDemainOuvert(false)}
-              onCreee={(id) => { setDemainOuvert(false); reload(); openDetail(id); }}
-            />
-          )}
-          {!loading && listesVues.length > 0 && (
-            <div className="mep-reperes" data-mep-reperes="">
-              <CarteRepere
-                Icone={ListChecks}
-                valeur={aFaire}
-                libelle={aFaire > 1 ? 'préparations à faire' : 'préparation à faire'}
-                detail={<>sur <N>{totalPreparations}</N></>}
-              />
-              <CarteRepere Icone={ClipboardList} valeur={listesVues.length} libelle={listesVues.length > 1 ? 'listes' : 'liste'} />
+        {canEdit && (lecture.statut !== 'ready' || choix.length > 0) && (
+          <section className="mep-accueil-cartes">
+            <h2 className="groupe-titre">Cartes</h2>
+            {lecture.statut === 'error' ? (
+              <div className="bandeau-alerte">
+                <span>Les recettes n'ont pas pu être lues.</span>
+                <Btn onClick={lecture.relire}>Réessayer</Btn>
+              </div>
+            ) : lecture.statut === 'loading' ? <p className="phrase">Chargement des cartes…</p> : (
+              <div className="touches touches--libres">
+                {choix.map((c) => <button key={c.id} type="button" onClick={() => composer({ carteId: c.id })}>{c.label}</button>)}
+              </div>
+            )}
+          </section>
+        )}
+
+        <section className="groupe">
+          <div className="groupe-tete">
+            <h2 className="groupe-titre">Listes</h2>
+            {canEdit && (
+              <div className="module-actions">
+                <Btn onClick={() => setFenetre('demain')}><CalendarClock size={18} strokeWidth={1.75} aria-hidden="true" /><span>Mise en place de demain</span></Btn>
+                <Btn onClick={() => setFenetre('nouvelle')}><Plus size={18} strokeWidth={1.75} aria-hidden="true" /><span>Nouvelle liste</span></Btn>
+              </div>
+            )}
+          </div>
+          {enEchec && (
+            <div className="bandeau-alerte">
+              <span>Les listes n'ont pas pu être lues.</span>
+              <Btn onClick={reload}>Réessayer</Btn>
             </div>
           )}
-
-        {loading ? (
-          <Panneau style={s.empty}>Chargement des listes…</Panneau>
-        ) : filtered.length === 0 ? (
-          <Panneau style={s.empty}>
-            {q ? 'Aucune liste pour cette recherche.' : 'Aucune liste de mise en place pour le moment.'}
-          </Panneau>
-        ) : (
-          <div className="grille">
-            {filtered.map(l => {
-              const total = l.itemsCount || 0;
-              const faits = l.itemsFaits || 0;
-              return (
-                <button key={l.id} type="button" data-cadre="" style={s.listeCard} onClick={() => openDetail(l.id)}>
-                  {total > 0 && <Anneau part={faits / total} />}
-                  <span style={s.listeTexte}>
-                    <span style={s.listeNom}>{l.nom}</span>
-                    <span style={s.listeDate}>{formatDateService(l.dateService)}</span>
-                    {total > 0
-                      ? <span style={s.progressLabel}><span data-no-translate="">{faits} / {total}</span> <span>{total > 1 ? 'préparations faites' : 'préparation faite'}</span></span>
-                      : <span style={s.progressLabel}>Préparer la liste</span>}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        )}
+          {statut === 'loading' ? <p className="phrase">Chargement des listes…</p>
+            : vues.length === 0 ? (!enEchec && (
+              <p className="phrase">{va.active ? 'Aucune liste pour cette recherche.' : 'Aucune liste de mise en place pour le moment.'}</p>
+            )) : (
+              <div className="grille">
+                {vues.map((l) => {
+                  const total = l.itemsCount || 0;
+                  const faits = l.itemsFaits || 0;
+                  return (
+                    <button key={l.id} type="button" data-cadre="" style={s.listeCard} onClick={() => ouvrirListe(l.id)}>
+                      {total > 0 && <Anneau part={faits / total} />}
+                      <span style={s.listeTexte}>
+                        <span style={s.listeNom}>{l.nom}</span>
+                        <span style={s.listeDate}>{formatDateService(l.dateService)}</span>
+                        {total > 0
+                          ? <span style={s.progressLabel}><span data-no-translate="">{faits} / {total}</span> <span>{total > 1 ? 'préparations faites' : 'préparation faite'}</span></span>
+                          : <span style={s.progressLabel}>Préparer la liste</span>}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          {!va.active && passees.length > 0 && (
+            <Btn aria-expanded={toutes} onClick={() => setToutes(!toutes)}><Compte titre="Listes passées" n={passees.length} /></Btn>
+          )}
+        </section>
       </div>
+
+      {fenetre === 'nouvelle' && <FenetreListe etabId={etabId} user={user} onClose={fermer} onEnregistree={enregistree} />}
+      {fenetre === 'demain' && (
+        <PreparerDemain
+          etablissement={etablissement} user={user} onClose={fermer}
+          onCreee={(id) => { fermer(); reload(); ouvrirListe(id); }}
+        />
+      )}
     </div>
   );
 };

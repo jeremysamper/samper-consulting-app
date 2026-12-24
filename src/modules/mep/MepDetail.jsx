@@ -1,4 +1,5 @@
 import React from 'react';
+import { Plus } from 'lucide-react';
 import { dbService } from '../../services/dbService.js';
 import { notifyLegacy } from '../../legacy/legacyApi.js';
 import { pdfUtils } from '../../services/pdf.js';
@@ -16,11 +17,14 @@ const N = ({ children }) => <span data-no-translate="">{children}</span>;
 
 // Une liste : ce qui se fait au plus près du service, puis ce qui se produit en
 // avance. Toucher une ligne la coche, en temps réel pour toute la brigade.
-const MepDetail = ({ listeId, listeMeta, user, etablissement, canEdit, onBack, onEdit, onDelete }) => {
+const MepDetail = ({ listeId, listeMeta, user, etablissement, canEdit, onBack, onAjouter, onModifier, onNommer, onDelete }) => {
   const legacySB = dbService.getBridge();
   const [items, setItems] = React.useState([]);
   const [loading, setLoading] = React.useState(true);
   const [busyId, setBusyId] = React.useState(null);
+  // Une liste s'ouvre sur son début, même en sortant d'une longue carte.
+  const racine = React.useRef(null);
+  React.useLayoutEffect(() => { racine.current?.closest('main')?.scrollTo(0, 0); }, [listeId]);
   // Lignes déjà déclarées jetées (pertes.mep_item_id), et la ligne en cours.
   const [jetes, setJetes] = React.useState(() => new Set());
   const [aJeter, setAJeter] = React.useState(null);
@@ -121,8 +125,11 @@ const MepDetail = ({ listeId, listeMeta, user, etablissement, canEdit, onBack, o
     );
   };
 
-  // Écran de tâche : Retour, le nom et la date de la liste, puis le PDF et
-  // « Gérer » (modifier, supprimer).
+  // Écran de tâche : Retour, le nom et la date de la liste, puis le PDF, « Gérer »
+  // (modifier, nom et date, supprimer) et l'ajout de préparations.
+  const ajouter = canEdit && (
+    <Btn variant="primary" onClick={onAjouter}><Plus size={18} strokeWidth={1.75} aria-hidden="true" /><span>Ajouter des préparations</span></Btn>
+  );
   const fenetreJete = aJeter && (
     <FenetreDeclaration
       etablissement={etablissement}
@@ -137,7 +144,7 @@ const MepDetail = ({ listeId, listeMeta, user, etablissement, canEdit, onBack, o
   );
 
   return (
-    <div className="mep-page">
+    <div className="mep-page" ref={racine}>
       {fenetreJete}
       <EcranTache
         titre={listeMeta?.nom || 'Liste'}
@@ -153,11 +160,13 @@ const MepDetail = ({ listeId, listeMeta, user, etablissement, canEdit, onBack, o
                 style={st.secondaire}
                 titre="Gérer la liste"
                 sections={[{ items: [
-                  { titre: 'Modifier', detail: 'Le nom, la date, la carte et les préparations.', onClick: onEdit },
+                  { titre: 'Modifier', detail: 'Les préparations et leurs quantités.', onClick: onModifier },
+                  { titre: 'Nom et date', detail: 'Le nom de la liste et son jour de service.', onClick: onNommer },
                   { titre: 'Supprimer', detail: 'La liste et ses cases cochées, sans retour possible.', onClick: onDelete, danger: true },
                 ] }]}
               />
             )}
+            {items.length > 0 && ajouter}
           </>
         )}
       >
@@ -165,7 +174,7 @@ const MepDetail = ({ listeId, listeMeta, user, etablissement, canEdit, onBack, o
           : items.length === 0 ? (
             <div className="pile-tete">
               <p className="phrase">Cette liste est vide.</p>
-              {canEdit && <Btn variant="primary" onClick={onEdit}>Ajouter des préparations</Btn>}
+              {ajouter}
             </div>
           ) : (
             <div className="mep-deux" data-deux={urgent.length > 0 && grosse.length > 0 ? '' : undefined}>
