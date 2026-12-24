@@ -12,7 +12,7 @@ import React from 'react';
 //   couleur : l'encre de la part
 //   piste   : le fond de l'anneau (dans une tuile de la carte nuit, le fond
 //             de la carte : var(--carte-nuit))
-export function Anneau({ part, couleur = 'var(--accent)', piste = 'var(--piste)', taille = 44 }) {
+export function Anneau({ part, couleur = 'var(--accent-encre)', piste = 'var(--piste)', taille = 44 }) {
   const p = Math.max(0, Math.min(1, part || 0)) * 100;
   return (
     <svg width={taille} height={taille} viewBox="0 0 44 44" aria-hidden="true" style={{ flexShrink: 0 }}>
@@ -31,11 +31,12 @@ export function Anneau({ part, couleur = 'var(--accent)', piste = 'var(--piste)'
 // barre, sa valeur (dans son nœud, data-no-translate) et son libellé : ce
 // sont eux qui disent les nombres, les barres sont muettes.
 //   fort       : l'indice de la barre mise en avant (aujourd'hui), -1 pour aucune
-//   encre      : barres, valeurs et libellés
+//   encre      : les barres
+//   texte      : les valeurs et les libellés, à l'encre des barres d'office
 //   encreForte : la barre mise en avant
 //   textes     : ce qui s'écrit sous chaque barre, à la place du nombre brut
 //                (un montant arrondi, une durée)
-export function Barres({ valeurs = [], libelles = [], textes = null, fort = -1, encre = 'var(--text)', encreForte = 'var(--accent)', hauteur = 84 }) {
+export function Barres({ valeurs = [], libelles = [], textes = null, fort = -1, encre = 'var(--text)', texte = encre, encreForte = 'var(--accent-encre)', hauteur = 84 }) {
   const n = valeurs.length;
   if (!n) return null;
   const max = Math.max(1, ...valeurs);
@@ -56,9 +57,9 @@ export function Barres({ valeurs = [], libelles = [], textes = null, fort = -1, 
       <div style={{ ...grille, marginTop: 6 }}>
         {valeurs.map((v, i) => (
           <span key={i} style={g.colonne}>
-            <span style={{ ...g.valeur, color: encre }} data-no-translate>{textes?.[i] ?? v}</span>
+            <span style={{ ...g.valeur, color: texte }} data-no-translate>{textes?.[i] ?? v}</span>
             {libelles[i] != null && (
-              <span style={{ fontSize: 'var(--t1)', fontWeight: i === fort ? 'var(--g3)' : 'var(--g1)', color: encre }}>{libelles[i]}</span>
+              <span style={{ fontSize: 'var(--t1)', fontWeight: i === fort ? 'var(--g3)' : 'var(--g1)', color: texte }}>{libelles[i]}</span>
             )}
           </span>
         ))}

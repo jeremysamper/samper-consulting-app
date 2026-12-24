@@ -1907,7 +1907,7 @@ const st = {
   bloc: { paddingBottom: 6 },
   blocTitre: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, padding: '14px 16px 6px' },
   blocNomRang: { display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0 },
-  blocPoint: { width: 8, height: 8, borderRadius: 'var(--r-full)', background: 'var(--accent)', flexShrink: 0 },
+  blocPoint: { width: 8, height: 8, borderRadius: 'var(--r-full)', background: 'var(--accent-encre)', flexShrink: 0 },
   blocNom: { fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)' },
   blocEtat: { fontSize: 'var(--t2)', color: 'var(--text2)' },
   // Une ligne : son toucher ouvre sa fiche (ou bascule servi), le picto à
