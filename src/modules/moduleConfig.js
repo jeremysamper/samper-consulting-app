@@ -245,7 +245,7 @@ export const modulesEnPause = ['faq'];
 // reste en tête, page d'accueil de la coque. Une catégorie sans module visible
 // pour la personne n'est pas affichée.
 //
-// Les catégories sont fixées ici : l'ordre enregistré par « Organiser le menu »
+// Les catégories sont fixées ici : l'ordre enregistré autrefois dans les réglages
 // (app_settings.nav_order, [{ id, group }]) ne range plus un module que dans
 // sa catégorie, son champ `group` n'est plus lu (useNavOrder).
 // Un module neuf : une ligne dans tousLesNavItems, avec sa catégorie.
@@ -500,22 +500,6 @@ export function isModuleActiveForEtab(etablissement, permKey) {
   const actifs = etablissement?.modulesActifs;
   if (!Array.isArray(actifs)) return !optInModuleKeys.includes(permKey);
   return actifs.includes(permKey);
-}
-
-// Téléphone (useShellMode) : la page d'accueil à gros boutons, quel que soit
-// l'établissement (un spa y a Spa, Planning, Messages). Ordinateur et
-// tablette (qui porte une barre latérale de tous les modules depuis le
-// 26.11.2026) : le tableau de bord quand l'établissement en a un ; sinon le
-// module Spa pour un spa, à défaut le premier module du menu activé et permis
-// au rôle.
-export function pageAccueil(etablissement, permissions = {}, shellMode = 'ordinateur') {
-  if (shellMode === 'telephone') return 'accueil';
-  if (isModuleActiveForEtab(etablissement, 'dashboard')) return 'dashboard';
-  const permis = (item) => isModuleActiveForEtab(etablissement, item.permKey) && permissions[item.permKey] !== false;
-  const spa = navItems.find((item) => item.id === 'spa');
-  if (estEtablissementSpa(etablissement) && spa && permis(spa)) return 'spa';
-  const premier = navItems.find((item) => !alwaysOnModuleKeys.includes(item.permKey) && permis(item));
-  return premier?.id || 'dashboard';
 }
 
 // Même règle à partir d'un identifiant de page (raccourcis, liens internes).

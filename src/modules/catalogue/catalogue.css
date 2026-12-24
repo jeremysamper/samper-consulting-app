@@ -72,5 +72,5 @@ button.cat-ligne, label.cat-ligne { cursor: pointer; }
 .scan-choix > .mots > button:not([aria-pressed="true"]) { color: var(--lien); font-weight: var(--g3); }
 .scan-pieces { display: flex; flex-wrap: wrap; gap: 16px; }
 .scan-piece { display: flex; flex-direction: column; align-items: flex-start; width: 112px; color: var(--text2); font-size: var(--t1); }
-.scan-piece > :is(img, .scan-pdf) { width: 112px; height: 142px; border-radius: var(--r); object-fit: cover; background: var(--ton-doux); }
+.scan-piece > :is(img, .scan-pdf) { width: 112px; height: 142px; border-radius: var(--r); object-fit: cover; background: var(--selection); }
 .scan-piece > .scan-pdf { display: grid; place-items: center; padding: 8px; box-sizing: border-box; text-align: center; overflow-wrap: anywhere; }

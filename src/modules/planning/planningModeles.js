@@ -12,14 +12,14 @@
 
 import { dureeHeures, dureeMinutes } from './dureeHoraire.js';
 
-// Libellé et couleur de chaque type d'horaire, partout dans le module. Un
-// horaire s'écrit à même la case, sans fond : son type se lit au point posé
-// devant ses heures (`teinte`), et à son nom.
+// Libellé et couleurs de chaque type d'horaire, partout dans le module : le
+// fond du bloc (`bloc`) se voit de loin, le nom du type (`teinte`) le dit en
+// toutes lettres.
 export const TYPES_HORAIRE = {
-  midi: { label: 'Midi', teinte: 'var(--svc-midi)' },
-  soir: { label: 'Soir', teinte: 'var(--svc-soir)' },
-  longue: { label: 'Longue', teinte: 'var(--success-text)' },
-  simple: { label: 'Continue', teinte: 'var(--text3)' },
+  midi: { label: 'Midi', teinte: 'var(--svc-midi)', bloc: 'var(--bloc-midi)' },
+  soir: { label: 'Soir', teinte: 'var(--svc-soir)', bloc: 'var(--bloc-soir)' },
+  longue: { label: 'Longue', teinte: 'var(--success-text)', bloc: 'var(--bloc-longue)' },
+  simple: { label: 'Continue', teinte: 'var(--text2)', bloc: 'var(--bloc-simple)' },
 };
 
 export const typeHoraire = (typeShift) => TYPES_HORAIRE[typeShift] || TYPES_HORAIRE.simple;

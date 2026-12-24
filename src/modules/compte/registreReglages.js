@@ -123,10 +123,10 @@ export const SECTIONS = [
   {
     // 02.12.2026 : le menu de la personne dans l'établissement ouvert
     // (user_settings), pour tout compte. Il l'emporte sur celui de la maison.
-    id: 'menu_perso', libelle: 'Mon menu', detail: "L'ordre des modules et vos catégories, pour vous seul",
-    motsCles: 'organiser ranger ordre catégories rubriques barre latérale espaces cuisine salle chambres administratif démarrage', groupe: 'moi', portee: 'personne',
+    id: 'menu_perso', libelle: 'Mon menu', detail: "L'ordre des modules dans vos espaces, pour vous seul",
+    motsCles: 'organiser ranger ordre barre latérale quatre espaces cuisine salle chambres administratif démarrage', groupe: 'moi', portee: 'personne',
     garde: (ctx) => Boolean(ctx.etablissement?.id),
-    charger: () => import('./sections/SectionMenu.jsx').then((m) => ({ default: m.SectionMenuPerso })),
+    charger: () => import('./sections/SectionMenuEspaces.jsx').then((m) => ({ default: m.MenuEspacesPerso })),
   },
 
   // ── Cet appareil ──
@@ -168,19 +168,20 @@ export const SECTIONS = [
     garde: (ctx) => ouvreLeModule('previsions')(ctx) || ouvreLeModule('caisse')(ctx) || ouvreLeModule('messages')(ctx),
     charger: () => import('../previsions/SectionNotificationsAppareil.jsx'),
   },
-  // Mode PIN (10.12.2026) : verrouiller cette tablette pour 30 jours, choisir
-  // les comptes qu'elle affiche, les codes PIN de l'équipe. Consultant et
-  // patrons ; verrouiller, renouveler, révoquer et créer un code demandent au
-  // consultant la double authentification, au patron une connexion par mot de
-  // passe (décision du 11.12.2026).
+
+  // ── La maison ──
+  // Mode PIN (10.12.2026) : ouvrir sur cet appareil, pour 30 jours, l'onglet
+  // Établissement de la page de connexion, choisir les comptes affichés, les
+  // codes PIN de l'équipe. Avec les réglages de l'établissement depuis le
+  // 24.12.2026. Consultant et patrons ; ouvrir, renouveler, fermer et créer un
+  // code demandent au consultant la double authentification, au patron une
+  // connexion par mot de passe (décision du 11.12.2026).
   {
-    id: 'tablette_partagee', libelle: 'Tablette partagée', detail: "Verrouiller cette tablette pour l'équipe, les codes PIN",
-    motsCles: 'pin code poste partagé verrouiller brigade prénoms invitation', groupe: 'appareil', portee: 'appareil',
+    id: 'tablette_partagee', libelle: "Connexion de l'établissement", detail: "Ouvrir la connexion de l'équipe sur cet appareil, les codes PIN",
+    motsCles: 'tablette partagée pin code poste partagé verrouiller brigade prénoms invitation compte établissement', groupe: 'maison', portee: 'maison',
     garde: (ctx) => estDirectionMaison(ctx.user?.role),
     charger: () => import('./sections/SectionTablettePartagee.jsx'),
   },
-
-  // ── La maison ──
   {
     id: 'parametres', libelle: 'Paramètres', detail: 'Établissements, modules, noms des modules',
     motsCles: 'établissement module activer', groupe: 'maison', portee: 'maison', garde: administre,
@@ -249,10 +250,10 @@ export const SECTIONS = [
   {
     // 02.12.2026 : le menu de l'établissement (reglages_maison.menu, écrit par
     // consultant et patron : RLS de la table), sur tous les appareils.
-    id: 'menu_maison', libelle: "Menu de l'établissement", detail: "L'ordre des modules et les catégories, pour toute l'équipe",
-    motsCles: 'organiser ranger ordre catégories rubriques barre latérale quatre espaces cuisine salle chambres administratif démarrage', groupe: 'maison', portee: 'maison',
+    id: 'menu_maison', libelle: "Menu de l'établissement", detail: "L'ordre des modules dans les quatre espaces, pour toute l'équipe",
+    motsCles: 'organiser ranger ordre barre latérale quatre espaces cuisine salle chambres administratif démarrage', groupe: 'maison', portee: 'maison',
     garde: (ctx) => Boolean(ctx.etablissement?.id) && estDirectionMaison(ctx.user?.role),
-    charger: () => import('./sections/SectionMenu.jsx').then((m) => ({ default: m.SectionMenuMaison })),
+    charger: () => import('./sections/SectionMenuEspaces.jsx').then((m) => ({ default: m.MenuEspacesMaison })),
   },
   {
     id: 'alertes', libelle: 'Alertes', detail: "Les règles qui préviennent la direction et l'équipe",

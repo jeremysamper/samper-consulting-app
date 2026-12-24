@@ -237,6 +237,11 @@ export const THEME_VAR_OVERRIDES = `
     --btn-texte: ${BRAND.color.primary};
     --btn-bord: transparent;
     --selection: ${BRAND.color.tint};
+    --ton-doux: ${BRAND.color.tint};
+    --bloc-midi: #fcebdc;
+    --bloc-soir: #e0eaf8;
+    --bloc-longue: #dff0e4;
+    --bloc-simple: ${BRAND.color.tint};
     --zone-demi: ${BRAND.color.zebra};
     --damier: ${BRAND.color.tint};
     --zone: ${BRAND.color.white};

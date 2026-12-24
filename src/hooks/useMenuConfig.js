@@ -5,26 +5,24 @@ import { signalerReglage, useReglageModifie } from '../services/reglagesSignal.j
 import { readJson, writeJson } from '../utils/storage.js';
 import { lireConfig } from '../utils/menuConfig.js';
 import { ecrireEspaces, lireEspaces } from '../utils/espaces.js';
-import { retenirEspacesActifs } from '../services/espacesActifs.js';
 import { ecrireBlocMaison } from './useReglagesMaison.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Les deux menus rangés (utils/menuConfig.js) : celui de l'établissement
-// (reglages_maison.menu, lu par l'équipe, écrit par consultant et patron) et
-// celui de la personne dans cet établissement (user_settings, clé
-// menu_perso:<etablissement_id>).
+// Les quatre espaces rangés (utils/espaces.js) : ceux de l'établissement
+// (reglages_maison.menu.espaces, lus par l'équipe, écrits par consultant et
+// patron) et ceux de la personne dans cet établissement (user_settings, clé
+// espaces_perso:<etablissement_id>).
 //
-// Lus par la coque (useVisibleNav) et par la page des réglages (SectionMenu) :
+// Lus par la coque (useVisibleNav) et par la page des réglages (SectionMenuEspaces) :
 // une lecture en vol par établissement, un cache de 30 s, une copie sur le
 // poste pour que le menu s'affiche rangé dès le démarrage. Une écriture
 // prévient tous les écrans montés (signal 'menu_maison' ou 'menu_perso'), et
 // le temps réel de reglages_maison fait suivre l'équipe sans recharger.
 //
-// Les quatre espaces (utils/espaces.js) vivent à côté, sans rien remplacer :
-// `espaces` dans la même colonne menu pour l'établissement, la clé
-// espaces_perso:<etablissement_id> pour la personne. Chaque écriture repart de
-// la valeur lue en base juste avant et n'en change que sa part : ranger les
-// espaces garde l'ancien menu, ranger l'ancien menu garde les espaces.
+// Le menu par catégories d'avant (utils/menuConfig.js) n'est plus écrit : la
+// colonne menu et la clé menu_perso:<etablissement_id> sont encore lues, leur
+// ordre sert de départ aux espaces. Chaque écriture repart de la valeur lue en
+// base juste avant et n'en change que sa part.
 //
 // La colonne menu absente (front déployé avant la migration) : aucun menu de
 // l'établissement, le menu par défaut s'applique, rien ne casse.
@@ -47,7 +45,6 @@ const brutConnu = (etabId) => cache.get(etabId)?.brut ?? readJson(LOCAL_MAISON(e
 function retenir(etabId, brut) {
   cache.set(etabId, { brut, at: Date.now() });
   writeJson(LOCAL_MAISON(etabId), brut);
-  retenirEspacesActifs(etabId, brut);
 }
 
 // Relit la colonne menu avant une écriture : ce qu'un autre poste vient d'y
@@ -93,10 +90,9 @@ export function useMenuConfig({ etabId, userId }) {
   const [maisonBrut, setMaisonBrut] = React.useState(() => (etabId ? brutConnu(etabId) : null));
   const [perso, setPerso] = React.useState(() => lirePersoLocal(userId, etabId));
   const [persoEspaces, setPersoEspaces] = React.useState(() => lireEspacesLocal(userId, etabId));
-  // La base a répondu pour cet établissement : avant, « pas d'espaces » peut
+  // La base a répondu pour cet établissement : avant, un menu vide peut
   // seulement vouloir dire « pas encore lu ».
   const [luPour, setLuPour] = React.useState(() => (cache.has(etabId) ? etabId : null));
-  const maison = React.useMemo(() => lireConfig(maisonBrut), [maisonBrut]);
 
   const rechargerMaison = React.useCallback(async (force = true) => {
     if (!etabId) return;
@@ -171,39 +167,12 @@ export function useMenuConfig({ etabId, userId }) {
     return { error: null };
   }, [etabId]);
 
-  // config : la configuration à garder, ou null pour revenir au menu par
-  // défaut. Rend { error } (message lisible) ou { error: null }.
-  const enregistrerMaison = React.useCallback((config) => {
-    const valeur = lireConfig(config);
-    return ecrireMaison((brut) => {
-      const { v: _v, categories: _categories, ...reste } = brut || {};
-      return valeur ? { ...reste, ...valeur } : (Object.keys(reste).length ? { ...reste, v: 2, categories: [] } : {});
-    });
-  }, [ecrireMaison]);
-
-  // Espaces de l'établissement : `changements` = { actif, depart, liste,
-  // horsMenu }, en tout ou partie ; `autres` = clés du menu écrites dans la
-  // même écriture (la première configuration).
+  // Espaces de l'établissement : `changements` = { depart, liste, horsMenu }, en
+  // tout ou partie ; `autres` = clés du menu écrites dans la même écriture (la
+  // première configuration). Rend { error } (message lisible) ou { error: null }.
   const enregistrerEspacesMaison = React.useCallback((changements, autres = null) => (
     ecrireMaison((brut) => ({ ...ecrireEspaces(brut, changements), ...(autres || {}) }))
   ), [ecrireMaison]);
-
-  const enregistrerPerso = React.useCallback(async (config) => {
-    if (!userId || !etabId) return { error: 'Aucun établissement choisi.' };
-    const db = dbService.getDb();
-    if (!db?.setUserSetting) return { error: 'Connexion indisponible. Réessayez.' };
-    const valeur = lireConfig(config);
-    try {
-      await db.setUserSetting(CLE_MENU_PERSO(etabId), valeur || {});
-    } catch (e) {
-      console.error('[menu] écriture du menu personnel', e);
-      return { error: "L'enregistrement a échoué. Réessayez." };
-    }
-    writeJson(LOCAL_PERSO(userId, etabId), valeur);
-    setPerso(valeur);
-    signalerReglage('menu_perso');
-    return { error: null };
-  }, [userId, etabId]);
 
   // Espaces de la personne, pour elle seule dans cet établissement ; null :
   // elle suit de nouveau l'établissement.
@@ -225,7 +194,7 @@ export function useMenuConfig({ etabId, userId }) {
   }, [userId, etabId]);
 
   return {
-    maison, maisonBrut, perso, persoEspaces, lu: Boolean(etabId) && luPour === etabId,
-    enregistrerMaison, enregistrerPerso, enregistrerEspacesMaison, enregistrerEspacesPerso,
+    maisonBrut, perso, persoEspaces, lu: Boolean(etabId) && luPour === etabId,
+    enregistrerEspacesMaison, enregistrerEspacesPerso,
   };
 }

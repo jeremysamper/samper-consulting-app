@@ -21,7 +21,7 @@ export default function BandeauEspaces({ espaces, courant, onPage, place = 'tete
     <nav ref={rangee} className="sc-espaces" data-place={place} aria-label="Espaces de travail">
       <span ref={pilule} className="mvt-pilule" aria-hidden="true" />
       {espaces.map((espace) => {
-        const Icone = place === 'bas' ? ICONES_ESPACES[espace.id] : null;
+        const Icone = place === 'bas' ? ICONES_ESPACES[espace.icone || espace.id] : null;
         const ouvert = espace.id === courant;
         return (
           <button

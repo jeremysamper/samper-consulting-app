@@ -98,7 +98,7 @@ export function etatsDe(lu) {
   if (lu.notifications === 'refuse') e.notifications = { mots: ["Bloquées par l'appareil"], ton: 'warning' };
   if (lu.logo != null) e.logo = { mots: [lu.logo ? "Logo de l'établissement" : 'Logo Jouanet'] };
   if (lu.menuPerso != null) e.menu_perso = { mots: [lu.menuPerso ? 'Rangé par vous' : "Comme l'équipe"] };
-  if (lu.tablettePartagee) e.tablette_partagee = { mots: ['Tablette partagée'], ton: 'info' };
+  if (lu.tablettePartagee) e.tablette_partagee = { mots: ['Ouverte sur cet appareil'], ton: 'success' };
   if (lu.etapes) {
     const faites = ETAPES_A_FAIRE.filter((x) => lu.etapes.includes(x.id)).length;
     e.premiere_configuration = lu.etapes.includes('termine') || faites === ETAPES_A_FAIRE.length

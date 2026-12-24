@@ -17,10 +17,11 @@ import { lireConfig } from './menuConfig.js';
 // déjà filtrés et ne rend que ceux-là.
 //
 // Stockage, à côté de l'ancien menu (utils/menuConfig.js, v 2), jamais à sa place :
-//   établissement  reglages_maison.menu.espaces = { v: 3, actif, depart, liste, horsMenu }
+//   établissement  reglages_maison.menu.espaces = { v: 3, depart, liste, horsMenu }
 //   personne       user_settings, clé espaces_perso:<etablissement_id>, même forme
-//                  sans `actif`
-// Sans `actif: true`, l'établissement garde l'ancien menu, intact.
+// Partout depuis le 24.12.2026, sans réglage pour revenir au menu par
+// catégories. Une clé `actif` d'avant est gardée et ne se lit plus ; l'ancien
+// menu d'un établissement donne encore l'ordre de départ (appliquerMenuV2).
 //
 // Fonctions pures : testées par espaces.test.mjs.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -39,6 +40,12 @@ export const ACCUEIL_ESPACE = {
   cuisine: 'Feuille de service', salle: 'Vue de la salle', chambres: 'Vue des chambres', administratif: 'À traiter',
 };
 export const libelleEspace = (id) => ESPACES.find((e) => e.id === id)?.label || '';
+
+// Un spa sans hôtel : l'espace des Chambres n'a que ses soins, il en prend le
+// nom et le picto (iconesEspaces.js).
+const METIERS_HOTEL = ['hebergement', 'etages', 'demandes', 'activites', 'passations', 'repas', 'technique'];
+const ESPACE_SPA = { label: 'Spa', accueil: 'Vue du spa', icone: 'spa' };
+const spaSeul = (pages) => pages.some((i) => i.id === 'spa') && !pages.some((i) => METIERS_HOTEL.includes(i.id));
 
 // Hors des espaces : visibles de partout, dans aucun menu d'espace.
 export const MODULES_GLOBAUX = ['dashboard', 'messages', 'consultant_tools'];
@@ -127,11 +134,6 @@ export function lireEspaces(valeur) {
     horsMenu: listeDeTextes(brut.horsMenu),
     depart: IDS_ESPACES.includes(brut.depart) ? brut.depart : null,
   };
-}
-
-// Les quatre espaces sont-ils allumés pour cet établissement ? Sans réglage : non.
-export function basculeEspaces(menuMaison) {
-  return lireEspaces(menuMaison)?.actif === true;
 }
 
 // Valeur à écrire dans reglages_maison.menu : l'ancien menu et les clés que ce
@@ -264,7 +266,7 @@ export function construireEspaces(autorises, config, { tous = false } = {}) {
   const espaces = ESPACES.filter((e) => utiles.has(e.id)).map((e) => {
     const pages = places.get(e.id).map((id) => parId.get(id));
     const { entrees, rattachees } = regrouperEntreesHotel(pages);
-    return { ...e, items: entrees, rattachees, pages };
+    return { ...e, ...(e.id === 'chambres' && spaSeul(pages) ? ESPACE_SPA : null), items: entrees, rattachees, pages };
   });
   return { espaces, globaux, horsMenu: horsMenu.map((id) => parId.get(id)) };
 }
@@ -357,9 +359,10 @@ export function espaceDeDepart(menu, { perso = null, maison = null, role = null 
 
 // La page à ouvrir quand il n'y a rien de mieux : l'accueil de l'espace, le
 // tableau de bord, les messages, et à défaut de tout module les réglages, que
-// chacun peut ouvrir.
+// chacun peut ouvrir. Un spa seul arrive sur son planning des soins.
 export function pageDeRepli(menu, departs = {}) {
   const espace = espaceDeDepart(menu, departs);
+  if (menu.espaces.find((e) => e.id === espace)?.icone === 'spa') return 'spa';
   if (espace) return idPageEspace(espace);
   return menu.globaux[0]?.id || 'compte';
 }

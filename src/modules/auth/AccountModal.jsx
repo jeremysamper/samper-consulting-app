@@ -356,7 +356,7 @@ export default function AccountModal({ user, onSaved, onChangePassword, onOrgani
       {user.role === 'consultant' && !sessionPin && <DoubleAuthSection disabled={saving} />}
       {children}
       {onOrganize && (
-        <Ligne titre="Mon menu" aide="L'ordre des modules et vos catégories, pour vous seul.">
+        <Ligne titre="Mon menu" aide="L'ordre des modules dans vos espaces, pour vous seul.">
           <Btn onClick={onOrganize} disabled={saving}>Organiser le menu</Btn>
         </Ligne>
       )}

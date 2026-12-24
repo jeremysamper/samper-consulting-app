@@ -151,9 +151,9 @@ export default function MonPlanning({ userId, shifts, horairesCouvrent = null, a
                   {duJour.map(x => {
                     const t = typeHoraire(x.typeShift);
                     return (
-                      <div key={x.id} className="mh-horaire">
-                        <span className="mh-service"><span className="pg-point" style={{ color: t.teinte }} aria-hidden="true" />{x.debut} à {x.fin}</span>
-                        <span><span>{t.label}</span>, <span data-no-translate>{formatDuree(heuresSegment(x))}</span></span>
+                      <div key={x.id} className="mh-horaire" style={{ '--bloc': t.bloc, '--teinte': t.teinte }}>
+                        <span className="mh-service">{x.debut} à {x.fin}</span>
+                        <span><span className="pg-type">{t.label}</span>, <span data-no-translate>{formatDuree(heuresSegment(x))}</span></span>
                         {avecEchanges && x.date >= aujourdhui && (() => {
                           const e = parShift.get(x.id);
                           if (!e) return <Btn small className="mh-geste" disabled={enCours === x.id} onClick={() => agir(x.id, () => echanges.proposer(x.id), "Service proposé à l'équipe. Vous restez au planning jusqu'à la validation.")}>Proposer l'échange</Btn>;

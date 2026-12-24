@@ -1,5 +1,5 @@
-/* Le même verre que l'aperçu : 64 % pour les cartes, 58 % pour la
-   barre latérale, 52 % pour la barre haute. Contraste : 245/255 et
+/* Le même verre que l'aperçu : 64 % pour les cartes, 52 % pour la
+   barre haute. Contraste : 245/255 et
    251/255. Rien n'est appliqué au mode opaque ni sans fond choisi.
    Un seul plan flouté : aucun filtre sur les conteneurs de modules,
    qui ancreraient les menus, les champs et les éléments sticky. */
@@ -7,7 +7,6 @@
   [data-jouanet-verre],
   [data-jouanet-verre-fenetre] {
     --verre-cadre: 64%;
-    --verre-lateral: 58%;
     --verre-barre: 52%;
     --verre-dialogue: 89%;
     /* Depuis les bandeaux (22.12.2026), les titres, les onglets et les lignes
@@ -18,14 +17,12 @@
     --verre-voile-bas: 88%;
     --verre-base: #f4f6f7;
     --verre-fond: #edf1f3;
-    --verre-base-laterale: #e9edef;
     --verre-base-barre: #e9edef;
   }
 
   [data-theme="dark"] :is([data-jouanet-verre], [data-jouanet-verre-fenetre]) {
     --verre-base: #121417;
     --verre-fond: #16181b;
-    --verre-base-laterale: #131518;
     --verre-base-barre: #16181b;
   }
   [data-jouanet-verre="contraste"],
@@ -34,16 +31,13 @@
     --verre-voile-haut: 94%;
     --verre-voile-milieu: 93%;
     --verre-voile-bas: 95%;
-    --verre-lateral: 98.43%;
     --verre-barre: 98.43%;
     --verre-dialogue: 98%;
     --verre-base: var(--surface);
-    --verre-base-laterale: var(--nav);
     --verre-base-barre: var(--glass-bg);
   }
   [data-theme="dark"] :is([data-jouanet-verre="contraste"], [data-jouanet-verre-fenetre="contraste"]) {
     --verre-base: #1a1d20;
-    --verre-base-laterale: #191c1f;
     --verre-base-barre: #1a1d20;
   }
 
@@ -72,10 +66,6 @@
         var(--verre-teinte-voile-bas)
       ), var(--jouanet-image-fond) 50% 53% / cover no-repeat;
     filter: blur(8px);
-  }
-  [data-jouanet-verre] :is(#app-sidebar, .sc-barre-laterale) {
-    --verre-teinte-laterale: color-mix(in srgb, var(--verre-base-laterale) var(--verre-lateral), transparent);
-    background-color: var(--verre-teinte-laterale) !important;
   }
   [data-jouanet-verre] .app-glass-bar {
     --verre-teinte-barre: color-mix(in srgb, var(--verre-base-barre) var(--verre-barre), transparent);

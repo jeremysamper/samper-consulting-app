@@ -11,7 +11,7 @@ import './editeurEspaces.css';
 // Éditeur des quatre espaces (22.12.2026) : ce que chacun montre, et dans quel
 // ordre. Un module peut se ranger dans plusieurs espaces ; il reste un seul
 // module, avec ses données, ses badges et ses droits. Monté par les réglages
-// (SectionMenu) et par la première configuration.
+// (SectionMenuEspaces) et par la première configuration.
 //
 //   groupes    [{ id, label, ids }], les quatre espaces dans l'ordre fixe
 //   onGroupes  (groupes) : rien n'est écrit ici, l'appelant enregistre

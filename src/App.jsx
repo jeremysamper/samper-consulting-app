@@ -19,13 +19,12 @@ import SafeModule from './legacy/SafeModule.jsx';
 import { loadLegacyModules } from './legacy/loadLegacyModules.js';
 import { getHydrateFromSupabase, removeLegacyGlobal, writeLegacyGlobal } from './legacy/legacyApi.js';
 import { getPermissionsForRole } from './data/demoData.js';
-import { getConsultantToolsTabForPage, isModuleActiveForEtab, normalizePage, pageAccueil, peutOuvrirPage } from './modules/moduleConfig.js';
-import { espacesActifsPour, pageAccueilDe } from './services/espacesActifs.js';
+import { getConsultantToolsTabForPage, isModuleActiveForEtab, normalizePage, peutOuvrirPage } from './modules/moduleConfig.js';
 import { bonEnAttente, oublierBonEnAttente, retenirBonDuLien } from './modules/caisse/bonsCadeaux/bonEnAttente.js';
 import { readText, UI_STORAGE_KEYS, writeText } from './utils/storage.js';
 import { pageDeDemarrage } from './services/preferencesAppareil.js';
 import { dbService } from './services/dbService.js';
-import { setNavigationHandler } from './services/navigationService.js';
+import { ouvrirCompte, setNavigationHandler } from './services/navigationService.js';
 import { pushPage, replacePage, startHistory } from './services/historyNav.js';
 import { getPendingPunchCount, startPunchSync } from './services/offline/punchSync.js';
 import { startInventaireSync } from './services/offline/inventaireSync.js';
@@ -267,23 +266,15 @@ export default function App() {
     writeText(UI_STORAGE_KEYS.page, normalized);
   }), []);
 
-  // Établissement sans tableau de bord (spa) : « dashboard » mène à sa page
-  // d'accueil (la page tactile en coque tactile, le module Spa sur
-  // ordinateur), et « accueil » sur ordinateur y mène aussi. Remplacement de
-  // l'entrée, pas empilement : « retour » ne rejoue pas la redirection.
-  // Avec un tableau de bord, rien ne bouge : « accueil » sur ordinateur
-  // affiche le tableau de bord sans redirection (LegacyModuleHost).
+  // Établissement sans tableau de bord (spa) : « dashboard » mène à « accueil »,
+  // que la coque remplace par l'espace de départ. Remplacement de l'entrée, pas
+  // empilement : « retour » ne rejoue pas la redirection.
   const etabCourant = currentEtablissement.current;
   const roleCourant = profil?.role;
   useEffect(() => {
-    if (!etabCourant || !roleCourant) return;
-    if (page !== 'dashboard' && page !== 'accueil') return;
-    if (page === 'accueil' && (shellMode !== 'ordinateur' || espacesActifsPour(etabCourant.id))) return;
-    if (isModuleActiveForEtab(etabCourant, 'dashboard')) return;
-    const accueil = pageAccueil(etabCourant, getPermissionsForRole(roleCourant), shellMode);
-    if (accueil === page) return;
-    remplacerPage(accueil);
-  }, [page, etabCourant, roleCourant, shellMode, remplacerPage]);
+    if (!etabCourant || !roleCourant || page !== 'dashboard') return;
+    if (!isModuleActiveForEtab(etabCourant, 'dashboard')) remplacerPage('accueil');
+  }, [page, etabCourant, roleCourant, remplacerPage]);
 
   // Bon cadeau ouvert depuis son QR : la Caisse l'ouvre sur sa fiche, pour un
   // compte qui a la caisse dans cet établissement ; sinon le module Bons
@@ -356,9 +347,9 @@ export default function App() {
       // punches (IndexedDB) est conservée : elle repartira à la prochaine
       // session de ce compte.
       await purgerSessionAppareil();
-      // Page mémorisée pour la prochaine connexion sur cet appareil : la page
-      // d'accueil de la coque (gros boutons en tactile, tableau de bord sinon).
-      setPage(pageAccueilDe(currentEtablissement.current, getPermissionsForRole(auth.profile?.role), shellMode));
+      // Page mémorisée pour la prochaine connexion sur cet appareil : l'accueil
+      // de l'espace de départ, que la coque choisit pour la personne.
+      setPage('accueil');
       notify('Déconnexion effectuée.', 'info');
       if (pendingPunches > 0) {
         notify(pendingPunches > 1
@@ -413,7 +404,7 @@ export default function App() {
     if (poste && !auth.mfa && !motDePasse && !BON_DU_LIEN) {
       content = <QuiEtesVous poste={poste} onMotDePasse={() => setMotDePasse(true)} />;
     } else {
-      content = <Auth bonCadeau={BON_DU_LIEN} tablettePartagee={Boolean(poste)} onRevenirTablette={poste && !auth.mfa ? () => setMotDePasse(false) : null} onSignIn={auth.signIn} onResetPassword={auth.resetPassword} mfa={auth.mfa} onVerifyMfa={auth.verifyMfa} onCancelMfa={auth.signOut} onNavigateToDashboard={() => setPage(pageAccueil(null, {}, shellMode))} />;
+      content = <Auth bonCadeau={BON_DU_LIEN} tablettePartagee={Boolean(poste)} onRevenirTablette={poste && !auth.mfa ? () => setMotDePasse(false) : null} onSignIn={auth.signIn} onResetPassword={auth.resetPassword} mfa={auth.mfa} onVerifyMfa={auth.verifyMfa} onCancelMfa={auth.signOut} onNavigateToDashboard={({ versPoste } = {}) => (versPoste ? ouvrirCompte('tablette_partagee') : setPage('accueil'))} />;
     }
   } else if (auth.profile.actif === false) {
     content = <DisabledAccount onLogout={handleLogout} />;
@@ -472,8 +463,7 @@ export default function App() {
   // (la clé de chaque module porte le rôle).
   const changerDeVue = (role) => {
     vue.choisir(role);
-    const voulu = role === 'consultant' ? auth.profile?.role : role;
-    setPage(pageAccueilDe(currentEtablissement.current, getPermissionsForRole(voulu), shellMode));
+    setPage('accueil');
   };
   const boutonVue = vue.possible && content && !recovery.active && auth.profile?.actif !== false && !legacyState.loading && !legacyState.error
     ? <VueRole roleVu={vue.roleVu} autreVue={vue.autreVue} onChoisir={changerDeVue} />

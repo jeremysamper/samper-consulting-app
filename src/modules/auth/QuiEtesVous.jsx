@@ -270,7 +270,7 @@ export default function QuiEtesVous({ poste, onMotDePasse }) {
   } else if (!personnes.length) {
     corps = (
       <>
-        <p className="cx-texte">Aucun compte n&apos;est affiché sur cette tablette. Entrez avec votre code d&apos;invitation ou avec votre compte personnel.</p>
+        <p className="cx-texte">Aucun compte n&apos;est affiché sur cet appareil. Entrez avec votre code d&apos;invitation ou avec votre compte personnel.</p>
         <button type="button" className="cx-action" onClick={saisirCode}>Code d&apos;invitation</button>
       </>
     );
@@ -292,7 +292,7 @@ export default function QuiEtesVous({ poste, onMotDePasse }) {
     <CadreConnexion
       etape="liste" large={personnes.length > 0 && !sansReseau && !bloquant}
       onAide={telephone ? () => allerA('aide') : null}
-      pied={rappel && <span><span>À reverrouiller avant le</span> <span data-no-translate="">{rappel}</span></span>}
+      pied={rappel && <span><span>Connexion à renouveler avant le</span> <span data-no-translate="">{rappel}</span></span>}
     >
       {nomPoste && nomPoste !== 'Tablette' ? <Titre data-no-translate="">{nomPoste}</Titre> : <Titre>Choisissez votre profil</Titre>}
       <Erreur>{texteMessage}</Erreur>

@@ -129,7 +129,7 @@ export default function PlanningTelephone({ absencesVisibles, barrePub, canWrite
               const onCardClick = selectionMode
                 ? () => toggleShiftSelected(shift.id)
                 : () => { if (canWrite) openEditShift(shift); };
-              const typeLabel = typeHoraire(shift.typeShift).label;
+              const type = typeHoraire(shift.typeShift);
               const clos = closDOffice(shift);
               const statusLabel = enPoste ? 'En poste' : clos ? "Clos d'office" : shift.pointageFin ? 'Terminé' : shift.pointageDebut ? 'Arrivé' : null;
               // Lot B de l'audit du planning : la carte s'ouvre aussi au clavier.
@@ -142,7 +142,7 @@ export default function PlanningTelephone({ absencesVisibles, barrePub, canWrite
               const marque = marquesPub.get(shift.id) || null;
               const nomMarque = marque ? ` ${libelles[marque]}` : '';
               return (
-                <div key={shift.id} className="pt-fiche" data-choisi={selected ? '' : undefined} onClick={selectionMode || canWrite ? onCardClick : undefined}>
+                <div key={shift.id} className="pt-fiche" style={{ '--bloc': type.bloc, '--teinte': type.teinte }} data-choisi={selected ? '' : undefined} onClick={selectionMode || canWrite ? onCardClick : undefined}>
                   <div className="pt-geste" {...(ouvrable ? { ...activable(onCardClick), 'aria-labelledby': `${libelles.modifier} ${idCarte}-nom ${idCarte}-heure${statusLabel ? ` ${idCarte}-etat` : ''}${nomMarque}` } : null)}>
                     <div className="pt-haut">
                       <span id={`${idCarte}-heure`} className="pt-heures">{shift.debut} à {shift.fin}{marque && <PointChangement type={marque} style={{ marginLeft: 8, verticalAlign: 'middle' }} />}{aVerifier(shift) && <PointAVerifier style={{ marginLeft: 8, verticalAlign: 'middle' }} />}</span>
@@ -153,7 +153,7 @@ export default function PlanningTelephone({ absencesVisibles, barrePub, canWrite
                     <div id={`${idCarte}-nom`} className="pt-nom" data-no-translate>{emp.name}</div>
                   </div>
                   <div className="pt-ligne">
-                    <span><span className="pg-point" style={{ color: typeHoraire(shift.typeShift).teinte }} aria-hidden="true" />{typeLabel}{shift.poste ? `, ${shift.poste}` : ''}</span>
+                    <span><span><span className="pg-type">{type.label}</span>{shift.poste ? `, ${shift.poste}` : ''}</span></span>
                     {shift.pause > 0 && <span>{`Pause ${shift.pause} min`}</span>}
                     <PhoneLink tel={phones[shift.userId]} style={pls.mobilePhone} />
                   </div>

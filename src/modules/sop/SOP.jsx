@@ -641,7 +641,7 @@ const SopChecklist = ({ execution, sop, user, etablissement, onBack }) => {
               {checkedSteps}/{totalSteps}
             </div>
           </div>
-          <Anneau part={totalSteps > 0 ? checkedSteps / totalSteps : 0} couleur={progress === 100 ? 'var(--success-strong)' : 'var(--accent-encre)'} piste="var(--ton-doux)" />
+          <Anneau part={totalSteps > 0 ? checkedSteps / totalSteps : 0} couleur={progress === 100 ? 'var(--success-strong)' : 'var(--accent-encre)'} piste="var(--selection)" />
         </div>
       </div>
 

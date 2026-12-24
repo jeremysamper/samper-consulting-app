@@ -46,7 +46,7 @@ function LigneResa({ resa, onOuvrir, onStatut, onTraiter, canEdit }) {
     <Rangee
       className="resa-ligne" data-etat={statut} data-passeport={passeport ? '' : undefined}
       avant={<span className="resa-heure" data-no-translate="">{(resa.heure_arrivee || '').slice(0, 5)}</span>}
-      titre={<><N>{resa.nom}</N> <span className="resa-nb"><N>{nb}</N> <span>{couverts(nb)}</span></span></>}
+      titre={<><N>{resa.nom}</N> <span className="resa-nb"><b><N>{nb}</N></b> <span>{couverts(nb)}</span></span></>}
       detail={details.length > 0 && <span className="resa-details">{details}</span>}
       droite={statut !== 'confirme' && !geste ? <Etat ton={TON_STATUT[statut]}>{metaStatut(statut).court}</Etat> : null}
       geste={geste}
@@ -184,8 +184,7 @@ export default function VueJour({
         return (
           <GroupeListe
             key={svc}
-            titre={<span className="resa-service"><span aria-hidden="true" className="q-point" style={{ color: SERVICE_META[svc].couleur }} /><span>{SERVICE_META[svc].label}</span></span>}
-            outils={<span className="couleur-sous"><N>{sub}</N> <span>{couverts(sub)}</span></span>}
+            titre={<span className="sem-couverts" style={{ '--service': SERVICE_META[svc].couleur }}><b>{SERVICE_META[svc].label}</b><strong><N>{sub}</N></strong> <span>{couverts(sub)}</span></span>}
           >
             {groupe.map((resa) => (
               <LigneResa

@@ -132,13 +132,10 @@ export function usePremiereConfiguration({ user, etablissement, neuf }) {
     const config = enPlace.length && lireEspaces(maisonBrut)?.liste.length ? lireEspaces(maisonBrut) : espacesParDefaut();
     const groupes = accorderGroupes(brouillon.groupes, retenus, config);
     const proposee = activation(etablissement, retenus);
-    const actifAvant = lireEspaces(maisonBrut)?.actif === true;
-    const actif = brouillon.presentation ? brouillon.presentation === 'espaces' : actifAvant;
-    const avant = { groupes: groupesEspaces(avantMenu), actif: actifAvant };
     return {
-      priorites, recommandes, retenus, groupes, activation: proposee, actif,
+      priorites, recommandes, retenus, groupes, activation: proposee,
       config: configEspacesDepuisEdition(groupes, { menuAvant: construireEspaces(navItems, lireEspaces(maisonBrut), { tous: true }), montres: new Set(MODULES_A_RANGER.map((i) => i.id)), configAvant: lireEspaces(maisonBrut) }),
-      changements: changements({ avant, apres: { groupes, actif }, activationProposee: proposee, peutActiver: consultant }),
+      changements: changements({ avant: { groupes: groupesEspaces(avantMenu) }, apres: { groupes }, activationProposee: proposee, peutActiver: consultant }),
     };
   }, [brouillon, enPlace, etablissement, maisonBrut, consultant]);
 
@@ -163,7 +160,7 @@ export function usePremiereConfiguration({ user, etablissement, neuf }) {
       if (consultant && Object.keys(partiel).length) await ecrireEtablissement(etabId, partiel);
       const enAttente = consultant ? [] : proposee.ajouts;
       const r = await enregistrerEspacesMaison(
-        { liste: vue.config.liste, horsMenu: vue.config.horsMenu, depart: brouillon.depart || null, actif: vue.actif },
+        { liste: vue.config.liste, horsMenu: vue.config.horsMenu, depart: brouillon.depart || null },
         { configuration: configurationAEcrire(brouillon, { le: new Date().toISOString(), activationEnAttente: enAttente }) },
       );
       if (r.error) throw Object.assign(new Error(r.error), { lisible: true });

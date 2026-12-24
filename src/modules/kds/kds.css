@@ -71,7 +71,7 @@
 /* Un bon. En attente ou tout parti, il s'efface : plus de blanc derrière. */
 .kds-bon { flex: 0 0 clamp(290px, 29.5vw, 430px); max-width: 88vw; min-width: 0; box-sizing: border-box; scroll-snap-align: start; display: flex; flex-direction: column; border-radius: var(--r); overflow: hidden; background: var(--zone); color: var(--text); }
 .kds-bon[data-kds-zone="fin"] { background: var(--zone-demi); }
-.kds-bon-tete { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; padding: 11px 16px 10px; background: var(--ton-doux); }
+.kds-bon-tete { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; padding: 11px 16px 10px; background: var(--selection); }
 .kds-bon-detail { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 18px; color: var(--text2); font-size: var(--t3); line-height: 1.3; }
 .kds-bon[data-kds-zone="fin"] .kds-bon-tete { background: transparent; }
 .kds-bon[data-age="alerte"] .kds-bon-tete { background: var(--warning-bg); }
@@ -93,7 +93,7 @@
 
 /* Une suite du bon. En attente, elle est sur le ton doux. */
 .kds-suite { display: flex; flex-direction: column; min-width: 0; padding-block: 8px 10px; }
-.kds-suite[data-kds-etat="attente"] { background: var(--ton-doux); }
+.kds-suite[data-kds-etat="attente"] { background: var(--selection); }
 .kds-bon[data-kds-zone="fin"] .kds-suite[data-kds-etat="attente"] { background: transparent; }
 .kds-suite-tete { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; min-height: 40px; padding-inline: 16px; }
 .kds-suite-nom { font-size: var(--t3); font-weight: var(--g3); white-space: nowrap; }
@@ -109,7 +109,7 @@
 .kds-plat-geste { display: flex; align-items: center; gap: 14px; flex: 1 1 auto; min-width: 0; min-height: inherit; padding: 6px 16px; border: 0; border-radius: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .kds-plat-geste:disabled { cursor: default; }
 .kds-plat-geste:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: -3px; }
-@media (hover: hover) { .kds-plat-geste:not(:disabled):hover { background: var(--ton-doux); } }
+@media (hover: hover) { .kds-plat-geste:not(:disabled):hover { background: var(--selection); } }
 .kds-rond { flex: none; display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 30px; height: 30px; border-width: 2px; border-style: solid; border-color: var(--text3); border-radius: 50%; }
 .kds-plat[data-petit] .kds-rond { width: 24px; height: 24px; }
 .kds-plat[data-fait] .kds-rond { border-color: transparent; background: var(--success-fill); color: var(--on-success); }
@@ -131,7 +131,7 @@
 .kds-pied { display: grid; justify-items: stretch; padding: 2px 12px 12px; }
 .kds-valider { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 0.3em; width: 100%; min-height: 64px; padding: 8px 14px; border: 0; border-radius: var(--r); background: var(--accent); color: var(--on-accent); font: inherit; font-size: var(--kds-nom); font-weight: var(--g3); line-height: 1.2; cursor: pointer; }
 .kds-valider:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
-.kds-valider--doux { background: var(--ton-doux); color: var(--text); }
+.kds-valider--doux { background: var(--selection); color: var(--text); }
 .kds-valide { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 64px; color: var(--success-text); font-size: var(--kds-nom); font-weight: var(--g3); }
 .kds-pied > .ui-btn { justify-self: start; margin-left: -4px !important; }
 .kds-pied-texte { margin: 0; padding: 6px 4px; color: var(--text2); font-size: var(--t3); line-height: 1.35; }

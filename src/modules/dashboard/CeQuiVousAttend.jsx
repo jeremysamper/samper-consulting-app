@@ -102,7 +102,7 @@ export default function CeQuiVousAttend(props) {
 }
 
 // Colonne titrée (tablette et ordinateur) : « Demain », samedi 31 octobre. Le
-// fond dit laquelle, du plus clair au plus soutenu (tableau.css).
+// fond sépare les cases, un blanc puis un ton doux (tableau.css).
 function Colonne({ titre, date, sousTitre, semaine = false, actuel = false, demain = false, children }) {
   const classes = ['tdb-jour', semaine && 'tdb-jour-semaine', actuel && 'tdb-jour--actuel', demain && 'tdb-jour--demain'].filter(Boolean).join(' ');
   return (

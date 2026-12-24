@@ -10,7 +10,7 @@ paths:
 Direction de l'app depuis le 22.12.2026, choisie par Jérémy écran par écran. Elle remplace la direction Galet (cartes blanches flottantes, pilules, cercles) ; ce fichier garde son nom parce que le code et la mémoire y renvoient. Les valeurs sont dans `src/styles/app.css` (bloc `:root`, les deux blocs sombres identiques entre eux, et la section « Bandeaux » en fin de feuille). Le tableau de bord en est le modèle : sa composition est validée, elle ne se retouche pas sans une demande.
 
 ## En une page
-- La page est grise (`--bg`). Le contenu se pose sur des bandeaux de toute la largeur de l'écran, jointifs : `--zone`, puis `--ton-doux`. Ni cadre, ni trait, ni ombre, ni bloc qui flotte. Le fond dit où un groupe s'arrête, l'espace et l'alignement font le reste.
+- La page est grise (`--bg`). Le contenu se pose sur des bandeaux de toute la largeur de l'écran, jointifs : `--zone`, puis `--ton-doux`. Les deux tons sont voisins : l'alternance guide l'œil, elle ne tranche pas (retour de Jérémy du 24.12.2026). Ni cadre, ni trait, ni ombre, ni bloc qui flotte. Le fond dit où un groupe s'arrête, l'espace et l'alignement font le reste.
 - Un contour veut dire une seule chose : ici, on écrit.
 - Un choix est un mot souligné de 3 px (`--accent-encre`), jamais une pilule pleine.
 - Un seul bouton plein par écran (`Btn primary`), à droite. Le reste est un texte en gras, avec son picto quand il en a un, dans une cible de 44 px au doigt. Exception : un bouton plein par bon au passe.
@@ -46,7 +46,7 @@ Le ton change d'un bandeau à l'autre, jamais d'une case à l'autre.
 - Les préférences de l'appareil (taille, densité, couleur des actions, animations, contraste) ne changent que des jetons : un écran qui lit les jetons les suit sans une ligne de plus.
 
 ## Jetons
-- Fonds : `--bg` page, `--zone` premier ton, `--ton-doux` second ton, `--zone-demi` entre les deux, `--damier` allergènes seulement, `--piste` survol d'un picto ou d'une touche, `--selection` survol et ligne choisie.
+- Fonds : `--bg` page, `--zone` premier ton, `--ton-doux` second ton (l'alternance, elle seule), `--zone-demi` entre les deux, `--damier` allergènes seulement, `--piste` survol d'un picto ou d'une touche, `--selection` survol et ligne choisie, jamais un ton d'alternance. `--bloc-midi`, `--bloc-soir`, `--bloc-longue`, `--bloc-simple` : le bloc d'un horaire au planning, selon son service.
 - Encres : `--text`, `--text2`, `--text3`, `--lien`, `--icone`. `--accent-encre` pour un trait de choix ou un repère : en sombre l'aplat `--accent` est moyen, l'encre est claire.
 - `--qr-fond` et `--qr-encre` pour un QR et pour tout trait posé sur du papier : foncé sur clair, en sombre aussi.
 - `--cx-*` : la page de connexion et la borne de pointage, elles seules. `--barre-*` : la barre des espaces, elle seule. `--nav*` : la coque seule (`lint:on-color`).
@@ -108,10 +108,12 @@ Dans `src/components/ui/`, sauf mention. Aucun module ne redessine la sienne.
 Une page, deux colonnes : les rubriques à gauche, la section à droite, une recherche. Une section est une suite de lignes (`Ligne`, `LigneInterrupteur`), avec `Case`, `DuAu`, `ChoixPilules`, `PareilPour`, `EnTeteSection`. Une liste à ordonner ouvre chaque ligne dans sa fenêtre. Une semaine type est un tableau d'une ligne par jour et un « Pareil pour… ». Une couleur se choisit dans un nuancier.
 
 ## Écrans à part
-- Barre des quatre espaces, accueils d'espace : `src/utils/espaces.js` (`ACCUEIL_ESPACE`, `REPARTITION`), `src/layouts/CoqueEspaces.jsx`. Un module partagé reste une seule page. Repliée, la barre n'a pas de texte : chaque entrée a son dessin (`moduleIcons.js`, `iconesEspaces.js`), jamais deux fois le même dans un espace, et la pastille se range à côté.
+- Barre des quatre espaces (d'office dans tous les établissements depuis le 24.12.2026, `espaces.actif` n'est plus lu), accueils d'espace : `src/utils/espaces.js` (`ACCUEIL_ESPACE`, `REPARTITION`), `src/layouts/CoqueEspaces.jsx`. Un module partagé reste une seule page. Repliée, la barre n'a pas de texte : chaque entrée a son dessin (`moduleIcons.js`, `iconesEspaces.js`), jamais deux fois le même dans un espace, et la pastille se range à côté.
 - Cartes & Recettes : mosaïque de plats, un ton par rangée, sous-recettes écrites sous le plat. Fiche recette : la photo, puis « Avec » et « Sans », une sous-recette par bande.
 - Fiches salle : la liste à gauche, le volet à droite (damier des allergènes, puis la fiche). L'ouverture est dans `ouvertureFiche.js`.
 - Caisse : pas de marge, un choix à toucher vite est une touche. KDS : un bon par colonne, uni, son bouton plein. Borne et connexion : jetons `--cx-*`, bouton principal en pilule selon les maquettes de Jérémy.
+- Planning : une ligne par personne, un bloc teinté par horaire, l'heure en grand puis son service en toutes lettres. La colonne du jour prend le fond de page.
+- Réservations : les couverts de chaque service en grand, midi et soir côte à côte ; heure, nombre et nom sur une ligne.
 - Plan de salle : les tables gardent leurs formes, le trait est `--plan-trait`.
 - Spa, KDS et réservation d'un soin dans l'app suivent la direction. La FAQ, en pause, garde la sienne.
 

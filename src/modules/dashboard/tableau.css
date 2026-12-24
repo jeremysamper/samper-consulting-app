@@ -59,8 +59,7 @@
 .tdb-widget:first-child { padding-left: var(--tdb-bord); }
 .tdb-widget:last-child { padding-right: var(--tdb-bord); }
 .tdb-widget[data-ton="blanc"] { background: var(--zone); }
-.tdb-widget[data-ton="doux"] { background: var(--selection); }
-html[data-theme="dark"] .tdb-widget[data-ton="doux"] { background: var(--damier); }
+.tdb-widget[data-ton="doux"] { background: var(--ton-doux); }
 .tdb-widget[data-ton="doux"] .ui-repere-icone { background: var(--zone) !important; }
 /* Une tuile posée dans une case : grise sur le blanc, blanche ailleurs. */
 .tdb-widget { --tdb-tuile: var(--zone); }
@@ -256,8 +255,8 @@ html[data-theme="dark"] .tdb-widget[data-ton="doux"] { background: var(--damier)
   .tdb-equipe-services--deux > button { grid-column: 1 / -1; }
 }
 
-/* ── Récapitulatif : trois cases qui se touchent, du plus clair au plus
-   soutenu (aujourd'hui, demain, la semaine). Leur bandeau n'a de marge qu'en
+/* ── Récapitulatif : trois cases qui se touchent (aujourd'hui, demain, la
+   semaine), dans les deux tons doux de la page. Leur bandeau n'a de marge qu'en
    haut ; en onglets (téléphone), il garde la sienne. ──────────────────────── */
 .tdb-widget[data-widget="a-venir"]:has(.tdb-jours) { padding: 24px 0 0; }
 .tdb-widget[data-widget="a-venir"]:has(.tdb-jours) .tdb-section > .tdb-tete { padding: 0 var(--tdb-bord); }
@@ -265,12 +264,10 @@ html[data-theme="dark"] .tdb-widget[data-ton="doux"] { background: var(--damier)
 .tdb-jours { flex: 1 1 auto; display: flex; flex-wrap: wrap; min-width: 0; }
 .tdb-jour { flex: 1 1 40%; box-sizing: border-box; min-width: 0; padding: 20px var(--marge) 24px; }
 .tdb-jour--actuel { background: var(--zone); }
-/* Trois tons qui se suivent dans les deux thèmes : --piste rejoint --selection
-   en sombre, « Demain » prend donc le ton d'entre la carte et la page. */
-.tdb-jour--demain { background: var(--zone-demi); }
-.tdb-jour-semaine { background: var(--selection); }
-html[data-theme="dark"] .tdb-jour-semaine { background: var(--damier); }
-.tdb-jour-semaine .tdb-personne-avatar > * { background: var(--zone) !important; }
+/* La semaine passe sous les deux jours : eux en blanc, elle en doux. Sur une
+   seule ligne, c'est « Demain » qui sépare les deux autres. */
+.tdb-jour--demain { background: var(--zone); }
+.tdb-jour-semaine { background: var(--ton-doux); }
 .tdb-jour > .tdb-tete { margin-bottom: 14px; }
 .tdb-semaine {
   display: flex;
@@ -294,6 +291,8 @@ html[data-theme="dark"] .tdb-jour-semaine { background: var(--damier); }
 }
 @container tdb (min-width: 1080px) {
   .tdb-jours { flex-wrap: nowrap; }
+  .tdb-jour--demain { background: var(--ton-doux); }
+  .tdb-jour-semaine { background: var(--zone); }
   .tdb-jour { flex: 1 1 0; box-sizing: content-box; }
   .tdb-jour:first-child { padding-left: var(--tdb-bord); }
   .tdb-jour:last-child { padding-right: var(--tdb-bord); }

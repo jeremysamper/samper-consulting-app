@@ -1,6 +1,6 @@
 import React from 'react';
 import { espaceCourant, poserEspace, subscribeHistory } from '../services/historyNav.js';
-import { basculeEspaces, construireEspaces, espaceDeDepart, espaceDeLaPage, espaceDePage, espacesOuvrant, pageDeRepli, resoudreEspaces } from '../utils/espaces.js';
+import { construireEspaces, espaceDeDepart, espaceDeLaPage, espaceDePage, espacesOuvrant, pageDeRepli, resoudreEspaces } from '../utils/espaces.js';
 import { PREFERENCES } from '../services/preferencesAppareil.js';
 import { readJson, readText, UI_STORAGE_KEYS, writeJson } from '../utils/storage.js';
 
@@ -16,34 +16,32 @@ import { readJson, readText, UI_STORAGE_KEYS, writeJson } from '../utils/storage
 // ─────────────────────────────────────────────────────────────────────────────
 
 const CLE_ORIGINE = (userId, etabId) => `sc_espace:${userId}:${etabId}`;
-const VIDE = { espaces: [], globaux: [], horsMenu: [] };
 
 export function useEspaces({ modules, menuConfig, navOrder, user, etabId, page = null, pret = true, ouvrable = () => true }) {
   const { maisonBrut, persoEspaces, perso, lu } = menuConfig;
-  const actif = React.useMemo(() => basculeEspaces(maisonBrut), [maisonBrut]);
-  const resolu = React.useMemo(() => (actif
-    ? resoudreEspaces({ maison: maisonBrut, perso: persoEspaces, persoV2: perso, ordreGlobal: navOrder })
-    : null), [actif, maisonBrut, persoEspaces, perso, navOrder]);
-  const menu = React.useMemo(() => (resolu ? construireEspaces(modules, resolu.config) : VIDE), [modules, resolu]);
-  const departs = React.useMemo(() => ({ ...(resolu?.depart || {}), role: user?.role }), [resolu, user?.role]);
+  const resolu = React.useMemo(() => resoudreEspaces({ maison: maisonBrut, perso: persoEspaces, persoV2: perso, ordreGlobal: navOrder }), [maisonBrut, persoEspaces, perso, navOrder]);
+  const menu = React.useMemo(() => construireEspaces(modules, resolu.config), [modules, resolu]);
+  const departs = React.useMemo(() => ({ ...resolu.depart, role: user?.role }), [resolu, user?.role]);
+  // Menu de l'établissement jamais lu sur ce poste : l'espace où arriver
+  // attend la réponse de la base (rendue aussi quand la lecture échoue).
+  const attendu = Boolean(etabId) && !lu && !maisonBrut;
 
   const origine = React.useSyncExternalStore(subscribeHistory, espaceCourant, () => null);
   const cle = user?.id && etabId ? CLE_ORIGINE(user.id, etabId) : null;
   const garde = React.useMemo(() => (cle ? readJson(cle, null) : null), [cle]);
   const courant = React.useMemo(() => {
-    if (!actif) return null;
     const venue = origine || (garde?.page === page ? garde.espace : null);
     // Une page hors des espaces (tableau de bord, réglages) sans origine : celui
     // où la personne travaille.
     if (!espaceDeLaPage(page) && !espacesOuvrant(menu, page).length && !menu.espaces.some((e) => e.id === venue)) return espaceDeDepart(menu, departs);
     return espaceDePage(menu, page, venue);
-  }, [actif, menu, page, origine, garde, departs]);
+  }, [menu, page, origine, garde, departs]);
 
   React.useEffect(() => {
-    if (!actif || !courant) return;
+    if (!courant) return;
     poserEspace(courant);
     if (cle && page) writeJson(cle, { page, espace: courant });
-  }, [actif, courant, page, cle]);
+  }, [courant, page, cle]);
 
   // Première ouverture de l'app sur ce poste : aucune page n'y est gardée, et
   // la personne n'a pas choisi sa page de démarrage. Jugé une fois le menu lu.
@@ -57,14 +55,14 @@ export function useEspaces({ modules, menuConfig, navOrder, user, etabId, page =
   else if (heritee.current.page !== page) heritee.current.page = null;
   const interdite = Boolean(contexte && heritee.current.page && !ouvrable(page));
   const repli = React.useMemo(() => {
+    if (attendu) return null;
     const espace = espaceDeLaPage(page);
-    if (!actif) return espace && lu ? 'ancien' : null;
     // Un espace perdu ne se juge qu'avec les vrais droits (hydratation finie).
     const perdu = pret && espace && !menu.espaces.some((e) => e.id === espace);
     if (page === 'accueil' || perdu || interdite || (premiereFois.current && page === 'dashboard')) return pageDeRepli(menu, departs);
     return null;
-  }, [actif, lu, menu, page, departs, pret, interdite]);
+  }, [attendu, menu, page, departs, pret, interdite]);
   React.useEffect(() => { if (lu) premiereFois.current = false; }, [lu]);
 
-  return { actif, menu, courant, repli, source: resolu?.source || 'defaut', departs, pageLogo: menu.globaux.some((i) => i.id === 'dashboard') ? 'dashboard' : pageDeRepli(menu, departs) };
+  return { menu, courant, repli, source: resolu.source, departs, pageLogo: menu.globaux.some((i) => i.id === 'dashboard') ? 'dashboard' : pageDeRepli(menu, departs) };
 }

@@ -62,7 +62,7 @@ const PRESENTATION = {
     alias: ['parametres', 'modules', "modules de l'etablissement", 'activer un module', 'nom des modules'],
   },
   roles: { alias: ['roles', 'acces', 'droits', 'permissions'] },
-  tablette_partagee: { titre: 'Tablette partagée et codes PIN', alias: ['tablette partagee', 'code pin', 'codes pin', 'pin', 'poste partage', 'verrouiller la tablette'] },
+  tablette_partagee: { alias: ["connexion de l'etablissement", "compte de l'etablissement", 'connexion etablissement', 'tablette partagee', 'code pin', 'codes pin', 'pin', 'poste partage', 'verrouiller la tablette'] },
   premiere_configuration: { alias: ['mise en route', 'premiere configuration', 'configurer', 'configuration'] },
   taxes_maison: { alias: ['tva', 'taxes', 'taux de tva', 'taxe'] },
   horaires_fermetures: { alias: ['horaires', 'fermetures', 'vacances', 'jours de fermeture'] },
@@ -285,10 +285,10 @@ export const SUJETS = [
   {
     id: 'equipe', libelle: 'Établissement et équipe',
     alias: ['etablissement', 'equipe', 'etablissement et equipe', 'maison'],
-    exemples: [['Horaires', ['horaires_fermetures', 'planning_modeles']], ['modules', ['parametres']], ['rôles', ['roles']], ['code PIN', ['tablette_partagee']], ['planning', ['planning_modeles', 'planning_groupes', 'planning_contrats', 'planning_pointage']], ['points', ['points']], ['reprise', ['reprendre_reglages']]],
+    exemples: [['Horaires', ['horaires_fermetures', 'planning_modeles']], ['modules', ['parametres']], ['connexion', ['tablette_partagee']], ['rôles', ['roles']], ['planning', ['planning_modeles', 'planning_groupes', 'planning_contrats', 'planning_pointage']], ['points', ['points']], ['reprise', ['reprendre_reglages']]],
     groupes: [
-      { id: 'maison', libelle: 'Établissement', items: ['premiere_configuration', 'parametres', 'horaires_fermetures', 'qr_permanents', 'reprendre_reglages'] },
-      { id: 'acces', libelle: 'Équipe et accès', items: ['roles', 'tablette_partagee'] },
+      { id: 'maison', libelle: 'Établissement', items: ['premiere_configuration', 'tablette_partagee', 'parametres', 'horaires_fermetures', 'qr_permanents', 'reprendre_reglages'] },
+      { id: 'acces', libelle: 'Équipe et accès', items: ['roles'] },
       { id: 'planning', libelle: 'Planning', items: ['planning_modeles', 'planning_groupes', 'planning_contrats', 'planning_pointage', 'renvoi_planning_masques'] },
       { id: 'points', libelle: 'Points', items: ['points'] },
     ],

@@ -82,7 +82,7 @@ export default function PremiereConfiguration({ user, etablissement, neuf, onFer
     if (!r) return;
     if (b.maison.langue) setLang(b.maison.langue);
     notify(r.enAttente.length ? 'La configuration est enregistrée. Les modules à allumer attendent votre consultant.' : 'La configuration est enregistrée.', 'success');
-    onFini(vue.actif ? idPageEspace(departDe(b, vue, user, etablissement)) : 'dashboard');
+    onFini(idPageEspace(departDe(b, vue, user, etablissement)));
   };
 
   return (
@@ -435,23 +435,21 @@ function EtapeRecap({ b, vue, changer, aller, parcours, user, etablissement }) {
         <div><button type="button" className="pc-puce" aria-expanded={taxesOuvertes} onClick={() => setTaxesOuvertes((o) => !o)}>{taxesOuvertes ? 'Fermer' : 'Régler maintenant'}</button></div>
         {taxesOuvertes && <TaxesEditeur fiscalite={b.fiscalite} pays={m.pays} taux={parcours.taux} hotel={hotel} onChange={(fiscalite) => changer({ fiscalite })} />}
       </Rubrique>
-      <Rubrique titre="Présentation de l'app">
-        <ChoixPilules label="Présentation de l'app" valeur={vue.actif ? 'espaces' : 'categories'} options={[{ id: 'espaces', label: 'Quatre espaces' }, { id: 'categories', label: 'Menu par catégories' }]} onChange={(presentation) => changer({ presentation })} />
-        {vue.actif && monMenu.espaces.length > 0 && (
-          <div className="pc-champ"><span style={st.label}>Espace ouvert au démarrage pour la direction</span>
+      {monMenu.espaces.length > 0 && (
+        <Rubrique titre="Espace ouvert au démarrage">
+          <div className="pc-champ"><span style={st.label}>Pour la direction</span>
             <ChoixPilules label="Espace ouvert au démarrage" valeur={espaceDeDepart(monMenu, { maison: b.depart, role: user.role })} options={monMenu.espaces} onChange={(depart) => changer({ depart })} />
             <p className="pc-aide">L'équipe arrive directement dans l'espace de son métier.</p>
           </div>
-        )}
-      </Rubrique>
+        </Rubrique>
+      )}
       <Rubrique titre="Changements">
         {!lignes.length && <p className="pc-aide">Rien ne change dans les menus.</p>}
         <ul className="pc-lignes">
           {lignes.map((l) => (
             <li key={`${l.type}-${l.id || ''}`} className="pc-ligne pc-ligne--haut">
-              <span className="pc-ligne-titre">{{ espace: libelleEspace(l.id), activation: 'Modules activés', demande: 'À activer par le consultant', presentation: 'Présentation' }[l.type]}</span>
+              <span className="pc-ligne-titre">{{ espace: libelleEspace(l.id), activation: 'Modules activés', demande: 'À activer par le consultant' }[l.type]}</span>
               <span className="pc-aide pc-valeur">
-                {l.type === 'presentation' && (l.actif ? 'Les quatre espaces remplacent le menu par catégories. Le retour reste possible.' : 'Le menu par catégories revient.')}
                 {(l.type === 'activation' || l.type === 'demande') && l.modules.map((cle, i) => <React.Fragment key={cle}>{i ? ', ' : ''}<span>{nom(navItems.find((x) => x.permKey === cle)?.id)}</span></React.Fragment>)}
                 {l.type === 'espace' && l.entres.length > 0 && <span className="pc-bloc"><span>Ajoutés :</span> <Noms ids={l.entres} nom={nom} /></span>}
                 {l.type === 'espace' && l.sortis.length > 0 && <span className="pc-bloc"><span>Retirés :</span> <Noms ids={l.sortis} nom={nom} /></span>}

@@ -26,11 +26,13 @@ function pointeurFin() {
 // tablettePartagee : l'appareil est un poste ouvert (mode PIN). La case
 // « Rester connecté » n'y est pas proposée.
 // onRevenirTablette : retour aux profils du poste, par l'onglet Établissement.
-// Sans poste ouvert, cet onglet dit comment en ouvrir un : l'app n'a pas de
-// connexion par identifiant d'établissement.
+// Sans poste ouvert, cet onglet en ouvre un : un responsable se connecte avec
+// son compte personnel et arrive sur Réglages > Connexion de l'établissement
+// (versPoste). L'app n'a pas de connexion par identifiant d'établissement.
 export default function Auth({ bonCadeau = null, tablettePartagee = false, onRevenirTablette = null, onSignIn, onResetPassword, onNavigateToDashboard, mfa, onVerifyMfa, onCancelMfa }) {
   const [mode, setMode] = useState('signin'); // signin, reset ou aide
   const [onglet, setOnglet] = useState('personnel');
+  const [versPoste, setVersPoste] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [visible, setVisible] = useState(false);
@@ -82,7 +84,7 @@ export default function Auth({ bonCadeau = null, tablettePartagee = false, onRev
         if (result?.mfaRequired) return;
         // SIGNED_IN (nouvelle connexion manuelle) → toujours dashboard
         // TOKEN_REFRESHED (reconnexion silencieuse) → dernière page visitée (géré par readInitialPage)
-        onNavigateToDashboard?.();
+        onNavigateToDashboard?.({ versPoste });
         notify('Connexion réussie');
       } else {
         if (!email.trim()) {
@@ -111,7 +113,7 @@ export default function Auth({ bonCadeau = null, tablettePartagee = false, onRev
     setLoading(true);
     try {
       await onVerifyMfa(code);
-      onNavigateToDashboard?.();
+      onNavigateToDashboard?.({ versPoste });
       notify('Connexion réussie');
     } catch (err) {
       setCode('');
@@ -208,8 +210,10 @@ export default function Auth({ bonCadeau = null, tablettePartagee = false, onRev
     if (id === onglet) return;
     if (id === 'etablissement' && onRevenirTablette) { onRevenirTablette(); return; }
     setError('');
+    setVersPoste(false);
     setOnglet(id);
   };
+  const ouvrirPoste = () => { choisirOnglet('personnel'); setVersPoste(true); };
   const surFleche = (event) => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.preventDefault();
@@ -241,12 +245,13 @@ export default function Auth({ bonCadeau = null, tablettePartagee = false, onRev
       <div className="cx-panneau" role="tabpanel" id="cx-panneau" aria-labelledby={`cx-onglet-${onglet}`}>
         {onglet === 'etablissement' ? (
           <>
-            <p className="cx-texte">Aucun poste n&apos;est ouvert sur cet appareil. Un responsable l&apos;ouvre avec son compte personnel, dans Réglages, Tablette partagée.</p>
-            <button type="button" className="cx-action" onClick={() => choisirOnglet('personnel')}>Utiliser mon compte personnel</button>
+            <p className="cx-texte">La connexion de l&apos;établissement n&apos;est pas ouverte sur cet appareil. Un responsable l&apos;ouvre avec son compte personnel, pour 30 jours.</p>
+            <button type="button" className="cx-action" onClick={ouvrirPoste}>Ouvrir la connexion</button>
             <p className="cx-mention"><LockKeyhole size={18} strokeWidth={1.75} aria-hidden="true" /><span>Chacun saisit ensuite son code PIN.</span></p>
           </>
         ) : (
           <form onSubmit={handleSubmit}>
+            {versPoste && <div className="cx-note" role="status">Connectez-vous avec votre compte personnel. La page « Connexion de l&apos;établissement » s&apos;ouvre ensuite.</div>}
             {champEmail}
             <ChampMotDePasse
               id="cx-mot-de-passe" libelle="Mot de passe" visible={visible} onVisible={setVisible} refChamp={champMotDePasse}

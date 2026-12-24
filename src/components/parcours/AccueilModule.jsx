@@ -2,11 +2,9 @@ import React from 'react';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Accueil d'un module : une tuile par tâche, dans l'ordre où l'équipe s'en
-// sert. Même tuile que la page d'accueil tactile de l'app (AccueilTactile.jsx :
-// carte blanche data-cadre, 72 px au moins, pictogramme au trait dans un
-// cercle --piste, libellé court),
-// même grille (.accueil-grille : 2, 3 ou 4 colonnes par CSS), sur les trois
-// coques : un module ne lit ni useShellMode ni useIsMobile pour son accueil.
+// sert : 72 px au moins, pictogramme au trait, libellé court, sur la grille
+// .accueil-grille (2, 3 ou 4 colonnes par CSS), à toutes les tailles d'écran :
+// un module ne lit ni useShellMode ni useIsMobile pour son accueil.
 // La ligne d'état vit dans la tuile, sous le libellé : une seule cible au
 // doigt. Une tuile hors droit n'est pas rendue, jamais grisée.
 //
@@ -44,8 +42,7 @@ export default function AccueilModule({ tuiles }) {
 }
 
 const st = {
-  // Tuile de la page d'accueil tactile (AccueilTactile.jsx) : hauteur minimale
-  // en inline, carte blanche (rayon --r-lg, ombre --sh, filet --rule-soft),
+  // Hauteur minimale en inline, carte blanche (rayon --r-lg, ombre --sh, filet --rule-soft),
   // aucune couleur en dur, aucun filter ni transform (l'affordance au tap est
   // globale).
   tuile: {

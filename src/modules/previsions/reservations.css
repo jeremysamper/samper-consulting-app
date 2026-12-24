@@ -47,29 +47,35 @@
    autant de colonnes que la place en tient. Au téléphone, un bandeau par jour. */
 .sem-date { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; border: 0; border-radius: 0; color: var(--text2); font: inherit; font-size: var(--t2); line-height: 1.35; text-align: left; cursor: pointer; }
 .sem-service { cursor: pointer; }
-.sem-couverts { display: block; margin-bottom: 4px; color: var(--text2); font-size: var(--t2); }
-.sem-couverts > :first-child { color: var(--text); font-family: var(--font-num); font-size: var(--t4); }
+.sem-couverts { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; margin-bottom: 4px; color: var(--text2); font-size: var(--t2); font-weight: var(--g1); line-height: 1.3; }
+.sem-couverts > b { margin-right: 6px; color: var(--service, var(--text)); font-size: var(--t3); font-weight: var(--g3); }
+:is(.sem-couverts, .sem-total) > strong { color: var(--text); font-family: var(--font-num); font-size: var(--t4); font-weight: var(--g3); }
+.sem-total { display: inline-flex; align-items: baseline; gap: 6px; }
+.sem-auj { color: var(--accent-encre); font-weight: var(--g3); }
+.sem-date > .sem-total > strong { font-size: var(--t5); }
 .sem-allergies { color: var(--danger-text); font-size: var(--t2); font-weight: var(--g2); line-height: 1.35; }
-.sem-liste { columns: 176px; column-gap: 28px; }
+.sem-liste { columns: 190px; column-gap: 28px; }
 .sem-resa {
-  display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; align-items: center; gap: 0 8px; break-inside: avoid;
-  width: calc(100% + 16px); min-height: 34px; margin-inline: -8px; padding: 0 8px; border: 0; border-radius: var(--r); background: transparent;
+  display: grid; grid-template-columns: 42px 20px minmax(0, 1fr); align-items: baseline; align-content: center; gap: 0 8px; break-inside: avoid;
+  width: calc(100% + 16px); min-height: 32px; margin-inline: -8px; padding: 0 8px; border: 0; border-radius: var(--r); background: transparent;
   color: var(--text); font-family: var(--font); font-size: var(--t2); line-height: 1.3; text-align: left; cursor: pointer;
 }
-.sem-heure { color: var(--text2); font-family: var(--font-num); font-size: var(--t2); }
-.sem-qui { display: flex; align-items: center; gap: 6px; min-width: 0; font-weight: var(--g2); }
+.sem-heure { color: var(--text); font-family: var(--font-num); font-size: var(--t2); font-weight: var(--g2); }
+.sem-heure[data-suite] { color: var(--text3); font-weight: var(--g1); }
+.sem-qui { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-weight: var(--g2); }
 .sem-qui > :last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sem-qui[data-groupe] { font-weight: var(--g3); }
-.sem-point { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--danger-text); }
-.sem-nb { font-family: var(--font-num); font-size: var(--t2); }
+.sem-point { flex: none; align-self: center; width: 8px; height: 8px; border-radius: 50%; background: var(--danger-text); }
+.sem-nb { font-family: var(--font-num); font-size: var(--t3); font-weight: var(--g3); line-height: 1.2; text-align: right; }
 /* Une demande venue du site n'est pas encore une réservation : son nom est en
    pointillés. Passeport gourmand : le nom en vert. Absent : barré. */
 .sem-resa[data-etat="demande"] .sem-qui > :last-child, .sem-legende-demande { text-decoration: underline dotted var(--warning-strong) 2px; text-underline-offset: 4px; }
 .sem-resa[data-passeport] .sem-qui { color: var(--success-text); font-weight: var(--g3); }
 .sem-resa[data-etat="absent"] { color: var(--text2); }
 .sem-resa[data-etat="absent"] .sem-qui > :last-child { text-decoration: line-through; }
-.sem-telephone-tete { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--text2); font: inherit; font-size: var(--t2); text-align: left; cursor: pointer; }
-.sem-service-nom { display: flex; align-items: center; gap: 8px; margin: 6px 0 2px; color: var(--text); font-size: var(--t2); font-weight: var(--g3); }
+.sem-telephone-tete { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; width: 100%; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--text2); font: inherit; font-size: var(--t2); text-align: left; cursor: pointer; }
+.sem-telephone-tete > :last-child { margin-left: auto; }
+.bandeau .sem-couverts { margin: 8px 0 0; }
 @media (hover: hover) {
   .sem-resa:hover { background: var(--piste); }
 }
@@ -84,8 +90,9 @@
 /* Un jour ouvert depuis la semaine, sous les demandes en ligne. */
 .resa-un-jour { padding-top: 14px; }
 .resa-jour-etat strong { color: var(--success-text); font-weight: var(--g3); }
-.resa-heure { flex: none; width: 50px; color: var(--text2); font-family: var(--font-num); font-size: var(--t3); }
-.resa-nb { color: var(--text2); font-size: var(--t2); font-weight: var(--g1); }
+.resa-heure { flex: none; width: 50px; color: var(--text); font-family: var(--font-num); font-size: var(--t3); font-weight: var(--g2); }
+.resa-nb { margin-left: 4px; color: var(--text2); font-size: var(--t2); font-weight: var(--g1); white-space: nowrap; }
+.resa-nb > b { color: var(--text); font-family: var(--font-num); font-size: var(--t3); font-weight: var(--g3); }
 .resa-details { display: flex; flex-wrap: wrap; gap: 2px 14px; min-width: 0; }
 .resa-allergie { color: var(--danger-text); font-weight: var(--g3); }
 .resa-passeport { color: var(--success-text); font-weight: var(--g3); }
@@ -96,7 +103,6 @@
 .resa-ligne:is([data-etat="parti"], [data-etat="no_show"]) .rangee-titre { color: var(--text2); font-weight: var(--g2); }
 .resa-ligne[data-etat="no_show"] .rangee-titre > :first-child { text-decoration: line-through; }
 
-.resa-service { display: inline-flex; align-items: center; gap: 9px; }
 @media (max-width: 767px) {
   .resa-client .rangee-droite { max-width: 44%; }
   .resa-client-mail { display: none; }
@@ -141,7 +147,7 @@
 .resa-mois > span { padding-bottom: 2px; color: var(--text2); font-size: var(--t1); }
 .resa-mois > button { min-width: 0; min-height: 44px; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--text); font-family: var(--font-num); font-size: var(--t2); cursor: pointer; }
 .resa-mois > button[data-aujourdhui] { font-weight: var(--g3); }
-.resa-mois > button[aria-pressed="true"] { background: var(--ton-doux); box-shadow: inset 0 -3px 0 var(--accent-encre); font-weight: var(--g3); }
+.resa-mois > button[aria-pressed="true"] { background: var(--selection); box-shadow: inset 0 -3px 0 var(--accent-encre); font-weight: var(--g3); }
 .resa-mois > button:disabled { color: var(--text2); opacity: 0.65; cursor: default; }
 .resa-mois > button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 @media (hover: hover) { .resa-mois > button:not(:disabled, [aria-pressed="true"]):hover { background: var(--piste); } }

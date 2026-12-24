@@ -1545,7 +1545,7 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
         </label>
         {traductions instanceof Map && textesPlats.length > 0 && (
           <span className="cg-avance">
-            <Anneau part={nbTraduits / textesPlats.length} couleur="var(--accent-encre)" piste="var(--ton-doux)" taille={40} />
+            <Anneau part={nbTraduits / textesPlats.length} couleur="var(--accent-encre)" piste="var(--selection)" taille={40} />
             <span><span data-no-translate="">{nbTraduits}</span> textes traduits sur <span data-no-translate="">{textesPlats.length}</span></span>
           </span>
         )}

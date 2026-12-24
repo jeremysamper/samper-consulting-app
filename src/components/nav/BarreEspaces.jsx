@@ -220,7 +220,7 @@ export default function BarreEspaces({
               <Ligne className="sc-barre-ligne sc-barre-rapide" Icone={getModuleIcon(rapide.id)} libelle={getLabel(rapide.id, rapide.label)} repliee={rail} actif={page === rapide.id} data-module-id={rapide.id}
                 badge={<NavBadge itemId={rapide.id} badges={badges} style={rail ? PASTILLE_REPLIEE : undefined} />} onClick={aller(rapide.id)} />
             ) : null}
-            <Ligne Icone={ICONES_ACCUEIL[espace.id]} libelle={ACCUEIL_ESPACE[espace.id]} repliee={rail} actif={page === idPageEspace(espace.id)} onClick={aller(idPageEspace(espace.id))} />
+            <Ligne Icone={ICONES_ACCUEIL[espace.icone || espace.id]} libelle={espace.accueil || ACCUEIL_ESPACE[espace.id]} repliee={rail} actif={page === idPageEspace(espace.id)} onClick={aller(idPageEspace(espace.id))} />
             {enVue.map((item) => (
               <Ligne
                 key={item.id}

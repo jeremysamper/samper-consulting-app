@@ -2,11 +2,8 @@ import React from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Titre de la page + établissement courant, dans le header (desktop et mobile).
-//
-// La barre latérale ne porte plus que le logo, les modules et le compte :
-// l'établissement vit ici, sous le titre, visible depuis n'importe quel module.
-// Sur téléphone, il n'apparaissait qu'en ouvrant le tiroir.
+// Titre de la page + établissement courant, en haut de l'écran au téléphone
+// (à l'ordinateur et à la tablette, l'établissement est dans BarreEspaces).
 //
 //   ligne 1 : titre du module
 //   ligne 2 : l'établissement, à même la barre ; sa couleur et un chevron
@@ -19,20 +16,15 @@ import { Check, ChevronDown } from 'lucide-react';
 //     serait une cible trop petite au doigt, et la règle tactile globale
 //     (min-height 44 px) l'aurait fait gonfler le header.
 //
-// Sur deux lignes et non en pastille à côté du titre : sur iPad paysage, barre
-// ouverte, le header n'a pas la largeur d'une pastille lisible (elle tombait à
-// « Hôtel … »).
-//
 // Les noms d'établissement sont des noms propres : data-no-translate. Pas
 // d'aria-label composé avec le nom non plus (le moteur traduit aria-label) :
 // le nom accessible du bouton est son texte, l'action est dans title.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export default function EtabSwitcher({ etabs = [], current, onSelect, title, beta = false, variant = 'desktop' }) {
+export default function EtabSwitcher({ etabs = [], current, onSelect, title, beta = false }) {
   const [open, setOpen] = React.useState(false);
   const rootRef = React.useRef(null);
   const triggerRef = React.useRef(null);
-  const mobile = variant === 'mobile';
   const multiple = Boolean(current) && etabs.length > 1;
 
   React.useEffect(() => {
@@ -61,16 +53,15 @@ export default function EtabSwitcher({ etabs = [], current, onSelect, title, bet
   React.useEffect(() => { setOpen(false); }, [current?.id]);
 
   const dot = (etab) => <span data-couleur-maison="" style={{ ...s.dot, background: etab.couleur || 'var(--accent)' }} aria-hidden="true" />;
-  const align = mobile ? s.alignCenter : s.alignStart;
 
   const body = (
     <>
       {/* Le titre arrive à chaque changement de page (.sc-titre-page, app.css). */}
-      <span key={title} className="sc-titre-page" style={{ ...s.title, ...(mobile ? s.titleMobile : s.titleDesktop) }}>
+      <span key={title} className="sc-titre-page" style={s.title}>
         <span>{title}</span>{beta && <span className="sc-badge-beta">Bêta</span>}
       </span>
       {current && (
-        <span style={{ ...s.line, ...(mobile ? s.lineMobile : null) }}>
+        <span style={s.line}>
           {multiple && dot(current)}
           <span style={s.etabName} data-no-translate="">{current.nom}</span>
           {multiple && <ChevronDown size={13} aria-hidden="true" style={s.chevron} />}
@@ -83,14 +74,14 @@ export default function EtabSwitcher({ etabs = [], current, onSelect, title, bet
   // modules ne répètent plus leur nom). Le bouton reste dans le titre, seul
   // contenu admis par un <h1> avec le texte ; la liste en sort.
   return (
-    <div ref={rootRef} style={{ ...s.wrap, ...(mobile ? s.wrapMobile : null) }}>
-      <h1 style={{ ...s.h1, ...(mobile ? s.h1Mobile : null) }}>
+    <div ref={rootRef} style={s.wrap}>
+      <h1 style={s.h1}>
         {multiple ? (
           <button
             ref={triggerRef}
             type="button"
             className="sc-title-switch"
-            style={{ ...s.block, ...s.button, ...align }}
+            style={{ ...s.block, ...s.button }}
             onClick={(e) => { e.stopPropagation(); setOpen((v) => !v); }}
             aria-haspopup="menu"
             aria-expanded={open}
@@ -99,11 +90,11 @@ export default function EtabSwitcher({ etabs = [], current, onSelect, title, bet
             {body}
           </button>
         ) : (
-          <span style={{ ...s.block, ...align }}>{body}</span>
+          <span style={s.block}>{body}</span>
         )}
       </h1>
       {open && (
-        <div style={{ ...s.menu, ...(mobile ? s.menuMobile : null) }} role="menu" aria-label="Établissement">
+        <div style={s.menu} role="menu" aria-label="Établissement">
           <div style={s.menuHeader} aria-hidden="true">Établissement</div>
           {etabs.map((etab) => {
             const active = etab.id === current.id;
@@ -134,54 +125,41 @@ export default function EtabSwitcher({ etabs = [], current, onSelect, title, bet
 }
 
 const s = {
-  // Marge négative sur l'enveloppe (et non sur le bouton) : le texte reste
-  // aligné et seul le fond de survol déborde. Posée sur le bouton, elle
-  // retranchait 16 px à sa largeur intrinsèque et la date se coupait même
-  // quand le header avait toute la place.
-  wrap: { position: 'relative', minWidth: 0, display: 'flex', marginLeft: -8 },
   // position static : la liste se cale alors sur le header entier (sticky,
   // donc bloc conteneur) et non sur le titre, décentré par le hamburger à
   // gauche et les trois boutons à droite ; centrée sur lui, elle sortait de
   // l'écran par la gauche.
-  wrapMobile: { position: 'static', flex: 1, justifyContent: 'center', marginLeft: 0 },
+  wrap: { position: 'static', flex: 1, justifyContent: 'center', minWidth: 0, display: 'flex' },
   // Rendu inchangé : le <h1> ne porte ni marge, ni taille, ni graisse propres.
   h1: {
-    margin: 0, padding: 0, display: 'flex', minWidth: 0, maxWidth: '100%',
+    margin: 0, padding: 0, display: 'flex', justifyContent: 'center', minWidth: 0, maxWidth: '100%',
     fontFamily: 'inherit', fontSize: 'inherit', fontWeight: 'inherit', lineHeight: 'inherit', color: 'inherit',
   },
-  h1Mobile: { justifyContent: 'center' },
   block: {
-    display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 1,
+    display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1, textAlign: 'center',
     minWidth: 0, maxWidth: '100%', padding: '3px 8px', fontFamily: 'var(--font)', color: 'var(--text)',
   },
   button: { background: 'none', border: 'none', borderRadius: 'var(--r)', cursor: 'pointer' },
-  alignStart: { alignItems: 'flex-start', textAlign: 'left' },
-  alignCenter: { alignItems: 'center', textAlign: 'center' },
   title: {
     display: 'block', maxWidth: '100%', fontSize: 16, fontWeight: 'var(--g3)', fontFamily: 'var(--font)',
     color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', lineHeight: 1.25,
   },
-  titleMobile: { textAlign: 'center' },
-  // À l'ordinateur, le titre de page est en grand, en graisse moyenne.
-  titleDesktop: { fontSize: 'var(--t4)', fontWeight: 'var(--g2)' },
   line: {
-    display: 'flex', alignItems: 'center', gap: 5, minWidth: 0,
+    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5, minWidth: 0,
     fontSize: 12, fontWeight: 500, color: 'var(--text2)', lineHeight: 1.35, whiteSpace: 'nowrap',
     maxWidth: '100%',
   },
-  lineMobile: { justifyContent: 'center' },
   etabName: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
   dot: { width: 8, height: 8, borderRadius: '50%', flexShrink: 0 },
   chevron: { flexShrink: 0, opacity: 0.8 },
 
+  // Sous le header, pleine largeur avec une marge, centrée au-delà de 420 px.
   menu: {
-    position: 'absolute', top: 'calc(100% + 6px)', left: 0, minWidth: 220, maxWidth: 320,
+    position: 'absolute', top: '100%', left: 10, right: 10, margin: '4px auto 0', maxWidth: 420,
     maxHeight: '60vh', overflowY: 'auto', padding: 4,
     background: 'var(--surface)', border: '1px solid var(--rule-soft)', borderRadius: 'var(--r-lg)',
     boxShadow: 'var(--sh-lg)', zIndex: 210, display: 'flex', flexDirection: 'column',
   },
-  // Sous le header, pleine largeur avec une marge, centrée au-delà de 420 px.
-  menuMobile: { top: '100%', left: 10, right: 10, margin: '4px auto 0', minWidth: 0, maxWidth: 420 },
   menuHeader: {
     padding: '8px 10px 6px', fontSize: 'var(--t1)', fontWeight: 'var(--g3)', color: 'var(--text3)',
   },

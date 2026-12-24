@@ -25,16 +25,16 @@ export function messageConnexionPin(r = {}) {
         : { texte: "Trop d'essais. Demandez un nouveau code à votre responsable." };
     case 'POSTE_BLOQUE':
       return heure(r.jusqu_a)
-        ? { texte: "Trop d'essais sur cette tablette. Prochain essai possible à", valeur: heure(r.jusqu_a) }
-        : { texte: "Trop d'essais sur cette tablette. Réessayez plus tard." };
+        ? { texte: "Trop d'essais sur cet appareil. Prochain essai possible à", valeur: heure(r.jusqu_a) }
+        : { texte: "Trop d'essais sur cet appareil. Réessayez plus tard." };
     case 'PERSONNE_REFUSEE':
-      return { texte: 'Ce compte ne peut pas entrer sur cette tablette.' };
+      return { texte: 'Ce compte ne peut pas entrer sur cet appareil.' };
     case 'POSTE_INCONNU':
-      return { texte: "Cette tablette n'est plus reconnue. Connectez-vous avec votre mot de passe." };
+      return { texte: "Cet appareil n'est plus reconnu. Connectez-vous avec votre mot de passe." };
     case 'POSTE_REVOQUE':
-      return { texte: "Cette tablette n'est plus verrouillée. Connectez-vous avec votre mot de passe." };
+      return { texte: "La connexion de l'établissement est fermée sur cet appareil. Connectez-vous avec votre mot de passe." };
     case 'POSTE_ECHU':
-      return { texte: 'Le verrouillage de cette tablette est arrivé à échéance. Connectez-vous avec votre mot de passe.' };
+      return { texte: "La connexion de l'établissement a pris fin après 30 jours. Un responsable la renouvelle dans Réglages, avec son mot de passe." };
     case 'PIN_ETEINT':
       return { texte: 'La connexion par code est coupée dans cette maison. Connectez-vous avec votre mot de passe.' };
     case 'CODE_INVALIDE':
@@ -89,9 +89,9 @@ export function messageRpcPin(err, role) {
     case 'SESSION_PIN':
       return PHRASE_MOT_DE_PASSE;
     case 'POSTE_INCONNU':
-      return "Cette tablette n'existe plus.";
+      return "Cet appareil n'existe plus.";
     case 'POSTE_REVOQUE':
-      return 'Cette tablette a été révoquée. Verrouillez-la de nouveau.';
+      return 'La connexion est fermée sur cet appareil. Ouvrez-la de nouveau.';
     case 'PERSONNE_REFUSEE':
       return 'Cette personne ne peut pas recevoir de code dans cette maison.';
     default:

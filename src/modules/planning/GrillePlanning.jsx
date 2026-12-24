@@ -145,7 +145,7 @@ export default function GrillePlanning({
                 </span>
               </div>
               {DAYS.map(d => (
-                <div key={d.date} role={celluleGrille} className="pg-case" data-a-pourvoir-jour={d.date}>
+                <div key={d.date} role={celluleGrille} className="pg-case" data-aujourdhui={d.date === aujourdhui ? '' : undefined} data-a-pourvoir-jour={d.date}>
                   {(aPourvoir[d.date] || []).map(({ shift, raison }) => (
                     <ServiceAPourvoir
                       key={shift.id}
@@ -180,13 +180,13 @@ export default function GrillePlanning({
               <div key={emp.id} role="row" className="pg-rang">
                 <div role="rowheader" className="pg-nom">
                   <strong id={`${idPl}nom-${emp.id}`} data-no-translate>{emp.prenom} {emp.nom}</strong>
-                  {role?.label && <span>{role.label}</span>}
-                  <span data-heures-contrat={dues?.base || ''}>
+                  <span className="pg-contrat" data-heures-contrat={dues?.base || ''}>
                     <b style={{ color: teinteHeures(totalHours, dues?.heures) }} data-no-translate>{dureeLisible(totalHours)}</b>
                     {dues && (
                       <> <span>sur</span> <span data-no-translate>{dureeLisible(dues.heures)}</span>{dues.base === 'ccnt' && <> <span data-no-translate>CCNT</span></>}</>
                     )}
                   </span>
+                  {role?.label && <span>{role.label}</span>}
                   <span title={`Total ${currentMonthLabel}`}>
                     <span data-no-translate>{dureeLisible(monthHours)}</span> <span>ce mois</span>
                   </span>
@@ -197,7 +197,7 @@ export default function GrillePlanning({
                   const cle = cleCase(emp.id, d.date);
                   const vise = glisser.glisse && glisser.glisse.cle === cle ? glisser.glisse.etat : null;
                   return (
-                    <div key={d.date} role={celluleGrille} data-planning-case={cle} data-etat-depot={vise || undefined} className="pg-case" style={vise ? pls.caseVisee[vise] : undefined}>
+                    <div key={d.date} role={celluleGrille} data-planning-case={cle} data-etat-depot={vise || undefined} data-aujourdhui={d.date === aujourdhui ? '' : undefined} className="pg-case" style={vise ? pls.caseVisee[vise] : undefined}>
                       <ShiftCell key={`${emp.id}-${d.date}`} userId={emp.id} date={d.date} getShiftsDay={getShiftsDay} canWrite={canWrite} openAddPrefill={openAddPrefill} openEditShift={openEditShift} calcHeures={calcHeures} selectionMode={selectionMode} selectedIds={selectedIds} toggleShiftSelected={toggleShiftSelected} absence={absenceDe(absencesVisibles, emp.id, d.date)} onRemplir={remplissage && canWrite ? remplirCase : null} glisser={glisserCase} pied={<MarqueCcnt constats={constatsCcntCase.get(cleCaseCcnt(emp.id, d.date))} />} idNom={`${idPl}nom-${emp.id}`} idJour={`${idPl}jour-${d.date}`} libelles={libelles} marques={marquesPub}/>
                     </div>
                   );

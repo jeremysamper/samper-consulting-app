@@ -35,7 +35,7 @@
   justify-content: center;
   padding: 2px;
   border-radius: 6px;
-  background: var(--ton-doux);
+  background: var(--selection);
   color: var(--text2);
   font-size: var(--t1);
   line-height: 1.15;
@@ -65,14 +65,14 @@
 }
 .rt-table[data-etat="libre"] { border-color: var(--text2); background: var(--surface); cursor: pointer; }
 .rt-table[data-etat="choisie"] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); cursor: pointer; }
-.rt-table[data-etat="prise"] { border-color: transparent; background: var(--ton-doux); }
+.rt-table[data-etat="prise"] { border-color: transparent; background: var(--selection); }
 button.rt-table:active { scale: 0.95; }
 /* Cible de 44 px au doigt pour une petite table (place de bar) : la zone
    touchée déborde sans rien dessiner. */
 button.rt-table::before { content: ''; position: absolute; inset: min(0px, calc((100% - 44px) / 2)); }
 /* Pas de numéro (les clients s'en moquent) : la table choisie porte une coche. */
 .rt-table-coche { position: relative; pointer-events: none; }
-.rt-chaise { position: absolute; border-radius: var(--r-rond); background: var(--ton-doux); pointer-events: none; transition: background-color var(--mvt-1) ease; }
+.rt-chaise { position: absolute; border-radius: var(--r-rond); background: var(--selection); pointer-events: none; transition: background-color var(--mvt-1) ease; }
 .rt-table[data-etat="libre"] .rt-chaise { background: var(--champ-bord); }
 .rt-table[data-etat="choisie"] .rt-chaise { background: var(--accent); }
 @media (hover: hover) {
@@ -105,7 +105,7 @@ button.rt-table::before { content: ''; position: absolute; inset: min(0px, calc(
 .rt-legende i { display: inline-block; width: 14px; height: 14px; border-width: 1.5px; border-style: solid; border-radius: 4px; }
 .rt-legende i[data-etat="libre"] { border-color: var(--text2); background: var(--surface); }
 .rt-legende i[data-etat="choisie"] { border-color: var(--accent); background: var(--accent); }
-.rt-legende i[data-etat="prise"] { border-color: transparent; background: var(--ton-doux); }
+.rt-legende i[data-etat="prise"] { border-color: transparent; background: var(--selection); }
 .rt-legende i[data-etat="vitre"] { height: 6px; border-width: 0; border-radius: 2px; background: var(--vitre); }
 
 /* ── Coordonnées et fin ── */

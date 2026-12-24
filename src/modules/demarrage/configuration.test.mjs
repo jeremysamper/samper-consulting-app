@@ -152,12 +152,11 @@ test('conflit : l\'empreinte bouge quand un autre poste enregistre', () => {
 });
 
 test('aperçu des changements : entrées, sorties, dernier accès', () => {
-  const avant = { groupes: accorderGroupes(null, ['cartes', 'mep']), actif: false };
-  const apres = { groupes: accorderGroupes(null, ['cartes', 'caisse']), actif: true };
+  const avant = { groupes: accorderGroupes(null, ['cartes', 'mep']) };
+  const apres = { groupes: accorderGroupes(null, ['cartes', 'caisse']) };
   const r = changements({ avant, apres, activationProposee: { ajouts: ['spa'] }, peutActiver: false });
   assert.deepEqual(r.perdus, ['mep']);
   assert.ok(r.lignes.some((l) => l.type === 'demande') && !r.lignes.some((l) => l.type === 'activation'));
-  assert.ok(r.lignes.some((l) => l.type === 'presentation' && l.actif));
 });
 
 test('TVA : référentiel daté, inconnu jamais nul, aucun report entre pays', () => {

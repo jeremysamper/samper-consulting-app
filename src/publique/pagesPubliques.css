@@ -20,7 +20,7 @@
   --surface: #ffffff;
   --zone: #ffffff;
   --zone-demi: #f1f3f5;
-  --ton-doux: #dae1e6;
+  --ton-doux: #f1f4f6;
   --selection: #dae1e6;
   --damier: #e0e4e7;
   --piste: #eef1f4;
@@ -75,7 +75,7 @@
   --surface: #212529;
   --zone: #212529;
   --zone-demi: #1c1f23;
-  --ton-doux: #30363b;
+  --ton-doux: #282d31;
   --selection: #30363b;
   --damier: #2a2f34;
   --piste: #2c3136;
@@ -147,8 +147,8 @@ body { margin: 0; overflow-x: clip; background: var(--bg); }
 
 /* Une rangée posée sur la page, un bandeau, une ligne de liste. */
 .pub-rang, .pub-bande, .pub-liste > * { min-width: 0; padding-inline: var(--bord); }
-.pub-bande { --case-fond: var(--ton-doux); padding-block: 24px; background: var(--zone); }
-.pub-bande--doux { --case-fond: var(--zone); background: var(--ton-doux); }
+.pub-bande { --case-fond: var(--selection); padding-block: 24px; background: var(--zone); }
+.pub-bande--doux { background: var(--ton-doux); }
 .pub-bande--ciel { padding-block: 14px; background: var(--carte-ciel); color: var(--carte-ciel-texte); }
 .pub-bande--danger { padding-block: 14px; background: var(--danger-bg); color: var(--danger-text); }
 /* Le damier garde ses deux tons sur le bandeau doux. */
@@ -216,7 +216,7 @@ button.pub-mot::after { content: ''; position: absolute; inset: 0 -10px; }
   padding: 8px 6px;
   border: 0;
   border-radius: 0;
-  background: var(--case-fond, var(--ton-doux));
+  background: var(--case-fond, var(--selection));
   color: var(--text);
   font-size: var(--t3);
   font-weight: var(--g2);
@@ -335,11 +335,11 @@ textarea.pub-champ { min-height: 92px; resize: vertical; }
 .pub-piege { position: absolute; left: -10000px; top: auto; width: 1px; height: 1px; overflow: hidden; }
 
 /* ── Listes : une ligne sur deux ── */
-.pub-liste > * { --case-fond: var(--ton-doux); background: var(--zone); }
-.pub-liste > :nth-child(even) { --case-fond: var(--zone); background: var(--ton-doux); }
+.pub-liste > * { --case-fond: var(--selection); background: var(--zone); }
+.pub-liste > :nth-child(even) { background: var(--ton-doux); }
 /* La liste qui suit un bandeau blanc commence par l'autre ton. */
-.pub-liste--suite > :nth-child(odd) { --case-fond: var(--zone); background: var(--ton-doux); }
-.pub-liste--suite > :nth-child(even) { --case-fond: var(--ton-doux); background: var(--zone); }
+.pub-liste--suite > :nth-child(odd) { background: var(--ton-doux); }
+.pub-liste--suite > :nth-child(even) { background: var(--zone); }
 .pub-ligne { display: flex; align-items: center; justify-content: space-between; gap: 4px 16px; min-height: 58px; padding-block: 9px; }
 .pub-ligne-corps { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .pub-ligne-titre { display: block; font-weight: var(--g3); line-height: 1.35; }
@@ -357,7 +357,7 @@ button.pub-ligne > svg { flex: none; color: var(--text2); }
 
 /* ── Moins, nombre, plus ── */
 .pub-pas { display: flex; flex: none; align-items: center; }
-.pub-pas > button { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 0; background: var(--case-fond, var(--ton-doux)); color: var(--text); cursor: pointer; transition: background-color var(--mvt-1) ease, scale var(--mvt-1) var(--courbe-ressort); }
+.pub-pas > button { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 0; background: var(--case-fond, var(--selection)); color: var(--text); cursor: pointer; transition: background-color var(--mvt-1) ease, scale var(--mvt-1) var(--courbe-ressort); }
 .pub-pas > button:active:not(:disabled) { scale: 0.92; }
 .pub-pas > button:disabled { color: var(--text3); opacity: 0.65; cursor: default; }
 .pub-pas > span { min-width: 40px; font-size: var(--t3); font-weight: var(--g3); text-align: center; font-variant-numeric: tabular-nums; }
@@ -404,7 +404,7 @@ button.pub-ligne > svg { flex: none; color: var(--text2); }
 .pub-coche path { stroke-dasharray: 1; animation: pub-trace var(--mvt-3) var(--courbe) 120ms backwards; }
 
 /* ── Attente : des cases vides qui respirent ── */
-.pub-attente { min-height: 54px; background: var(--case-fond, var(--ton-doux)); animation: pub-respire 1.3s ease-in-out infinite; }
+.pub-attente { min-height: 54px; background: var(--case-fond, var(--selection)); animation: pub-respire 1.3s ease-in-out infinite; }
 .pub-roue { flex: none; width: 16px; height: 16px; border-width: 2px; border-style: solid; border-color: currentColor; border-top-color: transparent; border-radius: 50%; animation: pub-tourne 0.7s linear infinite; }
 
 /* ── Pied de page ── */

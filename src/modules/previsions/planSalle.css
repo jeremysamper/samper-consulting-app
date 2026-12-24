@@ -10,7 +10,7 @@
 
 .plan-corps { min-width: 0; margin-inline: calc(-1 * var(--debord, 0px)); }
 .plan-corps[data-colonnes="2"] { display: grid; grid-template-columns: minmax(0, 1fr) clamp(300px, 31%, 380px); align-items: stretch; }
-.plan-sol { position: relative; box-sizing: border-box; min-width: 0; padding: 4px max(14px, var(--debord, 14px)) 14px; background: var(--ton-doux); }
+.plan-sol { position: relative; box-sizing: border-box; min-width: 0; padding: 4px max(14px, var(--debord, 14px)) 14px; background: var(--selection); }
 .plan-corps[data-colonnes="2"] > .plan-sol { padding-right: 14px; }
 .plan-cote { position: relative; min-width: 0; min-height: 320px; background: var(--zone); }
 .plan-liste { box-sizing: border-box; min-width: 0; padding-bottom: 12px; background: var(--zone); overflow-y: auto; --cote: 20px; }

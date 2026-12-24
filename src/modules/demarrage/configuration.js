@@ -293,7 +293,6 @@ export function brouillonNeuf({ etablissement, configuration = null, fiscalite =
     choix: garde.choix || {},
     groupes: null,
     depart: garde.depart || null,
-    presentation: neuf ? 'espaces' : null, // null : ne change pas
     fiscalite: fiscalite || garde.fiscalite || null,
   };
 }
@@ -328,7 +327,7 @@ export function allerA(b, etape, { depuisRecap = false } = {}) {
 export function empreinte({ menu, etablissement }) {
   const e = menu?.espaces || {};
   return JSON.stringify([
-    menu?.configuration || null, e.liste || [], e.horsMenu || [], e.depart || null, e.actif === true,
+    menu?.configuration || null, e.liste || [], e.horsMenu || [], e.depart || null,
     [...(etablissement?.modulesActifs || ['*'])].sort(), etablissement?.nom || '', etablissement?.type || '',
   ]);
 }
@@ -344,7 +343,6 @@ export function changements({ avant, apres, activationProposee, peutActiver }) {
     if (entres.length || sortis.length) lignes.push({ type: 'espace', id, entres, sortis });
   });
   if (activationProposee.ajouts.length) lignes.push({ type: peutActiver ? 'activation' : 'demande', modules: activationProposee.ajouts });
-  if (avant.actif !== apres.actif) lignes.push({ type: 'presentation', actif: apres.actif });
   const perdus = dernierAccesRetire(avant.groupes, apres.groupes);
   return { lignes, perdus };
 }

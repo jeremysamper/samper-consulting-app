@@ -33,7 +33,7 @@ export default function AccueilEspace({ espace, user, etablissement, setPage }) 
   const tete = (gestes = null) => (
     <>
       <header className="esp-tete">
-        <h2 className="esp-titre">{ACCUEIL_ESPACE[espace]}</h2>
+        <h2 className="esp-titre">{ici.accueil || ACCUEIL_ESPACE[espace]}</h2>
         {gestes}
       </header>
       <CarteDemarrage etat={miseEnRoute} onContinuer={() => setPage('demarrage')} />

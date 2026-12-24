@@ -11,16 +11,15 @@ import { Ligne, ui } from './reglagesUi.jsx';
 // notification touchée gardent leur page.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export default function SectionDemarrage({ user, permissions, etablissement, shellMode = 'ordinateur' }) {
+export default function SectionDemarrage({ user, permissions, etablissement }) {
   const prefs = usePreferences();
   const pages = navItems.filter((item) => (
     peutOuvrirPage(item.id, user, permissions) && isPageActiveForEtab(etablissement, item.id)
   ));
   const options = [
     { id: 'derniere', label: 'Dernière page ouverte' },
-    // La page d'accueil à gros boutons n'existe plus qu'au téléphone : la
-    // tablette porte la barre latérale de tous les modules (26.11.2026).
-    ...(shellMode === 'telephone' ? [{ id: 'accueil', label: "Page d'accueil" }] : []),
+    // L'accueil de l'espace de départ de la personne (useEspaces).
+    { id: 'accueil', label: "Page d'accueil" },
     ...pages.map((item) => ({ id: item.id, label: item.label })),
   ];
   // Une page choisie qui n'est plus ouverte à la personne (droit retiré,

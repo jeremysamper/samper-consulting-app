@@ -24,14 +24,18 @@ import { zurichDateHeure } from '../../../utils/zurichTime.js';
 import { Ligne, ui } from './reglagesUi.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Section « Tablette partagée » (Cet appareil), pour le consultant et les
-// patrons : verrouiller cette tablette pour 30 jours, la renouveler, la
-// renommer, la révoquer, choisir les comptes qu'elle affiche ; les autres
-// tablettes de la maison ; les codes PIN de l'équipe, proposés pour qui la
-// base laisse inviter (peut_inviter). Verrouiller, renouveler, révoquer et
-// créer un code : le consultant avec la double authentification, le patron
-// connecté par mot de passe (gestesPermis). En session PIN, ces gestes ne
-// sont pas proposés (la base répond SESSION_PIN) ; une ligne dit pourquoi.
+// Section « Connexion de l'établissement » (Établissement et équipe, « Tablette
+// partagée » jusqu'au 24.12.2026), pour le consultant et les patrons : ouvrir
+// sur cet appareil, pour 30 jours, la connexion de l'équipe que propose
+// l'onglet Établissement de la page de connexion ; la renouveler, renommer
+// l'appareil, la fermer, choisir les comptes affichés ; les autres appareils de
+// la maison ; les codes PIN de l'équipe, proposés pour qui la base laisse
+// inviter (peut_inviter). Ouvrir, renouveler, fermer et créer un code : le
+// consultant avec la double authentification, le patron connecté par mot de
+// passe (gestesPermis). En base et dans postePartage.js, l'appareil ouvert
+// s'appelle un poste ; l'ouvrir se dit verrouiller, le fermer révoquer. En
+// session PIN, ces gestes ne sont pas proposés (la base répond SESSION_PIN) ;
+// une ligne dit pourquoi.
 // Contrat : § 5 du document d'architecture du mode PIN (10.12.2026) et ses
 // précisions (11.12.2026). La base refuse d'elle-même ce que l'écran ne
 // propose pas. Une fenêtre se ferme toujours, même pendant une écriture :
@@ -48,10 +52,10 @@ function nomPersonne(p) {
 }
 
 function etatPoste(p) {
-  if (p.revoque_le) return { texte: 'Révoquée le', valeur: jour(p.revoque_le) };
+  if (p.revoque_le) return { texte: 'Fermée le', valeur: jour(p.revoque_le) };
   const fin = Date.parse(p.expire_le);
   if (Number.isFinite(fin) && fin <= Date.now()) return { texte: 'Échue le', valeur: jour(p.expire_le) };
-  return { texte: "Verrouillée jusqu'au", valeur: jour(p.expire_le) };
+  return { texte: "Ouverte jusqu'au", valeur: jour(p.expire_le) };
 }
 
 // Vrai tant que la fenêtre est montée : une écriture finie après sa fermeture
@@ -137,7 +141,7 @@ export default function SectionTablettePartagee({ user, etablissement }) {
     if (!permis) { refuserGeste(); return; }
     try {
       const fin = await renouvelerPoste(p.id);
-      notify(fin ? 'Verrouillage renouvelé pour 30 jours.' : 'Verrouillage renouvelé.', 'success');
+      notify(fin ? 'Connexion renouvelée pour 30 jours.' : 'Connexion renouvelée.', 'success');
       charger();
     } catch (err) {
       notify(messageRpcPin(err, user?.role), 'error');
@@ -149,15 +153,15 @@ export default function SectionTablettePartagee({ user, etablissement }) {
       id={`poste-${p.id}`}
       label="Gérer"
       style={fst.secondaire}
-      titre="Gérer la tablette"
+      titre="Gérer l'appareil"
       sousTitre={<span data-no-translate="">{p.nom || 'Tablette'}</span>}
       sections={[{
         // En session PIN, la base refuse renouveler et révoquer : le menu les retire.
         items: [
-          !sessionPin && { titre: 'Renouveler pour 30 jours', detail: 'Le verrouillage repart de ce jour.', onClick: () => renouveler(p) },
-          { titre: 'Renommer', detail: 'Le nom affiché sur la tablette et dans les réglages.', onClick: () => setFenetre({ type: 'renommer', poste: p }) },
-          { titre: 'Comptes affichés', detail: 'Les prénoms que la tablette propose.', onClick: () => setFenetre({ type: 'comptes', poste: p }) },
-          !sessionPin && { titre: 'Révoquer', detail: 'La tablette revient à la connexion par mot de passe.', danger: true, onClick: () => (permis ? setFenetre({ type: 'revoquer', poste: p }) : refuserGeste()) },
+          !sessionPin && { titre: 'Renouveler pour 30 jours', detail: "Les 30 jours repartent d'aujourd'hui.", onClick: () => renouveler(p) },
+          { titre: 'Renommer', detail: 'Le nom affiché à la connexion et dans les réglages.', onClick: () => setFenetre({ type: 'renommer', poste: p }) },
+          { titre: 'Comptes affichés', detail: 'Les prénoms proposés sur cet appareil.', onClick: () => setFenetre({ type: 'comptes', poste: p }) },
+          !sessionPin && { titre: 'Fermer la connexion', detail: "L'appareil revient à la connexion par mot de passe.", danger: true, onClick: () => (permis ? setFenetre({ type: 'revoquer', poste: p }) : refuserGeste()) },
         ].filter(Boolean),
       }]}
     />
@@ -179,15 +183,15 @@ export default function SectionTablettePartagee({ user, etablissement }) {
       <div style={ui.liste}>
       {erreur && <p className="phrase" data-ton="danger" role="alert">{erreur}</p>}
 
-      {/* Cette tablette */}
+      {/* Cet appareil */}
       {poste ? (
         <Ligne
-          titre="Tablette verrouillée"
+          titre="Connexion ouverte sur cet appareil"
           aide={(
             <>
               <span data-no-translate="">{posteLocal?.nom || poste.nom || 'Tablette'}</span>
               <br />
-              <Valeur {...(posteLocal ? etatPoste(posteLocal) : { texte: "Verrouillée jusqu'au", valeur: jour(poste.expireLe) })} />
+              <Valeur {...(posteLocal ? etatPoste(posteLocal) : { texte: "Ouverte jusqu'au", valeur: jour(poste.expireLe) })} />
             </>
           )}
         >
@@ -196,18 +200,18 @@ export default function SectionTablettePartagee({ user, etablissement }) {
       ) : sessionPin ? null : (
         <Ligne
           colonne
-          titre="Verrouiller cette tablette"
-          aide="Affiche les prénoms de l'équipe pendant 30 jours. Chacun entre avec son code à 4 chiffres."
+          titre="Ouvrir sur cet appareil"
+          aide="L'équipe se connecte ici pendant 30 jours. Chacun choisit son prénom, puis saisit son code à 4 chiffres."
         >
           {niveau === null ? null : permis ? (
             <form
               style={s.formulaire}
               onSubmit={(e) => { e.preventDefault(); setFenetre({ type: 'verrouiller' }); }}
             >
-              <label style={fst.label} htmlFor="tablette-nom">Nom de la tablette</label>
+              <label style={fst.label} htmlFor="tablette-nom">Nom de l&apos;appareil</label>
               <div style={s.rangee}>
                 <Input id="tablette-nom" value={nom} onChange={(e) => setNom(e.target.value.slice(0, 60))} placeholder="Tablette cuisine" style={{ flex: '1 1 220px', minHeight: 44, fontSize: 'var(--t2)' }} />
-                <Btn type="submit" variant="primary" style={ui.btn44}>Verrouiller pour 30 jours</Btn>
+                <Btn type="submit" variant="primary" style={ui.btn44}>Ouvrir la connexion</Btn>
               </div>
             </form>
           ) : ligneGesteRefuse}
@@ -216,14 +220,14 @@ export default function SectionTablettePartagee({ user, etablissement }) {
 
       {sessionPin && (
         <div style={{ ...ui.aide, padding: '12px 0' }}>
-          Connectez-vous avec votre mot de passe pour gérer les codes et les tablettes.
+          Connectez-vous avec votre mot de passe pour gérer les codes et les appareils.
         </div>
       )}
       </div>
 
-      {/* Autres tablettes de la maison */}
+      {/* Autres appareils de la maison */}
       {autresPostes.length > 0 && (
-        <GroupeListe titre="Tablettes de la maison">
+        <GroupeListe titre="Autres appareils de la maison">
           {autresPostes.map((p) => (
             <Rangee key={p.id} brut titre={p.nom || 'Tablette'} detail={<Valeur {...etatPoste(p)} />} geste={gerer(p)} />
           ))}
@@ -279,7 +283,7 @@ export default function SectionTablettePartagee({ user, etablissement }) {
   );
 }
 
-// Verrouiller : en cas de réussite, la session se ferme et la tablette passe à
+// Ouvrir : en cas de réussite, la session se ferme et l'appareil passe à
 // la liste des prénoms ; la fenêtre disparaît avec l'écran.
 function FenetreVerrouiller({ etabId, nom, role, onClose }) {
   const ouvert = useOuvert();
@@ -297,19 +301,19 @@ function FenetreVerrouiller({ etabId, nom, role, onClose }) {
   return (
     <Fenetre
       id="tablette-verrouiller"
-      titre="Verrouiller cette tablette ?"
+      titre="Ouvrir la connexion de l'établissement ?"
       onClose={onClose}
       pied={(
         <>
           <Btn onClick={onClose}>{enCours ? 'Fermer' : 'Annuler'}</Btn>
-          <Btn variant="primary" disabled={enCours} onClick={verrouiller}>{enCours ? 'Verrouillage…' : 'Verrouiller'}</Btn>
+          <Btn variant="primary" disabled={enCours} onClick={verrouiller}>{enCours ? 'Ouverture…' : 'Ouvrir'}</Btn>
         </>
       )}
     >
       <div style={s.texte}>
-        <span>Nom de la tablette :</span> <span data-no-translate="">{nom.trim() || 'Tablette'}</span>
+        <span>Nom de l&apos;appareil :</span> <span data-no-translate="">{nom.trim() || 'Tablette'}</span>
       </div>
-      <div style={fst.remarque}>Votre session se ferme. La tablette affiche ensuite la liste des prénoms pendant 30 jours.</div>
+      <div style={fst.remarque}>Votre session se ferme. L&apos;appareil affiche ensuite les prénoms de l&apos;équipe pendant 30 jours.</div>
     </Fenetre>
   );
 }
@@ -322,7 +326,7 @@ function FenetreRevoquer({ poste, role, onClose, onFait }) {
     setEnCours(true);
     try {
       await revoquerPoste(poste.id);
-      notify('Tablette révoquée.', 'success');
+      notify('Connexion fermée.', 'success');
       onFait();
       if (ouvert.current) onClose();
     } catch (err) {
@@ -333,13 +337,13 @@ function FenetreRevoquer({ poste, role, onClose, onFait }) {
   return (
     <Fenetre
       id="tablette-revoquer"
-      titre="Révoquer cette tablette ?"
+      titre="Fermer la connexion de l'établissement ?"
       sousTitre={<span data-no-translate="">{poste.nom || 'Tablette'}</span>}
       onClose={onClose}
       pied={(
         <>
           <Btn onClick={onClose}>{enCours ? 'Fermer' : 'Annuler'}</Btn>
-          <Btn variant="danger" disabled={enCours} onClick={revoquer}>{enCours ? 'Révocation…' : 'Révoquer'}</Btn>
+          <Btn variant="danger" disabled={enCours} onClick={revoquer}>{enCours ? 'Fermeture…' : 'Fermer la connexion'}</Btn>
         </>
       )}
     >
@@ -360,7 +364,7 @@ function FenetreRenommer({ poste, onClose, onFait }) {
     setEnCours(true);
     try {
       await renommerPoste(poste.id, nom);
-      notify('Tablette renommée.', 'success');
+      notify('Appareil renommé.', 'success');
       onFait();
       if (ouvert.current) onClose();
     } catch (err) {
@@ -371,7 +375,7 @@ function FenetreRenommer({ poste, onClose, onFait }) {
   return (
     <Fenetre
       id="tablette-renommer"
-      titre="Renommer la tablette"
+      titre="Renommer l'appareil"
       sousTitre={<span data-no-translate="">{poste.nom || 'Tablette'}</span>}
       onClose={onClose}
       pied={(
@@ -382,14 +386,14 @@ function FenetreRenommer({ poste, onClose, onFait }) {
       )}
     >
       <form id="tablette-renommer-form" style={s.formulaire} onSubmit={enregistrer}>
-        <label style={fst.label} htmlFor="tablette-renommer-nom">Nom de la tablette</label>
+        <label style={fst.label} htmlFor="tablette-renommer-nom">Nom de l&apos;appareil</label>
         <Input id="tablette-renommer-nom" value={nom} onChange={(e) => setNom(e.target.value.slice(0, 60))} placeholder="Tablette cuisine" style={{ minHeight: 44, fontSize: 'var(--t2)' }} />
       </form>
     </Fenetre>
   );
 }
 
-// Comptes affichés sur une tablette : « Tout le monde » par défaut (null), ou
+// Comptes affichés sur un appareil : « Tout le monde » par défaut (null), ou
 // une liste choisie. La base ferme aussi l'entrée aux comptes non choisis.
 function FenetreComptes({ poste, equipe, pinDe, onClose, onFait }) {
   const ouvert = useOuvert();

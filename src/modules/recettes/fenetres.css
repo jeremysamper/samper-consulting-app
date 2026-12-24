@@ -31,7 +31,7 @@
 
 /* ── Importer des fiches ─────────────────────────────────────────────────── */
 /* Déposer ne sert qu'à la souris ; au doigt, le bouton du pied suffit. */
-.dep-zone { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 148px; margin-inline: -18px; padding: 20px 18px; box-sizing: border-box; background: var(--ton-doux); color: var(--text2); font-size: var(--t2); line-height: 1.45; text-align: center; }
+.dep-zone { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 148px; margin-inline: -18px; padding: 20px 18px; box-sizing: border-box; background: var(--selection); color: var(--text2); font-size: var(--t2); line-height: 1.45; text-align: center; }
 .dep-zone > strong { color: var(--text); font-size: var(--t3); font-weight: var(--g3); }
 .dep-zone[data-survol] { background: var(--carte-ciel); }
 @media (hover: none) { .dep-zone { display: none; } }

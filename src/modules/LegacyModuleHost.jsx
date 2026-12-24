@@ -7,7 +7,6 @@ import { PageActive } from '../components/parcours/pageActive.js';
 import { getPermissionsForRole } from '../data/demoData.js';
 import { messageErreur } from '../utils/messageErreur.js';
 import { espaceDeLaPage } from '../utils/espaces.js';
-import { espacesActifsPour, pageAccueilDe } from '../services/espacesActifs.js';
 import { Btn } from '../components/ui/index.jsx';
 
 // Loaders nommés : partagés entre lazy() et le préchargement idle ci-dessous.
@@ -64,9 +63,6 @@ const loadActivites = () => import('./activites/Activites.jsx');
 const loadPassations = () => import('./passations/Passations.jsx');
 const loadRepas = () => import('./repas/Repas.jsx');
 const loadTechnique = () => import('./technique/Technique.jsx');
-// Page d'accueil de la coque tactile (gros boutons) ; sur ordinateur, la même
-// page affiche le tableau de bord.
-const loadAccueilTactile = () => import('../layouts/AccueilTactile.jsx');
 // Accueil d'un des quatre espaces (utils/espaces.js), page `espace_<id>`.
 const loadAccueilEspace = () => import('./espaces/AccueilEspace.jsx');
 
@@ -111,7 +107,6 @@ const Activites = lazy(loadActivites);
 const Passations = lazy(loadPassations);
 const Repas = lazy(loadRepas);
 const Technique = lazy(loadTechnique);
-const AccueilTactile = lazy(loadAccueilTactile);
 const AccueilEspace = lazy(loadAccueilEspace);
 
 // Modules du quotidien, préchargés en idle après le login pour que la première
@@ -210,13 +205,10 @@ export default function LegacyModuleHost({
     // Accueil d'un établissement sans tableau de bord (spa) : App redirige
     // aussitôt vers sa page d'accueil, rien à afficher d'ici là.
     if (normalizePage(page) === 'dashboard') return null;
-    return <ModuleInactif page={page} etablissement={etablissement} user={user} setPage={setPage} shellMode={shellMode} />;
+    return <ModuleInactif page={page} etablissement={etablissement} user={user} setPage={setPage} />;
   }
 
-  // Accueil d'un espace. Établissement sans espaces, ou pas encore su : rien, la
-  // coque remplace la page.
   if (espaceDeLaPage(page)) {
-    if (!espacesActifsPour(etablissement?.id)) return null;
     return wrap('Accueil', <AccueilEspace espace={espaceDeLaPage(page)} user={user} etablissement={etablissement} permissions={permissions} setPage={setPage} />);
   }
 
@@ -224,16 +216,9 @@ export default function LegacyModuleHost({
     case 'dashboard':
       return wrap('Tableau de bord', <TableauDeBord user={user} etablissement={etablissement} setPage={setPage} />);
     case 'accueil':
-      // Ordinateur : le tableau de bord, sans redirection (un iPad qui passe
-      // du tactile au clavier ne rejoue rien). Spa sur ordinateur : App.jsx
-      // redirige vers sa page d'accueil, rien à afficher d'ici là.
-      // Téléphone et tablette : la grille des modules à gros boutons. La
-      // tablette y arrive par le bouton Accueil ; sa page d'accueil après la
-      // connexion reste le tableau de bord (pageAccueil).
-      if (espacesActifsPour(etablissement?.id)) return null;
-      if (shellMode !== 'ordinateur') return wrap('Accueil', <AccueilTactile />);
-      if (!isPageActiveForEtab(etablissement, 'dashboard')) return null;
-      return wrap('Tableau de bord', <TableauDeBord user={user} etablissement={etablissement} setPage={setPage} />);
+      // La coque la remplace aussitôt par l'accueil de l'espace de départ
+      // (useEspaces, repli).
+      return null;
     case 'planning': {
       const PlanningComponent = Planning;
       return peutOuvrirPage('planning', user, permissions)
@@ -504,9 +489,9 @@ function AccessDenied() {
   );
 }
 
-function ModuleInactif({ page, etablissement, user, setPage, shellMode }) {
+function ModuleInactif({ page, etablissement, user, setPage }) {
   const canGoHome = typeof setPage === 'function';
-  const retourAccueil = () => setPage(pageAccueilDe(etablissement, getPermissionsForRole(user.role), shellMode));
+  const retourAccueil = () => setPage('accueil');
   // Module mis de côté (moduleConfig.modulesEnPause) : pas d'invitation à
   // l'activer, il n'est proposé nulle part pour l'instant.
   // Le nom du module est déjà dans la barre du haut : pas de titre répété ici.

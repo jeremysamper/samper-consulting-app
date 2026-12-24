@@ -8,7 +8,7 @@ import { useShell } from '../../../layouts/ShellContext.js';
 // l'établissement. Les gestes sont ceux de la coque (AppLayout, par
 // ShellContext), les mêmes écritures qu'avant : changer ou retirer le logo,
 // comme le menu du logo de la barre latérale (mêmes limites : une image,
-// 500 Ko au plus). L'ordre du menu a sa propre section (SectionMenu.jsx).
+// 500 Ko au plus). L'ordre du menu a sa propre section (SectionMenuEspaces.jsx).
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function SectionLogo() {

@@ -26,10 +26,10 @@ export const activable = (agir) => ({
   },
 });
 
-// Case de la grille : les horaires du jour écrits en clair, un point de couleur
-// (midi, soir), les heures, puis le type, la durée et le poste. Ni fond ni
-// cadre : la case est celle de la ligne (planning.css). En mode remplissage, toucher la case pose le
-// modèle choisi au lieu d'ouvrir la saisie.
+// Case de la grille : un bloc par horaire, au fond de son moment (midi, soir,
+// longue, continue), les heures en grand, puis le type, la durée et le poste
+// (planning.css). Une case sans bloc est un jour de repos. En mode remplissage,
+// toucher la case pose le modèle choisi au lieu d'ouvrir la saisie.
 //
 // glisser (useGlisserHoraires, null quand le glisser n'est pas permis) : un
 // horaire s'attrape à la souris ou par appui long ; il ne sélectionne pas de
@@ -104,6 +104,7 @@ const ShiftCell = ({ userId, date, getShiftsDay, canWrite, openAddPrefill, openE
             className="pg-horaire"
             data-choisi={selected ? '' : undefined}
             style={{
+              '--bloc': t.bloc, '--teinte': t.teinte,
               cursor: attrapable ? 'grab' : 'pointer',
               ...(attrapable ? pls.horaireAttrapable : null), ...(origine ? pls.horaireOrigine : null), ...(souleve ? pls.horaireSouleve : null),
             }}
@@ -111,12 +112,10 @@ const ShiftCell = ({ userId, date, getShiftsDay, canWrite, openAddPrefill, openE
             {...(attrapable ? { 'data-planning-horaire': shift.id, onPointerDown: (e) => glisser.surPointerDown(e, shift), onContextMenu: (e) => e.preventDefault() } : null)}
             {...(modifiable ? { ...activable(onClick), 'aria-labelledby': `${libelles.modifier} ${contexte} shift-h-${shift.id} shift-t-${shift.id}${nomMarque}` } : null)}
           >
-            {selectionMode
-              ? <input type="checkbox" checked={!!selected} onChange={() => toggleShiftSelected?.(shift.id)} onClick={(e) => e.stopPropagation()} aria-labelledby={`${libelles.selection} ${contexte} shift-h-${shift.id}${nomMarque}`} />
-              : <span className="pg-point" style={{ color: t.teinte }} aria-hidden="true" />}
+            {selectionMode && <input type="checkbox" checked={!!selected} onChange={() => toggleShiftSelected?.(shift.id)} onClick={(e) => e.stopPropagation()} aria-labelledby={`${libelles.selection} ${contexte} shift-h-${shift.id}${nomMarque}`} />}
             <span id={`shift-h-${shift.id}`} className="pg-heures">{shift.debut}-{shift.fin}{marque && <PointChangement type={marque} style={{ marginLeft: 6, verticalAlign: 'middle' }} />}{aVerifier(shift) && <PointAVerifier style={{ marginLeft: 6, verticalAlign: 'middle' }} />}</span>
             <span className="pg-detail">
-              <span id={`shift-t-${shift.id}`} data-en-poste={enPoste ? '' : undefined}>{t.label}{etat ? `, ${etat}` : ''}</span>
+              <span id={`shift-t-${shift.id}`} className="pg-type" data-en-poste={enPoste ? '' : undefined}>{t.label}{etat ? `, ${etat}` : ''}</span>
               {heures > 0 && <>, <span className="pg-duree" data-no-translate>{formatDuree(heures)}</span></>}
               {shift.poste && <>, <span>{shift.poste}</span></>}
             </span>

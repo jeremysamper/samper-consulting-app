@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ESPACES, IDS_ESPACES, MODULES_GLOBAUX, REPARTITION, basculeEspaces, configEspacesDepuisEdition, construireEspaces, destinations,
+  ESPACES, IDS_ESPACES, MODULES_GLOBAUX, REPARTITION, configEspacesDepuisEdition, construireEspaces, destinations,
   dernierAccesRetire, emplacements, espaceDeDepart, espaceDePage, espacesParDefaut, idPageEspace, ecrireEspaces, groupesEspaces,
   decouperEntrees, deplacerDansEspaces, entreeOuverte, lireEspaces, pageDeRepli, permutationsEspaces, resoudreEspaces, visibleDepuisEspaces,
 } from './espaces.js';
@@ -173,22 +173,37 @@ test('priorité : personne, puis maison, puis défaut', () => {
   assert.deepEqual(cuisine(resoudreEspaces({ maison, perso: null, persoV2 })).slice(0, 2), ['mep', 'pertes']);
 });
 
-test('bascule par établissement : éteinte sans réglage, réversible, rien n est perdu', () => {
-  assert.equal(basculeEspaces(null), false);
-  assert.equal(basculeEspaces({}), false);
-  assert.equal(basculeEspaces({ v: 2, categories: [] }), false);
+test('écriture : l ancien menu et les clés inconnues restent, une part à la fois', () => {
   const v2 = { v: 2, categories: [{ id: 'cuisine', label: 'Cuisine', modules: ['mep'] }], inconnu: { a: 1 } };
-  const allume = ecrireEspaces(v2, { actif: true, liste: [{ id: 'cuisine', modules: ['mep', 'module_du_futur'], teinte: 'x' }] });
-  assert.equal(basculeEspaces(allume), true);
-  assert.deepEqual(allume.categories, v2.categories, "l'ancien menu n'est pas touché");
-  assert.deepEqual(allume.inconnu, { a: 1 }, 'clé inconnue gardée');
-  assert.ok(lireEspaces(allume).liste[0].modules.includes('module_du_futur'), 'module inconnu gardé');
-  const eteint = ecrireEspaces(allume, { actif: false });
-  assert.equal(basculeEspaces(eteint), false);
-  assert.deepEqual(eteint.categories, v2.categories);
-  assert.deepEqual(lireEspaces(eteint).liste, lireEspaces(allume).liste, 'le rangement par espaces attend la prochaine bascule');
-  assert.equal(allume.espaces.v, 3);
-  assert.equal(eteint.espaces.v, 3);
+  const range = ecrireEspaces(v2, { liste: [{ id: 'cuisine', modules: ['mep', 'module_du_futur'], teinte: 'x' }] });
+  assert.deepEqual(range.categories, v2.categories, "l'ancien menu n'est pas touché");
+  assert.deepEqual(range.inconnu, { a: 1 }, 'clé inconnue gardée');
+  assert.ok(lireEspaces(range).liste[0].modules.includes('module_du_futur'), 'module inconnu gardé');
+  const depart = ecrireEspaces(range, { depart: 'salle' });
+  assert.deepEqual(depart.categories, v2.categories);
+  assert.deepEqual(lireEspaces(depart).liste, lireEspaces(range).liste, 'choisir le départ garde le rangement');
+  assert.equal(range.espaces.v, 3);
+  assert.equal(depart.espaces.v, 3);
+});
+
+test('partout : sans réglage, éteints ou allumés avant, les quatre espaces sont là', () => {
+  const liste = items('mep', 'cartes', 'caisse', 'previsions');
+  const ids = (maison) => construireEspaces(liste, resoudreEspaces({ maison }).config).espaces.map((e) => e.id);
+  const attendu = ids(null);
+  assert.ok(attendu.includes('cuisine') && attendu.includes('salle'));
+  [{}, { v: 2, categories: [] }, { espaces: { v: 3, actif: false } }, { espaces: { v: 3, actif: true } }].forEach((m) => assert.deepEqual(ids(m), attendu));
+});
+
+test('spa sans hôtel : son espace porte son nom, il arrive sur ses soins', () => {
+  const spa = construireEspaces(items('spa', 'planning'), espacesParDefaut());
+  const chambres = spa.espaces.find((e) => e.id === 'chambres');
+  assert.deepEqual([chambres.label, chambres.accueil, chambres.icone], ['Spa', 'Vue du spa', 'spa']);
+  assert.equal(pageDeRepli(spa, { role: 'praticien_spa' }), 'spa');
+  const hotel = construireEspaces(items('spa', 'planning', 'hebergement'), espacesParDefaut());
+  const deHotel = hotel.espaces.find((e) => e.id === 'chambres');
+  assert.equal(deHotel.label, 'Chambres');
+  assert.equal(deHotel.icone, undefined);
+  assert.equal(pageDeRepli(hotel, { role: 'praticien_spa' }), 'espace_chambres');
 });
 
 test('lecture prudente : illisible, espace inconnu, doublons', () => {

@@ -15,19 +15,19 @@ const jetons = (selecteur) => {
 const themes = { light: jetons('.soin'), dark: jetons('.soin[data-theme="dark"]') };
 
 test('les fonds du trait d’un choix sont ceux de la feuille', () => {
-  for (const [theme, j] of Object.entries(themes)) assert.deepEqual(FONDS_SOIN[theme], [j['--zone'], j['--ton-doux'], j['--bg']], theme);
+  for (const [theme, j] of Object.entries(themes)) assert.deepEqual(FONDS_SOIN[theme], [j['--zone'], j['--selection'], j['--bg']], theme);
 });
 
 test('la palette du spa se lit : textes à 4,5, trait d’un choix à 3', () => {
   for (const [theme, j] of Object.entries(themes)) {
     const lisible = (encre, fond, seuil) => assert.ok(contraste(j[encre], j[fond]) >= seuil, `${theme} ${encre} sur ${fond} : ${contraste(j[encre], j[fond]).toFixed(2)}`);
-    for (const fond of ['--bg', '--zone', '--ton-doux', '--piste']) {
+    for (const fond of ['--bg', '--zone', '--ton-doux', '--selection', '--piste']) {
       for (const encre of ['--text', '--text2', '--text3']) lisible(encre, fond, 4.5);
       lisible('--accent-encre', fond, 3);
     }
     lisible('--on-accent', '--accent', 4.5);
     lisible('--danger-text', '--danger-bg', 4.5);
-    for (const fond of ['--zone', '--ton-doux']) lisible('--danger-text', fond, 4.5);
+    for (const fond of ['--zone', '--ton-doux', '--selection']) lisible('--danger-text', fond, 4.5);
     lisible('--carte-ciel-texte', '--carte-ciel', 4.5);
   }
 });

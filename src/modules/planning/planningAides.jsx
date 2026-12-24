@@ -25,7 +25,6 @@ export const pctJour = (p) => `${(Math.round(p * 1000) / 10).toLocaleString('fr-
 export function ServiceAPourvoir({ shift, raison, qui, onOuvrir = null, style = null, idJour = null }) {
   const contenu = (
     <>
-      <span className="pg-point" style={{ color: 'var(--warning-strong)' }} aria-hidden="true" />
       <span className="pg-heures" data-no-translate>{shift.debut}-{shift.fin}</span>
       <span className="pg-detail">
         <span>{typeHoraire(shift.typeShift).label}</span>, <span>{raison === 'absence' ? 'absence de' : 'proposé par'}</span> <span data-no-translate>{qui}</span>

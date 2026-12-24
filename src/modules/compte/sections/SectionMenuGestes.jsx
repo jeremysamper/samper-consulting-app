@@ -11,8 +11,8 @@ import { ChoixPilules, Ligne, ui } from './reglagesUi.jsx';
 // Section « Menu et gestes » (Cet appareil).
 //   Présentation : la coque, choisie d'après l'écran (Automatique) ou forcée
 //     (clé sc_shell, lue au chargement par useShellMode : l'app se recharge).
-//   Menu déplié : à l'ordinateur, le même état que le bouton à gauche du titre
-//     et Ctrl + B (la coque le fournit et reste seule à écrire sc_menu_deplie).
+//   Menu déplié : à l'ordinateur, le même état que le bouton de la barre
+//     latérale et Ctrl + B (la coque le fournit et reste seule à écrire sc_menu_deplie).
 //   Geste de retour par le bord : clé sc_edge_swipe, suivie en direct par
 //     EdgeSwipeBack. Proposé sur tablette et téléphone.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -44,7 +44,7 @@ export default function SectionMenuGestes({ shellMode = 'ordinateur' }) {
 
   return (
     <div style={ui.liste}>
-      <Ligne colonne titre="Présentation" aide="« Automatique » suit la taille de l'écran. Ordinateur : menu à gauche. Tablette et téléphone : accueil en tuiles.">
+      <Ligne colonne titre="Présentation" aide="« Automatique » suit la taille de l'écran. Ordinateur et tablette : menu à gauche. Téléphone : espaces en bas de l'écran.">
         <ChoixPilules label="Présentation" valeur={prefs.coque} options={PRESENTATIONS} onChange={(v) => ecrirePreference('coque', v)} />
         {aRecharger && (
           <div style={st.recharger}>

@@ -236,7 +236,8 @@ test('hiérarchie : une entrée par module, ses sections en pilules nommées', (
   assert.equal(new Set(modules.map((e) => e.id)).size, modules.length);
   // Hors modules, une entrée par section.
   const appareil = groupes.find((g) => g.id === 'appareil').entrees;
-  assert.deepEqual(appareil.map((e) => e.id), ['apparence', 'langue', 'demarrage', 'menu_gestes', 'mise_a_jour', 'notifications', 'tablette_partagee']);
+  assert.deepEqual(appareil.map((e) => e.id), ['apparence', 'langue', 'demarrage', 'menu_gestes', 'mise_a_jour', 'notifications']);
+  assert.ok(groupes.find((g) => g.id === 'maison').entrees.some((e) => e.id === 'tablette_partagee'), "la connexion de l'établissement vit avec l'établissement");
   assert.equal(idEntree(SECTIONS.find((s) => s.id === 'spa_emails')), 'module:spa');
   assert.equal(idEntree(SECTIONS.find((s) => s.id === 'roles')), 'roles');
 });

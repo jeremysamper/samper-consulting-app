@@ -6,22 +6,19 @@ import { useMenuConfig } from '../../../hooks/useMenuConfig.js';
 import { applyNavOrder, useNavOrder } from '../../../hooks/useNavOrder.js';
 import { isModuleActiveForEtab, navItems } from '../../moduleConfig.js';
 import {
-  basculeEspaces, configEspacesDepuisEdition, construireEspaces, destinations, ESPACES, groupesEspaces, lireEspaces, MODULES_GLOBAUX, resoudreEspaces, VERSION_ESPACES,
+  configEspacesDepuisEdition, construireEspaces, destinations, ESPACES, groupesEspaces, lireEspaces, MODULES_GLOBAUX, resoudreEspaces, VERSION_ESPACES,
 } from '../../../utils/espaces.js';
 import { ChoixPilules, Ligne, ui } from './reglagesUi.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Ranger les quatre espaces (22.12.2026), dans les établissements qui les ont
-// allumés ; ailleurs, SectionMenu garde l'éditeur des catégories.
+// Ranger les quatre espaces (22.12.2026), sections « Mon menu » et « Menu de
+// l'établissement » des réglages.
 //
 //   personne        ses modules à elle, rangés pour elle seule ici
 //                   (user_settings espaces_perso:<établissement>) ;
 //   établissement   les modules choisis pour la maison, rangés pour l'équipe
 //                   (reglages_maison.menu.espaces). Ce que l'éditeur ne montre
 //                   pas (réservé au consultant, éteint) garde sa place.
-//
-// La bascule est réversible : éteindre les espaces rend l'ancien menu, que rien
-// ici ne modifie ; les rallumer retrouve le rangement.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const CONSULTANT_SEUL = ['faq', 'consultant_tools'];
@@ -97,26 +94,6 @@ export function MenuEspacesPerso({ user, etablissement }) {
       </Ligne>
       <Rangement depart={depart} items={items} onEnregistrer={enregistrer} onRevenir={mienne ? revenir : null} libelleRevenir="Revenir au menu de l'établissement" />
     </div>
-  );
-}
-
-// Allumer ou éteindre les quatre espaces ici. Rendu en tête du menu de
-// l'établissement, dans les deux états.
-export function BasculeEspaces({ user, etablissement }) {
-  const { maisonBrut, enregistrerEspacesMaison } = useMenuConfig({ etabId: etablissement.id, userId: user?.id });
-  const actif = basculeEspaces(maisonBrut);
-  const [enCours, setEnCours] = React.useState(false);
-  const basculer = async (id) => {
-    if (enCours) return;
-    setEnCours(true);
-    try {
-      dire(await enregistrerEspacesMaison({ actif: id === 'espaces' }), id === 'espaces' ? 'Les quatre espaces sont allumés.' : 'Le menu par catégories est de retour.');
-    } finally { setEnCours(false); }
-  };
-  return (
-    <Ligne colonne titre="Présentation de l'app" aide="Cuisine, Salle, Chambres et Administratif. Le retour au menu par catégories reste possible.">
-      <ChoixPilules label="Présentation de l'app" valeur={actif ? 'espaces' : 'categories'} options={[{ id: 'espaces', label: 'Quatre espaces' }, { id: 'categories', label: 'Menu par catégories' }]} onChange={basculer} />
-    </Ligne>
   );
 }
 
