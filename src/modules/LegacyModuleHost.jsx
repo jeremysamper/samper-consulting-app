@@ -516,7 +516,7 @@ function ModuleInactif({ page, etablissement, user, setPage }) {
         <p>
           Ce module n'est pas activé pour {etablissement?.nom || 'cet établissement'}.
           {user.role === 'consultant'
-            ? ' Activez-le dans Réglages, fiche de l\'établissement.'
+            ? ' Activez-le dans Réglages, Comptes, Établissement.'
             : ' Votre consultant peut l\'activer.'}
         </p>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 12 }}>

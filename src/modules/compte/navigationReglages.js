@@ -57,12 +57,8 @@ const PRESENTATION = {
   logo: { alias: ['logo', 'logo de la maison', 'image de la maison'] },
   qr_permanents: { alias: ['qr permanent', 'qr permanents', 'carte digitale', 'qr imprime', 'destination du qr', 'changer la destination', 'passages qr'] },
   notifications: { titre: 'Notifications sur cet appareil', alias: ['notification', 'notifications', 'push'] },
-  parametres: {
-    titre: "Modules de l'établissement", detail: "Établissements, modules activés et noms des modules, pour toute l'équipe",
-    alias: ['parametres', 'modules', "modules de l'etablissement", 'activer un module', 'nom des modules'],
-  },
-  roles: { alias: ['roles', 'acces', 'droits', 'permissions'] },
-  tablette_partagee: { alias: ["connexion de l'etablissement", "compte de l'etablissement", 'connexion etablissement', 'tablette partagee', 'code pin', 'codes pin', 'pin', 'poste partage', 'verrouiller la tablette'] },
+  roles: { entree: 'comptes', onglet: 'Utilisateurs' },
+  parametres: { entree: 'comptes', onglet: 'Établissement' },
   premiere_configuration: { alias: ['mise en route', 'premiere configuration', 'configurer', 'configuration'] },
   taxes_maison: { alias: ['tva', 'taxes', 'taux de tva', 'taxe'] },
   horaires_fermetures: { alias: ['horaires', 'fermetures', 'vacances', 'jours de fermeture'] },
@@ -113,6 +109,10 @@ const PRESENTATION = {
 // ligne, et leurs pilules à l'ouverture.
 const ENTREES = {
   demarrage_gestes: { titre: 'Démarrage, menu et gestes', detail: "La page au lancement, la présentation du menu et le geste de retour" },
+  comptes: {
+    titre: 'Comptes', detail: "Les personnes et l'établissement : accès, identifiants, modules",
+    alias: ['comptes', 'utilisateurs', 'personnes', 'roles', 'acces', 'droits', 'permissions', 'code pin', 'codes pin', 'pin'],
+  },
 };
 
 // Destinations précises : une section ouverte sur un repère, un renvoi vers
@@ -239,6 +239,12 @@ const PRECISES = {
     section: 'apparence', cible: 'contraste', recherche: true,
     titre: 'Contraste', resultat: 'Renforcer le contraste', alias: ['contraste', 'contraste renforce', 'lisibilite'],
   },
+  // La seconde pilule de Comptes, trouvée par ce qu'elle règle.
+  compte_etablissement: {
+    section: 'parametres', recherche: true,
+    titre: "Compte de l'établissement", detail: "Informations, identifiant de connexion, appareils connectés et modules",
+    alias: ['etablissement', 'etablissements', 'parametres', 'modules', "modules de l'etablissement", 'activer un module', 'nom des modules', "connexion de l'etablissement", "compte de l'etablissement", 'identifiant', 'tablette partagee', 'poste partage', 'appareils connectes'],
+  },
   mon_compte_code: {
     section: 'mon_compte', cible: 'code-pointage', recherche: true,
     titre: 'Mon code de pointage', resultat: 'Changer mon code de pointage', detail: 'Le code personnel tapé à la borne',
@@ -285,13 +291,13 @@ export const SUJETS = [
   {
     id: 'equipe', libelle: 'Établissement et équipe',
     alias: ['etablissement', 'equipe', 'etablissement et equipe', 'maison'],
-    exemples: [['Horaires', ['horaires_fermetures', 'planning_modeles']], ['modules', ['parametres']], ['connexion', ['tablette_partagee']], ['rôles', ['roles']], ['planning', ['planning_modeles', 'planning_groupes', 'planning_contrats', 'planning_pointage']], ['points', ['points']], ['reprise', ['reprendre_reglages']]],
+    exemples: [['Horaires', ['horaires_fermetures', 'planning_modeles']], ['comptes', ['comptes']], ['planning', ['planning_modeles', 'planning_groupes', 'planning_contrats', 'planning_pointage']], ['points', ['points']], ['reprise', ['reprendre_reglages']]],
     groupes: [
-      { id: 'maison', libelle: 'Établissement', items: ['premiere_configuration', 'tablette_partagee', 'parametres', 'horaires_fermetures', 'qr_permanents', 'reprendre_reglages'] },
-      { id: 'acces', libelle: 'Équipe et accès', items: ['roles'] },
+      { id: 'maison', libelle: 'Établissement', items: ['comptes', 'premiere_configuration', 'horaires_fermetures', 'qr_permanents', 'reprendre_reglages'] },
       { id: 'planning', libelle: 'Planning', items: ['planning_modeles', 'planning_groupes', 'planning_contrats', 'planning_pointage', 'renvoi_planning_masques'] },
       { id: 'points', libelle: 'Points', items: ['points'] },
     ],
+    recherche: ['compte_etablissement'],
   },
   {
     id: 'salle', libelle: 'Salle et caisse',
@@ -405,7 +411,7 @@ function resoudre(id, ctx, visibles, renvois) {
     const sections = SECTIONS.filter((s) => entreeDe(s.id) === id && visibles.has(s.id));
     if (!sections.length) return null;
     const e = ENTREES[id];
-    return { id, type: 'section', section: sections[0].id, sujet: sujet?.id, groupe: groupe?.id, titre: e.titre, detail: e.detail, portee: sections[0].portee, alias: [], motsCles: sections.map((s) => [s.libelle, s.motsCles].join(' ')).join(' ') };
+    return { id, type: 'section', section: sections[0].id, sujet: sujet?.id, groupe: groupe?.id, titre: e.titre, detail: e.detail, portee: sections[0].portee, alias: e.alias || [], motsCles: sections.map((s) => [s.libelle, s.motsCles].join(' ')).join(' ') };
   }
   if (parId.has(id)) {
     if (!visibles.has(id)) return null;

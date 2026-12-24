@@ -1,7 +1,7 @@
 import { Parametres } from '../../parametres/index.js';
 
-// Section « Paramètres » : l'écran d'origine, tel quel (mêmes props que dans
-// l'espace Compte du 28.10.2026).
-export default function SectionParametres({ user }) {
-  return <Parametres user={user} />;
+// Section « Établissement » de l'entrée Comptes : le compte de chaque
+// établissement (informations, identifiant, appareils connectés, modules).
+export default function SectionParametres({ user, etablissement }) {
+  return <Parametres user={user} etablissement={etablissement} />;
 }

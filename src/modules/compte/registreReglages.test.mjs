@@ -29,7 +29,7 @@ const visibles = (role, { shellMode = 'ordinateur', etablissement = etab() } = {
 // à l'ordinateur.
 const DIRECTION = ['consultant', 'patron'];
 const AVANT = {
-  parametres: ['consultant'],
+  parametres: DIRECTION,
   logo: ['consultant'],
   // 02.12.2026 : le menu se range dans les réglages, sur tous les appareils :
   // le sien pour tout compte, celui de la maison pour la direction (RLS de
@@ -55,7 +55,9 @@ const AVANT = {
   repas: DIRECTION,
   passations_taches: ['consultant', 'patron', 'resp_cuisine', 'receptionniste', 'gouvernante'],
   technique_equipements: ['consultant', 'patron', 'gouvernante', 'technicien'],
-  roles: ['consultant'],
+  // 24.12.2026, Comptes : au patron aussi, en version réduite (codes PIN,
+  // identifiant et appareils de son établissement).
+  roles: DIRECTION,
   mon_compte: ROLES,
   apparence: ROLES,
   // 15.11.2026 : préférences de l'appareil, ouvertes à toute personne connectée.
@@ -68,9 +70,6 @@ const AVANT = {
   // 22.11.2026 (plan 15, lot 2) : l'avis d'un nouveau message s'y règle
   // aussi, pour qui ouvre les Messages (toute l'équipe par défaut).
   notifications: ROLES,
-  // 10.12.2026, mode PIN : verrouiller cette tablette et créer les codes, à la
-  // direction de la maison (gardes des fonctions poste_* et pin_inviter).
-  tablette_partagee: DIRECTION,
   // 16.12.2026, QR permanents : consultant et patron de la maison (RLS de
   // qr_liens ; le consultant seul crée l'espace et les liens).
   qr_permanents: DIRECTION,
@@ -237,7 +236,7 @@ test('hiérarchie : une entrée par module, ses sections en pilules nommées', (
   // Hors modules, une entrée par section.
   const appareil = groupes.find((g) => g.id === 'appareil').entrees;
   assert.deepEqual(appareil.map((e) => e.id), ['apparence', 'langue', 'demarrage', 'menu_gestes', 'mise_a_jour', 'notifications']);
-  assert.ok(groupes.find((g) => g.id === 'maison').entrees.some((e) => e.id === 'tablette_partagee'), "la connexion de l'établissement vit avec l'établissement");
+  assert.ok(groupes.find((g) => g.id === 'maison').entrees.some((e) => e.id === 'parametres'), "le compte de l'établissement vit avec la maison");
   assert.equal(idEntree(SECTIONS.find((s) => s.id === 'spa_emails')), 'module:spa');
   assert.equal(idEntree(SECTIONS.find((s) => s.id === 'roles')), 'roles');
 });

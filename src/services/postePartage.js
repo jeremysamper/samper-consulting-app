@@ -17,7 +17,7 @@ export { CLE_POSTE };
 const EVENEMENT_POSTE = 'sc-poste-partage';
 
 // ── Jeton du poste ──────────────────────────────────────────────────────────
-// { posteId, jeton, expireLe, etablissementId, nom }
+// { posteId, jeton, expireLe, etablissementId, nom, etablissementNom }
 
 let brutConnu;
 let posteConnu = null;
@@ -118,6 +118,41 @@ async function appelerConnexionPin(action, corps = {}) {
   } catch {
     return { ok: false, erreur: 'RESEAU' };
   }
+}
+
+// ── Compte de l'établissement (24.12.2026) ─────────────────────────────────
+// L'identifiant et le mot de passe de la maison ouvrent l'appareil pour 30
+// jours, depuis la page de connexion et sans session : il reçoit son jeton de
+// poste, puis chacun choisit son prénom et saisit son code. Le mot de passe
+// part dans la requête et n'est écrit nulle part.
+
+// Le nom de départ de l'appareil, pour le reconnaître dans la liste des
+// appareils connectés. Un iPad se présente comme un Mac qui a un écran tactile.
+export function nomAppareil(nav = typeof navigator === 'undefined' ? null : navigator) {
+  const ua = String(nav?.userAgent || '');
+  if (/iPad/.test(ua) || (/Macintosh/.test(ua) && nav.maxTouchPoints > 1)) return 'iPad';
+  if (/iPhone/.test(ua)) return 'iPhone';
+  if (/Android/.test(ua)) return /Mobile/.test(ua) ? 'Téléphone Android' : 'Tablette Android';
+  return 'Ordinateur';
+}
+
+export async function ouvrirEtablissement(identifiant, motDePasse) {
+  const r = await appelerConnexionPin('ouvrir', {
+    identifiant: String(identifiant || '').trim(), mot_de_passe: String(motDePasse || ''), nom: nomAppareil(),
+  });
+  if (!r.ok) return r;
+  if (!r.jeton || !r.poste?.id) return { ok: false, erreur: 'ERREUR_SERVEUR' };
+  // L'appareil ne reçoit plus les notifications de la dernière personne connectée.
+  await couperPushAppareil();
+  ecrirePoste({
+    posteId: String(r.poste.id),
+    jeton: r.jeton,
+    expireLe: r.poste.expire_le || null,
+    etablissementId: String(r.poste.etablissement_id),
+    nom: r.poste.nom || nomAppareil(),
+    etablissementNom: r.poste.etablissement_nom || '',
+  });
+  return { ok: true };
 }
 
 // Un poste inconnu ou révoqué n'est plus une tablette partagée : l'appareil
@@ -377,33 +412,33 @@ export async function niveauSession() {
   }
 }
 
-// Gestes gardés par la base (verrouiller, renouveler, révoquer une tablette,
-// créer un code), décision du 11.12.2026 : le consultant avec la double
-// authentification (sinon AAL2_REQUIS), le patron connecté par mot de passe,
-// sans elle. Une session PIN ne les fait jamais (SESSION_PIN) et l'écran ne
-// les y propose pas. La base refuse d'elle-même.
+// Gestes gardés par la base (changer l'accès de l'établissement, renouveler,
+// révoquer un appareil, créer un code), décision du 11.12.2026 : le consultant
+// avec la double authentification (sinon AAL2_REQUIS), le patron connecté par
+// mot de passe, sans elle. Une session PIN ne les fait jamais (SESSION_PIN) et
+// l'écran ne les y propose pas. La base refuse d'elle-même.
 export function gestesPermis(role, niveau, sessionPin) {
   if (sessionPin) return false;
   return role === 'consultant' ? niveau === 'aal2' : role === 'patron';
 }
 
-// Verrouille cette tablette pour 30 jours. Le jeton n'est rendu qu'une fois :
-// il est rangé aussitôt. La personne qui verrouille sort ensuite, et la
-// tablette passe à la liste des prénoms.
-export async function verrouillerCetteTablette(etablissementId, nom) {
-  const d = objet(await appelerRpc(() => supabase.rpc('poste_verrouiller', { p_etablissement_id: String(etablissementId), p_nom: (nom || '').trim() })));
-  if (!d?.jeton || !d?.poste_id) throw erreurCode('ERREUR_SERVEUR');
-  // La tablette ne reçoit plus les notifications de qui l'a verrouillée.
-  await couperPushAppareil();
-  ecrirePoste({
-    posteId: String(d.poste_id),
-    jeton: d.jeton,
-    expireLe: d.expire_le || null,
-    etablissementId: String(etablissementId),
-    nom: (nom || '').trim() || 'Tablette',
-  });
-  changementEnCours = true;
-  await repartirSurLaListe();
+// Accès de l'établissement : { identifiant, maj_le, derniere_ouverture_le }, ou
+// null quand la maison n'en a pas. Le mot de passe n'est jamais relu : la base
+// n'en garde que l'empreinte.
+export async function lireAccesEtablissement(etablissementId) {
+  return objet(await appelerRpc(() => supabase.rpc('etablissement_acces_lire', { p_etablissement_id: String(etablissementId) })));
+}
+
+// motDePasse vide : celui en place reste. Changer l'accès ne ferme aucun
+// appareil déjà connecté.
+export async function definirAccesEtablissement(etablissementId, identifiant, motDePasse) {
+  return objet(await appelerRpc(() => supabase.rpc('etablissement_acces_definir', {
+    p_etablissement_id: String(etablissementId), p_identifiant: String(identifiant || '').trim(), p_mot_de_passe: motDePasse || null,
+  })));
+}
+
+export async function retirerAccesEtablissement(etablissementId) {
+  await appelerRpc(() => supabase.rpc('etablissement_acces_retirer', { p_etablissement_id: String(etablissementId) }));
 }
 
 export async function renouvelerPoste(posteId) {

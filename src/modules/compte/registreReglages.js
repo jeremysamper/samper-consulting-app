@@ -63,8 +63,8 @@ import { NON_REPRISES, REPRENABLES, idsSources } from './reprise/repriseReglages
 // ─────────────────────────────────────────────────────────────────────────────
 
 // Ordre d'affichage : ce qui concerne chacun d'abord (son compte, son poste),
-// puis la maison, puis les modules. Rôles & accès, rangé dans « Établissement »,
-// reste au-dessus de la liste des modules.
+// puis la maison, puis les modules. Comptes, rangé dans « Établissement », reste
+// au-dessus de la liste des modules.
 export const GROUPES = [
   { id: 'moi', label: 'Mon compte' },
   { id: 'appareil', label: 'Cet appareil' },
@@ -111,6 +111,7 @@ export const ouvreLeModule = (page) => (ctx) => (
 );
 
 const administre = (ctx) => peutAdministrerCompte(ctx.user, ctx.permissions);
+const gereLesComptes = (ctx) => administre(ctx) || ctx.user?.role === 'patron';
 const toutLeMonde = () => true;
 
 export const SECTIONS = [
@@ -170,21 +171,18 @@ export const SECTIONS = [
   },
 
   // ── La maison ──
-  // Mode PIN (10.12.2026) : ouvrir sur cet appareil, pour 30 jours, l'onglet
-  // Établissement de la page de connexion, choisir les comptes affichés, les
-  // codes PIN de l'équipe. Avec les réglages de l'établissement depuis le
-  // 24.12.2026. Consultant et patrons ; ouvrir, renouveler, fermer et créer un
-  // code demandent au consultant la double authentification, au patron une
-  // connexion par mot de passe (décision du 11.12.2026).
+  // Comptes (24.12.2026) : une entrée, deux pilules. Le consultant règle les
+  // personnes, les droits et les établissements. Un patron y trouve les codes PIN
+  // de son équipe, l'identifiant de son établissement et ses appareils connectés
+  // (gardes des RPC pin_*, etablissement_acces_* et poste_*).
   {
-    id: 'tablette_partagee', libelle: "Connexion de l'établissement", detail: "Ouvrir la connexion de l'équipe sur cet appareil, les codes PIN",
-    motsCles: 'tablette partagée pin code poste partagé verrouiller brigade prénoms invitation compte établissement', groupe: 'maison', portee: 'maison',
-    garde: (ctx) => estDirectionMaison(ctx.user?.role),
-    charger: () => import('./sections/SectionTablettePartagee.jsx'),
+    id: 'roles', libelle: 'Utilisateurs', detail: 'Personnes, droits et codes PIN',
+    motsCles: 'équipe personnes rôles droits permissions brigade prénoms invitation', groupe: 'maison', portee: 'maison', garde: gereLesComptes,
+    charger: () => import('./sections/SectionRoles.jsx'),
   },
   {
-    id: 'parametres', libelle: 'Paramètres', detail: 'Établissements, modules, noms des modules',
-    motsCles: 'établissement module activer', groupe: 'maison', portee: 'maison', garde: administre,
+    id: 'parametres', libelle: 'Établissement', detail: 'Informations, identifiant de connexion, appareils et modules',
+    motsCles: 'paramètres module activer connexion mot de passe tablette partagée poste partagé appareil', groupe: 'maison', portee: 'maison', garde: gereLesComptes,
     charger: () => import('./sections/SectionParametres.jsx'),
   },
   // Comptes que la maison relie elle-même (01.12.2026) : Brevo (e-mails et SMS
@@ -196,11 +194,6 @@ export const SECTIONS = [
     groupe: 'maison', portee: 'maison',
     garde: (ctx) => Boolean(ctx.etablissement?.id) && estDirectionMaison(ctx.user?.role),
     charger: () => import('./connexions/SectionConnexions.jsx'),
-  },
-  {
-    id: 'roles', libelle: 'Rôles & accès', detail: 'Personnes, rôles et droits',
-    motsCles: 'équipe personnes droits permissions', groupe: 'maison', portee: 'maison', garde: administre,
-    charger: () => import('./sections/SectionRoles.jsx'),
   },
   // Première configuration (22.12.2026) : consultant et patron, comme la page.
   {

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ORIGINES, RE_CODE, RE_ID, RE_JETON, RE_PIN, chargeJwt, egalTempsConstant, hex, interrupteurActif, jetonPorteur,
-  methodesJwt, normaliserCode, originesAdmises, pinEvident, poivreValable,
+  jetonPosteNeuf, methodesJwt, normaliserCode, originesAdmises, pinEvident, poivreValable,
 } from './logique.js';
 
 test('pinEvident : chiffres répétés, suites, ABAB, AABB, pavé, années', () => {
@@ -77,4 +77,10 @@ test('formats : jeton, PIN, identifiant, hex', () => {
   assert.ok(RE_PIN.test('0472') && !RE_PIN.test('047'));
   assert.ok(RE_ID.test('00000000-0000-4000-8000-000000000010') && !RE_ID.test("x' or 1=1"));
   assert.equal(hex(new Uint8Array([0, 15, 255]).buffer), '000fff');
+});
+
+test('jetonPosteNeuf : 64 chiffres hexadécimaux, jamais deux fois le même', () => {
+  const jetons = Array.from({ length: 50 }, jetonPosteNeuf);
+  assert.ok(jetons.every((j) => RE_JETON.test(j)));
+  assert.equal(new Set(jetons).size, 50);
 });

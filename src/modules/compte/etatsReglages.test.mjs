@@ -101,7 +101,7 @@ test('chaque état et chaque conseil vise une ligne qui existe', () => {
     aujourdhui: JOUR, fermetures: normaliserFermetures({}), pointage: normaliserPointage({}), objectifs: normaliserObjectifs({}),
     fiscalite: { valeur: null, pays: 'CH' }, modulesOuverts: 12, personnes: 4, equipe: ['a'], contrats: [], appareils: 0, tables: 0,
     enLigne: { reglee: true, ouverte: true, manquants: 1 }, modules: { catalogue: { categories: ['Frais'] } }, notifications: 'refuse', logo: false,
-    menuPerso: false, tablettePartagee: true, etapes: [],
+    menuPerso: false, etapes: [],
   };
   for (const id of Object.keys(etatsDe(plein))) assert.ok(connus.has(id), `état sans ligne : ${id}`);
   const conseils = conseilsDe(plein);
@@ -114,10 +114,10 @@ test('accès rapide : les derniers d’abord, sans doublon ni réglage fermé', 
   for (const id of SOUVENT) assert.ok(connus.has(id), `accès rapide inconnu : ${id}`);
   const tout = () => true;
   assert.deepEqual(accesRapide([], tout, 3), SOUVENT.slice(0, 3));
-  assert.deepEqual(accesRapide(['roles', 'haccp'], tout, 3), ['roles', 'haccp', 'horaires_fermetures']);
-  assert.deepEqual(accesRapide(['roles', 'haccp'], (id) => id !== 'roles', 2), ['haccp', 'horaires_fermetures']);
+  assert.deepEqual(accesRapide(['comptes', 'haccp'], tout, 3), ['comptes', 'haccp', 'horaires_fermetures']);
+  assert.deepEqual(accesRapide(['comptes', 'haccp'], (id) => id !== 'comptes', 2), ['haccp', 'horaires_fermetures']);
   assert.deepEqual(accesRapide('illisible', tout, 1), [SOUVENT[0]]);
-  assert.deepEqual(accesRapide(['roles'], () => false, 6), []);
+  assert.deepEqual(accesRapide(['comptes'], () => false, 6), []);
 });
 
 test('le dernier réglage ouvert passe en tête, la liste reste courte', () => {

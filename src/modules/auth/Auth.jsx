@@ -2,9 +2,11 @@ import { useRef, useState } from 'react';
 import { KeyRound, LockKeyhole, Store, UserRound } from 'lucide-react';
 import { notify } from '../../components/toast/index.js';
 import { getSupabaseConfigState } from '../../services/supabase.js';
+import { ouvrirEtablissement } from '../../services/postePartage.js';
 import { jouer } from '../../utils/mouvement.js';
 import { authErrorMessage } from './authMessages.js';
 import CadreConnexion, { AIDE, AideConnexion, Champ, ChampMotDePasse, Erreur, Titre } from './CadreConnexion.jsx';
+import { messageConnexionPin } from './messagesPin.js';
 
 const ONGLETS = [
   { id: 'etablissement', libelle: 'Établissement', Icone: Store },
@@ -25,14 +27,17 @@ function pointeurFin() {
 // membre de l'équipe se connecte et la Caisse ouvre le bon.
 // tablettePartagee : l'appareil est un poste ouvert (mode PIN). La case
 // « Rester connecté » n'y est pas proposée.
-// onRevenirTablette : retour aux profils du poste, par l'onglet Établissement.
-// Sans poste ouvert, cet onglet en ouvre un : un responsable se connecte avec
-// son compte personnel et arrive sur Réglages > Connexion de l'établissement
-// (versPoste). L'app n'a pas de connexion par identifiant d'établissement.
-export default function Auth({ bonCadeau = null, tablettePartagee = false, onRevenirTablette = null, onSignIn, onResetPassword, onNavigateToDashboard, mfa, onVerifyMfa, onCancelMfa }) {
+// ongletInitial : l'onglet ouvert à l'arrivée ('personnel' ou 'etablissement').
+// L'onglet Établissement demande l'identifiant et le mot de passe de la maison
+// (Réglages > Comptes > Établissement) : l'appareil montre ensuite les profils
+// de l'équipe pendant 30 jours (onEtablissementOuvert), et chacun entre par son
+// code PIN. onRevenirTablette : l'appareil est déjà ouvert, l'onglet
+// Établissement ramène à ses profils.
+export default function Auth({ bonCadeau = null, ongletInitial = 'personnel', tablettePartagee = false, onRevenirTablette = null, onEtablissementOuvert, onSignIn, onResetPassword, onNavigateToDashboard, mfa, onVerifyMfa, onCancelMfa }) {
   const [mode, setMode] = useState('signin'); // signin, reset ou aide
-  const [onglet, setOnglet] = useState('personnel');
-  const [versPoste, setVersPoste] = useState(false);
+  const [onglet, setOnglet] = useState(ongletInitial);
+  const [identifiant, setIdentifiant] = useState('');
+  const [motDePasseEtab, setMotDePasseEtab] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [visible, setVisible] = useState(false);
@@ -84,7 +89,7 @@ export default function Auth({ bonCadeau = null, tablettePartagee = false, onRev
         if (result?.mfaRequired) return;
         // SIGNED_IN (nouvelle connexion manuelle) → toujours dashboard
         // TOKEN_REFRESHED (reconnexion silencieuse) → dernière page visitée (géré par readInitialPage)
-        onNavigateToDashboard?.({ versPoste });
+        onNavigateToDashboard?.();
         notify('Connexion réussie');
       } else {
         if (!email.trim()) {
@@ -103,6 +108,22 @@ export default function Auth({ bonCadeau = null, tablettePartagee = false, onRev
     }
   }
 
+  async function ouvrirMaison(event) {
+    event.preventDefault();
+    setError('');
+    if (identifiant.includes('@')) {
+      setError("Une adresse e-mail se saisit dans l'onglet Personnel.");
+      return;
+    }
+    setLoading(true);
+    const r = await ouvrirEtablissement(identifiant, motDePasseEtab);
+    setLoading(false);
+    if (r.ok) { onEtablissementOuvert?.(); return; }
+    const message = messageConnexionPin(r);
+    setError(message.valeur ? <><span>{message.texte}</span> <span data-no-translate="">{message.valeur}</span></> : message.texte);
+    jouer(champMotDePasse.current, 'secousse');
+  }
+
   async function handleVerify(event) {
     event.preventDefault();
     setError('');
@@ -113,7 +134,7 @@ export default function Auth({ bonCadeau = null, tablettePartagee = false, onRev
     setLoading(true);
     try {
       await onVerifyMfa(code);
-      onNavigateToDashboard?.({ versPoste });
+      onNavigateToDashboard?.();
       notify('Connexion réussie');
     } catch (err) {
       setCode('');
@@ -175,7 +196,7 @@ export default function Auth({ bonCadeau = null, tablettePartagee = false, onRev
           lignes={[
             { Icone: KeyRound, titre: 'Mot de passe oublié', texte: 'Recevez un lien à votre adresse e-mail.', onClick: () => allerA('reset') },
             AIDE.compte,
-            tablettePartagee ? AIDE.posteFermer : AIDE.posteOuvrir,
+            onRevenirTablette ? AIDE.deconnecter : AIDE.etablissement,
             AIDE.pinOublie,
             AIDE.confidentialite,
           ]}
@@ -210,10 +231,9 @@ export default function Auth({ bonCadeau = null, tablettePartagee = false, onRev
     if (id === onglet) return;
     if (id === 'etablissement' && onRevenirTablette) { onRevenirTablette(); return; }
     setError('');
-    setVersPoste(false);
+    setVisible(false);
     setOnglet(id);
   };
-  const ouvrirPoste = () => { choisirOnglet('personnel'); setVersPoste(true); };
   const surFleche = (event) => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.preventDefault();
@@ -244,14 +264,21 @@ export default function Auth({ bonCadeau = null, tablettePartagee = false, onRev
       </div>
       <div className="cx-panneau" role="tabpanel" id="cx-panneau" aria-labelledby={`cx-onglet-${onglet}`}>
         {onglet === 'etablissement' ? (
-          <>
-            <p className="cx-texte">La connexion de l&apos;établissement n&apos;est pas ouverte sur cet appareil. Un responsable l&apos;ouvre avec son compte personnel, pour 30 jours.</p>
-            <button type="button" className="cx-action" onClick={ouvrirPoste}>Ouvrir la connexion</button>
+          <form key="etablissement" onSubmit={ouvrirMaison}>
+            <Champ
+              id="cx-identifiant" libelle="Identifiant" type="text" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={100}
+              value={identifiant} onChange={(event) => setIdentifiant(event.target.value)} autoFocus={souris && !identifiant} required disabled={loading}
+            />
+            <ChampMotDePasse
+              id="cx-mot-de-passe-etablissement" libelle="Mot de passe" visible={visible} onVisible={setVisible} refChamp={champMotDePasse}
+              autoComplete="current-password" value={motDePasseEtab} onChange={(event) => setMotDePasseEtab(event.target.value)} required disabled={loading}
+            />
+            <Erreur>{error}</Erreur>
+            <button type="submit" className="cx-action" disabled={loading}>{loading ? 'Chargement…' : 'Se connecter'}</button>
             <p className="cx-mention"><LockKeyhole size={18} strokeWidth={1.75} aria-hidden="true" /><span>Chacun saisit ensuite son code PIN.</span></p>
-          </>
+          </form>
         ) : (
-          <form onSubmit={handleSubmit}>
-            {versPoste && <div className="cx-note" role="status">Connectez-vous avec votre compte personnel. La page « Connexion de l&apos;établissement » s&apos;ouvre ensuite.</div>}
+          <form key="personnel" onSubmit={handleSubmit}>
             {champEmail}
             <ChampMotDePasse
               id="cx-mot-de-passe" libelle="Mot de passe" visible={visible} onVisible={setVisible} refChamp={champMotDePasse}

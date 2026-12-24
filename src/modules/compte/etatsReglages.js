@@ -70,8 +70,8 @@ export function etatsDe(lu) {
       : statut === 'non_assujetti' ? { mots: ['Non assujetti'] }
         : { mots: ['À renseigner'] };
   }
-  if (lu.modulesOuverts != null) e.parametres = { mots: accord(lu.modulesOuverts, 'module ouvert', 'modules ouverts') };
-  if (lu.personnes) e.roles = { mots: accord(lu.personnes, 'personne', 'personnes') };
+  if (lu.modulesOuverts != null) e.compte_etablissement = { mots: accord(lu.modulesOuverts, 'module ouvert', 'modules ouverts') };
+  if (lu.personnes) e.comptes = { mots: accord(lu.personnes, 'personne', 'personnes') };
   if (lu.contrats && lu.equipe?.length) {
     const sans = sansContrat(lu.equipe, lu.contrats, jour).length;
     e.planning_contrats = sans ? { mots: [n(sans), 'sans contrat'], ton: 'warning' } : { mots: ['Toute l\'équipe en a un'] };
@@ -98,7 +98,6 @@ export function etatsDe(lu) {
   if (lu.notifications === 'refuse') e.notifications = { mots: ["Bloquées par l'appareil"], ton: 'warning' };
   if (lu.logo != null) e.logo = { mots: [lu.logo ? "Logo de l'établissement" : 'Logo Jouanet'] };
   if (lu.menuPerso != null) e.menu_perso = { mots: [lu.menuPerso ? 'Rangé par vous' : "Comme l'équipe"] };
-  if (lu.tablettePartagee) e.tablette_partagee = { mots: ['Ouverte sur cet appareil'], ton: 'success' };
   if (lu.etapes) {
     const faites = ETAPES_A_FAIRE.filter((x) => lu.etapes.includes(x.id)).length;
     e.premiere_configuration = lu.etapes.includes('termine') || faites === ETAPES_A_FAIRE.length
@@ -138,7 +137,7 @@ export function conseilsDe(lu) {
 // ouvre le plus souvent, dans la limite de ce que la personne peut ouvrir.
 export const SOUVENT = [
   'horaires_fermetures', 'planning_modeles', 'haccp', 'caisse', 'reservation_en_ligne', 'plan_salle',
-  'cartes', 'roles', 'parametres', 'menu_perso', 'mon_compte_code', 'demarrage_gestes',
+  'cartes', 'comptes', 'menu_perso', 'mon_compte_code', 'demarrage_gestes',
 ];
 export function accesRapide(recents, visible, combien) {
   const ids = [...new Set([...(Array.isArray(recents) ? recents : []), ...SOUVENT])];

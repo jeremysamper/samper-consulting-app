@@ -115,8 +115,8 @@ export function ChampMotDePasse({ id, libelle, visible, onVisible, refChamp, ...
 // ─── Aide ───────────────────────────────────────────────────────────────────
 // Des réponses vraies : une ligne se touche quand un écran existe derrière.
 export const AIDE = {
-  posteOuvrir: { Icone: Store, titre: "Ouvrir la connexion de l'établissement", texte: "Un responsable se connecte avec son compte personnel, puis ouvre Réglages, Connexion de l'établissement." },
-  posteFermer: { Icone: Store, titre: "Fermer la connexion de l'établissement", texte: "Un responsable se connecte avec son compte personnel, puis ouvre Réglages, Connexion de l'établissement." },
+  etablissement: { Icone: Store, titre: "Identifiant de l'établissement", texte: "Demandez l'identifiant et le mot de passe à votre responsable. Ils se créent dans Réglages, Comptes, Établissement." },
+  deconnecter: { Icone: Store, titre: "Déconnecter l'établissement", texte: "Un responsable se connecte avec son compte personnel, puis ouvre Réglages, Comptes, Établissement." },
   pinOublie: { Icone: LockKeyhole, titre: 'Code PIN oublié', texte: "Demandez un nouveau code d'invitation à votre responsable." },
   compte: { Icone: UserPlus, titre: 'Pas encore de compte', texte: 'Les comptes sont créés par le consultant. Demandez le vôtre à votre responsable.' },
   confidentialite: { Icone: FileText, titre: 'Confidentialité', texte: "Les données gardées par l'app et vos droits.", href: '/confidentialite/' },

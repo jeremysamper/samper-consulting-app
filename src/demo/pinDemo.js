@@ -6,10 +6,12 @@
 // Écarts voulus avec la vraie base :
 // - chaque personne de l'équipe a le code 1357 tant qu'aucun code
 //   d'invitation n'a été créé pour elle (PIN_DEMO) ;
-// - les plafonds par poste et par maison (POSTE_BLOQUE) ne sont pas simulés ;
+// - les plafonds par poste et par maison (POSTE_BLOQUE), et ceux de
+//   l'identifiant d'établissement (ACCES_BLOQUE), ne sont pas simulés ;
 // - une session coupée par le serveur ne se voit qu'au renouvellement de son
 //   jeton (sessionPinCoupee) ; la purge de 4 h 05 n'est pas simulée ;
-// - le jeton du poste et les codes sont gardés en clair (aucune empreinte).
+// - le jeton du poste, les codes et le mot de passe de l'établissement sont
+//   gardés en clair (aucune empreinte).
 // Fonctions pures sur la base : importables par Node (npm run lint:demo).
 // Les tables sont créées à la demande : l'app ne les lit jamais directement.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -78,6 +80,19 @@ function peutInviter(appelant, cible, etabId) {
 }
 const estOtp = (claims) => (claims?.amr || []).some((m) => m?.method === 'otp');
 const parMotDePasse = (claims) => (claims?.amr || []).some((m) => m?.method === 'password');
+
+// Un appareil ouvert pour 30 jours, avec l'identifiant de l'établissement.
+function creerPoste(db, etabId, nom, creePar, maintenant) {
+  const poste = {
+    id: idDemo(), etablissement_id: etabId, nom: String(nom || '').trim().slice(0, 60) || 'Tablette',
+    jeton: hex(32), cree_par: creePar, cree_le: iso(maintenant), expire_le: iso(maintenant + 30 * JOUR_MS),
+    revoque_le: null, vu_le: null, comptes_affiches: null,
+  };
+  table(db, 'demo_pin_postes').push(poste);
+  return poste;
+}
+const accesDe = (db, etabId) => table(db, 'demo_etab_acces').find((x) => x.etablissement_id === String(etabId)) || null;
+const accesRendu = (a) => (a ? { identifiant: a.identifiant, maj_le: a.maj_le, derniere_ouverture_le: a.derniere_ouverture_le } : null);
 
 // ── Fonction connexion-pin ──────────────────────────────────────────────────
 
@@ -164,6 +179,20 @@ function inscrire(db, poste, corps, maintenant) {
   return { ok: true, token_hash: emettreJeton(db, inv.user_id, poste, maintenant) };
 }
 
+// Le compte de l'établissement ouvre l'appareil, sans session.
+function ouvrir(db, corps, maintenant) {
+  const identifiant = String(corps?.identifiant || '').trim().toLowerCase();
+  const acces = table(db, 'demo_etab_acces').find((x) => x.identifiant === identifiant);
+  const etab = acces && (db.etablissements || []).find((e) => String(e.id) === acces.etablissement_id && e.actif !== false);
+  if (!etab || acces.mot_de_passe !== String(corps?.mot_de_passe ?? '')) return refus('IDENTIFIANTS_FAUX');
+  const poste = creerPoste(db, acces.etablissement_id, corps?.nom, `etablissement:${acces.etablissement_id}`, maintenant);
+  acces.derniere_ouverture_le = iso(maintenant);
+  return {
+    ok: true, jeton: poste.jeton,
+    poste: { id: poste.id, nom: poste.nom, etablissement_id: poste.etablissement_id, etablissement_nom: etab.nom, expire_le: poste.expire_le },
+  };
+}
+
 function changerPin(db, corps, claims) {
   if (!claims?.sub) return refus('SESSION_INCONNUE');
   if (estOtp(claims)) return refus('SESSION_PIN');
@@ -180,6 +209,7 @@ function changerPin(db, corps, claims) {
 export function fonctionConnexionPin(db, corps, claims, maintenant = Date.now()) {
   const action = corps?.action;
   if (action === 'changer_pin') return changerPin(db, corps, claims);
+  if (action === 'ouvrir') return ouvrir(db, corps, maintenant);
   if (!['personnes', 'entrer', 'inscrire', 'confirmer'].includes(action)) return refus('REQUETE_INVALIDE');
   const poste = table(db, 'demo_pin_postes').find((p) => p.jeton === String(corps?.jeton_poste || ''));
   if (!poste) return refus('POSTE_INCONNU');
@@ -233,16 +263,39 @@ export function creerRpcPin({ ErreurRpc }) {
   };
 
   return {
+    etablissement_acces_lire(ctx, a) {
+      garderDirection(ctx, a.p_etablissement_id);
+      return accesRendu(accesDe(ctx.db, a.p_etablissement_id));
+    },
+    etablissement_acces_definir(ctx, a) {
+      const etabId = String(a.p_etablissement_id || '');
+      garderDirection(ctx, etabId, { geste: true });
+      const non = (code, sqlstate = '22023') => { throw new ErreurRpc(code, sqlstate); };
+      const identifiant = String(a.p_identifiant || '').trim().toLowerCase();
+      const mot = String(a.p_mot_de_passe || '');
+      if (!/^[a-z0-9]([a-z0-9.-]{1,38})[a-z0-9]$/.test(identifiant)) non('IDENTIFIANT_INVALIDE');
+      if (mot && mot.length < 10) non('MOT_DE_PASSE_COURT');
+      if (new TextEncoder().encode(mot).length > 72) non('MOT_DE_PASSE_LONG');
+      if (mot && mot.trim().toLowerCase() === identifiant) non('MOT_DE_PASSE_SIMPLE');
+      const acces = accesDe(ctx.db, etabId);
+      if (!acces && !mot) non('MOT_DE_PASSE_REQUIS');
+      const tous = table(ctx.db, 'demo_etab_acces');
+      if (tous.some((x) => x.identifiant === identifiant && x !== acces)) non('IDENTIFIANT_PRIS', '23505');
+      const suite = { identifiant, mot_de_passe: mot || acces.mot_de_passe, maj_le: iso(Date.now()) };
+      if (acces) Object.assign(acces, suite); else tous.push({ etablissement_id: etabId, derniere_ouverture_le: null, ...suite });
+      return accesRendu(accesDe(ctx.db, etabId));
+    },
+    etablissement_acces_retirer(ctx, a) {
+      garderDirection(ctx, a.p_etablissement_id, { geste: true });
+      const tous = table(ctx.db, 'demo_etab_acces');
+      const rang = tous.findIndex((x) => x.etablissement_id === String(a.p_etablissement_id));
+      if (rang >= 0) tous.splice(rang, 1);
+      return null;
+    },
     poste_verrouiller(ctx, a) {
       const etabId = String(a.p_etablissement_id || '');
       garderDirection(ctx, etabId, { geste: true });
-      const maintenant = Date.now();
-      const poste = {
-        id: idDemo(), etablissement_id: etabId, nom: String(a.p_nom || '').trim().slice(0, 60) || 'Tablette',
-        jeton: hex(32), cree_par: ctx.uid, cree_le: iso(maintenant), expire_le: iso(maintenant + 30 * JOUR_MS),
-        revoque_le: null, vu_le: null, comptes_affiches: null,
-      };
-      table(ctx.db, 'demo_pin_postes').push(poste);
+      const poste = creerPoste(ctx.db, etabId, a.p_nom, ctx.uid, Date.now());
       return { poste_id: poste.id, jeton: poste.jeton, expire_le: poste.expire_le };
     },
     poste_renouveler(ctx, a) {

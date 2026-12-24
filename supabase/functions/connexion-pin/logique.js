@@ -26,6 +26,11 @@ export const RE_PIN = /^[0-9]{4}$/;
 export const RE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 export const RE_CODE = /^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{8}$/;
 
+// Jeton d'un poste neuf : 256 bits au hasard, en hexadécimal.
+export function jetonPosteNeuf() {
+  return hex(crypto.getRandomValues(new Uint8Array(32)));
+}
+
 // Interrupteur général (secret PIN_ACTIF).
 export function interrupteurActif(valeur) {
   return ['1', 'true', 'oui', 'on'].includes(String(valeur ?? '').trim().toLowerCase());

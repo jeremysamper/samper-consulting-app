@@ -1,5 +1,5 @@
 import React from 'react';
-import { Building2, PencilLine, RotateCcw } from 'lucide-react';
+import { ArrowLeft, PencilLine, Plus, RotateCcw } from 'lucide-react';
 import { getDemoData } from '../../data/demoData.js';
 import { alertLegacy, notifyLegacy } from '../../legacy/legacyApi.js';
 import { dbService } from '../../services/dbService.js';
@@ -7,25 +7,36 @@ import {
   navItems as NAV_ITEMS, defaultEtabModuleKeys, etabToggleableModules, optInModuleKeys,
   TYPES_ETABLISSEMENT, estTypeSpa, estTypeHotel, modulesParDefautDuType, CATEGORIES_MENU, fonctionsActivables,
 } from '../../modules/moduleConfig.js';
+import { useBackLayer } from '../../hooks/useBackLayer.js';
+import { useIsMobile } from '../../hooks/useIsMobile.js';
 import { useModuleLabels } from '../../hooks/useModuleLabels.js';
 import { fen, st } from '../../components/ui/Fenetres.jsx';
+import PhoneLink from '../../components/PhoneLink.jsx';
 import Portail from '../../components/ui/Portail.jsx';
-import { Btn, Compte, Etat, GroupeListe, Precisions, Rangee, encadreStyle } from '../../components/ui/index.jsx';
+import ChampRecherche from '../../components/ui/ChampRecherche.jsx';
+import { Btn, Compte, Etat, GroupeListe, Rangee, encadreStyle } from '../../components/ui/index.jsx';
 import { messageErreur } from '../../utils/messageErreur.js';
-import AccueilModule from '../../components/parcours/AccueilModule.jsx';
+import { makeSearchMatcher } from '../../utils/searchText.js';
 import EcranTache from '../../components/parcours/EcranTache.jsx';
 import { useEcranModule, ECRAN_ACCUEIL } from '../../components/parcours/useEcranModule.js';
 import { usePageActive } from '../../components/parcours/pageActive.js';
+import CompteEtablissement from '../comptes/CompteEtablissement.jsx';
 import Interrupteur, { LigneInterrupteur } from '../roles/Interrupteur.jsx';
+import '../roles/roles.css';
 import './parametres.css';
 
 // ─────────────────────────────────────────────────────
-// PARAMÈTRES - Gestion des établissements (Consultant)
-// + Maintenance des données
+// ÉTABLISSEMENT (Réglages > Comptes) : le compte de chaque établissement.
 //
-// La liste des établissements est le premier écran : une ligne s'ouvre pour
-// modifier la maison, son geste « Modules » mène à ses interrupteurs. Les noms
-// des modules et la remise à zéro suivent, chacun sur son écran.
+// Les établissements dans une liste, celui que l'on choisit à côté : ses
+// informations, son identifiant de connexion, les appareils connectés et ses
+// modules (24.12.2026, demande de Jérémy : tout au même endroit). Même
+// composition et mêmes classes que Utilisateurs (roles.css).
+//
+// Consultant : tous les établissements, tout se modifie. Patron : les siens ;
+// il gère l'identifiant et les appareils, le reste se lit (la base réserve
+// l'écriture de la table etablissements au consultant).
+// Les noms des modules et la remise à zéro, communs à tous, ont leur écran.
 // ─────────────────────────────────────────────────────
 
 const ALL_MODULE_KEYS = etabToggleableModules.map((item) => item.permKey);
@@ -77,6 +88,7 @@ const mapEtabFromRow = (r) => ({
   actif: r.actif,
   notes: r.notes,
   ccntHeuresSemaine: r.ccnt_heures_semaine,
+  logo_url: r.logo_url, // lu par les PDF de facture dans DEMO_DATA.etablissements
   modulesActifs: Array.isArray(r.modules_actifs) ? r.modules_actifs : null,
   hasModulesColumn: Object.prototype.hasOwnProperty.call(r, 'modules_actifs'),
 });
@@ -87,6 +99,7 @@ const moduleCountLabel = (modulesActifs) => {
   return n === 1 ? '1 module activé' : `${n} modules activés`;
 };
 
+// Le choix des modules à la création ; ensuite, ils se règlent dans la fiche.
 const EtabModulesPicker = ({ value, onChange, getLabel, sansTableauDeBord = false }) => {
   // null = tous les modules standard : tout coché sauf les modules « à
   // activer » (spa), qui ne s'affichent que cochés explicitement.
@@ -154,6 +167,8 @@ const EtabForm = ({ etab, onSave, onCancel, onSupprimer = null, modulesReady, ge
   });
   const COULEURS = ['#003042','#1a5276','#1e6b40','#6c3483','#2e7ab8','#c0392b','#16a085','#7f8c8d'];
 
+  const modulesChanges = Boolean(etab?.id) && JSON.stringify(f.modulesActifs ?? null) !== JSON.stringify(etab.modulesActifs ?? null);
+
   const handleSave = () => {
     if (!f.nom.trim()) { alertLegacy('Le nom est obligatoire.'); return; }
     onSave({ ...f, id: f.id || 'etab-' + Date.now() });
@@ -203,20 +218,21 @@ const EtabForm = ({ etab, onSave, onCancel, onSupprimer = null, modulesReady, ge
             <textarea id="etab-notes" style={{ ...st.champ, resize: 'vertical', minHeight: 72 }} placeholder="Suivi, contexte de la mission" value={f.notes || ''} onChange={e => setF({ ...f, notes: e.target.value })} />
           </div>
           <LigneInterrupteur checked={f.actif !== false} onChange={() => setF({ ...f, actif: !f.actif })} label="Établissement actif" detail="Visible dans l'application">Établissement actif</LigneInterrupteur>
-          {estTypeSpa(f.type) && (
+          {!etab?.id && estTypeSpa(f.type) && (
             <p style={{ ...encadreStyle('info'), margin: 0 }}>
               Modules activés : « Spa & clients » et « Planning & Pointage ». L&apos;app s&apos;ouvre sur le spa.
             </p>
           )}
-          {modulesReady ? (
+          {!etab?.id && modulesReady && (
             <EtabModulesPicker
               value={f.modulesActifs ?? null}
               onChange={(modulesActifs) => setF({ ...f, modulesActifs })}
               getLabel={getLabel}
               sansTableauDeBord={estTypeSpa(f.type)}
             />
-          ) : (
-            <p className="phrase">Choix des modules par établissement : disponible une fois la migration 20260927_etablissements_modules_actifs appliquée.</p>
+          )}
+          {modulesChanges && (
+            <p style={{ ...encadreStyle('info'), margin: 0 }}>Ce type change les modules ouverts. Vérifiez-les ensuite dans la fiche de l&apos;établissement.</p>
           )}
           <div style={ps.pied}>
             {onSupprimer && <Btn variant="danger" style={{ marginRight: 'auto' }} onClick={onSupprimer}>Supprimer</Btn>}
@@ -238,6 +254,9 @@ const Parametres = ({ user, etablissement }) => {
   const [showConfirm, setShowConfirm] = React.useState(null);
 
   const canEdit = user.role === 'consultant';
+  const isMobile = useIsMobile();
+  const [choisiId, setChoisiId] = React.useState(null);
+  const [recherche, setRecherche] = React.useState('');
   // Un nom de module vaut pour toutes les maisons de l'app : le consultant
   // seul le change (même garde que la policy module_labels_write).
   const canEditLabels = user?.role === 'consultant';
@@ -246,10 +265,9 @@ const Parametres = ({ user, etablissement }) => {
   const [editingLabelValue, setEditingLabelValue] = React.useState('');
   const [labelSaving, setLabelSaving] = React.useState(false);
 
-  // Écran de tâche : l'accueil (établissements et gros boutons) ou une tâche.
-  const [etabModulesId, setEtabModulesId] = React.useState(null);
+  // L'accueil (la liste et la fiche), ou un écran commun à tous.
   const { ecran, setEcran, retourAccueil } = useEcranModule('parametres', {
-    surRetour: () => { setEtabModulesId(null); setEditingLabelKey(null); },
+    surRetour: () => setEditingLabelKey(null),
   });
   // Échap sous une fenêtre de la caisse (voile fixe dans la page, sans
   // rôle de fenêtre) : la fenêtre reste, l'écran aussi.
@@ -311,7 +329,7 @@ const Parametres = ({ user, etablissement }) => {
   const modulesReady = etablissements.some((e) => e.hasModulesColumn);
 
   const openAdd = () => { if (!canEdit) return; setEditEtab(null); setShowForm(true); };
-  const openEdit = (e) => { if (!canEdit) return; setEditEtab(e); setShowForm(true); };
+  const openEdit = (e) => { if (!canEdit) return; setEditEtab({ ...e, modulesActifs: modulesDe(e) }); setShowForm(true); };
 
   const save = async (etab) => {
     if (!canEdit) {
@@ -332,6 +350,7 @@ const Parametres = ({ user, etablissement }) => {
           notifyLegacy("Établissement non enregistré. Réessayez, puis vérifiez vos droits.", 'error');
           return;
         }
+        setChoisiId(saved.id);
         // Force un reload local pour ne pas attendre le realtime
         try {
           const rows = await legacySB.db.listEtablissements();
@@ -412,127 +431,161 @@ const Parametres = ({ user, etablissement }) => {
 
   const nbNomsPerso = NAV_ITEMS.filter((item) => customLabels[item.id]).length;
 
-  // Un seul établissement : pas de choix à faire.
-  const etabModules = etablissements.find((e) => e.id === etabModulesId) || (etablissements.length === 1 ? etablissements[0] : null);
-  const nbModules = (valeur) => {
-    if (!Array.isArray(valeur)) return 'Tous les modules standard';
-    const n = ALL_MODULE_KEYS.filter((key) => valeur.includes(key)).length;
-    return <><span>{n}</span> <span>{n > 1 ? 'modules activés' : 'module activé'}</span></>;
-  };
-  let ecranModules = null;
-  if (ecran === 'modules') {
-    if (!modulesReady) {
-      ecranModules = (
-        <p className="phrase">Choix des modules par établissement : disponible une fois la migration 20260927_etablissements_modules_actifs appliquée.</p>
-      );
-    } else if (!etabModules) {
-      ecranModules = (
-        <AccueilModule tuiles={etablissements.map((e) => ({
-          id: e.id, libelle: e.nom, brut: true, Icone: Building2, etat: nbModules(modulesDe(e)), onClick: () => setEtabModulesId(e.id),
-        }))} />
-      );
-    } else {
-      const valeur = modulesDe(etabModules);
-      const selected = Array.isArray(valeur) ? valeur : defaultEtabModuleKeys;
-      const ligne = (item, nom, detail) => (
-        <Rangee
-          key={item.id}
-          titre={nom}
-          detail={detail || (optInModuleKeys.includes(item.permKey) ? 'à activer' : null)}
-          geste={<Interrupteur checked={selected.includes(item.permKey)} disabled={!canEdit} label={nom} onChange={() => basculerModule(etabModules, item.permKey)} />}
-        />
-      );
-      const ouverts = (items) => items.filter((item) => selected.includes(item.permKey)).length;
-      ecranModules = (
+  // ── La liste et la fiche ──
+  const miens = canEdit ? etablissements : etablissements.filter((e) => (user.etablissementIds || []).includes(e.id));
+  const correspond = makeSearchMatcher(recherche);
+  const listes = miens.filter((e) => correspond(`${e.nom || ''} ${e.type || ''} ${e.adresse || ''}`));
+  // Sur grand écran, l'établissement ouvert dans l'app est choisi d'office. Un
+  // seul établissement : pas de liste.
+  const seul = !canEdit && miens.length === 1;
+  const affiche = miens.find((e) => e.id === choisiId)
+    || (seul || !isMobile ? miens.find((e) => e.id === etablissement?.id) || miens[0] || null : null);
+  const enFiche = isMobile && !seul && Boolean(affiche);
+  const revenirListe = React.useCallback(() => setChoisiId(null), []);
+  useBackLayer(pageActive && ecran === ECRAN_ACCUEIL && enFiche, revenirListe, 'parametres-fiche');
+
+  const liste = (
+    <div className="roles-equipe">
+      <h2 className="roles-equipe-titre"><Compte titre="Établissements" n={listes.length} /></h2>
+      {listes.length === 0 && <p className="phrase">{recherche ? 'Aucun établissement trouvé.' : 'Aucun établissement pour le moment.'}</p>}
+      {listes.map((e) => (
+        <button key={e.id} type="button" className="roles-personne" aria-pressed={affiche?.id === e.id} data-inactif={e.actif === false ? '' : undefined} onClick={() => setChoisiId(e.id)}>
+          <span aria-hidden="true" data-couleur-maison="" className="pm-couleur" style={{ background: e.couleur || 'var(--accent)' }} />
+          <span className="rangee-corps">
+            <span className="rangee-titre"><span className="roles-nom" data-no-translate>{e.nom}</span></span>
+            <span className="rangee-detail">{e.type}</span>
+          </span>
+          {e.actif === false && <Etat>Inactif</Etat>}
+        </button>
+      ))}
+      {canEditLabels && (
         <>
-          <p className="phrase">
-            L&apos;équipe voit les modules ouverts, selon les droits de son rôle.
-            {estTypeSpa(etabModules.type) ? ' Vos outils consultant restent toujours affichés.' : ' Le tableau de bord et vos outils consultant restent toujours affichés.'}
-          </p>
-          <div className="pm-groupes">
-            {MODULE_GROUPS.map((group) => {
-              const items = etabToggleableModules.filter((item) => item.categorie === group.id);
-              return (
-                <GroupeListe key={group.id} titre={<Compte titre={group.label} n={ouverts(items)} />}>
-                  {items.map((item) => ligne(item, getLabelForModule(item.id, item.label)))}
-                </GroupeListe>
-              );
-            })}
-            <GroupeListe titre={<Compte titre="Fonctions" n={ouverts(fonctionsActivables)} />}>
-              {fonctionsActivables.map((item) => ligne(item, item.label, item.detail))}
-            </GroupeListe>
-          </div>
+          <h2 className="roles-equipe-titre">Pour tous les établissements</h2>
+          <button type="button" className="roles-personne" onClick={() => setEcran('noms')}>
+            <PencilLine size={20} strokeWidth={1.6} aria-hidden="true" />
+            <span className="rangee-corps">
+              <span className="rangee-titre">Noms des modules</span>
+              {nbNomsPerso > 0 && <span className="rangee-detail"><span data-no-translate>{nbNomsPerso}</span> <span>{nbNomsPerso > 1 ? 'personnalisés' : 'personnalisé'}</span></span>}
+            </span>
+          </button>
+          <button type="button" className="roles-personne" onClick={() => setEcran('donnees')}>
+            <RotateCcw size={20} strokeWidth={1.6} aria-hidden="true" />
+            <span className="rangee-corps"><span className="rangee-titre">Remettre à zéro</span></span>
+          </button>
         </>
+      )}
+    </div>
+  );
+
+  const groupesModules = [
+    ...MODULE_GROUPS.map((g) => ({
+      id: g.id, titre: g.label,
+      items: etabToggleableModules.filter((item) => item.categorie === g.id).map((item) => ({ ...item, nom: getLabelForModule(item.id, item.label), detail: null })),
+    })),
+    { id: 'fonctions', titre: 'Fonctions', items: fonctionsActivables.map((item) => ({ ...item, nom: item.label })) },
+  ];
+  const ficheModules = (etab) => {
+    const valeur = modulesDe(etab);
+    const selected = Array.isArray(valeur) ? valeur : defaultEtabModuleKeys;
+    const ouverts = (items) => items.filter((item) => selected.includes(item.permKey));
+    if (!canEdit) {
+      return (
+        <section className="groupe" aria-label="Modules">
+          <div className="groupe-tete"><h2 className="groupe-titre">Modules</h2></div>
+          <div className="bandeau">
+            <dl className="donnees">
+              {groupesModules.filter((g) => ouverts(g.items).length).map((g) => (
+                <React.Fragment key={g.id}>
+                  <dt>{g.titre}</dt>
+                  <dd>{ouverts(g.items).map((item, i) => <React.Fragment key={item.id}>{i > 0 && ', '}<span>{item.nom}</span></React.Fragment>)}</dd>
+                </React.Fragment>
+              ))}
+            </dl>
+            <p className="phrase" style={{ paddingBottom: 0 }}>Votre consultant ouvre et ferme les modules.</p>
+          </div>
+        </section>
       );
     }
-  }
+    return (
+      <section className="groupe" aria-label="Modules">
+        <div className="groupe-tete"><h2 className="groupe-titre">Modules</h2></div>
+        {!modulesReady ? (
+          <p className="phrase">Choix des modules par établissement : disponible une fois la migration 20260927_etablissements_modules_actifs appliquée.</p>
+        ) : (
+          <>
+            <p className="phrase" style={{ paddingTop: 0 }}>L&apos;équipe voit les modules ouverts, selon les droits de son rôle.</p>
+            {groupesModules.map((g) => (
+              <div key={g.id} className="pm-categorie">
+                <h3 className="pm-sous-titre"><Compte titre={g.titre} n={ouverts(g.items).length} /></h3>
+                <div className="bandes">
+                  {g.items.map((item) => (
+                    <Rangee
+                      key={item.id}
+                      titre={item.nom}
+                      detail={item.detail || (optInModuleKeys.includes(item.permKey) ? 'à activer' : null)}
+                      geste={<Interrupteur checked={selected.includes(item.permKey)} label={item.nom} onChange={() => basculerModule(etab, item.permKey)} />}
+                    />
+                  ))}
+                </div>
+              </div>
+            ))}
+          </>
+        )}
+      </section>
+    );
+  };
+
+  const information = (valeur, props = { 'data-no-translate': '' }) => (valeur ? <span {...props}>{valeur}</span> : <span>non renseigné</span>);
+  const fiche = affiche && (
+    <div className="roles-fiche" key={affiche.id}>
+      <div className="roles-tete">
+        <div style={{ minWidth: 0 }}>
+          <h2 className="roles-tete-nom" data-no-translate>{affiche.nom}</h2>
+          <p className="roles-tete-ligne">{affiche.type}</p>
+          {affiche.actif === false && <Etat ton="danger">Établissement inactif</Etat>}
+        </div>
+      </div>
+      <section className="groupe" aria-label="Informations">
+        <div className="groupe-tete">
+          <h2 className="groupe-titre">Informations</h2>
+          {canEdit && <Btn onClick={() => openEdit(affiche)}>Modifier</Btn>}
+        </div>
+        <div className="bandeau">
+          <dl className="donnees">
+            <dt>Adresse</dt><dd>{information(affiche.adresse)}</dd>
+            <dt>Téléphone</dt><dd>{affiche.tel ? <PhoneLink tel={affiche.tel} /> : information(null)}</dd>
+            <dt>E-mail</dt><dd>{information(affiche.email)}</dd>
+          </dl>
+        </div>
+      </section>
+      <CompteEtablissement user={user} etab={affiche} />
+      {ficheModules(affiche)}
+    </div>
+  );
 
   return (
-    <div className="pm-page" ref={rootRef}>
+    <div className="roles-page pm-page" ref={rootRef}>
       <div className="pile">
       {ecran === ECRAN_ACCUEIL && (
         <>
-          <GroupeListe
-            className="pm-premier"
-            titre={<Compte titre="Établissements" n={etablissements.length} />}
-            outils={canEdit ? <Btn variant="primary" onClick={openAdd}>Ajouter un établissement</Btn> : null}
-          >
-            {etablissements.length === 0 && <p>Aucun établissement pour le moment.</p>}
-            {(etablissements || []).map(etab => (
-              <Rangee
-                key={etab.id}
-                className="pm-etab"
-                brut
-                avant={<span aria-hidden="true" data-couleur-maison="" className="pm-couleur" style={{ background: etab.couleur || 'var(--accent)' }} />}
-                titre={etab.nom}
-                detail={(
-                  <>
-                    <span>{etab.type}</span>, {etab.adresse ? <span data-no-translate>{etab.adresse}</span> : <span>adresse non renseignée</span>}
-                    {(etab.tel || etab.email) && <span className="pm-contact" data-no-translate>{[etab.tel, etab.email].filter(Boolean).join(', ')}</span>}
-                    {etab.actif === false && <Etat>Inactif</Etat>}
-                  </>
-                )}
-                onClick={canEdit ? () => openEdit(etab) : null}
-                geste={canEdit && modulesReady ? <Btn onClick={() => { setEtabModulesId(etab.id); setEcran('modules'); }}><span>{nbModules(modulesDe(etab))}</span></Btn> : null}
-              />
-            ))}
-          </GroupeListe>
-          <GroupeListe titre="Pour tous les établissements">
-            {canEditLabels && (
-              <Rangee
-                avant={<PencilLine size={22} strokeWidth={1.6} aria-hidden="true" />}
-                titre="Noms des modules"
-                detail={nbNomsPerso ? <><span data-no-translate>{nbNomsPerso}</span> <span>{nbNomsPerso > 1 ? 'personnalisés' : 'personnalisé'}</span></> : 'Renommer un module dans le menu.'}
-                onClick={() => setEcran('noms')}
-              />
-            )}
-            <Rangee
-              avant={<RotateCcw size={22} strokeWidth={1.6} aria-hidden="true" />}
-              titre="Remettre à zéro"
-              detail="Revenir aux données de démonstration."
-              onClick={() => setEcran('donnees')}
-            />
-          </GroupeListe>
-          {/* Lecture seule, comme avant : les identifiants se changent ailleurs. */}
-          <Precisions titre="Mon compte consultant">
-            <p><span data-no-translate>{user.prenom} {user.nom}</span>, <span>{demoData.roles[user.role]?.label}</span>{user.poste && <>, <span>{user.poste}</span></>}</p>
-            <p data-no-translate>{user.email}</p>
-            <p>Identifiants gérés par Samper Consulting.</p>
-          </Precisions>
+          {canEdit && !enFiche && (
+            <div className="pile-tete no-print tete-courte">
+              <ChampRecherche value={recherche} onChange={setRecherche} placeholder="Chercher un établissement" />
+              <Btn variant="primary" onClick={openAdd}><Plus size={18} strokeWidth={1.75} aria-hidden="true" /><span>Ajouter un établissement</span></Btn>
+            </div>
+          )}
+          {enFiche && (
+            <Btn style={{ alignSelf: 'flex-start', marginLeft: -8 }} onClick={revenirListe}>
+              <ArrowLeft size={18} strokeWidth={1.75} aria-hidden="true" /><span>Tous les établissements</span>
+            </Btn>
+          )}
+          {isMobile || seul ? (fiche || liste) : (
+            <div className="roles-corps">
+              {liste}
+              {fiche || <div className="roles-fiche"><p className="phrase">Choisissez un établissement.</p></div>}
+            </div>
+          )}
         </>
-      )}
-
-      {ecran === 'modules' && (
-        <EcranTache
-          titre="Modules de l'établissement"
-          etat={etabModules ? <span data-no-translate>{etabModules.nom}</span> : 'Choisissez un établissement'}
-          onRetour={retourAccueil}
-          actions={etabModules && etablissements.length > 1 ? (
-            <Btn onClick={() => setEtabModulesId(null)}>Un autre établissement</Btn>
-          ) : null}
-        >
-          {ecranModules}
-        </EcranTache>
       )}
 
       {/* Personnalisation des modules */}
