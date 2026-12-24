@@ -43,21 +43,30 @@
 
 /* ── La semaine : une colonne par service ─────────────────────────────────────
    Une colonne pour les jours, une orange pour le midi, une bleue pour le soir :
-   le ton suit la colonne, un filet sépare deux jours. Les noms des colonnes et
-   le jour qu'on lit restent en vue au défilement. Dans une case, un cadre par
-   réservation, à la couleur du service (teintesService), dans l'ordre des
-   heures, deux de front quand la place le permet : l'heure et la tablée en
-   haut, le nom dessous, toujours à la même place. Au téléphone, un bandeau par
-   jour, puis une bande par service. */
-.sem-colonnes { --noms: calc(var(--t4) * 1.3 + 20px); }
-.sem-noms { position: sticky; top: calc(-1 * var(--haut-page, 0px)); z-index: 3; height: var(--noms); padding-bottom: 0; font-size: var(--t4); }
-.sem-noms > * { background: var(--colonne, var(--zone)); box-shadow: 1px 0 var(--colonne, var(--zone)), inset 0 -2px 0 var(--cadre, var(--border)); color: var(--service, var(--text)); }
+   le ton suit la colonne, un filet sépare deux jours. La prévision des couverts
+   porte les mêmes colonnes (.sem-colonnes) et le même en-tête, posé sur la
+   page. Le jour est au milieu de sa case ; quand la liste dépasse l'écran, au
+   milieu de ce qu'on en voit (.sem-vue, haute comme la case ou comme l'écran).
+   Les noms des colonnes et le jour qu'on lit restent en vue au défilement.
+   Dans une case, un cadre par réservation, à la couleur du service
+   (teintesService), dans l'ordre des heures, deux de front quand la place le
+   permet : l'heure et la tablée en haut, le nom dessous, toujours à la même
+   place. Au téléphone, un bandeau par jour, puis une bande par service. */
+.sem-colonnes { --noms: calc(var(--t2) * 1.3 + 18px); }
+.sem-noms { position: sticky; top: calc(-1 * var(--haut-page, 0px)); z-index: 3; height: var(--noms); padding-bottom: 0; background: var(--bg); }
 .sem-colonnes .q-case { --a: var(--colonne, var(--zone)); }
-.sem-colonnes .q-rang + .q-rang > .q-case { border-top: 1px solid var(--cadre, var(--border)); }
-.quadrille .sem-jour, .quadrille .sem-service { padding-block: 18px 20px; cursor: pointer; }
+.sem-colonnes .quadrille > * { --haut: 0px; }
+.sem-colonnes .quadrille > .q-rang + .q-rang > .q-case, .sem-colonnes .quadrille > * + * > .q-rang:first-child > .q-case { border-top: 1px solid var(--cadre, var(--border)); }
+.sem-colonnes :is(.q-rang, .q-tete) > :first-child { display: flex; align-items: center; justify-content: center; padding-inline: 10px; text-align: center; }
+.sem-colonnes .q-rang > :first-child { flex-direction: column; }
+.sem-colonnes .q-jour { align-self: center; }
+.sem-colonnes .q-rang > .sem-jour { justify-content: flex-start; padding-block: 18px; cursor: pointer; }
+.quadrille .sem-service { padding-block: 18px 20px; cursor: pointer; }
 :is(.sem-date, .sem-telephone-tete) .q-jour { font-size: var(--t4); }
 :is(.sem-date, .sem-telephone-tete) .q-jour > span { font-size: var(--t3); }
-.sem-date { position: sticky; top: calc(var(--noms) + 18px - var(--haut-page, 0px)); display: flex; flex-direction: column; align-items: flex-start; gap: 6px; width: 100%; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--text2); font: inherit; font-size: var(--t2); line-height: 1.35; text-align: left; cursor: pointer; }
+.sem-vue, .sem-date { position: sticky; top: calc(var(--noms) + 18px - var(--haut-page, 0px)); width: 100%; }
+.sem-vue { flex: 1 1 0; display: flex; flex-direction: column; justify-content: center; max-height: calc(var(--ecran-h, 100dvh) - var(--app-header-h, 60px) - var(--noms) - 36px); }
+.sem-date { bottom: calc(18px - var(--bas-page, 0px)); display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--text2); font: inherit; font-size: var(--t2); line-height: 1.35; text-align: center; cursor: pointer; }
 .sem-service, .sem-bloc { container-type: inline-size; }
 .sem-couverts { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; margin-bottom: 10px; color: var(--text2); font-size: var(--t2); font-weight: var(--g1); line-height: 1.2; }
 .sem-couverts > b { margin-right: 6px; color: var(--service, var(--text)); font-size: var(--t4); font-weight: var(--g3); }
@@ -153,13 +162,18 @@
    Une autre partie de la page, avec les mêmes jours et les mêmes services que
    la semaine : un vide, puis un bandeau bleu pétrole à son titre, disent
    où elle commence. Ce que dit le calcul se lit dessous, hors du bandeau. En
-   sombre, le bandeau est gris. */
+   sombre, le bandeau est gris. Au téléphone, les deux services d'un jour sont
+   côte à côte, chacun sur sa teinte, puis leur calcul en bandes. */
 .prev-couverts { min-width: 0; margin-top: 56px; font-family: var(--font); }
 .prev-tete { --pan-haut: 18px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 20px; color: var(--text); font-size: var(--t2); line-height: 1.4; }
 html[data-theme="dark"] .prev-tete { --degrade-nuit: var(--carte-soleil); }
 .prev-tete > h2 { margin: 0; font-size: var(--t5); font-weight: var(--g3); line-height: 1.2; }
 .prev-notes { padding-block: 14px; }
-.prev-couverts .q-tete { padding-top: 4px; }
+.prev-telephone { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 10px; width: calc(100% + 2 * var(--debord, 0px)); margin-inline: calc(-1 * var(--debord, 0px)); }
+.prev-telephone > :first-child { grid-column: 1 / -1; padding-inline: var(--debord, 0px); }
+.prev-telephone:last-child { margin-bottom: calc(-1 * var(--pan-haut)); }
+.prev-service { min-width: 0; padding: 12px var(--debord, 0px) 14px; background: var(--colonne); }
+.prev-telephone + div > .sem-bloc:first-child { margin-top: 0; }
 
 /* ── Une réservation ouverte ────────────────────────────────────────────────── */
 .resa-fiche { display: grid; grid-template-columns: minmax(84px, auto) minmax(0, 1fr); gap: 10px 20px; margin: 0; font-size: var(--t2); line-height: 1.45; }

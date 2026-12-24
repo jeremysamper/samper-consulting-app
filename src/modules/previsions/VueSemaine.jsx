@@ -8,6 +8,7 @@ import {
 } from '../../utils/dateHelpers.js';
 import { SERVICE_META, SERVICES_AFFICHES, teintesService } from './statutsReservation.js';
 import BandeauNonActualise from './BandeauNonActualise.jsx';
+import TeteColonnes from './TeteColonnes.jsx';
 import { libelleTagAllergene } from '../../utils/allergenes.js';
 import { useReglagesMaison } from '../../hooks/useReglagesMaison.js';
 import { maisonFermee } from '../../utils/reglagesMaison.js';
@@ -152,27 +153,21 @@ function Allergenes({ tags, max = 3 }) {
 }
 
 // ── Ordinateur, tablette : une colonne pour les jours, une orange pour le
-// midi, une bleue pour le soir ; leurs noms restent en vue au défilement ───
-function TeteColonnes({ services }) {
-  return (
-    <div className="q-tete sem-noms">
-      <div>Jour</div>
-      {services.map((svc) => <div key={svc} style={teintesService(svc)}>{SERVICE_META[svc].label}</div>)}
-    </div>
-  );
-}
-
+// midi, une bleue pour le soir ; leurs noms (TeteColonnes) restent en vue ──
 function LigneJour({ jour, services, auj, onDayClick, onOpen, ferme = false }) {
   const tags  = Array.isArray(jour.tags_critiques) ? jour.tags_critiques : [];
   return (
     <div className="q-rang" data-aujourdhui={auj ? '' : undefined}>
       {/* La case entière ouvre la journée : le clic du bouton remonte jusqu'à elle.
-          Le bouton, lui, suit le défilement et garde le jour en vue. */}
+          Le bouton est au milieu de la case, ou de l'écran quand la liste est
+          plus haute que lui (.sem-vue) : le jour reste en vue. */}
       <div className="q-case sem-jour" onClick={() => onDayClick(jour.date_service)}>
-        <button type="button" className="sem-date" title="Ouvrir la journée">
-          <TeteJour jour={jour} auj={auj} ferme={ferme} />
-          <Allergenes tags={tags} />
-        </button>
+        <div className="sem-vue">
+          <button type="button" className="sem-date" title="Ouvrir la journée">
+            <TeteJour jour={jour} auj={auj} ferme={ferme} />
+            <Allergenes tags={tags} />
+          </button>
+        </div>
       </div>
       {services.map((svc) => {
         const n = couvertsService(jour, svc);
@@ -287,7 +282,7 @@ export default function VueSemaine({ etablissementId, onDayClick, onOpenResa, re
       {/* ── Planning 7 jours ── */}
       {semaine !== null && !semaineVide && (
         <div className={isMobile ? undefined : 'sem-colonnes'}>
-          {!isMobile && <TeteColonnes services={services} />}
+          {!isMobile && <TeteColonnes />}
           <div className={isMobile ? 'bandeaux' : 'quadrille'}>
             {semaine.map((jour) => {
               const Jour = isMobile ? CarteJour : LigneJour;

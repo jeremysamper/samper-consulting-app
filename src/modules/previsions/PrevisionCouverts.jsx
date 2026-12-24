@@ -5,7 +5,8 @@ import { supabase } from '../../services/supabase.js';
 import { dbService } from '../../services/dbService.js';
 import { zurichAjouterJours, zurichToday } from '../../utils/zurichTime.js';
 import { formatDateCourte, formatJourSemaine } from '../../utils/dateHelpers.js';
-import { SERVICE_META, SERVICES_AFFICHES } from './statutsReservation.js';
+import { SERVICE_META, SERVICES_AFFICHES, teintesService } from './statutsReservation.js';
+import TeteColonnes from './TeteColonnes.jsx';
 import {
   construirePrevision, JOURS_MIN_PAR_CLASSE, JOURS_PREVUS, SEMAINES, SEMAINES_EFFET, SEMAINES_MIN,
 } from './previsionCouverts.js';
@@ -418,18 +419,8 @@ export default function PrevisionCouverts({ etablissement, refreshKey }) {
         {/* Sans prévision (historique court), les jours restent : leurs
             réservations et leur météo servent quand même. */}
         {prevision && (
-          <div>
-            {!isMobile && (
-              <div className="q-tete">
-                <div>Jour</div>
-                {SERVICES_AFFICHES.map((svc) => (
-                  <div key={svc}>
-                    <span aria-hidden="true" className="q-point" style={{ color: SERVICE_META[svc].couleur }} />
-                    {SERVICE_META[svc].label}
-                  </div>
-                ))}
-              </div>
-            )}
+          <div className={isMobile ? undefined : 'sem-colonnes'}>
+            {!isMobile && <TeteColonnes />}
             <div className={isMobile ? 'bandeaux' : 'quadrille'}>
             {prevision.jours.map((jour, i) => {
               const deplie = ouvert === jour.jour;
@@ -439,7 +430,7 @@ export default function PrevisionCouverts({ etablissement, refreshKey }) {
               // ligne de la colonne du jour).
               const entete = (
                 <>
-                  <span style={{ display: isMobile ? 'inline' : 'flex', flexDirection: 'column', gap: 3 }}>
+                  <span style={{ display: isMobile ? 'inline' : 'flex', flexDirection: 'column', alignItems: 'center', gap: 3 }}>
                     <span className="q-jour">{i === 0 ? "Aujourd'hui" : formatJourSemaine(jour.jour)}</span>
                     <span data-no-translate="" style={{ fontSize: 'var(--t2)', color: 'var(--text2)', marginLeft: isMobile ? 6 : 0 }}>
                       {formatDateCourte(jour.jour)}
@@ -449,25 +440,24 @@ export default function PrevisionCouverts({ etablissement, refreshKey }) {
                 </>
               );
               return (
-                <div key={jour.jour} className={isMobile ? 'bandeau' : undefined} data-aujourdhui={i === 0 ? '' : undefined} style={isMobile ? { '--pan-haut': '12px' } : undefined}>
+                <div key={jour.jour} className={isMobile ? 'bandeau sem-telephone' : undefined} data-aujourdhui={i === 0 ? '' : undefined} style={isMobile ? { '--pan-haut': '12px' } : undefined}>
                   <button
                     type="button"
                     onClick={basculer}
                     aria-expanded={deplie}
                     title={deplie ? 'Masquer le calcul' : 'Voir le calcul'}
-                    className={isMobile ? undefined : 'q-rang'}
+                    className={isMobile ? 'prev-telephone' : 'q-rang'}
                     style={{
-                      width: '100%', textAlign: 'left', padding: 0, borderRadius: 0,
-                      ...(isMobile ? { display: 'grid', alignItems: 'start', gridTemplateColumns: '1fr 1fr', gap: '8px 12px' } : null),
+                      ...(isMobile ? null : { width: '100%' }), textAlign: 'left', padding: 0, borderRadius: 0,
                       borderWidth: 0, borderStyle: 'none', background: 'transparent',
                       cursor: 'pointer', fontFamily: 'var(--font)', color: 'var(--text)',
                     }}
                   >
-                    <div className={isMobile ? undefined : 'q-case'} style={isMobile ? { gridColumn: '1 / -1', display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 } : undefined}>
+                    <div className={isMobile ? undefined : 'q-case'} style={isMobile ? { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 } : undefined}>
                       {entete}
                     </div>
                     {SERVICES_AFFICHES.map((svc) => (
-                      <div key={svc} className={isMobile ? undefined : 'q-case'} style={{ minWidth: 0 }}>
+                      <div key={svc} className={isMobile ? 'prev-service' : 'q-case'} style={teintesService(svc)}>
                         {isMobile && (
                           <div style={{ fontSize: 'var(--t1)', fontWeight: 'var(--g3)', color: SERVICE_META[svc].couleur, marginBottom: 2 }}>
                             {SERVICE_META[svc].label}
@@ -478,10 +468,10 @@ export default function PrevisionCouverts({ etablissement, refreshKey }) {
                     ))}
                   </button>
                   {deplie && (
-                    <div className={isMobile ? undefined : 'q-rang'} style={isMobile ? { display: 'grid', gap: 14, paddingTop: 12 } : undefined}>
+                    <div className={isMobile ? undefined : 'q-rang'}>
                       {!isMobile && <div className="q-case" style={{ ...texteDoux, paddingTop: 0 }}>Calcul</div>}
                       {SERVICES_AFFICHES.map((svc) => (
-                        <div key={svc} className={isMobile ? undefined : 'q-case'} style={isMobile ? undefined : { paddingTop: 0 }}>
+                        <div key={svc} className={isMobile ? 'sem-bloc' : 'q-case'} style={{ ...teintesService(svc), ...(isMobile ? null : { paddingTop: 0 }) }}>
                           <Composition jour={jour} cellule={jour.services[svc]} svc={svc} pensionLue={etatPension === 'pret'} />
                         </div>
                       ))}
