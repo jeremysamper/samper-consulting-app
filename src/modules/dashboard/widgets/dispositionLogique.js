@@ -9,13 +9,18 @@ import { PAR_ID, POSTES } from './catalogue.js';
 // taille, l'écran range seul en bandeaux (enBandes, tableau.css).
 //
 // Valeur gardée (user_settings, clé tdb_disposition) :
-//   { v: 1, ordinateur: [...], tablette: [...], telephone: [...], raccourcis: [...] }
+//   { v: 2, ordinateur: [...], tablette: [...], telephone: [...], raccourcis: [...] }
 // Un poste absent : sa disposition d'origine. Les gardes ne sont pas écrites
 // dans la valeur : un widget que la garde refuse ne se rend pas et garde sa
 // place dans la liste (il revient si le module est rallumé).
+//
+// Version 2 (24.12.2026) : la disposition d'origine en bandeaux vaut d'office
+// pour tout le monde. Une valeur de version 1, rangée pour l'ancienne grille,
+// ne se lit plus, ni en base ni en copie locale : l'écran rend l'origine, et
+// la prochaine personnalisation écrit par-dessus.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export const VERSION = 1;
+export const VERSION = 2;
 export const CLE = 'tdb_disposition';
 export const CLE_LOCALE = 'sc_tdb_disposition';
 
@@ -89,7 +94,9 @@ export function origine(poste, ctx) {
   // Briefing du service : seulement un jour où des couverts sont réservés.
   if (ctx.couvertsDuJour > 0) pose('briefing', 'pleine');
   pose('hotel', 'pleine');
-  pose('mot-consultant', 'pleine');
+  // Mot du consultant : seulement quand un message est publié. Sans message, le
+  // consultant l'écrit depuis la galerie.
+  if (ctx.motPublie) pose('mot-consultant', 'pleine');
   // Temps gagné : avec les chiffres, seulement quand la semaine a déjà un gain.
   const semainePosee = liste.some((x) => x.id === 'semaine');
   const chiffres = ['chiffre-couverts', 'chiffre-heures', 'chiffre-pertes', 'chiffre-stock']

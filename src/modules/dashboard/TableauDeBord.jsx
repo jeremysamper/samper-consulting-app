@@ -371,6 +371,7 @@ export default function TableauDeBord({ user, etablissement, setPage }) {
     equipeAPart: avecPlanning,
     avecHotel,
     motVisible: consultant || Boolean(d.message?.message),
+    motPublie: Boolean(d.message?.message),
     avecCouvertsLus,
     avecPlanning,
     avecPertes,

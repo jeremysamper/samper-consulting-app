@@ -8,7 +8,7 @@ import { fenetreOuverte } from '../../../components/ui/fenetreOuverte.js';
 import { NOMS_TAILLES } from './catalogue.js';
 import { REGISTRE_PAR_ID } from './registre.js';
 import {
-  ajouter, changerTaille, deplacer, deplacerA, estVisible, memeListe, enBandes, origine, retirer,
+  ajouter, changerTaille, deplacer, deplacerA, estVisible, memeListe, enBandes, origine, retirer, VERSION,
 } from './dispositionLogique.js';
 import { ChoixRaccourcis, Galerie } from './Galerie.jsx';
 
@@ -127,7 +127,7 @@ function ModePersonnaliser({ t, poste, ctx, vu, disposition, listeDepart, enregi
 
   const terminer = async () => {
     if (!change) { onQuitter(); return; }
-    const suivante = { ...(disposition || {}), v: 1 };
+    const suivante = { ...(disposition || {}), v: VERSION };
     if (brouillon) suivante[poste] = brouillon; else delete suivante[poste];
     if (raccourcis) suivante.raccourcis = raccourcis; else delete suivante.raccourcis;
     setEnCours(true);

@@ -4,10 +4,10 @@ import fs from 'node:fs';
 import { CATALOGUE, FAMILLES, PAR_ID, POSTES, TAILLES } from './catalogue.js';
 import {
   ajouter, changerTaille, deplacer, deplacerA, enBandes, estVisible, listeDuPoste, memeListe, modulesDuMenu, normaliser,
-  normaliserListe, origine, raccourcisAffiches, retirer, taillesDeGroupe,
+  normaliserListe, origine, raccourcisAffiches, retirer, taillesDeGroupe, VERSION,
 } from './dispositionLogique.js';
 
-// Contexte d'un consultant dans un restaurant où tout est activé.
+// Contexte d'un consultant dans un restaurant où tout est activé, sans message publié.
 const CONSULTANT = {
   reperes: ['couverts', 'groupes', 'equipe'], montrerPointage: false, carteEquipe: true, cartesCouverts: true,
   equipeAPart: true, avecHotel: false, motVisible: true, direction: true, avecCouvertsLus: true, avecPlanning: true,
@@ -58,7 +58,7 @@ test('origine : la rangée du haut, puis à faire, le récapitulatif et les hora
   // semaine redisaient une carte posée : ils attendent dans la galerie.
   assert.deepEqual(ids(origine('ordinateur', CONSULTANT)), [
     'semaine', 'groupes', 'reservations', 'a-faire', 'a-venir', 'mes-horaires', 'equipe',
-    'mot-consultant', 'chiffre-heures', 'chiffre-pertes', 'chiffre-stock', 'regularite',
+    'chiffre-heures', 'chiffre-pertes', 'chiffre-stock', 'regularite',
   ]);
   assert.deepEqual(ids(origine('ordinateur', CUISINIER)), [
     'semaine', 'groupes', 'reservations', 'pointage', 'a-faire', 'mes-horaires', 'a-venir', 'equipe',
@@ -217,14 +217,35 @@ test('lecture prudente : inconnu, doublon, taille non permise, valeur illisible'
   assert.equal(normaliser(42), null);
   assert.equal(normaliser(null), null);
   assert.equal(normaliser([]), null);
-  assert.equal(normaliser({ v: 2, ordinateur: [] }), null);
-  assert.equal(normaliser({ v: 1, ordinateur: 'abc' }), null);
-  const lu = normaliser(JSON.stringify({ v: 1, telephone: [{ id: 'a-venir', taille: 'petit' }], raccourcis: ['haccp', 'haccp', 3] }));
-  assert.deepEqual(lu, { v: 1, telephone: [{ id: 'a-venir', taille: 'pleine' }], raccourcis: ['haccp'] });
+  assert.equal(normaliser({ v: VERSION + 1, ordinateur: [] }), null);
+  assert.equal(normaliser({ v: VERSION, ordinateur: 'abc' }), null);
+  const lu = normaliser(JSON.stringify({ v: VERSION, telephone: [{ id: 'a-venir', taille: 'petit' }], raccourcis: ['haccp', 'haccp', 3] }));
+  assert.deepEqual(lu, { v: VERSION, telephone: [{ id: 'a-venir', taille: 'pleine' }], raccourcis: ['haccp'] });
   // Poste sans liste gardée : son origine.
   assert.deepEqual(listeDuPoste(lu, 'ordinateur', CONSULTANT), origine('ordinateur', CONSULTANT));
   assert.deepEqual(listeDuPoste(lu, 'telephone', CONSULTANT), lu.telephone);
   assert.deepEqual(listeDuPoste(null, 'tablette', CUISINIER), origine('tablette', CUISINIER));
+});
+
+test('d\'office : une disposition rangée pour l\'ancienne grille ne se lit plus, l\'écran rend l\'origine', () => {
+  const ancienne = { v: 1, tablette: [{ id: 'repere-couverts', taille: 'petit' }, { id: 'repere-equipe', taille: 'moyen' }, { id: 'a-faire', taille: 'moyen' }] };
+  assert.equal(normaliser(ancienne), null);
+  assert.equal(normaliser(JSON.stringify(ancienne)), null);
+  POSTES.forEach((p) => assert.deepEqual(listeDuPoste(normaliser(ancienne), p, CONSULTANT), origine(p, CONSULTANT), p));
+  // Le mode « Personnaliser » écrit la version que la lecture accepte.
+  const source = fs.readFileSync(new URL('./GrilleWidgets.jsx', import.meta.url), 'utf8');
+  assert.match(source, /v: VERSION \}/);
+});
+
+test('mot du consultant : posé à l\'origine seulement quand un message est publié, sinon dans la galerie', () => {
+  assert.equal(estVisible('mot-consultant', CONSULTANT), true, 'le consultant peut toujours l\'ajouter');
+  POSTES.forEach((p) => {
+    assert.ok(!ids(origine(p, CONSULTANT)).includes('mot-consultant'), p);
+    const publie = origine(p, { ...CONSULTANT, motPublie: true });
+    assert.equal(publie.find((x) => x.id === 'mot-consultant').taille, 'pleine', p);
+    assert.deepEqual(ids(publie).filter((x) => x !== 'mot-consultant'), ids(origine(p, CONSULTANT)), p);
+    assert.ok(ids(origine(p, { ...CUISINIER, motVisible: true, motPublie: true })).includes('mot-consultant'), `équipe (${p})`);
+  });
 });
 
 test('gestes : ajouter, retirer, déplacer, glisser, changer de taille', () => {
