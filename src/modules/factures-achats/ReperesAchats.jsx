@@ -166,6 +166,7 @@ function CarteSixMois({ docs, aujourdhui }) {
           libelles={s.mois.map(m => m.libelle)}
           fort={s.mois.length - 1}
           encre="var(--carte-soleil-trait)"
+          texte="var(--carte-soleil-texte)"
         />
       </div>
     </CarteAvant>

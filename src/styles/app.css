@@ -478,42 +478,43 @@
    ─────────────────────────────────────────────────────────────────────────── */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    /* Sombre (22.12.2026) : un graphite presque neutre, en marches rapprochées
-       (page, colonne, carte, damier, relief) ; des encres jamais blanches ;
-       une seule couleur d'action, un pétrole moyen à texte clair, là où
-       l'aqua d'avant brillait ; des statuts et des services peu saturés ; des
-       photos un peu baissées. --accent est un aplat : une encre ou un trait
-       lit --accent-encre. Ce bloc et html[data-theme="dark"] restent
-       identiques, jeton pour jeton. */
-    --bg: #16181b;
-    --bg2: #1a1d20;
+    /* Sombre (22.12.2026, repris le 24) : un graphite presque neutre, en marches
+       franches (menu, page, bandeau, bandeau suivant, choix) : une limite s'y
+       voit autant qu'en clair. Des encres jamais blanches, les petites assez
+       claires pour se lire sans effort. Trois bandeaux de couleur sourds, mais
+       distincts. Une seule couleur d'action, un pétrole moyen à texte clair.
+       Des statuts et des services peu saturés, des photos un peu baissées.
+       --accent est un aplat : une encre ou un trait lit --accent-encre. Ce bloc
+       et html[data-theme="dark"] restent identiques, jeton pour jeton. */
+    --bg: #141619;
+    --bg2: #16191c;
     --surface: #212529;
     --surface2: #212529;
     --piste: #2c3136;
-    --border: #3f464b;
-    --border2: #3f464b;
+    --border: #4f575d;
+    --border2: #4f575d;
     --rule-soft: transparent;
-    --text: #dfe2e4;
-    --text2: #aeb5ba;
-    --text3: #9aa2a7;
+    --text: #e6e9eb;
+    --text2: #c6ccd1;
+    --text3: #bbc2c7;
     --accent: #447681;
-    --accent2: #98bac2;
+    --accent2: #a9cad2;
     --accent-encre: var(--accent2);
     --ton-doux: #282d31;
-    --filet: #2c3136;
-    --accent-light: #29343a;
-    --accent-bd: #3c4a50;
+    --filet: #2e3338;
+    --accent-light: #2c3a41;
+    --accent-bd: #4c5b62;
     --on-accent: #fafcfc;
-    --nav: #101215;
+    --nav: #0c0e11;
     --nav-grad: var(--nav);
-    --nav-text: #aeb5ba;
+    --nav-text: #c6ccd1;
     --nav-text-active: #fafcfc;
     --nav-active: #447681;
-    --nav-border: #2e3338;
+    --nav-border: #363c41;
     --nav-accent: #e6e9eb;
     --nav-glow: none;
-    --glass-bg: #16181b;
-    --glass-border: #2e3338;
+    --glass-bg: #141619;
+    --glass-border: #363c41;
     --glass-hover: rgba(255, 255, 255, 0.06);
     --sh-xs: none;
     --sh-sm: none;
@@ -521,54 +522,54 @@
     --sh-lg: 0 16px 40px rgba(0, 0, 0, 0.45);
     --glow-accent: 0 0 0 1px rgba(152, 186, 194, 0.28);
     --glow-soft: none;
-    --focus-ring: #98bac2;
+    --focus-ring: #a9cad2;
     --btn-fond: #2d3237;
-    --btn-texte: #dfe2e4;
-    --btn-bord: #40474c;
-    --selection: #30363b;
-    --zone-demi: #1c1f23;
-    --damier: #2a2f34;
+    --btn-texte: #e6e9eb;
+    --btn-bord: #495157;
+    --selection: #363d43;
+    --zone-demi: #191c1f;
+    --damier: #343a40;
     --zone: #212529;
     --champ-bord: #717a80;
-    --onglet: #dfe2e4;
-    --lien: #dfe2e4;
-    --icone: #aeb5ba;
-    --coche: #dfe2e4;
+    --onglet: #e6e9eb;
+    --lien: #e6e9eb;
+    --icone: #c6ccd1;
+    --coche: #e6e9eb;
     --nav-marque: #e6e9eb;
     --toast-fond: #394045;
     --toast-texte: #eef0f1;
-    --toast-succes: #a5ccb2;
-    --toast-danger: #ecaea7;
-    --toast-alerte: #e1c08b;
+    --toast-succes: #b0d8bd;
+    --toast-danger: #f3bbb5;
+    --toast-alerte: #eacb98;
     --logo-fond: #04222f;
-    --barre-fond: #101215;
+    --barre-fond: #0c0e11;
     --barre-pastille: #4a5257;
     --barre-pastille-texte: #f0ece3;
     --barre-rapide: #3d474c;
     --barre-rapide-texte: #f0ece3;
-    --barre-texte: #cdd2d5;
-    --barre-icone: #a4abb0;
+    --barre-texte: #d8dcdf;
+    --barre-icone: #bac1c6;
     --barre-survol: #ffffff0d;
     --barre-actif: #ffffff14;
     --barre-actif-texte: #f0ece3;
-    --barre-actif-icone: #dcad85;
+    --barre-actif-icone: #eab88c;
     --barre-filet: #ffffff1a;
-    --carte-nuit: #25343c;
-    --carte-nuit-texte: #e6ebec;
-    --carte-nuit-doux: #abb8be;
-    --carte-nuit-tuile: #1b262c;
-    --carte-nuit-piste: #4d5f69;
-    --carte-nuit-danger: #ecaea7;
-    --carte-nuit-alerte: #e1c08b;
-    --carte-nuit-succes: #a5ccb2;
-    --carte-nuit-info: #b0c6e0;
+    --carte-nuit: #254651;
+    --carte-nuit-texte: #eef2f3;
+    --carte-nuit-doux: #c3d0d6;
+    --carte-nuit-tuile: #182d35;
+    --carte-nuit-piste: #587b86;
+    --carte-nuit-danger: #f3bbb5;
+    --carte-nuit-alerte: #eacb98;
+    --carte-nuit-succes: #b0d8bd;
+    --carte-nuit-info: #bcd2ec;
     --carte-nuit-action: var(--accent);
     --carte-nuit-action-texte: var(--on-accent);
-    --carte-soleil: #282c30;
-    --carte-soleil-texte: #dfe2e4;
-    --carte-soleil-trait: #bfb18a;
-    --carte-ciel: #1d2227;
-    --carte-ciel-texte: #dfe2e4;
+    --carte-soleil: #423927;
+    --carte-soleil-texte: #e6e9eb;
+    --carte-soleil-trait: #c9bb8f;
+    --carte-ciel: #2c3645;
+    --carte-ciel-texte: #e6e9eb;
     --degrade-nuit: var(--carte-nuit);
     --degrade-soleil: var(--carte-soleil);
     --degrade-ciel: var(--carte-ciel);
@@ -597,45 +598,45 @@
     --voile-fond: rgba(9, 11, 13, 0.58);
     --voile-fond-plein: rgba(9, 11, 13, 0.74);
     --filtre-photo: brightness(0.88) saturate(0.95);
-    --success-bg: #23332a;
-    --success-bg-soft: #1f2923;
-    --success-text: #a5ccb2;
-    --success-bd: #3c5b49;
-    --success-strong: #76b28c;
-    --danger-bg: #3c2826;
-    --danger-bg-soft: #2c2322;
-    --danger-text: #ecaea7;
-    --danger-bd: #643f3b;
-    --danger-strong: #d68a82;
+    --success-bg: #23372a;
+    --success-bg-soft: #202b25;
+    --success-text: #b0d8bd;
+    --success-bd: #3f614d;
+    --success-strong: #86c79e;
+    --danger-bg: #462c2b;
+    --danger-bg-soft: #302524;
+    --danger-text: #f3bbb5;
+    --danger-bd: #7a4b46;
+    --danger-strong: #f0a59c;
     --danger-fill: #ad4f48;
     --on-danger: #fdf6f5;
     --interdit: #82332e;
     --sur-interdit: #fbeeed;
     --success-fill: #3f7c58;
     --on-success: #f8fcf9;
-    --warning-bg: #372f21;
-    --warning-bg-soft: #2a271f;
-    --warning-text: #e1c08b;
-    --warning-bd: #655433;
-    --warning-strong: #cfa863;
-    --info-bg: #253141;
-    --info-bg-soft: #212830;
-    --info-text: #b0c6e0;
-    --info-bd: #435870;
-    --info-strong: #8aaad0;
-    --ai-bg-soft: #2b2832;
-  --ai-text: #cfbfe0;
-  --ai-bd: #524860;
-  --controle-bg: #2d2937;
-  --controle-text: #cdbee3;
-  --controle-bd: #564c6a;
-    --svc-midi: #dcad85;
+    --warning-bg: #3f361b;
+    --warning-bg-soft: #2e2a1e;
+    --warning-text: #eacb98;
+    --warning-bd: #6f5c36;
+    --warning-strong: #d9b26a;
+    --info-bg: #2a3647;
+    --info-bg-soft: #252d37;
+    --info-text: #bcd2ec;
+    --info-bd: #4b6280;
+    --info-strong: #9bb9dd;
+    --ai-bg-soft: #302b39;
+  --ai-text: #d8cbe7;
+  --ai-bd: #62566f;
+  --controle-bg: #373147;
+  --controle-text: #d7cbea;
+  --controle-bd: #665a7d;
+    --svc-midi: #eab88c;
     --svc-midi-bg: #302a24;
     --svc-midi-bd: #6a5440;
-    --svc-soir: #b0c6e0;
+    --svc-soir: #bcd2ec;
     --svc-soir-bg: #252d36;
     --svc-soir-bd: #485c74;
-    --svc-brunch: #88baa3;
+    --svc-brunch: #9cccb5;
     --bloc-midi: #3c332b;
     --bloc-soir: #2b3846;
     --bloc-longue: #2a3b31;
@@ -698,7 +699,24 @@ html[data-theme="dark"] [data-chambre] {
   --warning-bg: var(--warning-bg-soft);
   --info-bg: var(--info-bg-soft);
 }
-:is(html[data-theme="dark"], .jouanet-service) [data-plan-element]:not(.pdf-render-root *) { --plan-trait: var(--champ-bord); }
+/* Le décor du plan (murs, porte, bar, pilier) : au-dessus de 3 sur le sol, plus
+   bas que les tables. */
+:is(html[data-theme="dark"], .jouanet-service) [data-plan-element]:not(.pdf-render-root *) { --plan-trait: color-mix(in oklab, var(--champ-bord), var(--text3) 25%); }
+/* Un point d'état du plan de salle ou de la caisse est trop petit pour l'aplat
+   ou le filet de sa couleur : en sombre, il prend le ton vif de la même teinte.
+   Celui de l'accent reste entre l'aplat et l'encre, loin du bleu d'une table
+   réservée. Le contour d'une table à suivre monte d'un cran, comme les autres. */
+:is(html[data-theme="dark"], .jouanet-service) :is([data-caisse-filtre], .caisse-rangs, .plan-comptes):not(.pdf-render-root *) { --point-accent: color-mix(in oklab, var(--accent), var(--accent-encre)); }
+:is(html[data-theme="dark"], .jouanet-service) :is([data-caisse-filtre], .caisse-rangs > *, .plan-comptes > *) > span[aria-hidden="true"]:first-child:not(.pdf-render-root *) {
+  --success-fill: var(--success-strong);
+  --warning-bd: var(--warning-strong);
+  --info-bd: var(--info-strong);
+  --accent: var(--point-accent);
+  --caisse-violet-vif: var(--serie-5);
+  --border2: var(--champ-bord);
+  --text3: var(--text);
+}
+:is(html[data-theme="dark"], .jouanet-service) .caisse-sol:not(.pdf-render-root *) { --caisse-violet-vif: var(--controle-bd); }
 
 /* La coque du service au téléphone (caisse) est sombre dans les deux thèmes :
    en clair, elle et les fenêtres ouvertes depuis elle (posées au bout du
@@ -708,35 +726,35 @@ html:not([data-theme="dark"]) .jouanet-service,
 html:not([data-theme="dark"]) body:has(.jouanet-service) > :not([id="root"], .pdf-render-root),
 html[data-theme="dark"] {
   /* Contenu identique au bloc @media ci-dessus, voir le commentaire là-haut. */
-  --bg: #16181b;
-  --bg2: #1a1d20;
+  --bg: #141619;
+  --bg2: #16191c;
   --surface: #212529;
   --surface2: #212529;
   --piste: #2c3136;
-  --border: #3f464b;
-  --border2: #3f464b;
+  --border: #4f575d;
+  --border2: #4f575d;
   --rule-soft: transparent;
-  --text: #dfe2e4;
-  --text2: #aeb5ba;
-  --text3: #9aa2a7;
+  --text: #e6e9eb;
+  --text2: #c6ccd1;
+  --text3: #bbc2c7;
   --accent: #447681;
-  --accent2: #98bac2;
+  --accent2: #a9cad2;
   --accent-encre: var(--accent2);
   --ton-doux: #282d31;
-  --filet: #2c3136;
-  --accent-light: #29343a;
-  --accent-bd: #3c4a50;
+  --filet: #2e3338;
+  --accent-light: #2c3a41;
+  --accent-bd: #4c5b62;
   --on-accent: #fafcfc;
-  --nav: #101215;
+  --nav: #0c0e11;
   --nav-grad: var(--nav);
-  --nav-text: #aeb5ba;
+  --nav-text: #c6ccd1;
   --nav-text-active: #fafcfc;
   --nav-active: #447681;
-  --nav-border: #2e3338;
+  --nav-border: #363c41;
   --nav-accent: #e6e9eb;
   --nav-glow: none;
-  --glass-bg: #16181b;
-  --glass-border: #2e3338;
+  --glass-bg: #141619;
+  --glass-border: #363c41;
   --glass-hover: rgba(255, 255, 255, 0.06);
   --sh-xs: none;
   --sh-sm: none;
@@ -744,54 +762,54 @@ html[data-theme="dark"] {
   --sh-lg: 0 16px 40px rgba(0, 0, 0, 0.45);
   --glow-accent: 0 0 0 1px rgba(152, 186, 194, 0.28);
   --glow-soft: none;
-  --focus-ring: #98bac2;
+  --focus-ring: #a9cad2;
   --btn-fond: #2d3237;
-  --btn-texte: #dfe2e4;
-  --btn-bord: #40474c;
-  --selection: #30363b;
-  --zone-demi: #1c1f23;
-  --damier: #2a2f34;
+  --btn-texte: #e6e9eb;
+  --btn-bord: #495157;
+  --selection: #363d43;
+  --zone-demi: #191c1f;
+  --damier: #343a40;
   --zone: #212529;
   --champ-bord: #717a80;
-  --onglet: #dfe2e4;
-  --lien: #dfe2e4;
-  --icone: #aeb5ba;
-  --coche: #dfe2e4;
+  --onglet: #e6e9eb;
+  --lien: #e6e9eb;
+  --icone: #c6ccd1;
+  --coche: #e6e9eb;
   --nav-marque: #e6e9eb;
   --toast-fond: #394045;
   --toast-texte: #eef0f1;
-  --toast-succes: #a5ccb2;
-  --toast-danger: #ecaea7;
-  --toast-alerte: #e1c08b;
+  --toast-succes: #b0d8bd;
+  --toast-danger: #f3bbb5;
+  --toast-alerte: #eacb98;
   --logo-fond: #04222f;
-  --barre-fond: #101215;
+  --barre-fond: #0c0e11;
   --barre-pastille: #4a5257;
   --barre-pastille-texte: #f0ece3;
   --barre-rapide: #3d474c;
   --barre-rapide-texte: #f0ece3;
-  --barre-texte: #cdd2d5;
-  --barre-icone: #a4abb0;
+  --barre-texte: #d8dcdf;
+  --barre-icone: #bac1c6;
   --barre-survol: #ffffff0d;
   --barre-actif: #ffffff14;
   --barre-actif-texte: #f0ece3;
-  --barre-actif-icone: #dcad85;
+  --barre-actif-icone: #eab88c;
   --barre-filet: #ffffff1a;
-  --carte-nuit: #25343c;
-  --carte-nuit-texte: #e6ebec;
-  --carte-nuit-doux: #abb8be;
-  --carte-nuit-tuile: #1b262c;
-  --carte-nuit-piste: #4d5f69;
-  --carte-nuit-danger: #ecaea7;
-  --carte-nuit-alerte: #e1c08b;
-  --carte-nuit-succes: #a5ccb2;
-  --carte-nuit-info: #b0c6e0;
+  --carte-nuit: #254651;
+  --carte-nuit-texte: #eef2f3;
+  --carte-nuit-doux: #c3d0d6;
+  --carte-nuit-tuile: #182d35;
+  --carte-nuit-piste: #587b86;
+  --carte-nuit-danger: #f3bbb5;
+  --carte-nuit-alerte: #eacb98;
+  --carte-nuit-succes: #b0d8bd;
+  --carte-nuit-info: #bcd2ec;
   --carte-nuit-action: var(--accent);
   --carte-nuit-action-texte: var(--on-accent);
-  --carte-soleil: #282c30;
-  --carte-soleil-texte: #dfe2e4;
-  --carte-soleil-trait: #bfb18a;
-  --carte-ciel: #1d2227;
-  --carte-ciel-texte: #dfe2e4;
+  --carte-soleil: #423927;
+  --carte-soleil-texte: #e6e9eb;
+  --carte-soleil-trait: #c9bb8f;
+  --carte-ciel: #2c3645;
+  --carte-ciel-texte: #e6e9eb;
   --degrade-nuit: var(--carte-nuit);
   --degrade-soleil: var(--carte-soleil);
   --degrade-ciel: var(--carte-ciel);
@@ -825,17 +843,17 @@ html[data-theme="dark"] {
      Fonds nettement plus sombres (saturation faible, luminosité ~22-26%)
      Texte plus clair pour contraste WCAG AA sur le bg sombre
      ──────────────────────────────────────────────────────────────────── */
-  --success-bg: #23332a;
-  --success-bg-soft: #1f2923;
-  --success-text: #a5ccb2;
-  --success-bd: #3c5b49;
-  --success-strong: #76b28c;
+  --success-bg: #23372a;
+  --success-bg-soft: #202b25;
+  --success-text: #b0d8bd;
+  --success-bd: #3f614d;
+  --success-strong: #86c79e;
 
-  --danger-bg: #3c2826;
-  --danger-bg-soft: #2c2322;
-  --danger-text: #ecaea7;
-  --danger-bd: #643f3b;
-  --danger-strong: #d68a82;
+  --danger-bg: #462c2b;
+  --danger-bg-soft: #302524;
+  --danger-text: #f3bbb5;
+  --danger-bd: #7a4b46;
+  --danger-strong: #f0a59c;
   --danger-fill: #ad4f48;
   --on-danger: #fdf6f5;
   --interdit: #82332e;
@@ -843,31 +861,31 @@ html[data-theme="dark"] {
   --success-fill: #3f7c58;
   --on-success: #f8fcf9;
 
-  --warning-bg: #372f21;
-  --warning-bg-soft: #2a271f;
-  --warning-text: #e1c08b;
-  --warning-bd: #655433;
-  --warning-strong: #cfa863;
+  --warning-bg: #3f361b;
+  --warning-bg-soft: #2e2a1e;
+  --warning-text: #eacb98;
+  --warning-bd: #6f5c36;
+  --warning-strong: #d9b26a;
 
-  --info-bg: #253141;
-  --info-bg-soft: #212830;
-  --info-text: #b0c6e0;
-  --info-bd: #435870;
-  --info-strong: #8aaad0;
+  --info-bg: #2a3647;
+  --info-bg-soft: #252d37;
+  --info-text: #bcd2ec;
+  --info-bd: #4b6280;
+  --info-strong: #9bb9dd;
 
-  --ai-bg-soft: #2b2832;
-  --ai-text: #cfbfe0;
-  --ai-bd: #524860;
-  --controle-bg: #2d2937;
-  --controle-text: #cdbee3;
-  --controle-bd: #564c6a;
-    --svc-midi: #dcad85;
+  --ai-bg-soft: #302b39;
+  --ai-text: #d8cbe7;
+  --ai-bd: #62566f;
+  --controle-bg: #373147;
+  --controle-text: #d7cbea;
+  --controle-bd: #665a7d;
+    --svc-midi: #eab88c;
     --svc-midi-bg: #302a24;
     --svc-midi-bd: #6a5440;
-    --svc-soir: #b0c6e0;
+    --svc-soir: #bcd2ec;
     --svc-soir-bg: #252d36;
     --svc-soir-bd: #485c74;
-    --svc-brunch: #88baa3;
+    --svc-brunch: #9cccb5;
     --bloc-midi: #3c332b;
     --bloc-soir: #2b3846;
     --bloc-longue: #2a3b31;
@@ -922,16 +940,23 @@ html[data-theme="dark"] :is([role="dialog"], [role="alertdialog"], [role="menu"]
   --surface: #292e33;
   --surface2: #292e33;
   --zone: #292e33;
-  --zone-demi: #24292d;
+  --zone-demi: #202428;
+  --damier: #3c4349;
   --piste: #343a3f;
+  --border: #586168;
+  --border2: #586168;
   --btn-fond: #353b40;
-  --btn-bord: #4a5257;
-  --selection: #394045;
+  --btn-bord: #545d63;
+  --selection: #3f474d;
   --ton-doux: #30363b;
-  --filet: #363c41;
+  --filet: #373d43;
   --rule-soft: transparent;
   --champ-bord: #7a848a;
 }
+
+/* Le gris par défaut d'un champ vide est pensé pour du blanc : en sombre, il se
+   lit à l'encre des détails. Un champ qui choisit la sienne la garde. */
+:where(html[data-theme="dark"], .jouanet-service, body:has(.jouanet-service) > :not([id="root"])) :where(input, textarea):not(.pdf-render-root *)::placeholder { color: var(--text3); opacity: 1; }
 
 /* ─── Préférences de l'appareil ────────────────────────────────────────────
    Réglages > Cet appareil > Apparence (services/preferencesAppareil.js). Les

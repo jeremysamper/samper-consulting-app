@@ -156,7 +156,7 @@ export default function Administratif({ user, etablissement, peut, active, tete 
                 )}
               </p>
               <div style={{ marginTop: 16 }}>
-                <Barres valeurs={ventes.lignes.map((l) => Math.round(l.ttc || 0))} textes={ventes.lignes.map((l) => (l.ttc == null ? '-' : Math.round(l.ttc)))} libelles={ventes.lignes.map((l) => jourAbrege(l.jour))} encre="var(--carte-soleil-trait)" />
+                <Barres valeurs={ventes.lignes.map((l) => Math.round(l.ttc || 0))} textes={ventes.lignes.map((l) => (l.ttc == null ? '-' : Math.round(l.ttc)))} libelles={ventes.lignes.map((l) => jourAbrege(l.jour))} encre="var(--carte-soleil-trait)" texte="var(--carte-soleil-texte)" />
               </div>
             </Carte>
           )}
