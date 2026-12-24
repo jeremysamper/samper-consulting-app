@@ -2,6 +2,7 @@ import React from 'react';
 import { Btn, ChoixFiltre, Compte, Etat, GroupeListe, Rangee } from '../../components/ui/index.jsx';
 import { getDemoData } from '../../data/demoData.js';
 import { useShell } from '../../layouts/ShellContext.js';
+import { ESPACES, idPageEspace } from '../../utils/espaces.js';
 import { userDisplayName } from '../../utils/userDisplay.js';
 import { navItems } from '../moduleConfig.js';
 import BandeauNonActualise from '../previsions/BandeauNonActualise.jsx';
@@ -24,7 +25,9 @@ import './signalements.css';
 // ─────────────────────────────────────────────────────────────────────────────
 
 const VISIBLES = 20;
-const PAGES = optionsEcran(navItems);
+// L'accueil d'un espace est un écran comme un autre, sous le nom de l'espace.
+const accueils = (espaces) => (espaces || []).map((e) => ({ id: idPageEspace(e.id), label: e.label }));
+const PAGES = optionsEcran([...accueils(ESPACES), ...navItems]);
 
 export default function Signalements({ user, etablissement, isActive = true }) {
   const shell = useShell();
@@ -40,7 +43,8 @@ export default function Signalements({ user, etablissement, isActive = true }) {
   React.useEffect(() => { if (!consultant && isActive) marquerVus(dernier); }, [consultant, isActive, dernier]);
 
   const getLabel = shell?.getLabelForModule;
-  const options = React.useMemo(() => optionsEcran(shell?.visibleNav, getLabel), [shell?.visibleNav, getLabel]);
+  const espaces = shell?.espaces?.menu?.espaces;
+  const options = React.useMemo(() => optionsEcran([...accueils(espaces), ...(shell?.visibleNav || [])], getLabel), [espaces, shell?.visibleNav, getLabel]);
   const nomEcran = (page) => {
     const o = options.find((x) => x.id === page) || PAGES.find((x) => x.id === page) || PAGES[0];
     return o.label;

@@ -25,7 +25,10 @@
 --   supprimer  le consultant, ou l'auteur tant que personne ne l'a lu.
 --
 -- Captures d'écran : compartiment privé signalements, chemin
--- <etablissement_id>/<uuid>.<ext>, liens signés à la lecture, même règle.
+-- <etablissement_id>/<uuid>.<ext>, liens signés à la lecture, même règle. Un
+-- signalement ne porte que la photo déposée par son auteur, sous son
+-- établissement, et une photo ne sert qu'à un signalement. Une fois lu, le
+-- signalement garde sa photo (règle de 20261218_notes_de_frais_photos).
 --
 -- Additive : rien d'existant n'est modifié, le front d'avant ne la lit pas. Se
 -- rejoue sans effet. Inverse : 20261224_signalements.rollback.sql
@@ -57,6 +60,9 @@ comment on table public.signalements is
 create index if not exists signalements_etab_idx on public.signalements (etablissement_id, cree_le desc);
 create index if not exists signalements_cree_par_idx on public.signalements (cree_par, cree_le desc);
 create index if not exists signalements_traite_par_idx on public.signalements (traite_par);
+-- Une photo, un signalement.
+create unique index if not exists signalements_photo_path_unique
+  on public.signalements (photo_path) where photo_path is not null;
 
 alter table public.signalements enable row level security;
 
@@ -80,6 +86,22 @@ begin
     new.reponse := null;
     new.traite_par := null;
     new.traite_le := null;
+    -- Photo déposée par l'appelant, sous l'établissement du signalement. Sans
+    -- cela, une personne pourrait joindre le fichier d'une autre, que le
+    -- consultant retirerait en supprimant le signalement. Le service (sans
+    -- utilisateur) n'est pas concerné.
+    if new.photo_path is not null and v_uid is not null
+       and (
+         split_part(new.photo_path, '/', 1) is distinct from new.etablissement_id
+         or not exists (
+           select 1 from storage.objects o
+            where o.bucket_id = 'signalements'
+              and o.name = new.photo_path
+              and o.owner_id = v_uid
+         )
+       ) then
+      raise exception 'signalements_photo_refusee' using errcode = '42501';
+    end if;
     return new;
   end if;
   new.id := old.id;
@@ -105,7 +127,7 @@ end;
 $f$;
 
 comment on function public.signalements_avant_ecriture() is
-  'Signalements : auteur et heures posés par le serveur ; après l''envoi, seuls le statut et la réponse changent.';
+  'Signalements : auteur et heures posés par le serveur ; photo déposée par l''auteur sous l''établissement ; après l''envoi, seuls le statut et la réponse changent.';
 
 do $d$
 begin
@@ -217,8 +239,15 @@ create policy signalements_storage_delete on storage.objects
     bucket_id = 'signalements'
     and public.user_can_access_etab(split_part(name, '/', 1))
     and (
-      owner_id = (select auth.uid())::text
-      or (select public.current_user_role()) = 'consultant'
+      (select public.current_user_role()) = 'consultant'
+      or (
+        owner_id = (select auth.uid())::text
+        and not exists (
+          select 1 from public.signalements s
+           where s.photo_path = storage.objects.name
+             and s.statut <> 'nouveau'
+        )
+      )
     )
   );
 

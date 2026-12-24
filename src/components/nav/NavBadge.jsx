@@ -22,6 +22,8 @@ export default function NavBadge({ itemId, badges, style }) {
       <span
         ref={pastille}
         title={TITRES[itemId]}
+        /* Garde son fond : sans lui, le chiffre se perd sur la barre pétrole. */
+        data-cadre=""
         /* Texte foncé sur ambre clair : du blanc sur --warning-strong tombait
            à ~2:1 de contraste, illisible de loin sur l'iPad du passe. */
         style={{
