@@ -314,7 +314,7 @@ export default function Journal({ etablissement, user }) {
         )}
 
         {etat === 'pret' && jours.map((g, i) => (
-          <GroupeListe key={g.jour} titre={libelleJour(g.jour)} style={i === 0 ? { paddingTop: 0 } : undefined} data-journal-jour={g.jour}>
+          <GroupeListe key={g.jour} className="suite" titre={libelleJour(g.jour)} style={i === 0 ? { paddingTop: 0 } : undefined} data-journal-jour={g.jour}>
             {g.entrees.map((e) => {
               const l = e.lignes[0];
               const plusieurs = e.n > 1;

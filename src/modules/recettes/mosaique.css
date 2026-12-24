@@ -1,7 +1,7 @@
 /* ─────────────────────────────────────────────────────────────
    La mosaïque des plats (MosaiquePlats.jsx) : des tuiles jointives sur toute
-   la largeur, sous la tête de colonnes.css. Une rangée de plats, un bandeau, un
-   ton sur deux : ni damier, ni filet, ni ombre. La couleur vient des photos,
+   la largeur, sous la tête de colonnes.css. Un seul fond
+   par catégorie : ni rayure, ni damier, ni filet, ni ombre. La couleur vient des photos,
    d'elles seules.
    --mo-colonnes (posé par le composant) règle la hauteur des photos et la
    taille des noms qui tiennent lieu de photo : les mêmes dans toute la page.
@@ -33,8 +33,7 @@ section:first-child > .mo-categorie { padding-top: 10px; }
   padding-left: var(--mo-retrait);
 }
 
-.mo-plat { --fond: var(--zone); position: relative; min-width: 0; background: var(--fond); box-shadow: 1px 0 var(--fond); }
-.mo-plat[data-teinte="1"] { --fond: var(--ton-doux); }
+.mo-plat { --fond: var(--zone); position: relative; min-width: 0; background: var(--fond); box-shadow: 1px 1px var(--fond); }
 /* Une rangée incomplète va jusqu'au bord. */
 .mo-plat:last-child::before { content: ''; position: absolute; top: 0; bottom: 0; left: 100%; width: 100vw; background: var(--fond); pointer-events: none; }
 .mo-plat[data-bord] { margin-left: calc(-1 * var(--mo-retrait)); }
@@ -100,7 +99,7 @@ section:first-child > .mo-categorie { padding-top: 10px; }
   pointer-events: none;
   cursor: pointer;
 }
-.mo-plat:is([data-photo], [data-teinte="1"]) .mo-crayon { background: var(--zone); }
+.mo-plat[data-photo] .mo-crayon { background: var(--zone); }
 .mo-crayon:focus-visible, .mo[data-crayons] .mo-crayon { opacity: 1; pointer-events: auto; }
 .mo[data-crayons] .mo-plat:not([data-photo]) .mo-nom { padding-right: 44px; }
 @media (hover: hover) {
@@ -116,7 +115,7 @@ section:first-child > .mo-categorie { padding-top: 10px; }
 }
 
 @media print {
-  .mo-plat, .mo-plat[data-teinte="1"] { background: none; break-inside: avoid; }
+  .mo-plat { background: none; break-inside: avoid; }
   .mo-photo, .mo-crayon { display: none; }
   .mo-plats { grid-auto-rows: auto; }
   .mo-plat:not([data-photo]) .mo-nom { font-size: var(--t4); }

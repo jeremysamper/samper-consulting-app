@@ -23,7 +23,7 @@ export default function ListeZones({ lignes, avancement, canEdit, onOuvrirZone, 
         <Anneau part={total ? nbComptes / total : 0} couleur="var(--success-strong)" taille={52} />
         <p><span className="cpt-chiffre" data-no-translate="">{nbComptes}</span> <span>sur</span> <N>{total}</N> <span>{total > 1 ? 'produits comptés' : 'produit compté'}</span></p>
         {canEdit && restants > 0 && nbComptes > 0 && lignes.some(l => !estCompte(l) && l.precedent != null) && (
-          <Btn onClick={onReprendreRestants}>
+          <Btn onClick={onReprendreRestants} style={{ whiteSpace: 'normal' }}>
             {restants > 1
               ? <span><span>Reprendre la quantité précédente pour les</span> <N>{restants}</N> <span>restants</span></span>
               : 'Reprendre la quantité précédente pour le dernier produit'}

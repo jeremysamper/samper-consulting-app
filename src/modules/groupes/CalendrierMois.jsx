@@ -5,7 +5,7 @@ import { metaStatut, metaType, rangStatut, typeMenu } from './typesGroupe.js';
 // Calendrier d'un mois entier, lisible d'un coup d'œil sur l'iPad du passe
 // comme sur un téléphone.
 //
-// Une case = un jour, une semaine = un bandeau (un ton sur deux). Un groupe
+// Une case = un jour, une semaine = une rangée, sur un seul fond. Un groupe
 // s'écrit dans son jour, son nom en gras, et
 // un point dit son état : rouge (pas encore lu), orange (lu, pas préparé),
 // vert (prêt). Une date gardée pour un client (`options`) porte un cercle vide

@@ -5,7 +5,7 @@ import EcranTache from '../../components/parcours/EcranTache.jsx';
 import { ECRAN_ACCUEIL, useEcranModule } from '../../components/parcours/useEcranModule.js';
 import SegmentedTabs from '../../components/ui/SegmentedTabs.jsx';
 import SearchToggle from '../../components/ui/SearchToggle.jsx';
-import { Btn, Rangee } from '../../components/ui/index.jsx';
+import { Btn, GroupeListe, Rangee } from '../../components/ui/index.jsx';
 import { BoutonActions, Fenetre, st } from '../../components/ui/Fenetres.jsx';
 import { notify } from '../../components/toast/index.js';
 import { supabase } from '../../services/supabase.js';
@@ -461,6 +461,7 @@ export default function Technique({ user, etablissement, ecranReglage = null, re
   const demandesSansOrdre = demandes.rows
     .filter((d) => d.pole === 'technique' && demandeOuverte(d) && !ordres.rows.some((o) => o.demandeId === d.id))
     .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+  const demandesVues = vue === 'ouverts' && !recherche && demandesSansOrdre.length > 0;
   const creerDepuisDemande = (d) => setForm({ ordre: null, prerempli: { titre: d.titre, detail: d.detail || '', chambreId: d.chambreId || '', priorite: d.priorite || 'normale', demandeId: d.id } });
 
   const remettreChambre = async (c) => {
@@ -562,12 +563,11 @@ export default function Technique({ user, etablissement, ecranReglage = null, re
             <SegmentedTabs size="sm" tabs={[{ id: 'ouverts', label: 'À faire' }, { id: 'clos', label: 'Terminés et annulés' }]} active={vue} onChange={setVue} />
             <SearchToggle value={recherche} onChange={setRecherche} placeholder="Titre, chambre, équipement, lieu…" />
           </div>
-          {vue === 'ouverts' && !recherche && demandesSansOrdre.length > 0 && (
-            <>
-              <div style={h.sousTitre}>Demandes sans ordre</div>
-              <Liste>
+          <div>
+            {demandesVues && (
+              <GroupeListe titre="Demandes sans ordre">
                 {demandesSansOrdre.map((d) => (
-                  <div key={d.id} style={{ ...h.ligne, cursor: 'default' }} data-demande-sans-ordre={d.id}>
+                  <div key={d.id} className="ligne-libre" style={{ ...h.ligne, cursor: 'default' }} data-demande-sans-ordre={d.id}>
                     <span style={h.ligneGauche}>
                       <span style={h.nomHote} data-no-translate>{d.titre}</span>
                       <span style={h.detail}>
@@ -581,12 +581,13 @@ export default function Technique({ user, etablissement, ecranReglage = null, re
                     </span>
                   </div>
                 ))}
-              </Liste>
-              <div style={h.sousTitre}>Ordres à faire</div>
-            </>
-          )}
+              </GroupeListe>
+            )}
+            {demandesVues && liste.length > 0
+              ? <GroupeListe titre="Ordres à faire">{liste.map(ligneOrdre)}</GroupeListe>
+              : <Liste>{liste.map(ligneOrdre)}</Liste>}
+          </div>
           {!liste.length && <Vide>{vue === 'ouverts' ? 'Aucun ordre de travail à faire.' : 'Aucun ordre terminé ou annulé.'}</Vide>}
-          <Liste>{liste.map(ligneOrdre)}</Liste>
         </>
       )}
 

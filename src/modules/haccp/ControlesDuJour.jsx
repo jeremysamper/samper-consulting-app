@@ -88,61 +88,67 @@ export default function ControlesDuJour({
       {aFaire.length > 0 && (
         <section className="bandeau haccp-controles-section" style={st.section}>
           <div style={st.titre}>{aujourdhui ? <>À faire aujourd'hui</> : <>Pas fait</>}</div>
-          {aFaire.map(({ tpl }) => (
-            <div key={tpl.id} style={st.ligne}>
-              <div style={st.texte}>
-                <div style={st.nom}>{tpl.label}</div>
-                <div style={st.detail}>
-                  {frequenceEnClair(tpl.frequence)}
-                  {tpl.description && <>. {tpl.description}</>}
+          <div className="deux-colonnes">
+            {aFaire.map(({ tpl }) => (
+              <div key={tpl.id} style={st.ligne}>
+                <div style={st.texte}>
+                  <div style={st.nom}>{tpl.label}</div>
+                  <div style={st.detail}>
+                    {frequenceEnClair(tpl.frequence)}
+                    {tpl.description && <>. {tpl.description}</>}
+                  </div>
                 </div>
+                {boutons(tpl)}
               </div>
-              {boutons(tpl)}
-            </div>
-          ))}
+            ))}
+          </div>
         </section>
       )}
 
       {faits.length > 0 && (
         <section className="bandeau haccp-controles-section" style={st.section}>
           <div style={st.titre}>Déjà fait</div>
-          {faits.map(({ tpl, dernier }) => (
-            <div key={tpl.id} style={st.ligne}>
-              <div style={st.texte}>
-                <div style={st.nom}>{tpl.label}</div>
-                <div style={st.detail}>
-                  {dernier.date === date
-                    ? <>Fait à <N>{String(dernier.heure || '').slice(0, 5)}</N></>
-                    : <>Dernière fois : <Jour date={dernier.date} today={date} /> à <N>{String(dernier.heure || '').slice(0, 5)}</N></>}
-                  {parQui(dernier)}
+          <div className="deux-colonnes">
+            {faits.map(({ tpl, dernier }) => (
+              <div key={tpl.id} style={st.ligne}>
+                <div style={st.texte}>
+                  <div style={st.nom}>{tpl.label}</div>
+                  <div style={st.detail}>
+                    {dernier.date === date
+                      ? <>Fait à <N>{String(dernier.heure || '').slice(0, 5)}</N></>
+                      : <>Dernière fois : <Jour date={dernier.date} today={date} /> à <N>{String(dernier.heure || '').slice(0, 5)}</N></>}
+                    {parQui(dernier)}
+                  </div>
+                  {dernier.notes && <div style={st.notes}>{dernier.notes}</div>}
                 </div>
-                {dernier.notes && <div style={st.notes}>{dernier.notes}</div>}
+                {annuler(dernier)}
               </div>
-              {annuler(dernier)}
-            </div>
-          ))}
+            ))}
+          </div>
         </section>
       )}
 
       {occasionnels.length > 0 && (
         <section className="bandeau haccp-controles-section" style={st.section}>
           <div style={st.titre}>Quand il y a lieu</div>
-          {occasionnels.map(({ tpl, dernier }) => (
-            <div key={tpl.id} style={st.ligne}>
-              <div style={st.texte}>
-                <div style={st.nom}>{tpl.label}</div>
-                <div style={st.detail}>
-                  {frequenceEnClair(tpl.frequence)}. Dernière fois :{' '}
-                  {dernier
-                    ? <><Jour date={dernier.date} today={date} /> à <N>{String(dernier.heure || '').slice(0, 5)}</N>{parQui(dernier)}</>
-                    : <>jamais</>}
+          <div className="deux-colonnes">
+            {occasionnels.map(({ tpl, dernier }) => (
+              <div key={tpl.id} style={st.ligne}>
+                <div style={st.texte}>
+                  <div style={st.nom}>{tpl.label}</div>
+                  <div style={st.detail}>
+                    {frequenceEnClair(tpl.frequence)}. Dernière fois :{' '}
+                    {dernier
+                      ? <><Jour date={dernier.date} today={date} /> à <N>{String(dernier.heure || '').slice(0, 5)}</N>{parQui(dernier)}</>
+                      : <>jamais</>}
+                  </div>
+                  {dernier?.notes && dernier.date === date && <div style={st.notes}>{dernier.notes}</div>}
                 </div>
-                {dernier?.notes && dernier.date === date && <div style={st.notes}>{dernier.notes}</div>}
+                {annuler(dernier)}
+                {boutons(tpl)}
               </div>
-              {annuler(dernier)}
-              {boutons(tpl)}
-            </div>
-          ))}
+            ))}
+          </div>
         </section>
       )}
 

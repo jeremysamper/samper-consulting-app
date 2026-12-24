@@ -222,8 +222,8 @@ function Planning({ date, estAujourdhui, maintenant, actifs, praticiensConnus, c
             const siens = actifs.filter((r) => (p === SANS_PRATICIEN ? !r.praticien : r.praticien === p));
             return (
               <div key={p} className="spa-colonne" style={{ height: hauteur }}>
-                {heures.map((m, i) => (
-                  <span key={m} aria-hidden="true" className="spa-case-heure" data-doux={i % 2 ? '' : undefined} style={{ top: (m - debut) * PX_MIN, height: 60 * PX_MIN }} />
+                {heures.map((m) => (
+                  <span key={m} aria-hidden="true" className="spa-case-heure" style={{ top: (m - debut) * PX_MIN, height: 60 * PX_MIN }} />
                 ))}
                 {/* Créneaux libres : un bouton par demi-heure, sous les blocs */}
                 {peutCreer && creneaux.map((m) => (

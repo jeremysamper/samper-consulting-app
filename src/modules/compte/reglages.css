@@ -50,7 +50,7 @@
 @container reglages (min-width: 640px) {
   .regl-rubriques { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .regl-rubriques { background: var(--zone); }
-  .bandes.regl-rubriques:not(.pdf-render-root *) > :nth-child(n) { --bande: var(--zone); }
+  .bandes.regl-rubriques:not(.pdf-render-root *) > :nth-child(n) { --haut: 0px; }
 }
 
 /* La tête d'un niveau : le fil, le titre, à qui s'applique le réglage. */

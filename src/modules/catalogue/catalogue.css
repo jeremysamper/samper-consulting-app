@@ -1,5 +1,6 @@
-/* Catalogue des produits : une bande par produit, ses colonnes alignées dès la
-   tablette, le nom et le prix sur la première ligne au téléphone. */
+/* Catalogue des produits : une ligne par produit, ses colonnes alignées sur la
+   tablette debout ; au téléphone et sur un écran large, le nom au-dessus du
+   détail, le prix à droite. */
 .cat-tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 24px; min-width: 0; }
 .cat-tete > .module-actions { margin-left: auto; }
 .cat-filtres { display: flex; align-items: center; gap: 0 22px; min-width: 0; max-width: 100%; }
@@ -22,7 +23,7 @@ button.cat-ligne, label.cat-ligne { cursor: pointer; }
 .cat-texte > .cat-detail { grid-column: 1; min-width: 0; color: var(--text2); }
 .cat-texte > .cat-prix { grid-row: 1 / 3; grid-column: 2; font-family: var(--font-num); white-space: nowrap; }
 .cat-detail > span + span::before { content: ', '; }
-@media (min-width: 768px) {
+@media (min-width: 768px) and (max-width: 999.98px) {
   .cat-texte { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.4fr) 170px; }
   .cat-texte > .cat-detail { grid-column: 2; }
   .cat-texte > .cat-prix { grid-row: 1; grid-column: 3; text-align: right; }

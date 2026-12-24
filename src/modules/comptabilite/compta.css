@@ -71,24 +71,27 @@
 }
 
 /* Les quatorze derniers jours : aujourd'hui d'abord au téléphone, deux jours
-   par bandeau ; une semaine par bandeau, de gauche à droite, dès que la place
+   par rangée ; une semaine par rangée, de gauche à droite, dès que la place
    le permet. */
 .compta-jours { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-inline: calc(-1 * var(--debord, 0px)); }
-.compta-jours > button { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; min-height: 88px; padding: 14px 16px; border: 0; border-radius: 0; --fond: var(--zone); background: var(--fond); box-shadow: 1px 0 var(--fond); color: var(--text2); font-family: var(--font); font-size: var(--t2); line-height: 1.3; text-align: left; cursor: pointer; }
+.compta-jours > button { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; min-height: 88px; padding: 14px 16px; border: 0; border-radius: 0; --fond: var(--zone); --haut: 0px; --g: 0px; --d: 0px; background: linear-gradient(var(--filet) 0 0) var(--g) 0 / calc(100% - var(--g) - var(--d)) var(--haut) no-repeat, var(--fond); box-shadow: 1px 1px var(--fond); color: var(--text2); font-family: var(--font); font-size: var(--t2); line-height: 1.3; text-align: left; cursor: pointer; }
 .compta-jours b { padding-bottom: 3px; color: var(--text); font-weight: var(--g3); }
 .compta-jours [data-chiffre] { color: var(--text); font-family: var(--font-num); font-size: var(--t3); font-variant-numeric: tabular-nums; }
 .compta-jours > button[aria-pressed="true"] b { box-shadow: inset 0 -3px 0 var(--accent-encre); }
 @media (hover: hover) { .compta-jours > button:hover b { text-decoration: underline; text-underline-offset: 3px; } }
 .compta-jours > button:focus-visible { outline-offset: -2px; }
 @container compta (max-width: 699.98px) {
-  .compta-jours > :is(:nth-child(4n + 3), :nth-child(4n + 4)) { --fond: var(--ton-doux); }
-  .compta-jours > :nth-child(odd) { padding-left: max(16px, var(--debord, 16px)); }
+  .compta-jours > :nth-child(n + 3) { --haut: 1px; }
+  .compta-jours > :nth-child(odd) { --g: max(16px, var(--debord, 16px)); padding-left: max(16px, var(--debord, 16px)); }
+  .compta-jours > :nth-child(even) { --d: max(16px, var(--debord, 16px)); }
 }
 @container compta (min-width: 700px) {
   .compta-jours { grid-template-columns: repeat(7, minmax(0, 1fr)); }
   .compta-jours > button { order: calc(-1 * var(--rang)); }
-  .compta-jours > :nth-child(n + 8) { --fond: var(--ton-doux); }
-  .compta-jours > :nth-child(7n) { padding-left: max(16px, var(--debord, 16px)); }
+  /* Le plus ancien d'abord : la semaine du bas est la première du code. */
+  .compta-jours > :nth-child(-n + 7) { --haut: 1px; }
+  .compta-jours > :nth-child(7n) { --g: max(16px, var(--debord, 16px)); padding-left: max(16px, var(--debord, 16px)); }
+  .compta-jours > :nth-child(7n + 1) { --d: max(16px, var(--debord, 16px)); }
 }
 
 /* ── Marges : le nom puis ses chiffres au téléphone, des colonnes ensuite ── */

@@ -158,7 +158,7 @@ export default function FacturationGroupes({ ctx, fenetres, memoire }) {
         </BandeCouleurs>
 
         <GroupeListe
-          style={{ paddingTop: 18 }}
+          className="titre-haut" style={{ paddingTop: 18 }}
           outils={(
             <>
               <SegmentedTabs

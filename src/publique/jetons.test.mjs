@@ -31,8 +31,9 @@ function enHexa(valeur) {
 
 const app = lire('../styles/app.css');
 const pages = lire('./pagesPubliques.css');
-// Propres à ces pages : la marge de lecture, la colonne, le voile des fiches.
-const A_PART = new Set(['--marge', '--colonne', '--voile']);
+// Propres à ces pages : la marge de lecture, la colonne, le voile des fiches, et
+// les quatre petites tailles, que l'app a montées pour les lignes de travail.
+const A_PART = new Set(['--marge', '--colonne', '--voile', '--t1', '--t2', '--t3', '--t4']);
 
 for (const [bloc, ici, eux] of [
   ['clair', jetons(pages, ':root'), jetons(app, ':root')],

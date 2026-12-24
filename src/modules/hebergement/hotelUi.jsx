@@ -83,7 +83,7 @@ export function Vide({ children }) {
   return <div className="hotel-vide" style={h.vide}>{children}</div>;
 }
 
-// Une liste à bandes, un ton sur deux (.bandes, app.css). Sans ligne, rien
+// Une liste (.bandes, app.css). Sans ligne, rien
 // n'est rendu.
 export function Liste({ children, ...props }) {
   if (!React.Children.toArray(children).length) return null;

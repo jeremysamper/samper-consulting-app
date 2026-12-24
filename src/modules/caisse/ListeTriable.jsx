@@ -91,7 +91,7 @@ export default function ListeTriable({ items, cle, onOrdonner, rendu, desactive 
   }
 
   return (
-    <div className="bandes">
+    <div className="bandes suite">
       {visibles.map((id) => {
         const item = parId.get(String(id));
         const enMain = glisse?.id === id;

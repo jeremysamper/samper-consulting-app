@@ -143,7 +143,7 @@ export default function ClientsResa({ etablissementId, canEdit, peutEffacer = fa
                   <span className="rangee-detail">
                     {c.prochaine && <><span>prochaine le</span> <N>{dateCh(c.prochaine)}</N></>}
                     {!c.prochaine && c.derniereVenue && <><span>dernière le</span> <N>{dateCh(c.derniereVenue)}</N></>}
-                    {c.nbNoShow > 0 && <>, <N>{c.nbNoShow}</N> <span>{c.nbNoShow > 1 ? 'no-shows' : 'no-show'}</span></>}
+                    {c.nbNoShow > 0 && <>, <span style={{ whiteSpace: 'nowrap' }}><N>{c.nbNoShow}</N> <span>{c.nbNoShow > 1 ? 'no-shows' : 'no-show'}</span></span></>}
                   </span>
                 </>
               )}

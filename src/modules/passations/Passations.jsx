@@ -5,7 +5,7 @@ import EcranTache from '../../components/parcours/EcranTache.jsx';
 import OngletsHotel from '../hebergement/OngletsHotel.jsx';
 import { ECRAN_ACCUEIL, useEcranModule } from '../../components/parcours/useEcranModule.js';
 import SegmentedTabs from '../../components/ui/SegmentedTabs.jsx';
-import { Btn } from '../../components/ui/index.jsx';
+import { Btn, GroupeListe } from '../../components/ui/index.jsx';
 import { BoutonActions, Fenetre, st } from '../../components/ui/Fenetres.jsx';
 import { notify } from '../../components/toast/index.js';
 import EnTeteSection from '../../components/parcours/EnTeteSection.jsx';
@@ -394,27 +394,24 @@ export default function Passations({ user, etablissement, ecranReglage = null })
       {etabId && ecran === 'taches' && (
         <>
           {!tachesDuJour.length && <Vide>Aucune tâche récurrente ne tombe aujourd'hui.</Vide>}
-          {POLES.filter((p) => tachesDuJour.some((t) => t.pole === p.id)).map((p) => (
-            <div key={p.id} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <div style={h.sousTitre}>{p.label}</div>
-              <Liste>
-                {tachesDuJour.filter((t) => t.pole === p.id).map((t) => {
-                  const f = estFaite(t);
-                  return (
-                    <label key={t.id} style={{ ...h.ligne, cursor: 'pointer', justifyContent: 'flex-start' }}>
-                      <input type="checkbox" checked={!!f} onChange={() => cocher(t)} style={{ width: 22, height: 22, accentColor: 'var(--accent)', flexShrink: 0 }} />
-                      <span style={h.ligneGauche}>
-                        <span style={{ ...h.nomHote, textDecoration: f ? 'line-through' : 'none' }} data-no-translate>{t.titre}</span>
-                        <span style={h.detail}><span>{libelleRecurrence(t)}</span>{t.heure && <> <span>à</span> <span data-no-translate>{t.heure}</span></>}</span>
-                        {t.detail && <span style={h.detail} data-no-translate>{t.detail}</span>}
-                        {f && <span style={h.detail}><span>Fait par</span> <span data-no-translate>{nomPersonne(f.faitPar)}</span></span>}
-                      </span>
-                    </label>
-                  );
-                })}
-              </Liste>
-            </div>
-          ))}
+          <div>{POLES.filter((p) => tachesDuJour.some((t) => t.pole === p.id)).map((p) => (
+            <GroupeListe key={p.id} titre={p.label}>
+              {tachesDuJour.filter((t) => t.pole === p.id).map((t) => {
+                const f = estFaite(t);
+                return (
+                  <label key={t.id} className="ligne-libre" style={{ ...h.ligne, cursor: 'pointer', justifyContent: 'flex-start' }}>
+                    <input type="checkbox" checked={!!f} onChange={() => cocher(t)} style={{ width: 22, height: 22, accentColor: 'var(--accent)', flexShrink: 0 }} />
+                    <span style={h.ligneGauche}>
+                      <span style={{ ...h.nomHote, textDecoration: f ? 'line-through' : 'none' }} data-no-translate>{t.titre}</span>
+                      <span style={h.detail}><span>{libelleRecurrence(t)}</span>{t.heure && <> <span>à</span> <span data-no-translate>{t.heure}</span></>}</span>
+                      {t.detail && <span style={h.detail} data-no-translate>{t.detail}</span>}
+                      {f && <span style={h.detail}><span>Fait par</span> <span data-no-translate>{nomPersonne(f.faitPar)}</span></span>}
+                    </span>
+                  </label>
+                );
+              })}
+            </GroupeListe>
+          ))}</div>
         </>
       )}
 

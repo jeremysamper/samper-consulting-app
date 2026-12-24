@@ -10,7 +10,7 @@ paths:
 Direction de l'app depuis le 22.12.2026, choisie par Jérémy écran par écran. Elle remplace la direction Galet (cartes blanches flottantes, pilules, cercles) ; ce fichier garde son nom parce que le code et la mémoire y renvoient. Les valeurs sont dans `src/styles/app.css` (bloc `:root`, les deux blocs sombres identiques entre eux, et la section « Bandeaux » en fin de feuille). Le tableau de bord en est le modèle : sa composition est validée, elle ne se retouche pas sans une demande.
 
 ## En une page
-- La page est grise (`--bg`). Le contenu se pose sur des bandeaux de toute la largeur de l'écran, jointifs : `--zone`, puis `--ton-doux`. Les deux tons sont voisins : l'alternance guide l'œil, elle ne tranche pas (retour de Jérémy du 24.12.2026). Ni cadre, ni trait, ni ombre, ni bloc qui flotte. Le fond dit où un groupe s'arrête, l'espace et l'alignement font le reste.
+- La page est grise (`--bg`). Le contenu se pose sur des bandeaux de toute la largeur de l'écran, jointifs : `--zone`, puis `--ton-doux` pour le bandeau suivant. Les deux tons sont voisins. À l'intérieur d'un bandeau, les lignes n'alternent jamais : l'effet marinière fatigue les yeux (retour de Jérémy du 24.12.2026). Ni cadre, ni trait, ni ombre, ni bloc qui flotte. Le fond dit où un groupe s'arrête, l'espace et l'alignement font le reste.
 - Un contour veut dire une seule chose : ici, on écrit.
 - Un choix est un mot souligné de 3 px (`--accent-encre`), jamais une pilule pleine.
 - Un seul bouton plein par écran (`Btn primary`), à droite. Le reste est un texte en gras, avec son picto quand il en a un, dans une cible de 44 px au doigt. Exception : un bouton plein par bon au passe.
@@ -19,34 +19,35 @@ Direction de l'app depuis le 22.12.2026, choisie par Jérémy écran par écran.
 - Les textes sont des phrases simples et complètes, au vous. Aucune phrase n'explique l'écran. Un titre est le nom de la chose, jamais une phrase parlée (`textes.md`, `lint:titres`).
 
 ## Refusé par Jérémy, à ne pas remettre
-Bulles et pilules, quatre boutons par ligne, traits partout, éléments flottants, damier hors des allergènes, bandes de titre grises sur les plats, bulle blanche dans la barre du haut, cadres d'onglets, écran « fade », grands aplats pétrole, et ce qui « fait IA » : petit titre parlé (« C'est combien ? », « Ce qu'il faut dire »), petit texte au-dessus d'un titre géant, picto orange par allergène, case grise par quantité, trait coloré à gauche d'un paragraphe, virgule au bout d'une sous-recette, photos de hauteurs différentes, grand bloc vide de couleur, pilule à point. Jamais de photo de marque. La brigade doit avoir envie de lire et voir vite les sous-recettes.
+L'effet marinière (une ligne sur deux teintée), les grosses lignes qui traversent tout l'écran, bulles et pilules, quatre boutons par ligne, traits partout, éléments flottants, damier hors des allergènes, bandes de titre grises sur les plats, bulle blanche dans la barre du haut, cadres d'onglets, écran « fade », grands aplats pétrole, et ce qui « fait IA » : petit titre parlé (« C'est combien ? », « Ce qu'il faut dire »), petit texte au-dessus d'un titre géant, picto orange par allergène, case grise par quantité, trait coloré à gauche d'un paragraphe, virgule au bout d'une sous-recette, photos de hauteurs différentes, grand bloc vide de couleur, pilule à point. Jamais de photo de marque. La brigade doit avoir envie de lire et voir vite les sous-recettes.
 
 ## Fonds : la règle des tons
-Le ton change d'un bandeau à l'autre, jamais d'une case à l'autre.
-- Index de liens ou de petites fiches (`.grille`, `.accueil-grille`) : un seul bandeau uni, le fond sur le conteneur. Au téléphone, une fiche par bandeau, un ton sur deux.
-- Grille de temps, mosaïque des plats, liste de saisie à deux de front : un ton par rangée (`.quadrille`).
+Le ton change d'un bandeau à l'autre, jamais d'une case à l'autre ni d'une ligne à l'autre.
+- Index de liens ou de petites fiches (`.grille`, `.accueil-grille`) : un seul bandeau uni, le fond sur le conteneur, au téléphone aussi, avec le filet entre deux fiches.
+- Grille de temps, calendrier, mosaïque des plats, liste de saisie à deux de front : un seul fond (`.quadrille`), le filet entre deux rangées.
 - Deux panneaux de front (`.paire`) : le même ton dans la rangée, l'autre à la rangée suivante.
-- Liste ou tableau (`.bandes`, `.tableau`, `.grid-table-scroll`) : une ligne sur deux.
+- Liste ou tableau (`.bandes`, `.tableau`, `.grid-table-scroll`) : un seul fond et, entre deux lignes, le filet `--filet`, à peine visible, rentré jusqu'au texte (choix de Jérémy du 24.12.2026). C'est le seul trait de l'app.
+- Dès 1000 px de large, une liste ne traverse jamais l'écran : le titre du groupe se lit à gauche (`GroupeListe`), les lignes à droite sur deux colonnes, le nom au-dessus du détail, sur une seule feuille blanche. Une suite qui se lit dans l'ordre porte `suite` et reste sur une colonne ; un titre qui porte des onglets porte `titre-haut` et reste au-dessus ; une ligne écrite à la main porte `ligne-libre` pour se ranger à deux de front. Un vrai tableau garde ses colonnes.
 - Les gestes et les valeurs d'une fiche n'ont pas de fond à eux : à gauche, sous leur texte ou devant lui.
 - Les tuiles d'un accueil de module sont un bandeau de la pile comme un autre, jointif. Deux voisins du même ton se règlent par `--ton` sur l'un des deux, jamais par un espace.
-- Deux cases voisines du même ton : `box-shadow: 1px 0 <même couleur>`, sinon un trait fin paraît entre elles.
+- Deux cases voisines du même ton : `box-shadow: 1px 1px <même couleur>`, sinon un trait fin paraît entre elles. Deux lignes : `0 1px`.
 - Une rangée impaire à deux colonnes : la dernière case prend la largeur, `grid-column: 1 / -1` et `padding-right: calc(50% + retrait)`.
 - Liste à cocher dans une fenêtre, bon du passe, colonne d'étapes posée sur le gris : unies.
 - Allergènes : damier de `--zone` et `--damier` (`.al-case`, `.choix-al`, `ChoixAllergenes`).
 
 ## Échelle
-- Tailles : `--t1` 12 px, `--t2` 14, `--t3` 17, `--t4` 20, `--t5` 24, `--t6` 29. Rien sous 12 px. Un champ écrit en 16 px au téléphone (Safari agrandit la page en dessous).
+- Tailles : `--t1` 14 px, `--t2` 16, `--t3` 18, `--t4` 21, `--t5` 24, `--t6` 29. Le nom d'une ligne : 17 px. Rien sous 12 px. Le papier, les PDF et le réglage « Petite » gardent l'échelle d'avant (12, 14, 17, 20), les pages vues par les clients aussi. Un champ écrit en 16 px au téléphone (Safari agrandit la page en dessous).
 - Graisses : `--g1` 400, `--g2` 500, `--g3` 600, jamais 700 (un `<b>` nu vaut 700 : lui donner `--g2` ou `--g3`). Chiffre mis en avant : `--font-num`, `--g-chiffre`.
 - Chiffres d'un bandeau (`.esp-chiffres`, `.esp-reperes`) : en colonnes régulières sur la largeur, tous posés sur la même ligne, 8 px entre un chiffre et son mot, 16 px sous le titre ; jamais tassés à gauche. Au téléphone, le total prend sa ligne et ses parts la suivante.
 - Rayons : `--r`, `--r-lg` et `--r-full` 8 px, `--r-sm` 6, `--r-xl` 12 (fenêtre). `--r-rond` pour ce qui est rond par nature : une personne, un compteur, un interrupteur, une chaise du plan, un graphique.
 - `--sh` est vide. `--sh-lg` pour ce qui flotte vraiment : fenêtre, menu, message.
-- Hauteurs : `--controle` 40 px, 44 px au doigt, `--ligne-aeree` 48 px, rangée 56 px.
+- Hauteurs : `--controle` 40 px, 44 px au doigt, `--ligne` 48 px, `--ligne-aeree` 52 px, rangée 64 px.
 - Largeur de page : une colonne de 1780 px (`LARGEUR_CONTENU`), la marge `--marge` lue par la coque seule. `--debord` est ce qu'un bandeau déborde pour toucher le bord : toujours égal à la marge, 0 dans une fenêtre. Une page bord à bord (`PAGES_BORD_A_BORD`) pose ses bandeaux elle-même et remet son texte dans la marge par `--bord-page`.
 - Un bouton texte au bord d'une rangée s'aligne sur la marge : retrait de -8 px, déjà dans `app.css`.
 - Les préférences de l'appareil (taille, densité, couleur des actions, animations, contraste) ne changent que des jetons : un écran qui lit les jetons les suit sans une ligne de plus.
 
 ## Jetons
-- Fonds : `--bg` page, `--zone` premier ton, `--ton-doux` second ton (l'alternance, elle seule), `--zone-demi` entre les deux, `--damier` allergènes seulement, `--piste` survol d'un picto ou d'une touche, `--selection` survol et ligne choisie, jamais un ton d'alternance. `--bloc-midi`, `--bloc-soir`, `--bloc-longue`, `--bloc-simple` : le bloc d'un horaire au planning et, pour les deux premiers, le cadre d'une réservation, selon son service.
+- Fonds : `--bg` page, `--zone` premier ton, `--ton-doux` second ton (le bandeau suivant, lui seul), `--filet` entre deux lignes, `--zone-demi` entre les deux, `--damier` allergènes seulement, `--piste` survol d'un picto ou d'une touche, `--selection` survol et ligne choisie, jamais un ton d'alternance. `--bloc-midi`, `--bloc-soir`, `--bloc-longue`, `--bloc-simple` : le bloc d'un horaire au planning et, pour les deux premiers, le cadre d'une réservation, selon son service.
 - Encres : `--text`, `--text2`, `--text3`, `--lien`, `--icone`. `--accent-encre` pour un trait de choix ou un repère : en sombre l'aplat `--accent` est moyen, l'encre est claire.
 - `--qr-fond` et `--qr-encre` pour un QR et pour tout trait posé sur du papier : foncé sur clair, en sombre aussi.
 - `--cx-*` : la page de connexion et la borne de pointage, elles seules. `--barre-*` : la barre des espaces, elle seule. `--nav*` : la coque seule (`lint:on-color`).

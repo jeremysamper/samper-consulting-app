@@ -27,7 +27,7 @@ textarea.fed-champ { display: block; overflow: hidden; resize: none; field-sizin
 
 /* Les étapes : un numéro, un texte, et de quoi changer l'ordre. */
 .fed .fed-etapes .bandes { margin-inline: 0; }
-.fed .fed-etapes .bandes > :nth-child(n) { --bande: transparent; align-items: flex-start !important; min-height: 0 !important; padding-inline: 0 !important; }
+.fed .fed-etapes .bandes > :nth-child(n) { --bande: transparent; --haut: 0px; align-items: flex-start !important; min-height: 0 !important; padding-inline: 0 !important; }
 .fed .fed-etapes .bandes > [data-en-main]:nth-child(n) { --bande: var(--zone); }
 .fed-etape { display: grid; grid-template-columns: 22px minmax(0, 1fr) 40px; align-items: start; gap: 0 4px; padding-block: 3px; }
 .fed-etape > span { padding-top: 9px; color: var(--text2); font-size: var(--t2); font-weight: var(--g3); line-height: 1.4; font-variant-numeric: tabular-nums; }

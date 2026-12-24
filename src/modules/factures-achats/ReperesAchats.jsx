@@ -115,7 +115,7 @@ function ListeEcheances({ docs, aujourdhui, onSaisirFacture }) {
         ) : e.lignes.length === 0 ? (
           <p style={st.vide}>Toutes les factures sont réglées.</p>
         ) : (
-          <div>
+          <div className="deux-colonnes">
             {e.lignes.map((f, i) => (
               <div key={f.id} style={{ ...ligneStyle({ derniere: i === e.lignes.length - 1 && !e.reste }), ...st.ligne }}>
                 <span style={st.colonneNom}>
@@ -136,7 +136,7 @@ function ListeEcheances({ docs, aujourdhui, onSaisirFacture }) {
               </div>
             ))}
             {e.reste > 0 && (
-              <p style={st.reste}><N>{e.reste}</N> {e.reste > 1 ? 'autres factures à régler' : 'autre facture à régler'}</p>
+              <p style={{ ...st.reste, gridColumn: '1 / -1' }}><N>{e.reste}</N> {e.reste > 1 ? 'autres factures à régler' : 'autre facture à régler'}</p>
             )}
           </div>
         )}

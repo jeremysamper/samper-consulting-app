@@ -554,7 +554,7 @@ export default function AppLayout({
     ouvrirFilEquipe({ canal: 'cuisine', texte: [alert.title, alert.message].filter(Boolean).join(' : ') });
   };
 
-  // Une alerte par ligne, un ton sur deux. Le point dit la gravité, la croix
+  // Une alerte par ligne. Le point dit la gravité, la croix
   // efface l'alerte sans ouvrir son module.
   const TON_ALERTE = { critical: 'danger', info: 'info' };
   const renderAlertPanel = (panelStyle) => (

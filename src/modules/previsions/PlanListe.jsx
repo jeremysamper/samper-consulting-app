@@ -19,7 +19,7 @@ import { grouperParQuart, estTerminee } from './listeParHeure.js';
 //   - par état : ce qui reste à confirmer, ce qui reste à placer, qui est
 //     attendu (et qui est en retard), qui est à table.
 // Dans les deux, les partis et les no-shows sont repliés en bas. Chaque groupe
-// est un bandeau, un ton sur deux (planSalle.css).
+// a son titre (planSalle.css).
 //
 // Toucher une ligne la choisit : sa table s'allume sur le plan. Une
 // réservation sans table se place alors au toucher d'une table (les tables

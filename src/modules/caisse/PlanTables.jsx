@@ -1170,8 +1170,8 @@ const st = {
   // Filtre d'état : un point, le nombre et l'état en texte ; le filtre choisi
   // est souligné. Toute la rangée tient sur une ligne.
   compteur: {
-    display: 'inline-flex', alignItems: 'center', gap: 5, minHeight: 36, margin: '0 6px', padding: 0, borderRadius: 0,
-    background: 'transparent', color: 'var(--text2)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)', whiteSpace: 'nowrap',
+    display: 'inline-flex', alignItems: 'center', gap: 5, minHeight: 36, margin: '0 5px', padding: 0, borderRadius: 0,
+    background: 'transparent', color: 'var(--text2)', fontSize: 'calc(var(--t2) - 1px)', fontWeight: 'var(--g2)', whiteSpace: 'nowrap',
     borderWidth: 1, borderStyle: 'solid', borderColor: 'transparent', cursor: 'pointer', fontFamily: 'var(--font)', flexShrink: 0,
   },
   compteurSerre: { fontSize: 'var(--t1)', margin: '0 5px', gap: 4 },

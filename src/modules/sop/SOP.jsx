@@ -653,6 +653,7 @@ const SopChecklist = ({ execution, sop, user, etablissement, onBack }) => {
           return (
             <GroupeListe
               key={section.id}
+              className="suite"
               titre={section.titre || null}
               outils={section.titre ? <span style={ss.sectionCount} data-no-translate>{sectionChecked}/{sectionSteps.length}</span> : null}
             >

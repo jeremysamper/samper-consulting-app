@@ -31,7 +31,7 @@
 
 /* Une ligne touchable, dans une liste à bandes ou dans un bandeau. */
 .hotel-ligne {
-  display: flex; align-items: center; gap: 14px; width: 100%; min-width: 0; min-height: 56px; padding: 8px 0; box-sizing: border-box;
+  display: flex; align-items: center; gap: 14px; width: 100%; min-width: 0; min-height: 64px; padding: 10px 0; box-sizing: border-box;
   border-width: 0; border-radius: 0; background: transparent; color: var(--text); font-family: var(--font); font-size: var(--t2); line-height: 1.35; text-align: left; cursor: pointer;
 }
 .hotel-ligne-repere { flex: 0 0 46px; color: var(--text2); font-family: var(--font-num); font-size: var(--t3); font-variant-numeric: tabular-nums; }
@@ -102,7 +102,7 @@
    nombre de personnes tombent dans leur colonne d'une ligne à l'autre. */
 .hotel-sejour { display: grid; grid-template-columns: 64px minmax(0, 1fr) 18px; gap: 2px 12px; align-items: center; }
 .hotel-sejour-chambre { font-family: var(--font-num); font-size: var(--t4); font-variant-numeric: tabular-nums; }
-.hotel-sejour-sans { display: block; color: var(--text2); font-family: var(--font); font-size: var(--t2); line-height: 1.2; }
+.hotel-sejour-sans { display: block; color: var(--text2); font-family: var(--font); font-size: min(var(--t2), 16px); line-height: 1.2; }
 .hotel-sejour-nom { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .hotel-sejour-detail { display: flex; flex-wrap: wrap; grid-column: 2; gap: 0 14px; }
 .hotel-sejour > .etat { grid-column: 2; }
@@ -112,6 +112,13 @@
   .hotel-sejour-detail { grid-column: auto; }
   .hotel-sejour > .etat { grid-column: auto; }
   .hotel-sejour > .hotel-chevron { grid-row: auto; grid-column: auto; }
+}
+/* Deux séjours de front (app.css, listes sur un grand écran) : la chambre, puis
+   le nom, les dates et la pension l'un sous l'autre, puis l'état. */
+@media (min-width: 1000px) {
+  .bandes:not(.paire *, .detail *, [role="dialog"] *) > .hotel-sejour { grid-template-columns: 62px minmax(0, 1fr) auto 18px; gap: 2px 12px; align-content: center; }
+  .bandes:not(.paire *, .detail *, [role="dialog"] *) > .hotel-sejour > :is(.hotel-sejour-chambre, .etat, .hotel-chevron) { grid-row: 1 / span 2; }
+  .bandes:not(.paire *, .detail *, [role="dialog"] *) > .hotel-sejour > .hotel-sejour-detail { grid-row: 2; grid-column: 2; flex-direction: row; }
 }
 
 /* Compteurs : une rangée de chiffres dont chacun ouvre sa liste ou la filtre.
@@ -155,8 +162,7 @@ button.hotel-case:focus-visible { outline: 3px solid var(--focus-ring); outline-
 /* ─────────────────────────────────────────────────────────────────────────────
    Plan d'occupation. La page ne défile jamais à l'horizontale : seul
    .hotel-plan-defile défile (plus haut que 160 px, il n'est pas une bande pour
-   defilementSouris.js). Colonne des chambres collée à gauche, une chambre sur
-   deux sur le second ton.
+   defilementSouris.js). Colonne des chambres collée à gauche.
    ───────────────────────────────────────────────────────────────────────────── */
 .hotel-plan { min-width: 0; max-width: 100%; }
 .hotel-plan-defile { overflow-x: auto; overflow-y: hidden; min-width: 0; margin-inline: calc(-1 * var(--debord, 0px)); }
@@ -166,8 +172,9 @@ button.hotel-case:focus-visible { outline: 3px solid var(--focus-ring); outline-
   font-family: var(--font); color: var(--text);
 }
 .hotel-plan th, .hotel-plan td { height: 52px; padding: 0; box-sizing: border-box; border-width: 0; vertical-align: middle; background: var(--rang, transparent); }
+.hotel-plan tbody { background: var(--zone); }
 .hotel-plan tbody tr { --rang: var(--zone); }
-.hotel-plan tbody tr:nth-child(even) { --rang: var(--zone-demi); }
+.hotel-plan tbody tr:not(:first-child) > * { background-image: linear-gradient(var(--filet) 0 0); background-size: 100% 1px; background-repeat: no-repeat; }
 .hotel-plan th { font-weight: var(--g2); }
 .hotel-plan th.hotel-plan-tete {
   position: sticky; left: 0; z-index: 2; width: 104px;

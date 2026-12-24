@@ -370,7 +370,7 @@ export default function Repas({ user, etablissement }) {
               const visibles = actions.length >= 3 ? actions.slice(0, 1) : actions;
               const auMenu = actions.length >= 3 ? actions.slice(1) : [];
               return (
-                <div key={c.id} style={{ ...h.ligne, cursor: 'default', flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
+                <div key={c.id} className="ligne-libre" style={{ ...h.ligne, cursor: 'default', flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
                   <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
                     <span style={h.nomHote} data-no-translate>{s?.nomHote || ''}</span>
                     {s && numero(s) && <span style={h.detail}><span>Chambre</span> <span data-no-translate>{numero(s)}</span></span>}

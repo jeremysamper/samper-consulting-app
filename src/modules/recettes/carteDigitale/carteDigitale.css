@@ -6,11 +6,10 @@
 .cd-dates { margin: 4px 0 0; color: var(--text2); font-size: var(--t2); }
 .cd-rubrique { padding: 20px 0 10px; color: var(--text); font-size: var(--t3); font-weight: var(--g3); line-height: 1.3; overflow-wrap: anywhere; }
 
-/* Les plats en ligne : une rangée, un bandeau, un ton sur deux. Toucher un plat
-   le dit épuisé ou le retire. */
+/* Les plats en ligne : un seul fond. Toucher un plat le dit épuisé ou le retire. */
 .cd-plats { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; margin-inline: calc(-1 * var(--debord, 0px)); background: var(--zone); }
-.cd-plat { --fond: var(--zone); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; gap: 2px 16px; min-width: 0; min-height: 58px; margin: 0; padding: 15px max(14px, var(--debord, 14px)); box-sizing: border-box; border: 0; border-radius: 0; background: var(--fond); box-shadow: 1px 0 var(--fond); color: var(--text); font-family: var(--font); font-size: var(--t2); line-height: 1.35; text-align: left; cursor: pointer; }
-.cd-plat:nth-child(even) { --fond: var(--ton-doux); }
+.cd-plat { --fond: var(--zone); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; gap: 2px 16px; min-width: 0; min-height: 58px; margin: 0; padding: 15px max(14px, var(--debord, 14px)); box-sizing: border-box; border: 0; border-radius: 0; background: var(--fond); box-shadow: 1px 1px var(--fond); color: var(--text); font-family: var(--font); font-size: var(--t2); line-height: 1.35; text-align: left; cursor: pointer; }
+.cd-plat + .cd-plat { background: linear-gradient(var(--filet) 0 0) max(14px, var(--debord, 14px)) 0 / calc(100% - 2 * max(14px, var(--debord, 14px))) 1px no-repeat, var(--fond); }
 .cd-plat > .cd-nom { font-size: calc(var(--t2) + 2px); font-weight: var(--g3); line-height: 1.28; text-wrap: balance; overflow-wrap: anywhere; }
 .cd-plat > .cd-prix { color: var(--text2); font-variant-numeric: tabular-nums; }
 .cd-plat > :is(.cd-detail, .etat) { grid-column: 1 / -1; color: var(--text2); }
@@ -23,16 +22,12 @@
   .cd-plats[data-une] { grid-template-columns: minmax(0, 1fr); }
   .cd-plat { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 14px; min-height: 84px; }
   .cd-plat > :is(.cd-nom, .etat) { flex: 1 1 100%; }
-  .cd-plat:nth-child(n) { --fond: var(--zone); }
-  .cd-plat:nth-child(4n + 3), .cd-plat:nth-child(4n + 4) { --fond: var(--ton-doux); }
   .cd-plats:not([data-une]) > .cd-plat:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 @container cd (min-width: 960px) {
   .cd-plats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .cd-plats[data-deux] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cd-plats:not([data-une]) > .cd-plat:last-child:nth-child(odd) { grid-column: auto; }
-  .cd-plats:not([data-deux]) > .cd-plat:nth-child(n) { --fond: var(--zone); }
-  .cd-plats:not([data-deux]) > :is(.cd-plat:nth-child(6n + 4), .cd-plat:nth-child(6n + 5), .cd-plat:nth-child(6n + 6)) { --fond: var(--ton-doux); }
   .cd-plats:not([data-une], [data-deux]) > .cd-plat:last-child:nth-child(3n + 1) { grid-column: 1 / -1; }
   .cd-plats:not([data-une], [data-deux]) > .cd-plat:last-child:nth-child(3n + 2) { grid-column: 2 / -1; }
 }

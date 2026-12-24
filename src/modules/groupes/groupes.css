@@ -41,15 +41,17 @@ button.grp-fiche { cursor: pointer; }
 @media (hover: hover) { :is(button.grp-fiche, .grp-fiche-geste):hover .grp-fiche-nom { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; } }
 :is(button.grp-fiche, .grp-fiche-geste):focus-visible { outline: 3px solid var(--focus-ring); outline-offset: -4px; }
 
-/* Le mois : une semaine par bandeau, un ton sur deux. */
+/* Le mois : une semaine par rangée, sur un seul fond. */
 .grp-mois { padding-bottom: 4px; }
 .cal { min-width: 0; margin-inline: calc(-1 * var(--debord, 0px)); }
 .cal-tete, .cal-jours { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .cal-jours { grid-auto-rows: minmax(104px, auto); }
 .cal-tete { padding-bottom: 8px; color: var(--text2); font-size: var(--t2); font-weight: var(--g2); }
 .cal-tete > *, .cal-jour { min-width: 0; padding-inline: 12px; }
-.cal-jour { --fond: var(--zone); display: flex; flex-direction: column; align-items: stretch; gap: 7px; margin: 0; padding-block: 10px 12px; border: 0; border-radius: 0; background: var(--fond); box-shadow: 1px 0 var(--fond); color: var(--text); font: inherit; text-align: left; }
-.cal-jour:is(:nth-child(14n + 8), :nth-child(14n + 9), :nth-child(14n + 10), :nth-child(14n + 11), :nth-child(14n + 12), :nth-child(14n + 13), :nth-child(14n + 14)) { --fond: var(--ton-doux); }
+.cal-jour { --fond: var(--zone); display: flex; flex-direction: column; align-items: stretch; gap: 7px; margin: 0; padding-block: 10px 12px; border: 0; border-radius: 0; --haut: 0px; --g: 0px; --d: 0px; background: linear-gradient(var(--filet) 0 0) var(--g) 0 / calc(100% - var(--g) - var(--d)) var(--haut) no-repeat, var(--fond); box-shadow: 1px 1px var(--fond); color: var(--text); font: inherit; text-align: left; }
+.cal-jour:nth-child(n + 8) { --haut: 1px; }
+.cal-jour:nth-child(7n + 1) { --g: max(12px, var(--debord, 12px)); }
+.cal-jour:nth-child(7n) { --d: max(12px, var(--debord, 12px)); }
 .cal-jour[data-hors] { color: var(--text3); }
 button.cal-jour { cursor: pointer; }
 .cal-numero { align-self: flex-start; padding-bottom: 2px; font-family: var(--font-num); font-size: var(--t2); line-height: 1.25; }
@@ -127,10 +129,10 @@ button.cal-jour:focus-visible { outline: 3px solid var(--focus-ring); outline-of
 .grp-courses > div > :first-child { min-width: 0; overflow-wrap: anywhere; }
 .grp-courses b { flex: none; font-weight: var(--g3); font-variant-numeric: tabular-nums; }
 
-/* Composer un menu : une bande par plat, de bord à bord de la fenêtre. */
+/* Composer un menu : une ligne par plat, de bord à bord de la fenêtre. */
 .grp-composition { margin-inline: -22px; }
-.grp-composition > div { display: grid; gap: 8px; padding: 12px 22px; }
-.grp-composition > div:nth-child(odd) { background: var(--zone-demi); }
+.grp-composition > div { display: grid; gap: 8px; padding: 14px 22px; }
+.grp-composition > div + div { background: linear-gradient(var(--filet) 0 0) 22px 0 / calc(100% - 2 * 22px) 1px no-repeat; }
 .grp-ordre { display: inline-flex; margin-left: auto; margin-right: -12px; }
 .grp-ordre > button { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: var(--r); background: transparent; color: var(--text2); cursor: pointer; }
 @media (hover: hover) { .grp-ordre > button:hover { background: var(--piste); color: var(--text); } }

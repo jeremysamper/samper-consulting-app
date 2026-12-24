@@ -53,13 +53,13 @@
 .plan-outils > .plan-heure { flex: 1 1 260px; }
 .plan-outils > .plan-outils-fin { margin-left: auto !important; }
 
-/* Les réservations du service : un bandeau par quart d'heure ou par état. */
+/* Les réservations du service : un groupe par quart d'heure ou par état. */
 .plan-liste-tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 16px; padding: 6px var(--cote) 8px; }
 .plan-liste-reste { display: inline-flex; flex-wrap: wrap; gap: 2px 14px; font-size: var(--t2); }
 .plan-liste-reste > strong { color: var(--text); font-weight: var(--g3); }
 .plan-liste-vide { padding-inline: var(--cote) !important; }
 .plan-groupe { padding: 6px var(--cote) 8px; }
-.plan-groupe:nth-of-type(odd) { background: var(--ton-doux); }
+.plan-groupe + .plan-groupe { background: linear-gradient(var(--filet) 0 0) var(--cote) 0 / calc(100% - 2 * var(--cote)) 1px no-repeat; }
 .plan-groupe-tete { display: flex; align-items: center; gap: 10px; min-height: 36px; margin: 0; color: var(--text); font-size: var(--t2); font-weight: var(--g3); }
 .plan-groupe-heure { font-family: var(--font-num); font-size: var(--t3); font-weight: var(--g2); }
 .plan-groupe-n { color: var(--text2); font-weight: var(--g1); }

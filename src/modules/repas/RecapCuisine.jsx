@@ -82,7 +82,7 @@ function LigneChambre({ l }) {
     ? (l.lecture.lues.length === l.lecture.attendues.length ? 'lu' : 'non_lu')
     : null;
   return (
-    <div style={{ ...h.ligne, cursor: 'default', alignItems: 'flex-start' }} data-recap-sejour={l.sejourId}>
+    <div className="ligne-libre" style={{ ...h.ligne, cursor: 'default', alignItems: 'flex-start' }} data-recap-sejour={l.sejourId}>
       <div style={{ ...h.ligneGauche, flex: '1 1 220px' }}>
         <div style={{ display: 'flex', gap: 10, alignItems: 'baseline', flexWrap: 'wrap', minWidth: 0 }}>
           {l.numero && <span style={h.chambre} data-no-translate>{l.numero}</span>}

@@ -15,7 +15,7 @@ import './mosaique.css';
 //   lignes   : Map qui rend { sienne, sousRecettes } pour un plat.id
 //   crayons  : le crayon montré partout (sinon au survol et au clavier)
 //   refDe(plat) : la ref de la tuile quittée, à ramener à l'écran au retour
-function Tuile({ plat, ligne, bord, teinte, onOuvrir, onModifier, refTuile }) {
+function Tuile({ plat, ligne, bord, onOuvrir, onModifier, refTuile }) {
   const id = React.useId();
   // Une photo qui ne charge pas laisse la place au nom en grand.
   const [srcEnEchec, setSrcEnEchec] = React.useState(null);
@@ -23,7 +23,7 @@ function Tuile({ plat, ligne, bord, teinte, onOuvrir, onModifier, refTuile }) {
   const { sienne, sousRecettes } = ligne;
   const premiere = sienne || sousRecettes[0] || null;
   return (
-    <article className="mo-plat" role="listitem" ref={refTuile} data-vignette="" data-bord={bord ? '' : undefined} data-teinte={teinte} data-photo={photo ? '' : undefined}>
+    <article className="mo-plat" role="listitem" ref={refTuile} data-vignette="" data-bord={bord ? '' : undefined} data-photo={photo ? '' : undefined}>
       {photo && <img className="mo-photo" src={photo} alt="" width={800} height={600} loading="lazy" decoding="async" onError={() => setSrcEnEchec(photo)} />}
       <div className="mo-texte">
         <h3 className="mo-nom">
@@ -63,7 +63,6 @@ export default function MosaiquePlats({ groupes, largeur, lignes, crayons = fals
                 plat={plat}
                 ligne={lignes.get(plat.id)}
                 bord={i % colonnes === 0}
-                teinte={Math.floor(i / colonnes) % 2}
                 onOuvrir={onOuvrir}
                 onModifier={onModifier}
                 refTuile={refDe(plat)}

@@ -82,15 +82,17 @@ p.stat-note { margin: 0; font-variant-numeric: tabular-nums; }
 .etat[data-sans-point]::before { content: none; }
 
 /* Les valeurs exactes. Un mois se lit comme un calendrier, le meilleur jour en
-   jaune, une semaine par bandeau ; des semaines ou des mois, en cases. */
+   jaune, une semaine par rangée ; des semaines ou des mois, en cases. */
 .stat-cal { min-width: 0; margin-inline: calc(-1 * var(--debord, 0px)); }
 .stat-cal[data-pas="autre"] > .stat-cal-cases { background: var(--zone); }
 .stat-cal-tete, .stat-cal-cases { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
 .stat-cal-tete { padding-bottom: 8px; color: var(--text2); font-size: var(--t2); font-weight: var(--g2); }
 .stat-cal-tete > *, .stat-case { min-width: 0; padding-inline: 12px; }
 .stat-cal[data-pas="jour"] :is(.stat-cal-tete > :first-child, .stat-case:nth-child(7n + 1)) { padding-left: max(12px, var(--debord, 12px)); }
-.stat-case { --tuile: var(--zone); container-type: inline-size; display: flex; flex-direction: column; gap: 4px; min-height: 78px; padding-block: 10px 12px; background: var(--tuile); box-shadow: 1px 0 var(--tuile); }
-.stat-cal[data-pas="jour"] .stat-case:is(:nth-child(14n + 8), :nth-child(14n + 9), :nth-child(14n + 10), :nth-child(14n + 11), :nth-child(14n + 12), :nth-child(14n + 13), :nth-child(14n + 14)) { --tuile: var(--ton-doux); }
+.stat-case { --tuile: var(--zone); container-type: inline-size; display: flex; flex-direction: column; gap: 4px; min-height: 78px; padding-block: 10px 12px; --haut: 0px; --g: 0px; --d: 0px; background: linear-gradient(var(--filet) 0 0) var(--g) 0 / calc(100% - var(--g) - var(--d)) var(--haut) no-repeat, var(--tuile); box-shadow: 1px 1px var(--tuile); }
+.stat-cal[data-pas="jour"] .stat-case:nth-child(n + 8) { --haut: 1px; }
+.stat-cal[data-pas="jour"] .stat-case:nth-child(7n + 1) { --g: max(12px, var(--debord, 12px)); }
+.stat-cal[data-pas="jour"] .stat-case:nth-child(7n) { --d: max(12px, var(--debord, 12px)); }
 .stat-cal .stat-case[data-fort]:nth-child(n) { --tuile: var(--carte-soleil); }
 .stat-case[data-fort] { color: var(--carte-soleil-texte); font-weight: var(--g3); }
 .stat-case-date { align-self: flex-start; color: var(--text2); font-size: var(--t2); font-variant-numeric: tabular-nums; line-height: 1.3; }

@@ -65,7 +65,7 @@
 }
 
 /* ── Écran des contrôles : un bandeau par section, hors capture ───────────── */
-.haccp-controles:not(.pdf-render-root *) { gap: 0 !important; }
+.haccp-controles:not(.pdf-render-root *) { container-type: inline-size; gap: 0 !important; }
 .haccp-controles > :nth-child(even) { --ton: var(--ton-doux); }
 /* Les gestes d'une ligne s'écrivent à même le bandeau, 44 px au doigt : ce qui
    est fait en vert, le reste à l'encre. */
@@ -85,12 +85,12 @@
 .haccp-moins:disabled { opacity: 0.65; cursor: default; }
 
 /* ── Relevé guidé : le nom à gauche, le chiffre à droite, aux trois postes. Dès
-   760 px, deux appareils de front, un ton par rangée : le champ reste près de
+   760 px, deux appareils de front : le champ reste près de
    son nom, et cinq frigos tiennent dans l'écran. ──────────────────────────── */
 .hr-ecran { container-type: inline-size; container-name: hreleve; min-width: 0; }
 .hr-liste { display: grid; min-width: 0; margin-inline: calc(-1 * var(--debord, 0px)); background: var(--zone); }
 .hr-ligne { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; align-content: start; gap: 10px 14px; min-width: 0; padding: 14px max(14px, var(--debord, 14px)); box-sizing: border-box; }
-.hr-ligne:nth-child(even) { background: var(--ton-doux); }
+.hr-ligne:nth-child(n + 2) { background: linear-gradient(var(--filet) 0 0) max(14px, var(--debord, 14px)) 0 / calc(100% - 2 * max(14px, var(--debord, 14px))) 1px no-repeat; }
 .hr-texte { min-width: 0; }
 .hr-nom { color: var(--text); font-size: var(--t2); font-weight: var(--g3); line-height: 1.3; }
 /* La pastille de points suit le nom ; passée à la ligne, elle part du même bord. */
@@ -115,8 +115,7 @@
   .hr-liste { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   /* Deux champs voisins à la même hauteur, même si une plage passe à la ligne. */
   .hr-ligne { align-items: start; }
-  .hr-ligne:nth-child(even) { background: transparent; }
-  .hr-ligne:is(:nth-child(4n+3), :nth-child(4n+4)) { background: var(--ton-doux); }
+  .hr-ligne:nth-child(2) { background: none; }
   .hr-ligne:last-child:nth-child(odd) { grid-column: 1 / -1; padding-right: calc(50% + max(14px, var(--debord, 14px))); }
 }
 
@@ -132,7 +131,8 @@
    l'autre comme les bandeaux au-dessus. */
 .haccp-histo:not(.pdf-render-root *) { margin-inline: calc(-1 * var(--debord, 0px)); border-width: 0 !important; border-radius: 0 !important; }
 .haccp-histo:not(.pdf-render-root *) > :is([data-historique-controle], [data-registre-releve]) { padding-inline: max(14px, var(--debord, 14px)) !important; }
-.haccp-histo:not(.pdf-render-root *) > :is([data-historique-controle], [data-registre-releve]):nth-child(even) { background: var(--ton-doux); }
+
+.haccp-histo:not(.pdf-render-root *) > :is([data-historique-controle], [data-registre-releve]) + :is([data-historique-controle], [data-registre-releve]) { background: linear-gradient(var(--filet) 0 0) max(14px, var(--debord, 14px)) 0 / calc(100% - 2 * max(14px, var(--debord, 14px))) 1px no-repeat; }
 
 /* ── Étiquettes : la ligne se coche en entier ─────────────────────────────── */
 .haccp-lot-choix { display: flex; align-items: center; gap: 14px; flex: 1 1 220px; min-width: 0; min-height: 44px; cursor: pointer; }

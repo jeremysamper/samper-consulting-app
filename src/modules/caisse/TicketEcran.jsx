@@ -1911,7 +1911,7 @@ const st = {
   blocNom: { fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)' },
   blocEtat: { fontSize: 'var(--t2)', color: 'var(--text2)' },
   // Une ligne : son toucher ouvre sa fiche (ou bascule servi), le picto à
-  // droite retire d'un toucher. Un ton sur deux (caisse.css, .caisse-bloc).
+  // droite retire d'un toucher.
   ligneRang: { display: 'flex', alignItems: 'center', gap: 4, minWidth: 0, padding: '0 16px' },
   ligneBouton: {
     display: 'flex', alignItems: 'flex-start', gap: 10, flex: 1, minWidth: 0, minHeight: 52, padding: '10px 0',

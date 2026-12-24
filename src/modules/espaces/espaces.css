@@ -30,7 +30,7 @@
 .esp-chiffres + .esp-muet { margin-top: 12px; }
 
 .esp-liste { margin: 0; padding: 0; list-style: none; }
-.esp-ligne { display: flex; align-items: center; gap: 12px; width: 100%; min-height: var(--ligne-aeree); padding: 6px 0; color: var(--text); font-family: var(--font); font-size: var(--t2); line-height: 1.35; text-align: left; }
+.esp-ligne { display: flex; align-items: center; gap: 12px; width: 100%; min-height: var(--ligne-aeree); padding: 9px 0; color: var(--text); font-family: var(--font); font-size: var(--t2); line-height: 1.35; text-align: left; }
 button.esp-ligne--bouton { border: 0; border-radius: 0; background: transparent; cursor: pointer; }
 .esp-ligne-repere { flex: 0 0 auto; min-width: 46px; font-family: var(--font-num); color: var(--text2); overflow-wrap: anywhere; }
 .esp-ligne-corps { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }

@@ -24,8 +24,8 @@
 .caisse-cote > .caisse-service { padding: 18px max(16px, var(--debord, 16px)) 20px 20px; }
 .caisse-titre { margin: 0; padding: 18px max(16px, var(--debord, 16px)) 8px 20px; color: var(--text); font-size: var(--t3); font-weight: var(--g3); line-height: 1.3; }
 .caisse-vide { margin: 0; padding: 0 max(16px, var(--debord, 16px)) 20px 20px; color: var(--text2); font-size: var(--t2); }
-.caisse-rangs > * { padding: 10px max(16px, var(--debord, 16px)) 10px 20px; background: var(--zone); }
-.caisse-rangs > :nth-child(odd) { background: var(--ton-doux); }
+.caisse-rangs > * { padding: 12px max(16px, var(--debord, 16px)) 12px 20px; background: var(--zone); }
+.caisse-rangs > * + * { background: linear-gradient(var(--filet) 0 0) 20px 0 / calc(100% - 20px - max(16px, var(--debord, 16px))) 1px no-repeat, var(--zone); }
 [data-colonnes="1"] > .caisse-cote > * > .caisse-titre, [data-colonnes="1"] .caisse-vide, [data-colonnes="1"] .caisse-rangs > * { padding-left: max(16px, var(--debord, 16px)); }
 
 /* Commandes QR à valider : un bandeau au-dessus du plan, ou dans sa colonne. */
@@ -39,10 +39,10 @@
 .caisse-avis { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 20px; min-width: 0; padding-bottom: 14px; color: var(--text); font-size: var(--t2); line-height: 1.4; }
 .caisse-avis > :first-child { flex: 1 1 300px; min-width: 0; margin: 0; }
 
-/* Dans une fenêtre : une réponse par rang, jusqu'aux bords, un ton sur deux. */
+/* Dans une fenêtre : une réponse par rang, jusqu'aux bords. */
 .caisse-choix { display: flex; flex-direction: column; min-width: 0; margin-inline: -18px; }
 .caisse-choix > button { background: var(--surface); }
-.caisse-choix > button:nth-child(odd):not([style*="--accent"]) { background: var(--ton-doux); }
+.caisse-choix > button + button:not([style*="--accent"]) { background: linear-gradient(var(--filet) 0 0) 18px 0 / calc(100% - 2 * 18px) 1px no-repeat, var(--surface); }
 @media (hover: hover) { .caisse-choix > button:not([style*="--accent"], :disabled):hover { background: var(--piste); } }
 /* Des réponses en mots, l'une après l'autre : la choisie est soulignée. */
 .caisse-mots { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-width: 0; }
@@ -62,12 +62,14 @@
 /* Un écran de la caisse sans plan : ses requêtes de largeur se lisent sur lui. */
 .caisse-ecran { container-type: inline-size; min-width: 0; }
 .caisse-lignes { min-width: 0; margin-inline: -22px; }
-.caisse-lignes > :nth-child(odd) { background: var(--ton-doux); }
+.caisse-lignes > * + * { background: linear-gradient(var(--filet) 0 0) 22px 0 / calc(100% - 2 * 22px) 1px no-repeat; }
 
-/* Listes de tickets et de réservations : une bande par ligne. */
+/* Listes de tickets et de réservations : un seul fond. */
 .caisse-liste { min-width: 0; margin-inline: calc(-1 * var(--debord, 0px)); }
 .caisse-liste > * { padding-inline: max(14px, var(--debord, 14px)) !important; background: var(--zone) !important; border-width: 0 !important; }
-.caisse-liste > :nth-child(even) { background: var(--ton-doux) !important; }
+.caisse-liste > * + * { background: linear-gradient(var(--filet) 0 0) max(14px, var(--debord, 14px)) 0 / calc(100% - 2 * max(14px, var(--debord, 14px))) 1px no-repeat, var(--zone) !important; }
+/* Les lignes d'un envoi. */
+.caisse-bloc > [data-ligne] + [data-ligne] { background: linear-gradient(var(--filet) 0 0) 16px 0 / calc(100% - 2 * 16px) 1px no-repeat; }
 
 /* ─── Écran de prise de commande (21.11.2026) ────────────────────────────────
    Plein écran, en grille (TicketEcran.jsx). La feuille de la commande monte
@@ -90,8 +92,6 @@
 .caisse-rail button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 .caisse-rail { scrollbar-width: none; }
 .caisse-rail::-webkit-scrollbar { display: none; }
-/* Les lignes d'un envoi : un ton sur deux. Le premier enfant est le titre. */
-.caisse-bloc > [data-ligne]:nth-child(even) { background: var(--ton-doux); }
 
 @media (prefers-reduced-motion: reduce) {
   .caisse-feuille, .caisse-feuille--sortie, .caisse-voile, .caisse-voile--sortie { animation: none; }
@@ -111,7 +111,7 @@
 .caisse-reste { margin-inline: -22px; padding: 14px 22px; background: var(--zone); }
 .caisse-volet .caisse-bloc { margin-inline: -22px; }
 .caisse-volet .caisse-bloc > * { padding-inline: 14px 22px !important; }
-.caisse-volet .caisse-bloc > :nth-child(odd) { background: var(--ton-doux); }
+.caisse-volet .caisse-bloc > * + * { background: linear-gradient(var(--filet) 0 0) 14px 0 / calc(100% - 14px - 22px) 1px no-repeat; }
 @container (min-width: 660px) {
   .caisse-addition-grille { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: stretch; }
 }

@@ -72,7 +72,7 @@
 .jouanet-service .service-segment button span { font-weight: 400; color: var(--text2); }
 .jouanet-service .service-liste { list-style: none; margin: 0 calc(-1 * var(--debord)); padding: 0; }
 .jouanet-service .service-liste > li { background: var(--zone); }
-.jouanet-service .service-liste > li:nth-child(even) { background: var(--ton-doux); }
+.jouanet-service .service-liste > li + li { background: linear-gradient(var(--filet) 0 0) max(12px, var(--debord)) 0 / calc(100% - 2 * max(12px, var(--debord))) 1px no-repeat, var(--zone); }
 .jouanet-service .service-liste button { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; min-height: 60px; padding: 9px max(12px, var(--debord)); border: 0; border-radius: 0; background: transparent; color: inherit; text-align: left; }
 .jouanet-service .service-liste button:active { background: var(--selection); }
 .jouanet-service .service-liste button > svg { flex: none; color: var(--text2); }
@@ -123,8 +123,8 @@
 .jouanet-service .caisse-avis { padding-bottom: 0; }
 /* Filtres du plan, dans une fenêtre. */
 .service-liste-filtres { list-style: none; margin: 0; padding: 0; }
+.service-liste-filtres > li + li { background: linear-gradient(var(--filet) 0 0) 12px 0 / calc(100% - 2 * 12px) 1px no-repeat; }
 .service-liste-filtres button { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 8px 12px; border: 0; border-radius: 0; background: transparent; color: var(--text); text-align: left; }
-.service-liste-filtres > li:nth-child(odd) { background: var(--ton-doux); }
 .service-liste-filtres button[aria-pressed=true] { font-weight: 600; text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 7px; }
 body:has(.jouanet-service) [data-bandeau-demo] { display:none!important; }
 .jouanet-service [data-service-recap] { width:100%; margin:0!important; max-width:none!important; }

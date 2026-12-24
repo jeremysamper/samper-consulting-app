@@ -79,7 +79,7 @@
 .spa-reperes > button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
 /* Une ligne touchable : le repère (l'heure), le texte, puis l'état. */
-.spa-ligne { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 2px 14px; align-items: center; width: 100%; min-width: 0; min-height: 60px; padding-block: 9px; box-sizing: border-box; border: 0; border-radius: 0; background: transparent; color: var(--text); font-family: var(--font); font-size: var(--t2); line-height: 1.35; text-align: left; }
+.spa-ligne { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 2px 14px; align-items: center; width: 100%; min-width: 0; min-height: 64px; padding-block: 10px; box-sizing: border-box; border: 0; border-radius: 0; background: transparent; color: var(--text); font-family: var(--font); font-size: var(--t2); line-height: 1.35; text-align: left; }
 button.spa-ligne { cursor: pointer; }
 .spa-ligne--sans-repere { grid-template-columns: minmax(0, 1fr); }
 .spa-ligne-heure { display: flex; flex-direction: column; gap: 1px; font-family: var(--font-num); font-variant-numeric: tabular-nums; }
@@ -113,10 +113,21 @@ button.spa-ligne:focus-visible { outline: 2px solid var(--focus-ring); outline-o
 .spa-client > .spa-client-signes { grid-row: 1; grid-column: 2; display: inline-flex; align-items: center; gap: 8px; color: var(--text2); }
 .spa-client-signes > [data-sante] { color: var(--danger-text); }
 .spa-client[data-archive] { color: var(--text2); }
-@container spa (min-width: 760px) {
-  .spa-client { grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) minmax(0, 3fr) 48px; gap: 20px; }
-  .spa-client > .spa-client-suite { grid-column: auto; }
-  .spa-client > .spa-client-signes { grid-row: auto; grid-column: 4; justify-content: flex-end; }
+@media (max-width: 999.98px) {
+  @container spa (min-width: 760px) {
+    .spa-client { grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) minmax(0, 3fr) 48px; gap: 20px; }
+    .spa-client > .spa-client-suite { grid-column: auto; }
+    .spa-client > .spa-client-signes { grid-row: auto; grid-column: 4; justify-content: flex-end; }
+  }
+}
+/* Deux clients de front : le nom et son contact, puis les séances et
+   l'anniversaire, puis les signes. */
+@media (min-width: 1000px) {
+  .spa-client { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) 46px; align-content: center; align-items: start; }
+  .spa-client > .spa-ligne-corps { grid-row: 1 / span 2; }
+  .spa-client > .spa-client-suite { grid-column: 2; }
+  .spa-client > .spa-client-suite:empty { display: none; }
+  .spa-client > .spa-client-signes { grid-row: 1 / span 2; grid-column: 3; align-self: center; justify-content: flex-end; }
 }
 
 /* ── Agenda ────────────────────────────────────────────────────────────── */
@@ -143,8 +154,8 @@ button.spa-ligne:focus-visible { outline: 2px solid var(--focus-ring); outline-o
   .spa-jour-soins > span { display: none; }
 }
 
-/* Le planning : une colonne par praticien, une heure par bandeau, un ton sur
-   deux. Seule cette zone défile à l'horizontale. */
+/* Le planning : une colonne par praticien, sur un seul fond. Le filet des
+   listes marque chaque heure. Seule cette zone défile à l'horizontale. */
 .spa-planning { min-width: 0; margin-inline: calc(-1 * var(--debord, 0px)); padding-top: 18px; overflow-x: auto; overflow-y: hidden; }
 .spa-planning-grille { display: grid; grid-template-columns: calc(56px + var(--debord, 0px)) repeat(var(--colonnes, 1), minmax(200px, 1fr)); }
 .spa-praticien { min-width: 0; padding: 0 14px 10px; }
@@ -153,8 +164,7 @@ button.spa-ligne:focus-visible { outline: 2px solid var(--focus-ring); outline-o
 .spa-colonne { position: relative; min-width: 0; }
 .spa-heure { position: absolute; right: 12px; color: var(--text2); font-family: var(--font-num); font-size: var(--t2); font-variant-numeric: tabular-nums; line-height: 1; }
 .spa-heure--maintenant { z-index: 3; padding-block: 2px; background: var(--bg); color: var(--danger-text); font-weight: var(--g3); }
-.spa-case-heure { position: absolute; right: 0; left: 0; background: var(--zone); }
-.spa-case-heure[data-doux] { background: var(--ton-doux); }
+.spa-case-heure { position: absolute; right: 0; left: 0; background: var(--zone); box-shadow: inset 0 1px var(--filet); }
 .spa-maintenant { position: absolute; right: 0; left: 0; z-index: 3; height: 2px; background: var(--danger-strong); pointer-events: none; }
 /* Un créneau libre : rien d'écrit, le survol et le focus disent son heure. */
 .spa-creneau { position: absolute; right: 0; left: 0; display: flex; align-items: center; min-height: 0 !important; margin: 0; padding: 0 14px; border: 0; border-radius: 0; background: transparent; color: var(--lien); font-family: var(--font); font-size: var(--t2); font-weight: var(--g3); cursor: pointer; }

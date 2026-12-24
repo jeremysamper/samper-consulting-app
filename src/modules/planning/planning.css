@@ -86,22 +86,26 @@
 .pg-defil { --noms: calc(172px + var(--debord, 14px)); overflow-x: auto; scroll-padding-left: var(--noms); margin-inline: calc(-1 * var(--debord, 0px)); }
 .pg-grille { min-width: calc(var(--noms) + var(--jours) * 104px); }
 .pg-rang { --a: var(--zone); display: grid; grid-template-columns: var(--noms) repeat(var(--jours), minmax(104px, 1fr)); }
-.pg-rang:nth-child(even) { --a: var(--ton-doux); }
 .pg-rang > * { min-width: 0; }
 /* Les deux lignes, puis ce que le nom demande de plus : le reste passe dessous,
    jamais entre le midi et le soir. */
 .pg-lignes { grid-template-rows: auto auto 1fr; }
 .pg-lignes:has(> [data-planning-case]) { grid-template-rows: repeat(2, minmax(56px, auto)) 1fr; }
 .pg-lignes > * { grid-row: 1 / 4; }
-.pg-nom { position: sticky; left: 0; z-index: 1; display: flex; flex-direction: column; justify-content: flex-start; gap: 1px; padding: 10px 12px 10px max(12px, var(--debord, 12px)); background: var(--a); color: var(--text2); font-size: var(--t1); line-height: 1.4; }
+.pg-nom { position: sticky; left: 0; z-index: 1; display: flex; flex-direction: column; justify-content: flex-start; gap: 1px; padding: 14px 4px 14px max(12px, var(--debord, 12px)); background: var(--a); box-shadow: 0 1px var(--a); color: var(--text2); font-size: var(--t1); line-height: 1.4; }
 .pg-nom > strong { color: var(--text); font-size: var(--t2); font-weight: var(--g3); line-height: 1.3; }
 .pg-nom b { font-weight: var(--g3); }
-.pg-nom > .pg-contrat { font-size: var(--t2); }
+.pg-nom > .pg-contrat { font-size: calc(var(--t2) - 1px); }
+/* « 42 h » ne se coupe jamais entre le nombre et son unité. */
+.pg-contrat [data-no-translate] { white-space: nowrap; }
 .pg-contrat > small { display: inline-block; min-width: 42px; font-size: var(--t1); }
 .pg-tete > .pg-nom, .pg-pied > .pg-nom { justify-content: center; }
-.pg-case { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(2, minmax(56px, auto)) 1fr; grid-template-rows: subgrid; row-gap: 4px; padding: 6px 3px 2px; background: var(--a); box-shadow: 1px 0 var(--a); }
+.pg-case { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(2, minmax(56px, auto)) 1fr; grid-template-rows: subgrid; row-gap: 4px; padding: 12px 3px 12px; background: var(--a); box-shadow: 1px 1px var(--a); }
 .pg-case[data-aujourdhui] { --a: var(--bg2); }
 .pg-ligne { container-type: inline-size; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+/* Entre deux personnes, le filet des listes. */
+.pg-lignes + .pg-lignes > :is(.pg-nom, .pg-case) { background-image: linear-gradient(var(--filet) 0 0); background-size: 100% 1px; background-repeat: no-repeat; }
+.pg-lignes + .pg-lignes > .pg-nom { background-position: max(12px, var(--debord, 12px)) 0; }
 .pg-jour { padding: 6px 9px 8px; color: var(--text2); font-size: var(--t2); font-weight: var(--g2); line-height: 1.3; }
 .pg-jour > small { display: block; font-size: var(--t1); font-weight: var(--g1); }
 .pg-jour[data-aujourdhui] > span { padding-bottom: 3px; box-shadow: inset 0 -3px 0 var(--accent-encre); color: var(--text); font-weight: var(--g3); }
@@ -184,12 +188,12 @@
 .pt-gestes { display: flex; gap: 12px; }
 .pt-etat { display: inline-flex; align-items: center; gap: 7px; flex: none; color: var(--text); font-size: var(--t2); font-weight: var(--g2); }
 
-/* L'équipe aujourd'hui : un tableau à bandes, un seul geste par ligne. L'horaire
+/* L'équipe aujourd'hui : un tableau, un seul geste par ligne. L'horaire
    prévu dans sa colonne teintée, puis un vide, puis ce qui a été pointé. */
 .pj { min-width: 0; margin-inline: calc(-1 * var(--debord, 0px)); }
 .pj-rang { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(156px, 1.1fr) repeat(3, minmax(0, .8fr)) minmax(0, 1.1fr) 108px; align-items: center; gap: 0 12px; min-height: 60px; padding: 6px max(14px, var(--debord, 14px)); color: var(--text); font-size: var(--t2); line-height: 1.4; cursor: pointer; }
-.pj-rang:nth-child(odd) { background: var(--zone); }
-.pj-rang:nth-child(even) { background: var(--ton-doux); }
+.pj-rang:not(.pj-tete) { background: var(--zone); box-shadow: 0 1px var(--zone); }
+.pj-rang:not(.pj-tete) + .pj-rang { background: linear-gradient(var(--filet) 0 0) max(14px, var(--debord, 14px)) 0 / calc(100% - 2 * max(14px, var(--debord, 14px))) 1px no-repeat, var(--zone); }
 .pj-rang > * { min-width: 0; }
 .pj-rang > [role="button"] { display: flex; flex-direction: column; justify-content: center; }
 .pj-rang .pl-prevu { margin-right: 20px; }
@@ -211,7 +215,7 @@
 
 /* ── Mes horaires ─────────────────────────────────────────────────────────────
    Le prochain service et le solde, les échanges et les congés, puis la
-   semaine : une bande par jour. */
+   semaine : une ligne par jour. */
 .mh { container-type: inline-size; min-width: 0; }
 .mh h3 { margin: 0; color: var(--text2); font-size: var(--t2); font-weight: var(--g1); line-height: 1.4; }
 .mh-quand { margin-top: 2px; color: var(--text); font-size: var(--t5); font-weight: var(--g2); line-height: 1.25; }
@@ -223,8 +227,8 @@
 .mh-semaine { margin-top: 26px; }
 .mh-jours { margin-inline: calc(-1 * var(--debord, 0px)); margin-top: 8px; }
 .mh-jour { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px 20px; padding: 12px max(14px, var(--debord, 14px)); color: var(--text2); font-size: var(--t2); line-height: 1.45; }
-.mh-jour:nth-child(odd) { background: var(--zone); }
-.mh-jour:nth-child(even) { background: var(--ton-doux); }
+.mh-jour { background: var(--zone); box-shadow: 0 1px var(--zone); }
+.mh-jour + .mh-jour { background: linear-gradient(var(--filet) 0 0) max(14px, var(--debord, 14px)) 0 / calc(100% - 2 * max(14px, var(--debord, 14px))) 1px no-repeat, var(--zone); }
 .mh-jour > .mh-nom { color: var(--text); font-weight: var(--g2); }
 .mh-jour[data-aujourdhui] > .mh-nom > span { padding-bottom: 3px; box-shadow: inset 0 -3px 0 var(--accent-encre); font-weight: var(--g3); }
 .mh-horaire { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; min-height: 40px; }
