@@ -34,9 +34,17 @@ export function Mesure({ valeur, unite, style }) {
   return <span data-no-translate="" style={style}>{nombre(valeur)}{unite ? NBSP + unite : ''}</span>;
 }
 
-// « Doit être entre 0 et 4 °C », « Doit être à 63 °C ou plus »...
-export function PlageTexte({ zone }) {
+// La plage d'un appareil. Sous son nom, elle est courte : « 0 à 4 °C », « 63 °C
+// ou plus ». Dans une alerte (phrase), elle se dit en entier : « Doit être entre
+// 0 et 4 °C ». L'unité a son propre nœud : le traducteur ne lit « à » comme une
+// plage (« to », « bis ») qu'entre deux nombres seuls, sinon comme une heure.
+export function PlageTexte({ zone, phrase = false }) {
   const p = plageEnClair(zone);
+  if (!phrase) {
+    if (p.cle === 'entre') return <><Mesure valeur={p.min} /> à <Mesure valeur={p.max} /><span data-no-translate="">{NBSP + p.unite}</span></>;
+    if (p.cle === 'au_moins') return <><Mesure valeur={p.min} unite={p.unite} /> ou plus</>;
+    if (p.cle === 'au_plus') return <><Mesure valeur={p.max} unite={p.unite} /> ou moins</>;
+  }
   if (p.cle === 'entre') return <>Doit être entre <Mesure valeur={p.min} /> et <Mesure valeur={p.max} unite={p.unite} /></>;
   if (p.cle === 'au_moins') return <>Doit être à <Mesure valeur={p.min} unite={p.unite} /> ou plus</>;
   if (p.cle === 'au_plus') return <>Doit être à <Mesure valeur={p.max} unite={p.unite} /> ou moins</>;
@@ -56,7 +64,7 @@ export default function ActionsCorrectives({ zone, valeur, choix, onChoix, rappe
     <div data-haccp-hors-plage="" className="hr-suite" style={st.bloc}>
       <div style={st.verdict}>
         {verdict.mot}
-        {rappelPlage && <span style={st.rappel}>. <PlageTexte zone={zone} />.</span>}
+        {rappelPlage && <span style={st.rappel}>. <PlageTexte zone={zone} phrase />.</span>}
       </div>
       <div style={st.consigne}>Prévenez le chef, puis cochez l&apos;action faite.</div>
       <div className="cases">
