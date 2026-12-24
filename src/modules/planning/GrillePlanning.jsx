@@ -1,5 +1,5 @@
 import React from 'react';
-import { heuresDues, heuresParJour, nombreAPourvoir, servicesAPourvoir, teinteHeures } from './grillePlanning.js';
+import { heuresDues, heuresParJour, lignesDuJour, nombreAPourvoir, servicesAPourvoir, teinteHeures } from './grillePlanning.js';
 import { pls } from './Planning.styles.js';
 import { NavPeriode, SegmentedTabs } from '../../components/ui/index.jsx';
 import { zurichToday } from '../../utils/zurichTime.js';
@@ -135,7 +135,7 @@ export default function GrillePlanning({
               proposés à l'échange et pas encore repris. Toucher un
               service ouvre sa fiche pour le donner à quelqu'un d'autre. */}
           {(canWrite || nbAPourvoir > 0) && (
-            <div role="row" className="pg-rang">
+            <div role="row" className="pg-rang pg-lignes">
               <div role="rowheader" className="pg-nom" data-a-pourvoir="">
                 <strong>À pourvoir</strong>
                 <span>
@@ -146,15 +146,19 @@ export default function GrillePlanning({
               </div>
               {DAYS.map(d => (
                 <div key={d.date} role={celluleGrille} className="pg-case" data-aujourdhui={d.date === aujourdhui ? '' : undefined} data-a-pourvoir-jour={d.date}>
-                  {(aPourvoir[d.date] || []).map(({ shift, raison }) => (
-                    <ServiceAPourvoir
-                      key={shift.id}
-                      shift={shift}
-                      raison={raison}
-                      qui={prenomDe(shift.userId)}
-                      onOuvrir={canWrite && !selectionMode && !remplissage ? openEditShift : null}
-                      idJour={`${idPl}jour-${d.date}`}
-                    />
+                  {Object.entries(lignesDuJour(aPourvoir[d.date], x => x.shift)).map(([service, liste]) => (
+                    <div key={service} className="pg-ligne" data-service={service}>
+                      {liste.map(({ shift, raison }) => (
+                        <ServiceAPourvoir
+                          key={shift.id}
+                          shift={shift}
+                          raison={raison}
+                          qui={prenomDe(shift.userId)}
+                          onOuvrir={canWrite && !selectionMode && !remplissage ? openEditShift : null}
+                          idJour={`${idPl}jour-${d.date}`}
+                        />
+                      ))}
+                    </div>
                   ))}
                 </div>
               ))}
@@ -177,7 +181,7 @@ export default function GrillePlanning({
             // au-delà (heures supplémentaires).
             const dues = duesDe(emp.id);
             return (
-              <div key={emp.id} role="row" className="pg-rang">
+              <div key={emp.id} role="row" className="pg-rang pg-lignes">
                 <div role="rowheader" className="pg-nom">
                   <strong id={`${idPl}nom-${emp.id}`} data-no-translate>{emp.prenom} {emp.nom}</strong>
                   <span className="pg-contrat" data-heures-contrat={dues?.base || ''}>

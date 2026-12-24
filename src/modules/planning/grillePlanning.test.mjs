@@ -1,7 +1,7 @@
 // node --test : chiffres de la grille du Planning (grillePlanning.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { heuresDues, heuresParJour, nombreAPourvoir, servicesAPourvoir, teinteHeures } from './grillePlanning.js';
+import { lignesDuJour, heuresDues, heuresParJour, nombreAPourvoir, servicesAPourvoir, teinteHeures } from './grillePlanning.js';
 
 const proche = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} au lieu de ${b}`);
 const horaire = (id, userId, date, debut, fin, extra = {}) => ({ id, userId, date, debut, fin, pause: 0, ...extra });
@@ -85,4 +85,32 @@ test('teinte du total : sous 80 %, jusqu\'à 100 %, au-delà', () => {
   assert.equal(teinteHeures(42, 42), 'var(--lien)');
   assert.equal(teinteHeures(43, 42), 'var(--warning-text)');
   assert.equal(teinteHeures(10, null), 'var(--text2)');
+});
+
+// ── Les deux lignes d'une case : le midi en haut, le soir en bas ─────────────
+const h = (id, typeShift, debut, fin) => ({ id, typeShift, debut, fin });
+const ids = (l) => ({ midi: l.midi.map((x) => x.id), soir: l.soir.map((x) => x.id) });
+
+test('lignesDuJour : un soir seul reste sur la ligne du soir', () => {
+  assert.deepEqual(ids(lignesDuJour([h('s', 'soir', '18:30', '23:00')])), { midi: [], soir: ['s'] });
+});
+
+test('lignesDuJour : une coupure se partage, quel que soit son ordre de saisie', () => {
+  assert.deepEqual(ids(lignesDuJour([h('s', 'soir', '18:00', '22:30'), h('m', 'midi', '09:30', '14:30')])), { midi: ['m'], soir: ['s'] });
+});
+
+test('lignesDuJour : une longue et une continue suivent leur heure de début', () => {
+  assert.deepEqual(ids(lignesDuJour([h('l', 'longue', '10:00', '22:30')])), { midi: ['l'], soir: [] });
+  assert.deepEqual(ids(lignesDuJour([h('c', 'simple', '07:30', '15:30')])), { midi: ['c'], soir: [] });
+  assert.deepEqual(ids(lignesDuJour([h('c', 'simple', '16:00', '23:00')])), { midi: [], soir: ['c'] });
+});
+
+test('lignesDuJour : deux horaires du même service se suivent par heure', () => {
+  assert.deepEqual(ids(lignesDuJour([h('b', 'midi', '14:30', '16:00'), h('a', 'midi', '09:30', '14:30')])), { midi: ['a', 'b'], soir: [] });
+});
+
+test('lignesDuJour : range aussi les services à pourvoir, et une case vide', () => {
+  const l = lignesDuJour([{ shift: h('s', 'soir', '18:00', '22:00'), raison: 'absence' }], (x) => x.shift);
+  assert.deepEqual(l, { midi: [], soir: [{ shift: h('s', 'soir', '18:00', '22:00'), raison: 'absence' }] });
+  assert.deepEqual(lignesDuJour(undefined), { midi: [], soir: [] });
 });

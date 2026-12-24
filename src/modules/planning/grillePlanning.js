@@ -8,6 +8,9 @@
 //                       l'échange et que personne ne l'a encore repris. Il
 //                       reste aussi dans la ligne de sa personne : la grille
 //                       ne déplace rien, elle signale.
+//   lignesDuJour      : les deux lignes d'une case, le midi en haut, le soir en
+//                       bas, chacune dans l'ordre des heures. Une longue
+//                       journée et un horaire continu suivent leur début.
 //   heuresParJour     : le pied « Total du jour », heures prévues des lignes
 //                       affichées, mesure du relevé CCNT (calcHeures).
 //   heuresDues        : sous chaque nom, les heures du contrat sur la période
@@ -18,8 +21,19 @@
 
 import { couvre, estAcceptee } from '../../utils/absences.js';
 import { calcHeures, joursEntre, soldePersonne } from './soldesHeures.js';
+import { serviceDeHoraire } from './accueilPlanning.js';
 
 const parHeure = (a, b) => (a.shift.debut || '').localeCompare(b.shift.debut || '');
+
+// lire : l'horaire d'un élément (la ligne « À pourvoir » range des { shift }).
+// → { midi: [], soir: [] }
+export function lignesDuJour(liste, lire = (x) => x) {
+  const out = { midi: [], soir: [] };
+  [...(liste || [])]
+    .sort((a, b) => (lire(a).debut || '').localeCompare(lire(b).debut || ''))
+    .forEach((x) => out[serviceDeHoraire(lire(x))].push(x));
+  return out;
+}
 
 // → { [date]: [{ shift, raison: 'absence' | 'echange', echangeId? }] }
 export function servicesAPourvoir({ shifts = [], absences = [], echanges = [], dates = [] }) {

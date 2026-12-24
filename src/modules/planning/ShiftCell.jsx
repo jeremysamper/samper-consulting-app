@@ -2,6 +2,7 @@ import React from 'react';
 import { pls } from './Planning.styles.js';
 import { metaMotif } from '../../utils/absences.js';
 import { formatDuree, typeHoraire } from './planningModeles.js';
+import { lignesDuJour } from './grillePlanning.js';
 import { aVerifier, closDOffice } from './pointageRegles.js';
 import { LIBELLES_CHANGEMENT, PointChangement } from './PublicationSemaine.jsx';
 import { PointAVerifier } from './PointageAVerifier.jsx';
@@ -28,8 +29,11 @@ export const activable = (agir) => ({
 
 // Case de la grille : un bloc par horaire, au fond de son moment (midi, soir,
 // longue, continue), les heures en grand, puis le type, la durée et le poste
-// (planning.css). Une case sans bloc est un jour de repos. En mode remplissage,
-// toucher la case pose le modèle choisi au lieu d'ouvrir la saisie.
+// (planning.css). Le midi tient la ligne du haut et le soir celle du bas
+// (lignesDuJour), alignées sur toute la semaine : une ligne libre garde sa
+// place, et le « + » du second horaire s'y pose. Une case sans bloc est un jour
+// de repos. En mode remplissage, toucher la case pose le modèle choisi au lieu
+// d'ouvrir la saisie.
 //
 // glisser (useGlisserHoraires, null quand le glisser n'est pas permis) : un
 // horaire s'attrape à la souris ou par appui long ; il ne sélectionne pas de
@@ -71,68 +75,73 @@ const ShiftCell = ({ userId, date, getShiftsDay, canWrite, openAddPrefill, openE
       </div>
     );
   }
-  const ordered = [...shifts].sort((a, b) => (a.debut || '').localeCompare(b.debut || ''));
+  const lignes = lignesDuJour(shifts);
+  const second = (e) => { e.stopPropagation(); openAddPrefill(userId, date); };
+  const bloc = (shift) => {
+    const heures = calcHeures(shift.debut, shift.fin, shift.pause);
+    const enPoste = shift.pointageDebut && !shift.pointageFin;
+    const selected = selectionMode && selectedIds?.has(shift.id);
+    const t = typeHoraire(shift.typeShift);
+    const etat = enPoste ? 'en poste' : closDOffice(shift) ? "clos d'office" : shift.pointageFin ? 'pointé' : null;
+    const attrapable = Boolean(glisser) && !selectionMode && !onRemplir;
+    const origine = attrapable && glisser.origineId === shift.id;
+    const souleve = attrapable && glisser.souleveId === shift.id;
+    const onClick = (e) => {
+      e.stopPropagation();
+      // Le lâcher d'un glisser n'ouvre pas « Modifier l'horaire ».
+      if (glisser && glisser.clicIgnore()) return;
+      if (onRemplir) { onRemplir(userId, date); return; }
+      if (selectionMode) { toggleShiftSelected?.(shift.id); return; }
+      if (canWrite) openEditShift(shift);
+    };
+    // Hors sélection (la case à cocher porte alors l'action), l'horaire se
+    // modifie au clavier ; son nom, « Modifier l'horaire de Tom Durand,
+    // mar 15.12., 16:00-21:00, Soir », est assemblé par aria-labelledby.
+    const modifiable = !selectionMode && (canWrite || Boolean(onRemplir));
+    const marque = marques?.get(shift.id) || null;
+    const nomMarque = marque ? ` ${libelles[marque]}` : '';
+    return (
+      <div
+        key={shift.id}
+        className="pg-horaire"
+        data-choisi={selected ? '' : undefined}
+        style={{
+          '--bloc': t.bloc, '--teinte': t.teinte,
+          cursor: attrapable ? 'grab' : 'pointer',
+          ...(attrapable ? pls.horaireAttrapable : null), ...(origine ? pls.horaireOrigine : null), ...(souleve ? pls.horaireSouleve : null),
+        }}
+        onClick={onClick}
+        {...(attrapable ? { 'data-planning-horaire': shift.id, onPointerDown: (e) => glisser.surPointerDown(e, shift), onContextMenu: (e) => e.preventDefault() } : null)}
+        {...(modifiable ? { ...activable(onClick), 'aria-labelledby': `${libelles.modifier} ${contexte} shift-h-${shift.id} shift-t-${shift.id}${nomMarque}` } : null)}
+      >
+        {selectionMode && <input type="checkbox" checked={!!selected} onChange={() => toggleShiftSelected?.(shift.id)} onClick={(e) => e.stopPropagation()} aria-labelledby={`${libelles.selection} ${contexte} shift-h-${shift.id}${nomMarque}`} />}
+        <span id={`shift-h-${shift.id}`} className="pg-heures">{shift.debut}-{shift.fin}{marque && <PointChangement type={marque} />}{aVerifier(shift) && <PointAVerifier />}</span>
+        <span className="pg-detail">
+          <span id={`shift-t-${shift.id}`} className="pg-type" data-en-poste={enPoste ? '' : undefined}>{t.label}{etat ? `, ${etat}` : ''}</span>
+          {heures > 0 && <>, <span className="pg-duree" data-no-translate>{formatDuree(heures)}</span></>}
+          {shift.poste && <>, <span>{shift.poste}</span></>}
+        </span>
+      </div>
+    );
+  };
+  // Un seul horaire ce jour-là : l'autre ligne est libre, le « + » s'y pose.
+  const plus = canWrite && !selectionMode && !onRemplir && shifts.length < 2 ? (
+    <div className="pg-second mini" onClick={second} {...activable(second)} aria-labelledby={`${libelles.second} ${contexte}`}>
+      <span className="pg-plus" aria-hidden="true">+</span>
+    </div>
+  ) : null;
   return (
     <>
-      {absence && <PuceAbsence absence={absence} />}
-      {ordered.map(shift => {
-        const heures = calcHeures(shift.debut, shift.fin, shift.pause);
-        const enPoste = shift.pointageDebut && !shift.pointageFin;
-        const selected = selectionMode && selectedIds?.has(shift.id);
-        const t = typeHoraire(shift.typeShift);
-        const etat = enPoste ? 'en poste' : closDOffice(shift) ? "clos d'office" : shift.pointageFin ? 'pointé' : null;
-        const attrapable = Boolean(glisser) && !selectionMode && !onRemplir;
-        const origine = attrapable && glisser.origineId === shift.id;
-        const souleve = attrapable && glisser.souleveId === shift.id;
-        const onClick = (e) => {
-          e.stopPropagation();
-          // Le lâcher d'un glisser n'ouvre pas « Modifier l'horaire ».
-          if (glisser && glisser.clicIgnore()) return;
-          if (onRemplir) { onRemplir(userId, date); return; }
-          if (selectionMode) { toggleShiftSelected?.(shift.id); return; }
-          if (canWrite) openEditShift(shift);
-        };
-        // Hors sélection (la case à cocher porte alors l'action), l'horaire se
-        // modifie au clavier ; son nom, « Modifier l'horaire de Tom Durand,
-        // mar 15.12., 16:00-21:00, Soir », est assemblé par aria-labelledby.
-        const modifiable = !selectionMode && (canWrite || Boolean(onRemplir));
-        const marque = marques?.get(shift.id) || null;
-        const nomMarque = marque ? ` ${libelles[marque]}` : '';
-        return (
-          <div
-            key={shift.id}
-            className="pg-horaire"
-            data-choisi={selected ? '' : undefined}
-            style={{
-              '--bloc': t.bloc, '--teinte': t.teinte,
-              cursor: attrapable ? 'grab' : 'pointer',
-              ...(attrapable ? pls.horaireAttrapable : null), ...(origine ? pls.horaireOrigine : null), ...(souleve ? pls.horaireSouleve : null),
-            }}
-            onClick={onClick}
-            {...(attrapable ? { 'data-planning-horaire': shift.id, onPointerDown: (e) => glisser.surPointerDown(e, shift), onContextMenu: (e) => e.preventDefault() } : null)}
-            {...(modifiable ? { ...activable(onClick), 'aria-labelledby': `${libelles.modifier} ${contexte} shift-h-${shift.id} shift-t-${shift.id}${nomMarque}` } : null)}
-          >
-            {selectionMode && <input type="checkbox" checked={!!selected} onChange={() => toggleShiftSelected?.(shift.id)} onClick={(e) => e.stopPropagation()} aria-labelledby={`${libelles.selection} ${contexte} shift-h-${shift.id}${nomMarque}`} />}
-            <span id={`shift-h-${shift.id}`} className="pg-heures">{shift.debut}-{shift.fin}{marque && <PointChangement type={marque} style={{ marginLeft: 6, verticalAlign: 'middle' }} />}{aVerifier(shift) && <PointAVerifier style={{ marginLeft: 6, verticalAlign: 'middle' }} />}</span>
-            <span className="pg-detail">
-              <span id={`shift-t-${shift.id}`} className="pg-type" data-en-poste={enPoste ? '' : undefined}>{t.label}{etat ? `, ${etat}` : ''}</span>
-              {heures > 0 && <>, <span className="pg-duree" data-no-translate>{formatDuree(heures)}</span></>}
-              {shift.poste && <>, <span>{shift.poste}</span></>}
-            </span>
-          </div>
-        );
-      })}
-      {pied}
-      {canWrite && !selectionMode && !onRemplir && shifts.length < 2 && (
-        <div
-          className="pg-second mini"
-          onClick={(e) => { e.stopPropagation(); openAddPrefill(userId, date); }}
-          {...activable((e) => { e.stopPropagation(); openAddPrefill(userId, date); })}
-          aria-labelledby={`${libelles.second} ${contexte}`}
-        >
-          <span className="pg-plus" aria-hidden="true">+</span>
-        </div>
-      )}
+      <div className="pg-ligne" data-service="midi">
+        {absence && <PuceAbsence absence={absence} />}
+        {lignes.midi.map(bloc)}
+        {!lignes.midi.length && plus}
+      </div>
+      <div className="pg-ligne" data-service="soir">
+        {lignes.soir.map(bloc)}
+        {!lignes.soir.length && plus}
+        {pied}
+      </div>
     </>
   );
 };

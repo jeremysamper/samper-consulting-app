@@ -58,8 +58,10 @@
 /* ── La grille ────────────────────────────────────────────────────────────────
    Une ligne par personne, une case par jour. Un horaire est un bloc plat au fond
    de son moment (--bloc : midi, soir, longue, continue) : ses heures en grand,
-   puis son type, sa durée et son poste. Une case nue est un repos. La colonne
-   d'aujourd'hui garde le ton de la page, de l'en-tête jusqu'au total.
+   puis son type, sa durée et son poste. Chaque personne a deux lignes, alignées
+   sur la semaine : le midi en haut, le soir en bas ; une ligne libre garde sa
+   place. Une case nue est un repos. La colonne d'aujourd'hui garde le ton de la
+   page, de l'en-tête jusqu'au total.
    --jours : nombre de jours affichés. */
 .pg { min-width: 0; }
 .pg-barre { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 28px; min-width: 0; margin-bottom: 6px; }
@@ -69,13 +71,19 @@
 .pg-rang { --a: var(--zone); display: grid; grid-template-columns: var(--noms) repeat(var(--jours), minmax(104px, 1fr)); }
 .pg-rang:nth-child(even) { --a: var(--ton-doux); }
 .pg-rang > * { min-width: 0; }
+/* Les deux lignes, puis ce que le nom demande de plus : le reste passe dessous,
+   jamais entre le midi et le soir. */
+.pg-lignes { grid-template-rows: auto auto 1fr; }
+.pg-lignes:has(> [data-planning-case]) { grid-template-rows: repeat(2, minmax(56px, auto)) 1fr; }
+.pg-lignes > * { grid-row: 1 / 4; }
 .pg-nom { position: sticky; left: 0; z-index: 1; display: flex; flex-direction: column; justify-content: flex-start; gap: 1px; padding: 10px 12px 10px max(12px, var(--debord, 12px)); background: var(--a); color: var(--text2); font-size: var(--t1); line-height: 1.4; }
 .pg-nom > strong { color: var(--text); font-size: var(--t2); font-weight: var(--g3); line-height: 1.3; }
 .pg-nom b { font-weight: var(--g3); }
 .pg-nom > .pg-contrat { margin-bottom: 2px; font-size: var(--t2); }
 .pg-tete > .pg-nom, .pg-pied > .pg-nom { justify-content: center; }
-.pg-case { container-type: inline-size; display: flex; flex-direction: column; gap: 4px; min-height: 64px; padding: 6px 3px; background: var(--a); box-shadow: 1px 0 var(--a); }
+.pg-case { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(2, minmax(56px, auto)) 1fr; grid-template-rows: subgrid; row-gap: 4px; padding: 6px 3px 2px; background: var(--a); box-shadow: 1px 0 var(--a); }
 .pg-case[data-aujourdhui] { --a: var(--bg2); }
+.pg-ligne { container-type: inline-size; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .pg-jour { padding: 6px 9px 8px; color: var(--text2); font-size: var(--t2); font-weight: var(--g2); line-height: 1.3; }
 .pg-jour > small { display: block; font-size: var(--t1); font-weight: var(--g1); }
 .pg-jour[data-aujourdhui] > span { padding-bottom: 3px; box-shadow: inset 0 -3px 0 var(--accent-encre); color: var(--text); font-weight: var(--g3); }
@@ -87,22 +95,34 @@
 .pg-cout { color: var(--text); font-family: var(--font-num); font-size: var(--t2); white-space: nowrap; }
 
 .pg-point { flex: none; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
-.pg-horaire { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; align-content: start; flex-shrink: 0; box-sizing: border-box; width: 100%; padding: 6px 6px 7px; border: 0; border-radius: var(--r-sm); background: var(--bloc, var(--piste)); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.pg-horaire { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; align-content: start; flex-shrink: 0; box-sizing: border-box; width: 100%; padding: 6px 6px 7px; border: 0; border-radius: var(--r-sm); background: var(--bloc, var(--piste)); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .pg-horaire > input { margin: 0 6px 0 0; }
 .pg-horaire[data-service-a-pourvoir] { --bloc: var(--warning-bg); }
 .pg-heures { grid-column: 2; font-family: var(--font-num); font-size: var(--t2); font-weight: var(--g3); line-height: 1.3; white-space: nowrap; }
 @container (min-width: 122px) { .pg-heures { font-size: var(--t3); } }
+/* Les points d'état (changé, à vérifier) suivent les heures ; dans une case
+   étroite, ils se rangent au coin du bloc, l'un sous l'autre. La case à cocher
+   passe sous les heures tant que la case ne tient pas les deux de front. */
+.pg-heures > span { margin-left: 6px; vertical-align: middle; }
+@container (max-width: 121.98px) {
+  .pg-heures > span { position: absolute; top: 4px; right: 2px; margin: 0; }
+  .pg-heures > span + span { top: 15px; }
+}
+@container (max-width: 159.98px) {
+  .pg-horaire > input { grid-row: 2; align-self: start; margin-top: 2px; }
+  .pg-horaire > input + .pg-heures { grid-column: 1 / -1; grid-row: 1; }
+}
 .pg-type { color: var(--teinte, inherit); font-weight: var(--g3); }
 .pg-detail { grid-column: 2; color: var(--text2); font-size: var(--t1); line-height: 1.35; overflow-wrap: anywhere; }
 .pg-duree { white-space: nowrap; }
-.pg-case > [data-ccnt-marque] { padding-inline: 6px; }
+.pg-ligne > [data-ccnt-marque] { padding-inline: 6px; }
 .pg-detail [data-en-poste] { color: var(--success-text); }
 .pg-horaire[data-choisi] { outline: 2px solid var(--accent-encre); outline-offset: -1px; }
 .pg-absence { padding: 6px; font-size: var(--t2); font-weight: var(--g3); }
 .pg-vide, .pg-second { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: var(--r); cursor: pointer; }
-.pg-vide { flex: 1; min-height: 44px; }
+.pg-vide { grid-row: 1 / 4; min-height: 44px; }
 .pg-vide[data-remplir] { outline: 2px dashed var(--accent-encre); outline-offset: -4px; }
-.pg-second { min-height: 26px; }
+.pg-second { flex: 1; min-height: 44px; }
 .pg-plus { color: var(--text3); font-size: var(--t4); font-weight: var(--g1); line-height: 1; }
 .pg-second > .pg-plus { font-size: var(--t3); }
 @media (hover: hover) {
