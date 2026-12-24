@@ -5,8 +5,8 @@ import { BarrePublication, PointChangement } from './PublicationSemaine.jsx';
 import PhoneLink from '../../components/PhoneLink.jsx';
 import { absencesDuJour, metaMotif, resteAbsence } from '../../utils/absences.js';
 import { activable } from './ShiftCell.jsx';
-import { aVerifier, closDOffice } from './pointageRegles.js';
-import { PointAVerifier } from './PointageAVerifier.jsx';
+import { sansHorairePrevu } from './prevuPointe.js';
+import { LignePointe } from './PrevuPointe.jsx';
 import { typeHoraire } from './planningModeles.js';
 import { Btn, NavPeriode } from '../../components/ui/index.jsx';
 import { pls } from './Planning.styles.js';
@@ -15,7 +15,8 @@ import { userDisplay } from '../../utils/userDisplay.js';
 
 // Écran du planning au téléphone (lot E : sorti de Planning.jsx) : agenda par jour.
 // Une seule journée à la fois : la barre du jour reste en haut, puis une fiche
-// par horaire, l'heure d'abord (planning.css, .pt-*).
+// par horaire, l'heure prévue d'abord (planning.css, .pt-*), puis ce qui a été
+// pointé, sur sa ligne et sans fond.
 export default function PlanningTelephone({ absencesVisibles, barrePub, canWrite, demoData, echanges, enSections, groupesActifs, idPl, jourDemande, libelleFermeture, libelles, marquesPub, mobileDate, openAddPrefill, openEditShift, passeFiltre, phones, planningVisible, prenomDe, publicationsEtab, selectedIds, selectionMode, setMobileDate, todayStr, toggleShiftSelected }) {
   // Navigation d'un jour à l'autre (état du parent : le jour demandé règle
   // la fenêtre de lecture ; mobileDate est le jour montré, jourDemande celui
@@ -124,14 +125,12 @@ export default function PlanningTelephone({ absencesVisibles, barrePub, canWrite
               <div className="grille">
               {sec.items.map(shift => {
               const emp = userDisplay(shift.userId);
-              const enPoste = shift.pointageDebut && !shift.pointageFin;
               const selected = selectionMode && selectedIds.has(shift.id);
               const onCardClick = selectionMode
                 ? () => toggleShiftSelected(shift.id)
                 : () => { if (canWrite) openEditShift(shift); };
               const type = typeHoraire(shift.typeShift);
-              const clos = closDOffice(shift);
-              const statusLabel = enPoste ? 'En poste' : clos ? "Clos d'office" : shift.pointageFin ? 'Terminé' : shift.pointageDebut ? 'Arrivé' : null;
+              const sansPrevu = sansHorairePrevu(shift);
               // Lot B de l'audit du planning : la carte s'ouvre aussi au clavier.
               // Le geste est porté par l'heure et le nom (le lien du téléphone
               // reste à part, hors du bouton) ; nom assemblé par aria-labelledby.
@@ -143,20 +142,21 @@ export default function PlanningTelephone({ absencesVisibles, barrePub, canWrite
               const nomMarque = marque ? ` ${libelles[marque]}` : '';
               return (
                 <div key={shift.id} className="pt-fiche" style={{ '--bloc': type.bloc, '--teinte': type.teinte }} data-choisi={selected ? '' : undefined} onClick={selectionMode || canWrite ? onCardClick : undefined}>
-                  <div className="pt-geste" {...(ouvrable ? { ...activable(onCardClick), 'aria-labelledby': `${libelles.modifier} ${idCarte}-nom ${idCarte}-heure${statusLabel ? ` ${idCarte}-etat` : ''}${nomMarque}` } : null)}>
+                  <div className="pt-geste" {...(ouvrable ? { ...activable(onCardClick), 'aria-labelledby': `${libelles.modifier} ${idCarte}-nom ${idCarte}-heure${shift.pointageDebut ? ` ${idCarte}-pointe` : ''}${nomMarque}` } : null)}>
                     <div className="pt-haut">
-                      <span id={`${idCarte}-heure`} className="pt-heures">{shift.debut} à {shift.fin}{marque && <PointChangement type={marque} style={{ marginLeft: 8, verticalAlign: 'middle' }} />}{aVerifier(shift) && <PointAVerifier style={{ marginLeft: 8, verticalAlign: 'middle' }} />}</span>
-                      {selectionMode
-                        ? <input type="checkbox" checked={!!selected} onChange={() => toggleShiftSelected(shift.id)} onClick={(e) => e.stopPropagation()} style={pls.mobileCheckbox} aria-labelledby={`${libelles.selection} ${idCarte}-nom ${idCarte}-heure${nomMarque}`} />
-                        : (statusLabel && <span id={`${idCarte}-etat`} className="pt-etat"><span className="pg-point" style={{ color: enPoste ? 'var(--success-strong)' : shift.pointageFin && !clos ? 'var(--info-strong)' : 'var(--warning-strong)' }} aria-hidden="true" />{statusLabel}</span>)}
+                      <span id={`${idCarte}-heure`} className="pt-heures" data-sans-prevu={sansPrevu ? '' : undefined}>{sansPrevu ? 'Hors planning' : <>{shift.debut} à {shift.fin}</>}{marque && <PointChangement type={marque} style={{ marginLeft: 8, verticalAlign: 'middle' }} />}</span>
+                      {selectionMode && <input type="checkbox" checked={!!selected} onChange={() => toggleShiftSelected(shift.id)} onClick={(e) => e.stopPropagation()} style={pls.mobileCheckbox} aria-labelledby={`${libelles.selection} ${idCarte}-nom ${idCarte}-heure${nomMarque}`} />}
                     </div>
                     <div id={`${idCarte}-nom`} className="pt-nom" data-no-translate>{emp.name}</div>
                   </div>
                   <div className="pt-ligne">
-                    <span><span><span className="pg-type">{type.label}</span>{shift.poste ? `, ${shift.poste}` : ''}</span></span>
+                    {sansPrevu
+                      ? (shift.poste && <span>{shift.poste}</span>)
+                      : <span><span><span className="pg-type">{type.label}</span>{shift.poste ? `, ${shift.poste}` : ''}</span></span>}
                     {shift.pause > 0 && <span>{`Pause ${shift.pause} min`}</span>}
                     <PhoneLink tel={phones[shift.userId]} style={pls.mobilePhone} />
                   </div>
+                  <LignePointe shift={shift} id={`${idCarte}-pointe`} />
                 </div>
               );
             })}
