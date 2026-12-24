@@ -1,4 +1,5 @@
 import React from 'react';
+import { Btn } from '../../components/ui/index.jsx';
 import { useLangueAffichee } from '../../components/ui/PetitMot.jsx';
 import { accorder, ecrireNombre } from './lireLigne.js';
 import { uniteDe } from './gestes.js';
@@ -24,4 +25,11 @@ export function MotUnite({ unite, quantite = 1 }) {
 
 // « 5 kg », « 2 bottes ».
 export const Quantite = ({ quantite, unite }) => <><N>{ecrireNombre(quantite)}</N> <MotUnite unite={unite} quantite={quantite} /></>;
+// Ce que l'écran vient de faire, et de quoi revenir en arrière.
+export const Message = ({ message, onAnnuler, className = '' }) => (
+  <div role="status" className={`commande-message ${className}`}>
+    {message && <><span>{message.contenu}</span>{message.retour && <Btn onMouseDown={e => e.preventDefault()} onClick={onAnnuler}>Annuler</Btn>}</>}
+  </div>
+);
+
 export const QuantiteDe = ({ ligne }) => <Quantite quantite={ligne.quantite} unite={uniteDe(ligne)} />;

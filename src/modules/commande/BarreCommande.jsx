@@ -1,11 +1,11 @@
 import React from 'react';
-import { ListChecks, Minus, Plus } from 'lucide-react';
+import { ChevronDown, ListChecks, Minus, Plus } from 'lucide-react';
 import { Fenetre } from '../../components/ui/Fenetres.jsx';
 import { Btn, Rangee } from '../../components/ui/index.jsx';
 import { AUTRES, RAYONS } from './classerProduit.js';
 import { UNITES, UNITES_COURANTES, ecrireNombre, lireNombre } from './lireLigne.js';
 import { rayonDe, uniteDe } from './gestes.js';
-import { MotUnite, N } from './pieces.jsx';
+import { Message, MotUnite, N } from './pieces.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Le pied de l'écran, sous le pouce. Dès qu'un produit est touché ou écrit, sa
@@ -38,16 +38,9 @@ function ChampNombre({ ligne, onNombre, onRetirer }) {
   );
 }
 
-function BoutonsUnite({ unites, choisie, quantite, onChoisir, children }) {
-  return (
-    <>
-      {unites.map(u => (
-        <button key={u} type="button" aria-pressed={u === choisie} onClick={() => onChoisir(u)}><MotUnite unite={u} quantite={quantite} /></button>
-      ))}
-      {children}
-    </>
-  );
-}
+const BoutonsUnite = ({ unites, choisie, onChoisir }) => unites.map(u => (
+  <button key={u} type="button" aria-pressed={u === choisie} onClick={() => onChoisir(u)}><MotUnite unite={u} /></button>
+));
 
 // Toutes les unités, et le rayon où le produit se range à l'envoi.
 function FenetreProduit({ ligne, onUnite, onRayon, onClose }) {
@@ -75,12 +68,13 @@ export default function BarreCommande({
 }) {
   const [toutes, setToutes] = React.useState(false);
   const unite = ligne ? uniteDe(ligne) : '';
+  // Une unité hors de la rangée prend la place de « Autre » : tout tient sur une
+  // ligne, et la toucher montre les autres.
+  const ailleurs = !!ligne && !UNITES_COURANTES.includes(unite);
   React.useEffect(() => { if (!ligne) setToutes(false); }, [ligne]);
   return (
     <div className="barre-bas commande-barre no-print">
-      <div role="status" className="commande-message">
-        {message && <><span>{message.contenu}</span>{message.retour && <Btn onClick={onAnnuler}>Annuler</Btn>}</>}
-      </div>
+      <Message message={message} onAnnuler={onAnnuler} />
       {ligne && (
         <div className="commande-reglage" role="group" aria-labelledby="commande-regle-nom">
           <span id="commande-regle-nom" className="commande-reglage-nom">{ligne.nom}</span>
@@ -90,9 +84,10 @@ export default function BarreCommande({
             <button type="button" className="picto" aria-label="Augmenter la quantité" onClick={() => onPas(ligne, 1)}><Plus size={22} strokeWidth={2} aria-hidden="true" /></button>
           </span>
           <div role="group" aria-label="Unités" className="commande-unites">
-            <BoutonsUnite unites={UNITES_COURANTES.includes(unite) ? UNITES_COURANTES : [unite, ...UNITES_COURANTES]} choisie={unite} onChoisir={(u) => onUnite(ligne, u)}>
-              <button type="button" onClick={() => setToutes(true)}>Autre</button>
-            </BoutonsUnite>
+            <BoutonsUnite unites={ailleurs ? UNITES_COURANTES.slice(0, -1) : UNITES_COURANTES} choisie={unite} onChoisir={(u) => onUnite(ligne, u)} />
+            <button type="button" aria-haspopup="dialog" aria-pressed={ailleurs || undefined} onClick={() => setToutes(true)}>
+              {ailleurs ? <><MotUnite unite={unite} /><ChevronDown size={16} aria-hidden="true" /></> : <span>Autre</span>}
+            </button>
           </div>
         </div>
       )}

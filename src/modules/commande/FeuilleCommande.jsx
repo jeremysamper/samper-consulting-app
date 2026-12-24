@@ -23,7 +23,7 @@ function LigneRecrite({ ligne, onFin }) {
   return (
     <div className="commande-ligne">
       <input
-        ref={champ} className="commande-champ" enterKeyHint="done" autoComplete="off" aria-label="Ligne à corriger"
+        ref={champ} className="commande-champ" enterKeyHint="done" autoComplete="off" spellCheck={false} aria-label="Ligne à corriger"
         value={texte} onChange={e => setTexte(e.target.value)}
         onBlur={() => onFin(annule.current ? null : texte)}
         onKeyDown={e => {

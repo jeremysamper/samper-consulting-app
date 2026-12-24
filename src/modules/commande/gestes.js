@@ -1,5 +1,5 @@
 import { AUTRES, classerProduit, trierRayons } from './classerProduit.js';
-import { cleProduit, nomCle } from './besoinsParCarte.js';
+import { cleProduit } from './besoinsParCarte.js';
 import { UNITES, cleSouple, lireMorceau, majuscule, uniteDuRayon, uniteRetenue } from './lireLigne.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -8,10 +8,11 @@ import { UNITES, cleSouple, lireMorceau, majuscule, uniteDuRayon, uniteRetenue }
 // s'efface), que l'écran applique et que la file écrit (useCommande.js).
 //
 // Un produit : { cle, nom, rayon, manuel }. Une ligne : commande_items. Un
-// produit vaut pour toutes les cartes : même clé, ou même nom.
+// produit vaut pour toutes les cartes : même clé, ou même nom, « Échalote » et
+// « échalotes » compris.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export const memeProduit = (ligne, produit) => ligne.cle === produit.cle || nomCle(ligne.nom) === nomCle(produit.nom);
+export const memeProduit = (ligne, produit) => ligne.cle === produit.cle || cleSouple(ligne.nom) === cleSouple(produit.nom);
 
 // Rayon d'une ligne : sa catégorie enregistrée, ou, si elle vaut « Autres »,
 // celui que son nom laisse deviner.

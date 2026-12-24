@@ -1,6 +1,6 @@
 import { besoinsDeCarte, besoinsFondsDeCuisine, cleProduit } from './besoinsParCarte.js';
 import { classerProduit, trierRayons } from './classerProduit.js';
-import { cleSouple } from './lireLigne.js';
+import { cleSouple, majuscule } from './lireLigne.js';
 import { produitDe, produitEcrit } from './gestes.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -9,9 +9,14 @@ import { produitDe, produitEcrit } from './gestes.js';
 // maison, que le champ reconnaît quand on les écrit. Fonctions pures.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const enProduit = (l) => ({ cle: l.cle, nom: l.nom, rayon: l.rayon, manuel: false });
+const enProduit = (l) => ({ cle: l.cle, nom: majuscule(l.nom), rayon: l.rayon, manuel: false });
 const lignesDe = (groupe) => groupe.sections.flatMap(s => s.lignes);
-const sansDoublon = (lignes) => [...new Map(lignes.map(l => [l.cle, l])).values()];
+// « Échalote » d'une fiche et « échalotes » d'une autre : un seul produit.
+const sansDoublon = (lignes) => {
+  const vus = new Map();
+  lignes.forEach(l => { const cle = cleSouple(l.nom); if (!vus.has(cle)) vus.set(cle, l); });
+  return [...vus.values()];
+};
 
 // Par rayon : chaque produit une seule fois, quel que soit le nombre de plats.
 export function produitsParRayon(groupes) {

@@ -79,9 +79,9 @@ const MODULES = [
     titre: 'Commande',
     droit: (d) => d.has('commande'),
     lignes: [
-      ["Chaque carte a son onglet."],
-      ["Cochez les produits qui manquent."],
-      ["L'onglet Ma commande regroupe tout, rangé par rayon."],
+      ["Touchez un produit : il entre dans la commande."],
+      ["Ou écrivez-le avec sa quantité, comme sur le papier."],
+      ["La quantité et l'unité se changent en bas de l'écran."],
       ["Le PDF est prêt à envoyer au fournisseur."],
     ],
   },

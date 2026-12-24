@@ -22,7 +22,7 @@ const Touche = React.memo(function Touche({ produit, ligne, actif, onToucher, on
       {ligne && (
         <button type="button" className="commande-unite" aria-expanded={actif} aria-describedby={id} onClick={() => onRegler(ligne)}>
           {ligne.quantite == null ? <span>Quantité</span> : <MotUnite unite={uniteDe(ligne)} quantite={ligne.quantite} />}
-          <ChevronDown size={16} aria-hidden="true" />
+          {uniteDe(ligne).length < 8 && <ChevronDown size={16} aria-hidden="true" />}
         </button>
       )}
     </div>

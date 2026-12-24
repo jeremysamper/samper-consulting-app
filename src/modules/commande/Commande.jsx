@@ -7,8 +7,8 @@ import { readText, writeText } from '../../utils/storage.js';
 import { useBackLayer } from '../../hooks/useBackLayer.js';
 import { useCartes } from '../../hooks/useCartes.js';
 import { usePageActive } from '../../components/parcours/pageActive.js';
-import { besoinsDeCarte, besoinsFondsDeCuisine, contexteCommande, nomCle } from './besoinsParCarte.js';
-import { couper, ecrireQuantite, lireLignes, lireMorceau, proposer } from './lireLigne.js';
+import { besoinsDeCarte, besoinsFondsDeCuisine, contexteCommande } from './besoinsParCarte.js';
+import { cleSouple, couper, ecrireQuantite, lireLignes, lireMorceau, proposer } from './lireLigne.js';
 import {
   corriger, ecrire, parRayon, produitDe, regler, retirer, toucher, uniteDe, vider,
 } from './gestes.js';
@@ -18,7 +18,7 @@ import { ProduitsParPlat, ProduitsParRayon } from './CarteAToucher.jsx';
 import FeuilleCommande from './FeuilleCommande.jsx';
 import BarreCommande from './BarreCommande.jsx';
 import FenetreEnvoi from './FenetreEnvoi.jsx';
-import { Quantite, QuantiteDe } from './pieces.jsx';
+import { Message, Quantite, QuantiteDe } from './pieces.jsx';
 import './commande.css';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -76,8 +76,8 @@ const Commande = ({ user, etablissement }) => {
   );
   const ligneDe = React.useMemo(() => {
     const parCle = new Map(commande.map(l => [l.cle, l]));
-    const parNom = new Map(commande.map(l => [nomCle(l.nom), l]));
-    return (p) => parCle.get(p.cle) || parNom.get(nomCle(p.nom)) || null;
+    const parNom = new Map(commande.map(l => [cleSouple(l.nom), l]));
+    return (p) => parCle.get(p.cle) || parNom.get(cleSouple(p.nom)) || null;
   }, [commande]);
 
   // ── La liste à toucher : une carte, ou les fonds de cuisine ──
@@ -124,11 +124,13 @@ const Commande = ({ user, etablissement }) => {
   const [message, setMessage] = React.useState(null);
   const minuterie = React.useRef(null);
   React.useEffect(() => () => clearTimeout(minuterie.current), []);
-  const dire = React.useCallback((contenu, retour = null) => {
+  const dire = React.useCallback((contenu, retour = null, ecrit = false) => {
     clearTimeout(minuterie.current);
-    setMessage(contenu ? { contenu, retour } : null);
+    setMessage(contenu ? { contenu, retour, ecrit } : null);
     if (contenu) minuterie.current = setTimeout(() => setMessage(null), retour ? 9000 : 4000);
   }, []);
+  // Sous le champ quand on écrit : le clavier du téléphone couvre le pied.
+  const direAuChamp = (contenu, retour = null) => dire(contenu, retour, true);
   const direRetrait = React.useCallback((nom, retour) => dire(<><span>Retiré de la commande :</span> <span>{nom}</span></>, retour), [dire]);
   const annuler = () => { if (message?.retour) changer(message.retour); dire(null); };
 
@@ -169,11 +171,13 @@ const Commande = ({ user, etablissement }) => {
     setActifId(faits.length === 1 ? faits[0].id : null);
     const remplace = faits.find(f => f.quoi === 'remplace');
     const deja = faits.find(f => f.quoi === 'deja');
+    const ligne = lire().find(l => l.id === faits[0].id);
     if (remplace) {
       const { quantite, unite, nom } = lire().find(l => l.id === remplace.id);
-      dire(<><span>{nom}</span><span data-no-translate=""> : </span><Quantite quantite={quantite} unite={unite} /> <span>au lieu de</span> <QuantiteDe ligne={remplace.avant} /></>, retour);
-    } else if (deja) dire(<><span>Déjà dans la commande :</span> <span>{deja.avant.nom}</span></>);
-    else dire(null);
+      direAuChamp(<><span>{nom}</span><span data-no-translate=""> : </span><Quantite quantite={quantite} unite={unite} /> <span>au lieu de</span> <QuantiteDe ligne={remplace.avant} /></>, retour);
+    } else if (deja) direAuChamp(<><span>Déjà dans la commande :</span> <span>{deja.avant.nom}</span></>);
+    else if (faits.length > 1) direAuChamp(<><span>Ajouté :</span> <span>{`${faits.length} produits`}</span></>, retour);
+    else direAuChamp(<><span>Ajouté :</span> {ligne.quantite != null && <><QuantiteDe ligne={ligne} /> </>}<span>{ligne.nom}</span></>, retour);
     setTexte('');
     champ.current?.focus();
   };
@@ -181,7 +185,7 @@ const Commande = ({ user, etablissement }) => {
     e.preventDefault();
     const lues = lireLignes(texte);
     if (lues.length) { ajouter(lues); return; }
-    if (texte.trim()) dire('Il manque le nom du produit.');
+    if (texte.trim()) direAuChamp('Il manque le nom du produit.');
     champ.current?.focus();
   };
   const choisirProposition = (produit) => {
@@ -262,8 +266,8 @@ const Commande = ({ user, etablissement }) => {
           <div className="commande-saisie no-print">
             <form onSubmit={envoyerTexte}>
               <input
-                ref={champ} className="commande-champ" type="text" enterKeyHint="enter" autoComplete="off" autoCapitalize="none"
-                placeholder="5 kg oignons" aria-label="Produit et quantité" value={texte} onChange={e => setTexte(e.target.value)}
+                ref={champ} className="commande-champ" type="text" enterKeyHint="enter" autoComplete="off" autoCapitalize="none" spellCheck={false}
+                placeholder="5 kg oignons" aria-label="Produit et quantité" value={texte} onChange={e => { setTexte(e.target.value); if (message?.ecrit && !message.retour) dire(null); }}
                 onPaste={e => {
                   // Une liste collée d'un message : une ligne par produit.
                   const colle = e.clipboardData?.getData('text') || '';
@@ -274,6 +278,7 @@ const Commande = ({ user, etablissement }) => {
               />
               <Btn type="submit" onMouseDown={e => e.preventDefault()}>Ajouter</Btn>
             </form>
+            <Message className="commande-message--champ" message={message?.ecrit ? message : null} onAnnuler={annuler} />
             {propositions.length > 0 && (
               <div className="commande-propositions" role="group" aria-label="Produits proposés">
                 {propositions.map(p => (
@@ -317,7 +322,7 @@ const Commande = ({ user, etablissement }) => {
         </div>
 
         <BarreCommande
-          ligne={actif} message={message} nombre={commande.length} surFeuille={surFeuille}
+          ligne={actif} message={message?.ecrit ? null : message} nombre={commande.length} surFeuille={surFeuille}
           onVue={() => ouvrirFeuille(!surFeuille)} onEnvoyer={() => setEnvoi(true)} onAnnuler={annuler}
           onPas={onPas} onRetirer={onRetirer}
           onNombre={(l, quantite) => surLigne(l, { quantite })}
