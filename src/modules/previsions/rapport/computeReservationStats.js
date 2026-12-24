@@ -16,6 +16,7 @@
 
 import { zurichAjouterJours, zurichDateHeure, zurichLundi } from '../../../utils/zurichTime.js';
 import { ajouterMois, debutMois, jourIso, listeJours, nbJours } from './periodesRapport.js';
+import { plafondLe, servicesExceptionnels } from '../../../../supabase/functions/spa-mailer/joursEnLigne.js';
 
 export const CANAUX = [
   { id: 'equipe', label: 'Équipe' },
@@ -129,17 +130,18 @@ export function preparerLignes(lignes, aujourdhui, avecBrunch) {
 
 // ── Ouverture et capacité, d'après les réglages de la réservation en ligne ──
 // Horaires par jour ISO (« 3 » = mercredi), fermetures datées : jours fermés
-// en entier et services fermés une date donnée, passées comprises.
+// en entier et services fermés une date donnée, passées comprises. Une
+// ouverture exceptionnelle l'emporte, avec ses propres couverts.
 function servicesBrutsOuverts(date, parametres) {
-  if ((parametres.jours_fermes || []).includes(date)) return [];
+  const exceptions = servicesExceptionnels(parametres.ouvertures_exceptionnelles, date);
+  if ((parametres.jours_fermes || []).includes(date)) return exceptions;
   const h = parametres.horaires?.[String(jourIso(date))] || {};
   const fermes = parametres.services_fermes?.[date] || [];
-  return Object.keys(h).filter((s) => h[s] && !fermes.includes(s));
+  return [...new Set([...Object.keys(h).filter((s) => h[s] && !fermes.includes(s)), ...exceptions])];
 }
 
 function capaciteService(date, s, parametres) {
-  const parJour = parametres.capacite_jours?.[String(jourIso(date))]?.[s];
-  const v = Number(parJour ?? parametres.capacite_service);
+  const v = Number(plafondLe(parametres, date, s));
   return Number.isFinite(v) && v > 0 ? v : 0;
 }
 

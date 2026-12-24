@@ -299,6 +299,7 @@ export const SECTIONS = [
   },
   {
     id: 'reservation_en_ligne', libelle: 'Réservation en ligne', onglet: 'Réservation en ligne', detail: "Boîte d'envoi, SMS, horaires, capacité, lien à partager",
+    motsCles: 'ouverture fermeture exceptionnelle date fermer ouvrir midi soir journée',
     groupe: 'modules', portee: 'maison', module: 'previsions',
     garde: (ctx) => ouvreLeModule('previsions')(ctx) && peutReglerEnLigne(ctx.user?.role),
     charger: () => import('../previsions/SectionReservationEnLigne.jsx'),

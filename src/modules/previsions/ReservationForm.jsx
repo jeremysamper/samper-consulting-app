@@ -14,6 +14,7 @@ import { zurichToday } from '../../utils/zurichTime.js';
 import { parseLocalDate } from '../../utils/dateHelpers.js';
 import { serviceParDefaut } from './statutsReservation.js';
 import { useParametresEnLigne, envoyerConfirmation } from './reservationEnLigne.js';
+import { ouvertureLe } from '../../../supabase/functions/spa-mailer/joursEnLigne.js';
 import ReservationTagSelector from './ReservationTagSelector.jsx';
 import { BandeJours, GrilleCouverts, dateResumee } from './SaisieMobile.jsx';
 import SuggestionsClients, { useFichesClients, fichesCorrespondantes, detailsClient } from './SuggestionsClients.jsx';
@@ -40,14 +41,15 @@ const SUGGESTIONS = {
   brunch: plageDHeures('10:30', '12:00'),
 };
 
-// Plage du service ce jour-là ; un service fermé ce jour (réservation
-// téléphonique exceptionnelle) reprend la plage d'un autre jour.
+// Plage du service ce jour-là, celle d'une ouverture exceptionnelle d'abord ; un
+// service fermé ce jour (réservation téléphonique exceptionnelle) reprend la
+// plage d'un autre jour.
 function heuresProposees(parametres, date, service) {
   const horaires = parametres?.horaires;
   if (!horaires || !date) return SUGGESTIONS[service] || [];
   const jourIso = parseLocalDate(date).getDay() || 7;
   const valide = (pl) => pl && HEURE_OK.test(pl.de || '') && HEURE_OK.test(pl.a || '') && enMinutes(pl.de) <= enMinutes(pl.a);
-  const plage = [horaires[String(jourIso)]?.[service], ...Object.values(horaires).map((j) => j?.[service])].find(valide);
+  const plage = [ouvertureLe(parametres.ouvertures, date, service), horaires[String(jourIso)]?.[service], ...Object.values(horaires).map((j) => j?.[service])].find(valide);
   if (!plage) return SUGGESTIONS[service] || [];
   const pas = [15, 30, 60].includes(Number(parametres.pasMinutes)) ? Number(parametres.pasMinutes) : 15;
   return plageDHeures(plage.de, plage.a, pas);

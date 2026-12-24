@@ -3,8 +3,10 @@
 // dépendent ni du fuseau ni de l'heure du visiteur. « Aujourd'hui » vient du
 // serveur (heure de Zurich). Fonctions pures.
 //
-// `infos` : { aujourdhui, horizonJours, joursOuverts, joursFermes }, tel que
-// le serveur le rend ; joursOuverts en numéros ISO (1 : lundi, 7 : dimanche).
+// `infos` : { aujourdhui, horizonJours, joursOuverts, joursFermes,
+// datesOuvertes }, tel que le serveur le rend ; joursOuverts en numéros ISO
+// (1 : lundi, 7 : dimanche). datesOuvertes : les dates ouvertes par exception
+// (réservation d'une table), qui l'emportent ; absent pour le spa.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -27,8 +29,8 @@ export function jourLong(iso) {
 
 export const dernierJour = (infos) => decaler(infos.aujourdhui, infos.horizonJours || 60);
 
-const estOuvert = (infos, iso) => (infos.joursOuverts || []).some((j) => j % 7 === enUtc(iso).getUTCDay())
-  && !(infos.joursFermes || []).includes(iso);
+const estOuvert = (infos, iso) => (infos.datesOuvertes || []).includes(iso)
+  || ((infos.joursOuverts || []).some((j) => j % 7 === enUtc(iso).getUTCDay()) && !(infos.joursFermes || []).includes(iso));
 
 // Trois semaines au plus, chacun ouvert ou fermé. Pendant une fermeture plus
 // longue, elles partent du jour de la réouverture.

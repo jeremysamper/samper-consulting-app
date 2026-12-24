@@ -18,6 +18,7 @@ import { nettoyerQuestions } from '../../reservation/questionsEnLigne.js';
 export { lienGmail, lienMailto };
 
 const RELATION_ABSENTE = new Set(['42P01', 'PGRST205', 'PGRST202']);
+const REFUS_DROITS = 'Seuls le patron et le consultant peuvent modifier ces réglages.';
 
 export const ORIGINE_PUBLIQUE = 'https://jouanet.com';
 export const COULEUR_DEFAUT = '#003042';
@@ -50,6 +51,7 @@ export const PARAMETRES_DEFAUT = {
   pasMinutes: 15,
   joursFermes: [],
   servicesFermes: {},
+  ouvertures: {},
   messageEnLigne: '',
   // Choix de la table sur le plan (lot L9) : non par défaut.
   choixTable: false,
@@ -76,6 +78,10 @@ function depuisBase(r) {
     pasMinutes: r.pas_minutes,
     joursFermes: r.jours_fermes || [],
     servicesFermes: r.services_fermes && typeof r.services_fermes === 'object' ? r.services_fermes : {},
+    ouvertures: r.ouvertures_exceptionnelles && typeof r.ouvertures_exceptionnelles === 'object' ? r.ouvertures_exceptionnelles : {},
+    // Faux quand la base n'a pas encore la colonne (migration
+    // 20261224_resa_ouvertures_exceptionnelles) : rien n'y est alors écrit.
+    ouverturesDispo: Object.prototype.hasOwnProperty.call(r, 'ouvertures_exceptionnelles'),
     messageEnLigne: r.message_en_ligne || '',
     choixTable: r.choix_table === true,
     sallesChoixTable: Array.isArray(r.salles_choix_table) ? r.salles_choix_table : [],
@@ -104,20 +110,9 @@ function nettoyerRythme(rythme) {
   return sortie;
 }
 
-// Services fermés par date : { "2026-10-12": ["soir"] }. On garde les dates
-// qui ont au moins un service, sans doublon. Les dates passées restent : le
-// rapport les retire de la capacité théorique (l'écran de réglage et la page
-// publique ne montrent que les dates à venir).
-function nettoyerServicesFermes(services) {
-  const sortie = {};
-  Object.entries(services || {}).forEach(([date, liste]) => {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Array.isArray(liste)) return;
-    const gardes = [...new Set(liste.filter((x) => typeof x === 'string' && x))];
-    if (gardes.length) sortie[date] = gardes;
-  });
-  return sortie;
-}
-
+// Les services fermés et les ouvertures d'une date n'y figurent pas : ils
+// s'écrivent au geste (modifierDates), et un écran ouvert depuis longtemps ne
+// doit pas les effacer en enregistrant autre chose.
 function versBase(p) {
   return {
     en_ligne_actif: Boolean(p.enLigneActif),
@@ -134,7 +129,6 @@ function versBase(p) {
     horizon_jours: Number(p.horizonJours) || 60,
     pas_minutes: Number(p.pasMinutes) || 15,
     jours_fermes: [...new Set(p.joursFermes || [])].sort(),
-    services_fermes: nettoyerServicesFermes(p.servicesFermes),
     message_en_ligne: String(p.messageEnLigne || '').trim() || null,
     ...(p.choixTableDispo === false ? {} : {
       choix_table: Boolean(p.choixTable),
@@ -177,18 +171,28 @@ export function useParametresEnLigne(etabId) {
   // hors temps réel : un écran resté monté relit au signal de changement.
   useReglageModifie('reservation_en_ligne', charger);
 
-  const enregistrer = useCallback(async (p) => {
+  // joursFermesDe(enBase) : les jours fermés à écrire, d'après ceux que la base
+  // porte à cet instant.
+  const enregistrer = useCallback(async (p, joursFermesDe) => {
+    const technique = { error: 'Erreur technique. Réessayez ou contactez le support.' };
+    const lue = await supabase.from('reservation_en_ligne_parametres')
+      .select('jours_fermes').eq('etablissement_id', etabId).maybeSingle();
+    if (lue.error) {
+      console.error('[resa en ligne] lecture des jours fermés', lue.error);
+      return technique;
+    }
+    const joursFermes = joursFermesDe(lue.data?.jours_fermes || []);
     const { data, error } = await supabase
       .from('reservation_en_ligne_parametres')
-      .upsert({ ...versBase(p), etablissement_id: etabId }, { onConflict: 'etablissement_id' })
+      .upsert({ ...versBase({ ...p, joursFermes }), etablissement_id: etabId }, { onConflict: 'etablissement_id' })
       .select()
       .single();
     if (error) {
       console.error('[resa en ligne] enregistrement des réglages', error);
       if (error.code === '23505') return { error: 'Cette adresse de réservation est déjà prise par un autre restaurant.' };
       if (error.code === '23514') return { error: 'Une des valeurs est refusée : vérifiez l\'adresse (lettres minuscules, chiffres et tirets) et les nombres.' };
-      if (error.code === '42501') return { error: 'Seuls le patron et le consultant peuvent modifier ces réglages.' };
-      return { error: 'Erreur technique. Réessayez ou contactez le support.' };
+      if (error.code === '42501') return { error: REFUS_DROITS };
+      return technique;
     }
     setExiste(true);
     setParametres(depuisBase(data));
@@ -196,6 +200,28 @@ export function useParametresEnLigne(etabId) {
   }, [etabId]);
 
   return { parametres, existe, status, enregistrer, reload: charger };
+}
+
+// Ouvertures et fermetures exceptionnelles : écrites au geste, sans attendre
+// « Enregistrer ». `changement(ligne)` (datesExceptionnelles.js) part de la
+// ligne lue à l'instant et rend les seules colonnes à écrire.
+export async function modifierDates(etabId, changement) {
+  const enPanne = (quoi, error) => {
+    console.error(`[resa en ligne] ${quoi} des dates exceptionnelles`, error);
+    return { error: error.code === '42501' ? REFUS_DROITS : 'Erreur technique. Réessayez ou contactez le support.' };
+  };
+  const table = () => supabase.from('reservation_en_ligne_parametres');
+  const lue = await table().select('*').eq('etablissement_id', etabId).maybeSingle();
+  if (lue.error) return enPanne('lecture', lue.error);
+  if (!lue.data) return { error: "Enregistrez d'abord les heures et les couverts." };
+  const colonnes = changement(lue.data);
+  if (!Object.keys(colonnes).length) return { error: null, parametres: depuisBase(lue.data) };
+  const ecrite = await table().update({ ...colonnes, updated_at: new Date().toISOString() })
+    .eq('etablissement_id', etabId).select('*').maybeSingle();
+  if (ecrite.error) return enPanne('écriture', ecrite.error);
+  // Aucune ligne rendue : la base a refusé l'écriture sans erreur (RLS).
+  if (!ecrite.data) return { error: REFUS_DROITS };
+  return { error: null, parametres: depuisBase(ecrite.data) };
 }
 
 // Demandes venues du site, à confirmer, d'aujourd'hui et à venir.

@@ -140,6 +140,14 @@ test('plan de la démo : fermé hors réglage, hors horizon, hors heures, sous l
   assert.equal(plan({ heure: '15:00' }).raison, 'horaire');
   assert.equal(plan({ personnes: 9 }).raison, 'couverts');
   assert.equal(plan({ params: { ...PARAMS, services_fermes: { '2026-11-25': ['midi'] } } }).raison, 'jour');
+  assert.equal(plan({ params: { ...PARAMS, jours_fermes: ['2026-11-25'] } }).raison, 'jour');
+  // Une ouverture exceptionnelle l'emporte sur la semaine et sur la fermeture.
+  const ouvertures = { '2026-11-26': { soir: { de: '18:00', a: '22:00' } }, '2026-11-25': { midi: { de: '11:00', a: '12:30' } } };
+  const avec = { ...PARAMS, jours_fermes: ['2026-11-25'], ouvertures_exceptionnelles: ouvertures };
+  assert.equal(plan({ params: PARAMS, jour: '2026-11-26', heure: '18:30' }).raison, 'horaire');
+  assert.equal(plan({ params: avec, jour: '2026-11-26', heure: '18:30' }).service, 'soir');
+  assert.equal(plan({ params: avec, heure: '11:30' }).ouvert, true);
+  assert.equal(plan({ params: avec, heure: '20:00' }).raison, 'jour');
   // Le jour même, l'heure doit respecter le délai minimal (2 h).
   assert.equal(plan({ jour: '2026-11-22', heure: '12:00', maintenant: 10 * 60 + 30, params: { ...PARAMS, horaires: { 7: PARAMS.horaires[3] } } }).raison, 'horaire');
   assert.equal(plan({ jour: '2026-11-22', heure: '12:00', maintenant: 9 * 60 + 30, params: { ...PARAMS, horaires: { 7: PARAMS.horaires[3] } } }).ouvert, true);

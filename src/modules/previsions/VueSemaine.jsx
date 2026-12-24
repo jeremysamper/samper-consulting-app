@@ -11,9 +11,12 @@ import BandeauNonActualise from './BandeauNonActualise.jsx';
 import { libelleTagAllergene } from '../../utils/allergenes.js';
 import { useReglagesMaison } from '../../hooks/useReglagesMaison.js';
 import { maisonFermee } from '../../utils/reglagesMaison.js';
+import { servicesExceptionnels } from '../../../supabase/functions/spa-mailer/joursEnLigne.js';
+import { useParametresEnLigne } from './reservationEnLigne.js';
 
 // Un jour sans couvert : « Fermé » quand la maison est fermée ce jour-là
-// (Réglages > Horaires et fermetures), « Libre » sinon.
+// (Réglages > Horaires et fermetures), « Libre » sinon. Un jour ouvert en ligne
+// par exception reste « Libre » : les clients peuvent le réserver.
 const etatJourVide = (ferme) => (ferme ? 'Fermé' : 'Libre');
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -195,6 +198,7 @@ export default function VueSemaine({ etablissementId, onDayClick, onOpenResa, re
   const [dateDebut, setDateDebut] = useState(debutDuJour);
   const { semaine, loading, error, nonActualise, fetchSemaine } = usePrevisionsSemaine(etablissementId);
   const maison = useReglagesMaison(etablissementId);
+  const { parametres } = useParametresEnLigne(etablissementId);
   const depuisAujourdhui = isoDate(dateDebut) === isoDate(debutDuJour());
 
   useEffect(() => { ensureSkeletonStyle(); }, []);
@@ -277,7 +281,7 @@ export default function VueSemaine({ etablissementId, onDayClick, onOpenResa, re
                   jour={jour}
                   services={services}
                   auj={isAujourdhui(jour.date_service)}
-                  ferme={maisonFermee(maison.fermetures, jour.date_service)}
+                  ferme={maisonFermee(maison.fermetures, jour.date_service) && !servicesExceptionnels(parametres?.ouvertures, jour.date_service).length}
                   onDayClick={onDayClick}
                   onOpen={onOpenResa}
                 />

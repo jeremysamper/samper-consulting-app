@@ -100,6 +100,15 @@ test('série : occupation sur la capacité des réglages, somme des capacités d
   const [tout] = serieReservations({ lignes, tranches: [periode], aujourdhui: AUJ, parametres });
   assert.equal(tout.chiffres.capacite, 120);
   assert.equal(tout.chiffres.occupation, 25 / 120);
+  // Premier jour fermé, son soir ouvert par exception pour 50 couverts ;
+  // deuxième jour, un brunch en plus au nombre habituel.
+  const [j1, j2] = jours.map((x) => x.debut);
+  const exceptions = {
+    ...parametres, jours_fermes: [j1],
+    ouvertures_exceptionnelles: { [j1]: { soir: { de: '18:00', a: '22:00', couverts: 50 } }, [j2]: { brunch: { de: '10:00', a: '11:00' } } },
+  };
+  const avec = serieReservations({ lignes, tranches: jours, aujourdhui: AUJ, parametres: exceptions });
+  assert.deepEqual(avec.map((p) => p.chiffres.capacite), [50, 60, 40]);
 });
 
 test('série : plus de mille réservations sur un an, la somme des mois reste le total', () => {

@@ -1,5 +1,6 @@
 import { DUREE_TABLEE, chevauche, fenetre, minutesDe } from '../modules/salle/planTemps.js';
 import { cadrage, medianeTables } from '../modules/salle/planVue.js';
+import { servicesOuvertsLe } from '../../supabase/functions/spa-mailer/joursEnLigne.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Choix de la table en réservant en ligne (lot L9). Fonctions pures, sans
@@ -101,10 +102,15 @@ export function planEnLigne({
   const p = Number(personnes) || 0;
   if (p < 1 || p > (params.max_couverts || 8)) return ferme('couverts');
   const ecart = ecartJours(aujourdhui, jour);
-  if (!Number.isFinite(ecart) || ecart < 0 || ecart > (params.horizon_jours || 60) || (params.jours_fermes || []).includes(jour)) return ferme('jour');
-  const sv = serviceDeLHeure(params.horaires, isoDe(jour), heure, service);
-  if (!sv) return ferme('horaire');
-  if ((params.services_fermes?.[jour] || []).includes(sv)) return ferme('jour');
+  if (!Number.isFinite(ecart) || ecart < 0 || ecart > (params.horizon_jours || 60)) return ferme('jour');
+  const iso = isoDe(jour);
+  const ouvertsCeJour = Object.fromEntries(servicesOuvertsLe(params, jour).map((x) => [x.service, x]));
+  const sv = serviceDeLHeure({ [iso]: ouvertsCeJour }, iso, heure, service);
+  if (!sv) {
+    // Une heure habituelle de ce jour, mais le jour ou le service est fermé.
+    const fermeCeJour = (params.jours_fermes || []).includes(jour) || serviceDeLHeure(params.horaires, iso, heure, service);
+    return ferme(fermeCeJour ? 'jour' : 'horaire');
+  }
   if (ecart === 0 && minutesDe(heure) < maintenant + (params.delai_min_heures || 0) * 60) return ferme('horaire');
 
   const etab = params.etablissement_id;
