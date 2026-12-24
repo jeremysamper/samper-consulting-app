@@ -399,12 +399,12 @@ export default function PrevisionCouverts({ etablissement, refreshKey }) {
   if (!etablissement?.id) return null;
 
   return (
-      <section aria-label="Prévision des couverts" style={{ fontFamily: 'var(--font)', marginTop: 32, minWidth: 0 }}>
-        <div style={{ padding: '0 0 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-            <h2 style={{ margin: 0, fontSize: 'var(--t4)', fontWeight: 'var(--g2)', color: 'var(--text)' }}>Prévision des couverts</h2>
-            <span style={texteDoux}>Les 7 prochains jours, service par service</span>
-          </div>
+      <section aria-label="Prévision des couverts" className="prev-couverts">
+        <div className="bandeau ton-soleil prev-tete">
+          <h2>Prévision des couverts</h2>
+          <span>Les 7 prochains jours, service par service</span>
+        </div>
+        <div className="prev-notes">
           {donnees.etat === 'chargement' && <div style={texteDoux}>Calcul de la prévision…</div>}
           {donnees.etat === 'erreur' && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>

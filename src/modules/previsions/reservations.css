@@ -44,37 +44,43 @@
 /* ── La semaine : un jour par bandeau ─────────────────────────────────────────
    Une rangée par jour, une case par service (.quadrille, app.css). Dans une
    case, un cadre par réservation, à la couleur du service (teintesService),
-   dans l'ordre des heures, sur autant de colonnes que la place en tient. Au
+   dans l'ordre des heures, sur autant de colonnes que la place en tient :
+   l'heure et la tablée en haut, le nom dessous, toujours à la même place. Au
    téléphone, un bandeau par jour. */
+.quadrille .sem-date, .quadrille .sem-service { padding-block: 18px 20px; }
+:is(.sem-date, .sem-telephone-tete) .q-jour { font-size: var(--t4); }
+:is(.sem-date, .sem-telephone-tete) .q-jour > span { font-size: var(--t3); }
 .sem-date { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; border: 0; border-radius: 0; color: var(--text2); font: inherit; font-size: var(--t2); line-height: 1.35; text-align: left; cursor: pointer; }
 .sem-service { cursor: pointer; }
 .sem-service, .sem-bloc { container-type: inline-size; }
-.sem-couverts { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; margin-bottom: 8px; color: var(--text2); font-size: var(--t2); font-weight: var(--g1); line-height: 1.3; }
-.sem-couverts > b { margin-right: 6px; color: var(--service, var(--text)); font-size: var(--t3); font-weight: var(--g3); }
-:is(.sem-couverts, .sem-total) > strong { color: var(--text); font-family: var(--font-num); font-size: var(--t4); font-weight: var(--g3); }
+.sem-couverts { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; margin-bottom: 10px; color: var(--text2); font-size: var(--t2); font-weight: var(--g1); line-height: 1.2; }
+.sem-couverts > b { margin-right: 6px; color: var(--service, var(--text)); font-size: var(--t4); font-weight: var(--g3); }
+:is(.sem-couverts, .sem-total) > strong { color: var(--text); font-family: var(--font-num); font-size: var(--t5); font-weight: var(--g3); }
 .sem-total { display: inline-flex; align-items: baseline; gap: 6px; }
 .sem-auj { color: var(--accent-encre); font-weight: var(--g3); }
-.sem-date > .sem-total > strong { font-size: var(--t5); }
+.sem-date > .sem-total > strong { font-size: var(--t6); }
 .sem-allergies { color: var(--danger-text); font-size: var(--t2); font-weight: var(--g2); line-height: 1.35; }
-.sem-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 176px), 1fr)); gap: 6px; }
+.sem-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 6px 8px; }
 .sem-resa {
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; align-content: center; gap: 0 8px; box-sizing: border-box;
-  width: 100%; min-height: 36px; padding: 5px 10px; border: 1px solid var(--cadre); border-radius: var(--r-sm); background: var(--bloc);
-  color: var(--text); font-family: var(--font); font-size: var(--t2); line-height: 1.3; text-align: left; cursor: pointer;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; align-content: start; gap: 0 8px; box-sizing: border-box;
+  width: 100%; padding: 7px 12px; border: 1px solid var(--cadre); border-radius: var(--r-sm); background: var(--bloc);
+  color: var(--text); font-family: var(--font); font-size: var(--t3); line-height: 1.25; text-align: left; cursor: pointer;
 }
 .sem-heure, .sem-nb { color: var(--service); font-family: var(--font-num); font-weight: var(--g3); }
-.sem-heure { font-size: var(--t2); }
-.sem-qui { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-weight: var(--g2); }
+.sem-qui { grid-area: 2 / 1 / 3 / 3; display: flex; align-items: baseline; gap: 6px; min-width: 0; font-weight: var(--g2); }
 .sem-qui > :last-child { min-width: 0; overflow-wrap: anywhere; }
 .sem-qui[data-groupe] { font-weight: var(--g3); }
-.sem-point { flex: none; align-self: center; width: 8px; height: 8px; border-radius: 50%; background: var(--danger-text); }
-.sem-nb { font-size: var(--t3); line-height: 1.2; text-align: right; }
-/* Case étroite (téléphone, tablette debout) : l'heure et la tablée en haut, le
-   nom dessous sur toute la largeur, deux cadres de front. */
-@container (max-width: 379px) {
+.sem-point { flex: none; align-self: center; width: 10px; height: 10px; border-radius: 50%; background: var(--danger-text); }
+.sem-nb { font-size: var(--t4); line-height: 1; text-align: right; }
+/* Un nom sur deux lignes : le point reste à hauteur de la première. */
+.sem-qui > .sem-point { align-self: flex-start; margin-top: calc((1.25em - 10px) / 2); }
+/* Case étroite (téléphone, tablette debout) : toujours deux cadres de front. */
+@container (max-width: 415px) {
   .sem-liste { grid-template-columns: repeat(auto-fill, minmax(min(100%, 122px), 1fr)); }
-  .sem-resa { grid-template-columns: minmax(0, 1fr) auto; padding-block: 6px; }
-  .sem-qui { grid-area: 2 / 1 / 3 / 3; }
+  .sem-resa { padding-inline: 10px; }
+}
+@container (max-width: 345px) {
+  .sem-qui { font-size: calc(var(--t2) + 2px); }
 }
 /* Une demande venue du site n'est pas encore une réservation : son cadre est en
    pointillés. Passeport gourmand : cadre vert. Absent : barré, sans fond. */
@@ -87,7 +93,7 @@
 .sem-resa[data-etat="absent"] .sem-qui > :last-child { text-decoration: line-through; }
 .sem-telephone-tete { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; width: 100%; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--text2); font: inherit; font-size: var(--t2); text-align: left; cursor: pointer; }
 .sem-telephone-tete > :last-child { margin-left: auto; }
-.bandeau .sem-couverts { margin: 10px 0 6px; }
+.bandeau .sem-couverts { margin: 14px 0 8px; }
 @media (hover: hover) {
   .sem-resa:hover .sem-qui { text-decoration: underline; text-underline-offset: 3px; }
 }
@@ -110,12 +116,14 @@
 .resa-cadres > .resa-ligne[data-passeport] { border: 2px solid var(--success-text); background: var(--success-bg-soft); }
 .resa-cadres > .resa-ligne:is([data-etat="parti"], [data-etat="no_show"]) { background: transparent; }
 .resa-cadres > .resa-ligne, .resa-ligne > .rangee-bouton { column-gap: 14px; }
-.resa-heure { flex: none; width: 50px; color: var(--service, var(--text)); font-family: var(--font-num); font-size: var(--t3); font-weight: var(--g2); }
+.resa-cadres .rangee-titre { font-size: var(--t3); }
+.resa-heure { flex: none; width: 54px; color: var(--service, var(--text)); font-family: var(--font-num); font-size: var(--t4); font-weight: var(--g3); }
 .resa-nb { margin-left: 4px; color: var(--text2); font-size: var(--t2); font-weight: var(--g1); white-space: nowrap; }
 /* La marge suit le nom : un nombre passé à la ligne reste aligné dessous. */
 .resa-ligne .rangee-titre > :first-child { margin-right: 4px; }
 .resa-ligne .resa-nb { margin-left: 0; }
 .resa-nb > b { color: var(--text); font-family: var(--font-num); font-size: var(--t3); font-weight: var(--g3); }
+.resa-cadres .resa-nb > b { font-size: var(--t4); }
 .resa-details { display: flex; flex-wrap: wrap; gap: 2px 14px; min-width: 0; }
 .resa-allergie { color: var(--danger-text); font-weight: var(--g3); }
 .resa-passeport { color: var(--success-text); font-weight: var(--g3); }
@@ -129,6 +137,16 @@
   .resa-client .rangee-droite { max-width: 44%; }
   .resa-client-mail { display: none; }
 }
+
+/* ── La prévision des couverts ─────────────────────────────────────────────────
+   Une autre partie de la page, avec les mêmes jours et les mêmes services que
+   la semaine : un vide, puis un bandeau jaune à son titre, disent où elle
+   commence. Ce que dit le calcul se lit dessous, hors du jaune. */
+.prev-couverts { min-width: 0; margin-top: 56px; font-family: var(--font); }
+.prev-tete { --pan-haut: 18px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 20px; color: var(--carte-soleil-texte); font-size: var(--t2); line-height: 1.4; }
+.prev-tete > h2 { margin: 0; font-size: var(--t5); font-weight: var(--g3); line-height: 1.2; }
+.prev-notes { padding-block: 14px; }
+.prev-couverts .q-tete { padding-top: 4px; }
 
 /* ── Une réservation ouverte ────────────────────────────────────────────────── */
 .resa-fiche { display: grid; grid-template-columns: minmax(84px, auto) minmax(0, 1fr); gap: 10px 20px; margin: 0; font-size: var(--t2); line-height: 1.45; }
