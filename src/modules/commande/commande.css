@@ -56,7 +56,7 @@
 .commande-ligne { display: flex; align-items: center; gap: 0 12px; min-height: 56px; }
 .commande-ligne[data-actif] { --bande: var(--selection) !important; }
 .commande-ligne > button:not(.picto) { min-width: 0; min-height: 52px; padding: 6px 0; border: 0; border-radius: 0; background: transparent; color: var(--text); font-family: var(--font); font-size: var(--t3); line-height: 1.3; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
-.commande-ligne > .commande-ligne-quantite { flex: 0 0 104px; font-weight: var(--g3); font-variant-numeric: tabular-nums; }
+.commande-ligne > .commande-ligne-quantite { flex: 0 0 112px; font-weight: var(--g3); font-variant-numeric: tabular-nums; }
 .commande-ligne > .commande-ligne-nom { flex: 1 1 auto; }
 .commande-ligne > .picto { width: 44px; height: 44px; margin-right: -12px; }
 .commande-a-dire { color: var(--text2); font-size: var(--t2); font-weight: var(--g1); }
@@ -129,7 +129,7 @@
 .commande-envoi-rayon > h3 { margin: 0; padding: 16px 0 4px; color: var(--text2); font-size: var(--t2); font-weight: var(--g3); }
 .commande-envoi-rayon > ul { margin: 0; padding: 0; list-style: none; }
 .commande-envoi-rayon li { display: flex; gap: 14px; padding-block: 5px; font-size: var(--t3); line-height: 1.35; }
-.commande-envoi-quantite { flex: 0 0 104px; font-weight: var(--g3); font-variant-numeric: tabular-nums; }
+.commande-envoi-quantite { flex: 0 0 112px; font-weight: var(--g3); font-variant-numeric: tabular-nums; }
 .commande-envoi-question { margin-right: auto; font-weight: var(--g2); }
 .fenetre-pied > .commande-envoi-vider { margin-right: auto; margin-left: -8px; }
 @media (max-width: 520px) { .fenetre-pied > .commande-envoi-pdf { order: -1; flex: 1 1 100%; } }
