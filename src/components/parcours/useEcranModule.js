@@ -22,6 +22,10 @@ import { usePageActive } from './pageActive.js';
 // place de l'accueil (la grille du Planning pour qui le gère). Le retour y
 // ramène à l'accueil du module, comme depuis tout autre écran.
 //
+// surEchap : ce qu'Échap termine avant de quitter l'écran (la sélection des
+// horaires du Planning) ; rend vrai quand il y avait quelque chose à terminer.
+// Une case à cocher n'annule aucune frappe : Échap y termine le mode aussi.
+//
 // fixe : le module est monté sur un seul écran, hors de sa page (son écran de
 // réglage, dans la page des réglages). L'écran ne change pas, rien n'est
 // mémorisé sous la clé du module, ni calque d'historique ni Échap : c'est la
@@ -33,7 +37,7 @@ export const ECRAN_ACCUEIL = 'accueil';
 
 const sansEffet = () => {};
 
-export function useEcranModule(module, { repris = [], surRetour, fixe = null, arrivee = null } = {}) {
+export function useEcranModule(module, { repris = [], surRetour, surEchap = null, fixe = null, arrivee = null } = {}) {
   const cle = `sc_${module}_ecran`;
   const [ecranLibre, setEcranLibre] = React.useState(() => {
     if (fixe) return fixe;
@@ -50,6 +54,8 @@ export function useEcranModule(module, { repris = [], surRetour, fixe = null, ar
   // (useBackLayer garde déjà sa propre référence de la fonction de fermeture.)
   const surRetourRef = React.useRef(surRetour);
   surRetourRef.current = surRetour;
+  const surEchapRef = React.useRef(surEchap);
+  surEchapRef.current = surEchap;
   const retourAccueil = React.useCallback(() => {
     surRetourRef.current?.();
     if (!fixe) setEcranLibre(ECRAN_ACCUEIL);
@@ -67,7 +73,9 @@ export function useEcranModule(module, { repris = [], surRetour, fixe = null, ar
     const echap = (e) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       if (fenetreOuverte()) return;
-      if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '')) return;
+      const champ = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '');
+      if ((!champ || e.target.type === 'checkbox') && surEchapRef.current?.()) return;
+      if (champ) return;
       retourAccueil();
     };
     document.addEventListener('keydown', echap);

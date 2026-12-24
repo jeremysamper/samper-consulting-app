@@ -63,7 +63,7 @@ function TexteEtat({ etat }) {
     case 'en_partie':
       return <><span data-no-translate>{etat.publiees}</span> <span>{etat.publiees > 1 ? 'semaines publiées sur' : 'semaine publiée sur'}</span> <span data-no-translate>{etat.total}</span></>;
     case 'changements':
-      return <><span data-no-translate>{etat.nombre}</span> <span>{etat.nombre > 1 ? 'changements depuis la publication' : 'changement depuis la publication'}</span></>;
+      return <><span data-no-translate>{etat.nombre}</span> <span>{etat.nombre > 1 ? 'changements' : 'changement'}</span><span className="publication-depuis"> <span>depuis la publication</span></span></>;
     case 'publiee':
       return <><span>Publiée le</span> <span>{semaineEnLettres(etat.jour)}</span><Avance jours={etat.avance} /></>;
     case 'publiees':

@@ -37,11 +37,8 @@ const ccnt = {
 
 const pls = {
   root: { display: 'flex', flexDirection: 'column', gap: 14 },
-  addBtn: { padding: '9px 16px', background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', borderRadius: 'var(--r)', fontSize: 'var(--t2)', fontWeight: 'var(--g3)', cursor: 'pointer', fontFamily: 'var(--font)' },
-  exportBtn: { padding: '8px 14px', background: 'var(--btn-fond)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)', color: 'var(--btn-texte)', fontWeight: 'var(--g2)', borderRadius: 'var(--r)', fontSize: 'var(--t2)', cursor: 'pointer', fontFamily: 'var(--font)' },
-  // Compte de la pilule « À traiter » (barre de la grille).
+  // Compte du bouton « À traiter ».
   compteTraiter: { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: 22, height: 22, padding: '0 6px', marginLeft: 2, borderRadius: 'var(--r-full)', background: 'var(--piste)', color: 'var(--text)', fontSize: 'var(--t1)', fontWeight: 'var(--g3)', fontFamily: 'var(--font-num)' },
-  ghostBtn: { padding: '8px 14px', background: 'var(--btn-fond)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)', color: 'var(--btn-texte)', fontWeight: 'var(--g2)', borderRadius: 'var(--r)', fontSize: 'var(--t1)', cursor: 'pointer', fontFamily: 'var(--font)' },
   pointBtn: { padding: '10px 16px', background: 'var(--success-fill)', color: 'var(--on-success)', border: 'none', borderRadius: 'var(--r)', fontSize: 'var(--t2)', fontWeight: 'var(--g3)', cursor: 'pointer', fontFamily: 'var(--font)', flex: 1 },
   // Texte lu par le lecteur d'écran seul (en-tête de la colonne des personnes).
   horsEcran: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap' },
@@ -61,18 +58,10 @@ const pls = {
     avertir: { background: 'var(--warning-bg)', boxShadow: 'inset 0 0 0 2px var(--warning-text)' },
     refus: { background: 'var(--danger-bg)', boxShadow: 'inset 0 0 0 2px var(--danger-strong)' },
   },
-  // Coût de la période affichée, en une ligne au-dessus de la grille.
-  ligneCout: { fontSize: 'var(--t2)', color: 'var(--text2)', lineHeight: 1.4 },
-  // Ligne de la période affichée : le coût à gauche, la publication à droite.
-  lignePeriode: { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px 12px', margin: '0 0 10px' },
-  ligneCoutChiffre: { fontFamily: 'var(--font-num)', fontVariantNumeric: 'tabular-nums', color: 'var(--text)' },
-  // Ligne d'aide du glisser, sous la grille : discrète, la tête de la carte reste aux filtres.
-  aideGrille: { marginTop: 10, fontSize: 'var(--t1)', color: 'var(--text2)', lineHeight: 1.5 },
-  // Bandeau du mode remplissage, collé sous la barre d'actions.
   // Fenêtre « Un horaire » : chevauchement refusé, absence dite avant d'enregistrer.
   saisieConflit: { fontSize: 'var(--t2)', color: 'var(--danger-text)', lineHeight: 1.4 },
   saisieAbsence: { fontSize: 'var(--t2)', color: 'var(--warning-text)', lineHeight: 1.4 },
-  mobileCheckbox: { width: 22, height: 22, flexShrink: 0 },
+  mobileCheckbox: { width: 22, height: 22, flexShrink: 0, accentColor: 'var(--accent)' },
 
   overlay: { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 12 },
   modal: { ...fen.cadreDefilant, width: 480 },
@@ -86,12 +75,6 @@ const pls = {
   tete: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0 18px' },
   fieldLabel: { display: 'block', fontSize: 'var(--t1)', fontWeight: 'var(--g2)', color: 'var(--text2)', marginBottom: 6 },
   fieldInput: { width: '100%', padding: '9px 12px', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)', borderRadius: 'var(--r)', fontSize: 'var(--t2)', color: 'var(--text)', background: 'var(--surface)', fontFamily: 'var(--font)', boxSizing: 'border-box' },
-
-  // Barre d'action sticky pour la sélection multiple (Axe 2)
-  selectionBar: { position: 'fixed', left: 0, right: 0, bottom: 'var(--bas-coque, 0px)', zIndex: 1100, display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', background: 'var(--surface)', borderTop: '1px solid var(--border)', boxShadow: 'var(--sh-lg)', flexWrap: 'wrap' },
-  selectionCount: { fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)' },
 };
-
-pls.gererBtn = { ...pls.exportBtn, marginLeft: 8 };
 
 export { ccnt, ccntCell, pls };

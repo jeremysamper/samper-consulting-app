@@ -7,7 +7,7 @@ import { pls } from './Planning.styles.js';
 import { userDisplay } from '../../utils/userDisplay.js';
 import { dbService } from '../../services/dbService.js';
 import { useTeamPhones } from '../../hooks/useTeamPhones.js';
-import { Btn, SegmentedTabs } from '../../components/ui/index.jsx';
+import { SegmentedTabs } from '../../components/ui/index.jsx';
 import { ouvrirCompte, ouvrirDossier } from '../../services/navigationService.js';
 import { DOSSIERS_MODULES, peutOuvrirDocuments, peutReglerVisibilite } from '../documents/gardesDocuments.js';
 import { peutOuvrirSection } from '../../components/ui/BoutonRegler.jsx';
@@ -22,7 +22,7 @@ import { useHorairesPlanning } from './useHorairesPlanning.js';
 import { besoinPlanning, contexteEcriture } from './fenetreHoraires.js';
 import { useGlisserHoraires } from './useGlisserHoraires.js';
 import { lireCase, regleDepot } from './planningGlisser.js';
-import { formatDuree, libelleModele } from './planningModeles.js';
+import { formatDuree } from './planningModeles.js';
 import { controleHoraire } from './controleHoraire.js';
 import { usePlanningMasques } from '../../hooks/usePlanningMasques.js';
 import { usePlanningGroupes } from '../../hooks/usePlanningGroupes.js';
@@ -41,9 +41,12 @@ import { readText, writeText } from '../../utils/storage.js';
 import { ecranOuvert } from '../statistiques/gardesStatistiques.js';
 import { isModuleActiveForEtab } from '../moduleConfig.js';
 import { CLE_REMPLACEMENTS, peutRemplacer, useRemplacements } from '../remplacements/index.js';
+import { useLargeur } from '../groupes/useLargeur.js';
 import { DATE_ISO } from './planningAides.jsx';
 import PlanningAccueil from './PlanningAccueil.jsx';
 import ActionsEcran, { BoutonATraiter } from './ActionsEcran.jsx';
+import SemaineGrille from './SemaineGrille.jsx';
+import { BandeauRemplissage, BandeauSelection } from './BandeauxGrille.jsx';
 import { useConfirmationCcnt } from './useConfirmationCcnt.js';
 import { filtreDesGroupes } from './filtreGroupes.js';
 import { actionsPointage } from './actionsPointage.js';
@@ -94,6 +97,13 @@ const Planning = ({ user, etablissement, initialTab }) => {
   const confirmationPointage = useConfirmationPointage();
   const [enCoursAccueil, setEnCoursAccueil] = React.useState(false);
   const [isMobile, setIsMobile] = React.useState(browserWindow?.innerWidth < 768);
+  // La place de l'écran, comptée en tailles de texte (elle suit la préférence de
+  // l'appareil). Large : la barre porte la semaine et tous ses mots. Serrée :
+  // « Gérer » et « Ajouter » n'y ont plus que leur signe. Étroite (tablette
+  // debout) : la semaine passe au-dessus de la grille.
+  const [refEcran, largeurEcran] = useLargeur();
+  const tailles = largeurEcran / (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--t2')) || 16);
+  const place = tailles >= 65 ? 'large' : tailles >= 57 ? 'serree' : 'etroite';
 
   // === Export CCNT ===
   const [showCCNTModal, setShowCCNTModal] = React.useState(false);
@@ -179,11 +189,22 @@ const Planning = ({ user, etablissement, initialTab }) => {
 
   // Fenêtres de la refonte : saisie en un geste, remplissage, duplication, export.
   const [saisieRapide, setSaisieRapide] = React.useState(null); // { userId, date } | null
-  const [remplissage, setRemplissage] = React.useState(null); // modèle posé à chaque case touchée
   const [showDupliquer, setShowDupliquer] = React.useState(false);
   const [exportOuvert, setExportOuvert] = React.useState(false);
-  // Fenêtre « À traiter », ouverte par la pilule de la barre de la grille.
+  // Fenêtre « À traiter », ouverte par le bouton posé au-dessus de la grille.
   const [aTraiterOuvert, setATraiterOuvert] = React.useState(false);
+
+  // Modes de la grille, pour qui gère le planning, un seul à la fois. Sélection
+  // rapide : chaque horaire, nom, jour et catégorie porte une case à cocher, et
+  // un bandeau duplique ou supprime ce qui est pris. Remplissage : chaque case
+  // touchée reçoit le modèle choisi. « Terminer », Échap et le retour au module
+  // les quittent.
+  const [selectionMode, setSelectionMode] = React.useState(false);
+  const [selectedIds, setSelectedIds] = React.useState(new Set());
+  const [remplissage, setRemplissage] = React.useState(null); // modèle posé à chaque case touchée
+  const quitterModes = () => { setRemplissage(null); setSelectionMode(false); setSelectedIds(new Set()); };
+  const basculerSelection = () => { quitterModes(); setSelectionMode(!selectionMode); };
+  const demarrerRemplissage = (modele) => { quitterModes(); setRemplissage(modele); };
 
   // Chaque personne planifiée a ses horaires et pointe pour elle-même ; pas
   // un compte de pointage partagé, qui n'est pas une personne.
@@ -197,7 +218,12 @@ const Planning = ({ user, etablissement, initialTab }) => {
   // « Retour » mène à l'accueil du module. Le compte de pointage partagé et la
   // page Pointage ouvrent le pointage du jour (effet ci-dessous).
   const { ecran, setEcran, retourAccueil } = useEcranModule('planning', {
-    surRetour: () => setRemplissage(null),
+    surRetour: quitterModes,
+    surEchap: () => {
+      if (!selectionMode && !remplissage) return false;
+      quitterModes();
+      return true;
+    },
     arrivee: canWrite && !estComptePoste && initialTab !== 'pointage' ? 'planning' : null,
   });
   const activeTab = { horaires: 'moi', equipe: 'pointage', planning: 'planning' }[ecran] || null;
@@ -432,12 +458,8 @@ const Planning = ({ user, etablissement, initialTab }) => {
   // vers plusieurs jours × employés (DupliquerVersModal). Horaires cochés | null.
   const [demultSources, setDemultSources] = React.useState(null);
 
-  // ─── État pour la suppression multiple (Axe 2) ───
-  // Mode sélection : des cases à cocher apparaissent sur chaque horaire, une barre
-  // d'action sticky propose « Supprimer la sélection (N) » → une seule requête
-  // delete().in('id', [...]). Réservé à canWrite (droit « gérer » du module planning).
-  const [selectionMode, setSelectionMode] = React.useState(false);
-  const [selectedIds, setSelectedIds] = React.useState(new Set());
+  // ─── Suppression des horaires sélectionnés ───
+  // Une seule requête delete().in('id', [...]), après confirmation.
   const [showBulkDeleteConfirm, setShowBulkDeleteConfirm] = React.useState(false);
   const [bulkDeleting, setBulkDeleting] = React.useState(false);
 
@@ -517,11 +539,10 @@ const Planning = ({ user, etablissement, initialTab }) => {
   if (loading) return <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text2)' }}>Chargement…</div>;
 
   const {
-    allVisibleSelected, doBulkDelete, toggleSelectAllVisible, toggleSelectionMode,
-    toggleShiftSelected
+    allVisibleSelected, basculerHoraires, doBulkDelete, lots, toggleSelectAllVisible, toggleShiftSelected
   } = actionsSelection({
-    DAYS, isMobile, legacySB, mobileDate, planningVisible, selectedIds, setBulkDeleting,
-    setPlanning, setSelectedIds, setSelectionMode, setShowBulkDeleteConfirm
+    isMobile, joursGrille, legacySB, mobileDate, passeFiltre, planningVisible, quitterModes, selectedIds,
+    setBulkDeleting, setPlanning, setSelectedIds, setShowBulkDeleteConfirm, shiftsGrille
   });
 
   const {
@@ -567,28 +588,51 @@ const Planning = ({ user, etablissement, initialTab }) => {
   const titreEcran = { horaires: 'Mes horaires', equipe: 'L\'équipe aujourd\'hui', planning: canWrite ? 'Faire le planning' : 'La semaine de l\'équipe' }[ecran];
   const nbATraiter = aTraiterVisible ? absencesEtab.demandes.length + echangesRepris.length + aVerifierListe.length : 0;
 
-  // Barre de l'écran, sur la ligne du titre (EcranTache) : Ajouter, Dupliquer,
-  // Exporter, « À traiter » quand une demande attend, puis Gérer. Les actions
-  // rares sont rangées dans des fenêtres (portail : la barre passe à la ligne
-  // au téléphone et couperait un menu posé dedans).
-  const actionsEcran = (activeTab === 'planning' || activeTab === 'pointage') ? (
+  // « À traiter » se pose à côté du choix de l'équipe : au-dessus de la grille à
+  // l'ordinateur, au-dessus du jour au téléphone, où il rejoint la barre de
+  // l'écran quand il n'y a pas d'équipe à choisir.
+  const boutonATraiter = <BoutonATraiter nombre={nbATraiter} onOuvrir={() => setATraiterOuvert(true)} />;
+  const grille = activeTab === 'planning';
+
+  // Barre de l'écran, sur la ligne de la semaine (EcranTache).
+  const actionsEcran = (grille || activeTab === 'pointage') ? (
     <ActionsEcran
-      activeTab={activeTab} aTraiterAilleurs={Boolean(ongletsGroupes)} canExport={canExport} canWrite={canWrite} choixAbsences={choixAbsences}
-      choixContrats={choixContrats} choixReglages={choixReglages} isMobile={isMobile}
-      masquesEtab={masquesEtab} mobileDate={mobileDate} modeles={modeles} nbATraiter={nbATraiter}
+      activeTab={activeTab} aTraiter={grille && isMobile && !ongletsGroupes ? boutonATraiter : null}
+      basculerSelection={basculerSelection} canExport={canExport} canWrite={canWrite} choixAbsences={choixAbsences}
+      choixContrats={choixContrats} choixReglages={choixReglages} demarrerRemplissage={demarrerRemplissage}
+      isMobile={isMobile} masquesEtab={masquesEtab} mobileDate={mobileDate} modeles={modeles}
       openBatchModal={openBatchModal} openNouvelHoraire={openNouvelHoraire}
       ouvrirDupliquer={ouvrirDupliquer} selectedDate={selectedDate} selectionMode={selectionMode}
-      setATraiterOuvert={setATraiterOuvert} setExportOuvert={setExportOuvert}
-      setRemplissage={setRemplissage} setSelectedIds={setSelectedIds}
-      setSelectionMode={setSelectionMode} setShowMasques={setShowMasques}
-      toggleSelectionMode={toggleSelectionMode} user={user}
+      setExportOuvert={setExportOuvert} setShowMasques={setShowMasques} user={user}
     />
   ) : null;
+
+  // Bandeau du mode en cours, au-dessus de la grille ; au téléphone, celui de la
+  // sélection se pose en bas de l'écran.
+  const bandeau = selectionMode ? (
+    <BandeauSelection
+      nombre={selectedIds.size} toutPris={allVisibleSelected} telephone={isMobile}
+      onTout={toggleSelectAllVisible} onDupliquer={openDuplicateSelection}
+      onSupprimer={() => setShowBulkDeleteConfirm(true)} onTerminer={quitterModes}
+    />
+  ) : remplissage && !isMobile ? (
+    <BandeauRemplissage modele={remplissage} modeles={modeles} onChange={setRemplissage} onTerminer={quitterModes} />
+  ) : null;
+
+  // La semaine affichée : à la place du titre de l'écran, ou au-dessus de la
+  // grille quand la place manque. Au téléphone, c'est un jour (PlanningTelephone).
+  const semaine = grille && !isMobile ? (
+    <SemaineGrille
+      aide={canWrite} idTitre={`${idPl}semaine`} lundiCourant={getMondayOfCurrentWeek()}
+      selectedDate={selectedDate} semaineDemandee={semaineDemandee} setSelectedDate={setSelectedDate}
+    />
+  ) : null;
+  const semaineEnTete = place !== 'etroite';
 
   const glisse = glisser.glisse;
 
   return (
-    <div style={pls.root} className="pl-ecran">
+    <div ref={refEcran} style={pls.root} className="pl-ecran" data-place={place}>
       {/* ─── Accueil du module, ou en-tête de l'écran de tâche ─── */}
       {ecran === ECRAN_ACCUEIL ? (
         <PlanningAccueil
@@ -607,32 +651,18 @@ const Planning = ({ user, etablissement, initialTab }) => {
           setShowDupliquer={setShowDupliquer} surGarde={surGarde} ouvrirPointage={ouvrirPointage} user={user}
         />
       ) : (
-        <EcranTache titre={titreEcran} onRetour={retourAccueil} actions={actionsEcran} />
-      )}
-
-      {/* Mode remplissage : chaque case touchée reçoit le modèle choisi */}
-      {remplissage && activeTab === 'planning' && !isMobile && (
-        <div className="pl-remplissage no-print" role="status">
-          <div style={{ flex: '1 1 260px', minWidth: 0 }}>
-            <strong>Remplissage avec « {remplissage.nom} »</strong>
-            <div>{libelleModele(remplissage)}. Touchez les cases à remplir. Un créneau déjà pris ne change pas.</div>
-          </div>
-          <div className="mots">
-            {modeles.map(m => (
-              <button key={m.id || m.nom} type="button" onClick={() => setRemplissage(m)} aria-pressed={remplissage === m || remplissage.nom === m.nom}>{m.nom}</button>
-            ))}
-          </div>
-          {/* Secondaire : l'aplat sombre reste à « Ajouter », action principale de l'écran. */}
-          <Btn onClick={() => setRemplissage(null)}>Terminer</Btn>
-        </div>
+        <EcranTache
+          titre={titreEcran} onRetour={retourAccueil} actions={actionsEcran}
+          periode={semaineEnTete ? semaine : null}
+        />
       )}
 
       {/* Filtre par groupe (Salle, Cuisine, groupes ajoutés). La grille et les
           pointages le portent dans la barre de leur période. */}
-      {ongletsGroupes && activeTab === 'planning' && isMobile && (
+      {ongletsGroupes && grille && isMobile && (
         <div className="ligne-choix no-print">
           <SegmentedTabs size="sm" active={filtreEffectif} onChange={setGroupeFiltre} tabs={ongletsGroupes} />
-          <BoutonATraiter nombre={nbATraiter} onOuvrir={() => setATraiterOuvert(true)} />
+          {boutonATraiter}
         </div>
       )}
 
@@ -642,7 +672,8 @@ const Planning = ({ user, etablissement, initialTab }) => {
       {/* Contenu */}
       <ContenuPlanning
         absencesEtab={absencesEtab} absencesVisibles={absencesVisibles} activeTab={activeTab}
-        assurerHoraires={assurerHoraires} barrePub={barrePub} canPointShift={canPointShift}
+        assurerHoraires={assurerHoraires} aTraiter={boutonATraiter} bandeau={bandeau} barrePub={barrePub}
+        basculerHoraires={basculerHoraires} canPointShift={canPointShift}
         canWrite={canWrite} clavier={clavier} constatsCcnt={constatsCcnt}
         constatsCcntCase={constatsCcntCase} contratsEtab={contratsEtab} coutJours={coutJours}
         currentMonthLabel={currentMonthLabel} DAYS={DAYS} debutGrille={debutGrille}
@@ -652,7 +683,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
         glisser={glisser} glisserActif={glisserActif} groupesActifs={groupesActifs}
         horairesCouvrent={horairesCouvrent} horizon={horizon} idPl={idPl} isMobile={isMobile}
         jourMobileDemande={jourMobileDemande} jourPointageDemande={jourPointageDemande} joursGrille={joursGrille}
-        libelleFermeture={libelleFermeture} libelles={libelles} lignesGrille={lignesGrille}
+        libelleFermeture={libelleFermeture} libelles={libelles} lignesGrille={lignesGrille} lots={lots}
         marquesPub={marquesPub} mobileDate={mobileDate} monSolde={monSolde}
         monthlyHoursByUser={monthlyHoursByUser} nomDe={nomDe} ongletsGroupes={ongletsGroupes}
         openAddPrefill={openAddPrefill} openEditShift={openEditShift} passeFiltre={passeFiltre}
@@ -662,9 +693,9 @@ const Planning = ({ user, etablissement, initialTab }) => {
         prenomDe={prenomDe} publicationEmploye={publicationEmploye}
         publicationsEtab={publicationsEtab} remplirCase={remplirCase} remplissage={remplissage}
         selectedDate={selectedDate} selectedIds={selectedIds}
-        selectionMode={selectionMode} semaineDemandee={semaineDemandee} setCoutJours={setCoutJours}
+        selectionMode={selectionMode} semaine={semaineEnTete ? null : semaine} setCoutJours={setCoutJours}
         setExportOuvert={setExportOuvert} setGroupeFiltre={setGroupeFiltre} setHorizon={setHorizon}
-        setMobileDate={setMobileDate} setPointageDate={setPointageDate} setSelectedDate={setSelectedDate}
+        setMobileDate={setMobileDate} setPointageDate={setPointageDate}
         setSelectedShift={setSelectedShift} setShowDetailModal={setShowDetailModal}
         shiftsGrille={shiftsGrille} todayStr={todayStr} toggleShiftSelected={toggleShiftSelected}
         user={user} voitCoutPersonnel={voitCoutPersonnel} weeklyHoursByUser={weeklyHoursByUser}
@@ -672,7 +703,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
 
       <FenetresPlanning
         absencesEtab={absencesEtab} absencesVisibles={absencesVisibles} activeTab={activeTab}
-        allVisibleSelected={allVisibleSelected} apresDuplication={apresDuplication}
+        apresDuplication={apresDuplication}
         assurerHoraires={assurerHoraires} aTraiterOuvert={aTraiterOuvert}
         aTraiterVisible={aTraiterVisible} aVerifier={aVerifierListe} batchConflictMode={batchConflictMode}
         batchDebut={batchDebut} batchEnd={batchEnd} batchFin={batchFin} batchModele={batchModele}
@@ -692,15 +723,15 @@ const Planning = ({ user, etablissement, initialTab }) => {
         horizon={horizon} idPl={idPl} indexEtab={indexEtab} isMobile={isMobile}
         lectureEchec={lectureEchec} legacySB={legacySB} lundiDe={lundiDe} masquesEtab={masquesEtab}
         mobileDate={mobileDate} modeles={modeles} nomDe={nomDe} openCCNTModal={openCCNTModal}
-        openDuplicateSelection={openDuplicateSelection} openNouvelHoraire={openNouvelHoraire}
+        openNouvelHoraire={openNouvelHoraire}
         peutRemplacerShift={peutRemplacerShift} phones={phones} planning={planning}
         planningEtab={planningEtab} planningVisible={planningVisible}
         pointageEditForm={pointageEditForm} pointageEditMode={pointageEditMode}
         pointageEditSaving={pointageEditSaving} pointerArrivee={pointerArrivee}
-        pointerDepart={pointerDepart} releveCcntPret={releveCcntPret} remplacements={remplacements}
+        pointerDepart={pointerDepart} quitterModes={quitterModes} releveCcntPret={releveCcntPret} remplacements={remplacements}
         remplacerShiftId={remplacerShiftId} repondreCcnt={repondreCcnt}
         resetPointage={resetPointage} saisieRapide={saisieRapide} selectedDate={selectedDate}
-        selectedIds={selectedIds} selectedShift={selectedShift} selectionMode={selectionMode}
+        selectedIds={selectedIds} selectedShift={selectedShift}
         setATraiterOuvert={setATraiterOuvert} setBatchConflictMode={setBatchConflictMode}
         setBatchDebut={setBatchDebut} setBatchEnd={setBatchEnd} setBatchFin={setBatchFin}
         setBatchModele={setBatchModele} setBatchPause={setBatchPause} setBatchPoste={setBatchPoste}
@@ -711,8 +742,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
         setExportOuvert={setExportOuvert} setPlanning={setPlanning}
         setPointageEditForm={setPointageEditForm} setPointageEditMode={setPointageEditMode}
         setPointageEditSaving={setPointageEditSaving} setRemplacerShiftId={setRemplacerShiftId}
-        setSaisieRapide={setSaisieRapide} setSelectedIds={setSelectedIds}
-        setSelectedShift={setSelectedShift} setSelectionMode={setSelectionMode}
+        setSaisieRapide={setSaisieRapide} setSelectedShift={setSelectedShift}
         setShowAbsences={setShowAbsences} setShowBatchModal={setShowBatchModal}
         setShowBulkDeleteConfirm={setShowBulkDeleteConfirm} setShowCCNTModal={setShowCCNTModal}
         setShowDetailModal={setShowDetailModal} setShowDupliquer={setShowDupliquer}
@@ -721,11 +751,11 @@ const Planning = ({ user, etablissement, initialTab }) => {
         showBulkDeleteConfirm={showBulkDeleteConfirm} showCCNTModal={showCCNTModal}
         showDetailModal={showDetailModal} showDupliquer={showDupliquer}
         showEditModal={showEditModal} showMasques={showMasques}
-        toggleSelectAllVisible={toggleSelectAllVisible} toggleSelectionMode={toggleSelectionMode}
         ouvrirCorrection={ouvrirCorrection} ouvrirPointage={ouvrirPointage} surGarde={surGarde}
         user={user}
       />
       {confirmationPointage.fenetre}
+      {grille && isMobile && bandeau}
     </div>
   );
 };

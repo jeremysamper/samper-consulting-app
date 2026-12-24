@@ -1,40 +1,25 @@
 import { notifyLegacy } from '../../legacy/legacyApi.js';
 import { messageErreur } from '../../utils/messageErreur.js';
+import { basculerLot, basculerTout, etatDuLot, lotsDeLaGrille } from './selectionGrille.js';
 
-// Sélection multiple de la grille et suppression des horaires choisis (lot E :
-// sorties de Planning.jsx).
+// Sélection rapide de la grille et suppression des horaires choisis (lot E :
+// sorties de Planning.jsx). Les règles des lots sont dans selectionGrille.js.
 export function actionsSelection({
-  DAYS, isMobile, legacySB, mobileDate, planningVisible, selectedIds, setBulkDeleting, setPlanning,
-  setSelectedIds, setSelectionMode, setShowBulkDeleteConfirm
+  isMobile, joursGrille, legacySB, mobileDate, passeFiltre, planningVisible, quitterModes, selectedIds,
+  setBulkDeleting, setPlanning, setSelectedIds, setShowBulkDeleteConfirm, shiftsGrille
 }) {
-  // ═══════════════ SUPPRESSION MULTIPLE (Axe 2) ═══════════════
+  // Les horaires à l'écran, et eux seuls : le jour lu au téléphone, les jours de
+  // la grille sinon, dans la catégorie affichée. « Tout sélectionner » ne prend
+  // jamais un horaire que « Supprimer » effacerait sans qu'on l'ait vu.
+  const lots = isMobile
+    ? lotsDeLaGrille(planningVisible.filter(s => passeFiltre(s.userId)), [mobileDate])
+    : lotsDeLaGrille(shiftsGrille, joursGrille);
 
-  // Horaires actuellement visibles dans la vue planning - base du « tout sélectionner ».
-  // En mobile, l'unité affichée est le jour ; en desktop, la plage de jours de la grille.
-  const visibleShifts = isMobile
-    ? planningVisible.filter(s => s.date === mobileDate)
-    : planningVisible.filter(s => DAYS.some(d => d.date === s.date));
+  const basculerHoraires = (ids) => setSelectedIds(prev => basculerLot(prev, ids));
+  const toggleShiftSelected = (id) => basculerHoraires([id]);
 
-  const toggleSelectionMode = () => {
-    setSelectionMode(prev => {
-      if (prev) setSelectedIds(new Set()); // on quitte → on vide la sélection
-      return !prev;
-    });
-  };
-
-  const toggleShiftSelected = (id) => {
-    setSelectedIds(prev => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id); else next.add(id);
-      return next;
-    });
-  };
-
-  const allVisibleSelected = visibleShifts.length > 0 && visibleShifts.every(s => selectedIds.has(s.id));
-  const toggleSelectAllVisible = () => {
-    if (allVisibleSelected) setSelectedIds(new Set());
-    else setSelectedIds(new Set(visibleShifts.map(s => s.id)));
-  };
+  const allVisibleSelected = etatDuLot(selectedIds, lots.tous) === 'tout';
+  const toggleSelectAllVisible = () => setSelectedIds(prev => basculerTout(prev, lots.tous));
 
   const doBulkDelete = async () => {
     const ids = Array.from(selectedIds);
@@ -47,8 +32,7 @@ export function actionsSelection({
       const idSet = new Set(ids);
       setPlanning(prev => prev.filter(s => !idSet.has(s.id)));
       notifyLegacy(`${ids.length} horaire${ids.length > 1 ? 's' : ''} supprimé${ids.length > 1 ? 's' : ''}`, 'success');
-      setSelectedIds(new Set());
-      setSelectionMode(false);
+      quitterModes();
       setShowBulkDeleteConfirm(false);
     } catch (err) {
       notifyLegacy('Suppression impossible. ' + messageErreur(err, 'planning'), 'error');
@@ -56,8 +40,5 @@ export function actionsSelection({
       setBulkDeleting(false);
     }
   };
-  return {
-    allVisibleSelected, doBulkDelete, toggleSelectAllVisible, toggleSelectionMode,
-    toggleShiftSelected
-  };
+  return { allVisibleSelected, basculerHoraires, doBulkDelete, lots, toggleSelectAllVisible, toggleShiftSelected };
 }

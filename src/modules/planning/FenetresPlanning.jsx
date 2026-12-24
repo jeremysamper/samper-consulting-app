@@ -23,7 +23,7 @@ import { absenceDe, metaMotif } from '../../utils/absences.js';
 // Fenêtres du module (lot E : sorties de Planning.jsx), dans l'ordre du rendu
 // d'avant. Chacune s'ouvre sur un état que le parent garde.
 export default function FenetresPlanning({
-  absencesEtab, absencesVisibles, activeTab, allVisibleSelected, apresDuplication, assurerHoraires,
+  absencesEtab, absencesVisibles, activeTab, apresDuplication, assurerHoraires,
   aTraiterOuvert, aTraiterVisible, aVerifier = [], batchConflictMode, batchDebut, batchEnd, batchFin, batchModele,
   batchOuvertureRef, batchPause, batchPoste, batchSaving, batchStart, batchTypeShift, batchUserIds,
   batchWeekdays, bulkDeleting, canExport, canPointShift, canWrite, ccntEmployeeId, ccntMonth,
@@ -32,19 +32,19 @@ export default function FenetresPlanning({
   estAbsent, etabId, etablissement, exportOuvert, getMondayOfCurrentWeek, glisse, glisser,
   groupeDeId, groupeePrete, groupesActifs, groupesEtab, horaires, horairesCouvrent, horizon, idPl,
   indexEtab, isMobile, lectureEchec, legacySB, lundiDe, masquesEtab, mobileDate, modeles, nomDe,
-  openCCNTModal, openDuplicateSelection, openNouvelHoraire, peutRemplacerShift, phones, planning,
+  openCCNTModal, openNouvelHoraire, peutRemplacerShift, phones, planning,
   planningEtab, planningVisible, pointageEditForm, pointageEditMode, pointageEditSaving,
-  pointerArrivee, pointerDepart, releveCcntPret, remplacements, remplacerShiftId, repondreCcnt,
-  resetPointage, saisieRapide, selectedDate, selectedIds, selectedShift, selectionMode,
+  pointerArrivee, pointerDepart, quitterModes, releveCcntPret, remplacements, remplacerShiftId, repondreCcnt,
+  resetPointage, saisieRapide, selectedDate, selectedIds, selectedShift,
   setATraiterOuvert, setBatchConflictMode, setBatchDebut, setBatchEnd, setBatchFin, setBatchModele,
   setBatchPause, setBatchPoste, setBatchSaving, setBatchStart, setBatchTypeShift, setBatchUserIds,
   setBatchWeekdays, setCcntEmployeeId, setCcntMonth, setDemultSources, setEditForm, setExportOuvert,
   setPlanning, setPointageEditForm, setPointageEditMode, setPointageEditSaving, setRemplacerShiftId,
-  setSaisieRapide, setSelectedIds, setSelectedShift, setSelectionMode, setShowAbsences,
+  setSaisieRapide, setSelectedShift, setShowAbsences,
   setShowBatchModal, setShowBulkDeleteConfirm, setShowCCNTModal, setShowDetailModal,
   setShowDupliquer, setShowEditModal, setShowMasques, showAbsences, showBatchModal,
   showBulkDeleteConfirm, showCCNTModal, showDetailModal, showDupliquer, showEditModal, showMasques,
-  toggleSelectAllVisible, toggleSelectionMode, user, ouvrirCorrection, ouvrirPointage, surGarde
+  user, ouvrirCorrection, ouvrirPointage, surGarde
 }) {
   return (
     <>
@@ -129,22 +129,10 @@ export default function FenetresPlanning({
           estAbsent={estAbsent}
           etablissementId={etabId}
           onAppliquer={(plan) => ecritures.appliquerDuplication(plan, { mode: 'toast' })}
-          onFait={() => { setDemultSources(null); setSelectionMode(false); setSelectedIds(new Set()); }}
+          onFait={() => { setDemultSources(null); quitterModes(); }}
           onClose={() => setDemultSources(null)}
         />
       )}
-      {/* ═════════ BARRE D'ACTION SÉLECTION MULTIPLE (Axe 2) ═════════ */}
-      {selectionMode && activeTab === 'planning' && (
-        <div className="no-print barre-selection-planning" style={pls.selectionBar}>
-          <Btn onClick={toggleSelectAllVisible}>{allVisibleSelected ? 'Tout désélectionner' : 'Tout sélectionner'}</Btn>
-          <span style={pls.selectionCount}>{selectedIds.size > 1 ? `${selectedIds.size} sélectionnés` : `${selectedIds.size} sélectionné`}</span>
-          <div style={{ flex: 1 }} />
-          <Btn onClick={toggleSelectionMode}>Annuler</Btn>
-          <Btn disabled={selectedIds.size === 0} onClick={openDuplicateSelection}>Dupliquer vers…</Btn>
-          <Btn variant="danger" disabled={selectedIds.size === 0} onClick={() => setShowBulkDeleteConfirm(true)}>Supprimer</Btn>
-        </div>
-      )}
-
       {/* Confirmation CCNT : ouverte par confirmerCcnt avant une écriture qui
           crée une infraction, au-dessus de la fenêtre qui écrit. */}
       {confirmationCcnt && (
