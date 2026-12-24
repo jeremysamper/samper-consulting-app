@@ -9,7 +9,7 @@ const ENCRE = '#0f1518';
 const BLANC = '#ffffff';
 // Fonds où le trait d'un choix se pose (--zone, --selection, --bg).
 // --ton-doux est entre les deux premiers.
-const FONDS = { clair: ['#ffffff', '#dae1e6', '#e8ebee'], sombre: ['#212529', '#30363b', '#16181b'] };
+const FONDS = { clair: ['#ffffff', '#dae1e6', '#e8ebee'], sombre: ['#212529', '#363d43', '#141619'] };
 
 export const estCouleur = (v) => /^#[0-9a-f]{6}$/i.test(String(v || ''));
 

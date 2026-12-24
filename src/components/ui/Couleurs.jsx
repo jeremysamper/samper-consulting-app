@@ -50,7 +50,7 @@ export function BandeauGestes({ titre, lignes = [], ...props }) {
 //   vide   : la phrase à lire quand il n'y a rien à compter ; la carte reprend
 //            le blanc, sans gros zéro ni graphique vide
 export function CarteCouleur({ ton = 'neutre', titre, sous = null, valeur = null, unite = null, barres = null, arc = null, lignes = null, vide = null, onOuvrir, libelleOuvrir, children, ...props }) {
-  const encre = ton === 'soleil' ? 'var(--carte-soleil-trait)' : 'var(--text)';
+  const encres = ton === 'soleil' ? { encre: 'var(--carte-soleil-trait)', texte: 'var(--carte-soleil-texte)' } : { encre: 'var(--text)' };
   return (
     <CarteAvant ton={vide ? 'neutre' : ton} {...props}>
       <div className="couleur-tete">
@@ -68,7 +68,7 @@ export function CarteCouleur({ ton = 'neutre', titre, sous = null, valeur = null
               {unite && <span className="couleur-unite">{unite}</span>}
             </p>
           )}
-          {barres && <div className="couleur-graphe"><Barres encre={encre} {...barres} /></div>}
+          {barres && <div className="couleur-graphe"><Barres {...encres} {...barres} /></div>}
           {arc && (
             <div className="couleur-graphe couleur-graphe--arc">
               <Arc parts={arc.parts} total={arc.total} piste="var(--surface)">

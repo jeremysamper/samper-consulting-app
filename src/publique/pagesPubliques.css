@@ -71,32 +71,32 @@
 }
 
 [data-theme="dark"] {
-  --bg: #16181b;
+  --bg: #141619;
   --surface: #212529;
   --zone: #212529;
-  --zone-demi: #1c1f23;
+  --zone-demi: #191c1f;
   --ton-doux: #282d31;
-  --selection: #30363b;
-  --damier: #2a2f34;
+  --selection: #363d43;
+  --damier: #343a40;
   --piste: #2c3136;
-  --text: #dfe2e4;
-  --text2: #aeb5ba;
-  --text3: #9aa2a7;
+  --text: #e6e9eb;
+  --text2: #c6ccd1;
+  --text3: #bbc2c7;
   --accent: #447681;
-  --accent-encre: #98bac2;
+  --accent-encre: #a9cad2;
   --on-accent: #fafcfc;
   --champ-bord: #717a80;
-  --focus-ring: #98bac2;
-  --success-text: #a5ccb2;
-  --success-strong: #76b28c;
-  --danger-text: #ecaea7;
-  --danger-strong: #d68a82;
-  --danger-bg: #3c2826;
-  --info-strong: #8aaad0;
-  --carte-soleil: #282c30;
-  --carte-soleil-texte: #dfe2e4;
-  --carte-ciel: #1d2227;
-  --carte-ciel-texte: #dfe2e4;
+  --focus-ring: #a9cad2;
+  --success-text: #b0d8bd;
+  --success-strong: #86c79e;
+  --danger-text: #f3bbb5;
+  --danger-strong: #f0a59c;
+  --danger-bg: #462c2b;
+  --info-strong: #9bb9dd;
+  --carte-soleil: #423927;
+  --carte-soleil-texte: #e6e9eb;
+  --carte-ciel: #2c3645;
+  --carte-ciel-texte: #e6e9eb;
   --voile: rgba(9, 11, 13, 0.58);
   --sh-lg: 0 16px 40px rgba(0, 0, 0, 0.45);
 }

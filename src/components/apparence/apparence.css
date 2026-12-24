@@ -21,9 +21,9 @@
   }
 
   [data-theme="dark"] :is([data-jouanet-verre], [data-jouanet-verre-fenetre]) {
-    --verre-base: #121417;
-    --verre-fond: #16181b;
-    --verre-base-barre: #16181b;
+    --verre-base: #101214;
+    --verre-fond: #141619;
+    --verre-base-barre: #141619;
   }
   [data-jouanet-verre="contraste"],
   [data-jouanet-verre-fenetre="contraste"] {
@@ -37,8 +37,8 @@
     --verre-base-barre: var(--glass-bg);
   }
   [data-theme="dark"] :is([data-jouanet-verre="contraste"], [data-jouanet-verre-fenetre="contraste"]) {
-    --verre-base: #1a1d20;
-    --verre-base-barre: #1a1d20;
+    --verre-base: #16191c;
+    --verre-base-barre: #16191c;
   }
 
   /* Chaque teinte est un jeton déclaré sur l'élément qui la lit (le voile :
