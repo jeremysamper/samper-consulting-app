@@ -3,18 +3,17 @@ import BoiteEnvoiReservations from './BoiteEnvoiReservations.jsx';
 import ChoixTableReglage from './ChoixTableReglage.jsx';
 import QuestionsEnLigneReglage from './QuestionsEnLigneReglage.jsx';
 import { erreurQuestion } from '../../reservation/questionsEnLigne.js';
-import { Btn, Rangee } from '../../components/ui/index.jsx';
+import { Btn } from '../../components/ui/index.jsx';
 import { Fenetre, st as fst } from '../../components/ui/Fenetres.jsx';
 import { notify } from '../../components/toast/index.js';
-import { formatDateLongue } from '../../utils/dateHelpers.js';
 import { zurichToday } from '../../utils/zurichTime.js';
 import { useReglagesMaison } from '../../hooks/useReglagesMaison.js';
 import { maisonFermee } from '../../utils/reglagesMaison.js';
-import { ouvrirCompte } from '../../services/navigationService.js';
 import Interrupteur, { LigneInterrupteur } from '../roles/Interrupteur.jsx';
 import { ChoixPilules, Ligne, ui } from '../compte/sections/reglagesUi.jsx';
 import { JOURS_SEMAINE_TYPE, PareilPour } from '../compte/sections/semaineType.jsx';
 import { joursFermesEnLigne } from './fermeturesEnLigne.js';
+import DatesExceptionnelles from './DatesExceptionnelles.jsx';
 import {
   COULEUR_DEFAUT, SLUG_OK, codeBouton, codeIntegre, lienGmail, lienMailto, lienReservation, messageWebmaster,
   useParametresEnLigne, versSlug,
@@ -34,7 +33,8 @@ import './reglagesEnLigne.css';
 // La semaine se lit dans un seul tableau : un jour par rangée, un service par
 // colonne, ses heures et ses couverts dans la case. Toucher une case ouvre son
 // réglage, qui se reporte sur d'autres jours. Rien ne part avant
-// « Enregistrer », dans la barre qui apparaît au premier changement.
+// « Enregistrer », dans la barre qui apparaît au premier changement. Seules les
+// dates exceptionnelles s'enregistrent au geste (DatesExceptionnelles.jsx).
 //
 // La capacité compte TOUTES les réservations du service, celles prises au
 // téléphone comprises : c'est le seul chiffre qui évite de surbooker.
@@ -81,11 +81,8 @@ export default function ReglagesTableEnLigne({ etablissement, consultant = false
   const [enCours, setEnCours] = useState(false);
   const [edition, setEdition] = useState(null); // { jour, nom, sid, libelle, defaut }
   const [brunchVoulu, setBrunchVoulu] = useState(false);
-  const [jourFerme, setJourFerme] = useState('');
-  const [serviceFerme, setServiceFerme] = useState('midi');
-  // Jours et périodes de fermeture : Réglages > Horaires et fermetures
-  // seulement (plan 15, lot 2). Ils sont recopiés dans jours_fermes, que lit
-  // la page publique.
+  // Jours et périodes de fermeture de la maison (Réglages > Horaires et
+  // fermetures) : recopiés dans jours_fermes, que lit la page publique.
   const maison = useReglagesMaison(etabId || null);
   const [couleur, setCouleur] = useState(COULEUR_DEFAUT);
   const [qr, setQr] = useState(null);
@@ -186,8 +183,11 @@ export default function ReglagesTableEnLigne({ etablissement, consultant = false
     if (erreurQuestions) { notify(erreurQuestions, 'error'); return; }
     setEnCours(true);
     try {
-      const joursFermes = joursFermesEnLigne(maison.fermetures, joursHerites, aujourdhui);
-      const { error } = await enregistrer({ ...form, joursFermes, enLigneActif: activer });
+      // Les jours de la maison, et ceux fermés à la main que la base porte.
+      const joursFermesDe = (enBase) => joursFermesEnLigne(
+        maison.fermetures, enBase.filter((d) => !maisonFermee(maison.fermetures, d)), aujourdhui,
+      );
+      const { error } = await enregistrer({ ...form, enLigneActif: activer }, joursFermesDe);
       if (error) { notify(error, 'error'); return; }
       notify(activer && !publie ? 'Réservation en ligne ouverte.' : !activer && publie ? 'Réservation en ligne fermée.' : 'Réglages enregistrés.', 'success');
     } finally {
@@ -214,36 +214,25 @@ export default function ReglagesTableEnLigne({ etablissement, consultant = false
     a.remove();
   }
 
-  // Un seul service d'une date se ferme ici ; un jour entier se ferme dans
-  // Horaires et fermetures.
-  function ajouterServiceFerme() {
-    if (!jourFerme || jourFerme < aujourdhui) return;
-    if (form.joursFermes.includes(jourFerme)) { notify('Ce jour est déjà fermé toute la journée.', 'info'); return; }
-    const deja = (form.servicesFermes || {})[jourFerme] || [];
-    set('servicesFermes', {
-      ...(form.servicesFermes || {}),
-      [jourFerme]: SERVICES.map(([sid]) => sid).filter((sid) => sid === serviceFerme || deja.includes(sid)),
-    });
-    setJourFerme('');
+  // Une date exceptionnelle vient d'être enregistrée : le formulaire et son
+  // point de départ la reprennent, sans toucher aux changements en attente.
+  function reprendreDates({ joursFermes, servicesFermes, ouvertures }) {
+    const dates = { joursFermes, servicesFermes, ouvertures };
+    setForm((p) => ({ ...p, ...dates }));
+    setBase((p) => ({ ...p, ...dates }));
   }
 
-  function retirerServiceFerme(date, service) {
-    const fermes = { ...(form.servicesFermes || {}) };
-    const reste = (fermes[date] || []).filter((x) => x !== service);
-    if (reste.length) fermes[date] = reste; else delete fermes[date];
-    set('servicesFermes', fermes);
-  }
-
-  const rangService = (sid) => SERVICES.findIndex(([x]) => x === sid);
-  // Jours fermés posés ici avant le plan 15 : ils restent jusqu'à ce qu'on
-  // les retire. Les jours fermés de la maison n'y figurent pas.
-  const joursHerites = form.joursFermes.filter((d) => d >= aujourdhui && !maisonFermee(maison.fermetures, d));
-  const fermetures = [
-    ...joursHerites.map((d) => ({ date: d, service: null })),
-    ...Object.entries(form.servicesFermes || {}).filter(([d]) => d >= aujourdhui)
-      .flatMap(([d, liste]) => (liste || []).map((service) => ({ date: d, service }))),
-  ].sort((a, b) => a.date.localeCompare(b.date) || rangService(a.service) - rangService(b.service));
-  const libelleService = (sid) => SERVICES.find(([x]) => x === sid)?.[1] || sid;
+  // Les réglages enregistrés, au format de la base : ce que dit la page
+  // publique à cet instant, sans les changements en attente.
+  const enLigne = {
+    horaires: base.horaires,
+    capacite_service: base.capaciteService,
+    capacite_jours: base.capaciteJours,
+    horizon_jours: base.horizonJours,
+    jours_fermes: base.joursFermes,
+    services_fermes: base.servicesFermes,
+    ...(base.ouverturesDispo ? { ouvertures_exceptionnelles: base.ouvertures } : {}),
+  };
 
   return (
     <div role="region" aria-label="Réservation en ligne" data-reglages-resa-en-ligne="">
@@ -300,7 +289,7 @@ export default function ReglagesTableEnLigne({ etablissement, consultant = false
                       <span className="regl-compte"><span>{nom}</span>, <span>{libelle}</span> : </span>
                       {plage ? (
                         <>
-                          <span className="resl-heures">{nombre(plage.de)} <span>à</span> {nombre(plage.a)}</span>
+                          <span className="resl-heures">{nombre(plage.de)} à {nombre(plage.a)}</span>
                           <span className="resl-couverts" data-regle={regle ? '' : undefined}>
                             {couverts > 0
                               ? <>{nombre(couverts)} <span>{couverts > 1 ? 'couverts' : 'couvert'}</span></>
@@ -316,6 +305,12 @@ export default function ReglagesTableEnLigne({ etablissement, consultant = false
           </div>
         </div>
       </section>
+
+      {/* ── Dates qui sortent de la semaine type ── */}
+      <DatesExceptionnelles
+        etabId={etabId} ligne={enLigne} services={SERVICES} avecBrunch={avecBrunch} fermeturesMaison={maison.fermetures}
+        aujourdhui={aujourdhui} existe={existe} onEcrit={reprendreDates}
+      />
 
       {/* ── Couverts ── */}
       <section className="groupe" aria-label="Couverts ouverts en ligne">
@@ -388,38 +383,6 @@ export default function ReglagesTableEnLigne({ etablissement, consultant = false
           {form.questionsDispo !== false && (
             <QuestionsEnLigneReglage questions={form.questionsEnLigne || []} onChange={(v) => set('questionsEnLigne', v)} />
           )}
-        </div>
-      </section>
-
-      {/* ── Services fermés ── */}
-      <section className="groupe" aria-label="Services fermés">
-        <div className="groupe-tete">
-          <h2 className="groupe-titre">Services fermés</h2>
-          <Btn onClick={() => ouvrirCompte('horaires_fermetures')}>Ouvrir Horaires et fermetures</Btn>
-        </div>
-        <p className="phrase" style={{ paddingTop: 0 }}>
-          Pour fermer un midi ou un soir en ligne. Les autres fermetures se règlent dans Horaires et fermetures.
-        </p>
-        {fermetures.length > 0 && (
-          <div className="bandes">
-            {fermetures.map(({ date: d, service }) => (
-              <Rangee
-                key={`${d}|${service || 'jour'}`} brut titre={formatDateLongue(d)}
-                detail={service ? <span>{libelleService(service)}</span> : <span>Toute la journée</span>}
-                geste={(
-                  <Btn onClick={() => (service ? retirerServiceFerme(d, service) : set('joursFermes', form.joursFermes.filter((x) => x !== d)))}>Retirer</Btn>
-                )}
-              />
-            ))}
-          </div>
-        )}
-        <div className="resl-ajout">
-          <input type="date" aria-label="Jour de fermeture" min={aujourdhui} value={jourFerme} onChange={(e) => setJourFerme(e.target.value)} style={{ ...fst.champ, width: 180 }} />
-          <ChoixPilules
-            label="Moment fermé" valeur={serviceFerme} onChange={setServiceFerme}
-            options={services.map(([sid, libelle]) => ({ id: sid, label: libelle }))}
-          />
-          <Btn onClick={ajouterServiceFerme} disabled={!jourFerme}>Ajouter</Btn>
         </div>
       </section>
 

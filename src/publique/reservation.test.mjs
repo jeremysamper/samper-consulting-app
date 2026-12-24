@@ -30,6 +30,11 @@ test('jours proposés : trois semaines, fermés compris', () => {
   assert.equal(etat['2026-12-27'], true); // dimanche : 7 côté serveur
   assert.equal(etat['2026-12-28'], false); // lundi
   assert.equal(joursProposes({ ...infos, horizonJours: 5 }).length, 6);
+  // Dates ouvertes par exception : un lundi, et un jour fermé.
+  const avec = { ...infos, datesOuvertes: ['2026-12-25', '2026-12-28'] };
+  const rouverts = Object.fromEntries(joursProposes(avec).map((j) => [j.iso, j.ouvert]));
+  assert.deepEqual([rouverts['2026-12-25'], rouverts['2026-12-28'], rouverts['2027-01-04']], [true, true, false]);
+  assert.equal(jourSuivant(avec, '2026-12-27'), '2026-12-28');
   assert.deepEqual(joursProposes(null), []);
 });
 

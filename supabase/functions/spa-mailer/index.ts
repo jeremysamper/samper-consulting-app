@@ -117,6 +117,7 @@ import {
 import { appliquerCors } from '../_shared/cors.ts';
 import { ErreurBrevo, envoyerEmail as envoyerEmailBrevo, envoyerSmsGarde } from '../_shared/brevo.ts';
 import { nomPropre } from '../_shared/brevoLogique.js';
+import { SERVICES_TABLE, datesFermees, datesOuvertes, joursOuvertsSemaine, plafondLe, servicesOuvertsLe } from './joursEnLigne.js';
 
 const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -1241,8 +1242,6 @@ async function actionPublique(req: Request, sb: Admin, cfg: Cfg, action: string,
 }
 
 // ── Réservation d'une table en ligne ──────────────────────────────
-const SERVICES_TABLE = ['midi', 'soir', 'brunch'];
-
 type ParamsTable = {
   etablissement_id: string; slug: string; mode: 'demande' | 'auto';
   horaires: Record<string, Record<string, { de?: string; a?: string }>>;
@@ -1252,16 +1251,11 @@ type ParamsTable = {
   capacite_demi_heure: number | null; rythme: Record<string, Record<string, number>> | null;
   capacite_jours: Record<string, Record<string, number>> | null;
   services_fermes: Record<string, string[]> | null;
+  // Ouvertures exceptionnelles (migration 20261224) : absentes d'une base plus ancienne.
+  ouvertures_exceptionnelles?: Record<string, Record<string, { de?: string; a?: string; couverts?: number | null }>> | null;
   // Lot L9 (migration 20261122) : absents d'une base plus ancienne.
   choix_table?: boolean; salles_choix_table?: string[] | null;
 };
-
-// Plafond du service ce jour-là : réglage propre au jour de la semaine, sinon
-// défaut. Même règle que resa_reserver_en_ligne.
-function plafondService(p: ParamsTable, date: string, service: string): number {
-  const propre = (p.capacite_jours || {})[String(isoJour(date))]?.[service];
-  return typeof propre === 'number' ? propre : p.capacite_service;
-}
 
 // Plafond de la demi-heure d'arrivée : réglage propre au service, sinon défaut
 // (null = pas de plafond). Même règle que resa_reserver_en_ligne.
@@ -1287,21 +1281,10 @@ async function lireTableEnLigne(sb: Admin, slug: string) {
   return { p: p as ParamsTable, etab: etab as Etab };
 }
 
-// Services fermés pour cette date seulement (soir privatisé, midi fermé...).
-// Même règle que resa_reserver_en_ligne.
-const servicesFermesLe = (p: ParamsTable, date: string): string[] => {
-  const liste = (p.services_fermes || {})[date];
-  return Array.isArray(liste) ? liste : [];
-};
-
-function servicesDuJour(p: ParamsTable, date: string) {
-  const jour = (p.horaires || {})[String(isoJour(date))] || {};
-  const fermes = servicesFermesLe(p, date);
-  return SERVICES_TABLE.filter((s) => !fermes.includes(s))
-    .filter((s) => HEURE_OK.test(jour[s]?.de || '') && HEURE_OK.test(jour[s]?.a || ''))
-    .map((s) => ({ service: s, de: enMinutes(jour[s].de!), a: enMinutes(jour[s].a!) }))
-    .filter((x) => x.de <= x.a);
-}
+// Services ouverts ce jour-là, en minutes : semaine, fermetures et ouvertures
+// exceptionnelles (joursEnLigne.js). Même règle que resa_reserver_en_ligne.
+const servicesDuJour = (p: ParamsTable, date: string) => servicesOuvertsLe(p, date)
+  .map(({ service, de, a }: { service: string; de: string; a: string }) => ({ service, de: enMinutes(de), a: enMinutes(a) }));
 
 // Heures d'arrivée encore ouvertes pour `couverts` personnes, par service :
 // fenêtre d'arrivée du jour, au-delà du délai minimal, sous la capacité du
@@ -1310,7 +1293,6 @@ function servicesDuJour(p: ParamsTable, date: string) {
 async function creneauxTable(sb: Admin, p: ParamsTable, date: string, couverts: number) {
   const ecart = ecartJours(zurichToday(), date);
   if (ecart < 0 || ecart > p.horizon_jours) return [];
-  if ((p.jours_fermes || []).includes(date)) return [];
   const services = servicesDuJour(p, date);
   if (!services.length) return [];
 
@@ -1325,7 +1307,7 @@ async function creneauxTable(sb: Admin, p: ParamsTable, date: string, couverts: 
   return services.map(({ service, de, a }) => {
     const du = (resas || []).filter((r) => r.service === service);
     const pris = du.reduce((n, r) => n + Number(r.nb_couverts || 0), 0);
-    const complet = pris + couverts > plafondService(p, date, service);
+    const complet = pris + couverts > plafondLe(p, date, service);
     const creneaux: string[] = [];
     if (!complet) {
       for (let t = de; t <= a; t += pas) {
@@ -1486,10 +1468,6 @@ async function actionTablePublique(req: Request, sb: Admin, cfg: Cfg, action: st
   const aujourdhui = zurichToday();
 
   if (action === 'public_table_infos') {
-    const jours = Object.keys(p.horaires || {}).map(Number).filter((j) => {
-      const services = (p.horaires || {})[String(j)] || {};
-      return SERVICES_TABLE.some((s) => HEURE_OK.test(services[s]?.de || '') && HEURE_OK.test(services[s]?.a || ''));
-    });
     return json({
       etablissement: { nom: etab.nom, adresse: etab.adresse || null, tel: etab.tel || null },
       message: p.message_en_ligne || null,
@@ -1499,13 +1477,13 @@ async function actionTablePublique(req: Request, sb: Admin, cfg: Cfg, action: st
       choixTable: p.choix_table === true && (p.salles_choix_table || []).length > 0,
       maxCouverts: p.max_couverts,
       horizonJours: p.horizon_jours,
-      joursOuverts: jours,
+      joursOuverts: joursOuvertsSemaine(p),
       // Une date dont tous les services du jour sont fermés un par un se
       // présente comme un jour fermé.
-      joursFermes: [...new Set([
-        ...(p.jours_fermes || []),
-        ...Object.keys(p.services_fermes || {}).filter((d) => DATE_OK.test(d) && !servicesDuJour(p, d).length),
-      ])].filter((d) => d >= aujourdhui).sort(),
+      joursFermes: datesFermees(p, aujourdhui),
+      // Dates ouvertes par exception : elles se proposent même un jour que la
+      // semaine ferme.
+      datesOuvertes: datesOuvertes(p, aujourdhui),
       aujourdhui,
     });
   }

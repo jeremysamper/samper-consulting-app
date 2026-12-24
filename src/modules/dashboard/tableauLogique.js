@@ -10,6 +10,7 @@ import { absenceDe, absencesDuJour, couvre } from '../../utils/absences.js';
 import { libelleMenuDuGroupe, metaType } from '../groupes/typesGroupe.js';
 import { dureeMinutes } from '../planning/dureeHoraire.js';
 import { creneauDuJour } from '../haccp/HACCP.utils.js';
+import { ouvertureLe } from '../../../supabase/functions/spa-mailer/joursEnLigne.js';
 
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -204,7 +205,8 @@ export const nbAllergies = (g) => (g.allergenesIds || []).length + (g.allergiesN
 // privatisation, service complet), pas forcément le restaurant : un jour ou
 // un service fermé en ligne qui a des couverts se sert quand même. Le jour
 // fermé avec des couverts se dit sans compte à rebours (sans_heure) ; un
-// service fermé en ligne avec des couverts reste dans la liste du jour.
+// service fermé en ligne avec des couverts reste dans la liste du jour. Une
+// ouverture exceptionnelle l'emporte sur les deux, avec ses propres heures.
 export const FIN_SERVICE_APRES_MIN = 90;
 const ORDRE_SERVICES = ['brunch', 'midi', 'soir'];
 
@@ -219,22 +221,22 @@ export function etatDuService({ couverts, couvertsDemain = null, parametres, auj
   const termine = () => etat('termine', { demain: couvertsDemain || { midi: 0, soir: 0, brunch: 0, total: 0 } });
 
   const jourFerme = Boolean(parametres && (parametres.jours_fermes || []).includes(aujourdhui));
-  if (jourFerme && !c.total) return etat('ferme');
+  const exceptions = Object.fromEntries(ORDRE_SERVICES
+    .map((id) => [id, ouvertureLe(parametres?.ouvertures_exceptionnelles, aujourdhui, id)]).filter(([, x]) => x));
+  if (jourFerme && !c.total && !Object.keys(exceptions).length) return etat('ferme');
 
-  const duJour = jourFerme ? null : (parametres?.horaires?.[jourIso(aujourdhui)] || null);
+  const duJour = { ...(jourFerme ? {} : parametres?.horaires?.[jourIso(aujourdhui)]), ...exceptions };
   const fermes = parametres?.services_fermes?.[aujourdhui] || [];
-  const services = duJour
-    ? ORDRE_SERVICES
-      .filter((id) => duJour[id] && enMinutes(duJour[id].de) != null && enMinutes(duJour[id].a) != null
-        && (!fermes.includes(id) || (c[id] || 0) > 0))
-      .map((id) => {
-        const de = enMinutes(duJour[id].de);
-        let a = enMinutes(duJour[id].a);
-        if (a < de) a += 1440;
-        return { id, de, fin: a + FIN_SERVICE_APRES_MIN, heure: enHeure(de) };
-      })
-      .sort((x, y) => x.de - y.de)
-    : [];
+  const services = ORDRE_SERVICES
+    .filter((id) => duJour[id] && enMinutes(duJour[id].de) != null && enMinutes(duJour[id].a) != null
+      && (exceptions[id] || !fermes.includes(id) || (c[id] || 0) > 0))
+    .map((id) => {
+      const de = enMinutes(duJour[id].de);
+      let a = enMinutes(duJour[id].a);
+      if (a < de) a += 1440;
+      return { id, de, fin: a + FIN_SERVICE_APRES_MIN, heure: enHeure(de) };
+    })
+    .sort((x, y) => x.de - y.de);
 
   if (services.length) {
     const s = services.find((x) => maintenant < x.fin);

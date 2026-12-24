@@ -41,17 +41,23 @@
   .resa-tete .resa-actions > .ui-btn:not(.resa-principal) { margin-inline: 0 6px !important; padding-inline: 0 !important; }
 }
 
-/* ── La semaine : un jour par bandeau ─────────────────────────────────────────
-   Une rangée par jour, une case par service (.quadrille, app.css). Dans une
-   case, un cadre par réservation, à la couleur du service (teintesService),
-   dans l'ordre des heures, sur autant de colonnes que la place en tient :
-   l'heure et la tablée en haut, le nom dessous, toujours à la même place. Au
-   téléphone, un bandeau par jour. */
-.quadrille .sem-date, .quadrille .sem-service { padding-block: 18px 20px; }
+/* ── La semaine : une colonne par service ─────────────────────────────────────
+   Une colonne pour les jours, une orange pour le midi, une bleue pour le soir :
+   le ton suit la colonne, un filet sépare deux jours. Les noms des colonnes et
+   le jour qu'on lit restent en vue au défilement. Dans une case, un cadre par
+   réservation, à la couleur du service (teintesService), dans l'ordre des
+   heures, deux de front quand la place le permet : l'heure et la tablée en
+   haut, le nom dessous, toujours à la même place. Au téléphone, un bandeau par
+   jour, puis une bande par service. */
+.sem-colonnes { --noms: calc(var(--t4) * 1.3 + 20px); }
+.sem-noms { position: sticky; top: calc(-1 * var(--haut-page, 0px)); z-index: 3; height: var(--noms); padding-bottom: 0; font-size: var(--t4); }
+.sem-noms > * { background: var(--colonne, var(--zone)); box-shadow: 1px 0 var(--colonne, var(--zone)), inset 0 -2px 0 var(--cadre, var(--border)); color: var(--service, var(--text)); }
+.sem-colonnes .q-case { --a: var(--colonne, var(--zone)); }
+.sem-colonnes .q-rang + .q-rang > .q-case { border-top: 1px solid var(--cadre, var(--border)); }
+.quadrille .sem-jour, .quadrille .sem-service { padding-block: 18px 20px; cursor: pointer; }
 :is(.sem-date, .sem-telephone-tete) .q-jour { font-size: var(--t4); }
 :is(.sem-date, .sem-telephone-tete) .q-jour > span { font-size: var(--t3); }
-.sem-date { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; border: 0; border-radius: 0; color: var(--text2); font: inherit; font-size: var(--t2); line-height: 1.35; text-align: left; cursor: pointer; }
-.sem-service { cursor: pointer; }
+.sem-date { position: sticky; top: calc(var(--noms) + 18px - var(--haut-page, 0px)); display: flex; flex-direction: column; align-items: flex-start; gap: 6px; width: 100%; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--text2); font: inherit; font-size: var(--t2); line-height: 1.35; text-align: left; cursor: pointer; }
 .sem-service, .sem-bloc { container-type: inline-size; }
 .sem-couverts { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; margin-bottom: 10px; color: var(--text2); font-size: var(--t2); font-weight: var(--g1); line-height: 1.2; }
 .sem-couverts > b { margin-right: 6px; color: var(--service, var(--text)); font-size: var(--t4); font-weight: var(--g3); }
@@ -93,12 +99,16 @@
 .sem-resa[data-etat="absent"] .sem-qui > :last-child { text-decoration: line-through; }
 .sem-telephone-tete { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; width: 100%; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--text2); font: inherit; font-size: var(--t2); text-align: left; cursor: pointer; }
 .sem-telephone-tete > :last-child { margin-left: auto; }
-.bandeau .sem-couverts { margin: 14px 0 8px; }
+/* Au téléphone, les colonnes deviennent des bandes de toute la largeur. */
+.bandeaux > .sem-telephone { --ton: var(--zone); }
+.sem-bloc { margin: 10px calc(-1 * var(--debord, 0px)) 0; padding: 12px var(--debord, 0px) 14px; background: var(--colonne); }
+.sem-bloc + .sem-bloc { margin-top: 0; }
+.sem-bloc:last-child { margin-bottom: calc(-1 * var(--pan-haut)); }
 @media (hover: hover) {
   .sem-resa:hover .sem-qui { text-decoration: underline; text-underline-offset: 3px; }
 }
 .sem-resa:focus-visible, .sem-telephone-tete:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 0; }
-.sem-date:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: -4px; }
+.sem-date:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 5px; }
 
 /* ── Un jour : ses réservations service par service ─────────────────────────── */
 .resa-jour::first-letter { text-transform: capitalize; }
@@ -109,7 +119,8 @@
 .resa-un-jour { padding-top: 14px; }
 .resa-jour-etat strong { color: var(--success-text); font-weight: var(--g3); }
 /* Un cadre par réservation, à la couleur du service, deux de front quand la
-   place le permet. */
+   place le permet, sur la teinte de la colonne du même service. */
+.bandes:not(.pdf-render-root *) > .resa-cadres { --bande: var(--colonne, var(--zone)); }
 .resa-cadres { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 8px; padding-block: 12px; }
 .resa-cadres > .resa-ligne { padding: 8px 14px; border: 1px solid var(--cadre); border-radius: var(--r-sm); background: var(--bloc); }
 .resa-cadres > .resa-ligne[data-etat="demande"] { border: 2px dashed var(--warning-strong); }

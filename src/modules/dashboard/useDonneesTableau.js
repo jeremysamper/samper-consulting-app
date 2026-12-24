@@ -83,7 +83,7 @@ export function useDonneesTableau({ etablissementId, aujourdhui, avecHaccp, avec
         // l'en-tête ne donne aucune heure de service.
         parametres: async () => {
           const { data, error } = await supabase.from('reservation_en_ligne_parametres')
-            .select('horaires, jours_fermes, services_fermes')
+            .select('*')
             .eq('etablissement_id', etablissementId).maybeSingle();
           if (error) throw error;
           return data || null;

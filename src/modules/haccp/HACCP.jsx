@@ -1343,7 +1343,7 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
                         valeur={formRel.valeur} onValeur={valeur=>setFormRel({...formRel,valeur})}/>
                       {zone && verdict && (
                         <div style={{marginTop:8,...encadreStyle(verdict.ton === 'ok'?'succes':'erreur'),...encadreTitreStyle(verdict.ton === 'ok'?'succes':'erreur'),fontSize: 'var(--t2)'}}>
-                          {verdict.mot}. <PlageTexte zone={zone} />.
+                          {verdict.mot}. <PlageTexte zone={zone} phrase />.
                         </div>
                       )}
                     </div>

@@ -97,6 +97,15 @@ test('etatDuService : jour fermé, service fermé ce jour', () => {
   assert.equal(etat('10:50', { parametres: { ...PARAMETRES, services_fermes: { [DEMAIN]: ['midi'] } } }).service, 'midi');
 });
 
+test("etatDuService : une ouverture exceptionnelle l'emporte, à ses heures", () => {
+  const vide = { midi: 0, soir: 0, brunch: 0, total: 0 };
+  const ouvertures = { [JOUR]: { soir: { de: '18:00', a: '23:00', couverts: 80 } } };
+  const ferme = etat('10:50', { couverts: vide, parametres: { ...PARAMETRES, jours_fermes: [JOUR], ouvertures_exceptionnelles: ouvertures } });
+  assert.deepEqual([ferme.etat, ferme.service, ferme.heure], ['a_venir', 'soir', '18:00']);
+  const soirFerme = etat('17:00', { couverts: vide, parametres: { ...PARAMETRES, services_fermes: { [JOUR]: ['soir'] }, ouvertures_exceptionnelles: ouvertures } });
+  assert.deepEqual([soirFerme.service, soirFerme.heure], ['soir', '18:00']);
+});
+
 test('etatDuService : fermé en ligne mais avec des couverts (privatisation, groupe)', () => {
   // Jour fermé à la réservation en ligne, 110 couverts : jamais « fermé »,
   // et sans compte à rebours.

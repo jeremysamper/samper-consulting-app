@@ -47,7 +47,7 @@ export async function lireReferentiel(etablissementId) {
     supabase.from('salle_tables').select('id, nom, nb_places, zone, actif').eq('etablissement_id', etablissementId),
     supabase
       .from('reservation_en_ligne_parametres')
-      .select('capacite_service, capacite_jours, horaires, jours_fermes, services_fermes')
+      .select('*')
       .eq('etablissement_id', etablissementId)
       .maybeSingle(),
   ]);

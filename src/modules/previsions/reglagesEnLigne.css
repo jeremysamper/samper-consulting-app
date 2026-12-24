@@ -11,8 +11,11 @@
 .resl-semaine :is(.q-rang, .q-tete) > :last-child { padding-right: var(--debord, 14px); }
 .resl-jour { align-self: stretch; display: flex; align-items: center; color: var(--text); font-size: calc(var(--t2) + 1px); font-weight: var(--g3); }
 .resl-case { display: flex; flex-direction: column; justify-content: center; gap: 1px; min-height: 60px; margin: 0; border: 0; border-radius: 0; color: var(--text); font: inherit; font-size: var(--t2); line-height: 1.4; text-align: left; cursor: pointer; }
-.resl-heures { font-size: calc(var(--t2) + 1px); font-weight: var(--g2); font-variant-numeric: tabular-nums; }
-.resl-heures > span:not([data-no-translate]), .resl-couverts, .resl-ferme { color: var(--text2); font-weight: var(--g1); }
+.resl-heures { font-size: calc(var(--t2) + 1px); font-variant-numeric: tabular-nums; }
+.resl-heures > span { color: var(--text); font-weight: var(--g2); }
+/* Le « à » des heures n'a pas de balise à lui : entre deux heures, le
+   traducteur y lit une plage (« bis »), pas un moment (« um »). */
+.resl-heures, .resl-couverts, .resl-ferme { color: var(--text2); font-weight: var(--g1); }
 /* Un nombre propre à ce jour se lit dans l'encre pleine. */
 .resl-couverts[data-regle] { color: var(--text); }
 .resl-case:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -3px; }
@@ -31,8 +34,11 @@
 .resl-rythme > div > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 10px 12px; }
 .resl-rythme label { display: flex; flex-direction: column; gap: 4px; font-variant-numeric: tabular-nums; }
 
-/* Fermer un service : le jour, le moment, le geste, sur une ligne. */
-.resl-ajout { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; padding-top: 14px; }
+/* Une date exceptionnelle : son état, puis chaque service et ses heures. */
+.lien-geste.resl-renvoi { display: inline; min-height: 0; padding: 0; border: 0; background: transparent; font-family: var(--font); cursor: pointer; }
+.resl-date { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; min-width: 0; }
+.resl-date-service { font-variant-numeric: tabular-nums; }
+.resl-service { color: var(--text); font-size: calc(var(--t2) + 1px); font-weight: var(--g3); }
 
 /* Le lien, son QR code et le code à coller. */
 .resl-adresse { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 460px; }

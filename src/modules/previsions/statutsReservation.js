@@ -79,7 +79,7 @@ export const SERVICE_META = {
 };
 // Les teintes d'un service, posées sur ce qui porte ses réservations
 // (reservations.css : le nom du service, le cadre de chacune).
-export const teintesService = (svc) => ({ '--service': SERVICE_META[svc].couleur, '--bloc': SERVICE_META[svc].bloc, '--cadre': SERVICE_META[svc].bordure });
+export const teintesService = (svc) => ({ '--service': SERVICE_META[svc].couleur, '--colonne': SERVICE_META[svc].fond, '--bloc': SERVICE_META[svc].bloc, '--cadre': SERVICE_META[svc].bordure });
 
 // Le planning de la semaine et le mode service ne connaissent que deux
 // services : le brunch EST le midi du dimanche (décision de Jérémy, 01.10.2026).
