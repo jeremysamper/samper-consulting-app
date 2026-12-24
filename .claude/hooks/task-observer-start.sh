@@ -13,4 +13,7 @@ else
   MSG="Task Observer : avant le premier appel d'outil et avant tout plan, invoque le skill task-observer et exécute son Session Start Protocol, en un seul lot avec un ls du journal (${JOURNAL}). Si le ls échoue, demande l'accès au dossier Documents\\Samper Consulting ; ne crée jamais de second journal."
 fi
 
-jq -n --arg msg "$MSG" '{hookSpecificOutput: {hookEventName: "SessionStart", additionalContext: $msg}}'
+# JSON écrit en bash pur : jq n'est pas installé sur le PC.
+ESC=${MSG//\\/\\\\}
+ESC=${ESC//\"/\\\"}
+printf '{"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": "%s"}}\n' "$ESC"
