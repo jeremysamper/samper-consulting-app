@@ -119,14 +119,16 @@
 .pg-point { flex: none; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 .pg-pose { flex-shrink: 0; box-sizing: border-box; min-width: 0; border-radius: var(--r-sm); cursor: pointer; }
 .pg-pose > .pl-pointe { gap: 0 5px; padding: 3px 6px 5px; font-size: var(--t1); line-height: 1.35; }
-.pg-pose > .pl-pointe > .pl-pointe-heures { font-size: var(--t2); font-weight: var(--g3); }
+.pg-pose > .pl-pointe > .pl-pointe-heures { font-size: min(var(--t2), var(--tient, 100px)); font-weight: var(--g3); }
 .pg-horaire { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; align-content: start; flex-shrink: 0; box-sizing: border-box; width: 100%; padding: 6px 6px 7px; border: 0; border-radius: var(--r-sm); background: var(--bloc, var(--piste)); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .pg-horaire > input { margin: 0 6px 0 0; }
 .pg-horaire[data-service-a-pourvoir] { --bloc: var(--warning-bg); }
 .pg-horaire[data-sans-prevu] { padding-bottom: 0; background: none; }
 .pg-horaire[data-sans-prevu] > .pg-heures { color: var(--text2); font-family: inherit; font-size: var(--t2); white-space: normal; }
-.pg-heures { grid-column: 2; font-family: var(--font-num); font-size: var(--t2); font-weight: var(--g3); line-height: 1.3; white-space: nowrap; }
-@container (min-width: 122px) { .pg-heures { font-size: var(--t3); } }
+/* « 11:00-15:00 » tient toujours dans sa case : la taille suit sa largeur. */
+.pg-pose, .pg-horaire { --tient: calc((100cqi - 12px) / 5.9); }
+.pg-heures { grid-column: 2; font-family: var(--font-num); font-size: min(var(--t2), var(--tient, 100px)); font-weight: var(--g3); line-height: 1.3; white-space: nowrap; }
+@container (min-width: 122px) { .pg-heures { font-size: min(var(--t3), var(--tient, 100px)); } }
 /* Le point d'un horaire changé suit les heures ; dans une case étroite, il se
    range au coin du bloc. La case à cocher
    passe sous les heures tant que la case ne tient pas les deux de front. */
