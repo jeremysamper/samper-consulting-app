@@ -2,14 +2,14 @@ import React from 'react';
 
 // Petits dessins du planning : la semaine en miniature, et les cases que le geste
 // remplit. Ils accompagnent toujours un nom ou une phrase et ne se lisent pas au
-// lecteur d'écran. Couleurs des services de la grille : le midi, le soir, une
-// case libre.
-const MIDI = 'var(--svc-midi-bd)';
-const SOIR = 'var(--svc-soir-bd)';
+// lecteur d'écran. Couleurs des services de la grille (.pl-dessin, planning.css) :
+// le midi, le soir, une case libre.
+const MIDI = 'var(--midi)';
+const SOIR = 'var(--soir)';
 const LIBRE = 'var(--selection)';
 
 const Dessin = ({ largeur, children }) => (
-  <svg width={largeur} height={34} viewBox={`0 0 ${largeur} 31`} aria-hidden="true">{children}</svg>
+  <svg className="pl-dessin" width={largeur} height={34} viewBox={`0 0 ${largeur} 31`} aria-hidden="true">{children}</svg>
 );
 
 // Une semaine de trois lignes. `cases` : une chaîne par ligne, m pour un midi, s

@@ -66,6 +66,10 @@
 /* Les gestes de la grille, derrière le « i » : un dessin et sa phrase. */
 .pl-aide > p { display: flex; align-items: center; gap: 18px; margin: 0; padding: 11px 12px; }
 .pl-aide svg { flex: none; }
+/* Les cases posées d'un dessin, là et dans « Ajouter ». En sombre, le contour d'un
+   service s'éteint à côté d'une case libre : il prend la moitié de son encre. */
+.pl-dessin { --midi: var(--svc-midi-bd); --soir: var(--svc-soir-bd); }
+html[data-theme="dark"] .pl-dessin { --midi: color-mix(in oklab, var(--svc-midi-bd), var(--svc-midi)); --soir: color-mix(in oklab, var(--svc-soir-bd), var(--svc-soir)); }
 
 /* Le mode en cours (.bandeau-geste, app.css) : ce qu'il faut toucher, puis ce
    que l'on fait de ce qui est pris. Au téléphone, la sélection passe au pied de
@@ -167,6 +171,8 @@
 .pg[data-selection] .pg-jour > small { flex-basis: 100%; }
 .pg[data-selection] .pg-jour[data-aujourdhui] > span { margin-bottom: -2px; }
 .pg[data-selection] input { flex: none; width: 18px; height: 18px; accent-color: var(--accent); cursor: inherit; }
+/* Prise en partie : en sombre, Chrome peint ce trait presque noir. */
+.pg[data-selection] input:indeterminate { color-scheme: light; }
 .pg[data-selection] :is(.pg-nom, .pg-jour, .pg-groupe) input { margin: 1px 0; }
 .pg[data-selection] .pg-horaire > input { margin-right: 4px; }
 @media (hover: hover) {
