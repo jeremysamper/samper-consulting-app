@@ -71,6 +71,16 @@
 .haccp-geste:not(.pdf-render-root *) { flex: 0 0 auto !important; min-width: 44px; margin: 0 !important; padding: 8px 0 !important; border-color: transparent !important; background: transparent !important; color: var(--lien) !important; font-weight: var(--g3) !important; }
 .haccp-gestes:not(.pdf-render-root *) > button[data-controle-fait] { color: var(--success-text) !important; }
 
+/* ── Champ de température : le bouton « - » dans le champ, à gauche du chiffre
+   (ChampTemperature.jsx). Le retrait du champ passe devant celui que l'écran
+   écrit en ligne. ─────────────────────────────────────────────────────────── */
+.haccp-temperature { position: relative; display: block; min-width: 0; }
+.haccp-temperature[data-signe] > input { padding-left: 50px !important; padding-right: 6px !important; }
+.haccp-temperature > input[data-moins]::placeholder { color: var(--text); opacity: 1; }
+.haccp-moins { position: absolute; inset: 0 auto 0 0; display: grid; place-items: center; width: 44px; padding: 0; border: 1px solid var(--champ-bord); border-radius: var(--r) 0 0 var(--r); background: var(--piste); color: var(--text); cursor: pointer; }
+.haccp-moins[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.haccp-moins:disabled { opacity: 0.65; cursor: default; }
+
 /* ── Relevé guidé : le nom à gauche, le chiffre à droite, aux trois postes. Dès
    760 px, deux appareils de front, un ton par rangée : le champ reste près de
    son nom, et cinq frigos tiennent dans l'écran. ──────────────────────────── */
@@ -85,11 +95,13 @@
 .hr-saisie { display: flex; align-items: center; gap: 6px; }
 .hr-saisie > .picto { flex: none; margin-right: -11px; }
 .hr-ecran .hr-champ { width: 128px; height: 56px; padding: 0 10px; border: 1px solid var(--champ-bord); border-radius: var(--r); background: var(--surface); color: var(--text); font-family: var(--font-num); font-size: var(--t6) !important; font-weight: var(--g-chiffre); text-align: center; box-sizing: border-box; }
+.hr-ecran [data-signe] > .hr-champ { width: 152px; }
 .hr-ecran .hr-champ[data-hors-plage] { border-color: var(--danger-strong) !important; color: var(--danger-text); }
 .hr-unite { width: 26px; color: var(--text2); font-size: var(--t3); }
 .hr-suite { grid-column: 1 / -1; }
 @container hreleve (max-width: 559.98px) {
   .hr-ecran .hr-champ { width: 88px; padding: 0 4px; font-size: var(--t5) !important; }
+  .hr-ecran [data-signe] > .hr-champ { width: 126px; }
   .hr-ligne { column-gap: 10px; }
   .hr-saisie { gap: 4px; }
   .hr-unite { width: 22px; font-size: var(--t2); }

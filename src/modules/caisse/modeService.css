@@ -18,6 +18,7 @@
 .jouanet-service .service-en-tete[data-masque]:not(:focus-within) { opacity:0; transform:translateY(-115%); }
 .jouanet-service .service-en-tete[data-masque]:not(:focus-within) button { pointer-events:none; }
 .jouanet-service .service-marque { display:flex;align-items:center;gap:8px;font-size:17px;font-weight:600; }
+.jouanet-service .sc-signe-beta { margin-inline-start:-4px; color:var(--text2); }
 .jouanet-service .service-en-tete button { pointer-events:auto; display:grid; place-items:center; width:44px; height:44px; border:0; border-radius:10px; background:transparent; color:inherit; }
 .jouanet-service .service-ecran { box-sizing:border-box; height:100%; overflow:auto; overscroll-behavior:contain; padding:calc(var(--service-head-h) + 3px) max(12px, env(safe-area-inset-right)) var(--service-dock-clear) max(12px, env(safe-area-inset-left)); scrollbar-width:none; }
 .jouanet-service .service-ecran::-webkit-scrollbar { display:none; }

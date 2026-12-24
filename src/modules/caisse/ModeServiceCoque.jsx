@@ -1,6 +1,7 @@
 import React from 'react';
 import { CalendarDays, ClipboardList, LayoutGrid, NotebookText, X } from 'lucide-react';
 import SamperMark from '../../components/brand/SamperMark.jsx';
+import SigneBeta from '../../components/brand/SigneBeta.jsx';
 import './modeService.css';
 
 const ONGLETS = [
@@ -44,7 +45,7 @@ export default function ModeServiceCoque({ actif, onChanger, onQuitter, auxiliai
   return (
     <section className="jouanet-service" aria-label="Mode Service mobile">
       <header className="service-en-tete" data-masque={masque || undefined}>
-        <span className="service-marque" data-no-translate=""><SamperMark size={26} title={null} /><span>Jouanet</span></span>
+        <span className="service-marque" data-no-translate=""><SamperMark size={26} title={null} /><span>Jouanet</span><SigneBeta /></span>
         <button type="button" ref={fermer} aria-label="Retour à l’accueil" onClick={onQuitter}><X size={22} aria-hidden="true" /></button>
       </header>
       <div className="service-ecran" ref={ecran} onScrollCapture={lireDefilement}>

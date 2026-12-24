@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   RETARD_TOURNEE_MIN, etatDuJour, etatTournees, plageEnClair, verdictReleve, actionsProposees,
-  commentaireActions, etatControle, compteControles,
+  commentaireActions, etatControle, compteControles, peutEtreNegatif, basculerSigne,
 } from './haccpJour.js';
 
 const TODAY = '2026-10-30';
@@ -257,6 +257,22 @@ test('mêmes tournées en retard que le tableau de bord', async () => {
     }).filter(i => i.icone === 'haccp').map(i => i.titre.match(/\d\d:\d\d/)[0]).sort();
     assert.deepEqual(cote, tableau, `relevés ${releves[0]?.heure || 'aucun'}, contrôle à ${maintenant}`);
   }
+});
+
+test('peutEtreNegatif : froid et zone sur mesure, jamais un appareil chaud ni une autre unité', () => {
+  assert.deepEqual(ZONES.filter(peutEtreNegatif).map(z => z.id), ['z1', 'z2', 'z3', 'z4', 'z5', 'z6']);
+  assert.equal(peutEtreNegatif(zone('p', 'Cave', 'custom', 12, null, null)), true);
+  assert.equal(peutEtreNegatif(zone('p', 'Hygrométrie', 'custom', 60, 40, 70, true, '%')), false);
+  // Congélateur rangé par erreur en « Chaud » : ses réglages parlent pour lui.
+  assert.equal(peutEtreNegatif(zone('p', 'Congélateur', 'chaud', '-18', null, null)), true);
+});
+
+test('basculerSigne : met puis enlève le moins, le chiffre reste le même', () => {
+  assert.equal(basculerSigne('18'), '-18');
+  assert.equal(basculerSigne('-18.5'), '18.5');
+  assert.equal(basculerSigne(4), '-4');
+  assert.equal(verdictReleve(ZONES[1], '18').mot, 'Trop chaud');
+  assert.equal(verdictReleve(ZONES[1], basculerSigne('18')).ton, 'ok');
 });
 
 test('joursEntre : jours de calendrier, passage à l\'heure d\'hiver compris', async () => {

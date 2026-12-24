@@ -1,6 +1,7 @@
 import React from 'react';
 import { Check, ChevronDown, ChevronUp, ChevronsUpDown, PanelLeftClose, PanelLeftOpen, Settings, Store, X } from 'lucide-react';
 import SamperMark from '../brand/SamperMark.jsx';
+import SigneBeta from '../brand/SigneBeta.jsx';
 import NavBadge from './NavBadge.jsx';
 import { getModuleIcon } from '../../modules/moduleIcons.js';
 import { ENTREE_SIGNALEMENTS } from '../../modules/moduleConfig.js';
@@ -190,6 +191,7 @@ export default function BarreEspaces({
           <button type="button" className="sc-barre-logo" onClick={aller(pageLogo)} aria-label="Accueil" title="Accueil" aria-current={page === pageLogo ? 'page' : undefined}>
             <SamperMark size={34} background="none" scale={1.2} color="var(--barre-actif-texte)" title={null} />
             <span className="sc-barre-texte sc-barre-marque" data-no-translate="" aria-hidden="true">Jouanet</span>
+            <SigneBeta />
           </button>
           {tiroir ? (
             <button type="button" className="sc-barre-repli" onClick={(e) => { e.stopPropagation(); onFermer(); }} aria-label="Fermer le menu" title="Fermer le menu">

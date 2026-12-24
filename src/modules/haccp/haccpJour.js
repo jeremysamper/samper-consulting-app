@@ -132,6 +132,20 @@ export function plageEnClair(zone) {
 // Types de zone dont on attend du chaud : en dessous, « Pas assez chaud ».
 const TYPES_CHAUDS = new Set(['chaud', 'four', 'friture', 'hygiene']);
 
+// La zone peut-elle se relever sous zéro ? Une température, sauf sur un
+// appareil chaud ; toujours si un de ses réglages est déjà négatif.
+export function peutEtreNegatif(zone) {
+  if ([zone?.cible, zone?.min, zone?.max].some(v => parseHaccpNumber(v) < 0)) return true;
+  const unite = String(zone?.unite || '°C').trim();
+  return (unite === '°C' || unite === '°F') && !TYPES_CHAUDS.has(zone?.type);
+}
+
+// Met ou enlève le « - » devant un chiffre tapé.
+export function basculerSigne(texte) {
+  const t = String(texte ?? '');
+  return t.startsWith('-') ? t.slice(1) : `-${t}`;
+}
+
 // Verdict d'un chiffre en mots : { ton: 'ok' | 'danger', mot, sens: 'haut' | 'bas' | null },
 // null si le chiffre n'est pas lisible. Conformité par isReleveConforme.
 export function verdictReleve(zone, valeur) {

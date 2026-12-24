@@ -8,6 +8,7 @@ import { pdfUtils } from '../../services/pdf.js';
 import { CRENEAUX_PRESETS, CTRL_TYPES, ECRANS_HACCP, INITIAL_CONTROLS, INITIAL_CTRL_TPL, INITIAL_RELEVES, INITIAL_ZONES, ZONE_TYPES } from './HACCP.constants.js';
 import { CreneauForm, CtrlForm, ZoneForm } from './ZoneForms.jsx';
 import ZoneTile from './ZoneTile.jsx';
+import ChampTemperature from './ChampTemperature.jsx';
 import { hs } from './HACCP.styles.js';
 import { creneauDuJour, isReleveConforme, parseHaccpNumber, trierCreneaux } from './HACCP.utils.js';
 import { commentaireActions, compteControles, etatDuJour, verdictReleve } from './haccpJour.js';
@@ -1337,9 +1338,9 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
                   return (
                     <div style={hs.field}>
                       <label style={hs.fLabel}>Valeur mesurée * (<N>{zone?.unite}</N>)</label>
-                      <input type="number" step="0.1" style={{...hs.fInput,fontSize: 'var(--t4)',minHeight:52}}
+                      <ChampTemperature zone={zone} step="0.1" style={{...hs.fInput,fontSize: 'var(--t4)',minHeight:52}}
                         placeholder={zone?.cible != null ? String(zone.cible) : ''}
-                        value={formRel.valeur} onChange={e=>setFormRel({...formRel,valeur:e.target.value})}/>
+                        valeur={formRel.valeur} onValeur={valeur=>setFormRel({...formRel,valeur})}/>
                       {zone && verdict && (
                         <div style={{marginTop:8,...encadreStyle(verdict.ton === 'ok'?'succes':'erreur'),...encadreTitreStyle(verdict.ton === 'ok'?'succes':'erreur'),fontSize: 'var(--t2)'}}>
                           {verdict.mot}. <PlageTexte zone={zone} />.
