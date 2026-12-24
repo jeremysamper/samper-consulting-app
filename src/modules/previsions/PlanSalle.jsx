@@ -226,7 +226,7 @@ function BoutonPicto({ label, onClick, disabled = false, children }) {
 }
 
 export default function PlanSalle({
-  etablissementId, date, resas, canEdit = false, onOpenResa,
+  etablissementId, date, resas, canEdit = false, onOpenResa, onOuvrirGroupe = null,
   // Relecture des résas en échec côté VueJour : un seul bandeau en vue plan,
   // qui relit les deux (les résas placées viennent de VueJour).
   resasNonActualisees = false, onRelireResas,
@@ -2730,6 +2730,7 @@ export default function PlanSalle({
           onReserver={() => { reservePoseeRef.current = false; setReserverSur(tableOuverte); }}
           onAssigner={(resa) => assignerIci(resa, tableOuverte)}
           onOpenResa={onOpenResa}
+          onOuvrirGroupe={onOuvrirGroupe}
           onStatut={onStatut}
           onLiberer={(resa) => liberer(resa, tableOuverte)}
           onSeparer={() => separer(tableOuverte)}
