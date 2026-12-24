@@ -4,7 +4,6 @@ import { notify } from '../../components/toast/index.js';
 import { Btn } from '../../components/ui/index.jsx';
 import { Fenetre } from '../../components/ui/Fenetres.jsx';
 import { useReservations } from '../../hooks/useReservations.js';
-import { ouvrirGroupe } from '../../services/navigationService.js';
 import { formatDateLongue } from '../../utils/dateHelpers.js';
 import { libelleTagAllergene } from '../../utils/allergenes.js';
 import { LigneInterrupteur } from '../roles/Interrupteur.jsx';
@@ -33,11 +32,12 @@ function Ligne({ libelle, ton, children }) {
 }
 
 export default function ReservationDetailModal({
-  resa, onClose, onResaUpdated, onEdit, onStatut, onTraiter, canEdit = true,
+  resa, onClose, onResaUpdated, onEdit, onStatut, onTraiter, onOuvrirGroupe = null, canEdit = true,
 }) {
   const demande = resa.statut === 'demande';
   // Réservation tenue à jour par un groupe du module Groupes : date, couverts,
-  // nom et annulation se changent là-bas, la base réécrirait ici.
+  // nom et annulation se changent là-bas, la base réécrirait ici. onOuvrirGroupe
+  // est absent quand la personne n'a pas accès à Groupes.
   const groupeLie = Boolean(resa.groupe_evenement_id);
   const reservations  = useReservations(resa.etablissement_id);
   const [showConfirm, setShowConfirm] = useState(false);
@@ -126,8 +126,10 @@ export default function ReservationDetailModal({
         <Btn variant="danger" disabled={deleting} onClick={handleDelete}>{deleting ? 'Annulation…' : 'Annuler la réservation'}</Btn>
       </>
     );
-  } else if (canEdit && groupeLie) {
-    pied = <Btn variant="primary" onClick={() => { onClose?.(); ouvrirGroupe(resa.groupe_evenement_id, resa.date_service); }}>Modifier dans Groupes</Btn>;
+  } else if (groupeLie) {
+    // Aussi pour qui ne fait que consulter les réservations : le raccourci
+    // dépend de l'accès à Groupes, pas du droit de modifier ici.
+    pied = onOuvrirGroupe ? <Btn variant="primary" onClick={() => { onClose?.(); onOuvrirGroupe(resa); }}>Ouvrir le groupe</Btn> : null;
   } else if (canEdit) {
     // « Annuler » et non « Supprimer » : l'action passe le statut à 'annule', la
     // ligne reste en base pour l'historique et le prévisionnel se recalcule.

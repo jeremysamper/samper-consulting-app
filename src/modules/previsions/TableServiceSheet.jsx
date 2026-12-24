@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { CalendarPlus, ClipboardList, RotateCw, Undo2, Ungroup, UserPlus } from 'lucide-react';
+import { Fragment, useState } from 'react';
+import { CalendarPlus, ClipboardList, RotateCw, Undo2, Ungroup, UserPlus, Users } from 'lucide-react';
 import { useBackLayer } from '../../hooks/useBackLayer.js';
 import { Btn, Rangee } from '../../components/ui/index.jsx';
 import ChampRecherche from '../../components/ui/ChampRecherche.jsx';
@@ -26,7 +26,8 @@ import './reservations.css';
 // Au-dessus, les clients déjà à cette table, avec leurs gestes du service
 // (arrivé, parti, libérer la table). Une tablée rapprochée (tables fusionnées)
 // s'ouvre comme une seule table, sous le numéro choisi parmi les siens
-// (« Numéro de la tablée ») : c'est lui qu'on annonce au passe.
+// (« Numéro de la tablée ») : c'est lui qu'on annonce au passe. Une réservation
+// de groupe porte dessous « Ouvrir le groupe », pour qui a accès à Groupes.
 //
 // En mode « Déplacer des tables », la même fiche ne propose que les gestes sur
 // la table elle-même : la séparer de sa tablée, la remettre à sa place.
@@ -50,7 +51,7 @@ export default function TableServiceSheet({
   places, occupants = [], resasService = [], tablesParResa,
   canEdit, ajuster = false, groupe = false, deplacee = false, verticale = false,
   onClose, onPassage, onReserver, onAssigner, onOpenResa, onStatut, onLiberer,
-  onSeparer, onRemettre, onTourner,
+  onSeparer, onRemettre, onTourner, onOuvrirGroupe = null,
 }) {
   const [etape, setEtape]         = useState('menu');   // menu | passage | assigner
   const [nombre, setNombre]       = useState(2);
@@ -176,17 +177,22 @@ export default function TableServiceSheet({
           <Rubrique titre="Réservations de la table">
             <div className="bandes">
               {occupants.map((r) => (
-                <Rangee
-                  key={r.id} titre={nom(r)} onClick={puisFermer(() => onOpenResa?.(r))}
-                  detail={<><N>{(r.heure_arrivee || '').slice(0, 5)}</N>, <span>{metaStatut(r.statut || 'confirme').label}</span></>}
-                  geste={canEdit ? (
-                    <>
-                      {onStatut && (r.statut === 'confirme' || r.statut === 'demande') && <Btn variant="success" onClick={() => onStatut(r, 'arrive')}>Arrivé</Btn>}
-                      {onStatut && r.statut === 'arrive' && <Btn onClick={() => onStatut(r, 'parti')}>Parti</Btn>}
-                      <Btn variant="danger" onClick={puisFermer(() => onLiberer(r))}>Libérer</Btn>
-                    </>
-                  ) : null}
-                />
+                <Fragment key={r.id}>
+                  <Rangee
+                    titre={nom(r)} onClick={puisFermer(() => onOpenResa?.(r))}
+                    detail={<><N>{(r.heure_arrivee || '').slice(0, 5)}</N>, <span>{metaStatut(r.statut || 'confirme').label}</span></>}
+                    geste={canEdit ? (
+                      <>
+                        {onStatut && (r.statut === 'confirme' || r.statut === 'demande') && <Btn variant="success" onClick={() => onStatut(r, 'arrive')}>Arrivé</Btn>}
+                        {onStatut && r.statut === 'arrive' && <Btn onClick={() => onStatut(r, 'parti')}>Parti</Btn>}
+                        <Btn variant="danger" onClick={puisFermer(() => onLiberer(r))}>Libérer</Btn>
+                      </>
+                    ) : null}
+                  />
+                  {r.groupe_evenement_id && onOuvrirGroupe && (
+                    <Rangee avant={picto(Users)} titre="Ouvrir le groupe" onClick={puisFermer(() => onOuvrirGroupe(r))} />
+                  )}
+                </Fragment>
               ))}
             </div>
           </Rubrique>
