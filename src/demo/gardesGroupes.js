@@ -1,25 +1,28 @@
 // Déclencheur groupe_evenements_avant_maj imité par la démo
 // (src/demo/fauxSupabase.js). Reflet de la fonction en base, migrations
-// 20261028_groupes_droit_modifier et 20261202_groupes_menu_personnalise :
+// 20261028_groupes_droit_modifier, 20261202_groupes_menu_personnalise et
+// 20261224_groupes_deroule :
 // changer le contenu d'un groupe demande le droit Modifier des groupes, ce que
 // la brigade doit relire repasse le groupe à « à lire », et l'état est
 // horodaté par le serveur, jamais par l'appareil.
 import { memeJson } from './gardesDevis.js';
 
-// Tout ce qui n'est pas l'état de préparation (contenu_change, 16 colonnes).
+// Tout ce qui n'est pas l'état de préparation (contenu_change, 19 colonnes).
 export const COLONNES_CONTENU = [
   'date_evenement', 'heure', 'type_groupe', 'menu_numero', 'nom',
   'contact', 'nb_pax', 'allergenes_ids', 'allergies_note',
   'modifications', 'commentaires', 'annule',
   'choix', 'nb_vegetariens', 'nb_enfants', 'menu_personnalise',
+  'occasion', 'menu_type', 'deroule',
 ];
 
-// Ce que la brigade doit relire (a_relire, 13 colonnes). Le nom et le contact
+// Ce que la brigade doit relire (a_relire, 16 colonnes). Le nom et le contact
 // du client n'en font pas partie ; le menu ajusté au devis, si.
 export const COLONNES_A_RELIRE = [
   'date_evenement', 'heure', 'type_groupe', 'menu_numero', 'nb_pax',
   'allergenes_ids', 'allergies_note', 'modifications', 'commentaires',
   'choix', 'nb_vegetariens', 'nb_enfants', 'menu_personnalise',
+  'occasion', 'menu_type', 'deroule',
 ];
 
 // Rôles par défaut de l'appel user_peut_gerer('groupes', ...) du déclencheur.

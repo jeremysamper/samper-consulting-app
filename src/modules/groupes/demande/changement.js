@@ -10,8 +10,10 @@
 
 import { sortAllergenes } from '../../../utils/allergenes.js';
 import { zurichAjouterJours } from '../../../utils/zurichTime.js';
+import { accorder, deplacerRepas, derouleEcrit } from '../deroule.js';
 import { choixEstVide, convives, normaliserChoix, rubriquesDuChoix, selectionRubrique } from '../choixMenu.js';
 import { menuEffectif } from '../devis/menuPersonnalise.js';
+import { motMenu, typeMenu } from '../typesGroupe.js';
 import { cleTelephone, contactDe, contactDuGroupe, finDuSejour, langueNotee, nouvelleDemande } from './demande.js';
 import { joursDe } from './disponibilite.js';
 
@@ -55,6 +57,7 @@ export function brouillonDe(groupe, jours = 1) {
     heure: texte(groupe.heure).slice(0, 5), nbMin: groupe.nbPax, nbMax: groupe.nbPax,
     enfants: enNombre(groupe.nbEnfants), vegetariens: enNombre(groupe.nbVegetariens),
     nom: groupe.nom || '', telephone, email, langue: langueNotee(groupe.commentaires), menuNumero: groupe.menuNumero || null,
+    occasion: groupe.occasion || '', menuType: groupe.menuType || null, deroule: groupe.deroule || [],
     allergenesIds: sortAllergenes(groupe.allergenesIds || []), allergiesNote: groupe.allergiesNote || '',
     brigade: sansRang(groupe.commentaires), modifications: groupe.modifications || '',
   };
@@ -95,7 +98,13 @@ export function lireDansLeBrouillon(d, lu, groupe, jours = 1) {
   Object.entries(CHAMPS).forEach(([dit, champ]) => {
     if (!tenues.has(champ)) suite[champ] = lu[dit] ?? depart[champ];
   });
-  ['type', 'nom', 'modifications'].forEach((champ) => { if (!tenues.has(champ)) suite[champ] = depart[champ]; });
+  ['type', 'occasion', 'nom', 'modifications'].forEach((champ) => { if (!tenues.has(champ)) suite[champ] = depart[champ]; });
+  // Un menu dit dans la note est l'un de ceux du type que le groupe a déjà.
+  if (!tenues.has('menuNumero')) suite.menuType = depart.menuType;
+  // Le repas suit l'heure du groupe, et l'heure du groupe son repas corrigé.
+  const tenu = tenues.has('deroule');
+  if (tenu && !tenues.has('heure') && !lu.heure) suite.heure = d.heureDuDeroule ?? depart.heure;
+  suite.deroule = deplacerRepas(tenu ? d.deroule : depart.deroule, tenu ? d.heure : depart.heure, suite.heure, suite.type);
   suite.nbMin = suite.nbMax;
   if (!tenues.has('brigade')) suite.brigade = aLaSuite(depart.brigade, lu.reste || []);
   return suite;
@@ -103,7 +112,9 @@ export function lireDansLeBrouillon(d, lu, groupe, jours = 1) {
 
 // Une case remplie à la main.
 export function corriger(d, champs) {
-  const suite = { ...d, ...champs, mains: [...new Set([...d.mains, ...Object.keys(champs)])] };
+  const poses = accorder(d, champs);
+  const suite = { ...d, ...poses, mains: [...new Set([...d.mains, ...Object.keys(champs)])] };
+  if ('deroule' in champs) suite.heureDuDeroule = suite.heure;
   if ('nbMax' in champs) suite.nbMin = suite.nbMax;
   if ('dates' in champs) suite.periode = null;
   return suite;
@@ -119,20 +130,24 @@ export function reprendreSaisie(groupe, demande, jours = 1) {
     dates: demande.dates.length === 1 ? [{ date: seule.date, fin: seule.fin || finDuSejour(seule.date, jours), jourDit: null }] : null,
     heure: demande.heure, nbMax: demande.nbMax, enfants: demande.enfants, vegetariens: demande.vegetariens,
     telephone: demande.telephone, email: demande.email, allergenesIds: demande.allergenesIds, allergiesNote: demande.allergiesNote,
+    deroule: demande.deroule || [],
   };
   const remplies = Object.entries(cases).filter(([champ, v]) => demande.mains.includes(champ === 'nbMax' ? 'nb' : champ) && v !== null && v !== '' && v?.length !== 0);
   return remplies.length ? corriger(d, Object.fromEntries(remplies)) : d;
 }
 
 // Tout le séjour, ou un seul de ses jours : la saisie passe de l'un à l'autre. La
-// date et les notes de chaque jour lui restent propres.
-export function changerDeJours(groupe, d, jours) {
+// date et les notes de chaque jour lui restent propres, et son déroulé quand il
+// n'est pas celui du groupe d'avant.
+export function changerDeJours(groupe, d, jours, avant = groupe) {
   const suite = { ...brouillonDe(groupe, jours), note: d.note };
-  const champs = d.mains.filter((c) => !['dates', 'brigade', 'modifications'].includes(c));
+  const propres = ['dates', 'brigade', 'modifications', ...(memeDeroule(avant.deroule, groupe.deroule) ? [] : ['deroule'])];
+  const champs = d.mains.filter((c) => !propres.includes(c));
   return champs.length ? corriger(suite, Object.fromEntries(champs.map((c) => [c, d[c]]))) : suite;
 }
 
 // ── Ce qui change ──────────────────────────────────────────────────────────
+const memeDeroule = (a, b) => JSON.stringify(derouleEcrit(a)) === JSON.stringify(derouleEcrit(b));
 const memes = (a, b) => JSON.stringify([...(a || [])].sort()) === JSON.stringify([...(b || [])].sort());
 
 // Le numéro écrit autrement est le même numéro.
@@ -154,7 +169,9 @@ export function differences(d, groupe, jours = 1) {
   comparer('enfants', a.enfants || 0, d.enfants || 0);
   comparer('vegetariens', a.vegetariens || 0, d.vegetariens || 0);
   comparer('type', a.type, d.type);
-  comparer('menu', a.menuNumero, d.menuNumero || null);
+  comparer('occasion', texte(a.occasion), texte(d.occasion));
+  comparer('menu', motMenu(groupe), motMenu(enGroupe(d)), !menuChange(d, groupe));
+  comparer('deroule', a.deroule, d.deroule, memeDeroule(a.deroule, d.deroule));
   comparer('nom', texte(a.nom), texte(d.nom));
   if (contactChange(d, a)) liste.push({ champ: 'contact', avant: contactDe(a), apres: contactDe(d) });
   comparer('allergies', a.allergiesNote, d.allergiesNote, memes(a.allergenesIds, d.allergenesIds) && texte(a.allergiesNote) === texte(d.allergiesNote));
@@ -164,14 +181,18 @@ export function differences(d, groupe, jours = 1) {
 }
 
 // Le même changement sur un autre jour du séjour, posé à sa date. Ses notes et
-// ses modifications de menu lui restent propres.
+// ses modifications de menu lui restent propres, comme son déroulé dès qu'il
+// n'est pas celui des autres jours.
 const PARTAGES = {
-  heure: ['heure'], nombre: ['nbMin', 'nbMax'], enfants: ['enfants'], vegetariens: ['vegetariens'], type: ['type'], menu: ['menuNumero'],
+  heure: ['heure'], nombre: ['nbMin', 'nbMax'], enfants: ['enfants'], vegetariens: ['vegetariens'], type: ['type'], occasion: ['occasion'], menu: ['menuNumero', 'menuType'], deroule: ['deroule'],
   nom: ['nom'], contact: ['telephone', 'email'], allergies: ['allergenesIds', 'allergiesNote'],
 };
 export function memeChangement(d, groupe, autre, date) {
   const suite = { ...brouillonDe(autre), dates: [{ date, fin: null, jourDit: null }] };
-  differences(d, groupe).forEach(({ champ }) => (PARTAGES[champ] || []).forEach((c) => { suite[c] = d[c]; }));
+  const changes = differences(d, groupe).map((x) => x.champ);
+  const lePropre = !memeDeroule(autre.deroule, groupe.deroule);
+  changes.filter((champ) => champ !== 'deroule' || !lePropre).forEach((champ) => (PARTAGES[champ] || []).forEach((c) => { suite[c] = d[c]; }));
+  if (lePropre && changes.includes('heure')) suite.deroule = deplacerRepas(suite.deroule, texte(autre.heure).slice(0, 5), suite.heure, suite.type);
   return suite;
 }
 
@@ -193,16 +214,17 @@ export function effets(d, groupe, { menu = null, complements = null, menus = [],
   const change = new Set(differences(d, groupe, jours).map((x) => x.champ));
   if (!change.size) return [];
   const liste = [];
-  const autreMenu = change.has('menu') || change.has('type');
+  const autreMenu = menuChange(d, groupe);
+  const typeGroupe = typeMenu(enGroupe(d));
   const date = d.dates.length === 1 ? d.dates[0].date : groupe.dateEvenement;
   if (groupe.menuPersonnalise && autreMenu) liste.push({ id: 'ajuste', devis: groupe.menuPersonnalise.devisNumero || '' });
   if (!choixEstVide(groupe.choix)) {
     if (autreMenu) liste.push({ id: 'choix' });
     else {
       const choix = normaliserChoix(groupe.choix);
-      const rubriques = rubriquesDuChoix({ menu, complements, typeGroupe: d.type, dateISO: date });
+      const rubriques = rubriquesDuChoix({ menu, complements, typeGroupe, dateISO: date });
       if (change.has('date')) {
-        const avant = new Set(rubriquesDuChoix({ menu, complements, typeGroupe: d.type, dateISO: groupe.dateEvenement })
+        const avant = new Set(rubriquesDuChoix({ menu, complements, typeGroupe, dateISO: groupe.dateEvenement })
           .flatMap((r) => selectionRubrique(r, choix, menus)).filter((s) => !s.horsSaison).map((s) => s.cle));
         // Une rubrique sans aucun plat ce jour-là a disparu de la liste.
         const servis = new Set(rubriques.flatMap((r) => selectionRubrique(r, choix, menus)).filter((s) => !s.horsSaison).map((s) => s.cle));
@@ -267,7 +289,8 @@ export function aRevoir(entraine, ecrit, tables = []) {
 }
 
 // ── Vers la base ───────────────────────────────────────────────────────────
-const menuChange = (d, groupe) => (d.menuNumero || null) !== (groupe.menuNumero || null) || d.type !== groupe.typeGroupe;
+const enGroupe = (d) => ({ typeGroupe: d.type, menuNumero: d.menuNumero || null, menuType: d.menuType || null });
+const menuChange = (d, groupe) => (d.menuNumero || null) !== (groupe.menuNumero || null) || typeMenu(enGroupe(d)) !== typeMenu(groupe);
 
 // Un contact écrit en toutes lettres (« Mme Dupont, 079… ») garde ses mots : seuls
 // le numéro et l'adresse y changent.
@@ -287,6 +310,7 @@ export function contenuDuChangement(d, groupe, rang = rangDe(groupe)) {
   const autreMenu = menuChange(d, groupe);
   return {
     dateEvenement: d.dates[0].date, heure: d.heure || '', typeGroupe: d.type, menuNumero: d.menuNumero || null,
+    occasion: texte(d.occasion), menuType: d.menuType || null, deroule: d.deroule || [],
     nom: texte(d.nom),
     contact: contactChange(d, depart) ? contactApres(d, depart, groupe) : groupe.contact || '',
     nbPax: d.nbMax, nbEnfants: d.enfants, nbVegetariens: d.vegetariens,
@@ -328,11 +352,11 @@ export function ecritures(d, jours, cle) {
 // redemande.
 export function demandeDepuisGroupe(groupe, { id, maintenant = null, auteur = '', jours = 1 }) {
   const b = brouillonDe(groupe, jours);
-  const champs = ['type', 'nbJours', 'nbMin', 'nbMax', 'enfants', 'vegetariens', 'heure', 'nom', 'telephone', 'email', 'langue', 'allergenesIds', 'allergiesNote'];
+  const champs = ['type', 'occasion', 'deroule', 'nbJours', 'nbMin', 'nbMax', 'enfants', 'vegetariens', 'heure', 'nom', 'telephone', 'email', 'langue', 'allergenesIds', 'allergiesNote'];
   const acquis = Object.fromEntries(champs.map((c) => [c, b[c]]).filter(([, v]) => (Array.isArray(v) ? v.length : v)));
   return {
     ...nouvelleDemande({ id, maintenant, auteur }), ...acquis, acquis,
-    menuNumero: b.menuNumero, modifications: b.modifications, brigade: b.brigade || null,
+    menuNumero: b.menuNumero, menuType: b.menuType, modifications: b.modifications, brigade: b.brigade || null,
   };
 }
 
@@ -353,7 +377,7 @@ export function reprendreReporte(d, anciens, lot) {
     const x = { ...d, type: groupe.typeGroupe };
     const contenu = i === 0 ? { ...groupe, ...compte }
       : contenuDuChangement(memeChangement(x, anciens[0], ancien, groupe.dateEvenement), ancien, { jour: i + 1, sur: lot.length });
-    const autreMenu = menuChange({ menuNumero: contenu.menuNumero, type: contenu.typeGroupe }, ancien);
+    const autreMenu = menuChange({ menuNumero: contenu.menuNumero, menuType: contenu.menuType, type: contenu.typeGroupe }, ancien);
     return {
       id: ancien.id,
       contenu: {

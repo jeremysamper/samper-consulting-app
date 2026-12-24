@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../../../services/supabase.js';
 import { toutesLesPages } from '../../../utils/lirePages.js';
+import { lireMoments } from '../deroule.js';
 import { couvertsParJour, joursDuMois, lireCapacite } from './disponibilite.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -81,20 +82,23 @@ export function useTablesDuGroupe(ids) {
 // Les groupes déjà venus, du plus récent au plus ancien : pour reconnaître un
 // client, jamais pour les compter.
 const MAX_ANCIENS = 1000;
+const COLONNES_ANCIENS = 'id, date_evenement, type_groupe, menu_numero, nom, contact, nb_pax, allergenes_ids, allergies_note';
 export function useAnciensGroupes(etabId, aujourdhui) {
   const [anciens, setAnciens] = useState([]);
   useEffect(() => {
     if (!etabId) { setAnciens([]); return undefined; }
     let vivant = true;
-    supabase.from('groupe_evenements')
-      .select('id, date_evenement, type_groupe, menu_numero, nom, contact, nb_pax, allergenes_ids, allergies_note')
+    const lire = (colonnes) => supabase.from('groupe_evenements').select(colonnes)
       .eq('etablissement_id', etabId).eq('annule', false).lt('date_evenement', aujourdhui)
-      .order('date_evenement', { ascending: false }).limit(MAX_ANCIENS)
+      .order('date_evenement', { ascending: false }).limit(MAX_ANCIENS);
+    // Une base sans la migration du déroulé rend les anciens groupes sans lui.
+    lire(`${COLONNES_ANCIENS}, occasion, menu_type, deroule`).then((r) => (r.error ? lire(COLONNES_ANCIENS) : r))
       .then(({ data, error }) => {
         if (error) { console.error('[demande] groupes passés', error); return; }
         if (!vivant) return;
         setAnciens((data || []).map((g) => ({
           id: g.id, dateEvenement: g.date_evenement, typeGroupe: g.type_groupe, menuNumero: g.menu_numero, nom: g.nom || '', contact: g.contact || '',
+          occasion: g.occasion || '', menuType: g.menu_type || null, deroule: lireMoments(g.deroule),
           nbPax: g.nb_pax, allergenesIds: g.allergenes_ids || [], allergiesNote: g.allergies_note || '',
         })));
       });

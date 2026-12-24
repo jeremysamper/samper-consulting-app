@@ -3,7 +3,8 @@ import { labelAllergene, sortAllergenes } from '../../utils/allergenes.js';
 import {
   labelRegime, libelleFenetre, ligneDeSaison, ligneServieLe, lignesLibresRemplies, mentionPoste, metaSaison, saisonDeDate,
 } from './choixMenu.js';
-import { NUMERO_COMPLEMENTS, libelleGroupe, lignesParSection, metaType } from './typesGroupe.js';
+import { genreMoment, momentEnClair, postesDuDeroule, trierDeroule } from './deroule.js';
+import { NUMERO_COMPLEMENTS, libelleDuGroupe, lignesParSection, metaType, motMenu, nomEvenement } from './typesGroupe.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Charges utiles des exports PDF du module Groupes. Construites à partir des
@@ -94,6 +95,15 @@ function sectionsProduction(postes) {
 export function payloadFicheGroupe({ groupe, menu, production, ajuste = null, servis = [] }) {
   const allergenes = sortAllergenes(groupe.allergenesIds || []).map(labelAllergene);
   const blocs = [];
+  // Le déroulé d'abord : l'heure de chaque moment, son lieu, son nombre.
+  const moments = trierDeroule(groupe.deroule);
+  if (moments.length) blocs.push({ label: 'Déroulé', texte: moments.map((m) => momentEnClair(m, { nbGroupe: groupe.nbPax })).join('\n') });
+  // Ses plats se lisent dans l'ordre de la journée : l'apéritif avant le menu.
+  const auRepas = moments.findIndex((m) => ['repas', 'brunch'].includes(genreMoment(m.titre)));
+  const avantLeMenu = new Set(moments.slice(0, Math.max(0, auRepas)).map((m) => m.id));
+  const ecrits = postesDuDeroule(groupe);
+  const platsAvant = sectionsProduction(ecrits.filter((p) => avantLeMenu.has(p.moment)));
+  const platsApres = sectionsProduction(ecrits.filter((p) => !avantLeMenu.has(p.moment)));
   if (allergenes.length || groupe.allergiesNote) {
     blocs.push({
       label: 'Allergies et régimes',
@@ -144,14 +154,12 @@ export function payloadFicheGroupe({ groupe, menu, production, ajuste = null, se
   const saison = saisonDeDate(groupe.dateEvenement);
   return {
     payload: {
-      titre: groupe.menuNumero
-        ? `${metaType(groupe.typeGroupe).label}, menu n°${groupe.menuNumero}`
-        : metaType(groupe.typeGroupe).label,
+      titre: [nomEvenement(groupe), motMenu(groupe)].filter(Boolean).join(', '),
       sousTitre: saison ? `${metaSaison(saison).label}, ${metaSaison(saison).detail}` : '',
       cellules,
       menuNom: menu?.nom || '',
       menuDescription: avecChoix ? '' : (menu?.description || ''),
-      sections: avecChoix
+      sections: [...platsAvant, ...(avecChoix
         ? sectionsProduction(production.postes)
         : [
           ...sectionsPdf((menu?.lignes || []).filter((l) => ligneServieLe(l, groupe.dateEvenement)), saison),
@@ -159,7 +167,7 @@ export function payloadFicheGroupe({ groupe, menu, production, ajuste = null, se
             label: `${m.nom}, ${m.nombre} couvert${m.nombre > 1 ? 's' : ''}`,
             lignes: m.lignes.filter((l) => ligneServieLe(l, groupe.dateEvenement)).map((l) => ({ libelle: l.libelle, description: '', mention: '' })),
           })).filter((x) => x.lignes.length),
-        ],
+        ]), ...platsApres],
       blocs,
     },
     filename: `groupe-${groupe.dateEvenement}-${slugFichier(groupe.nom)}.pdf`,
@@ -174,7 +182,7 @@ export function enTeteCourses(groupe) {
   const nomCourt = nom.length > 42 ? `${nom.slice(0, 39).trimEnd()}...` : nom;
   return {
     titre: 'Liste de courses',
-    sousTitre: `${libelleGroupe(groupe.typeGroupe, groupe.menuNumero)}, ${nomCourt}, ${groupe.nbPax} pax, ${dateComplete(groupe.dateEvenement)}`,
+    sousTitre: `${libelleDuGroupe(groupe)}, ${nomCourt}, ${groupe.nbPax} pax, ${dateComplete(groupe.dateEvenement)}`,
     filename: `courses-${groupe.dateEvenement}-${slugFichier(groupe.nom)}.pdf`,
   };
 }

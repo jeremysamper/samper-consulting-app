@@ -103,7 +103,7 @@ export default function CalendrierMois({
                     <span className="cal-nom" data-no-translate={compact || g.nom ? '' : undefined}>
                       {!compact && g.nom
                         ? g.nom
-                        : <>{nomType}{g.menuNumero ? (compact ? g.menuNumero : ` n°${g.menuNumero}`) : null}</>}
+                        : <>{(!compact && g.occasion) || nomType}{g.menuNumero ? (compact ? g.menuNumero : ` n°${g.menuNumero}`) : null}</>}
                     </span>
                     <span className="cal-couverts">
                       {g.nbPax}{compact ? 'p' : (g.nbPax > 1 ? ' couverts' : ' couvert')}{densite === 'large' && g.heure ? `, ${g.heure}` : ''}

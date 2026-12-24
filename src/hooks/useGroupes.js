@@ -5,6 +5,7 @@ import { dbService } from '../services/dbService.js';
 import { addDays, isoDate, parseLocalDate } from '../utils/dateHelpers.js';
 import { zurichToday } from '../utils/zurichTime.js';
 import { enLigneMaintenant, lireDerniereLecture, noterLecture } from '../services/offline/lecturesHorsLigne.js';
+import { derouleEcrit, lireMoments, sansLiensPerdus } from '../modules/groupes/deroule.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // useGroupes - groupes réservés d'un établissement (table groupe_evenements).
@@ -39,6 +40,7 @@ const MESSAGES_ERREUR = {
   '23503': 'Établissement introuvable.',
   '23514': 'Une des valeurs saisies est refusée (couverts, type ou numéro de menu).',
   '42501': "Vous n'avez pas les droits pour cette action.",
+  PGRST204: "La base n'accepte pas encore le déroulé, le nom de l'événement et le menu d'un autre type : rien n'a été enregistré.",
 };
 
 function messageErreur(error) {
@@ -107,6 +109,11 @@ export function mapGroupeFromDB(row) {
     // écrit seulement par appliquerDevis et revenirAuModele (contrat commun).
     menuPersonnalise: row.menu_personnalise && typeof row.menu_personnalise === 'object' && !Array.isArray(row.menu_personnalise)
       ? row.menu_personnalise : null,
+    // Le nom que le client donne à sa fête, le type du menu quand ce n'est pas le
+    // sien, et le déroulé moment par moment (deroule.js).
+    occasion: row.occasion || '',
+    menuType: row.menu_type || null,
+    deroule: lireMoments(row.deroule),
     createdBy: row.created_by || null,
     createdAt: row.created_at || null,
   };
@@ -133,7 +140,29 @@ function contenuVersDB(g) {
     // les connaît pas et ne doit pas les effacer. Il les fournit vides quand
     // le menu change, parce qu'ils désignaient les plats de l'ancien menu.
     ...('choix' in g ? { choix: g.choix && typeof g.choix === 'object' ? g.choix : {} } : {}),
+    // De même pour le déroulé, le nom et le type du menu : un écran qui ne les
+    // connaît pas ne les efface pas.
+    ...('deroule' in g ? { deroule: derouleVersDB(g.deroule) } : {}),
+    ...('occasion' in g ? { occasion: texte(g.occasion) } : {}),
+    ...('menuType' in g ? { menu_type: g.menuNumero && g.menuType && g.menuType !== g.typeGroupe ? g.menuType : null } : {}),
   };
+}
+
+function derouleVersDB(deroule) {
+  const moments = sansLiensPerdus(derouleEcrit(deroule));
+  return moments.length ? moments : null;
+}
+
+// Les colonnes de la migration 20261224 : si la base ne les a pas encore, une
+// écriture qui n'y met rien repart sans elles. Ce qui s'y trouverait ne se perd
+// jamais en silence : l'écriture est refusée, avec sa phrase.
+const COLONNES_NEUVES = ['deroule', 'occasion', 'menu_type'];
+async function ecrire(requete, contenu) {
+  const reponse = await requete(contenu);
+  if (String(reponse.error?.code) !== 'PGRST204') return reponse;
+  const neuves = COLONNES_NEUVES.filter((c) => c in contenu);
+  if (!neuves.length || neuves.some((c) => contenu[c] !== null)) return reponse;
+  return requete(Object.fromEntries(Object.entries(contenu).filter(([c]) => !COLONNES_NEUVES.includes(c))));
 }
 
 const entierOuNull = (v) => {
@@ -149,6 +178,7 @@ function champsDevisVersDB(c = {}) {
   if ('menuPersonnalise' in c) db.menu_personnalise = c.menuPersonnalise && typeof c.menuPersonnalise === 'object' ? c.menuPersonnalise : null;
   if ('menuNumero' in c) db.menu_numero = c.menuNumero || null;
   if ('typeGroupe' in c && c.typeGroupe) db.type_groupe = c.typeGroupe;
+  if ('menuType' in c) db.menu_type = c.menuType || null;
   if ('nbPax' in c) db.nb_pax = Math.round(Number(c.nbPax) || 0);
   if ('nbEnfants' in c) db.nb_enfants = entierOuNull(c.nbEnfants);
   if ('nbVegetariens' in c) db.nb_vegetariens = entierOuNull(c.nbVegetariens);
@@ -277,11 +307,10 @@ export function useGroupes(etablissementId) {
     // création dont la réponse s'est perdue retrouve le groupe, sans en faire
     // un deuxième.
     async function creer(groupe, devis = null) {
-      const { data, error } = await supabase
-        .from(TABLE)
-        .insert({ ...(groupe.id ? { id: groupe.id } : {}), ...contenuVersDB(groupe), ...(devis ? champsDevisVersDB(devis) : {}), etablissement_id: etablissementId })
-        .select()
-        .single();
+      const { data, error } = await ecrire(
+        (contenu) => supabase.from(TABLE).insert(contenu).select().single(),
+        { ...(groupe.id ? { id: groupe.id } : {}), ...contenuVersDB(groupe), ...(devis ? champsDevisVersDB(devis) : {}), etablissement_id: etablissementId },
+      );
       if (error && groupe.id && error.code === '23505') {
         const deja = await supabase.from(TABLE).select('*').eq('id', groupe.id).maybeSingle();
         if (deja.data) { remplacer(deja.data); return { data: mapGroupeFromDB(deja.data), error: null }; }
@@ -295,18 +324,16 @@ export function useGroupes(etablissementId) {
     // enfants et les végétariens partent avec le nombre, quand ils sont fournis :
     // la base les refuse dès qu'ils le dépassent, même le temps d'un envoi.
     async function modifier(id, groupe) {
-      const { data, error } = await supabase
-        .from(TABLE)
-        .update({
+      const { data, error } = await ecrire(
+        (contenu) => supabase.from(TABLE).update(contenu).eq('id', id).select().single(),
+        {
           ...contenuVersDB(groupe),
           ...('nbEnfants' in groupe ? { nb_enfants: entierOuNull(groupe.nbEnfants) } : {}),
           ...('nbVegetariens' in groupe ? { nb_vegetariens: entierOuNull(groupe.nbVegetariens) } : {}),
           ...(groupe.oublierMenuAjuste ? { menu_personnalise: null } : {}),
           ...('annule' in groupe ? { annule: Boolean(groupe.annule) } : {}),
-        })
-        .eq('id', id)
-        .select()
-        .single();
+        },
+      );
       if (error) return { data: null, error: String(error.code) === '23514' && 'nbEnfants' in groupe ? messageConvives(error) : messageErreur(error) };
       remplacer(data);
       return { data: mapGroupeFromDB(data), error: null };

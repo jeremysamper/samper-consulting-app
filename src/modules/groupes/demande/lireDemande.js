@@ -14,6 +14,8 @@
 import { resolveAllergene, sortAllergenes } from '../../../utils/allergenes.js';
 import { LONGUEURS } from './jours.js';
 import { lireDates, lireDatesLongues, placeDuRappel, roleDe } from './lireDates.js';
+import { genreMoment, heureDeFin, heurePrincipale } from '../deroule.js';
+import { lireDeroule } from './lireDeroule.js';
 import {
   ALLERGENES_ETRANGERS, COLLECTIFS, MOIS, MOTS_COURANTS, MOTS_LANGUE, NOMBRES, OCCASIONS, TYPES, UNITES_CONVIVES,
 } from './motsDemande.js';
@@ -224,6 +226,7 @@ function lireHeures(ctx, dates) {
     heureFin: retenue?.fin || finale?.debut || '',
     heureRappel: rappel?.debut || '',
     placeRappel: rappel || null,
+    toutes: repas,
     // Les autres heures (« cérémonie à 15h ») se relisent dans le reste ;
     // « jusqu'à 17h » n'y dirait rien de plus que l'heure de fin.
     autres: repas.filter((h) => h !== retenue && !(h === finale && h.jusqua)),
@@ -306,10 +309,13 @@ function lireConvives(ctx) {
     const a = x.index;
     const b = a + x[0].length;
     const avant = ctx.t.slice(Math.max(0, a - 22), a).split(/[.;,\n]/).pop();
+    // « Apéro à 17 h sur la terrasse avec 120 personnes » : le mot est loin, mais
+    // dans la même phrase.
+    const phrase = ctx.t.slice(Math.max(0, a - 90), a).split(/[.;,\n]| puis | et /).pop();
     const apres = ctx.t.slice(b, b + 24).split(/[.;,\n]| et | puis /)[0];
     trouves.push({
       a, b, min: Math.min(min, max), max: Math.max(min, max), poids,
-      apero: APERO_PRES.test(apres) || (APERO_PRES.test(avant) && !/repas|souper|diner|essen|cena/.test(apres)),
+      apero: APERO_PRES.test(apres) || (APERO_PRES.test(phrase) && !/repas|souper|diner|essen|cena/.test(`${phrase.split(APERO_PRES).pop()} ${apres}`)),
       dormir: DORMIR_PRES.test(avant) || DORMIR_PRES.test(apres),
     });
     ctx.masquer(a, b);
@@ -369,6 +375,7 @@ function lireConvives(ctx) {
   let nbMax = meilleur?.max ?? null;
   if (nbMax && enfants && (adultes || ajoutes)) { nbMin += enfants; nbMax += enfants; }
   return {
+    tous: trouves,
     autres: trouves.filter((x) => x !== meilleur && x !== apero),
     nbMin, nbMax, nbApero: apero?.max || null,
     enfants: enfants !== null && nbMax ? Math.min(enfants, nbMax) : enfants,
@@ -529,7 +536,7 @@ function nomsPossibles(ctx) {
       debutPhrase: DEBUT_PHRASE.test(devant),
       // « Vu avec Paul » : quelqu'un de la maison.
       maison: /\b(?:avec|par|with|mit|con|(?:dit|demande|demander) a) $/.test(devant),
-      lieu: /\b(?:de|a|en|depuis|vers|chez|from|to|in|at|aus|nach|da|hotel|gare|eglise|rue|avenue|chateau|chemin|route) $/.test(devant),
+      lieu: /\b(?:de|a|en|depuis|vers|chez|from|to|in|at|aus|nach|da|hotel|gare|eglise|rue|avenue|chateau|chemin|route|salle|salon|terrasse|chapelle) $/.test(devant),
       colle: ctx.contacts.some((c) => (c.a >= n.b && /^[ ,:()-]{0,3}$/.test(ctx.t.slice(n.b, c.a))) || (n.a >= c.b && /^[ ,:()-]{0,3}$/.test(ctx.t.slice(c.b, n.a)))),
       seul: ctx.t.slice(debutLigne, finLigne).trim() === ctx.t.slice(n.a, n.b).trim() && ctx.t.trim().includes('\n'),
     });
@@ -803,7 +810,7 @@ const DEVANT = new RegExp(`(?<![a-z])(?:a partir(?: du| de| d')?|starting|from|a
 // Le résultat ne porte que ce qui a été trouvé : une clé absente n'a pas été
 // dite.
 // ─────────────────────────────────────────────────────────────────────────────
-export function lireDemande(texte, { aujourdhui, faits = [] }) {
+export function lireDemande(texte, { aujourdhui, faits = [], sansDeroule = false }) {
   const source = String(texte || '').slice(0, 8000);
   if (!source.trim()) return {};
   const ctx = contexte(source);
@@ -833,6 +840,13 @@ export function lireDemande(texte, { aujourdhui, faits = [] }) {
   oublierLeRappel(ctx, dates, heures);
   for (const x of [...ctx.m.matchAll(DEVANT)]) ctx.masquer(x.index, x.index + x[0].length);
   FORMULES.forEach((motif) => { for (const x of ctx.t.matchAll(motif)) ctx.masquer(x.index, x.index + x[0].length); });
+  const { deroule, pris } = sansDeroule ? { deroule: null, pris: [] } : lireDeroule(ctx, {
+    heures: heures.toutes, nombres: convives.tous, places: dates.places, nbGroupe: convives.nbMax, vides: MOTS_VIDES,
+  });
+  pris.forEach(([a, b]) => ctx.masquer(a, b));
+  // « Apéro 18 h, repas 20 h » : un repas qui commence par un apéritif, pas un
+  // apéritif dînatoire.
+  if (type.type === 'apero_dinatoire' && deroule?.some((m) => genreMoment(m.titre) === 'repas')) type.type = null;
   const { reste, demandes } = lireReste(ctx);
   if (fete) reste.unshift(fete);
 
@@ -845,7 +859,10 @@ export function lireDemande(texte, { aujourdhui, faits = [] }) {
     dates: dates.dates.length ? dates.dates : null, periode: dates.periode, nbJours,
     // « Samedi midi » sans heure : midi, sinon le groupe partirait au service
     // du soir dans Réservations.
-    heure: heures.heure || (moment === 'midi' ? '12:00' : ''), heureFin: heures.heureFin, moment,
+    // Avec un déroulé, l'heure du groupe est celle de son repas, et la fin d'un
+    // apéritif n'est pas la fin de la fête.
+    heure: heurePrincipale(deroule, type.type) || heures.heure || (moment === 'midi' ? '12:00' : ''),
+    heureFin: (deroule?.some((m) => m.fin === heures.heureFin) ? '' : heures.heureFin) || heureDeFin(deroule), moment, deroule,
     nbMin: convives.nbMin, nbMax: convives.nbMax, nbApero: convives.nbApero,
     enfants: convives.enfants, vegetariens: convives.vegetariens,
     nom, telephone, email, budget, menuDit, langue,

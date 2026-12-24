@@ -1,18 +1,17 @@
 import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { Etat } from '../../../components/ui/index.jsx';
+import { Btn, Etat } from '../../../components/ui/index.jsx';
 import PetitMot from '../../../components/ui/PetitMot.jsx';
 import { ligneServieLe } from '../choixMenu.js';
 import { chf } from '../facturation/calculs.js';
-import { labelSection, rangSection } from '../typesGroupe.js';
+import { labelSection, metaType, rangSection } from '../typesGroupe.js';
 import { joursDe } from './disponibilite.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Le prix des menus du type demandé, par personne et pour tout le groupe, sur le
-// nombre ou sur la fourchette annoncée. Chacun se déplie sur ses
-// plats, à lire au téléphone. Rien si la maison n'a écrit aucun prix, ou si le
-// rôle ne les voit pas ; `tous` : le menu d'un groupe confirmé se choisit aussi
-// sans son prix.
+// Les menus du type demandé, leur prix par personne et pour tout le groupe, sur le
+// nombre ou sur la fourchette annoncée. Chacun se déplie sur ses plats, à lire au
+// téléphone. Ceux des autres types se prennent aussi : une fête d'entreprise au
+// menu d'un mariage. Et un menu qui n'existe pas s'écrit dans le déroulé.
 // ─────────────────────────────────────────────────────────────────────────────
 
 // Un prix qui se dit : « 4'640 », et « 58.50 » quand il a des centimes.
@@ -57,21 +56,18 @@ function Plats({ menu, date }) {
   );
 }
 
-export default function DemandePrix({ d, menus, onMenu, tous = false, voirPrix = true, prets = true }) {
+// Un menu, qu'il soit du type du groupe (`menuType` vide) ou d'un autre.
+function Menus({ d, liste, menuType = null, avecPrix, prets, onMenu }) {
   const [ouvert, setOuvert] = useState(null);
-  const avecPrix = (m) => voirPrix && m.prixPax != null;
-  const proposes = tous ? menus : menus.filter(avecPrix).sort((a, b) => a.prixPax - b.prixPax);
-  if (!proposes.length) return null;
   const budget = budgetParPersonne(d);
   const jours = nbJours(d);
   const date = d.dates.length === 1 ? d.dates[0].date : null;
+  const estPris = (m) => d.menuNumero === m.numero && (d.menuType || null) === menuType;
   return (
-    <section className="dmg-prix" aria-labelledby="dmg-prix-titre">
-      <h3 id="dmg-prix-titre">{proposes.some(avecPrix) ? 'Menus et prix' : 'Menu'}</h3>
       <ul>
-        {proposes.map((m) => (
-          <li key={m.numero} data-choisi={d.menuNumero === m.numero ? '' : undefined}>
-            <button type="button" className="dmg-menu" aria-pressed={d.menuNumero === m.numero} onClick={() => onMenu(d.menuNumero === m.numero ? null : m.numero)}>
+        {liste.map((m) => (
+          <li key={m.numero}>
+            <button type="button" className="dmg-menu" aria-pressed={estPris(m)} onClick={() => onMenu(estPris(m) ? { menuNumero: null, menuType: null } : { menuNumero: m.numero, menuType })}>
               <span className="dmg-menu-nom">{m.nom || <><span>Menu n°</span><span data-no-translate="">{m.numero}</span></>}</span>
               {avecPrix(m) && (
                 <span className="dmg-menu-prix">
@@ -84,7 +80,7 @@ export default function DemandePrix({ d, menus, onMenu, tous = false, voirPrix =
                   <EnTout d={d} prix={m.prixPax} fois={jours} /> <span>CHF en tout</span>
                 </span>
               ) : null}
-              {prets && date && (m.lignes.length > 0 || d.menuNumero === m.numero) && !servies(m, date).length ? <Etat ton="warning">{m.lignes.length ? 'Aucun plat à cette saison' : 'Menu à composer'}</Etat> : null}
+              {prets && date && (m.lignes.length > 0 || estPris(m)) && !servies(m, date).length ? <Etat ton="warning">{m.lignes.length ? 'Aucun plat à cette saison' : 'Menu à composer'}</Etat> : null}
               {budget && avecPrix(m) && m.prixPax > budget ? <Etat ton="warning">Au-dessus du budget</Etat> : null}
             </button>
             <button type="button" className="dmg-deplier" aria-expanded={ouvert === m.numero} aria-label="Voir les plats" title="Voir les plats" onClick={() => setOuvert(ouvert === m.numero ? null : m.numero)}>
@@ -94,6 +90,32 @@ export default function DemandePrix({ d, menus, onMenu, tous = false, voirPrix =
           </li>
         ))}
       </ul>
+  );
+}
+
+// `choix` : { siens, parType: [{ type, menus }] }, voir menusProposes.js.
+export default function DemandePrix({ d, choix, onMenu, onEcrire, voirPrix = true, prets = true }) {
+  const { siens, parType } = choix;
+  // Ouverts d'office quand le type n'a pas de menu, ou que le choix est ailleurs.
+  const [deplie, setDeplie] = useState(null);
+  const autres = deplie ?? (Boolean(d.menuType) || !siens.length);
+  const avecPrix = (m) => voirPrix && m.prixPax != null;
+  const trier = (liste) => [...liste].sort((a, b) => avecPrix(b) - avecPrix(a) || (avecPrix(a) ? a.prixPax - b.prixPax : 0) || a.numero - b.numero);
+  const commun = { d, avecPrix, prets, onMenu };
+  return (
+    <section className="dmg-prix" aria-labelledby="dmg-prix-titre">
+      <h3 id="dmg-prix-titre">{[siens, ...parType.map((x) => x.menus)].flat().some(avecPrix) ? 'Menus et prix' : 'Menu'}</h3>
+      {siens.length > 0 && <Menus {...commun} liste={trier(siens)} />}
+      {autres && parType.map((x) => (
+        <div key={x.type} className="dmg-prix-type">
+          <h4>{metaType(x.type).label}</h4>
+          <Menus {...commun} liste={trier(x.menus)} menuType={x.type} />
+        </div>
+      ))}
+      <div className="dmg-gestes">
+        <Btn onClick={onEcrire}>Écrire un autre menu</Btn>
+        {parType.length > 0 && siens.length > 0 && <Btn onClick={() => setDeplie(!autres)} aria-expanded={autres}>{autres ? 'Masquer les autres menus' : 'Menus des autres types'}</Btn>}
+      </div>
     </section>
   );
 }

@@ -6,15 +6,16 @@ import { notify } from '../../../components/toast/index.js';
 import { useBackLayer } from '../../../hooks/useBackLayer.js';
 import { nomClient, useResaClients } from '../../../hooks/useResaClients.js';
 import { fichesCorrespondantes, useFichesClients } from '../../previsions/SuggestionsClients.jsx';
-import { NUMERO_COMPLEMENTS } from '../typesGroupe.js';
+import { momentDuMenu, relierDeroule } from '../deroule.js';
 import { useLargeur } from '../useLargeur.js';
 import { DemandeBrigade, DemandeClient, DemandeEssentiel, DemandeNote, Resume } from './DemandeChamps.jsx';
 import DemandeDate, { motEtat } from './DemandeDate.jsx';
+import DemandeDeroule from './DemandeDeroule.jsx';
 import DemandePrix from './DemandePrix.jsx';
 import DemandeQuestions, { AussiNote, ReponsesMaison } from './DemandeQuestions.jsx';
 import DemandeSuite, { FenetreEnsuite, Moment, ouvrirEmail, ouvrirSms } from './DemandeSuite.jsx';
 import {
-  cleTelephone, commeAvant, conclure, contactDuGroupe, dejaConnue, estFixe, estOuverte, estVide, fusionner, jourChoisi, jourRetenu, manques, memeClient, menuDuChoix,
+  cleTelephone, commeAvant, conclure, contactDuGroupe, dejaConnue, estFixe, estOuverte, estVide, fusionner, jourChoisi, jourRetenu, manques, memeClient, menuApresType, menuDitPour,
   DOUBLON, nouvelleDemande, poser, pourLaBrigade, repondre, suiteEnVigueur, texteBrigade, versGroupes,
 } from './demande.js';
 import { aRevoir, effetsDuSejour, reprendreReporte } from './changement.js';
@@ -26,6 +27,7 @@ import { ACompleter, DateLue, montrerManques } from './piecesDemande.jsx';
 import { typeDe } from './questions.js';
 import { useDisponibilite } from './useDisponibilite.js';
 import { useAnciensGroupes, useTablesDuGroupe } from './useLecturesDemande.js';
+import { choixDesMenus } from './menusProposes.js';
 import './demande.css';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -84,7 +86,7 @@ function OuEnEst({ demande, aujourdhui }) {
 // `modele` : { demande, groupeId }, un groupe que l'on refait.
 export default function DemandeEcran({ demande = null, modele = null, date = null, ctx, onOuvrirGroupe, onDevis, onChoix, onRevoirDevis, onFermer }) {
   const {
-    etabId, etablissementNom, auteur, aujourdhui, enLigne, groupes, menus: tousLesMenus, menuDe, menusDuType, voirPrix, maison,
+    etabId, etablissementNom, auteur, aujourdhui, enLigne, groupes, menus: tousLesMenus, menuDe, voirPrix, maison, cuisine, lieux,
     creerGroupe, modifierGroupe, relireGroupes, documentsDe, onFacture, peutSupprimer, onEcrireReponses, api,
   } = ctx;
   const { demandes, garder, enregistrer, oublier, supprimer, lireClassees } = api;
@@ -119,16 +121,17 @@ export default function DemandeEcran({ demande = null, modele = null, date = nul
     if (await enregistrer(x) === 'envoyee') surLaBase.current = true;
   }, [enregistrer, oublier, supprimer]);
 
-  const menusDe = useCallback((t) => (t ? menusDuType(t).filter((m) => m.numero !== NUMERO_COMPLEMENTS) : []), [menusDuType]);
+  const menusDe = useCallback((t) => choixDesMenus(tousLesMenus, t), [tousLesMenus]);
   const changer = useCallback((f) => {
     const avant = actuelle.current;
     let suite = f(avant);
     // Un autre type de groupe a d'autres menus.
-    const autreType = typeDe(suite) !== typeDe(avant);
-    if (autreType && suite.menuNumero && suite.menuNumero === avant.menuNumero) suite = { ...suite, menuNumero: null };
+    const type = typeDe(suite);
+    const autreType = type !== typeDe(avant);
+    if (autreType && suite.menuNumero && suite.menuNumero === avant.menuNumero) suite = { ...suite, ...menuApresType(avant, type, menusDe(type).siens.length > 0) };
     // « Menu 2 » dans la note : celui du type demandé.
     if (suite.menuDit !== avant.menuDit || (autreType && suite.menuDit)) {
-      if (!suite.mains.includes('menuDit')) suite = { ...suite, menuNumero: menuDuChoix(suite.menuDit, menusDe(typeDe(suite))) };
+      if (!suite.mains.includes('menuDit')) suite = { ...suite, ...menuDitPour(suite.menuDit, type, menusDe(type)) };
     }
     actuelle.current = suite;
     aGarder.current = true;
@@ -143,8 +146,8 @@ export default function DemandeEcran({ demande = null, modele = null, date = nul
   // Les menus arrivés après la note.
   useEffect(() => {
     const x = actuelle.current;
-    const numero = !x.menuNumero && !x.mains.includes('menuDit') ? menuDuChoix(x.menuDit, menusDe(typeDe(x))) : null;
-    if (numero) changer((p) => ({ ...p, menuNumero: numero }));
+    const dit = !x.menuNumero && !x.mains.includes('menuDit') ? menuDitPour(x.menuDit, typeDe(x), menusDe(typeDe(x))) : null;
+    if (dit?.menuNumero) changer((p) => ({ ...p, ...dit }));
   }, [menusDe, changer]);
 
   useEffect(() => {
@@ -191,6 +194,13 @@ export default function DemandeEcran({ demande = null, modele = null, date = nul
     if (champs.dates?.length && !actuelle.current.dates.length) setDateParCase(true);
     changer((p) => poser(p, champs));
   }, [changer]);
+  // Un menu qui n'est pas dans la liste s'écrit dans le déroulé.
+  const [aEcrire, setAEcrire] = useState({ id: null, fois: 0 });
+  const ecrireMenu = () => {
+    const { deroule, id } = momentDuMenu({ ...actuelle.current, type: typeDe(actuelle.current) });
+    if (deroule !== actuelle.current.deroule) poserChamps({ deroule });
+    setAEcrire((p) => ({ id, fois: p.fois + 1 }));
+  };
   const repondreA = useCallback((question, valeurs) => changer((p) => repondre(p, question, valeurs)), [changer]);
   // Une date touchée : la seule. Un séjour de plusieurs jours garde sa durée.
   const retenir = useCallback((jour) => changer((p) => poser(p, { dates: [jourChoisi(p, jour)], periode: null })), [changer]);
@@ -290,7 +300,7 @@ export default function DemandeEcran({ demande = null, modele = null, date = nul
     if (reserves.length && malgreTout !== true) { setAvis(true); return; }
     setAvis(false);
     setEnCours(true);
-    const lot = versGroupes(d);
+    const lot = versGroupes({ ...d, deroule: relierDeroule(d.deroule, cuisine) });
     const cles = { ...d.cles };
     lot.forEach(({ groupe }) => { cles[groupe.dateEvenement] ||= cleNeuve(); });
     // Les clés d'abord : une coupure au milieu, et la reprise retrouve les mêmes.
@@ -349,7 +359,6 @@ export default function DemandeEcran({ demande = null, modele = null, date = nul
   // ── L'écran ──────────────────────────────────────────────────────────────
   const vide = estVide(d);
   const type = typeDe(d);
-  const menus = menusDe(type);
   // Un message ne promet que ce qui est décidé, et pas encore passé.
   const decide = demande && estOuverte(d) && d.statut !== 'en_cours' && d.echeanceDate >= aujourdhui
     ? { suite: d.rdv ? 'rdv' : d.statut, echeanceDate: d.echeanceDate, echeanceHeure: d.echeanceHeure } : { suite: '', echeanceDate: null };
@@ -382,12 +391,13 @@ export default function DemandeEcran({ demande = null, modele = null, date = nul
                 onAncien: (g) => { setRepris(g.id); changer((p) => commeAvant(p, g)); },
               }}
             />
+            <DemandeDeroule d={d} cuisine={cuisine} lieux={lieux} aEcrire={aEcrire} onPoser={poserChamps} />
             <DemandeQuestions key={`${d.id}-${aCorriger.fois}`} d={d} montrer={aCorriger.id} onPoser={poserChamps} onRepondre={repondreA} />
             {!vide && <DemandeBrigade texte={texteBrigade(d)} propose={pourLaBrigade(d)} onTexte={(t) => changer((p) => ({ ...p, brigade: t }))} />}
           </div>
           <div className="dmg-droite">
             <DemandeDate d={d} etatDe={etatDe} mois={mois} onMois={setMois} aujourdhui={aujourdhui} onRetenir={retenir} repliable={largeur > 0 && (largeur < 620 || (largeur < 900 && !d.dates.length && !possibles.length))} />
-            <DemandePrix d={d} menus={menus} onMenu={(n) => changer((p) => poser(p, { menuNumero: n, menuDit: null }))} voirPrix={voirPrix} tous={!voirPrix && Boolean(d.menuNumero)} />
+            {type && <DemandePrix key={type} d={d} type={type} choix={menusDe(type)} onMenu={(m) => changer((p) => poser(p, { ...m, menuDit: null }))} onEcrire={ecrireMenu} voirPrix={voirPrix} />}
             <ReponsesMaison maison={maison} demandes={d.demandes} onEcrire={onEcrireReponses} />
           </div>
         </div>

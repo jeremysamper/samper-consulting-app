@@ -29,8 +29,10 @@ import { reperesGroupes } from './accueilGroupes.js';
 import MenusGroupe from './MenusGroupe.jsx';
 import { dateComplete } from './pdfGroupe.js';
 import {
-  NUMERO_COMPLEMENTS, groupesAAnticiper, libelleGroupe, metaStatut, statutsActifs,
+  NUMERO_COMPLEMENTS, groupesAAnticiper, metaStatut, statutsActifs, typeMenu,
 } from './typesGroupe.js';
+import NomGroupe from './NomGroupe.jsx';
+import { aDesPlats, lieuxConnus } from './deroule.js';
 import { useReglagesGroupes } from './useReglagesGroupes.js';
 import { useLargeur } from './useLargeur.js';
 import AnnulerGroupe from './demande/AnnulerGroupe.jsx';
@@ -471,6 +473,7 @@ export default function Groupes({ user, etablissement }) {
     etabId, etablissementNom: etablissement?.nom || '', auteur, aujourdhui, enLigne, groupes, demandes, menus, menuDe, menusDuType, menusPrets: menusStatus === 'ready',
     voirPrix, maison: reglagesGroupes.reponses, creerGroupe: creer, modifierGroupe: modifier, annulerGroupe: annuler, relireGroupes,
     enregistrerDemande, documentsDe, onFacture: fenetresFacturation.ouvrirFacture,
+    cuisine: { plats: cuisine.plats, recettes: cuisine.recettes }, lieux: lieuxConnus(groupes),
   };
   const fenetreAnnuler = annulation && canEdit && (
     <AnnulerGroupe
@@ -763,8 +766,8 @@ export default function Groupes({ user, etablissement }) {
           jours={joursDuGroupe(fiche, groupes, { annules: fiche.annule })}
           report={reportDe(fiche)}
           maison={reglagesGroupes.reponses}
-          menu={fiche.menuNumero ? menuDe(fiche.typeGroupe, fiche.menuNumero) : null}
-          complements={menuDe(fiche.typeGroupe, NUMERO_COMPLEMENTS)}
+          menu={fiche.menuNumero ? menuDe(typeMenu(fiche), fiche.menuNumero) : null}
+          complements={menuDe(typeMenu(fiche), NUMERO_COMPLEMENTS)}
           menus={menus}
           menuDe={menuDe}
           menusStatus={menusStatus}
@@ -814,10 +817,10 @@ function LigneGroupe({ groupe, reporte = false, onClick, onSupprimer }) {
   const contenu = (
     <>
       <span>{formatJourSemaine(groupe.dateEvenement)} <span data-no-translate>{formatDateCourte(groupe.dateEvenement)}</span></span>
-      <span className="grp-fiche-nom" data-no-translate={groupe.nom ? '' : undefined}>{groupe.nom || libelleGroupe(groupe.typeGroupe, groupe.menuNumero)}</span>
+      <span className="grp-fiche-nom" data-no-translate={groupe.nom ? '' : undefined}>{groupe.nom || <NomGroupe g={groupe} />}</span>
       <span>
-        {groupe.nom ? `${libelleGroupe(groupe.typeGroupe, groupe.menuNumero)}, ` : ''}{groupe.nbPax} <span>{groupe.nbPax > 1 ? 'couverts' : 'couvert'}</span>{groupe.heure ? `, ${groupe.heure}` : ''}
-        {!groupe.menuNumero ? ', menu à définir' : ''}
+        {groupe.nom ? <><NomGroupe g={groupe} />, </> : null}{groupe.nbPax} <span>{groupe.nbPax > 1 ? 'couverts' : 'couvert'}</span>{groupe.heure ? `, ${groupe.heure}` : ''}
+        {!groupe.menuNumero && !aDesPlats(groupe.deroule) ? ', menu à définir' : ''}
         {groupe.menuNumero && !groupe.annule && choixEstVide(groupe.choix) ? ', choix à cocher' : ''}
         {groupe.allergenesIds.length || groupe.allergiesNote ? ', allergies' : ''}
       </span>

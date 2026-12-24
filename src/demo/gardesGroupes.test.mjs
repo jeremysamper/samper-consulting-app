@@ -24,10 +24,10 @@ const gestion = { connecte: true, peutGerer: true };
 const sansDroit = { connecte: true, peutGerer: false };
 const maj = (corps, avant = pret) => poserEtatGroupe({ ...avant, ...corps }, avant, { uid: 'demo-patron', maintenant: MAINTENANT });
 
-test('listes : 16 colonnes de contenu, 13 à relire, menu_personnalise dans les deux', () => {
-  assert.equal(COLONNES_CONTENU.length, 16);
-  assert.equal(COLONNES_A_RELIRE.length, 13);
-  assert.ok(COLONNES_CONTENU.includes('menu_personnalise') && COLONNES_A_RELIRE.includes('menu_personnalise'));
+test('listes : 19 colonnes de contenu, 16 à relire, le menu ajusté et le déroulé dans les deux', () => {
+  assert.equal(COLONNES_CONTENU.length, 19);
+  assert.equal(COLONNES_A_RELIRE.length, 16);
+  ['menu_personnalise', 'occasion', 'menu_type', 'deroule'].forEach((c) => assert.ok(COLONNES_CONTENU.includes(c) && COLONNES_A_RELIRE.includes(c), c));
   assert.ok(COLONNES_A_RELIRE.every((c) => COLONNES_CONTENU.includes(c)));
 });
 
@@ -39,6 +39,12 @@ test('gestionnaire, menu ajusté écrit sur un groupe prêt : à lire, horodatag
     ['a_lire', null, null, null, null, MAINTENANT, MAINTENANT],
   );
   assert.deepEqual(l.menu_personnalise, menu);
+});
+
+test('déroulé écrit sur un groupe prêt : à lire, refusé sans le droit', () => {
+  const deroule = [{ id: 'm1', heure: '18:00', titre: 'Apéritif' }];
+  assert.equal(maj({ deroule }).statut, 'a_lire');
+  assert.equal(refusMajGroupe({ ...pret, deroule }, pret, sansDroit), REFUS_GROUPES);
 });
 
 test('sans le droit Modifier des groupes : la même écriture est refusée', () => {

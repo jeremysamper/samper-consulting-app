@@ -9,6 +9,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { sortAllergenes } from '../../../utils/allergenes.js';
+import { accorder, deplacerRepas, genreMoment, heurePrincipale, lireMoments } from '../deroule.js';
 import { normalizeSearch } from '../../../utils/searchText.js';
 import { zurichAjouterJours } from '../../../utils/zurichTime.js';
 import { joursDe } from './disponibilite.js';
@@ -34,9 +35,11 @@ const VIDES = {
   nbMin: null, nbMax: null, nbApero: null, enfants: null, vegetariens: null,
   nom: '', telephone: '', email: '', langue: '',
   budget: null, menuDit: null, allergenesIds: [], allergiesNote: '', chambres: null, surprise: null,
+  // Les moments de la journée (deroule.js) : heure, lieu, nombre, plats.
+  deroule: [],
 };
 // Des cases qui vont ensemble : corriger l'une tient l'autre.
-const LIEES = { occasion: 'type', periode: 'dates', nbMin: 'nb', nbMax: 'nb', moment: 'heure' };
+const LIEES = { periode: 'dates', nbMin: 'nb', nbMax: 'nb', moment: 'heure' };
 const cle = (champ) => LIEES[champ] || champ;
 
 export function nouvelleDemande({ id, date = null, maintenant = null, auteur = '' }) {
@@ -46,7 +49,8 @@ export function nouvelleDemande({ id, date = null, maintenant = null, auteur = '
     // Le jour touché dans le calendrier : la date tant que la note n'en dit pas
     // une autre.
     dateInitiale: date,
-    menuNumero: null, modifications: '', lues: {}, reponses: {}, reste: [], demandes: [], brigade: null,
+    // `menuType` : le menu vient d'un autre type que celui du groupe.
+    menuNumero: null, menuType: null, modifications: '', lues: {}, reponses: {}, reste: [], demandes: [], brigade: null,
     // Ce qu'un ancien groupe apprend du client : vaut tant que la note ne dit pas
     // autre chose.
     acquis: {},
@@ -82,6 +86,12 @@ export function fusionner(d, lu, avant = null) {
   Object.entries(VIDES).forEach(([champ, vide]) => {
     if (!tenues.has(cle(champ)) && neuf(champ)) suite[champ] = lu[champ] ?? acquis[champ] ?? vide;
   });
+  // Un déroulé corrigé à la main reste, et l'heure de la note déplace son repas ;
+  // une heure corrigée à la main déplace celui de la note.
+  if (tenues.has('deroule')) {
+    if (!tenues.has('heure') && !suite.heure) suite.heure = d.heure;
+    suite.deroule = deplacerRepas(d.deroule, d.heure, suite.heure, suite.type);
+  } else if (tenues.has('heure')) suite.deroule = deplacerRepas(suite.deroule, heurePrincipale(suite.deroule, suite.type), suite.heure, suite.type);
   // Une allergie connue ne s'efface pas parce qu'une autre est dite.
   if (acquis.allergenesIds?.length && !tenues.has('allergenesIds')) suite.allergenesIds = sortAllergenes([...new Set([...acquis.allergenesIds, ...(lu.allergenesIds || [])])]);
   if (acquis.allergiesNote && !tenues.has('allergiesNote') && lu.allergiesNote) suite.allergiesNote = enPhrases([acquis.allergiesNote, lu.allergiesNote]);
@@ -103,11 +113,29 @@ export function menuDuChoix(dit, menus) {
   return trouves.length === 1 ? trouves[0].numero : null;
 }
 
+// Le menu dit, dans ceux du type ; un type sans menu cherche dans les autres.
+export function menuDitPour(dit, type, { siens = [], autres = [] }) {
+  const numero = menuDuChoix(dit, siens);
+  if (numero || siens.length || !type) return { menuNumero: numero, menuType: null };
+  const trouves = dit ? autres.filter((m) => menuDuChoix(dit, [m])) : [];
+  return trouves.length === 1 ? { menuNumero: trouves[0].numero, menuType: trouves[0].typeGroupe } : { menuNumero: null, menuType: null };
+}
+
+// Le type du groupe change : un menu pris ailleurs reste, celui de l'ancien type
+// aussi quand le nouveau n'en a aucun.
+export function menuApresType(d, type, avecMenus) {
+  if (!d.menuNumero) return { menuNumero: null, menuType: null };
+  const origine = d.menuType || typeDe(d);
+  if (origine === type) return { menuNumero: d.menuNumero, menuType: null };
+  return d.menuType || !avecMenus ? { menuNumero: d.menuNumero, menuType: origine || null } : { menuNumero: null, menuType: null };
+}
+
 // Une case remplie à la main.
 export function poser(d, champs) {
   const mains = new Set(d.mains);
+  const poses = accorder(d, champs);
   Object.keys(champs).forEach((c) => { if (c in VIDES) mains.add(cle(c)); });
-  const suite = { ...d, ...champs, mains: [...mains] };
+  const suite = { ...d, ...poses, mains: [...mains] };
   suite.lues = reponsesLues(suite);
   return suite;
 }
@@ -202,13 +230,12 @@ const motsUtiles = (t) => (t.match(/[a-z]{4,}|\d+/g) || []).some((x) => !MOTS_CR
 export function pourLaBrigade(d) {
   const lignes = [];
   if (LANGUES[d.langue]) lignes.push(`${LANGUE_DU_CLIENT}${LANGUES[d.langue]}`);
-  if (d.occasion) lignes.push(d.occasion);
   if (d.surprise) lignes.push("Surprise : ne rien dire avant l'arrivée");
   if (d.age && d.type === 'anniversaire' && !d.reste.some((r) => r.includes(`${d.age} ans`))) lignes.push(`Pour ses ${d.age} ans`);
   if (d.nbMin && d.nbMax && d.nbMin !== d.nbMax) lignes.push(`Entre ${d.nbMin} et ${d.nbMax} personnes annoncées`);
   // Un menu dit, mais que la maison n'a pas pour ce type de groupe.
   if (d.menuDit?.numero && !d.menuNumero) lignes.push(`Menu ${d.menuDit.numero}`);
-  if (d.nbApero) lignes.push(`Apéritif : ${d.nbApero} personnes`);
+  if (d.nbApero && !d.deroule.some((m) => m.nb && genreMoment(m.titre) === 'aperitif')) lignes.push(`Apéritif : ${d.nbApero} personnes`);
   lignes.push(...reponsesEnClair(d));
   if (d.chambres) lignes.push(`Chambres : ${d.chambres}`);
   // Un bout de note que l'une des réponses dit déjà ne se répète pas :
@@ -241,6 +268,7 @@ export function versGroupes(d) {
   const jours = joursDe(jour);
   const commun = {
     heure: d.heure || '', typeGroupe: typeDe(d) || 'groupe', menuNumero: d.menuNumero || null,
+    occasion: d.occasion || '', menuType: d.menuType || null, deroule: d.deroule || [],
     nom: String(d.nom).trim(), contact: contactDe(d), nbPax: d.nbMax,
     allergenesIds: sortAllergenes(d.allergenesIds), allergiesNote: d.allergiesNote || '', modifications: d.modifications || '',
   };
@@ -264,7 +292,8 @@ export function versDevis(d, groupeId = null) {
     typeGroupe: d.type || 'groupe', dateEvenement: jour?.date || null, heure: d.heure || '',
     nbPax: d.nbMax || null,
     convives: { adultes: d.nbMax ? Math.max(0, d.nbMax - enfants) : null, enfants: d.enfants, vegetariens: d.vegetariens },
-    menuNumero: d.menuNumero || null,
+    // Un devis lit son menu dans le type du groupe.
+    menuNumero: (!d.menuType || d.menuType === (d.type || 'groupe')) && d.menuNumero ? d.menuNumero : null,
   };
 }
 
@@ -313,13 +342,18 @@ export function dejaConnue(d, { groupes = [], demandes = [], aujourdhui }) {
 export function commeAvant(d, groupe) {
   const ancien = contactDuGroupe(groupe);
   const champs = {
-    type: groupe.typeGroupe, nom: groupe.nom, telephone: ancien.telephone, email: ancien.email,
+    type: groupe.typeGroupe, occasion: d.type ? '' : groupe.occasion || '', nom: groupe.nom, telephone: ancien.telephone, email: ancien.email,
     allergenesIds: groupe.allergenesIds || [], allergiesNote: groupe.allergiesNote || '',
+    // Le même déroulé, au nombre de cette fois.
+    deroule: (groupe.deroule || []).map((m) => ({ ...m, nb: null })),
   };
   const aPoser = Object.fromEntries(Object.entries(champs).filter(([k, v]) => (Array.isArray(v) ? v.length && !d[k].length : v && !d[k])));
   const suite = { ...d, ...aPoser, acquis: { ...d.acquis, ...aPoser } };
   suite.lues = reponsesLues(suite);
-  if (!suite.menuNumero && groupe.menuNumero && suite.type === groupe.typeGroupe) suite.menuNumero = groupe.menuNumero;
+  if (!suite.menuNumero && groupe.menuNumero && suite.type === groupe.typeGroupe) {
+    suite.menuNumero = groupe.menuNumero;
+    suite.menuType = groupe.menuType || null;
+  }
   return suite;
 }
 
@@ -355,6 +389,7 @@ export function depuisBase(ligne) {
     ...base, ...lu,
     dates: liste(lu.dates).filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x?.date || '')),
     allergenesIds: liste(lu.allergenesIds), reste: liste(lu.reste), demandes: liste(lu.demandes), reporteDe: liste(lu.reporteDe), mains: liste(lu.mains), dits: liste(lu.dits), faits: liste(lu.faits),
+    deroule: lireMoments(lu.deroule),
     cles: lu.cles && typeof lu.cles === 'object' ? lu.cles : {},
     acquis: lu.acquis && typeof lu.acquis === 'object' && !Array.isArray(lu.acquis) ? lu.acquis : {},
     reponses: lu.reponses && typeof lu.reponses === 'object' ? lu.reponses : {},

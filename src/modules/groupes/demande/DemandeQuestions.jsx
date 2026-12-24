@@ -129,7 +129,7 @@ function Lu({ q, d }) {
 }
 
 export function AussiNote({ d, onCorriger }) {
-  const lues = aussiNote(d);
+  const lues = aussiNote(d).filter((q) => !q.deroule && !(q.champ === 'heureFin' && d.deroule.some((m) => m.fin === d.heureFin)));
   if (!lues.length) return null;
   return (
     <div className="dmg-lu">
@@ -151,7 +151,8 @@ export default function DemandeQuestions({ d, montrer = null, onPoser, onRepondr
     el.querySelector('button, input')?.focus({ preventScroll: true });
     jouer(el, 'battement');
   }, [montrer]);
-  const toutes = questionsPour(d);
+  // Les moments, les pauses et les repas se notent dans le déroulé.
+  const toutes = questionsPour(d).filter((q) => !q.deroule);
   if (!typeDe(d) && !toutes.some((q) => estRepondue(q, d))) return null;
   const restantes = toutes.filter((q) => !lueDansLaNote(q, d));
   const lues = toutes.filter((q) => lueDansLaNote(q, d));

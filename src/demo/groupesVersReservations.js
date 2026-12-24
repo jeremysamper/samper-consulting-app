@@ -1,6 +1,6 @@
 // Déclencheur groupe_evenements_vers_reservation imité par la démo
 // (src/demo/fauxSupabase.js). Reflet de groupe_vers_reservation en base,
-// migration 20261028_groupes_vers_reservations : chaque groupe tient sa ligne
+// migrations 20261028_groupes_vers_reservations et 20261224_groupes_deroule : chaque groupe tient sa ligne
 // dans Réservations, qui suit sa date, son heure, son nombre et son contact.
 
 const TYPES = { mariage: 'Mariage', anniversaire: 'Anniversaire', seminaire: 'Séminaire', groupe: 'Groupe', apero_dinatoire: 'Apéro dînatoire' };
@@ -26,7 +26,7 @@ export function champsReservation(g) {
     ...contact(g.contact),
     est_groupe: true,
     notes_libres: [
-      `${TYPES[g.type_groupe] || g.type_groupe}${g.menu_numero ? `, menu n°${g.menu_numero}` : ''}`,
+      `${String(g.occasion || '').trim() || TYPES[g.type_groupe] || g.type_groupe}${g.menu_numero ? `, menu ${g.menu_type && g.menu_type !== g.type_groupe ? `${TYPES[g.menu_type]} ` : ''}n°${g.menu_numero}` : ''}`,
       g.heure ? '' : 'Heure à définir',
       dont ? `Dont ${dont}` : '',
       allergies ? `Allergies : ${allergies}` : '',

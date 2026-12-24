@@ -1,6 +1,7 @@
 import { lignesDepuisGroupe, nouvelId, normaliserPrix, normaliserQuantite } from '../facturation/calculs.js';
 import { ligneServieLe, postesProduction, regleSection } from '../choixMenu.js';
-import { NUMERO_COMPLEMENTS, libelleGroupe, rangSection } from '../typesGroupe.js';
+import { postesDuDeroule } from '../deroule.js';
+import { NUMERO_COMPLEMENTS, libelleGroupe, rangSection, typeMenu } from '../typesGroupe.js';
 import { normaliser, valeurConvives } from './gestes.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -298,7 +299,7 @@ export function menuPersonnaliseDepuisDevis(contenu, { devis = {}, menuDe = () =
     ? { typeGroupe: principal.source?.typeGroupe || devis.typeGroupe || null, numero: principal.source?.numero ?? null }
     // Sans menu principal, les menus servis s'ajoutent au menu du groupe.
     : groupe
-      ? { typeGroupe: groupe.typeGroupe || null, numero: groupe.menuNumero != null ? Number(groupe.menuNumero) : null }
+      ? { typeGroupe: typeMenu(groupe) || null, numero: groupe.menuNumero != null ? Number(groupe.menuNumero) : null }
       : { typeGroupe: devis.typeGroupe || null, numero: Number(devis.menuNumero) > 0 ? Number(devis.menuNumero) : null };
   return {
     v: 1,
@@ -339,8 +340,13 @@ export function ecritureGroupeDepuisDevis(devis, { menuDe = () => null, groupe =
   // Menu du groupe : celui du menu principal ; à la création sans bloc menu,
   // celui du devis, comme avant. Un groupe relié garde le sien sans principal.
   if (principal) {
+    // Le menu vendu peut venir d'un autre type : le groupe garde le sien.
     champs.menuNumero = principal.source?.numero ?? null;
-    champs.typeGroupe = principal.source?.typeGroupe || devis?.typeGroupe || null;
+    champs.typeGroupe = groupe?.typeGroupe || devis?.typeGroupe || principal.source?.typeGroupe || null;
+    champs.menuType = champs.menuNumero && principal.source?.typeGroupe && principal.source.typeGroupe !== champs.typeGroupe
+      ? principal.source.typeGroupe : null;
+    // Rien à écrire quand le groupe n'a jamais eu de menu d'un autre type.
+    if (!champs.menuType && !groupe?.menuType) delete champs.menuType;
   } else if (!groupe) {
     champs.menuNumero = Number(devis?.menuNumero) > 0 ? Number(devis.menuNumero) : null;
     champs.typeGroupe = devis?.typeGroupe || null;
@@ -362,6 +368,7 @@ export function ecritureGroupeDepuisDevis(devis, { menuDe = () => null, groupe =
     menuPersonnalise: groupe.menuPersonnalise ?? null,
     menuNumero: groupe.menuNumero ?? null,
     typeGroupe: groupe.typeGroupe ?? null,
+    menuType: groupe.menuType ?? null,
     nbPax: Number(groupe.nbPax) || 0,
     nbEnfants: Number(groupe.nbEnfants) || 0,
     nbVegetariens: Number(groupe.nbVegetariens) || 0,
@@ -389,19 +396,20 @@ const sansRetires = (lignes) => (Array.isArray(lignes) ? lignes : []).filter((l)
 //               du groupe (un ancien bundle a pu changer le numéro).
 export function menuEffectif(groupe, menuDe = () => null) {
   const lire = typeof menuDe === 'function' ? menuDe : () => null;
-  const modele = groupe?.menuNumero ? lire(groupe.typeGroupe, groupe.menuNumero) : null;
-  const complements = lire(groupe?.typeGroupe, NUMERO_COMPLEMENTS);
+  const type = typeMenu(groupe);
+  const modele = groupe?.menuNumero ? lire(type, groupe.menuNumero) : null;
+  const complements = lire(type, NUMERO_COMPLEMENTS);
   const mp = groupe?.menuPersonnalise;
   const base = { principal: modele, servis: [], complements, ajuste: null, ecart: null };
   if (!valide(mp)) return base;
-  const correspond = mp.source.typeGroupe === groupe?.typeGroupe
+  const correspond = (mp.source.typeGroupe === type || mp.source.numero == null)
     && (mp.source.numero ?? null) === (groupe?.menuNumero != null ? Number(groupe.menuNumero) : null);
   if (!correspond) return { ...base, ecart: 'menu_change' };
 
   const menuP = mp.menus.find((m) => m && m.role === 'principal') || null;
   const principal = menuP ? {
     id: menuP.id,
-    typeGroupe: groupe.typeGroupe,
+    typeGroupe: type,
     numero: groupe.menuNumero ?? null,
     nom: menuP.nom || modele?.nom || '',
     prixPax: null,
@@ -440,7 +448,8 @@ const parPersonneDe = (regle, ligne) => (
 
 // Production d'un groupe : postesProduction sur le menu principal (choix du
 // client et convives comme avant), puis chaque menu servi produit pour son
-// nombre, sans choix. Seule entrée de la production, de la liste de courses,
+// nombre, sans choix, et enfin les plats écrits dans le déroulé, chacun pour le
+// nombre de son moment. Seule entrée de la production, de la liste de courses,
 // des allergènes en conflit et du PDF de la fiche.
 export function productionEffective({ groupe, menuDe, menus }) {
   const effectif = menuEffectif(groupe, menuDe);
@@ -449,7 +458,7 @@ export function productionEffective({ groupe, menuDe, menus }) {
   effectif.servis.forEach((m) => {
     if (!(m.nombre > 0)) return;
     m.lignes.filter((l) => ligneServieLe(l, groupe?.dateEvenement)).forEach((l) => {
-      const regle = regleSection(l.section, { menu: m, complements: null, typeGroupe: groupe?.typeGroupe });
+      const regle = regleSection(l.section, { menu: m, complements: null, typeGroupe: typeMenu(groupe) });
       const pp = parPersonneDe(regle, l);
       const portions = Math.ceil(m.nombre * pp);
       if (!(portions > 0)) return;
@@ -468,5 +477,5 @@ export function productionEffective({ groupe, menuDe, menus }) {
       });
     });
   });
-  return { ...base, postes: [...base.postes, ...servis], effectif };
+  return { ...base, postes: [...base.postes, ...servis, ...postesDuDeroule(groupe)], effectif };
 }

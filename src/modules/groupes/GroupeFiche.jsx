@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { Phone } from 'lucide-react';
 import { notify } from '../../components/toast/index.js';
 import { Btn, SegmentedTabs, encadreStyle, encadreTitreStyle } from '../../components/ui/index.jsx';
@@ -19,7 +19,9 @@ import {
   allergenesEnConflit, computeListeCourses, formatQuantiteCourses, payloadCoursesPdf,
 } from './listeCourses.js';
 import { dateComplete, enTeteCourses, payloadFicheGroupe } from './pdfGroupe.js';
-import { NUMERO_COMPLEMENTS, libelleGroupe, lignesParSection, metaStatut, statutsActifs } from './typesGroupe.js';
+import NomGroupe from './NomGroupe.jsx';
+import { heuresDuMoment, trierDeroule } from './deroule.js';
+import { NUMERO_COMPLEMENTS, lignesParSection, metaStatut, motMenu, statutsActifs, typeMenu } from './typesGroupe.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Fiche d'un groupe : ce que la brigade lit, et l'endroit où elle dit qu'elle
@@ -83,8 +85,8 @@ export default function GroupeFiche({
   // Le menu que lit la cuisine : l'ajusté du devis s'il correspond au menu du
   // groupe, sinon le modèle (menu et compléments passés par Groupes).
   const lireMenu = useMemo(() => menuDe || ((t, n) => (
-    Number(n) === NUMERO_COMPLEMENTS ? complements : (t === groupe.typeGroupe && Number(n) === Number(groupe.menuNumero) ? menu : null)
-  )), [menuDe, menu, complements, groupe.typeGroupe, groupe.menuNumero]);
+    Number(n) === NUMERO_COMPLEMENTS ? complements : (t === typeMenu(groupe) && Number(n) === Number(groupe.menuNumero) ? menu : null)
+  )), [menuDe, menu, complements, groupe]);
   const effectif = useMemo(() => menuEffectif(groupe, lireMenu), [groupe, lireMenu]);
   const menuVu = effectif.principal;
   const ajuste = effectif.ajuste;
@@ -113,8 +115,12 @@ export default function GroupeFiche({
   );
   // Choix saisis, ou menu entièrement servi (apéro dînatoire) : la fiche
   // montre la production. Sinon, le menu de la saison en attendant.
+  // Les plats écrits dans le déroulé se lisent dans leur moment, pas dans le menu.
+  const postesMenu = useMemo(() => production.postes.filter((p) => !p.moment), [production]);
+  const moments = useMemo(() => trierDeroule(groupe.deroule), [groupe.deroule]);
+  const platsEcrits = postesMenu.length < production.postes.length;
   const avecChoix = !choixEstVide(groupe.choix)
-    || (production.postes.length > 0 && production.aChoisir.length === 0);
+    || (postesMenu.length > 0 && production.aChoisir.length === 0);
   // Lignes libres du choix du client : la brigade en lit le texte, sans prix.
   const demandesSpeciales = useMemo(
     () => lignesLibresRemplies(groupe.choix).filter((l) => l.libelle.trim()),
@@ -122,12 +128,12 @@ export default function GroupeFiche({
   );
   const parSection = useMemo(() => {
     const map = new Map();
-    production.postes.forEach((p) => {
+    postesMenu.forEach((p) => {
       if (!map.has(p.sectionLabel)) map.set(p.sectionLabel, []);
       map.get(p.sectionLabel).push(p);
     });
     return [...map.entries()];
-  }, [production]);
+  }, [postesMenu]);
 
   const allergiesMenu = useMemo(() => allergenesEnConflit({
     postes: production.postes,
@@ -153,9 +159,9 @@ export default function GroupeFiche({
     if (!degustation) return null;
     const rubriques = rubriquesDuChoix({
       menu: effectif.principal, complements: effectif.complements,
-      typeGroupe: groupe.typeGroupe, dateISO: groupe.dateEvenement,
+      typeGroupe: typeMenu(groupe), dateISO: groupe.dateEvenement,
     });
-    const prixModele = groupe.menuNumero ? lireMenu(groupe.typeGroupe, groupe.menuNumero)?.prixPax : null;
+    const prixModele = groupe.menuNumero ? lireMenu(typeMenu(groupe), groupe.menuNumero)?.prixPax : null;
     return sourceDepuisGroupe(groupe, {
       menu: menuVu,
       sections: sectionsDepuisPostes(production.postes),
@@ -185,7 +191,7 @@ export default function GroupeFiche({
   function exporterFiche() {
     if (menusStatus !== 'ready') { notify('Le menu est encore en cours de chargement.', 'info'); return; }
     const { payload, filename } = payloadFicheGroupe({
-      groupe, menu: menuVu, production: avecChoix ? production : null, ajuste, servis: effectif.servis,
+      groupe, menu: menuVu, production: avecChoix ? { ...production, postes: postesMenu } : null, ajuste, servis: effectif.servis,
     });
     pdfUtils.exportGroupeMenuPdf(payload, { etablissement, filename }).catch(() => {});
   }
@@ -244,7 +250,7 @@ export default function GroupeFiche({
       >
         <div style={fen.entete}>
           <div style={{ minWidth: 0 }}>
-            <div style={fen.titre}>{libelleGroupe(groupe.typeGroupe, groupe.menuNumero)}, <span data-no-translate="">{groupe.nom}</span></div>
+            <div style={fen.titre}><NomGroupe g={groupe} />, <span data-no-translate="">{groupe.nom}</span></div>
             <div style={fen.sousTitre}>
               {dateComplete(groupe.dateEvenement)}{groupe.heure ? ` à ${groupe.heure}` : ''}, {groupe.nbPax} <span>{groupe.nbPax > 1 ? 'couverts' : 'couvert'}</span>
               {menuVu?.nom ? `, ${menuVu.nom}` : ''}
@@ -414,10 +420,36 @@ export default function GroupeFiche({
                 </div>
               )}
 
-              <div>
+              {moments.length > 0 && (
+                <div data-deroule="">
+                  <div style={fen.rubrique}>Déroulé</div>
+                  <div className="grp-menu grp-moments">
+                    {moments.map((m) => (
+                      <div key={m.id}>
+                        <span className="grp-heures" data-no-translate="">{heuresDuMoment(m)}</span>
+                        <div>
+                          <p>
+                            <b>{m.titre}</b>
+                            <span>{[
+                              !m.heure && !m.titre && !m.lieu && 'Heure à définir',
+                              m.lieu,
+                              m.nb && m.nb !== groupe.nbPax && <Fragment key="nb"><span data-no-translate="">{m.nb}</span> <span>{m.nb > 1 ? 'personnes' : 'personne'}</span></Fragment>,
+                            ].filter(Boolean).map((x, i) => <Fragment key={i}>{i > 0 && ', '}<span>{x}</span></Fragment>)}</span>
+                          </p>
+                          {production.postes.filter((p) => p.moment === m.id).map((p) => (
+                            <p key={p.ligneId}><span className="grp-plat">{p.libelle}</span><span>{mentionPoste(p)}</span></p>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {(groupe.menuNumero || avecChoix || !platsEcrits) && <div>
                 <div className="grp-menu-tete">
                   <div style={{ ...fen.rubrique, margin: 0 }}>
-                    {groupe.menuNumero ? `Menu n°${groupe.menuNumero}` : 'Menu'}{menuVu?.nom ? `, ${menuVu.nom}` : ''}
+                    <span>{motMenu(groupe) ? motMenu(groupe).replace(/^m/, 'M') : 'Menu'}</span>{menuVu?.nom ? <>, <span>{menuVu.nom}</span></> : null}
                   </div>
                   {canEdit && !groupe.annule && groupe.menuNumero && !choixEstVide(groupe.choix) && (
                     <Btn onClick={() => setOnglet('choix')} {...eteint}>Modifier les choix</Btn>
@@ -492,7 +524,7 @@ export default function GroupeFiche({
                     ))}
                   </div>
                 )}
-              </div>
+              </div>}
 
               {groupe.commentaires && (
                 <div>
@@ -600,18 +632,23 @@ function ListeCourses({ liste, groupe, menu, production, estimation, chargement,
   if (chargement) return <div style={st.vide}>Calcul de la liste…</div>;
   // Une liste vide née d'une lecture en échec aurait l'air juste : on le dit.
   if (indisponible) return <div style={st.vide}>Liste indisponible pour le moment (connexion ?).</div>;
-  if (!groupe.menuNumero) return <div style={st.vide}>Choisissez d'abord un menu pour ce groupe.</div>;
-  if (!(menu?.lignes || []).length) {
+  // Les plats écrits dans le déroulé se commandent aussi, avec ou sans menu.
+  const ecrits = production.postes.some((p) => p.moment);
+  if (!groupe.menuNumero && !ecrits) return <div style={st.vide}>Choisissez d'abord un menu pour ce groupe.</div>;
+  if (!(menu?.lignes || []).length && !ecrits) {
     return <div style={st.vide}>Ce menu n'a pas encore été composé : aucune liste à calculer.</div>;
   }
   const { adultes, enfants } = production.convives;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <div style={fen.texte}>
-        Quantités calculées sur les plats choisis, pour <strong style={{ fontWeight: 'var(--g3)' }}>{adultes} convives</strong>
-        {enfants ? ` (les ${enfants} enfants ont leur menu à part)` : ''}, à partir des fiches techniques, arrondies au-dessus.
-      </div>
+      {groupe.menuNumero ? (
+        <div style={fen.texte}>
+          Quantités calculées sur les plats choisis, pour <strong style={{ fontWeight: 'var(--g3)' }}>{adultes} convives</strong>
+          {enfants ? ` (les ${enfants} enfants ont leur menu à part)` : ''}, à partir des fiches techniques, arrondies au-dessus.
+          {ecrits && <> <span>Les plats du déroulé suivent le nombre de leur moment.</span></>}
+        </div>
+      ) : <div style={fen.texte}>Quantités calculées sur les plats du déroulé, à partir des fiches techniques, arrondies au-dessus.</div>}
 
       {production.aChoisir.length > 0 && (
         <div style={{ ...st.encart, ...st.encartAttention }}>

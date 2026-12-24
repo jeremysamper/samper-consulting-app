@@ -2,6 +2,7 @@ import { periodeDe, periodeLibre } from '../caisse/rapports/periodesCaisse.js';
 import {
   choixEstVide, cleLibelle, convives, metaSaison, normaliserChoix, saisonDeDate,
 } from './choixMenu.js';
+import { aDesPlats } from './deroule.js';
 import { productionEffective } from './devis/menuPersonnalise.js';
 import { plurielSection, rangSection } from './typesGroupe.js';
 
@@ -175,7 +176,7 @@ const manqueDe = (texte) => (texte.endsWith(SUFFIXE_VEGE)
   : { rubrique: texte, vege: false });
 
 // Ce qui manque à un groupe pour que tous ses plats soient comptés, ou null.
-//   menu_a_definir   le groupe n'a pas de menu
+//   menu_a_definir   le groupe n'a ni menu, ni plats écrits dans son déroulé
 //   menu_a_composer  son menu n'existe pas encore, ou n'a aucun plat rangé
 //                    dans une rubrique
 //   choix_a_cocher   aucun choix du client n'est saisi : des rubriques
@@ -188,6 +189,8 @@ function ceQuiManque(groupe, production) {
   const principal = production.effectif?.principal || null;
   // Menus vendus au devis et servis à part : ils tiennent lieu de menu.
   const servis = (production.effectif?.servis || []).some((m) => m.nombre > 0);
+  // Un menu écrit plat par plat dans le déroulé est un menu.
+  if (!groupe.menuNumero && !servis && aDesPlats(groupe.deroule)) return null;
   if (!principal && !servis) {
     return { raison: groupe.menuNumero ? 'menu_a_composer' : 'menu_a_definir', manque: [] };
   }
